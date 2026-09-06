@@ -1,0 +1,58 @@
+# Nuxt 4 CQ UI State Architecture
+
+旅行プラン領域を仮題材にした、Nuxt 4 の CQ-separated UI State Architecture Starter です。ドメイン名や詳細は後から差し替えられるよう、最初の Vertical Slice だけを実装しています。
+
+中心となる考え方は次のとおりです。
+
+```text
+Imperative CQ UseCases
+        ↓
+Reactive Execution State
+        ↓
+Declarative UI
+```
+
+- Query は `createQueryExecution` で Nuxt AsyncData に接続する
+- Query の `server` / `lazy` は Execution concern とし、UseCase へ渡さない
+- Command は独自の `createCommandExecution` で実行状態を持つ
+- UI は `data` / `error` / `status` / `pending` から描画状態を導出する
+- Infrastructure は `$fetch` 相当の Promise-based client のみを受け取り、`useFetch` を使わない
+- HTTP request / response の両境界を Zod で検証する
+- Error は `cause` と `traceId` を保持し、UiError へ投影する直前まで追跡可能にする
+
+詳しい設計上の不変条件は [docs/architecture.md](docs/architecture.md) を参照してください。
+
+## Setup
+
+Node.js 22 以上を使用します。
+
+```bash
+npm install
+npm run dev
+```
+
+開発サーバーは通常 `http://localhost:3000` で起動します。
+
+## Verification
+
+```bash
+npm run typecheck
+npm test
+npm run build
+```
+
+## First vertical slice
+
+```text
+app/ui/pages/index.vue
+  ↓
+createQueryExecution / createCommandExecution
+  ↓
+GetTravelPlanQueryUseCase / RenameTravelPlanCommandUseCase
+  ↓
+HttpTravelPlanRepository
+  ↓
+/api/travel-plans/demo
+```
+
+現在の旅行プラン領域は仮実装です。Context / Kernel の境界を保ったまま、実際のプロダクト定義に応じて Kernel や Capability を追加します。
