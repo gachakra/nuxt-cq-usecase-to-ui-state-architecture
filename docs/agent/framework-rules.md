@@ -1,0 +1,247 @@
+# Framework Ownership Rules for Coding Agents
+
+この文書は、code / abstraction を `app/framework/`、`app/contexts/`、`app/support/` のどこが所有するかを判断するための規約である。
+
+## 1. Governing question
+
+`framework/` へ配置するかどうかは、「複数箇所で再利用されるか」ではなく次で判断する。
+
+> この型・契約・機構は、この Repository が定義する Architecture に参加するための reusable architectural contract / mechanism か？
+
+YES なら `framework/` の候補。
+
+Domain / Application / Infrastructure / Presentation の concrete meaning を持つなら Context が所有する。
+
+Architecture Rule を定義しない domain-agnostic technical utility なら `support/` が所有する。
+
+## 2. Ownership model
+
+```text
+app/
+├─ framework/
+│  ├─ cq-execution/
+│  ├─ error/
+│  └─ transport/        # 必要性が実証された場合のみ
+├─ contexts/
+├─ support/
+├─ stores/
+└─ ui/
+```
+
+### 2.1 Stores are not framework
+
+`app/stores/` は framework module ではない。
+
+特定 Context に自然に所有されない application-wide shared reactive state を保持するための Application-level ownership boundary とする。
+
+Store は Pinia 等の concrete state-management mechanism を意味しない。
+
+Context-specific state は、まず Context Presentation 内の purpose-oriented API で encapsulate することを検討する。`useXxx` は concept 自体ではなく、先に定義された `Xxx` への accessor / reactive adapter として扱う。
+
+## 3. Current framework modules
+
+### 3.1 cq-execution
+
+```text
+app/framework/cq-execution/
+├─ usecases/
+│  ├─ QueryUseCase.ts
+│  └─ CommandUseCase.ts
+├─ query/
+│  ├─ QueryExecution.ts
+│  ├─ QueryExecutionOptions.ts
+│  ├─ createQueryExecution.ts
+│  └─ watchQueryExecution.ts
+├─ command/
+│  ├─ CommandExecution.ts
+│  ├─ CommandExecutionOptions.ts
+│  ├─ createCommandExecution.ts
+│  └─ watchCommandExecution.ts
+└─ shared/
+   └─ ExecutionStatus.ts
+```
+
+Execution は UI-side adapter だが concrete UI に属さない。
+
+Architecture mechanism として framework が所有する。
+
+### 3.2 error
+
+```text
+app/framework/error/
+├─ AppError.ts
+├─ UseCaseError.ts
+├─ UiError.ts
+└─ UiErrorSeverity.ts   # 必要な場合
+```
+
+Architecture-wide Error Boundary / Translation vocabulary を所有する。
+
+Concrete Error は Context 側へ置く。
+
+## 4. What stays in contexts
+
+Concrete meaning がある限り Context に残す。
+
+```text
+TravelPlan
+TravelPlanId
+TravelPlanRepository
+TravelPlanFindUseCase
+TravelPlanNotFoundUseCaseError
+TravelPlanRepositoryError
+HttpTravelPlanRepository
+TravelPlanMapper
+TravelPlanResponseSchema
+TravelPlanPresenter
+TravelPlanOverview
+```
+
+Generic abstraction を作ること自体を目的にしない。
+
+## 5. Domain abstractions
+
+次の generic DDD base abstraction を先回りで framework に作らない。
+
+```text
+Entity
+ValueObject
+AggregateRoot
+Repository<T>
+DomainService
+Specification
+```
+
+Generic technical helper が本当に必要なら `support/` を検討する。
+
+## 6. UseCase abstractions
+
+Architecture-level contract:
+
+```text
+QueryUseCase
+CommandUseCase
+```
+
+は framework が所有する。
+
+Concrete UseCase は Context が所有する。
+
+不要な `BaseUseCase` / `UseCaseHandler` / `UseCaseContext` 等を先に作らない。
+
+## 7. Repository abstractions
+
+Concrete Repository contract は Domain / Context が所有する。
+
+Generic CRUD-style `Repository<Entity, Id>` へ押し込まない。
+
+Repository operation は Domain Language を優先する。
+
+## 8. Infrastructure schemas
+
+Client-side Context Infrastructure が利用する transport Schema は:
+
+```text
+contexts/.../infrastructure/schemas/
+```
+
+が所有する。
+
+Zod を使用していることは framework / support へ移す理由にならない。
+
+Domain / Architecture Meaning を持たない generic Zod helper は `support/Zod/` の候補。
+
+## 9. Transport framework
+
+複数 Context が同じ transport protocol に実際に従うことが確認できた場合のみ:
+
+```text
+app/framework/transport/
+```
+
+を導入してよい。
+
+候補:
+
+```text
+shared error envelope
+trace propagation contract
+common app-side transport protocol metadata
+```
+
+先回りで作らない。
+
+Client-side Context-specific Request / Response DTO / Schema は transport framework に移さない。
+
+Nitro server ingress / egress schema は server boundary が所有する。Client Context の Infrastructure Schema を server から直接 import しない。
+
+Client / Server が同一 schema module を共有する cross-runtime contract は `app/framework/transport/` の自動的な責務とはせず、必要性が実証された時点で neutral contract module を別途設計する。
+
+## 10. Mapper / Presentation / Provider
+
+Concrete Mapper は Context Infrastructure が所有する。
+
+単に source → destination conversion をするという理由で generic `Mapper<S, D>` を framework に作らない。
+
+Concrete Presenter / ViewModel は Context が所有する。
+
+Architecture-level `UiError` contract は framework が所有できる。
+
+Generic `Presenter<Input, Output>` は actual shared invariant / lifecycle が生じるまで作らない。
+
+Context-specific dependency composition を行う Provider は Context が所有する。
+
+Generic Provider framework を先に作らない。
+
+## 11. Support boundary
+
+次の問いで判断する。
+
+> この utility は、この Architecture を知らなくても意味が成立するか？
+
+YES なら `support/` の候補。
+
+例:
+
+```text
+String utilities
+DateTime utilities
+Object utilities
+Brand helper
+generic Zod helper
+generic Error guard
+```
+
+Architecture vocabulary を持つものを `support/` に置かない。
+
+## 12. Dependency direction
+
+Framework は Context を知らない。
+
+```text
+framework -X→ contexts
+```
+
+Context / UI は framework を利用できる。
+
+```text
+contexts → framework
+ui       → framework
+ui       → contexts
+```
+
+Framework code に concrete Context concept を import しない。
+
+## 13. Extraction rule
+
+新しい framework abstraction を作る前に確認する。
+
+1. Concrete Vertical Slice で実際に必要か。
+2. Architecture-wide invariant / mechanism か。
+3. Concrete Context Meaning を持っていないか。
+4. Generic utility なら support ではないか。
+5. 単なる重複排除のための abstraction になっていないか。
+
+Framework は「将来使いそうな generic abstraction」の置き場ではない。
+
+この Repository が意図的に定義する Architecture Mechanism のみを置く。
