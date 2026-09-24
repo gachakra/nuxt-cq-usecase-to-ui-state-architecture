@@ -6,21 +6,27 @@
 
 Context-specific な UI representation / editing meaning は Context の `presentation/` が所有する。
 
-必要に応じて次のような purpose-oriented directory を使用する。
+責務が実際に存在する場合、次のような purpose-oriented directory を使用できる。
 
 ```text
 contexts/.../presentation/
 ├─ presenters/
 ├─ view-models/
-├─ forms/
-└─ converters/
+├─ converters/       # optional
+├─ states/           # optional
+├─ options/          # optional
+└─ validations/      # optional
 ```
 
-Directory を先に固定して空の Architecture Framework を作らない。実際の Vertical Slice で必要になった責務だけ導入する。
+この tree を preset scaffold として要求しない。空 directory や将来用 category を先に作らず、Vertical Slice で責務が実際に生じた時だけ導入する。
+
+Form 専用の `forms/` umbrella directory は作らない。Form は ViewModel の一種として扱い、周辺責務は model type ではなく responsibility ごとに horizontal に分ける。
 
 ## 2. Presenter
 
 Presenter は UseCase Output / Domain Object / Application Value を read-only な表示用 ViewModel へ変換する pure transformation を基本とする。
+
+Presenter は label / formatting / display decision 等、表示目的の projection を所有できる。
 
 Presenter は原則として次を所有しない。
 
@@ -43,32 +49,35 @@ TravelPlanErrorPresenter
 
 ## 3. ViewModel and Form
 
-ViewModel / Form は Entity-oriented ではなく UI purpose-oriented naming を使用する。
+ViewModel は Entity-oriented ではなく UI purpose-oriented naming を使用する。
+
+`XxxForm` は UI が編集するための Presentation data model であり、ViewModel の一種とする。Canonical placement は `presentation/view-models/`。
 
 例:
 
 ```text
-TravelPlanOverview
-TravelPlanForm
-UserEditForm
-UserListItem
-UserSearchResult
+presentation/view-models/
+├─ TravelPlanOverview.ts
+├─ TravelPlanEditForm.ts
+├─ TravelPlanListItem.ts
+├─ TravelPlanStatusOption.ts
+└─ UserSearchResult.ts
 ```
 
-単純な ViewModel / Form は plain object を default とする。
+Form が plain object か class か、Vue で reactive に扱うかは、Form が ViewModel であることとは別の判断。
 
-単純な生成・標準変換だけのために class を要求しない。
+単純な ViewModel / Form は plain object を default とし、単純な生成・標準変換だけのために class を要求しない。
 
 TypeScript の type/value namespace を利用した same-name companion object を使用してよい。
 
 ```ts
-export type TravelPlanForm = {
+export type TravelPlanEditForm = {
   id: string
   title: string
 }
 
-export const TravelPlanForm = {
-  new(): TravelPlanForm {
+export const TravelPlanEditForm = {
+  new(): TravelPlanEditForm {
     return {
       id: '',
       title: '',
@@ -79,15 +88,15 @@ export const TravelPlanForm = {
 
 Class は禁止しない。Construction control、複数 field にまたがる invariant、model-specific behavior、immutable update 等を encapsulate する必要がある場合に選択する。
 
-## 4. Form conversion
+## 4. Presentation conversion
 
-UseCase Output / Domain Object と Form の変換は Presentation Boundary の責務。
+UseCase Output / Application Value / Domain Object と Presentation model 間の変換は Presentation Boundary の責務。
 
-変換がその Form にとって standard かつ一意なら、same-name companion object の concept-owned operation を第一選択にできる。
+変換がその ViewModel / Form にとって standard かつ一意なら、same-name companion object の concept-owned operation を第一選択にできる。
 
 ```text
-TravelPlanForm.fromXxx(...)
-TravelPlanForm.toXxx(...)
+TravelPlanEditForm.fromXxx(...)
+TravelPlanEditForm.toXxx(...)
 ```
 
 次の場合は `presentation/converters/` への分離を検討する。
@@ -100,35 +109,177 @@ UseCase-specific dependency growth
 external dependency required by conversion
 ```
 
-Form conversion を Presenter に混ぜない。
+この Repository では語彙を次のように使い分ける。
 
-## 5. Reactive Form adapter
+```text
+Presenter
+= read-only display purpose への projection
 
-Form model と、その Form を Vue reactive editing state として扱う adapter は、`presentation/forms/` に co-locate する。
+Converter
+= Presentation model と Application / Domain representation 間の conversion
+
+Mapper
+= transport / persistence representation と Domain / Application value 間の mapping
+= Infrastructure ownership
+```
 
 例:
 
 ```text
-presentation/forms/
-├─ TravelPlanForm.ts
-└─ useTravelPlanForm.ts
+TravelPlanPresenter.toOverview(...)
+TravelPlanEditFormConverter.fromDetails(...)
+TravelPlanEditFormConverter.toUpdateInput(...)
+TravelPlanMapper.toDomain(...)
 ```
 
-`useTravelPlanForm` は draft / dirty / reset / snapshot 等を所有できる。
+Form conversion を Presenter に混ぜない。
 
-一方で次を所有しない。
+Generic `Converter<S, D>` / `Mapper<S, D>` abstraction は先回りで作らない。
+
+## 5. Presentation State
+
+`presentation/states/` は、Context Presentation が所有する **名前を持つ reactive identity / lifecycle contract** のための optional directory。
+
+単に `ref` / `reactive` を使用したことや、値が state であることだけでは配置理由にならない。
+
+導入条件:
+
+- plain ViewModel だけでは表せない identity / lifecycle がある。
+- `initial snapshot` / `current draft` / `dirty` / `touched` / `reset` / `replace` 等が一つの coherent contract を形成する。
+- その意味が concrete Page 固有ではなく Context Presentation に属する。
+- local per invocation / provider-scoped 等の scope と reset / dispose owner を説明できる。
+
+例:
 
 ```text
-UseCase execution
-Repository / HTTP
-page navigation
-toast / notification
-multiple Execution workflow
+presentation/
+├─ view-models/
+│  └─ TravelPlanEditForm.ts
+└─ states/
+   ├─ TravelPlanEditState.ts
+   └─ useTravelPlanEditState.ts
 ```
 
-これらは PageModel 等、より上位の UI coordination responsibility とする。
+`useTravelPlanEditState` のように `State` を名前へ含める場合は、`TravelPlanEditState` という独立した state contract を説明できることを条件とする。単に stateful function だから `State` を付けない。
 
-## 6. Meaning of useXxx
+Form 自体を reactive に適応するだけなら、`states/useTravelPlanEditForm.ts` のように先行 concept である `TravelPlanEditForm` への adapter として命名してよい。
+
+`states/` へ置かないもの:
+
+```text
+component-local な小さな state
+page-specific coordination
+Execution data / error / status / pending の mirror
+application-wide shared state
+Repository / HTTP
+UseCase orchestration
+```
+
+それぞれの owner:
+
+```text
+component-local state
+→ component
+
+page-specific coordination
+→ page / PageModel
+
+Execution state
+→ Execution
+
+application-wide shared identity
+→ app/stores/
+
+Repository / HTTP / UseCase orchestration
+→ corresponding Domain / Application / Infrastructure / PageModel responsibility
+```
+
+## 6. Selectable option policy
+
+Selectable UI representation 自体は ViewModel。
+
+例:
+
+```text
+view-models/TravelPlanStatusOption.ts
+```
+
+単純かつ標準的な option generation は、まず same-name companion object を優先する。
+
+```ts
+export type TravelPlanStatusOption = {
+  label: string
+  value: TravelPlanStatus
+}
+
+export const TravelPlanStatusOption = {
+  all(): readonly TravelPlanStatusOption[] {
+    // ...
+  },
+}
+```
+
+`presentation/options/` は、option-set policy が独立した responsibility として成立した場合だけ導入する。
+
+例:
+
+```text
+ordering
+availability
+disabled state / disabled reason
+context-dependent filtering
+label / localization policy
+multiple UI surfaces で共通する selectable set
+```
+
+その場合:
+
+```text
+view-models/TravelPlanStatusOption.ts
+options/TravelPlanStatusOptions.ts
+```
+
+`options/` を arbitrary array / `const []` の置き場にしない。
+
+## 7. Presentation validation
+
+`presentation/validations/` は user editing experience のための validation policy を置く optional directory。
+
+境界:
+
+```text
+Domain invariant
+→ Domain
+
+operation validity / authorization / business rule
+→ Application / UseCase
+
+input-in-progress feedback
+display timing に関係する UI validation
+UI-purpose cross-field message
+form-level validation message construction
+→ Presentation
+```
+
+Presentation validation は Domain / Application の authoritative validation の代替にしない。
+
+単純かつ Form 固有で一意な pure validation は same-name companion object に置いてよい。
+
+```text
+TravelPlanEditForm.validate(form)
+```
+
+rule 数が増える、複数 policy がある、複数 UI で再利用する、message construction が独立する等の場合のみ `validations/` へ分離する。
+
+```text
+validations/TravelPlanEditFormValidation.ts
+```
+
+Validation は「何が invalid か」を判定する。Presentation State は `touched` 等の lifecycle と「いつ error を表示するか」を所有する。
+
+Server / UseCase から返る validation failure を Presentation validation で再判定しない。Error Presenter / Converter 等で UI / Form error representation へ変換する。
+
+## 8. Meaning of useXxx
 
 `useXxx` は concept 自体ではない。
 
@@ -139,8 +290,11 @@ multiple Execution workflow
 例:
 
 ```text
-useTravelPlanForm
-→ TravelPlanForm の reactive adapter
+useTravelPlanEditForm
+→ TravelPlanEditForm の reactive adapter
+
+useTravelPlanEditState
+→ TravelPlanEditState の accessor / reactive adapter
 
 useAppShellStore
 → application-wide AppShell state の accessor
@@ -151,7 +305,7 @@ provider-owned useXxx
 
 単純な pure factory / constructor なら `useXxx` ではなく `createXxx` または concept-owned operation を使う。
 
-## 7. PageModel
+## 9. PageModel
 
 PageModel は concrete page が必要とする複数責務を composition する UI coordination boundary。
 
@@ -178,7 +332,7 @@ page-specific derived state
 
 PageModel は Domain / Infrastructure を直接 bypass せず、UseCase / Execution / Presentation API を composition する。
 
-### 7.1 Placement
+### 9.1 Placement
 
 PageModel は専用の top-level / shared `page-models/` directory に集約しない。
 
@@ -210,7 +364,7 @@ app/ui/pages/index.vue
 
 `app/ui/pages/travel-planner/` を作るのは、実際の route / information architecture 上 `travel-planner` という section が存在する場合。
 
-### 7.2 Naming
+### 9.2 Naming
 
 PageModel は route / filesystem structure と UI purpose を基本に命名する。
 
@@ -241,7 +395,7 @@ Naming rules:
 
 PageModel filename は function-primary module rule に従い、export function と同じ lower camel case を使用する。
 
-## 8. State mechanism vs scope
+## 10. State mechanism vs scope
 
 Concrete state-management mechanism は consumer から隠蔽してよい。
 
@@ -268,7 +422,7 @@ application-wide shared
 
 Module-scope の mutable reactive singleton は SSR request 間で state leak を起こし得るため禁止する。
 
-## 9. App-wide stores
+## 11. App-wide stores
 
 `app/stores/` は特定 Context に自然に所有されない application-wide shared reactive state のみに使用する。
 
@@ -290,7 +444,7 @@ Store implementation は `useState` / Pinia 等へ変更できるが、applicati
 
 Context 内で自然に所有できる state を単に shared にしたいという理由だけで `app/stores/` へ移動しない。
 
-## 10. Execution state
+## 12. Execution state
 
 Execution が所有する state を Presentation で mirror しない。
 
