@@ -18,6 +18,8 @@ Nuxt Auto Import に依存しない。
 
 Vue / Nuxt / Component / Composable / Store / Project Module を明示 Import する。
 
+ただし `defineProps` / `defineEmits` / `defineExpose` / `withDefaults` 等の Vue `<script setup>` compiler macro は import しない。これらは Nuxt Auto Import ではなく compiler syntax である。
+
 type-only dependency には `import type` を使用する。
 
 Import の多さを理由に dependency を暗黙化しない。
@@ -39,7 +41,7 @@ export function useTravelPlanEditor() {
 ただし配置は:
 
 ```text
-contexts/.../presentation/presenters/useTravelPlanEditor.ts
+contexts/.../presentation/forms/useTravelPlanForm.ts
 ```
 
 のように、その function が持つ architectural responsibility / ownership で決める。
@@ -101,13 +103,17 @@ provide / inject
 other reactive mechanisms
 ```
 
-Local / shared / application-wide という lifetime / sharing strategy は、その責務を所有する abstraction の内部へ隠蔽する。
+`ref` / `reactive` / `useState` / Pinia / provide-inject 等の concrete mechanism は abstraction 内へ隠蔽してよい。
+
+一方、local per invocation / provider-scoped / request-scoped / application-wide といった scope、identity、lifetime は observable semantics なので API contract として明示する。
+
+Module-scope の mutable reactive singleton は SSR request 間で state leak を起こし得るため作らない。
 
 ### Placement examples
 
 ```text
-Context-specific Presentation logic
-→ contexts/.../presentation/presenters/useXxx.ts
+Context-specific reactive Form
+→ contexts/.../presentation/forms/useXxxForm.ts
 
 Application-wide shared reactive state
 → app/stores/useXxxStore.ts
@@ -129,20 +135,35 @@ Architecture-independent technical helper
 
 ## 4. Filename
 
-Architecture-defined file で Named Abstraction が中心の場合は PascalCase。
+Primary Export の kind と名前を filename に反映する。
 
-Primary Export と Filename を一致させる。
+### Named concept / type / class / interface / companion object
+
+PascalCase を使用し、Primary Export 名と一致させる。
 
 ```text
 UserFindUseCase.ts
-UserUpdateUseCase.ts
 UserRepository.ts
 HttpUserRepository.ts
 UserId.ts
 UiError.ts
 QueryExecution.ts
 QueryUseCase.ts
+TravelPlanForm.ts
 ```
+
+### Function-primary module
+
+lower camel case を使用し、Primary Export function 名と一致させる。
+
+```text
+createQueryExecution.ts
+watchQueryExecution.ts
+useTravelPlanForm.ts
+useAppShellStore.ts
+```
+
+`useXxx` / `createXxx` / `watchXxx` の function-primary module を PascalCase にしない。
 
 Nuxt / Vue filesystem convention に意味がある場合は Framework Convention を優先する。
 
@@ -312,6 +333,7 @@ Invariant
 Side effects
 Error semantics
 SSR / Client behavior
+State scope / identity / lifetime
 Forbidden dependencies
 ```
 
