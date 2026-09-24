@@ -2,6 +2,8 @@
 
 この文書は、この Repository の Architecture を変更・実装する Coding Agent 向けの詳細規約である。
 
+Framework ownership の詳細は `docs/agent/framework-rules.md` を参照すること。
+
 ## 1. Core model
 
 ```text
@@ -20,7 +22,9 @@ Vue / Nuxt の Reactive State を知らない。
 
 Execution は UseCase を Vue / Nuxt Reactive State へ適応する mechanism である。
 
-Execution は UI-side concern だが Component / Page そのものではない。
+Execution は UI-side adapter だが Component / Page そのものではない。
+
+Reusable Architecture Mechanism として `app/framework/cq-execution/` が所有する。
 
 ### 1.3 UI
 
@@ -28,7 +32,26 @@ UI は Execution が公開する state を declarative に利用する。
 
 loading / data / error 等を Component 側で二重管理しない。
 
-## 2. Context boundary
+## 2. Top-level ownership
+
+```text
+app/
+├─ contexts/
+├─ framework/
+├─ support/
+├─ stores/
+└─ ui/
+```
+
+- `contexts/`: concrete Domain / Application / Infrastructure / Presentation meaning。
+- `framework/`: reusable architectural contract / mechanism defined by this project。
+- `support/`: architecture-independent technical utility。
+- `stores/`: UI-side shared reactive state。
+- `ui/`: concrete UI。
+
+複数箇所から使われること自体は `framework/` へ移す理由にならない。
+
+## 3. Context boundary
 
 ```text
 Context
@@ -55,9 +78,13 @@ presentation/
 
 これらを Context より上位へ取り出して generic layer-first structure へ変更しない。
 
-## 3. CQ UseCases
+## 4. CQ UseCases
 
 Query と Command は UseCase level で意味を分離する。
+
+`QueryUseCase` / `CommandUseCase` は Architecture-level contract であり、`app/framework/cq-execution/` が所有する。
+
+Concrete UseCase は Context 側が所有する。
 
 ### 3.1 Query
 
@@ -104,7 +131,7 @@ clear
 
 Query 固有 API を Command へ無理に持ち込まない。
 
-## 4. UseCase boundary
+## 5. UseCase boundary
 
 UseCase は Vue / Nuxt API を知らない。
 
@@ -123,7 +150,7 @@ useRouter
 
 UseCase が toast / modal / router 等を操作してはならない。
 
-## 5. QueryExecution options
+## 6. QueryExecution options
 
 Nuxt と同じ vocabulary を使用する。
 
@@ -143,7 +170,7 @@ server: true
 lazy: false
 ```
 
-## 6. State driven UI
+## 7. State driven UI
 
 Execution State を UI State の primary source とする。
 
@@ -153,7 +180,7 @@ const isLoading = computed(() => query.pending.value)
 
 Execution が持つ state を別 `ref` へ mirror しない。
 
-## 7. Execution watchers
+## 8. Execution watchers
 
 `watchQueryExecution` / `watchCommandExecution` は State Mirroring に使用しない。
 
@@ -171,7 +198,7 @@ animation
 selection synchronization
 ```
 
-## 8. Presentation
+## 9. Presentation
 
 Presentation は UseCase より UI 側に位置する。
 
@@ -191,7 +218,15 @@ UserSearchResult
 UserDetailHeader
 ```
 
-## 9. Infrastructure and transport
+## 10. Domain ownership
+
+Entity / ValueObject / Aggregate / Repository / DomainService 等を generic DDD framework として先回りで抽象化しない。
+
+Concrete Repository contract は Domain / Context が所有する。
+
+Generic `Repository<Entity, Id>` 等へ Domain semantics を押し込めない。
+
+## 11. Infrastructure and transport
 
 Infrastructure は simple Promise-based I/O を使用する。
 
@@ -211,9 +246,23 @@ Domain/Application Value
 
 Domain Entity / UI ViewModel / Raw API Response を transport shape と直接流用しない。
 
-## 10. Error architecture
+Context / Endpoint 固有の Request / Response Schema は Context の `infrastructure/schemas/` に置く。
+
+Zod を使うという理由だけで `support/` や `framework/` へ移動しない。
+
+Domain / Architecture Meaning を持たない generic Zod helper は `support/` に置ける。
+
+複数 Context が従う共通 transport envelope / trace contract 等が実際に成立した場合のみ `app/framework/transport/` への抽出を検討する。先回りで作らない。
+
+## 12. Error architecture
+
+Architecture-level Error vocabulary は `app/framework/error/` が所有する。
 
 Application-defined Error の最上位 abstraction は `AppError`。
+
+`UseCaseError` / `UiError` も architecture-level contract は framework が所有する。
+
+Concrete Domain / Infrastructure / UseCase Error は意味を所有する Context 側に置く。
 
 UseCase は lower-level Error を catch して Boundary を越える。
 
@@ -225,13 +274,26 @@ UseCase Error は原則として `usecases/errors/` に置く。
 
 同じ Application Meaning を持つ Error は複数 UseCase で共有してよい。
 
-## 11. Traceability and UiError
+## 13. Traceability and UiError
 
 UiError へ変換する直前までは original Error まで辿れるようにする。
 
 同一 process 内では `cause` chain / stack を利用する。
 
-HTTP boundary を跨ぐ場合は Server Stack を Browser へ公開せず、`traceId` / `errorId` / `correlationId` 等で接続する。
+`traceId` は Error 専用 ID ではない。
+
+request / application operation / distributed trace 全体を相関付ける identifier として扱う。正常系でも同じ trace に `traceId` は存在し得る。
+
+Error が発生した場合は、その Error が属する trace の `traceId` を client-visible error metadata や server log correlation に利用できる。
+
+特定の Error Event 自体を一意に識別したい場合は `errorId` 等を別概念として使用する。
+
+```text
+traceId = request / operation / trace の相関
+errorId = 個別 Error Event の識別
+```
+
+Server Stack / internal cause は Browser に公開しない。
 
 Presentation 側では Application Error を `UiError` へ変換する。
 
@@ -242,7 +304,7 @@ Execution が `failure` と `error` を分離する場合:
 - `failure`: traceable Application Error
 - `error`: UI-facing representation
 
-## 12. Stores and support
+## 14. Stores and support
 
 `app/stores/` は UI-side shared reactive state。
 
@@ -252,9 +314,27 @@ Store から Repository / HTTP を直接呼び UseCase Boundary を bypass し�
 
 Domain / Application Meaning を generic utility として `support/` へ逃がさない。
 
-Execution の最終配置は未確定。現在の `app/ui/execution/` を明示的な Decision なしに移動しない。
+Architecture-specific concept を generic utility として `support/` へ逃がさない。
 
-## 13. Vertical slice policy
+## 15. Framework dependency direction
+
+`framework/` は concrete Context を知らない。
+
+禁止:
+
+```text
+framework → contexts
+```
+
+Context / UI は必要に応じて framework contract / mechanism に依存できる。
+
+```text
+contexts → framework
+ui       → framework
+ui       → contexts
+```
+
+## 16. Vertical slice policy
 
 Architecture Framework を先に大量実装しない。
 
@@ -290,7 +370,7 @@ UI
 → UI
 ```
 
-## 14. Architecture modification policy
+## 17. Architecture modification policy
 
 問題を発見しても一般的 Pattern へ独断で置き換えない。
 
