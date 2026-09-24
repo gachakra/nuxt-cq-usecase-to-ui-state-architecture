@@ -6,6 +6,7 @@
 
 - Architecture / boundary / CQ / Error: `docs/agent/architecture-rules.md`
 - Framework ownership / placement: `docs/agent/framework-rules.md`
+- Presentation / Form / ViewModel / PageModel / State scope: `docs/agent/presentation-rules.md`
 - TypeScript / Vue / Nuxt の記述、命名、Formatting、Module Design: `docs/agent/coding-rules.md`
 
 関連領域を変更する場合は、実装前に該当文書を確認すること。
@@ -54,35 +55,18 @@ app/
 
 「複数 Context から使う」だけを理由に `framework/` へ移動しない。
 
-## Presentation state ownership
+## Presentation ownership
 
-Context 内で完結する UI state は、原則としてその Context の Presentation が所有する。
+Context-specific Presentation の詳細は `docs/agent/presentation-rules.md` を参照する。
 
-```text
-contexts/.../presentation/
-├─ presenters/
-└─ view-models/
-```
-
-必要に応じて `presentation/presenters/` 配下の `useXxx` API から UI-purpose ViewModel / reactive state を公開する。
-
-Consumer は、その state が local な `ref` / `reactive` なのか、Nuxt `useState`、Pinia、provide/inject 等による shared state なのかを知る必要がない設計を優先する。
-
-`app/stores/` は、特定 Context ではなく Application Shell / cross-context UI が所有する shared reactive state に限定する。
-
-例:
-
-```text
-navigation
-sidebar / drawer
-command palette
-global overlay / modal host
-app-wide UI preference
-```
-
-Context 内で自然に所有できる state を、単に shared にしたいという理由だけで `app/stores/` へ移動しない。
-
-Execution が既に所有する `data` / `error` / `status` / `pending` 等は Presentation state として複製しない。
+- Presenter は UseCase Output / Domain Object から read-only な表示用 ViewModel への pure transformation を基本とする。
+- Form の draft / dirty / reset / snapshot 等の reactive editing state は `presentation/forms/` 等、purpose-oriented な責務で所有する。
+- `useXxx` は、それ自体を concept にせず、先に意味が定義された `Xxx` への Vue/Nuxt accessor / reactive adapter として扱う。
+- Page 全体の Query / Command / Form / refresh / navigation / notification 等の coordination は `app/ui/page-models/` が所有する。
+- Context 内で完結する state は Context Presentation に残し、Application-wide shared state のみ `app/stores/` の候補とする。
+- `ref` / `reactive` / `useState` / Pinia / provide-inject 等の mechanism は隠蔽してよいが、local / provider / request / application-wide という scope / lifetime は observable contract として明示する。
+- SSR で request 間共有され得る module-scope mutable reactive state を作らない。
+- Execution が既に所有する `data` / `error` / `status` / `pending` 等は Presentation state として複製しない。
 
 ## Framework
 
@@ -128,6 +112,8 @@ Architecture-specific な concept を `support/` に generic utility として�
 - Context-specific Request / Response Schema は Context の `infrastructure/schemas/` に置く。
 - generic Zod helper は `support/` に置ける。
 - Architecture-wide transport protocol は、複数 Context で共通 contract が実証された場合のみ `framework/transport/` への抽出を検討する。先に作らない。
+- Nitro server ingress / egress schema は server boundary が所有する。Client Context の `infrastructure/schemas/` を server から直接 import して共有しない。
+- Client / Server 間で schema 自体を共有する場合は、neutral cross-runtime contract module として明示的に設計判断する。
 
 ## Naming
 
@@ -147,6 +133,7 @@ Concrete UseCase 名へ機械的に `Query` / `Command` を追加しない。
 
 - Nuxt Auto Import に依存しない。
 - Vue / Nuxt / Component / Composable / Store / Project Module は明示 Import する。
+- `defineProps` / `defineEmits` / `defineExpose` / `withDefaults` 等の Vue `<script setup>` compiler macro は import しない。
 - type-only dependency は `import type` を使用する。
 - 巨大な Barrel File で Dependency Origin を隠さない。
 
@@ -159,7 +146,7 @@ Vue composable 自体を禁止するわけではない。`useXxx()` のような
 例:
 
 ```text
-contexts/.../presentation/presenters/useTravelPlanEditor.ts
+contexts/.../presentation/forms/useTravelPlanForm.ts
 app/stores/useAppShellStore.ts
 app/framework/cq-execution/...
 app/support/...
@@ -171,11 +158,12 @@ app/support/...
 - reusable function への切り出しは通常の module design として自明であり、専用の top-level category を必要としない。
 - generic `composables/` は Domain / Presentation / Framework / Store / Support の ownership を曖昧にし、dependency boundary を bypass する dumping ground になりやすい。
 - Nuxt の `composables/` convention は auto-import と結びつきやすく、この Repository の explicit import policy と合わない。
-- state lifetime / sharing mechanism は purpose-oriented API の内部へ隠し、directory category で固定しない。
+- concrete state-management mechanism は purpose-oriented API の内部へ隠す。ただし state scope / identity / lifetime は observable semantics なので API contract として明示する。
 
 ## Files
 
-- Architecture-defined file で Named Abstraction が中心なら PascalCase を使用し、Primary Export と Filename を一致させる。
+- class / interface / type / concept companion object が Primary Export なら PascalCase filename とし、Primary Export 名と一致させる。
+- function が Primary Export なら lower camel case filename とし、export function 名と一致させる。
 - Nuxt / Vue filesystem convention が意味を持つ filename は Framework Convention を優先する。
 - `QueryUseCase` と `QueryExecution`、`CommandUseCase` と `CommandExecution` は別 responsibility / 別 file とする。
 - Rule は `1 export = 1 file` ではなく `1 coherent architectural responsibility per file`。
@@ -228,6 +216,16 @@ Execution は UI-side adapter という責務を持つが、concrete UI の一�
 旧 `app/ui/execution/` を新規コードの配置基準にしない。
 
 既存ファイルの移動は、明示的に依頼された refactor の中で行う。
+
+### Migration policy
+
+Target layout と legacy layout を同一 mechanism 内で混在させない。
+
+- Placement 変更だけが目的でない小さな fix は、migration が scope 外なら legacy path 内で完結してよい。
+- Legacy mechanism へ新しい architecture member を追加する場合は、可能ならその mechanism を coherent unit として先に target layout へ移す。
+- Task scope 上 migration できない場合は legacy path に留め、target path 側へ同一 mechanism の parallel implementation を作らない。
+- Migration を開始した場合は、同一 mechanism の files と imports を同じ change でまとめて移し、旧 path と新 path を split-brain 状態にしない。
+- `cq-execution` は Query / Command / shared / UseCase contracts を含む framework module 全体を migration unit とする。
 
 ## Source readability
 
