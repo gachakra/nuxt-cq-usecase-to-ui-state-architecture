@@ -104,13 +104,13 @@ Form conversion を Presenter に混ぜない。
 
 ## 5. Reactive Form adapter
 
-Form を Vue reactive editing state として扱う必要がある場合は、purpose-oriented な adapter を Form responsibility の近くに置く。
+Form model と、その Form を Vue reactive editing state として扱う adapter は、`presentation/forms/` に co-locate する。
 
 例:
 
 ```text
 presentation/forms/
-├─ TravelPlanForm.ts      # view-models/ に置く設計でもよい
+├─ TravelPlanForm.ts
 └─ useTravelPlanForm.ts
 ```
 
@@ -155,6 +155,14 @@ provider-owned useXxx
 
 PageModel は concrete page が必要とする複数責務を composition する UI coordination boundary。
 
+ただし PageModel は Nuxt Page ごとの必須 abstraction ではない。
+
+Page Component が Execution / Context Presentation API を直接 declarative に composition して十分読みやすい場合は、PageModel を作らない。
+
+複数 Execution、Form、refresh、navigation、notification、focus / scroll、page-specific derived state 等の coordination が実際に組み合わさり、Page Component から orchestration responsibility を分離する必要が生じた時点で導入する。
+
+将来複雑になりそう、再利用できそう、といった予測だけを理由に先回りで作らない。
+
 例:
 
 ```text
@@ -174,10 +182,10 @@ PageModel は Domain / Infrastructure を直接 bypass せず、UseCase / Execut
 
 PageModel は専用の top-level / shared `page-models/` directory に集約しない。
 
-対応する Nuxt page file の近くへ colocate する。
+Configured Nuxt pages directory（この Repository では `app/ui/pages/`）内で、対応する Nuxt page file の近くへ colocate する。
 
 ```text
-pages/
+app/ui/pages/
 ├─ index.vue
 ├─ useIndexPageModel.ts
 └─ user/
@@ -196,30 +204,30 @@ PageModel は page-specific であり、その page の route / information arch
 Application 自体が Travel Planner で root page がその main page なら、PageModel の名前空間を作る目的だけで `pages/travel-planner/` を追加しない。
 
 ```text
-pages/index.vue
+app/ui/pages/index.vue
 → useIndexPageModel
 ```
 
-`pages/travel-planner/` を作るのは、実際の route / information architecture 上 `travel-planner` という section が存在する場合。
+`app/ui/pages/travel-planner/` を作るのは、実際の route / information architecture 上 `travel-planner` という section が存在する場合。
 
 ### 7.2 Naming
 
 PageModel は route / filesystem structure と UI purpose を基本に命名する。
 
 ```text
-pages/index.vue
+app/ui/pages/index.vue
 → useIndexPageModel
 
-pages/travel-planner/index.vue
+app/ui/pages/travel-planner/index.vue
 → useTravelPlannerIndexPageModel
 
-pages/user/index.vue
+app/ui/pages/user/index.vue
 → useUserIndexPageModel
 
-pages/user/details/[id].vue
+app/ui/pages/user/details/[id].vue
 → useUserDetailPageModel
 
-pages/user/edit/[id].vue
+app/ui/pages/user/edit/[id].vue
 → useUserEditPageModel
 ```
 
@@ -263,6 +271,8 @@ Module-scope の mutable reactive singleton は SSR request 間で state leak �
 ## 9. App-wide stores
 
 `app/stores/` は特定 Context に自然に所有されない application-wide shared reactive state のみに使用する。
+
+ここでいう application-wide は process-wide singleton を意味しない。SSR server 上では request / Nuxt app instance ごとに隔離し、hydration 後の client では current app instance の lifetime で共有する。
 
 例:
 
