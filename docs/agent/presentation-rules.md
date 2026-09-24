@@ -153,8 +153,6 @@ provider-owned useXxx
 
 ## 7. PageModel
 
-Page-specific coordination は `app/ui/page-models/` が所有する。
-
 PageModel は concrete page が必要とする複数責務を composition する UI coordination boundary。
 
 例:
@@ -171,6 +169,69 @@ page-specific derived state
 ```
 
 PageModel は Domain / Infrastructure を直接 bypass せず、UseCase / Execution / Presentation API を composition する。
+
+### 7.1 Placement
+
+PageModel は専用の top-level / shared `page-models/` directory に集約しない。
+
+対応する Nuxt page file の近くへ colocate する。
+
+```text
+pages/
+├─ index.vue
+├─ useIndexPageModel.ts
+└─ user/
+   ├─ index.vue
+   ├─ useUserIndexPageModel.ts
+   ├─ details/
+   │  ├─ [id].vue
+   │  └─ useUserDetailPageModel.ts
+   └─ edit/
+      ├─ [id].vue
+      └─ useUserEditPageModel.ts
+```
+
+PageModel は page-specific であり、その page の route / information architecture に ownership を持つため、page と同じ directory に置く。
+
+Application 自体が Travel Planner で root page がその main page なら、PageModel の名前空間を作る目的だけで `pages/travel-planner/` を追加しない。
+
+```text
+pages/index.vue
+→ useIndexPageModel
+```
+
+`pages/travel-planner/` を作るのは、実際の route / information architecture 上 `travel-planner` という section が存在する場合。
+
+### 7.2 Naming
+
+PageModel は route / filesystem structure と UI purpose を基本に命名する。
+
+```text
+pages/index.vue
+→ useIndexPageModel
+
+pages/travel-planner/index.vue
+→ useTravelPlannerIndexPageModel
+
+pages/user/index.vue
+→ useUserIndexPageModel
+
+pages/user/details/[id].vue
+→ useUserDetailPageModel
+
+pages/user/edit/[id].vue
+→ useUserEditPageModel
+```
+
+Naming rules:
+
+- `index.vue` は `Index` を明示する。例: `pages/user/index.vue → useUserIndexPageModel`。
+- Static directory / static filename は、原則として PageModel 名へ反映する。
+- Dynamic route parameter は routing mechanism なので、`[id]` → `Id` のように機械的には含めない。
+- Route segment が plural / technical wording の場合は、`details` → `Detail` のように UI purpose として自然な semantic name へ正規化してよい。
+- 名前を作るためだけに route directory を追加しない。Route structure は URL / information architecture を優先する。
+
+PageModel filename は function-primary module rule に従い、export function と同じ lower camel case を使用する。
 
 ## 8. State mechanism vs scope
 
