@@ -51,7 +51,7 @@ app/
 - `framework/`: この Repository が定義する reusable architectural contract / mechanism。
 - `support/`: Architecture Rule を定義しない domain-agnostic technical utility。
 - `ui/`: concrete UI composition / rendering。
-- `stores/`: 特定 Context に自然に所有されない application-wide shared reactive state。Store は semantic role であり、Pinia / `useState` 等の実装方式を意味しない。
+- `stores/`: 特定 Context に自然に所有されない application-wide shared reactive state。Store は semantic role であり、Pinia / `useState` 等の実装方式を意味しない。SSR server 上では request / Nuxt app instance 間で隔離し、client hydration 後は current app instance の lifetime で共有する。
 
 「複数 Context から使う」だけを理由に `framework/` へ移動しない。
 
@@ -109,7 +109,7 @@ Architecture-specific な concept を `support/` に generic utility として�
 - HTTP I/O は `$api` / `$fetch` 等による Promise-based I/O とする。
 - Request / Response transport boundary では Zod Schema を使用する。
 - Domain Entity / UI ViewModel を HTTP DTO として直接流用しない。
-- Context-specific Request / Response Schema は Context の `infrastructure/schemas/` に置く。
+- Client-side Context Infrastructure が利用する Request / Response Schema は、その Context の `infrastructure/schemas/` に置く。
 - generic Zod helper は `support/` に置ける。
 - Architecture-wide transport protocol は、複数 Context で共通 contract が実証された場合のみ `framework/transport/` への抽出を検討する。先に作らない。
 - Nitro server ingress / egress schema は server boundary が所有する。Client Context の `infrastructure/schemas/` を server から直接 import して共有しない。
