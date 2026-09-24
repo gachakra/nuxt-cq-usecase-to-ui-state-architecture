@@ -47,6 +47,16 @@ QueryUseCase.ts
 
 Nuxt / Vue filesystem convention に意味がある場合は Framework Convention を優先する。
 
+CQ Execution framework directory は:
+
+```text
+app/framework/cq-execution/
+```
+
+を使用する。
+
+`command-query-execution` / `CommandQueryExecution` を directory name として新規導入しない。
+
 ## 4. UseCase naming
 
 UseCase は `Subject + Operation + UseCase`。
