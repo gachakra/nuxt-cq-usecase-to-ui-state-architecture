@@ -204,19 +204,26 @@ Presentation は UseCase より UI 側に位置する。
 
 詳細は `docs/agent/presentation-rules.md` を参照する。
 
-基本責務:
+代表的な責務:
 
 ```text
 presentation/
 ├─ presenters/
-├─ view-models/
-├─ forms/          # 必要な場合
-└─ converters/     # 必要な場合
+├─ view-models/    # XxxForm もここ
+├─ converters/     # optional
+├─ states/         # optional
+├─ options/        # optional
+└─ validations/    # optional
 ```
 
+この tree を preset scaffold として要求しない。Vertical Slice で実際に責務が生じた directory だけを作る。
+
 - Presenter は read-only display ViewModel への pure transformation を基本とする。
-- ViewModel / Form は UI purpose-oriented naming を使う。
-- Form の reactive editing lifecycle は Presenter と分離する。
+- ViewModel / Form は UI purpose-oriented naming を使い、`XxxForm` は ViewModel の一種として `view-models/` を canonical placement とする。
+- Form 専用の `forms/` umbrella directory は作らない。
+- `states/` は Context Presentation が所有する named reactive identity / lifecycle contract に限定する。単に stateful / reactive であることだけでは配置理由にしない。
+- `options/` / `validations/` は、単純な companion operation では足りない独立 policy が成立した場合のみ導入する。
+- Presentation boundary の複雑な representation conversion は `Converter`、Infrastructure の transport / persistence mapping は `Mapper` と呼び分ける。generic `Converter<S, D>` / `Mapper<S, D>` abstraction は先回りで作らない。
 - `useXxx` は既存の `Xxx` concept への accessor / reactive adapter として扱う。
 - state-management mechanism は隠蔽してよいが、scope / identity / lifetime は API contract とする。
 - PageModel は必須 abstraction ではない。Page が Execution / Presentation API を直接 declarative に composition して十分明瞭な場合は作らない。複数 Execution、Form、navigation、notification 等の page-specific orchestration が実際に生じ、Page Component から responsibility を分離する必要が出た時点で導入する。導入時は configured Nuxt pages directory（この Repository では `app/ui/pages/`）内の対応 page file と同じ route directory に colocateし、独立した `page-models/` directory へ集約しない。将来の複雑化を予測して先回りで作らない。
