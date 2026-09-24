@@ -28,6 +28,16 @@ app/
 └─ ui/
 ```
 
+### 2.1 Stores are not framework
+
+`app/stores/` は framework module ではない。
+
+特定 Context に自然に所有されない application-wide shared reactive state を保持するための Application-level ownership boundary とする。
+
+Store は Pinia 等の concrete state-management mechanism を意味しない。
+
+Context-specific state は、まず Context Presentation 内の `useXxx` API で encapsulate することを検討する。
+
 ## 3. Current framework modules
 
 ### 3.1 cq-execution
