@@ -5,6 +5,7 @@
 詳細規約:
 
 - Architecture / boundary / CQ / Error: `docs/agent/architecture-rules.md`
+- Framework ownership / placement: `docs/agent/framework-rules.md`
 - TypeScript / Vue / Nuxt の記述、命名、Formatting、Module Design: `docs/agent/coding-rules.md`
 
 関連領域を変更する場合は、実装前に該当文書を確認すること。
@@ -32,6 +33,43 @@ Imperative CQ UseCases
 - UI は Execution State を declarative に利用する。
 - Execution State を別 `ref` へ複製して二重管理しない。
 
+## Top-level ownership
+
+主要な top-level role は次の通り。
+
+```text
+app/
+├─ contexts/
+├─ framework/
+├─ support/
+├─ stores/
+└─ ui/
+```
+
+- `contexts/`: concrete Domain / Application / Infrastructure / Presentation meaning。
+- `framework/`: この Repository が定義する reusable architectural contract / mechanism。
+- `support/`: Architecture Rule を定義しない domain-agnostic technical utility。
+- `ui/`: concrete UI composition / rendering。
+- `stores/`: UI-side shared reactive state。
+
+「複数 Context から使う」だけを理由に `framework/` へ移動しない。
+
+## Framework
+
+現時点で framework が所有する中心概念:
+
+```text
+app/framework/
+├─ cq-execution/
+└─ error/
+```
+
+`cq-execution` は CQ UseCase contract と Reactive Execution mechanism を所有する。
+
+`error` は AppError / UseCaseError / UiError 等の architecture-wide Error vocabulary を所有する。
+
+Architecture-specific な concept を `support/` に generic utility として置かない。
+
 ## Context / Kernel / Capability
 
 - 最上位の Domain Boundary は Context。
@@ -45,6 +83,7 @@ Imperative CQ UseCases
 ## CQ UseCases
 
 - Query と Command を UseCase level で分離する。
+- `QueryUseCase` / `CommandUseCase` contract は `app/framework/cq-execution/` が所有する。
 - Query は `createQueryExecution` で Nuxt AsyncData-backed state へ接続する。
 - Command は custom `createCommandExecution` を使用する。
 - CommandExecution に AsyncData を流用しない。
@@ -56,6 +95,9 @@ Imperative CQ UseCases
 - HTTP I/O は `$api` / `$fetch` 等による Promise-based I/O とする。
 - Request / Response transport boundary では Zod Schema を使用する。
 - Domain Entity / UI ViewModel を HTTP DTO として直接流用しない。
+- Context-specific Request / Response Schema は Context の `infrastructure/schemas/` に置く。
+- generic Zod helper は `support/` に置ける。
+- Architecture-wide transport protocol は、複数 Context で共通 contract が実証された場合のみ `framework/transport/` への抽出を検討する。先に作らない。
 
 ## Naming
 
@@ -88,11 +130,15 @@ Concrete UseCase 名へ機械的に `Query` / `Command` を追加しない。
 ## Errors
 
 - Application-defined Error の最上位 abstraction は `AppError`。
+- `AppError` / `UseCaseError` / `UiError` の architecture-level contract は `app/framework/error/` が所有する。
+- Concrete Domain / Infrastructure / UseCase / Presentation Error は意味を所有する Context 側へ置く。
 - UseCase は lower-level Error を catch し、Application Meaning を持つ Concrete UseCaseError へ変換する。
 - semantics を generic な `toUseCaseError()` 一箇所へ集約しない。
 - Presentation 側では UseCaseError を `UiError` へ変換する。
 - UiError へ変換する直前までは original cause / traceability を保持する。
-- HTTP boundary を跨ぐ場合は `traceId` / `errorId` 等で Server-side Error と関連付ける。
+- `traceId` は Error 専用ではなく request / operation / distributed trace 全体を相関付ける identifier として扱う。
+- Error 発生時は、その Error が属する trace の `traceId` を Error metadata / response に含めてもよい。
+- 個別 Error Event 自体を識別する必要がある場合は `errorId` 等を別概念として使用する。
 
 ## Named constant sets
 
@@ -116,9 +162,19 @@ Tree-shaking のためだけにこれらを standalone function へ変更しな�
 
 ## Execution placement
 
-Execution の Architecture 上の責務は確定しているが、最終的な physical directory placement は未確定。
+Execution の physical ownership は確定済み。
 
-現在の実装は `app/ui/execution/` にある。明示的な決定が行われるまでは既存配置を維持し、`app/support/execution/` 等へ独断で移動しない。
+```text
+app/framework/cq-execution/
+```
+
+へ配置する。
+
+Execution は UI-side adapter という責務を持つが、concrete UI の一部ではなく、この Architecture が提供する reusable mechanism として `framework/` が所有する。
+
+旧 `app/ui/execution/` を新規コードの配置基準にしない。
+
+既存ファイルの移動は、明示的に依頼された refactor の中で行う。
 
 ## Source readability
 
