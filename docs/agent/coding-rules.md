@@ -22,13 +22,112 @@ type-only dependency には `import type` を使用する。
 
 Import の多さを理由に dependency を暗黙化しない。
 
-## 2. Barrel files
+## 2. Do not use `app/composables/`
+
+`app/composables/` を generic code category として使用しない。
+
+これは Vue composable を禁止するルールではない。
+
+例えば次は許可する。
+
+```ts
+export function useTravelPlanEditor() {
+  // ...
+}
+```
+
+ただし配置は:
+
+```text
+contexts/.../presentation/presenters/useTravelPlanEditor.ts
+```
+
+のように、その function が持つ architectural responsibility / ownership で決める。
+
+### Why
+
+#### Composable is an implementation form, not a responsibility
+
+`composable` という語が示すのは、主に Vue Composition API を利用して再利用可能な state / logic を構成する function であること。
+
+それだけでは、次のどれが所有者か分からない。
+
+```text
+Domain
+Application
+Presentation
+Framework
+Application-wide Store
+Technical Support
+```
+
+この Repository では implementation form より responsibility / ownership を優先して file placement を決める。
+
+#### Reusable function extraction is ordinary module design
+
+処理を function / module として切り出し再利用することは通常の code organization であり、それ自体を独立した Architecture Layer / Directory にしない。
+
+#### Avoid an architectural dumping ground
+
+Generic `composables/` は ownership が判断しにくい code の逃げ場になりやすい。
+
+次のような dependency が無秩序に混在する状態を避ける。
+
+```text
+composable → Repository
+composable → HTTP
+composable → useState
+composable → router
+composable → Context-specific Presentation
+```
+
+Code は本来の owner へ配置する。
+
+#### Keep explicit dependency visibility
+
+Nuxt の `app/composables/` convention は auto-import と組み合わせて使われることが多い。
+
+この Repository は explicit imports を Dependency Graph の documentation として扱うため、generic composables directory / auto-import based discovery に依存しない。
+
+#### Hide state lifetime and sharing strategy
+
+`useXxx` API の consumer は、その内部 state が次のどれかを原則として知る必要がない。
+
+```text
+ref / reactive
+Nuxt useState
+Pinia
+provide / inject
+other reactive mechanisms
+```
+
+Local / shared / application-wide という lifetime / sharing strategy は、その責務を所有する abstraction の内部へ隠蔽する。
+
+### Placement examples
+
+```text
+Context-specific Presentation logic
+→ contexts/.../presentation/presenters/useXxx.ts
+
+Application-wide shared reactive state
+→ app/stores/useXxxStore.ts
+
+CQ reactive adaptation
+→ app/framework/cq-execution/
+
+Architecture-independent technical helper
+→ app/support/
+```
+
+`useXxx` prefix を持つこと自体は placement rule ではない。
+
+## 3. Barrel files
 
 巨大な Barrel File で Dependency Origin を隠さない。
 
 小さく意図的な Public Boundary としての Barrel は、明確な理由がある場合のみ使用してよい。
 
-## 3. Filename
+## 4. Filename
 
 Architecture-defined file で Named Abstraction が中心の場合は PascalCase。
 
@@ -57,7 +156,7 @@ app/framework/cq-execution/
 
 `command-query-execution` / `CommandQueryExecution` を directory name として新規導入しない。
 
-## 4. UseCase naming
+## 5. UseCase naming
 
 UseCase は `Subject + Operation + UseCase`。
 
@@ -75,7 +174,7 @@ generic retrieval では `Get` より `Find` を優先する。
 
 Concrete UseCase 名へ機械的に `Query` / `Command` を追加しない。
 
-## 5. File responsibility
+## 6. File responsibility
 
 Rule は `one export per file` ではない。
 
@@ -83,7 +182,7 @@ Rule は `one coherent architectural responsibility per file`。
 
 `QueryUseCase` と `QueryExecution`、`CommandUseCase` と `CommandExecution` を同一 file にまとめない。
 
-## 6. Human-readable vertical spacing
+## 7. Human-readable vertical spacing
 
 minimum line count より scanability を優先する。
 
@@ -115,7 +214,7 @@ export interface QueryExecution<
 }
 ```
 
-## 7. Function body spacing
+## 8. Function body spacing
 
 Function 内では meaningful processing step の間に空行を入れる。
 
@@ -137,7 +236,7 @@ return public shape
 
 空行だけで十分に構造が見える場合、section comment を追加しない。
 
-## 8. Do not add empty lines mechanically
+## 9. Do not add empty lines mechanically
 
 Whitespace を最大化することが目的ではない。
 
@@ -145,7 +244,7 @@ Block 開始直後・終了直前の空行を Rule として要求しない。
 
 Formatter と継続的に衝突する Formatting Rule を作らない。
 
-## 9. Return object readability
+## 10. Return object readability
 
 複数 member を返す Architecture Factory では、return object を Public API Shape として読みやすく保つ。
 
@@ -184,7 +283,7 @@ Simple な return object の property 間には機械的に空行を入れない
 
 単純 alias を必ず local variable 化する必要はない。目的は return expression 内に implementation logic を混在させないことである。
 
-## 10. JSDoc / TSDoc
+## 11. JSDoc / TSDoc
 
 Architecture Abstraction には比較的厚めの Documentation を付ける。
 
@@ -218,7 +317,7 @@ Forbidden dependencies
 
 Code を言い換えるだけの Comment は避ける。
 
-## 11. Named constant sets
+## 12. Named constant sets
 
 Named Constant Set は原則として次を使用する。
 
@@ -241,7 +340,7 @@ Runtime Value と Type は同じ名前を使用してよい。
 
 Magic String や意味のある Anonymous Literal Union を必要以上にばらまかない。
 
-## 12. Concept-owned operations
+## 13. Concept-owned operations
 
 Operation が自然に Named Concept に属する場合は `Concept.operation()` を優先する。
 
@@ -265,7 +364,7 @@ Semantic Cohesion
 
 Domain Behavior と UseCase Orchestration を混同しない。
 
-## 13. Tree-shaking and module design
+## 14. Tree-shaking and module design
 
 Standalone ESM export が object property より fine-grained tree-shaking に有利な場合があることは理解する。
 
@@ -301,7 +400,7 @@ actual bundle measurement
 
 Domain / Application API を hypothetical bundle concern だけで redesign しない。
 
-## 14. Formatting principle
+## 15. Formatting principle
 
 > Vertical whitespace を使って conceptual boundary を可視化する。
 
