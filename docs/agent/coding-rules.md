@@ -161,9 +161,42 @@ createQueryExecution.ts
 watchQueryExecution.ts
 useTravelPlanForm.ts
 useAppShellStore.ts
+useUserIndexPageModel.ts
+useUserDetailPageModel.ts
 ```
 
 `useXxx` / `createXxx` / `watchXxx` の function-primary module を PascalCase にしない。
+
+### PageModel naming
+
+PageModel は対応する Nuxt page と同じ route directory に colocate し、route / filesystem structure と UI purpose を名前へ反映する。
+
+```text
+pages/index.vue
+→ pages/useIndexPageModel.ts
+→ useIndexPageModel
+
+pages/user/index.vue
+→ pages/user/useUserIndexPageModel.ts
+→ useUserIndexPageModel
+
+pages/user/details/[id].vue
+→ pages/user/details/useUserDetailPageModel.ts
+→ useUserDetailPageModel
+
+pages/user/edit/[id].vue
+→ pages/user/edit/useUserEditPageModel.ts
+→ useUserEditPageModel
+```
+
+原則:
+
+- `index.vue` は root 以外でも `Index` を PageModel 名に明示する。
+- Static directory / page segment は名前の context として反映する。
+- Dynamic parameter の `[id]` 等は機械的に `Id` として名前へ含めない。
+- `details` → `Detail` のように、UI purpose として自然な semantic name へ正規化してよい。
+- Application 名を PageModel 名へ入れるためだけに不要な route directory を作らない。
+- PageModel 専用の `app/ui/page-models/` directory は作らない。
 
 Nuxt / Vue filesystem convention に意味がある場合は Framework Convention を優先する。
 
