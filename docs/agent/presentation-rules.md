@@ -88,6 +88,34 @@ export const TravelPlanEditForm = {
 
 Class は禁止しない。Construction control、複数 field にまたがる invariant、model-specific behavior、immutable update 等を encapsulate する必要がある場合に選択する。
 
+### 3.1 Form と persisted Draft の境界
+
+`XxxForm` は現在の UI が編集する Presentation data model であり、Domain の persisted Draft とは別概念。
+
+```text
+UserEditForm
+= page / component が現在編集している Presentation representation
+
+UserCreationDraft / UserEditDraft
+= server-side に永続化され、独立 identity / lifecycle を持つ work-in-progress snapshot
+```
+
+画面を開いて submit するまでの一時的な入力だけなら Domain Draft を作らず、`XxxForm` に留める。
+
+次のような要件が成立した場合にのみ、Domain 側の `XxxCreationDraft` / `XxxEditDraft` を検討する。
+
+```text
+persistence
+resume
+autosave
+sharing / ownership
+expiration / cleanup
+independent authorization
+concurrency control
+```
+
+Presentation State が持つ `current draft` 等の語は reactive editing state を指す場合がある。Domain persisted Draft と混同しないよう、architecture-facing concept では purpose を含む具体名を使用する。
+
 ## 4. Presentation conversion
 
 UseCase Output / Application Value / Domain Object と Presentation model 間の変換は Presentation Boundary の責務。
@@ -342,14 +370,18 @@ Configured Nuxt pages directory（この Repository では `app/ui/pages/`）内
 app/ui/pages/
 ├─ index.vue
 ├─ useIndexPageModel.ts
-└─ user/
+└─ users/
    ├─ index.vue
+   ├─ new.vue
    ├─ useUserIndexPageModel.ts
-   ├─ details/
-   │  ├─ [id].vue
-   │  └─ useUserDetailPageModel.ts
-   └─ edit/
-      ├─ [id].vue
+   ├─ useUserNewPageModel.ts
+   ├─ creation-drafts/
+   │  ├─ [draftId].vue
+   │  └─ useUserCreationDraftPageModel.ts
+   └─ [id]/
+      ├─ index.vue
+      ├─ edit.vue
+      ├─ useUserDetailPageModel.ts
       └─ useUserEditPageModel.ts
 ```
 
@@ -368,6 +400,8 @@ app/ui/pages/index.vue
 
 PageModel は route / filesystem structure と UI purpose を基本に命名する。
 
+Resource-oriented area では stable identity を中心に resource / identity first route を default とする。REST API の path を UI へコピーする規則ではなく、UI information architecture を優先する。
+
 ```text
 app/ui/pages/index.vue
 → useIndexPageModel
@@ -375,22 +409,37 @@ app/ui/pages/index.vue
 app/ui/pages/travel-planner/index.vue
 → useTravelPlannerIndexPageModel
 
-app/ui/pages/user/index.vue
+app/ui/pages/users/index.vue
 → useUserIndexPageModel
 
-app/ui/pages/user/details/[id].vue
+app/ui/pages/users/new.vue
+→ useUserNewPageModel
+
+app/ui/pages/users/[id]/index.vue
 → useUserDetailPageModel
 
-app/ui/pages/user/edit/[id].vue
+app/ui/pages/users/[id]/edit.vue
 → useUserEditPageModel
+
+app/ui/pages/users/creation-drafts/[draftId].vue
+→ useUserCreationDraftPageModel
+
+app/ui/pages/users/[userId]/edit-drafts/[draftId].vue
+→ useUserEditDraftPageModel
 ```
 
-Naming rules:
+Naming / route rules:
 
-- `index.vue` は `Index` を明示する。例: `pages/user/index.vue → useUserIndexPageModel`。
-- Static directory / static filename は、原則として PageModel 名へ反映する。
-- Dynamic route parameter は routing mechanism なので、`[id]` → `Id` のように機械的には含めない。
-- Route segment が plural / technical wording の場合は、`details` → `Detail` のように UI purpose として自然な semantic name へ正規化してよい。
+- Root / collection の `index.vue` は `Index` を明示する。
+- Identity-bound な `[id]/index.vue` は resource の default/detail representation とみなし、PageModel 名は `Detail` 等の UI purpose へ semantic normalization してよい。
+- Static directory / static filename は原則として PageModel 名の context に反映する。
+- Dynamic route parameter は routing mechanism なので、`[id]` / `[draftId]` → `Id` のように機械的には含めない。
+- Route が `users` のような plural segment でも、code symbol は semantic concept に合わせて `User` のように singular へ正規化してよい。
+- Collection / multiple resource instances は plural route、singleton resource / singleton application area は singular route を default とする。
+- `/users/new` はまだ persisted identity がない create UI destination。実際の creation は Command UseCase が担う。
+- Persisted CreationDraft が独立 identity を持つ場合は `/users/creation-drafts/:draftId` 等、identity の種類が判別できる route を使う。通常の一時編集は `/users/:userId/edit` + `XxxForm` で足り、persisted EditDraft が必要な場合のみ `edit-drafts` 等を導入する。
+- `new` 等の static operation segment と dynamic slug / id が衝突し得る場合は reserved value または衝突しない route design を選ぶ。
+- Dashboard / cross-resource search / wizard / report 等、task / experience-oriented UI は resource route を強制せず、その information architecture を優先する。
 - 名前を作るためだけに route directory を追加しない。Route structure は URL / information architecture を優先する。
 
 PageModel filename は function-primary module rule に従い、export function と同じ lower camel case を使用する。
