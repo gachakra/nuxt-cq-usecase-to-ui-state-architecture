@@ -250,7 +250,7 @@ Domain/Application Value
 
 Domain Entity / UI ViewModel / Raw API Response を transport shape と直接流用しない。
 
-Context / Endpoint 固有の Request / Response Schema は Context の `infrastructure/schemas/` に置く。
+Client-side Context Infrastructure が利用する Request / Response Schema は、その Context の `infrastructure/schemas/` に置く。
 
 Zod を使うという理由だけで `support/` や `framework/` へ移動しない。
 
@@ -322,7 +322,7 @@ Execution が `failure` と `error` を分離する場合:
 
 `app/stores/` は application-wide shared reactive state のために使用する。
 
-Store API は application-wide identity / lifetime を contract として明示する。
+Store API は application-wide identity / lifetime を contract として明示する。SSR server 上では request / Nuxt app instance ごとに隔離し、hydration 後の client では current app instance の lifetime で共有する。Process-wide singleton として扱わない。
 
 Store は architectural role であり、Pinia / `useState` / その他の concrete mechanism を Public Architecture として固定しない。
 
