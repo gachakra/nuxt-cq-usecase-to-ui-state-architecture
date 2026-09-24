@@ -33,7 +33,7 @@ Import の多さを理由に dependency を暗黙化しない。
 例えば次は許可する。
 
 ```ts
-export function useTravelPlanEditor() {
+export function useTravelPlanForm() {
   // ...
 }
 ```
@@ -169,23 +169,25 @@ useUserDetailPageModel.ts
 
 ### PageModel naming
 
-PageModel は対応する Nuxt page と同じ route directory に colocate し、route / filesystem structure と UI purpose を名前へ反映する。
+PageModel は configured Nuxt pages directory（この Repository では `app/ui/pages/`）内で、対応する Nuxt page と同じ route directory に colocate する。
+
+Route / filesystem structure と UI purpose を名前へ反映する。
 
 ```text
-pages/index.vue
-→ pages/useIndexPageModel.ts
+app/ui/pages/index.vue
+→ app/ui/pages/useIndexPageModel.ts
 → useIndexPageModel
 
-pages/user/index.vue
-→ pages/user/useUserIndexPageModel.ts
+app/ui/pages/user/index.vue
+→ app/ui/pages/user/useUserIndexPageModel.ts
 → useUserIndexPageModel
 
-pages/user/details/[id].vue
-→ pages/user/details/useUserDetailPageModel.ts
+app/ui/pages/user/details/[id].vue
+→ app/ui/pages/user/details/useUserDetailPageModel.ts
 → useUserDetailPageModel
 
-pages/user/edit/[id].vue
-→ pages/user/edit/useUserEditPageModel.ts
+app/ui/pages/user/edit/[id].vue
+→ app/ui/pages/user/edit/useUserEditPageModel.ts
 → useUserEditPageModel
 ```
 
@@ -197,8 +199,7 @@ pages/user/edit/[id].vue
 - `details` → `Detail` のように、UI purpose として自然な semantic name へ正規化してよい。
 - Application 名を PageModel 名へ入れるためだけに不要な route directory を作らない。
 - PageModel 専用の `app/ui/page-models/` directory は作らない。
-
-Nuxt / Vue filesystem convention に意味がある場合は Framework Convention を優先する。
+- PageModel は page ごとの必須 abstraction ではない。Page component が Execution / Presentation API を直接 declarative に composition して十分読みやすい場合は作らない。
 
 CQ Execution framework directory は:
 
