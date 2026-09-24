@@ -2,7 +2,7 @@
 
 この文書は、この Repository の Architecture を変更・実装する Coding Agent 向けの詳細規約である。
 
-Framework ownership の詳細は `docs/agent/framework-rules.md` を参照すること。
+Framework ownership の詳細は `docs/agent/framework-rules.md`、Presentation ownership の詳細は `docs/agent/presentation-rules.md` を参照すること。
 
 ## 1. Core model
 
@@ -86,7 +86,7 @@ Query と Command は UseCase level で意味を分離する。
 
 Concrete UseCase は Context 側が所有する。
 
-### 3.1 Query
+### 4.1 Query
 
 ```text
 QueryUseCase
@@ -107,7 +107,7 @@ clear
 refresh
 ```
 
-### 3.2 Command
+### 4.2 Command
 
 ```text
 CommandUseCase
@@ -202,83 +202,25 @@ selection synchronization
 
 Presentation は UseCase より UI 側に位置する。
 
+詳細は `docs/agent/presentation-rules.md` を参照する。
+
+基本責務:
+
 ```text
 presentation/
 ├─ presenters/
-└─ view-models/
+├─ view-models/
+├─ forms/          # 必要な場合
+└─ converters/     # 必要な場合
 ```
 
-ViewModel は UI purpose-oriented naming を使う。
-
-```text
-UserEditForm
-UserEditOverview
-UserListItem
-UserSearchResult
-UserDetailHeader
-```
-
-### 9.1 Context-owned presentation state
-
-Context 内で完結する reactive UI state は、その Context の Presentation が所有することを第一選択とする。
-
-代表的な配置:
-
-```text
-contexts/.../presentation/
-├─ presenters/
-│  └─ useXxx.ts
-└─ view-models/
-   └─ XxxViewModel.ts
-```
-
-`useXxx` は UI-purpose ViewModel や UI state を consumer へ公開する Presentation API として使用できる。
-
-重要なのは、consumer に state lifetime / sharing mechanism を漏らさないこと。
-
-例えば `useXxx` の内部実装は必要に応じて次を使い分けてよい。
-
-```text
-ref / reactive
-Nuxt useState
-Pinia
-provide / inject
-other reactive state mechanisms
-```
-
-Consumer は原則として内部 mechanism に依存せず、同じ Presentation API を利用する。
-
-これにより、state を local に保持するか application/request scope で共有するかを、Presentation Boundary の内側で変更できる。
-
-ただし Execution が既に所有する `data` / `error` / `status` / `pending` 等を別 state へ mirror してはならない。
-
-### 9.2 Application-wide stores
-
-`app/stores/` は、特定 Context に自然に所有されず、Application 全体の複数 UI composition から同じ reactive identity を共有する必要がある state に限定する。
-
-例:
-
-```text
-application navigation
-sidebar / drawer
-command palette
-global overlay / modal host
-app-wide UI preference
-```
-
-ここでいう Store は semantic role であり、Pinia を意味しない。
-
-```text
-Store
-= application-wide shared reactive state role
-
-ref / useState / Pinia / provide-inject
-= implementation mechanism
-```
-
-Context 内で Presentation が自然に所有できる state は、shared であってもまず Context Presentation 内で encapsulate できないか検討する。
-
-`app/stores/` を generic な state dumping ground にしない。
+- Presenter は read-only display ViewModel への pure transformation を基本とする。
+- ViewModel / Form は UI purpose-oriented naming を使う。
+- Form の reactive editing lifecycle は Presenter と分離する。
+- `useXxx` は既存の `Xxx` concept への accessor / reactive adapter として扱う。
+- state-management mechanism は隠蔽してよいが、scope / identity / lifetime は API contract とする。
+- Page 全体の orchestration は `app/ui/page-models/` が所有する。
+- Execution State を Presentation State へ mirror しない。
 
 ## 10. Domain ownership
 
@@ -315,6 +257,16 @@ Zod を使うという理由だけで `support/` や `framework/` へ移動し�
 Domain / Architecture Meaning を持たない generic Zod helper は `support/` に置ける。
 
 複数 Context が従う共通 transport envelope / trace contract 等が実際に成立した場合のみ `app/framework/transport/` への抽出を検討する。先回りで作らない。
+
+### 11.1 Nitro server boundary
+
+Nitro server の request ingress / response egress schema は server boundary が所有する。
+
+Endpoint 固有で小さい schema は `server/api/**` に co-locate してよい。Server 内で再利用される場合は server-side の purpose-oriented schema module へ分離する。
+
+Client Context の `infrastructure/schemas/` は client transport boundary の contract であり、Nitro server から直接 import して共有しない。
+
+Client / Server の両方が同一 schema module に依存する必要が実証された場合のみ、neutral cross-runtime transport contract として別途 Architecture Decision を行う。
 
 ## 12. Error architecture
 
@@ -370,6 +322,8 @@ Execution が `failure` と `error` を分離する場合:
 
 `app/stores/` は application-wide shared reactive state のために使用する。
 
+Store API は application-wide identity / lifetime を contract として明示する。
+
 Store は architectural role であり、Pinia / `useState` / その他の concrete mechanism を Public Architecture として固定しない。
 
 Context-owned Presentation State の default placement は Context の `presentation/` とし、`app/stores/` へ安易に昇格させない。
@@ -400,7 +354,19 @@ ui       → framework
 ui       → contexts
 ```
 
-## 16. Vertical slice policy
+## 16. Legacy migration policy
+
+Architecture docs は target layout を定義するが、既存 code には legacy layout が残る。
+
+同一 mechanism の old/new path を並行運用しない。
+
+- 小さな fix で migration が scope 外なら、その mechanism の legacy path 内で完結してよい。
+- 新しい architecture member を追加する場合は、可能なら coherent mechanism 全体を target layout へ migration してから追加する。
+- Migration できない場合は target path に parallel implementation を作らず、legacy path に留める。
+- Migration を開始したら、同一 mechanism の files / imports を同じ change でまとめて移す。
+- `cq-execution` は Query / Command / shared / UseCase contracts を含む module 全体を migration unit とする。
+
+## 17. Vertical slice policy
 
 Architecture Framework を先に大量実装しない。
 
@@ -436,7 +402,7 @@ UI
 → UI
 ```
 
-## 17. Architecture modification policy
+## 18. Architecture modification policy
 
 問題を発見しても一般的 Pattern へ独断で置き換えない。
 
