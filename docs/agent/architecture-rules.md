@@ -219,7 +219,7 @@ presentation/
 - Form の reactive editing lifecycle は Presenter と分離する。
 - `useXxx` は既存の `Xxx` concept への accessor / reactive adapter として扱う。
 - state-management mechanism は隠蔽してよいが、scope / identity / lifetime は API contract とする。
-- Page 全体の orchestration は PageModel が所有し、対応する `pages/**` の page file と同じ route directory に colocate する。独立した `page-models/` directory へ集約しない。
+- PageModel は必須 abstraction ではない。Page が Execution / Presentation API を直接 declarative に composition して十分明瞭な場合は作らない。複数 Execution、Form、navigation、notification 等の page-specific orchestration が実際に生じ、Page Component から responsibility を分離する必要が出た時点で導入する。導入時は configured Nuxt pages directory（この Repository では `app/ui/pages/`）内の対応 page file と同じ route directory に colocateし、独立した `page-models/` directory へ集約しない。将来の複雑化を予測して先回りで作らない。
 - Execution State を Presentation State へ mirror しない。
 
 ## 10. Domain ownership
