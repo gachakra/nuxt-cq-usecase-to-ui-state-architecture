@@ -6,10 +6,10 @@ import { TravelPlanStatus } from '~/contexts/Travel/kernel/TravelPlan/domain/enu
 import { TravelPlanId } from '~/contexts/Travel/kernel/TravelPlan/domain/ids/TravelPlanId'
 import type { TravelPlanRepository } from '~/contexts/Travel/kernel/TravelPlan/domain/repositories/TravelPlanRepository'
 import { TravelPlanRepositoryError } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/errors/TravelPlanRepositoryError'
-import { TravelPlanGetUseCase } from '~/contexts/Travel/kernel/TravelPlan/usecases/TravelPlanGetUseCase'
+import { TravelPlanFindUseCase } from '~/contexts/Travel/kernel/TravelPlan/usecases/TravelPlanFindUseCase'
 import { TravelPlanRenameUseCase } from '~/contexts/Travel/kernel/TravelPlan/usecases/TravelPlanRenameUseCase'
-import { TravelPlanGetUseCaseError } from '~/contexts/Travel/kernel/TravelPlan/usecases/errors/TravelPlanGetUseCaseError'
-import { TravelPlanGetUseCaseErrorCode } from '~/contexts/Travel/kernel/TravelPlan/usecases/errors/TravelPlanGetUseCaseErrorCode'
+import { TravelPlanFindUseCaseError } from '~/contexts/Travel/kernel/TravelPlan/usecases/errors/TravelPlanFindUseCaseError'
+import { TravelPlanFindUseCaseErrorCode } from '~/contexts/Travel/kernel/TravelPlan/usecases/errors/TravelPlanFindUseCaseErrorCode'
 import { TravelPlanRenameUseCaseError } from '~/contexts/Travel/kernel/TravelPlan/usecases/errors/TravelPlanRenameUseCaseError'
 import { TravelPlanRenameUseCaseErrorCode } from '~/contexts/Travel/kernel/TravelPlan/usecases/errors/TravelPlanRenameUseCaseErrorCode'
 
@@ -26,7 +26,7 @@ const plan = TravelPlan.new({
 describe('TravelPlan UseCases', () => {
   it('returns a plan through the query UseCase', async () => {
     const repository = repositoryStub()
-    const useCase = new TravelPlanGetUseCase(repository, plan.id)
+    const useCase = new TravelPlanFindUseCase(repository, plan.id)
 
     await expect(useCase.execute()).resolves.toEqual({ plan })
   })
@@ -41,12 +41,12 @@ describe('TravelPlan UseCases', () => {
         throw TravelPlanRepositoryError.from(transportError)
       },
     })
-    const useCase = new TravelPlanGetUseCase(repository, plan.id)
+    const useCase = new TravelPlanFindUseCase(repository, plan.id)
 
     const failure = await useCase.execute().catch(error => error)
 
-    expect(failure).toBeInstanceOf(TravelPlanGetUseCaseError)
-    expect(failure.code).toBe(TravelPlanGetUseCaseErrorCode.Unavailable)
+    expect(failure).toBeInstanceOf(TravelPlanFindUseCaseError)
+    expect(failure.code).toBe(TravelPlanFindUseCaseErrorCode.Unavailable)
     expect(failure.traceId).toBe('trace-123')
     expect(failure.cause).toBeInstanceOf(TravelPlanRepositoryError)
     expect(failure.cause.cause).toBe(transportError)

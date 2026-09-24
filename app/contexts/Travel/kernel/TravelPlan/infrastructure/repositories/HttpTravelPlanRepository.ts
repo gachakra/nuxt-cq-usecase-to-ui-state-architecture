@@ -5,6 +5,7 @@ import type { TravelPlanRepository } from '~/contexts/Travel/kernel/TravelPlan/d
 import { TravelPlanRepositoryError } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/errors/TravelPlanRepositoryError'
 import { TravelPlanMapper } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/mappers/TravelPlanMapper'
 import type { TravelPlanHttpClient } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/repositories/TravelPlanHttpClient'
+import { TravelPlanHttpMethod } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/repositories/TravelPlanHttpMethod'
 
 /**
  * HTTP-backed implementation of the TravelPlanRepository domain port.
@@ -19,7 +20,7 @@ export class HttpTravelPlanRepository implements TravelPlanRepository {
   public async findById(id: TravelPlanId): Promise<TravelPlan> {
     try {
       const response = await this.httpClient(`/api/travel-plans/${id}`, {
-        method: 'GET',
+        method: TravelPlanHttpMethod.Find,
       })
 
       return TravelPlanMapper.toDomain(response)
@@ -35,7 +36,7 @@ export class HttpTravelPlanRepository implements TravelPlanRepository {
       const request = TravelPlanMapper.toRenameRequest(title)
       const response = await this.httpClient(`/api/travel-plans/${id}`, {
         body: request,
-        method: 'PATCH',
+        method: TravelPlanHttpMethod.Rename,
       })
 
       return TravelPlanMapper.toDomain(response)

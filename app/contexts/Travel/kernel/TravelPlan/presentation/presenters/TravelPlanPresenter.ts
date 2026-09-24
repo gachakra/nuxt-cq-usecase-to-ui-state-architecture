@@ -1,9 +1,9 @@
 import { TravelPlanStatus } from '~/contexts/Travel/kernel/TravelPlan/domain/enums/TravelPlanStatus'
 import type { TravelPlanOverview } from '~/contexts/Travel/kernel/TravelPlan/presentation/view-models/TravelPlanOverview'
-import type { TravelPlanGetOutput } from '~/contexts/Travel/kernel/TravelPlan/usecases/dto/TravelPlanGetOutput'
+import type { TravelPlanFindOutput } from '~/contexts/Travel/kernel/TravelPlan/usecases/dto/TravelPlanFindOutput'
 import type { TravelPlanRenameOutput } from '~/contexts/Travel/kernel/TravelPlan/usecases/dto/TravelPlanRenameOutput'
 
-type TravelPlanOutput = TravelPlanGetOutput | TravelPlanRenameOutput
+type TravelPlanOutput = TravelPlanFindOutput | TravelPlanRenameOutput
 
 const millisecondsPerDay = 86_400_000
 const dateFormatter = new Intl.DateTimeFormat('ja-JP', {

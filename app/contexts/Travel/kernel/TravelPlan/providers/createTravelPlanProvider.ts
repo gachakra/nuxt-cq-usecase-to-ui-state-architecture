@@ -1,7 +1,7 @@
 import { TravelPlanId } from '~/contexts/Travel/kernel/TravelPlan/domain/ids/TravelPlanId'
 import { HttpTravelPlanRepository } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/repositories/HttpTravelPlanRepository'
 import type { TravelPlanHttpClient } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/repositories/TravelPlanHttpClient'
-import { TravelPlanGetUseCase } from '~/contexts/Travel/kernel/TravelPlan/usecases/TravelPlanGetUseCase'
+import { TravelPlanFindUseCase } from '~/contexts/Travel/kernel/TravelPlan/usecases/TravelPlanFindUseCase'
 import { TravelPlanRenameUseCase } from '~/contexts/Travel/kernel/TravelPlan/usecases/TravelPlanRenameUseCase'
 
 /**
@@ -18,7 +18,7 @@ export function createTravelPlanProvider(
   const planId = TravelPlanId.parse(rawPlanId)
 
   return {
-    travelPlanGetUseCase: new TravelPlanGetUseCase(repository, planId),
+    travelPlanFindUseCase: new TravelPlanFindUseCase(repository, planId),
     travelPlanRenameUseCase: new TravelPlanRenameUseCase(repository, planId),
   }
 }

@@ -1,8 +1,8 @@
 import type { QueryUseCase } from '~/contexts/Shared/usecases/QueryUseCase'
 import type { TravelPlanId } from '~/contexts/Travel/kernel/TravelPlan/domain/ids/TravelPlanId'
 import type { TravelPlanRepository } from '~/contexts/Travel/kernel/TravelPlan/domain/repositories/TravelPlanRepository'
-import type { TravelPlanGetOutput } from '~/contexts/Travel/kernel/TravelPlan/usecases/dto/TravelPlanGetOutput'
-import { TravelPlanGetUseCaseError } from '~/contexts/Travel/kernel/TravelPlan/usecases/errors/TravelPlanGetUseCaseError'
+import type { TravelPlanFindOutput } from '~/contexts/Travel/kernel/TravelPlan/usecases/dto/TravelPlanFindOutput'
+import { TravelPlanFindUseCaseError } from '~/contexts/Travel/kernel/TravelPlan/usecases/errors/TravelPlanFindUseCaseError'
 
 /**
  * Retrieves the TravelPlan required by the current UI slice.
@@ -11,7 +11,7 @@ import { TravelPlanGetUseCaseError } from '~/contexts/Travel/kernel/TravelPlan/u
  * converted into a concrete application error before leaving the boundary;
  * reactive execution policy is applied later by createQueryExecution.
  */
-export class TravelPlanGetUseCase implements QueryUseCase<TravelPlanGetOutput> {
+export class TravelPlanFindUseCase implements QueryUseCase<TravelPlanFindOutput> {
   public constructor(
     private readonly repository: TravelPlanRepository,
     private readonly planId: TravelPlanId,
@@ -20,16 +20,16 @@ export class TravelPlanGetUseCase implements QueryUseCase<TravelPlanGetOutput> {
   /**
    * Executes the imperative read operation.
    *
-   * @throws TravelPlanGetUseCaseError when the plan cannot be retrieved.
+   * @throws TravelPlanFindUseCaseError when the plan cannot be found.
    */
-  public async execute(): Promise<TravelPlanGetOutput> {
+  public async execute(): Promise<TravelPlanFindOutput> {
     try {
       return {
         plan: await this.repository.findById(this.planId),
       }
     }
     catch (error) {
-      throw TravelPlanGetUseCaseError.from(error)
+      throw TravelPlanFindUseCaseError.from(error)
     }
   }
 }

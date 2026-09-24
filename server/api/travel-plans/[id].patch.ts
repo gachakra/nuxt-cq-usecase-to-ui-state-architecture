@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { defineEventHandler, getRouterParam, readBody } from 'h3'
 
 import { TravelPlanRenameServerRequestSchema } from '../../schemas/TravelPlanRenameServerRequestSchema'
+import { TravelPlanHttpErrorCode } from '../../utils/TravelPlanHttpErrorCode'
 import { TravelPlanStore } from '../../utils/TravelPlanStore'
 import { createTracedHttpError } from '../../utils/createTracedHttpError'
 
@@ -13,7 +14,7 @@ export default defineEventHandler(async (event) => {
 
     if (plan === undefined) {
       throw createTracedHttpError(event, {
-        code: 'TRAVEL_PLAN_NOT_FOUND',
+        code: TravelPlanHttpErrorCode.NotFound,
         error: new Error(`Travel plan ${JSON.stringify(id)} was not found.`),
         publicMessage: 'The requested travel plan was not found.',
         statusCode: 404,
@@ -26,7 +27,7 @@ export default defineEventHandler(async (event) => {
   catch (error) {
     if (error instanceof z.ZodError) {
       throw createTracedHttpError(event, {
-        code: 'INVALID_RENAME_TRAVEL_PLAN_REQUEST',
+        code: TravelPlanHttpErrorCode.InvalidRenameRequest,
         error,
         publicMessage: 'The request body is invalid.',
         statusCode: 422,

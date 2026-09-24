@@ -2,6 +2,7 @@
 import { useHead } from '#imports'
 
 import AppButton from '~/ui/components/AppButton.vue'
+import { AppButtonVariant } from '~/ui/components/AppButtonVariant'
 import { useTravelPlannerPageModel } from '~/ui/page-models/useTravelPlannerPageModel'
 import TravelPlanCard from '~/ui/widgets/TravelPlanCard.vue'
 
@@ -61,7 +62,7 @@ const model = useTravelPlannerPageModel()
       >
         <strong>プランを読み込めませんでした。</strong>
         <span>{{ model.queryError.value.message }}</span>
-        <AppButton variant="secondary" @click="model.query.refresh">
+        <AppButton :variant="AppButtonVariant.Secondary" @click="model.query.refresh">
           もう一度試す
         </AppButton>
       </div>

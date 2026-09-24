@@ -50,7 +50,7 @@ app/ui/pages/index.vue
   ↓
 createQueryExecution / createCommandExecution
   ↓
-TravelPlanGetUseCase / TravelPlanRenameUseCase
+TravelPlanFindUseCase / TravelPlanRenameUseCase
   ↓
 HttpTravelPlanRepository
   ↓
@@ -65,4 +65,4 @@ HttpTravelPlanRepository
 - Nuxt API は `#imports`、組み込み component は `#components` から明示 import する
 - 一つの named architecture abstraction を表すファイルは、その symbol と同じ PascalCase 名にする
 - UseCase は `{Subject}{Operation}UseCase` の順で命名し、CQ の意味は `QueryUseCase` / `CommandUseCase` contract で表す
-- closed set は原則として named `const enum` を使い、Domain factory は `TravelPlan.new()` のように概念へ所属させる
+- named constant set は原則として同名の `as const` object と literal union type を使い、Domain factory は `TravelPlan.new()` のように概念へ所属させる

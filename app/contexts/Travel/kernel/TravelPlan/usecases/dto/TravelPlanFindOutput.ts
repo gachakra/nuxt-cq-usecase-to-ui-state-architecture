@@ -3,6 +3,6 @@ import type { TravelPlan } from '~/contexts/Travel/kernel/TravelPlan/domain/enti
 /**
  * Application output returned when a TravelPlan query succeeds.
  */
-export interface TravelPlanGetOutput {
+export interface TravelPlanFindOutput {
   readonly plan: TravelPlan
 }

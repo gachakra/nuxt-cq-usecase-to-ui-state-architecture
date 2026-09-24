@@ -1,7 +1,7 @@
 import type { UiError } from '~/contexts/Shared/presentation/view-models/UiError'
 import { UiErrorSeverity } from '~/contexts/Shared/presentation/view-models/UiErrorSeverity'
 import type { UseCaseError } from '~/contexts/Shared/usecases/errors/UseCaseError'
-import { TravelPlanGetUseCaseErrorCode } from '~/contexts/Travel/kernel/TravelPlan/usecases/errors/TravelPlanGetUseCaseErrorCode'
+import { TravelPlanFindUseCaseErrorCode } from '~/contexts/Travel/kernel/TravelPlan/usecases/errors/TravelPlanFindUseCaseErrorCode'
 import { TravelPlanRenameUseCaseErrorCode } from '~/contexts/Travel/kernel/TravelPlan/usecases/errors/TravelPlanRenameUseCaseErrorCode'
 
 /**
@@ -33,6 +33,6 @@ function isRecoverableCode(code: string): boolean {
   return code === TravelPlanRenameUseCaseErrorCode.Conflict
     || code === TravelPlanRenameUseCaseErrorCode.Unavailable
     || code === TravelPlanRenameUseCaseErrorCode.Unexpected
-    || code === TravelPlanGetUseCaseErrorCode.Unavailable
-    || code === TravelPlanGetUseCaseErrorCode.Unexpected
+    || code === TravelPlanFindUseCaseErrorCode.Unavailable
+    || code === TravelPlanFindUseCaseErrorCode.Unexpected
 }

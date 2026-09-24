@@ -122,6 +122,6 @@ app/
 - UseCase は `{Subject}{Operation}UseCase` の Domain-first 順序で命名する。CQ の意味は実装する `QueryUseCase` / `CommandUseCase` contract で示す。
 - UseCase error は `usecases/errors/`、application DTO は `usecases/dto/` に置く。
 - ファイルは行数ではなく responsibility で分け、UseCase と Execution のような別概念を同居させない。
-- named constant set は原則 `const enum` とし、意味を持つ magic literal を散在させない。
+- named constant set は原則として同名の `as const` object と literal union type を組み合わせ、意味を持つ magic literal を散在させない。
 - construction / copy / conversion が concept に属する場合は、`TravelPlan.new()`、`TravelPlan.copy()`、`TravelPlanId.parse()` のように concept namespace へ置く。
 - exported architecture abstraction には、その boundary、意図、error や lifecycle semantics を説明する JSDoc を付ける。

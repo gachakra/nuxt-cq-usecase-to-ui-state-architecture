@@ -25,7 +25,7 @@ export function useTravelPlannerPageModel() {
   )
 
   const query = createQueryExecution(
-    provider.travelPlanGetUseCase,
+    provider.travelPlanFindUseCase,
     {
       key: 'travel-plan:demo',
       server: true,

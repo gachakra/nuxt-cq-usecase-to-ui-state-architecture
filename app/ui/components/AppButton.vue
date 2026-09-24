@@ -1,14 +1,16 @@
 <script setup lang="ts">
+import { AppButtonVariant } from '~/ui/components/AppButtonVariant'
+
 withDefaults(defineProps<{
   busy?: boolean
   disabled?: boolean
   type?: 'button' | 'submit'
-  variant?: 'primary' | 'secondary'
+  variant?: AppButtonVariant
 }>(), {
   busy: false,
   disabled: false,
   type: 'button',
-  variant: 'primary',
+  variant: AppButtonVariant.Primary,
 })
 </script>
 
@@ -23,4 +25,3 @@ withDefaults(defineProps<{
     <slot />
   </button>
 </template>
-

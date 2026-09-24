@@ -8,6 +8,7 @@ export type TravelPlanHttpClient = (
   request: string,
   options?: {
     readonly body?: Record<string, unknown>
-    readonly method?: 'GET' | 'PATCH'
+    readonly method?: TravelPlanHttpMethod
   },
 ) => Promise<unknown>
+import type { TravelPlanHttpMethod } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/repositories/TravelPlanHttpMethod'
