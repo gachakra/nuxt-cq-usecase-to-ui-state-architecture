@@ -237,6 +237,31 @@ Concrete Repository contract は Domain / Context が所有する。
 
 Generic `Repository<Entity, Id>` 等へ Domain semantics を押し込めない。
 
+### 10.1 Persisted work-in-progress Draft
+
+この Repository で server-side に永続化し、再開 / autosave / ownership / expiration / cleanup 等の独立 lifecycle を持つ作業途中データは、成立済み Entity の単なる `Draft` status として扱わず、purpose を持つ WIP snapshot として modeling する。
+
+例:
+
+```text
+UserCreationDraft --register--> User
+UserCreationDraftId           UserId
+
+User + UserEditDraft --apply--> updated User
+```
+
+Rules:
+
+- 曖昧な裸の `Draft` を避け、`XxxCreationDraft` / `XxxEditDraft` のように目的を名前へ含める。
+- Presentation 内だけに存在する未保存の入力状態は Domain Draft にせず `XxxForm` とする。
+- `XxxCreationDraftId` と成立後の `XxxId` は別 identity。register は Draft の status transition ではなく、新しい Entity を成立させる Application Operation。
+- register / apply は CRUD の `update` に意味を潰さず、業務遷移として明示する。
+- register は atomic / idempotent とし、同一 Draft から複数 Entity が生成されないことを invariant とする。成功後も `DraftId → EntityId` を durable に相関できるようにする。
+- EditDraft が元 Entity と並存する場合は、必要に応じて base version / revision を保持し、apply 時の optimistic concurrency / merge / reject policy を明示する。
+- Registration / Publication / Editing Draft / Revision は異なる semantic axis。単一 status enum にまとめてよいのは、同じ identity / invariant / lifecycle 上の相互排他的 state である場合に限る。
+- Draft を別 aggregate / 別 table にすること自体を普遍則にしない。まず Domain identity / lifecycle / invariant / transaction boundary を決め、storage mapping は Infrastructure が選ぶ。
+- `Draft<T>` のような generic abstraction を先回りで作らず、具体的な named concept から始める。
+
 ## 11. Infrastructure and transport
 
 Infrastructure は simple Promise-based I/O を使用する。
