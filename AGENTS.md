@@ -62,7 +62,7 @@ Context-specific Presentation の詳細は `docs/agent/presentation-rules.md` �
 - Presenter は UseCase Output / Domain Object から read-only な表示用 ViewModel への pure transformation を基本とする。
 - Form の draft / dirty / reset / snapshot 等の reactive editing state は `presentation/forms/` 等、purpose-oriented な責務で所有する。
 - `useXxx` は、それ自体を concept にせず、先に意味が定義された `Xxx` への Vue/Nuxt accessor / reactive adapter として扱う。
-- Page 全体の Query / Command / Form / refresh / navigation / notification 等の coordination は `app/ui/page-models/` が所有する。
+- Page 全体の Query / Command / Form / refresh / navigation / notification 等の coordination は PageModel が所有し、対応する `pages/**` の page file の近くへ colocate する。専用の `page-models/` 集約 directory は作らない。
 - Context 内で完結する state は Context Presentation に残し、Application-wide shared state のみ `app/stores/` の候補とする。
 - `ref` / `reactive` / `useState` / Pinia / provide-inject 等の mechanism は隠蔽してよいが、local / provider / request / application-wide という scope / lifetime は observable contract として明示する。
 - SSR で request 間共有され得る module-scope mutable reactive state を作らない。
