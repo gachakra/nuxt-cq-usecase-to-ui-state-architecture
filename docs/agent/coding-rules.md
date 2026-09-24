@@ -41,7 +41,7 @@ export function useTravelPlanForm() {
 ただし配置は:
 
 ```text
-contexts/.../presentation/forms/useTravelPlanForm.ts
+contexts/.../presentation/states/useTravelPlanEditState.ts
 ```
 
 のように、その function が持つ architectural responsibility / ownership で決める。
@@ -113,7 +113,7 @@ Module-scope の mutable reactive singleton は SSR request 間で state leak �
 
 ```text
 Context-specific reactive Form
-→ contexts/.../presentation/forms/useXxxForm.ts
+→ contexts/.../presentation/states/useXxxState.ts
 
 Application-wide shared reactive state
 → app/stores/useXxxStore.ts
