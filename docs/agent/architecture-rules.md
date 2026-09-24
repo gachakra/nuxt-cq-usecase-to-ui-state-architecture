@@ -46,7 +46,7 @@ app/
 - `contexts/`: concrete Domain / Application / Infrastructure / Presentation meaning。
 - `framework/`: reusable architectural contract / mechanism defined by this project。
 - `support/`: architecture-independent technical utility。
-- `stores/`: UI-side shared reactive state。
+- `stores/`: 特定 Context に自然に所有されない application-wide shared reactive state。Store は state-management library の指定ではない。
 - `ui/`: concrete UI。
 
 複数箇所から使われること自体は `framework/` へ移す理由にならない。
@@ -218,6 +218,68 @@ UserSearchResult
 UserDetailHeader
 ```
 
+### 9.1 Context-owned presentation state
+
+Context 内で完結する reactive UI state は、その Context の Presentation が所有することを第一選択とする。
+
+代表的な配置:
+
+```text
+contexts/.../presentation/
+├─ presenters/
+│  └─ useXxx.ts
+└─ view-models/
+   └─ XxxViewModel.ts
+```
+
+`useXxx` は UI-purpose ViewModel や UI state を consumer へ公開する Presentation API として使用できる。
+
+重要なのは、consumer に state lifetime / sharing mechanism を漏らさないこと。
+
+例えば `useXxx` の内部実装は必要に応じて次を使い分けてよい。
+
+```text
+ref / reactive
+Nuxt useState
+Pinia
+provide / inject
+other reactive state mechanisms
+```
+
+Consumer は原則として内部 mechanism に依存せず、同じ Presentation API を利用する。
+
+これにより、state を local に保持するか application/request scope で共有するかを、Presentation Boundary の内側で変更できる。
+
+ただし Execution が既に所有する `data` / `error` / `status` / `pending` 等を別 state へ mirror してはならない。
+
+### 9.2 Application-wide stores
+
+`app/stores/` は、特定 Context に自然に所有されず、Application 全体の複数 UI composition から同じ reactive identity を共有する必要がある state に限定する。
+
+例:
+
+```text
+application navigation
+sidebar / drawer
+command palette
+global overlay / modal host
+app-wide UI preference
+```
+
+ここでいう Store は semantic role であり、Pinia を意味しない。
+
+```text
+Store
+= application-wide shared reactive state role
+
+ref / useState / Pinia / provide-inject
+= implementation mechanism
+```
+
+Context 内で Presentation が自然に所有できる state は、shared であってもまず Context Presentation 内で encapsulate できないか検討する。
+
+`app/stores/` を generic な state dumping ground にしない。
+
 ## 10. Domain ownership
 
 Entity / ValueObject / Aggregate / Repository / DomainService 等を generic DDD framework として先回りで抽象化しない。
@@ -306,7 +368,11 @@ Execution が `failure` と `error` を分離する場合:
 
 ## 14. Stores and support
 
-`app/stores/` は UI-side shared reactive state。
+`app/stores/` は application-wide shared reactive state のために使用する。
+
+Store は architectural role であり、Pinia / `useState` / その他の concrete mechanism を Public Architecture として固定しない。
+
+Context-owned Presentation State の default placement は Context の `presentation/` とし、`app/stores/` へ安易に昇格させない。
 
 Store から Repository / HTTP を直接呼び UseCase Boundary を bypass しない。
 
