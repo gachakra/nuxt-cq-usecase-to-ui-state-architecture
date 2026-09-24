@@ -50,9 +50,39 @@ app/
 - `framework/`: この Repository が定義する reusable architectural contract / mechanism。
 - `support/`: Architecture Rule を定義しない domain-agnostic technical utility。
 - `ui/`: concrete UI composition / rendering。
-- `stores/`: UI-side shared reactive state。
+- `stores/`: 特定 Context に自然に所有されない application-wide shared reactive state。Store は semantic role であり、Pinia / `useState` 等の実装方式を意味しない。
 
 「複数 Context から使う」だけを理由に `framework/` へ移動しない。
+
+## Presentation state ownership
+
+Context 内で完結する UI state は、原則としてその Context の Presentation が所有する。
+
+```text
+contexts/.../presentation/
+├─ presenters/
+└─ view-models/
+```
+
+必要に応じて `presentation/presenters/` 配下の `useXxx` API から UI-purpose ViewModel / reactive state を公開する。
+
+Consumer は、その state が local な `ref` / `reactive` なのか、Nuxt `useState`、Pinia、provide/inject 等による shared state なのかを知る必要がない設計を優先する。
+
+`app/stores/` は、特定 Context ではなく Application Shell / cross-context UI が所有する shared reactive state に限定する。
+
+例:
+
+```text
+navigation
+sidebar / drawer
+command palette
+global overlay / modal host
+app-wide UI preference
+```
+
+Context 内で自然に所有できる state を、単に shared にしたいという理由だけで `app/stores/` へ移動しない。
+
+Execution が既に所有する `data` / `error` / `status` / `pending` 等は Presentation state として複製しない。
 
 ## Framework
 
