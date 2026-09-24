@@ -96,6 +96,18 @@ Architecture-specific な concept を `support/` に generic utility として�
 - Kernel / Capability は Clean Architecture の Layer ではない。
 - generic な top-level `domain/application/infrastructure/presentation` 構成へ勝手に変更しない。
 
+## Persisted Draft modeling
+
+この Repository で server-side に永続化し、再開 / autosave / retention / ownership 等の独立 lifecycle を持つ作業途中データは、Entity の単なる `Draft` status ではなく purpose を持つ WIP snapshot として扱う。
+
+- 曖昧な裸の `Draft` を避け、作成途中なら `XxxCreationDraft`、既存 Entity の編集途中なら `XxxEditDraft` のように目的を名前へ含める。
+- 画面内だけの未保存入力は Domain Draft にせず、Presentation の `XxxForm` として扱う。
+- `XxxCreationDraftId` と登録後の `XxxId` は別 identity。register は Draft の status 変更ではなく、新しい Entity を成立させる Application Operation とする。
+- register は atomic / idempotent に設計し、同じ Draft から複数 Entity を生成しない。成功後も `DraftId → EntityId` を追跡できる durable correlation を保持する。
+- Persisted EditDraft を apply する場合は、必要に応じて base version / revision を保持し、競合検出・merge / reject policy を明示する。
+- Registration / Publication / Editing Draft / Revision 等の異なる axis を一つの status enum に押し込まない。同じ identity / invariant / lifecycle 上の相互排他的 state である場合のみ単一 status として扱う。
+- 別 table は必須 Architecture Rule ではない。Domain 上の identity / lifecycle / invariant / transaction boundary を先に決め、storage mapping は Infrastructure が選択する。
+
 ## CQ UseCases
 
 - Query と Command を UseCase level で分離する。
