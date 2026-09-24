@@ -1,6 +1,11 @@
+import { defineEventHandler, getRouterParam } from 'h3'
+
+import { TravelPlanStore } from '../../utils/TravelPlanStore'
+import { createTracedHttpError } from '../../utils/createTracedHttpError'
+
 export default defineEventHandler((event) => {
   const id = getRouterParam(event, 'id') ?? ''
-  const plan = findStoredTravelPlan(id)
+  const plan = TravelPlanStore.findById(id)
 
   if (plan === undefined) {
     throw createTracedHttpError(event, {
@@ -14,4 +19,3 @@ export default defineEventHandler((event) => {
 
   return plan
 })
-

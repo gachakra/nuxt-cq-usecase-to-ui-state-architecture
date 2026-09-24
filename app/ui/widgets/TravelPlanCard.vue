@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import type { UiError } from '~/contexts/Shared/presentation/view-models/ui-error'
-import type { TravelPlanOverview } from '~/contexts/Travel/kernel/TravelPlan/presentation/view-models/travel-plan-overview'
+import type { UiError } from '~/contexts/Shared/presentation/view-models/UiError'
+import type { TravelPlanOverview } from '~/contexts/Travel/kernel/TravelPlan/presentation/view-models/TravelPlanOverview'
+import AppButton from '~/ui/components/AppButton.vue'
 
 const props = defineProps<{
   commandError?: UiError
@@ -81,4 +82,3 @@ function submit(): void {
     </div>
   </article>
 </template>
-

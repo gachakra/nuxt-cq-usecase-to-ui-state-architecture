@@ -1,5 +1,9 @@
 <script setup lang="ts">
-import { useTravelPlannerPageModel } from '~/ui/page-models/use-travel-planner-page-model'
+import { useHead } from '#imports'
+
+import AppButton from '~/ui/components/AppButton.vue'
+import { useTravelPlannerPageModel } from '~/ui/page-models/useTravelPlannerPageModel'
+import TravelPlanCard from '~/ui/widgets/TravelPlanCard.vue'
 
 useHead({
   title: 'Michi — Travel plan prototype',
@@ -89,4 +93,3 @@ const model = useTravelPlannerPageModel()
     </section>
   </div>
 </template>
-

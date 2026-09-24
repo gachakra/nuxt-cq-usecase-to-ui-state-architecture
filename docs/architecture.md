@@ -57,6 +57,8 @@ CommandUseCase
 - `watchQueryExecution` / `watchCommandExecution` は focus、toast、selection sync など imperative UI operation にだけ使う。
 - loading など state から導出できる値を watch callback で二重管理しない。
 
+`QueryUseCase` / `CommandUseCase` は Shared application contract、`QueryExecution` / `CommandExecution` は UI-side reactive adapter として、それぞれ別ファイル・別責務に置く。
+
 ## Transport boundary
 
 ```text
@@ -113,3 +115,13 @@ app/
 
 空 directory は設計図のためだけに作らず、Vertical Slice で必要になった時に追加する。
 
+## Explicit dependency and naming rules
+
+- `imports.autoImport: false` と `components.dirs: []` を維持し、Nuxt / Vue / component / project module を必ず明示 import する。
+- Architecture-defined abstraction の filename は primary exported symbol と一致する PascalCase にする。
+- UseCase は `{Subject}{Operation}UseCase` の Domain-first 順序で命名する。CQ の意味は実装する `QueryUseCase` / `CommandUseCase` contract で示す。
+- UseCase error は `usecases/errors/`、application DTO は `usecases/dto/` に置く。
+- ファイルは行数ではなく responsibility で分け、UseCase と Execution のような別概念を同居させない。
+- named constant set は原則 `const enum` とし、意味を持つ magic literal を散在させない。
+- construction / copy / conversion が concept に属する場合は、`TravelPlan.new()`、`TravelPlan.copy()`、`TravelPlanId.parse()` のように concept namespace へ置く。
+- exported architecture abstraction には、その boundary、意図、error や lifecycle semantics を説明する JSDoc を付ける。
