@@ -171,32 +171,43 @@ useUserDetailPageModel.ts
 
 PageModel は configured Nuxt pages directory（この Repository では `app/ui/pages/`）内で、対応する Nuxt page と同じ route directory に colocate する。
 
-Route / filesystem structure と UI purpose を名前へ反映する。
+Resource-oriented area では stable identity を中心に resource / identity first route を default とし、route context と UI purpose の両方を PageModel 名へ反映する。
 
 ```text
 app/ui/pages/index.vue
 → app/ui/pages/useIndexPageModel.ts
 → useIndexPageModel
 
-app/ui/pages/user/index.vue
-→ app/ui/pages/user/useUserIndexPageModel.ts
+app/ui/pages/users/index.vue
+→ app/ui/pages/users/useUserIndexPageModel.ts
 → useUserIndexPageModel
 
-app/ui/pages/user/details/[id].vue
-→ app/ui/pages/user/details/useUserDetailPageModel.ts
+app/ui/pages/users/new.vue
+→ app/ui/pages/users/useUserNewPageModel.ts
+→ useUserNewPageModel
+
+app/ui/pages/users/[id]/index.vue
+→ app/ui/pages/users/[id]/useUserDetailPageModel.ts
 → useUserDetailPageModel
 
-app/ui/pages/user/edit/[id].vue
-→ app/ui/pages/user/edit/useUserEditPageModel.ts
+app/ui/pages/users/[id]/edit.vue
+→ app/ui/pages/users/[id]/useUserEditPageModel.ts
 → useUserEditPageModel
+
+app/ui/pages/users/creation-drafts/[draftId].vue
+→ app/ui/pages/users/creation-drafts/useUserCreationDraftPageModel.ts
+→ useUserCreationDraftPageModel
 ```
 
 原則:
 
-- `index.vue` は root 以外でも `Index` を PageModel 名に明示する。
+- Root / collection の `index.vue` は `Index` を PageModel 名に明示する。
+- Identity-bound な `[id]/index.vue` は resource の default/detail representation とみなし、`Detail` のような UI purpose へ semantic normalization してよい。
 - Static directory / page segment は名前の context として反映する。
-- Dynamic parameter の `[id]` 等は機械的に `Id` として名前へ含めない。
-- `details` → `Detail` のように、UI purpose として自然な semantic name へ正規化してよい。
+- Dynamic parameter の `[id]` / `[draftId]` 等は機械的に `Id` として名前へ含めない。
+- Route segment が plural でも code symbol は Domain concept に合わせて `User` / `TravelPlan` のように singular へ semantic normalization してよい。
+- Collection route は plural、singleton resource / singleton application area は singular を default とする。
+- `new` 等の static segment と dynamic slug / id が衝突し得る場合は reserved value または衝突しない route design を選ぶ。
 - Application 名を PageModel 名へ入れるためだけに不要な route directory を作らない。
 - PageModel 専用の `app/ui/page-models/` directory は作らない。
 - PageModel は page ごとの必須 abstraction ではない。Page component が Execution / Presentation API を直接 declarative に composition して十分読みやすい場合は作らない。
