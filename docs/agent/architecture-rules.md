@@ -219,7 +219,7 @@ presentation/
 - Form の reactive editing lifecycle は Presenter と分離する。
 - `useXxx` は既存の `Xxx` concept への accessor / reactive adapter として扱う。
 - state-management mechanism は隠蔽してよいが、scope / identity / lifetime は API contract とする。
-- Page 全体の orchestration は `app/ui/page-models/` が所有する。
+- Page 全体の orchestration は PageModel が所有し、対応する `pages/**` の page file と同じ route directory に colocate する。独立した `page-models/` directory へ集約しない。
 - Execution State を Presentation State へ mirror しない。
 
 ## 10. Domain ownership
