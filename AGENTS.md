@@ -150,6 +150,29 @@ Concrete UseCase 名へ機械的に `Query` / `Command` を追加しない。
 - type-only dependency は `import type` を使用する。
 - 巨大な Barrel File で Dependency Origin を隠さない。
 
+## Composable placement
+
+`app/composables/` は使用しない。
+
+Vue composable 自体を禁止するわけではない。`useXxx()` のような Composition API-based function は、Composable であることではなく Architecture 上の responsibility / ownership に基づいて配置する。
+
+例:
+
+```text
+contexts/.../presentation/presenters/useTravelPlanEditor.ts
+app/stores/useAppShellStore.ts
+app/framework/cq-execution/...
+app/support/...
+```
+
+理由:
+
+- `composable` は architectural responsibility ではなく implementation form を表す語で、意味が広すぎる。
+- reusable function への切り出しは通常の module design として自明であり、専用の top-level category を必要としない。
+- generic `composables/` は Domain / Presentation / Framework / Store / Support の ownership を曖昧にし、dependency boundary を bypass する dumping ground になりやすい。
+- Nuxt の `composables/` convention は auto-import と結びつきやすく、この Repository の explicit import policy と合わない。
+- state lifetime / sharing mechanism は purpose-oriented API の内部へ隠し、directory category で固定しない。
+
 ## Files
 
 - Architecture-defined file で Named Abstraction が中心なら PascalCase を使用し、Primary Export と Filename を一致させる。
