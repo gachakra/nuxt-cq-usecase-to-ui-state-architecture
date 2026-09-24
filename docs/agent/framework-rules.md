@@ -36,7 +36,7 @@ app/
 
 Store は Pinia 等の concrete state-management mechanism を意味しない。
 
-Context-specific state は、まず Context Presentation 内の `useXxx` API で encapsulate することを検討する。
+Context-specific state は、まず Context Presentation 内の purpose-oriented API で encapsulate することを検討する。`useXxx` は concept 自体ではなく、先に定義された `Xxx` への accessor / reactive adapter として扱う。
 
 ## 3. Current framework modules
 
@@ -166,12 +166,16 @@ app/framework/transport/
 ```text
 shared error envelope
 trace propagation contract
-common client/server protocol metadata
+common app-side transport protocol metadata
 ```
 
 先回りで作らない。
 
 Context-specific Request / Response DTO / Schema は transport framework に移さない。
+
+Nitro server ingress / egress schema は server boundary が所有する。Client Context の Infrastructure Schema を server から直接 import しない。
+
+Client / Server が同一 schema module を共有する cross-runtime contract は `app/framework/transport/` の自動的な責務とはせず、必要性が実証された時点で neutral contract module を別途設計する。
 
 ## 10. Mapper / Presentation / Provider
 
