@@ -139,7 +139,7 @@ Repository operation は Domain Language を優先する。
 
 ## 8. Infrastructure schemas
 
-Context / Endpoint-specific transport Schema は:
+Client-side Context Infrastructure が利用する transport Schema は:
 
 ```text
 contexts/.../infrastructure/schemas/
@@ -171,7 +171,7 @@ common app-side transport protocol metadata
 
 先回りで作らない。
 
-Context-specific Request / Response DTO / Schema は transport framework に移さない。
+Client-side Context-specific Request / Response DTO / Schema は transport framework に移さない。
 
 Nitro server ingress / egress schema は server boundary が所有する。Client Context の Infrastructure Schema を server から直接 import しない。
 
