@@ -60,7 +60,9 @@ app/
 Context-specific Presentation の詳細は `docs/agent/presentation-rules.md` を参照する。
 
 - Presenter は UseCase Output / Domain Object から read-only な表示用 ViewModel への pure transformation を基本とする。
-- Form の draft / dirty / reset / snapshot 等の reactive editing state は `presentation/forms/` 等、purpose-oriented な責務で所有する。
+- `XxxForm` は UI-purpose ViewModel の一種であり、canonical placement は `presentation/view-models/` とする。Form 専用の `forms/` umbrella directory は作らない。
+- Context Presentation に属する named reactive identity / lifecycle contract が必要な場合のみ `presentation/states/` を導入する。単に `ref` / `reactive` を使うことは導入理由にしない。
+- `options/` / `validations/` / `converters/` は独立した policy / conversion responsibility が生じた場合のみ導入し、単純かつ一意な operation は ViewModel / Form の same-name companion object を優先する。
 - `useXxx` は、それ自体を concept にせず、先に意味が定義された `Xxx` への Vue/Nuxt accessor / reactive adapter として扱う。
 - PageModel は Nuxt Page ごとの必須 abstraction ではない。Page が Execution / Context Presentation API を直接 declarative に composition して十分読みやすい場合は作らない。複数 Execution、Form、refresh、navigation、notification 等の page-specific orchestration が実際に生じ、Page から分離する意味が出た時点で導入する。導入時は configured Nuxt pages directory（この Repository では `app/ui/pages/`）内の対応 page file の近くへ colocate し、専用の `page-models/` 集約 directory は作らない。将来必要になりそうという理由だけで先回りして作らない。
 - Context 内で完結する state は Context Presentation に残し、Application-wide shared state のみ `app/stores/` の候補とする。
@@ -146,7 +148,7 @@ Vue composable 自体を禁止するわけではない。`useXxx()` のような
 例:
 
 ```text
-contexts/.../presentation/forms/useTravelPlanForm.ts
+contexts/.../presentation/states/useTravelPlanEditState.ts
 app/stores/useAppShellStore.ts
 app/framework/cq-execution/...
 app/support/...
