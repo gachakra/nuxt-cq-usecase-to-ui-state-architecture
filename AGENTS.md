@@ -245,6 +245,7 @@ Target layout と legacy layout を同一 mechanism 内で混在させない。
 
 - minimum line count より Human Readability を優先する。
 - semantic に異なる declaration / processing step の間には空行を入れる。
+- named class / interface declaration では opening brace と最初の member の間に空行を入れる。
 - Architecture Contract の member は視覚的に分離する。
 - simple な return object の property 間には機械的な空行を入れない。
 - return object 内に substantial logic を直接書かず、derived state / operation は可能な限り先に名前を付けて定義する。
