@@ -1,0 +1,446 @@
+# Architecture Rules for Coding Agents
+
+この文書は、この Repository の Architecture を変更・実装する Coding Agent 向けの詳細規約である。
+
+Framework ownership の詳細は `docs/agent/framework-rules.md`、Presentation ownership の詳細は `docs/agent/presentation-rules.md` を参照すること。
+
+## 1. Core model
+
+```text
+Imperative CQ UseCases
+→ Reactive Execution State
+→ Declarative UI
+```
+
+### 1.1 UseCase
+
+UseCase は Application Operation を表す Plain TypeScript API とする。
+
+Vue / Nuxt の Reactive State を知らない。
+
+### 1.2 Execution
+
+Execution は UseCase を Vue / Nuxt Reactive State へ適応する mechanism である。
+
+Execution は UI-side adapter だが Component / Page そのものではない。
+
+Reusable Architecture Mechanism として `app/framework/cq-execution/` が所有する。
+
+### 1.3 UI
+
+UI は Execution が公開する state を declarative に利用する。
+
+loading / data / error 等を Component 側で二重管理しない。
+
+## 2. Top-level ownership
+
+```text
+app/
+├─ contexts/
+├─ framework/
+├─ support/
+├─ stores/
+└─ ui/
+```
+
+- `contexts/`: concrete Domain / Application / Infrastructure / Presentation meaning。
+- `framework/`: reusable architectural contract / mechanism defined by this project。
+- `support/`: architecture-independent technical utility。
+- `stores/`: 特定 Context に自然に所有されない application-wide shared reactive state。Store は state-management library の指定ではない。
+- `ui/`: concrete UI。
+
+複数箇所から使われること自体は `framework/` へ移す理由にならない。
+
+## 3. Context boundary
+
+```text
+Context
+├─ kernel/
+├─ capabilities/
+└─ shared/
+```
+
+- Kernel は Context 内の irreducible Core Domain。
+- Capability は複数 Kernel を組み合わせて成立する能力が必要な場合のみ導入する。
+- `Capability → Kernel` のみ許可する。
+- `Kernel → Capability` は禁止する。
+- Kernel / Capability は Layer 名ではない。
+
+Kernel / Capability は必要に応じて次を持てる。
+
+```text
+providers/
+usecases/
+domain/
+infrastructure/
+presentation/
+```
+
+これらを Context より上位へ取り出して generic layer-first structure へ変更しない。
+
+## 4. CQ UseCases
+
+Query と Command は UseCase level で意味を分離する。
+
+`QueryUseCase` / `CommandUseCase` は Architecture-level contract であり、`app/framework/cq-execution/` が所有する。
+
+Concrete UseCase は Context 側が所有する。
+
+### 4.1 Query
+
+```text
+QueryUseCase
+→ createQueryExecution
+→ Nuxt AsyncData
+→ Reactive State
+```
+
+QueryExecution は可能な限り次の vocabulary を維持する。
+
+```text
+data
+error
+status
+pending
+execute
+clear
+refresh
+```
+
+### 4.2 Command
+
+```text
+CommandUseCase
+→ createCommandExecution
+→ Custom CommandExecution
+→ Reactive State
+```
+
+CommandExecution に AsyncData を流用しない。
+
+可能な限り次の vocabulary を QueryExecution と揃える。
+
+```text
+data
+error
+status
+pending
+execute
+clear
+```
+
+Query 固有 API を Command へ無理に持ち込まない。
+
+## 5. UseCase boundary
+
+UseCase は Vue / Nuxt API を知らない。
+
+UseCase 内で使用しない例:
+
+```text
+ref
+reactive
+computed
+watch
+useAsyncData
+useFetch
+navigateTo
+useRouter
+```
+
+UseCase が toast / modal / router 等を操作してはならない。
+
+## 6. QueryExecution options
+
+Nuxt と同じ vocabulary を使用する。
+
+```text
+server
+lazy
+```
+
+独自の `ssr` option 名を作らない。
+
+`server` / `lazy` は Execution concern であり UseCase に漏らさない。
+
+特別な理由がない限り Nuxt と同じ既定値を使う。
+
+```ts
+server: true
+lazy: false
+```
+
+## 7. State driven UI
+
+Execution State を UI State の primary source とする。
+
+```ts
+const isLoading = computed(() => query.pending.value)
+```
+
+Execution が持つ state を別 `ref` へ mirror しない。
+
+## 8. Execution watchers
+
+`watchQueryExecution` / `watchCommandExecution` は State Mirroring に使用しない。
+
+State Transition に応じた imperative UI operation に限定する。
+
+例:
+
+```text
+toast
+modal close
+focus
+scroll
+navigation
+animation
+selection synchronization
+```
+
+## 9. Presentation
+
+Presentation は UseCase より UI 側に位置する。
+
+詳細は `docs/agent/presentation-rules.md` を参照する。
+
+代表的な責務:
+
+```text
+presentation/
+├─ presenters/
+├─ view-models/    # XxxForm もここ
+├─ converters/     # optional
+├─ states/         # optional
+├─ options/        # optional
+└─ validations/    # optional
+```
+
+この tree を preset scaffold として要求しない。Vertical Slice で実際に責務が生じた directory だけを作る。
+
+- Presenter は read-only display ViewModel への pure transformation を基本とする。
+- ViewModel / Form は UI purpose-oriented naming を使い、`XxxForm` は ViewModel の一種として `view-models/` を canonical placement とする。
+- Form 専用の `forms/` umbrella directory は作らない。
+- `states/` は Context Presentation が所有する named reactive identity / lifecycle contract に限定する。単に stateful / reactive であることだけでは配置理由にしない。
+- `options/` / `validations/` は、単純な companion operation では足りない独立 policy が成立した場合のみ導入する。
+- Presentation boundary の複雑な representation conversion は `Converter`、Infrastructure の transport / persistence mapping は `Mapper` と呼び分ける。generic `Converter<S, D>` / `Mapper<S, D>` abstraction は先回りで作らない。
+- `useXxx` は既存の `Xxx` concept への accessor / reactive adapter として扱う。
+- state-management mechanism は隠蔽してよいが、scope / identity / lifetime は API contract とする。
+- PageModel は必須 abstraction ではない。Page が Execution / Presentation API を直接 declarative に composition して十分明瞭な場合は作らない。複数 Execution、Form、navigation、notification 等の page-specific orchestration が実際に生じ、Page Component から responsibility を分離する必要が出た時点で導入する。導入時は configured Nuxt pages directory（この Repository では `app/ui/pages/`）内の対応 page file と同じ route directory に colocateし、独立した `page-models/` directory へ集約しない。将来の複雑化を予測して先回りで作らない。
+- Execution State を Presentation State へ mirror しない。
+
+## 10. Domain ownership
+
+Entity / ValueObject / Aggregate / Repository / DomainService 等を generic DDD framework として先回りで抽象化しない。
+
+Concrete Repository contract は Domain / Context が所有する。
+
+Generic `Repository<Entity, Id>` 等へ Domain semantics を押し込めない。
+
+### 10.1 Persisted work-in-progress Draft
+
+この Repository で server-side に永続化し、再開 / autosave / ownership / expiration / cleanup 等の独立 lifecycle を持つ作業途中データは、成立済み Entity の単なる `Draft` status として扱わず、purpose を持つ WIP snapshot として modeling する。
+
+例:
+
+```text
+UserCreationDraft --register--> User
+UserCreationDraftId           UserId
+
+User + UserEditDraft --apply--> updated User
+```
+
+Rules:
+
+- 曖昧な裸の `Draft` を避け、`XxxCreationDraft` / `XxxEditDraft` のように目的を名前へ含める。
+- Presentation 内だけに存在する未保存の入力状態は Domain Draft にせず `XxxForm` とする。
+- `XxxCreationDraftId` と成立後の `XxxId` は別 identity。register は Draft の status transition ではなく、新しい Entity を成立させる Application Operation。
+- register / apply は CRUD の `update` に意味を潰さず、業務遷移として明示する。
+- register は atomic / idempotent とし、同一 Draft から複数 Entity が生成されないことを invariant とする。成功後も `DraftId → EntityId` を durable に相関できるようにする。
+- EditDraft が元 Entity と並存する場合は、必要に応じて base version / revision を保持し、apply 時の optimistic concurrency / merge / reject policy を明示する。
+- Registration / Publication / Editing Draft / Revision は異なる semantic axis。単一 status enum にまとめてよいのは、同じ identity / invariant / lifecycle 上の相互排他的 state である場合に限る。
+- Draft を別 aggregate / 別 table にすること自体を普遍則にしない。まず Domain identity / lifecycle / invariant / transaction boundary を決め、storage mapping は Infrastructure が選ぶ。
+- `Draft<T>` のような generic abstraction を先回りで作らず、具体的な named concept から始める。
+
+## 11. Infrastructure and transport
+
+Infrastructure は simple Promise-based I/O を使用する。
+
+Repository / Infrastructure 内に `useFetch` / `useAsyncData` を入れない。
+
+Transport boundary:
+
+```text
+Domain/Application Value
+→ Request Mapper
+→ Request Zod Schema
+→ HTTP
+→ Response Zod Schema
+→ Response Mapper
+→ Domain/Application Value
+```
+
+Domain Entity / UI ViewModel / Raw API Response を transport shape と直接流用しない。
+
+Client-side Context Infrastructure が利用する Request / Response Schema は、その Context の `infrastructure/schemas/` に置く。
+
+Zod を使うという理由だけで `support/` や `framework/` へ移動しない。
+
+Domain / Architecture Meaning を持たない generic Zod helper は `support/` に置ける。
+
+複数 Context が従う共通 transport envelope / trace contract 等が実際に成立した場合のみ `app/framework/transport/` への抽出を検討する。先回りで作らない。
+
+### 11.1 Nitro server boundary
+
+Nitro server の request ingress / response egress schema は server boundary が所有する。
+
+Endpoint 固有で小さい schema は `server/api/**` に co-locate してよい。Server 内で再利用される場合は server-side の purpose-oriented schema module へ分離する。
+
+Client Context の `infrastructure/schemas/` は client transport boundary の contract であり、Nitro server から直接 import して共有しない。
+
+Client / Server の両方が同一 schema module に依存する必要が実証された場合のみ、neutral cross-runtime transport contract として別途 Architecture Decision を行う。
+
+## 12. Error architecture
+
+Architecture-level Error vocabulary は `app/framework/error/` が所有する。
+
+Application-defined Error の最上位 abstraction は `AppError`。
+
+`UseCaseError` / `UiError` も architecture-level contract は framework が所有する。
+
+Concrete Domain / Infrastructure / UseCase Error は意味を所有する Context 側に置く。
+
+UseCase は lower-level Error を catch して Boundary を越える。
+
+Generic な `toUseCaseError(error)` に Application semantics を集約しない。
+
+Concrete UseCaseError が lower-level Error を解釈し、必要に応じて `static from(...)` を持つ。
+
+UseCase Error は原則として `usecases/errors/` に置く。
+
+同じ Application Meaning を持つ Error は複数 UseCase で共有してよい。
+
+## 13. Traceability and UiError
+
+UiError へ変換する直前までは original Error まで辿れるようにする。
+
+同一 process 内では `cause` chain / stack を利用する。
+
+`traceId` は Error 専用 ID ではない。
+
+request / application operation / distributed trace 全体を相関付ける identifier として扱う。正常系でも同じ trace に `traceId` は存在し得る。
+
+Error が発生した場合は、その Error が属する trace の `traceId` を client-visible error metadata や server log correlation に利用できる。
+
+特定の Error Event 自体を一意に識別したい場合は `errorId` 等を別概念として使用する。
+
+```text
+traceId = request / operation / trace の相関
+errorId = 個別 Error Event の識別
+```
+
+Server Stack / internal cause は Browser に公開しない。
+
+Presentation 側では Application Error を `UiError` へ変換する。
+
+`UserFacingError` を Architecture 標準名にはしない。
+
+Execution が `failure` と `error` を分離する場合:
+
+- `failure`: traceable Application Error
+- `error`: UI-facing representation
+
+## 14. Stores and support
+
+`app/stores/` は application-wide shared reactive state のために使用する。
+
+Store API は application-wide identity / lifetime を contract として明示する。SSR server 上では request / Nuxt app instance ごとに隔離し、hydration 後の client では current app instance の lifetime で共有する。Process-wide singleton として扱わない。
+
+Store は architectural role であり、Pinia / `useState` / その他の concrete mechanism を Public Architecture として固定しない。
+
+Context-owned Presentation State の default placement は Context の `presentation/` とし、`app/stores/` へ安易に昇格させない。
+
+Store から Repository / HTTP を直接呼び UseCase Boundary を bypass しない。
+
+`app/support/` は technical support code のために使用する。
+
+Domain / Application Meaning を generic utility として `support/` へ逃がさない。
+
+Architecture-specific concept を generic utility として `support/` へ逃がさない。
+
+## 15. Framework dependency direction
+
+`framework/` は concrete Context を知らない。
+
+禁止:
+
+```text
+framework → contexts
+```
+
+Context / UI は必要に応じて framework contract / mechanism に依存できる。
+
+```text
+contexts → framework
+ui       → framework
+ui       → contexts
+```
+
+## 16. Legacy migration policy
+
+Architecture docs は target layout を定義するが、既存 code には legacy layout が残る。
+
+同一 mechanism の old/new path を並行運用しない。
+
+- 小さな fix で migration が scope 外なら、その mechanism の legacy path 内で完結してよい。
+- 新しい architecture member を追加する場合は、可能なら coherent mechanism 全体を target layout へ migration してから追加する。
+- Migration できない場合は target path に parallel implementation を作らず、legacy path に留める。
+- Migration を開始したら、同一 mechanism の files / imports を同じ change でまとめて移す。
+- `cq-execution` は Query / Command / shared / UseCase contracts を含む module 全体を migration unit とする。
+
+## 17. Vertical slice policy
+
+Architecture Framework を先に大量実装しない。
+
+Query:
+
+```text
+UI
+→ createQueryExecution
+→ useAsyncData
+→ QueryUseCase
+→ Repository
+→ HTTP
+→ Zod
+→ Mapper
+→ Presenter
+→ Reactive State
+→ UI
+```
+
+Command:
+
+```text
+UI
+→ createCommandExecution
+→ CommandExecution
+→ CommandUseCase
+→ Repository
+→ HTTP
+→ Zod
+→ Mapper
+→ Presenter
+→ Reactive State
+→ UI
+```
+
+## 18. Architecture modification policy
+
+問題を発見しても一般的 Pattern へ独断で置き換えない。
+
+必要な場合は次を示す。
+
+1. 問題点
+2. なぜ問題なのか
+3. 代替案
+4. 現 Architecture を維持する場合の実装案
