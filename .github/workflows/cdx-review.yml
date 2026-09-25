@@ -8,10 +8,22 @@ on:
       - reopened
   workflow_dispatch:
     inputs:
+      review_operation:
+        description: Create or update a review
+        required: true
+        default: create
+        type: choice
+        options:
+          - create
+          - update
       pull_request_number:
         description: Pull request number to receive the review
         required: true
         type: number
+      review_id:
+        description: Existing review ID to update
+        required: false
+        type: string
       review_body:
         description: Review body to post
         required: true
@@ -60,7 +72,7 @@ jobs:
       - name: Verify helper syntax
         run: bash -n scripts/cdx-review.sh
 
-      - name: Verify helper arguments and stdin
+      - name: Verify helper create and update arguments
         shell: bash
         run: |
           mkdir -p "$RUNNER_TEMP/cdx-test-bin"
@@ -81,7 +93,9 @@ jobs:
           shift 3
 
           found_ref=false
+          found_operation=false
           found_pr=false
+          found_review_id=false
           found_body=false
 
           while (( $# > 0 )); do
@@ -94,8 +108,14 @@ jobs:
               -f)
                 shift
                 case "${1:-}" in
+                  "review_operation=${EXPECTED_OPERATION}")
+                    found_operation=true
+                    ;;
                   "pull_request_number=${EXPECTED_PR_NUMBER}")
                     found_pr=true
+                    ;;
+                  "review_id=${EXPECTED_REVIEW_ID}")
+                    found_review_id=true
                     ;;
                   "review_body=${EXPECTED_REVIEW_BODY}")
                     found_body=true
@@ -115,20 +135,39 @@ jobs:
             shift
           done
 
-          [[ "$found_ref" == true && "$found_pr" == true && "$found_body" == true ]]
+          [[ "$found_ref" == true ]]
+          [[ "$found_operation" == true ]]
+          [[ "$found_pr" == true ]]
+          [[ "$found_body" == true ]]
+
+          if [[ "${EXPECTED_OPERATION}" == "update" ]]; then
+            [[ "$found_review_id" == true ]]
+          else
+            [[ "$found_review_id" == false ]]
+          fi
           EOF
 
           chmod +x "$RUNNER_TEMP/cdx-test-bin/gh"
           export PATH="$RUNNER_TEMP/cdx-test-bin:$PATH"
 
+          EXPECTED_OPERATION=create \
           EXPECTED_PR_NUMBER=42 \
+          EXPECTED_REVIEW_ID='' \
           EXPECTED_REVIEW_BODY=$'argument line 1\nargument line 2' \
             bash scripts/cdx-review.sh 42 $'argument line 1\nargument line 2'
 
           printf 'stdin line 1\nstdin line 2\n' |
+            EXPECTED_OPERATION=create \
             EXPECTED_PR_NUMBER=43 \
+            EXPECTED_REVIEW_ID='' \
             EXPECTED_REVIEW_BODY=$'stdin line 1\nstdin line 2' \
               bash scripts/cdx-review.sh 43
+
+          EXPECTED_OPERATION=update \
+          EXPECTED_PR_NUMBER=44 \
+          EXPECTED_REVIEW_ID=9001 \
+          EXPECTED_REVIEW_BODY=$'updated line 1\nupdated line 2' \
+            bash scripts/cdx-review.sh 44 --review-id 9001 $'updated line 1\nupdated line 2'
 
   post-review:
     if: github.event_name == 'workflow_dispatch'
@@ -144,7 +183,32 @@ jobs:
           private-key: ${{ secrets.CDX_REVIEW_PRIVATE_KEY }}
           permission-pull-requests: write
 
-      - name: Post review
+      - name: Validate review operation
+        env:
+          REVIEW_OPERATION: ${{ inputs.review_operation }}
+          REVIEW_ID: ${{ inputs.review_id }}
+        run: |
+          case "$REVIEW_OPERATION" in
+            create)
+              if [[ -n "$REVIEW_ID" ]]; then
+                echo "review_id must be empty for create." >&2
+                exit 64
+              fi
+              ;;
+            update)
+              if [[ ! "$REVIEW_ID" =~ ^[1-9][0-9]*$ ]]; then
+                echo "review_id must be a positive integer for update." >&2
+                exit 64
+              fi
+              ;;
+            *)
+              echo "Unsupported review operation: $REVIEW_OPERATION" >&2
+              exit 64
+              ;;
+          esac
+
+      - name: Create review
+        if: inputs.review_operation == 'create'
         env:
           GH_TOKEN: ${{ steps.review-token.outputs.token }}
           GH_REPO: ${{ github.repository }}
@@ -155,4 +219,38 @@ jobs:
             --method POST \
             "repos/${GH_REPO}/pulls/${PR_NUMBER}/reviews" \
             --raw-field event='COMMENT' \
+            --raw-field body="$REVIEW_BODY"
+
+      - name: Verify review ownership
+        if: inputs.review_operation == 'update'
+        env:
+          GH_TOKEN: ${{ steps.review-token.outputs.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ inputs.pull_request_number }}
+          REVIEW_ID: ${{ inputs.review_id }}
+          EXPECTED_LOGIN: gachakra-cdx-review[bot]
+        run: |
+          review_login="$(
+            gh api \
+              "repos/${GH_REPO}/pulls/${PR_NUMBER}/reviews/${REVIEW_ID}" \
+              --jq '.user.login'
+          )"
+
+          if [[ "$review_login" != "$EXPECTED_LOGIN" ]]; then
+            echo "Refusing to update review #${REVIEW_ID}: owned by ${review_login}, expected ${EXPECTED_LOGIN}." >&2
+            exit 65
+          fi
+
+      - name: Update review
+        if: inputs.review_operation == 'update'
+        env:
+          GH_TOKEN: ${{ steps.review-token.outputs.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ inputs.pull_request_number }}
+          REVIEW_ID: ${{ inputs.review_id }}
+          REVIEW_BODY: ${{ inputs.review_body }}
+        run: |
+          gh api \
+            --method PUT \
+            "repos/${GH_REPO}/pulls/${PR_NUMBER}/reviews/${REVIEW_ID}" \
             --raw-field body="$REVIEW_BODY"
