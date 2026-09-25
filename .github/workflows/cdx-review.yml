@@ -44,6 +44,90 @@ jobs:
         run: |
           gh api "repos/${GH_REPO}/pulls/${PR_NUMBER}" --silent
 
+  verify-dispatch-helper:
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Verify helper syntax
+        run: bash -n scripts/cdx-review.sh
+
+      - name: Verify helper arguments and stdin
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/cdx-test-bin"
+
+          cat > "$RUNNER_TEMP/cdx-test-bin/gh" <<'EOF'
+          #!/usr/bin/env bash
+          set -euo pipefail
+
+          if [[ "${1:-}" == "auth" && "${2:-}" == "status" ]]; then
+            exit 0
+          fi
+
+          if [[ "${1:-}" != "workflow" || "${2:-}" != "run" || "${3:-}" != "cdx-review.yml" ]]; then
+            echo "Unexpected gh invocation: $*" >&2
+            exit 1
+          fi
+
+          shift 3
+
+          found_ref=false
+          found_pr=false
+          found_body=false
+
+          while (( $# > 0 )); do
+            case "$1" in
+              --ref)
+                shift
+                [[ "${1:-}" == "main" ]] || exit 1
+                found_ref=true
+                ;;
+              -f)
+                shift
+                case "${1:-}" in
+                  "pull_request_number=${EXPECTED_PR_NUMBER}")
+                    found_pr=true
+                    ;;
+                  "review_body=${EXPECTED_REVIEW_BODY}")
+                    found_body=true
+                    ;;
+                  *)
+                    echo "Unexpected workflow field: ${1:-}" >&2
+                    exit 1
+                    ;;
+                esac
+                ;;
+              *)
+                echo "Unexpected workflow argument: $1" >&2
+                exit 1
+                ;;
+            esac
+
+            shift
+          done
+
+          [[ "$found_ref" == true && "$found_pr" == true && "$found_body" == true ]]
+          EOF
+
+          chmod +x "$RUNNER_TEMP/cdx-test-bin/gh"
+          export PATH="$RUNNER_TEMP/cdx-test-bin:$PATH"
+
+          EXPECTED_PR_NUMBER=42 \
+          EXPECTED_REVIEW_BODY=$'argument line 1\nargument line 2' \
+            bash scripts/cdx-review.sh 42 $'argument line 1\nargument line 2'
+
+          printf 'stdin line 1\nstdin line 2\n' |
+            EXPECTED_PR_NUMBER=43 \
+            EXPECTED_REVIEW_BODY=$'stdin line 1\nstdin line 2' \
+              bash scripts/cdx-review.sh 43
+
   post-review:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
