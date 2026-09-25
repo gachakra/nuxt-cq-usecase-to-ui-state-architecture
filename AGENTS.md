@@ -245,6 +245,9 @@ Target layout と legacy layout を同一 mechanism 内で混在させない。
 
 - minimum line count より Human Readability を優先する。
 - semantic に異なる declaration / processing step の間には空行を入れる。
+- named class / interface declaration が複数 member を持つなど compact でなくなる場合は、opening brace と最初の member の間に空行を入れる。単一 member の very small declaration では省略してよい。
+- function declaration / method / constructor が複数 statement / declaration / processing phase を持つなど compact でなくなる場合は、opening brace と最初の statement の間に空行を入れる。単一 statement の very small body では省略してよい。
+- opening spacing は固定の line count threshold ではなく scanability を基準に判断する。
 - Architecture Contract の member は視覚的に分離する。
 - simple な return object の property 間には機械的な空行を入れない。
 - return object 内に substantial logic を直接書かず、derived state / operation は可能な限り先に名前を付けて定義する。
@@ -269,3 +272,19 @@ Target layout と legacy layout を同一 mechanism 内で混在させない。
 4. 現 Architecture を維持する場合の実装案
 
 Architecture Framework を先に大量実装せず、実際の Vertical Slice を通して設計を検証する。
+
+## GitHub review operations
+
+Pull request review を GitHub へ投稿・編集する場合は、Repository の `.github/workflows/cdx-review.yml` を使用し、`gachakra-cdx-review[bot]` identity から操作する。
+
+- Coding Agent / Codex は `CDX_REVIEW_PRIVATE_KEY` を直接扱わない。
+- GitHub App private key を prompt、comment、log、artifact、repository file に出力しない。
+- Review 作成時に渡すのは対象 Pull Request number と review body のみとする。
+- Review workflow の作成 dispatch には `bash scripts/cdx-review.sh <PR_NUMBER> "<REVIEW_BODY>"` を使用する。
+- 既存 review を編集する場合は `bash scripts/cdx-review.sh <PR_NUMBER> --review-id <REVIEW_ID> "<REVIEW_BODY>"` を使用する。
+- 複数行の review body は stdin から helper へ渡してよい。
+- Review 編集は `gachakra-cdx-review[bot]` が所有する review に限る。workflow は更新前に owner を検証し、他 identity の review は編集しない。
+- helper が GitHub CLI の未認証・権限不足等で dispatch できない場合、別 identity で直接 review を投稿・編集して迂回しない。失敗理由を報告する。
+- 現在の review workflow は `COMMENT` review の作成と本文編集のみを許可する。
+- `APPROVE` / `REQUEST_CHANGES` を自動化する場合は、別途明示的な設計判断と workflow 変更を行う。
+
