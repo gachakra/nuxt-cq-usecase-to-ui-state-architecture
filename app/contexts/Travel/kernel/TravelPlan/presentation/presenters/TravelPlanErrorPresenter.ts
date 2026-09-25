@@ -1,6 +1,6 @@
-import type { UiError } from '~/contexts/Shared/presentation/view-models/UiError'
-import { UiErrorSeverity } from '~/contexts/Shared/presentation/view-models/UiErrorSeverity'
-import type { UseCaseError } from '~/contexts/Shared/usecases/errors/UseCaseError'
+import type { UiError } from '~/framework/error/UiError'
+import { UiErrorSeverity } from '~/framework/error/UiErrorSeverity'
+import type { UseCaseError } from '~/framework/error/UseCaseError'
 import { TravelPlanFindUseCaseErrorCode } from '~/contexts/Travel/kernel/TravelPlan/usecases/errors/TravelPlanFindUseCaseErrorCode'
 import { TravelPlanRenameUseCaseErrorCode } from '~/contexts/Travel/kernel/TravelPlan/usecases/errors/TravelPlanRenameUseCaseErrorCode'
 

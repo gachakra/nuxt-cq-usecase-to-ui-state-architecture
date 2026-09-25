@@ -3,19 +3,22 @@ import { nextTick, onScopeDispose, ref } from 'vue'
 
 import { TravelPlanErrorPresenter } from '~/contexts/Travel/kernel/TravelPlan/presentation/presenters/TravelPlanErrorPresenter'
 import { TravelPlanPresenter } from '~/contexts/Travel/kernel/TravelPlan/presentation/presenters/TravelPlanPresenter'
+import { TravelPlanRenameForm } from '~/contexts/Travel/kernel/TravelPlan/presentation/view-models/TravelPlanRenameForm'
 import { createTravelPlanProvider } from '~/contexts/Travel/kernel/TravelPlan/providers/createTravelPlanProvider'
-import { createCommandExecution } from '~/ui/execution/command/createCommandExecution'
-import { watchCommandExecution } from '~/ui/execution/command/watchCommandExecution'
-import { createQueryExecution } from '~/ui/execution/query/createQueryExecution'
-import { watchQueryExecution } from '~/ui/execution/query/watchQueryExecution'
+import { createCommandExecution } from '~/framework/cq-execution/command/createCommandExecution'
+import { watchCommandExecution } from '~/framework/cq-execution/command/watchCommandExecution'
+import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
+import { watchQueryExecution } from '~/framework/cq-execution/query/watchQueryExecution'
 
 /**
- * Composes the TravelPlan vertical slice into state consumed by index.vue.
+ * Composes the TravelPlan vertical slice for the root index page.
  *
  * Nuxt-aware fetching and reactive execution are introduced here, after the
- * framework-independent repository and UseCases have been composed.
+ * framework-independent repository and UseCases have been composed. Every
+ * invocation owns local form and notice state; watchers are disposed with the
+ * calling Vue effect scope and are never shared across SSR requests.
  */
-export function useTravelPlannerPageModel() {
+export function useIndexPageModel() {
   const provider = createTravelPlanProvider(
     (request, options) => $fetch(request, {
       body: options?.body,
@@ -43,13 +46,14 @@ export function useTravelPlannerPageModel() {
     },
   )
 
-  const draftTitle = ref('')
+  const renameForm = ref<TravelPlanRenameForm>(TravelPlanRenameForm.new())
   const notice = ref('')
 
   const stopQueryWatcher = watchQueryExecution(query, {
     onDataUpdated(plan) {
-      draftTitle.value = plan.title
+      renameForm.value = TravelPlanRenameForm.fromOverview(plan)
     },
+
     onFailure() {
       focusAlert('[data-query-error]')
     },
@@ -57,10 +61,11 @@ export function useTravelPlannerPageModel() {
 
   const stopCommandWatcher = watchCommandExecution(renameCommand, {
     onSuccess(plan) {
-      draftTitle.value = plan.title
+      renameForm.value = TravelPlanRenameForm.fromOverview(plan)
       notice.value = 'プラン名を保存しました。'
       void query.refresh()
     },
+
     onFailure() {
       notice.value = ''
       focusAlert('[data-command-error]')
@@ -74,20 +79,21 @@ export function useTravelPlannerPageModel() {
 
   async function saveTitle(): Promise<void> {
     notice.value = ''
-    await renameCommand.execute({
-      title: draftTitle.value,
-    })
+
+    await renameCommand.execute(
+      TravelPlanRenameForm.toInput(renameForm.value),
+    )
   }
 
   return {
     commandError: renameCommand.error,
-    draftTitle,
     isLoading: query.pending,
     isSaving: renameCommand.pending,
     notice,
     plan: query.data,
     query,
     queryError: query.error,
+    renameForm,
     saveTitle,
   }
 }

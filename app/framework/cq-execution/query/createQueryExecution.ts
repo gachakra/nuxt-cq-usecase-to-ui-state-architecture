@@ -2,10 +2,10 @@ import { useAsyncData } from '#imports'
 import { computed } from 'vue'
 import type { Ref } from 'vue'
 
-import type { QueryUseCase } from '~/contexts/Shared/usecases/QueryUseCase'
-import type { QueryExecution } from '~/ui/execution/query/QueryExecution'
-import type { QueryExecutionOptions } from '~/ui/execution/query/QueryExecutionOptions'
-import type { ExecutionStatus } from '~/ui/execution/shared/ExecutionStatus'
+import type { QueryExecution } from '~/framework/cq-execution/query/QueryExecution'
+import type { QueryExecutionOptions } from '~/framework/cq-execution/query/QueryExecutionOptions'
+import type { ExecutionStatus } from '~/framework/cq-execution/shared/ExecutionStatus'
+import type { QueryUseCase } from '~/framework/cq-execution/usecases/QueryUseCase'
 
 /**
  * Adapts an imperative QueryUseCase to Nuxt AsyncData-backed UI state.
@@ -46,26 +46,37 @@ export function createQueryExecution<
     },
   )
 
+  const clear = asyncData.clear
+  const data = asyncData.data as Ref<Data | undefined>
   const failure = asyncData.error as Ref<Failure | undefined>
+  const pending = asyncData.pending
+  const status = asyncData.status as Ref<ExecutionStatus>
+
+  const error = computed(() => {
+    const currentFailure = failure.value
+
+    return currentFailure === undefined
+      ? undefined
+      : presentError(currentFailure)
+  })
+
+  const execute = async (): Promise<void> => {
+    await asyncData.execute()
+  }
+
+  const refresh = async (): Promise<void> => {
+    await asyncData.refresh()
+  }
 
   return {
-    clear: asyncData.clear,
-    data: asyncData.data as Ref<Data | undefined>,
-    error: computed(() => {
-      const currentFailure = failure.value
-      return currentFailure === undefined
-        ? undefined
-        : presentError(currentFailure)
-    }),
-    execute: async () => {
-      await asyncData.execute()
-    },
+    clear,
+    data,
+    error,
+    execute,
     failure,
-    pending: asyncData.pending,
-    refresh: async () => {
-      await asyncData.refresh()
-    },
-    status: asyncData.status as Ref<ExecutionStatus>,
+    pending,
+    refresh,
+    status,
   }
 }
 

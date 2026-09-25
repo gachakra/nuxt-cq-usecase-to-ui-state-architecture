@@ -6,9 +6,14 @@ import type { TravelPlanStatus } from '~/contexts/Travel/kernel/TravelPlan/domai
  */
 export interface TravelPlanPatch {
   readonly destination?: string
+
   readonly endDate?: string
+
   readonly highlights?: readonly string[]
+
   readonly startDate?: string
+
   readonly status?: TravelPlanStatus
+
   readonly title?: TravelPlanTitle
 }

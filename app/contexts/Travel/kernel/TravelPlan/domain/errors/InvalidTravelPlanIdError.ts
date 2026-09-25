@@ -1,4 +1,4 @@
-import { BaseAppError } from '~/support/Error/BaseAppError'
+import { BaseAppError } from '~/framework/error/BaseAppError'
 
 /**
  * Indicates that raw input cannot represent a TravelPlanId.

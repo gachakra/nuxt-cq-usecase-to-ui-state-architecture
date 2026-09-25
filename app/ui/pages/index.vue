@@ -3,7 +3,7 @@ import { useHead } from '#imports'
 
 import AppButton from '~/ui/components/AppButton.vue'
 import { AppButtonVariant } from '~/ui/components/AppButtonVariant'
-import { useTravelPlannerPageModel } from '~/ui/page-models/useTravelPlannerPageModel'
+import { useIndexPageModel } from '~/ui/pages/useIndexPageModel'
 import TravelPlanCard from '~/ui/widgets/TravelPlanCard.vue'
 
 useHead({
@@ -16,7 +16,7 @@ useHead({
   ],
 })
 
-const model = useTravelPlannerPageModel()
+const model = useIndexPageModel()
 </script>
 
 <template>
@@ -70,10 +70,10 @@ const model = useTravelPlannerPageModel()
       <TravelPlanCard
         v-else-if="model.plan.value"
         :plan="model.plan.value"
-        :draft-title="model.draftTitle.value"
+        :form="model.renameForm.value"
         :is-saving="model.isSaving.value"
         :command-error="model.commandError.value"
-        @update:draft-title="model.draftTitle.value = $event"
+        @update:form="model.renameForm.value = $event"
         @save="model.saveTitle"
       />
 

@@ -3,6 +3,8 @@
  */
 export interface AppErrorOptions {
   readonly cause?: unknown
+
   readonly message: string
+
   readonly traceId?: string
 }

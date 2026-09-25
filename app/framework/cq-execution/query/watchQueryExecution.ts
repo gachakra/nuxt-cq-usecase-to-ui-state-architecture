@@ -1,9 +1,9 @@
 import { watch } from 'vue'
 import type { WatchStopHandle } from 'vue'
 
-import type { QueryExecution } from '~/ui/execution/query/QueryExecution'
-import type { QueryExecutionWatcher } from '~/ui/execution/query/QueryExecutionWatcher'
-import { ExecutionStatus } from '~/ui/execution/shared/ExecutionStatus'
+import type { QueryExecution } from '~/framework/cq-execution/query/QueryExecution'
+import type { QueryExecutionWatcher } from '~/framework/cq-execution/query/QueryExecutionWatcher'
+import { ExecutionStatus } from '~/framework/cq-execution/shared/ExecutionStatus'
 
 /**
  * Observes a QueryExecution solely for imperative UI effects such as focus,
@@ -21,7 +21,10 @@ export function watchQueryExecution<Data, Failure extends Error>(
           watcher.onDataUpdated?.(data)
         }
       },
-      { immediate: true },
+      {
+        flush: 'sync',
+        immediate: true,
+      },
     ),
     watch(execution.failure, (failure, previousFailure) => {
       if (failure !== undefined && failure !== previousFailure) {
@@ -29,9 +32,13 @@ export function watchQueryExecution<Data, Failure extends Error>(
       }
     }),
     watch(execution.status, (status, previousStatus) => {
-      if (status === ExecutionStatus.Pending && previousStatus !== ExecutionStatus.Pending) {
+      if (
+        status === ExecutionStatus.Pending
+        && previousStatus !== ExecutionStatus.Pending
+      ) {
         watcher.onStarted?.()
       }
+
       if (
         previousStatus === ExecutionStatus.Pending
         && (status === ExecutionStatus.Success || status === ExecutionStatus.Error)

@@ -1,4 +1,4 @@
-import type { QueryUseCase } from '~/contexts/Shared/usecases/QueryUseCase'
+import type { QueryUseCase } from '~/framework/cq-execution/usecases/QueryUseCase'
 import type { TravelPlanId } from '~/contexts/Travel/kernel/TravelPlan/domain/ids/TravelPlanId'
 import type { TravelPlanRepository } from '~/contexts/Travel/kernel/TravelPlan/domain/repositories/TravelPlanRepository'
 import type { TravelPlanFindOutput } from '~/contexts/Travel/kernel/TravelPlan/usecases/dto/TravelPlanFindOutput'

@@ -1,5 +1,4 @@
-import type { TravelPlanTitle } from '~/contexts/Travel/kernel/TravelPlan/domain/constraints/TravelPlanTitle'
-import { TravelPlanTitle as TravelPlanTitleValue } from '~/contexts/Travel/kernel/TravelPlan/domain/constraints/TravelPlanTitle'
+import { TravelPlanTitle } from '~/contexts/Travel/kernel/TravelPlan/domain/constraints/TravelPlanTitle'
 import { TravelPlan } from '~/contexts/Travel/kernel/TravelPlan/domain/entities/TravelPlan'
 import { TravelPlanId } from '~/contexts/Travel/kernel/TravelPlan/domain/ids/TravelPlanId'
 import {
@@ -28,7 +27,7 @@ export const TravelPlanMapper = {
       id: TravelPlanId.parse(response.id),
       startDate: response.start_date,
       status: response.status,
-      title: TravelPlanTitleValue.parse(response.title),
+      title: TravelPlanTitle.parse(response.title),
     })
   },
 

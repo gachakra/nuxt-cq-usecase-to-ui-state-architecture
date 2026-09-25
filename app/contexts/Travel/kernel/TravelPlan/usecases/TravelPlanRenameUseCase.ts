@@ -1,4 +1,4 @@
-import type { CommandUseCase } from '~/contexts/Shared/usecases/CommandUseCase'
+import type { CommandUseCase } from '~/framework/cq-execution/usecases/CommandUseCase'
 import { TravelPlanTitle } from '~/contexts/Travel/kernel/TravelPlan/domain/constraints/TravelPlanTitle'
 import type { TravelPlanId } from '~/contexts/Travel/kernel/TravelPlan/domain/ids/TravelPlanId'
 import type { TravelPlanRepository } from '~/contexts/Travel/kernel/TravelPlan/domain/repositories/TravelPlanRepository'

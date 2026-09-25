@@ -1,9 +1,9 @@
 import { computed, shallowRef } from 'vue'
 
-import type { CommandUseCase } from '~/contexts/Shared/usecases/CommandUseCase'
-import type { CommandExecution } from '~/ui/execution/command/CommandExecution'
-import type { CommandExecutionOptions } from '~/ui/execution/command/CommandExecutionOptions'
-import { ExecutionStatus } from '~/ui/execution/shared/ExecutionStatus'
+import type { CommandExecution } from '~/framework/cq-execution/command/CommandExecution'
+import type { CommandExecutionOptions } from '~/framework/cq-execution/command/CommandExecutionOptions'
+import { ExecutionStatus } from '~/framework/cq-execution/shared/ExecutionStatus'
+import type { CommandUseCase } from '~/framework/cq-execution/usecases/CommandUseCase'
 
 /**
  * Adapts an imperative CommandUseCase to custom reactive UI execution state.
@@ -63,18 +63,25 @@ export function createCommandExecution<
     status.value = ExecutionStatus.Idle
   }
 
+  const error = computed(() => {
+    const currentFailure = failure.value
+
+    return currentFailure === undefined
+      ? undefined
+      : presentError(currentFailure)
+  })
+
+  const pending = computed(
+    () => status.value === ExecutionStatus.Pending,
+  )
+
   return {
     clear,
     data,
-    error: computed(() => {
-      const currentFailure = failure.value
-      return currentFailure === undefined
-        ? undefined
-        : presentError(currentFailure)
-    }),
+    error,
     execute,
     failure,
-    pending: computed(() => status.value === ExecutionStatus.Pending),
+    pending,
     status,
   }
 }

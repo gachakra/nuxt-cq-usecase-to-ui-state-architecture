@@ -3,7 +3,7 @@ import { ZodError } from 'zod'
 import { InvalidTravelPlanIdError } from '~/contexts/Travel/kernel/TravelPlan/domain/errors/InvalidTravelPlanIdError'
 import { InvalidTravelPlanTitleError } from '~/contexts/Travel/kernel/TravelPlan/domain/errors/InvalidTravelPlanTitleError'
 import { TravelPlanRepositoryErrorCode } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/errors/TravelPlanRepositoryErrorCode'
-import { BaseAppError } from '~/support/Error/BaseAppError'
+import { BaseAppError } from '~/framework/error/BaseAppError'
 import { TraceId } from '~/support/Error/TraceId'
 
 /**

@@ -1,9 +1,9 @@
 import { nextTick } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 
-import { createCommandExecution } from '~/ui/execution/command/createCommandExecution'
-import { watchCommandExecution } from '~/ui/execution/command/watchCommandExecution'
-import { ExecutionStatus } from '~/ui/execution/shared/ExecutionStatus'
+import { createCommandExecution } from '~/framework/cq-execution/command/createCommandExecution'
+import { watchCommandExecution } from '~/framework/cq-execution/command/watchCommandExecution'
+import { ExecutionStatus } from '~/framework/cq-execution/shared/ExecutionStatus'
 
 describe('createCommandExecution', () => {
   it('projects a successful command into reactive execution state', async () => {

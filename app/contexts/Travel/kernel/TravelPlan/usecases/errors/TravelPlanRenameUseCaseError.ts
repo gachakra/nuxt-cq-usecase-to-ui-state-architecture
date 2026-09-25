@@ -1,5 +1,5 @@
-import { UseCaseError } from '~/contexts/Shared/usecases/errors/UseCaseError'
-import type { UseCaseErrorOptions } from '~/contexts/Shared/usecases/errors/UseCaseErrorOptions'
+import { UseCaseError } from '~/framework/error/UseCaseError'
+import type { UseCaseErrorOptions } from '~/framework/error/UseCaseErrorOptions'
 import { InvalidTravelPlanTitleError } from '~/contexts/Travel/kernel/TravelPlan/domain/errors/InvalidTravelPlanTitleError'
 import { TravelPlanRepositoryError } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/errors/TravelPlanRepositoryError'
 import { TravelPlanRepositoryErrorCode } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/errors/TravelPlanRepositoryErrorCode'

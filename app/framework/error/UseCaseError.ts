@@ -1,5 +1,5 @@
-import { BaseAppError } from '~/support/Error/BaseAppError'
-import type { UseCaseErrorOptions } from '~/contexts/Shared/usecases/errors/UseCaseErrorOptions'
+import { BaseAppError } from '~/framework/error/BaseAppError'
+import type { UseCaseErrorOptions } from '~/framework/error/UseCaseErrorOptions'
 
 /**
  * Base error for failures whose meaning has been translated by a UseCase.
@@ -9,7 +9,9 @@ import type { UseCaseErrorOptions } from '~/contexts/Shared/usecases/errors/UseC
  */
 export abstract class UseCaseError<Code extends string = string> extends BaseAppError {
   public readonly code: Code
+
   public readonly metadata?: Readonly<Record<string, unknown>>
+
   public readonly userMessage: string
 
   protected constructor(options: UseCaseErrorOptions<Code>) {

@@ -7,10 +7,16 @@ import type { TravelPlanId } from '~/contexts/Travel/kernel/TravelPlan/domain/id
  */
 export interface TravelPlanNewInput {
   readonly destination: string
+
   readonly endDate: string
+
   readonly highlights: readonly string[]
+
   readonly id: TravelPlanId
+
   readonly startDate: string
+
   readonly status: TravelPlanStatus
+
   readonly title: TravelPlanTitle
 }

@@ -6,7 +6,10 @@
  */
 export interface QueryExecutionWatcher<Data, Failure extends Error> {
   readonly onDataUpdated?: (data: Data) => void
+
   readonly onFailure?: (failure: Failure) => void
+
   readonly onSettled?: () => void
+
   readonly onStarted?: () => void
 }
