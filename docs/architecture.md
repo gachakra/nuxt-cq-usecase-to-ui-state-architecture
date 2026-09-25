@@ -31,8 +31,9 @@ Declarative UI
 - `Capability -> Kernel` は許可し、`Kernel -> Capability` は禁止する。
 - Kernel / Capability は Clean Architecture の layer 名ではない。
 - Presentation は UseCase より UI 側に置き、UI-purpose-oriented な ViewModel を作る。
-- UI に属する page / layout / component / widget / execution は `app/ui` に置く。
-- Store は UI-side shared reactive state のために使い、Repository や HTTP を直接呼ばない。
+- concrete UI の page / layout / component / widget は `app/ui` に置く。
+- reusable CQ Execution mechanism と architecture-level Error vocabulary は `app/framework` に置く。
+- Store は application-wide shared reactive state のために使い、Repository や HTTP を直接呼ばない。
 
 ## CQ execution
 
@@ -56,6 +57,9 @@ CommandUseCase
 - Infrastructure で `useFetch` / `useAsyncData` / Vue Ref を使わない。
 - `watchQueryExecution` / `watchCommandExecution` は focus、toast、selection sync など imperative UI operation にだけ使う。
 - loading など state から導出できる値を watch callback で二重管理しない。
+
+`QueryUseCase` / `CommandUseCase` と `QueryExecution` / `CommandExecution` は
+`app/framework/cq-execution/` が所有し、それぞれ別ファイル・別責務に置く。
 
 ## Transport boundary
 
@@ -94,22 +98,33 @@ Original Error
 
 ```text
 app/
-├─ ui/
-│  ├─ pages/
-│  ├─ layouts/
-│  ├─ components/
-│  ├─ widgets/
-│  ├─ page-models/
-│  └─ execution/
 ├─ contexts/
-│  ├─ Shared/
 │  └─ Travel/
 │     ├─ kernel/
 │     ├─ capabilities/   # 必要になった時だけ
 │     └─ shared/         # 必要になった時だけ
+├─ framework/
+│  ├─ cq-execution/
+│  └─ error/
 ├─ stores/               # 必要になった時だけ
-└─ support/
+├─ support/
+└─ ui/
+   ├─ pages/
+   ├─ layouts/
+   ├─ components/
+   └─ widgets/
 ```
 
 空 directory は設計図のためだけに作らず、Vertical Slice で必要になった時に追加する。
 
+## Explicit dependency and naming rules
+
+- `imports.autoImport: false` と `components.dirs: []` を維持し、Nuxt / Vue / component / project module を必ず明示 import する。
+- Architecture-defined abstraction の filename は primary exported symbol と一致する PascalCase にする。
+- UseCase は `{Subject}{Operation}UseCase` の Domain-first 順序で命名する。CQ の意味は実装する `QueryUseCase` / `CommandUseCase` contract で示す。
+- UseCase error は `usecases/errors/`、application DTO は `usecases/dto/` に置く。
+- PageModel は必要になった場合だけ導入し、対応する `app/ui/pages/` の route directory に co-locate する。
+- ファイルは行数ではなく responsibility で分け、UseCase と Execution のような別概念を同居させない。
+- named constant set は原則として同名の `as const` object と literal union type を組み合わせ、意味を持つ magic literal を散在させない。
+- construction / copy / conversion が concept に属する場合は、`TravelPlan.new()`、`TravelPlan.copy()`、`TravelPlanId.parse()` のように concept namespace へ置く。
+- exported architecture abstraction には、その boundary、意図、error や lifecycle semantics を説明する JSDoc を付ける。

@@ -1,5 +1,10 @@
 <script setup lang="ts">
-import { useTravelPlannerPageModel } from '~/ui/page-models/use-travel-planner-page-model'
+import { useHead } from '#imports'
+
+import AppButton from '~/ui/components/AppButton.vue'
+import { AppButtonVariant } from '~/ui/components/AppButtonVariant'
+import { useIndexPageModel } from '~/ui/pages/useIndexPageModel'
+import TravelPlanCard from '~/ui/widgets/TravelPlanCard.vue'
 
 useHead({
   title: 'Michi — Travel plan prototype',
@@ -11,7 +16,7 @@ useHead({
   ],
 })
 
-const model = useTravelPlannerPageModel()
+const model = useIndexPageModel()
 </script>
 
 <template>
@@ -57,7 +62,7 @@ const model = useTravelPlannerPageModel()
       >
         <strong>プランを読み込めませんでした。</strong>
         <span>{{ model.queryError.value.message }}</span>
-        <AppButton variant="secondary" @click="model.query.refresh">
+        <AppButton :variant="AppButtonVariant.Secondary" @click="model.query.refresh">
           もう一度試す
         </AppButton>
       </div>
@@ -65,10 +70,10 @@ const model = useTravelPlannerPageModel()
       <TravelPlanCard
         v-else-if="model.plan.value"
         :plan="model.plan.value"
-        :draft-title="model.draftTitle.value"
+        :form="model.renameForm.value"
         :is-saving="model.isSaving.value"
         :command-error="model.commandError.value"
-        @update:draft-title="model.draftTitle.value = $event"
+        @update:form="model.renameForm.value = $event"
         @save="model.saveTitle"
       />
 
@@ -89,4 +94,3 @@ const model = useTravelPlannerPageModel()
     </section>
   </div>
 </template>
-

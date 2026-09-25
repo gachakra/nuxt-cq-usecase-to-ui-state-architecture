@@ -19,8 +19,11 @@ Declarative UI
 - Infrastructure は `$fetch` 相当の Promise-based client のみを受け取り、`useFetch` を使わない
 - HTTP request / response の両境界を Zod で検証する
 - Error は `cause` と `traceId` を保持し、UiError へ投影する直前まで追跡可能にする
+- Nuxt / Vue / Component を含むすべての依存を明示 import する
+- Architecture-defined file は PascalCase、UseCase は Domain-first で命名する
 
-詳しい設計上の不変条件は [docs/architecture.md](docs/architecture.md) を参照してください。
+設計概要は [docs/architecture.md](docs/architecture.md)、最新の実装規約は
+[AGENTS.md](AGENTS.md) と [docs/agent/](docs/agent/) を参照してください。
 
 ## Setup
 
@@ -46,9 +49,9 @@ npm run build
 ```text
 app/ui/pages/index.vue
   ↓
-createQueryExecution / createCommandExecution
+app/framework/cq-execution
   ↓
-GetTravelPlanQueryUseCase / RenameTravelPlanCommandUseCase
+TravelPlanFindUseCase / TravelPlanRenameUseCase
   ↓
 HttpTravelPlanRepository
   ↓
@@ -56,3 +59,13 @@ HttpTravelPlanRepository
 ```
 
 現在の旅行プラン領域は仮実装です。Context / Kernel の境界を保ったまま、実際のプロダクト定義に応じて Kernel や Capability を追加します。
+
+## Source conventions
+
+- Nuxt の composable / utility auto-import と component directory scan は無効化する
+- Nuxt API は `#imports`、組み込み component は `#components` から明示 import する
+- 一つの named architecture abstraction を表すファイルは、その symbol と同じ PascalCase 名にする
+- UseCase は `{Subject}{Operation}UseCase` の順で命名し、CQ の意味は `QueryUseCase` / `CommandUseCase` contract で表す
+- named constant set は原則として同名の `as const` object と literal union type を使い、Domain factory は `TravelPlan.new()` のように概念へ所属させる
+- CQ Execution と architecture-level Error vocabulary は `app/framework/` が所有する
+- PageModel が必要な場合は対応する Nuxt page と同じ route directory に置く

@@ -1,21 +1,28 @@
 <script setup lang="ts">
-import type { UiError } from '~/contexts/Shared/presentation/view-models/ui-error'
-import type { TravelPlanOverview } from '~/contexts/Travel/kernel/TravelPlan/presentation/view-models/travel-plan-overview'
+import type { UiError } from '~/framework/error/UiError'
+import type { TravelPlanOverview } from '~/contexts/Travel/kernel/TravelPlan/presentation/view-models/TravelPlanOverview'
+import { TravelPlanRenameForm } from '~/contexts/Travel/kernel/TravelPlan/presentation/view-models/TravelPlanRenameForm'
+import AppButton from '~/ui/components/AppButton.vue'
 
 const props = defineProps<{
   commandError?: UiError
-  draftTitle: string
+  form: TravelPlanRenameForm
   isSaving: boolean
   plan: TravelPlanOverview
 }>()
 
 const emit = defineEmits<{
   save: []
-  'update:draftTitle': [value: string]
+  'update:form': [form: TravelPlanRenameForm]
 }>()
 
 function updateTitle(event: Event): void {
-  emit('update:draftTitle', (event.target as HTMLInputElement).value)
+  const title = (event.target as HTMLInputElement).value
+
+  emit(
+    'update:form',
+    TravelPlanRenameForm.copy(props.form, { title }),
+  )
 }
 
 function submit(): void {
@@ -54,7 +61,7 @@ function submit(): void {
         <div class="rename-form__controls">
           <input
             id="plan-title"
-            :value="draftTitle"
+            :value="form.title"
             maxlength="80"
             autocomplete="off"
             @input="updateTitle"
@@ -62,7 +69,7 @@ function submit(): void {
           <AppButton
             type="submit"
             :busy="isSaving"
-            :disabled="draftTitle.trim().length === 0"
+            :disabled="form.title.trim().length === 0"
           >
             {{ isSaving ? '保存中' : '保存する' }}
           </AppButton>
@@ -81,4 +88,3 @@ function submit(): void {
     </div>
   </article>
 </template>
-

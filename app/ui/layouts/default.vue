@@ -1,3 +1,7 @@
+<script setup lang="ts">
+import { NuxtLink } from '#components'
+</script>
+
 <template>
   <div class="app-shell">
     <header class="site-header">
@@ -21,4 +25,3 @@
     </footer>
   </div>
 </template>
-
