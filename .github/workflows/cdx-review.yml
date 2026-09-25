@@ -1,0 +1,42 @@
+name: CDX Review
+
+on:
+  workflow_dispatch:
+    inputs:
+      pull_request_number:
+        description: Pull request number to receive the review
+        required: true
+        type: number
+      review_body:
+        description: Review body to post
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  post-review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Create review GitHub App token
+        id: review-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.CDX_REVIEW_CLIENT_ID }}
+          private-key: ${{ secrets.CDX_REVIEW_PRIVATE_KEY }}
+          permission-pull-requests: write
+
+      - name: Post review
+        env:
+          GH_TOKEN: ${{ steps.review-token.outputs.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ inputs.pull_request_number }}
+          REVIEW_BODY: ${{ inputs.review_body }}
+        run: |
+          gh api \
+            --method POST \
+            "repos/${GH_REPO}/pulls/${PR_NUMBER}/reviews" \
+            --raw-field event='COMMENT' \
+            --raw-field body="$REVIEW_BODY"
