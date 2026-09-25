@@ -254,12 +254,22 @@ minimum line count より scanability を優先する。
 
 異なる conceptual unit の間には空行を入れる。
 
-Named class / interface declaration では、opening brace と最初の member の間に空行を入れる。
+Named class / interface declaration では、body が複数 member を持つなど一定の大きさになる場合、opening brace と最初の member の間に空行を入れる。
+
+単一 member だけの compact な declaration では省略してよい。line count 自体を機械的なしきい値にはせず、declaration body の scanability を基準にする。
 
 ```ts
+export class ErrorCode {
+  readonly value: string
+}
+
 export class TravelPlanRepositoryError extends BaseAppError {
 
   readonly code: RepositoryErrorCode
+
+  constructor(code: RepositoryErrorCode) {
+    // ...
+  }
 }
 
 export interface TravelPlanRepository {
@@ -299,9 +309,15 @@ export interface QueryExecution<
 
 ## 8. Function body spacing
 
-Function declaration / method / constructor では、opening brace と最初の statement の間に空行を入れる。
+Function declaration / method / constructor では、body が複数 statement / declaration / processing phase を持つなど一定の大きさになる場合、opening brace と最初の statement の間に空行を入れる。
+
+単一 statement だけの very small body では省略してよい。line count 自体を機械的なしきい値にはせず、body の scanability と processing structure を基準にする。
 
 ```ts
+export function isReady(): boolean {
+  return status.value === ExecutionStatus.Ready
+}
+
 export function createCommandExecution<
   Input,
   Output,
@@ -343,10 +359,12 @@ Whitespace を最大化することが目的ではない。
 
 一般的な block 開始直後・終了直前の空行を機械的には要求しない。
 
-ただし、次は body の開始を視覚的に分離するため空行を要求する。
+ただし、次の body が compact ではなくなった場合は、body の開始を視覚的に分離するため opening brace 直後へ空行を入れる。
 
-- named class / interface declaration の opening brace と最初の member の間
-- function declaration / method / constructor の opening brace と最初の statement の間
+- 複数 member を持つ named class / interface declaration
+- 複数 statement / declaration / processing phase を持つ function declaration / method / constructor
+
+単一 member / 単一 statement の very small body では省略してよい。固定の行数 threshold ではなく、scanability を基準に判断する。
 
 Object literal、object type、control-flow block 等へこの Rule を一般化しない。
 
