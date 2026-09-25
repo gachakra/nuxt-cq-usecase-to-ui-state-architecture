@@ -299,7 +299,25 @@ export interface QueryExecution<
 
 ## 8. Function body spacing
 
-Function 内では meaningful processing step の間に空行を入れる。
+Function declaration / method / constructor では、opening brace と最初の statement の間に空行を入れる。
+
+```ts
+export function createCommandExecution<
+  Input,
+  Output,
+  Data = Output,
+>(
+  commandUseCase: CommandUseCase<Input, Output>,
+): CommandExecution<Data, Error, Error, Input> {
+
+  const data = shallowRef<Data>()
+  const status = shallowRef<ExecutionStatus>(ExecutionStatus.Idle)
+
+  // ...
+}
+```
+
+Function 内では meaningful processing step の間にも空行を入れる。
 
 典型的な phase:
 
@@ -325,9 +343,12 @@ Whitespace を最大化することが目的ではない。
 
 一般的な block 開始直後・終了直前の空行を機械的には要求しない。
 
-ただし、named class / interface declaration の opening brace と最初の member の間は、declaration body の開始を視覚的に分離するため空行を要求する。
+ただし、次は body の開始を視覚的に分離するため空行を要求する。
 
-Object literal、object type、function body、control-flow block 等へこの Rule を一般化しない。
+- named class / interface declaration の opening brace と最初の member の間
+- function declaration / method / constructor の opening brace と最初の statement の間
+
+Object literal、object type、control-flow block 等へこの Rule を一般化しない。
 
 Formatter と継続的に衝突する Formatting Rule を作らない。
 
