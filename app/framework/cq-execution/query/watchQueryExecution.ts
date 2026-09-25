@@ -13,6 +13,7 @@ export function watchQueryExecution<Data, Failure extends Error>(
   execution: QueryExecution<Data, Failure, unknown>,
   watcher: QueryExecutionWatcher<Data, Failure>,
 ): WatchStopHandle {
+
   const stops = [
     watch(
       execution.data,

@@ -31,6 +31,7 @@ export function createQueryExecution<
   queryUseCase: QueryUseCase<Output>,
   options: QueryExecutionOptions<Output, Data, Failure, UiFailure> = {},
 ): QueryExecution<Data, Failure, UiFailure> {
+
   const present = options.present
     ?? ((output: Output) => output as unknown as Data)
   const presentError = options.presentError
@@ -81,6 +82,7 @@ export function createQueryExecution<
 }
 
 function defaultKeyFor(queryUseCase: QueryUseCase<unknown>): string {
+
   const name = queryUseCase.constructor.name || 'anonymous'
   return `query:${name}`
 }

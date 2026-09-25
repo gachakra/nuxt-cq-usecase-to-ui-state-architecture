@@ -5,6 +5,7 @@
  * a presenter has chosen its UI shape.
  */
 export interface UseCaseErrorOptions<Code extends string> {
+
   readonly cause?: unknown
 
   readonly code: Code

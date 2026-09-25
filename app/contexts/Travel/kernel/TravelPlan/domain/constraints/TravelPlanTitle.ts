@@ -20,6 +20,7 @@ export const TravelPlanTitle = {
    * the inclusive range from 1 to 80 characters.
    */
   parse(value: string): TravelPlanTitle {
+
     const normalized = value.trim()
 
     if (normalized.length === 0 || normalized.length > 80) {

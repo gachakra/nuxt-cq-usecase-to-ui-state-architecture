@@ -12,6 +12,7 @@ import { TraceId } from '~/support/Error/TraceId'
  * infrastructure details nor a global error mapper leak into the UI layer.
  */
 export class TravelPlanFindUseCaseError extends UseCaseError<TravelPlanFindUseCaseErrorCode> {
+
   private constructor(options: UseCaseErrorOptions<TravelPlanFindUseCaseErrorCode>) {
     super(options)
   }
@@ -21,6 +22,7 @@ export class TravelPlanFindUseCaseError extends UseCaseError<TravelPlanFindUseCa
    * application meaning while preserving its cause and trace identifier.
    */
   public static from(error: unknown): TravelPlanFindUseCaseError {
+
     if (error instanceof TravelPlanRepositoryError) {
       if (error.code === TravelPlanRepositoryErrorCode.NotFound) {
         return new TravelPlanFindUseCaseError({

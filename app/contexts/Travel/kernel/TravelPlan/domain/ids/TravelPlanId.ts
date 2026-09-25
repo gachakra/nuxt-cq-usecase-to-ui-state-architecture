@@ -19,6 +19,7 @@ export const TravelPlanId = {
    * @throws InvalidTravelPlanIdError when the normalized value is empty.
    */
   parse(value: string): TravelPlanId {
+
     const normalized = value.trim()
 
     if (normalized.length === 0) {

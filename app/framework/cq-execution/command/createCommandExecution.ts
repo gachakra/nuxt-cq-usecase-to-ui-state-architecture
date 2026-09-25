@@ -21,6 +21,7 @@ export function createCommandExecution<
   commandUseCase: CommandUseCase<Input, Output>,
   options: CommandExecutionOptions<Output, Data, Failure, UiFailure> = {},
 ): CommandExecution<Data, Failure, UiFailure, Input> {
+
   const data = shallowRef<Data>()
   const failure = shallowRef<Failure>()
   const status = shallowRef<ExecutionStatus>(ExecutionStatus.Idle)
@@ -31,6 +32,7 @@ export function createCommandExecution<
   let revision = 0
 
   async function execute(input: Input): Promise<Data | undefined> {
+
     const executionRevision = ++revision
     data.value = undefined
     failure.value = undefined
@@ -57,6 +59,7 @@ export function createCommandExecution<
   }
 
   function clear(): void {
+
     revision += 1
     data.value = undefined
     failure.value = undefined

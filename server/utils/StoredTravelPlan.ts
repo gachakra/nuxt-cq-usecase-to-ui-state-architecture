@@ -7,6 +7,7 @@ import type { StoredTravelPlanStatus } from './StoredTravelPlanStatus'
  * entity and is validated again at the client transport boundary.
  */
 export interface StoredTravelPlan {
+
   readonly destination: string
   readonly end_date: string
   readonly highlights: string[]

@@ -6,6 +6,7 @@ import type { TravelPlanId } from '~/contexts/Travel/kernel/TravelPlan/domain/id
  * Validated values required to construct a new TravelPlan domain object.
  */
 export interface TravelPlanNewInput {
+
   readonly destination: string
 
   readonly endDate: string

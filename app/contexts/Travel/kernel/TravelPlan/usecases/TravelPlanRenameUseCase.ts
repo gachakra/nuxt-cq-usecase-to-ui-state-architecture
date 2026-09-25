@@ -13,6 +13,7 @@ import { TravelPlanRenameUseCaseError } from '~/contexts/Travel/kernel/TravelPla
  * expose Vue state, transport DTOs, or Nuxt execution policy.
  */
 export class TravelPlanRenameUseCase implements CommandUseCase<TravelPlanRenameInput, TravelPlanRenameOutput> {
+
   public constructor(
     private readonly repository: TravelPlanRepository,
     private readonly planId: TravelPlanId,

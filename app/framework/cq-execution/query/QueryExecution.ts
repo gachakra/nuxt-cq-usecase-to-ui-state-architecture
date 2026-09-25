@@ -13,6 +13,7 @@ export interface QueryExecution<
   Failure extends Error,
   UiFailure,
 > {
+
   clear(): void
 
   readonly data: Ref<Data | undefined>

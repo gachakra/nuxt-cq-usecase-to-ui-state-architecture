@@ -18,6 +18,7 @@ export const TravelPlanMapper = {
    * Validates an unknown response and constructs a TravelPlan domain value.
    */
   toDomain(input: unknown): TravelPlan {
+
     const response = TravelPlanResponseSchema.parse(input)
 
     return TravelPlan.new({

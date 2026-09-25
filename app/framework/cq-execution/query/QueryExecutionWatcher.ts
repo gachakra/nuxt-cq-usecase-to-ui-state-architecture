@@ -5,6 +5,7 @@
  * duplicated through these callbacks.
  */
 export interface QueryExecutionWatcher<Data, Failure extends Error> {
+
   readonly onDataUpdated?: (data: Data) => void
 
   readonly onFailure?: (failure: Failure) => void

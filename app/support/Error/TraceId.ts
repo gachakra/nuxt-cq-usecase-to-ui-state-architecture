@@ -6,6 +6,7 @@
  */
 export const TraceId = {
   extract(error: unknown): string | undefined {
+
     if (!isRecord(error)) {
       return undefined
     }

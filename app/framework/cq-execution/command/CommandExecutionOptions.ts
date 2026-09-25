@@ -7,6 +7,7 @@ export interface CommandExecutionOptions<
   Failure extends Error,
   UiFailure,
 > {
+
   readonly present?: (output: Output) => Data
 
   readonly presentError?: (failure: Failure) => UiFailure

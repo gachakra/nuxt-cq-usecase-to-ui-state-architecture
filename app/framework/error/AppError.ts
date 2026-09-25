@@ -6,6 +6,7 @@
  * the HTTP boundary.
  */
 export interface AppError extends Error {
+
   readonly cause?: unknown
 
   readonly code: string

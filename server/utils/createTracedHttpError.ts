@@ -2,6 +2,7 @@ import { createError } from 'h3'
 import type { H3Event } from 'h3'
 
 interface TracedHttpErrorOptions {
+
   readonly code: string
   readonly error: unknown
   readonly publicMessage: string
@@ -19,6 +20,7 @@ export function createTracedHttpError(
   event: H3Event,
   options: TracedHttpErrorOptions,
 ) {
+
   const traceId = String(event.context.traceId ?? 'missing-trace-id')
 
   console.error({

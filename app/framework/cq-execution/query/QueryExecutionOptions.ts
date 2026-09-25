@@ -10,6 +10,7 @@ export interface QueryExecutionOptions<
   Failure extends Error,
   UiFailure,
 > {
+
   readonly key?: string
 
   readonly lazy?: boolean

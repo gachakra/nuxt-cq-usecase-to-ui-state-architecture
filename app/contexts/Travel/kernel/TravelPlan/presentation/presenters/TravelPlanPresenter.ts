@@ -18,6 +18,7 @@ const dateFormatter = new Intl.DateTimeFormat('ja-JP', {
 export const TravelPlanPresenter = {
   /** Converts either TravelPlan UseCase output into the shared card model. */
   toOverview(output: TravelPlanOutput): TravelPlanOverview {
+
     const { plan } = output
     const start = new Date(`${plan.startDate}T00:00:00Z`)
     const end = new Date(`${plan.endDate}T00:00:00Z`)

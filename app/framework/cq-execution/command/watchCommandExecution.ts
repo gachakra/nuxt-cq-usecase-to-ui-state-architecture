@@ -12,6 +12,7 @@ export function watchCommandExecution<Data, Failure extends Error>(
   execution: CommandExecution<Data, Failure, unknown, unknown>,
   watcher: CommandExecutionWatcher<Data, Failure>,
 ): WatchStopHandle {
+
   const stops = [
     watch(execution.data, (data, previousData) => {
       if (data !== undefined && data !== previousData) {

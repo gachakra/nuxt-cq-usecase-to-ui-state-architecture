@@ -19,6 +19,7 @@ import { watchQueryExecution } from '~/framework/cq-execution/query/watchQueryEx
  * calling Vue effect scope and are never shared across SSR requests.
  */
 export function useIndexPageModel() {
+
   const provider = createTravelPlanProvider(
     (request, options) => $fetch(request, {
       body: options?.body,
@@ -61,12 +62,14 @@ export function useIndexPageModel() {
 
   const stopCommandWatcher = watchCommandExecution(renameCommand, {
     onSuccess(plan) {
+
       renameForm.value = TravelPlanRenameForm.fromOverview(plan)
       notice.value = 'プラン名を保存しました。'
       void query.refresh()
     },
 
     onFailure() {
+
       notice.value = ''
       focusAlert('[data-command-error]')
     },
@@ -78,6 +81,7 @@ export function useIndexPageModel() {
   })
 
   async function saveTitle(): Promise<void> {
+
     notice.value = ''
 
     await renameCommand.execute(
@@ -99,6 +103,7 @@ export function useIndexPageModel() {
 }
 
 function focusAlert(selector: string): void {
+
   if (!import.meta.client) {
     return
   }

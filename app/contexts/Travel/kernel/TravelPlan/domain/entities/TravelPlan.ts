@@ -8,6 +8,7 @@ import type { TravelPlanId } from '~/contexts/Travel/kernel/TravelPlan/domain/id
  * Core travel plan domain value used by application UseCases.
  */
 export interface TravelPlan {
+
   readonly destination: string
 
   readonly endDate: string

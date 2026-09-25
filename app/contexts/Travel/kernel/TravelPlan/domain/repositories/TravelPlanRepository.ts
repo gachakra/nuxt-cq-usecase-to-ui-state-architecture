@@ -9,6 +9,7 @@ import type { TravelPlanId } from '~/contexts/Travel/kernel/TravelPlan/domain/id
  * values or throwing repository-level errors.
  */
 export interface TravelPlanRepository {
+
   findById(id: TravelPlanId): Promise<TravelPlan>
 
   rename(id: TravelPlanId, title: TravelPlanTitle): Promise<TravelPlan>

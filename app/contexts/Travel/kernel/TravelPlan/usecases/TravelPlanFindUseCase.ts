@@ -12,6 +12,7 @@ import { TravelPlanFindUseCaseError } from '~/contexts/Travel/kernel/TravelPlan/
  * reactive execution policy is applied later by createQueryExecution.
  */
 export class TravelPlanFindUseCase implements QueryUseCase<TravelPlanFindOutput> {
+
   public constructor(
     private readonly repository: TravelPlanRepository,
     private readonly planId: TravelPlanId,

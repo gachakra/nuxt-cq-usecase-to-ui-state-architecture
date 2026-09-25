@@ -13,6 +13,7 @@ export const TravelPlanErrorPresenter = {
    * Execution `failure` channel.
    */
   toUiError(error: UseCaseError): UiError {
+
     const isInputError = error.code === TravelPlanRenameUseCaseErrorCode.InvalidTitle
     const isRecoverable = isRecoverableCode(error.code)
 

@@ -15,6 +15,7 @@ export interface CommandExecution<
   UiFailure,
   Input,
 > {
+
   clear(): void
 
   readonly data: ShallowRef<Data | undefined>
