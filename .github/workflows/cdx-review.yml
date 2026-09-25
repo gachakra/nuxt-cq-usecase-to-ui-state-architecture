@@ -1,6 +1,11 @@
 name: CDX Review
 
 on:
+  pull_request:
+    types:
+      - opened
+      - synchronize
+      - reopened
   workflow_dispatch:
     inputs:
       pull_request_number:
@@ -15,7 +20,32 @@ on:
 permissions: {}
 
 jobs:
+  verify-review-bot:
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Create review GitHub App token
+        id: review-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.CDX_REVIEW_CLIENT_ID }}
+          private-key: ${{ secrets.CDX_REVIEW_PRIVATE_KEY }}
+          permission-pull-requests: write
+
+      - name: Verify review bot can access pull request
+        env:
+          GH_TOKEN: ${{ steps.review-token.outputs.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          gh api "repos/${GH_REPO}/pulls/${PR_NUMBER}" --silent
+
   post-review:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 5
 
