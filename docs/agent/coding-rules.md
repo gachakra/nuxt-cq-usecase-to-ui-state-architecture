@@ -254,6 +254,22 @@ minimum line count より scanability を優先する。
 
 異なる conceptual unit の間には空行を入れる。
 
+Named class / interface declaration では、opening brace と最初の member の間に空行を入れる。
+
+```ts
+export class TravelPlanRepositoryError extends BaseAppError {
+
+  readonly code: RepositoryErrorCode
+}
+
+export interface TravelPlanRepository {
+
+  findById(id: TravelPlanId): Promise<TravelPlan | null>
+
+  save(travelPlan: TravelPlan): Promise<void>
+}
+```
+
 Architecture-facing contract の member は原則として member 間を空行で分離する。
 
 ```ts
@@ -262,6 +278,7 @@ export interface QueryExecution<
   Failure extends Error,
   UiFailure,
 > {
+
   clear(): void
 
   readonly data: Ref<Data | undefined>
@@ -306,7 +323,11 @@ return public shape
 
 Whitespace を最大化することが目的ではない。
 
-Block 開始直後・終了直前の空行を Rule として要求しない。
+一般的な block 開始直後・終了直前の空行を機械的には要求しない。
+
+ただし、named class / interface declaration の opening brace と最初の member の間は、declaration body の開始を視覚的に分離するため空行を要求する。
+
+Object literal、object type、function body、control-flow block 等へこの Rule を一般化しない。
 
 Formatter と継続的に衝突する Formatting Rule を作らない。
 
