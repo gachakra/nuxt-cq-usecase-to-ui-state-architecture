@@ -277,6 +277,9 @@ Pull request review を GitHub へ投稿する場合は、Repository の `.githu
 - Coding Agent / Codex は `CDX_REVIEW_PRIVATE_KEY` を直接扱わない。
 - GitHub App private key を prompt、comment、log、artifact、repository file に出力しない。
 - Review 投稿時に渡すのは対象 Pull Request number と review body のみとする。
+- Review workflow の dispatch には `bash scripts/cdx-review.sh <PR_NUMBER> "<REVIEW_BODY>"` を使用する。
+- 複数行の review body は stdin から `bash scripts/cdx-review.sh <PR_NUMBER>` へ渡してよい。
+- helper が GitHub CLI の未認証・権限不足等で dispatch できない場合、別 identity で直接 review を投稿して迂回しない。失敗理由を報告する。
 - 現在の review workflow は `COMMENT` review のみを許可する。
 - `APPROVE` / `REQUEST_CHANGES` を自動化する場合は、別途明示的な設計判断と workflow 変更を行う。
 
