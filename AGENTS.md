@@ -269,3 +269,14 @@ Target layout と legacy layout を同一 mechanism 内で混在させない。
 4. 現 Architecture を維持する場合の実装案
 
 Architecture Framework を先に大量実装せず、実際の Vertical Slice を通して設計を検証する。
+
+## GitHub review operations
+
+Pull request review を GitHub へ投稿する場合は、Repository の `.github/workflows/cdx-review.yml` を使用し、`gachakra-cdx-review[bot]` identity から投稿する。
+
+- Coding Agent / Codex は `CDX_REVIEW_PRIVATE_KEY` を直接扱わない。
+- GitHub App private key を prompt、comment、log、artifact、repository file に出力しない。
+- Review 投稿時に渡すのは対象 Pull Request number と review body のみとする。
+- 現在の review workflow は `COMMENT` review のみを許可する。
+- `APPROVE` / `REQUEST_CHANGES` を自動化する場合は、別途明示的な設計判断と workflow 変更を行う。
+
