@@ -6,13 +6,18 @@ import type { QueryExecutionWatcher } from '~/framework/cq-execution/query/Query
 import { ExecutionStatus } from '~/framework/cq-execution/shared/ExecutionStatus'
 
 /**
- * Observes client-side QueryExecution transitions solely for imperative UI
- * effects such as focus, toast display, or synchronization with another UI
- * control.
+ * QueryExecution の client-side state transition を監視し、imperative な UI operation へ接続する。
  *
- * SSR execution and already-hydrated state do not produce callbacks. A
- * callback is emitted from an observed pending -> success/error transition,
- * not from the identity of the data or failure value.
+ * template / computed で導出できる表示 state を複製するための API ではなく、toast、focus、
+ * navigation、modal close など、state transition を契機として一度だけ実行したい UI operation
+ * のために存在する。
+ *
+ * SSR 中は watcher 自体を登録せず、hydration 済みの initial data も callback event として扱わない。
+ * callback は data / failure の object identity ではなく、観測した
+ * `pending -> success` / `pending -> error` transition を基準に発火する。
+ *
+ * このため、同じ data value が連続して返る refresh であっても、別 execution として transition が
+ * 発生すれば、それぞれ独立した UI reaction として扱える。
  */
 export function watchQueryExecution<Data, Failure extends Error>(
   execution: QueryExecution<Data, Failure, unknown>,
