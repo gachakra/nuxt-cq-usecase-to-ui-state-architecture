@@ -1,11 +1,19 @@
 import { computed, ref } from 'vue'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { QueryExecution } from '~/framework/cq-execution/query/QueryExecution'
 import { watchQueryExecution } from '~/framework/cq-execution/query/watchQueryExecution'
 import { ExecutionStatus } from '~/framework/cq-execution/shared/ExecutionStatus'
 
 describe('watchQueryExecution', () => {
+  beforeEach(() => {
+    vi.stubGlobal('window', {})
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
   it('ignores hydrated data and reacts once to a later execution transition', () => {
     const data = ref<string>('hydrated plan')
     const failure = ref<Error>()
