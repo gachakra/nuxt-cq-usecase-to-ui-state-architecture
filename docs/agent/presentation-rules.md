@@ -26,6 +26,8 @@ Form 専用の `forms/` umbrella directory は作らない。Form は ViewModel 
 
 Presenter は UseCase Output / Domain Object / Application Value を read-only な表示用 ViewModel へ変換する pure transformation を基本とする。
 
+ただし Presenter は必須ではない。Execution data を template / computed から直接利用して十分な read-only UI では導入しない。
+
 Presenter は label / formatting / display decision 等、表示目的の projection を所有できる。
 
 Presenter は原則として次を所有しない。
@@ -44,8 +46,9 @@ page-wide workflow orchestration
 
 ```text
 TravelPlanPresenter
-TravelPlanErrorPresenter
 ```
+
+UiError 自体を UI-facing error representation として扱う。通常の error message 表示のためだけに `XxxErrorPresenter` を追加しない。
 
 ## 3. ViewModel and Form
 
@@ -88,7 +91,63 @@ export const TravelPlanEditForm = {
 
 Class は禁止しない。Construction control、複数 field にまたがる invariant、model-specific behavior、immutable update 等を encapsulate する必要がある場合に選択する。
 
-### 3.1 Form と persisted Draft の境界
+### 3.1 Standard editing flow
+
+Form を伴う標準的な CQ flow は次とする。
+
+```text
+QueryExecution.data
+→ useAsXxxForm
+→ reactive XxxForm
+→ XxxForm.toXxxInput(...)
+→ CommandExecution
+→ CommandUseCase
+```
+
+Query Output が Frontend Domain Object そのもので十分な場合は、例えば次の形になる。
+
+```text
+User
+→ UserEditForm.fromUser(...)
+→ reactive UserEditForm
+→ UserEditForm.toUpdateInput(...)
+→ UserUpdateInput
+```
+
+原則:
+
+- Form は UI-purpose editing representation。
+- `XxxForm.fromXxx(...)` / `XxxForm.toXxxInput(...)` のような standard / unique / pure conversion は Form の same-name companion object が所有してよい。
+- `XxxUpdateInput` 等は HTTP DTO ではなく Command UseCase の Application Input。Presentation からこの型を参照してよい。
+- Form から HTTP Request DTO、Response DTO、transport schema、endpoint representation を参照しない。
+- Form の conversion が multiple source / destination / policy を持ち、独立 responsibility になった場合のみ Converter へ分離する。
+- Form の reactive lifecycle は通常 Form 用 reactive adapter が扱う。Form とは別の named Presentation State を機械的に追加しない。
+
+### 3.2 Reactive Form adaptation
+
+別 representation から reactive Form を作る場合は、`useAsXxxForm` という naming を使用できる。
+
+```ts
+const form = useAsUserEditForm(query.data)
+```
+
+`useAsUserEditForm` は reactive adaptation / editing lifecycle を所有し、内部で `UserEditForm.fromUser(...)` 等を利用してよい。
+
+ただし conversion rule 自体の semantic owner は `UserEditForm` に残す。
+
+```text
+UserEditForm.fromUser(...)
+= pure representation conversion
+
+useAsUserEditForm(...)
+= reactive adaptation / editing lifecycle
+```
+
+`useAsXxxForm` に `QueryExecution` object 全体を渡すことを default にしない。Execution mechanism ではなく、原則として `query.data` 等の reactive source / value を入力とする。
+
+Query data の再取得時に編集中 Form を自動 replace するか、初期化だけに使うかは observable lifecycle semantics である。Form adapter ごとに意図を明示し、dirty な編集を暗黙に破棄しない。
+
+### 3.3 Form と persisted Draft の境界
 
 `XxxForm` は現在の UI が編集する Presentation data model であり、Domain の persisted Draft とは別概念。
 
@@ -166,9 +225,9 @@ Generic `Converter<S, D>` / `Mapper<S, D>` abstraction は先回りで作らな�
 
 ## 5. Presentation State
 
-`presentation/states/` は、Context Presentation が所有する **名前を持つ reactive identity / lifecycle contract** のための optional directory。
+`presentation/states/` は、Form の通常の reactive editing lifecycle では説明できない **独立した名前を持つ reactive identity / lifecycle contract** が必要な場合の optional directory。
 
-単に `ref` / `reactive` を使用したことや、値が state であることだけでは配置理由にならない。
+単に `ref` / `reactive` を使用したこと、Form が dirty / reset / replace を持つこと、値が state であることだけでは独立 Presentation State の導入理由にならない。
 
 導入条件:
 
@@ -177,20 +236,18 @@ Generic `Converter<S, D>` / `Mapper<S, D>` abstraction は先回りで作らな�
 - その意味が concrete Page 固有ではなく Context Presentation に属する。
 - local per invocation / provider-scoped 等の scope と reset / dispose owner を説明できる。
 
-例:
+独立 State が本当に必要な場合の例:
 
 ```text
 presentation/
-├─ view-models/
-│  └─ TravelPlanEditForm.ts
 └─ states/
-   ├─ TravelPlanEditState.ts
-   └─ useTravelPlanEditState.ts
+   ├─ TravelPlanComparisonState.ts
+   └─ useTravelPlanComparisonState.ts
 ```
 
-`useTravelPlanEditState` のように `State` を名前へ含める場合は、`TravelPlanEditState` という独立した state contract を説明できることを条件とする。単に stateful function だから `State` を付けない。
+`useXxxState` のように `State` を名前へ含める場合は、`XxxState` という Form とは別の独立 contract を説明できることを条件とする。単に stateful function だから `State` を付けない。
 
-Form 自体を reactive に適応するだけなら、`states/useTravelPlanEditForm.ts` のように先行 concept である `TravelPlanEditForm` への adapter として命名してよい。
+Form 自体を reactive に適応する場合は `useAsTravelPlanEditForm.ts` のように、先行 concept である `TravelPlanEditForm` への adaptation を名前で表してよい。
 
 `states/` へ置かないもの:
 
@@ -273,23 +330,19 @@ options/TravelPlanStatusOptions.ts
 
 `presentation/validations/` は user editing experience のための validation policy を置く optional directory。
 
-境界:
+Frontend の validation と Server の authoritative rule は、同じ condition を参照する場合でも responsibility が異なる。
 
 ```text
-Domain invariant
-→ Domain
+Frontend Presentation validation
+= 現在保持している Query / Domain state を使った UX feedback / operation suppression
 
-operation validity / authorization / business rule
-→ Application / UseCase
-
-input-in-progress feedback
-display timing に関係する UI validation
-UI-purpose cross-field message
-form-level validation message construction
-→ Presentation
+Server authoritative validation
+= 最新の authoritative state に対する business rule enforcement
 ```
 
-Presentation validation は Domain / Application の authoritative validation の代替にしない。
+例えば Query で得た `User.status === UserStatus.Suspended` を使って、email field を disable したり Form validation で変更不可 message を表示してよい。ただし、その Frontend state は stale になり得るため Server 側の authoritative check を削除しない。
+
+Presentation validation は server-authoritative business rule の代替にしない。
 
 単純かつ Form 固有で一意な pure validation は same-name companion object に置いてよい。
 
@@ -305,24 +358,26 @@ validations/TravelPlanEditFormValidation.ts
 
 Validation は「何が invalid か」を判定する。Presentation State は `touched` 等の lifecycle と「いつ error を表示するか」を所有する。
 
-Server / UseCase から返る validation failure を Presentation validation で再判定しない。Error Presenter / Converter 等で UI / Form error representation へ変換する。
+Server / UseCase から返る validation failure を Presentation validation で再判定しない。必要に応じて UiError や Form error representation へ変換する。
 
-## 8. Meaning of useXxx
+## 8. Meaning of useXxx / useAsXxx
 
-`useXxx` は concept 自体ではない。
+`useXxx` / `useAsXxx` は concept 自体ではない。
 
-> `useXxx` は、先に定義された `Xxx` capability / model / state を、現在の Vue/Nuxt context で利用可能にする accessor または reactive adapter。
+> `useXxx` は、先に定義された `Xxx` capability / model / state を現在の Vue/Nuxt context で利用可能にする accessor / adapter。
+>
+> `useAsXxx` は、別 representation を `Xxx` として reactive に適応することを名前で明示する。
 
-`useXxx` だけが存在し、対応する `Xxx` の意味を説明できない状態を避ける。
+`useXxx` / `useAsXxx` だけが存在し、対応する `Xxx` の意味を説明できない状態を避ける。
 
 例:
 
 ```text
-useTravelPlanEditForm
-→ TravelPlanEditForm の reactive adapter
+useAsTravelPlanEditForm
+→ Domain / Query representation を reactive TravelPlanEditForm へ適応
 
-useTravelPlanEditState
-→ TravelPlanEditState の accessor / reactive adapter
+useTravelPlanComparisonState
+→ TravelPlanComparisonState の accessor / reactive adapter
 
 useAppShellStore
 → application-wide AppShell state の accessor
@@ -335,9 +390,11 @@ provider-owned useXxx
 
 ## 9. PageModel
 
-PageModel は concrete page が必要とする複数責務を composition する UI coordination boundary。
+PageModel は concrete page component に増えすぎた page-specific coordination / orchestration を分離するための extraction boundary。
 
-ただし PageModel は Nuxt Page ごとの必須 abstraction ではない。
+新しい UI modeling layer を追加すること自体を目的にしない。
+
+PageModel は Nuxt Page ごとの必須 abstraction ではない。
 
 Page Component が Execution / Context Presentation API を直接 declarative に composition して十分読みやすい場合は、PageModel を作らない。
 

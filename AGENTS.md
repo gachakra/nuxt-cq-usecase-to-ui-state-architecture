@@ -23,16 +23,62 @@
 
 ## Core architecture
 
+この Architecture の中心課題は、**UI と非同期の Communication / Application Operation を一貫した形で接続すること**である。
+
+```text
+Communication / Application Operation
+↕
+Imperative CQ UseCases
+↕
+Reactive Execution State
+↕
+Declarative UI
+```
+
+実装上の backbone は次とする。
+
 ```text
 Imperative CQ UseCases
+→ createQueryExecution / createCommandExecution
 → Reactive Execution State
-→ Declarative UI
+├─ template / computed による declarative consumption
+└─ watchQueryExecution / watchCommandExecution
+   └─ state transition に対する imperative UI reaction
 ```
 
 - UseCase は imperative な Application Operation。
-- Execution は UseCase を Vue / Nuxt の Reactive State へ適応する UI-side mechanism。
-- UI は Execution State を declarative に利用する。
+- Execution は UseCase と Vue / Nuxt UI の間を Reactive State で接続する UI-side mechanism。
+- UI は loading / data / error / status 等を Execution State から declarative に利用する。
+- success / failure / data update 等に伴う toast、navigation、modal close、focus、scroll 等は `watchQueryExecution` / `watchCommandExecution` で正規化する。
 - Execution State を別 `ref` へ複製して二重管理しない。
+- Query / Command は内部実装を同一化するのではなく、`data` / `error` / `status` / `pending` / `execute` / `clear` 等の UI vocabulary を可能な範囲で対称に保つ。
+
+### Minimal core and optional expansion
+
+Architecture を成立させる最小構成は次でよい。
+
+```text
+UI
+→ createQueryExecution / createCommandExecution
+→ QueryUseCase / CommandUseCase
+```
+
+次は必須 scaffold ではない。
+
+```text
+Domain Object
+Repository
+Mapper
+Presenter
+Converter
+Presentation State
+PageModel
+Capability
+```
+
+これらは Vertical Slice で具体的 responsibility が生じた場合のみ導入する。
+
+Architecture の目的は abstraction を積み上げることではなく、Communication / Application Operation の結果を Reactive State として UI へ接続し、その consumption と state-transition reaction を一貫した vocabulary で扱うことにある。
 
 ## Top-level ownership
 
@@ -61,9 +107,13 @@ Context-specific Presentation の詳細は `docs/agent/presentation-rules.md` �
 
 - Presenter は UseCase Output / Domain Object から read-only な表示用 ViewModel への pure transformation を基本とする。
 - `XxxForm` は UI-purpose ViewModel の一種であり、canonical placement は `presentation/view-models/` とする。Form 専用の `forms/` umbrella directory は作らない。
-- Context Presentation に属する named reactive identity / lifecycle contract が必要な場合のみ `presentation/states/` を導入する。単に `ref` / `reactive` を使うことは導入理由にしない。
+- 標準的な編集 flow は `QueryExecution.data → useAsXxxForm → reactive XxxForm → XxxForm.toXxxInput → CommandExecution` とする。
+- Form の標準的かつ一意な pure conversion は `XxxForm.fromXxx(...)` / `XxxForm.toXxxInput(...)` のように same-name companion object が所有してよい。
+- `useAsXxxForm` は別 representation を reactive `XxxForm` へ適応する API として使用できる。内部で `XxxForm.fromXxx(...)` を呼んでよいが、conversion rule 自体の owner は Form に残す。
+- `XxxForm.toXxxInput(...)` が返す UseCase Input は Presentation が知ってよい Application contract だが、Form から HTTP Request DTO / transport schema を参照してはならない。
+- 通常の Form editing lifecycle は Form 用 reactive adapter が所有する。Form とは別の named reactive identity / lifecycle が本当に成立する場合のみ `presentation/states/` に独立 State を導入する。
 - `options/` / `validations/` / `converters/` は独立した policy / conversion responsibility が生じた場合のみ導入し、単純かつ一意な operation は ViewModel / Form の same-name companion object を優先する。
-- `useXxx` は、それ自体を concept にせず、先に意味が定義された `Xxx` への Vue/Nuxt accessor / reactive adapter として扱う。
+- `useXxx` / `useAsXxx` は、それ自体を concept にせず、先に意味が定義された `Xxx` への Vue/Nuxt accessor / reactive adapter として扱う。
 - PageModel は Nuxt Page ごとの必須 abstraction ではない。Page が Execution / Context Presentation API を直接 declarative に composition して十分読みやすい場合は作らない。複数 Execution、Form、refresh、navigation、notification 等の page-specific orchestration が実際に生じ、Page から分離する意味が出た時点で導入する。導入時は configured Nuxt pages directory（この Repository では `app/ui/pages/`）内の対応 page file の近くへ colocate し、専用の `page-models/` 集約 directory は作らない。将来必要になりそうという理由だけで先回りして作らない。
 - Context 内で完結する state は Context Presentation に残し、Application-wide shared state のみ `app/stores/` の候補とする。
 - `ref` / `reactive` / `useState` / Pinia / provide-inject 等の mechanism は隠蔽してよいが、local / provider / request / application-wide という scope / lifetime は observable contract として明示する。
@@ -90,11 +140,27 @@ Architecture-specific な concept を `support/` に generic utility として�
 
 - 最上位の Domain Boundary は Context。
 - Kernel は Context 内の irreducible Core Domain。
-- Capability は複数 Kernel を組み合わせる能力が必要な場合のみ導入する。
+- Domain / Repository / UseCase 等の responsibility が単一 Kernel の Domain vocabulary だけで意味を説明できるなら Kernel に置く。
+- 同一 Context 内の別 Kernel の Domain concept を組み合わせないと responsibility が成立しない場合のみ Capability を導入する。
+- 単なる technical utility import や reuse を Capability 導入理由にしない。
 - `Capability → Kernel` は許可する。
 - `Kernel → Capability` は禁止する。
 - Kernel / Capability は Clean Architecture の Layer ではない。
 - generic な top-level `domain/application/infrastructure/presentation` 構成へ勝手に変更しない。
+
+## Frontend Domain Object
+
+Frontend Domain Object は server-side DDD Entity の複製や business rule enforcement の主体を前提としない。
+
+この Repository では、Context 内で共有する **concept の canonical representation / semantic specification** として扱う。
+
+- plain object を default としてよい。
+- HTTP DTO、Form、画面固有 ViewModel ではない。
+- Infrastructure / Application / Presentation が同じ concept meaning を参照するための核として利用する。
+- Response は transport boundary で Zod により検証し、可能なら早い段階で Domain Object へ直接 mapping する。
+- Query UseCase の目的が Domain Object 自体を返すことで表現できるなら、`XxxDetails` 等の専用 Output を機械的に追加せず Domain Object をそのまま return してよい。
+- Query-specific projection / aggregation が実際に必要な場合のみ専用 Output を導入する。
+- server-authoritative business rule を Frontend Domain Object に重複実装することを目的にしない。Frontend 側で同じ state を参照する場合は UX / Presentation validation として役割を分ける。
 
 ## Persisted Draft modeling
 
@@ -122,7 +188,9 @@ Architecture-specific な concept を `support/` に generic utility として�
 - Infrastructure では `useFetch` / `useAsyncData` を使用しない。
 - HTTP I/O は `$api` / `$fetch` 等による Promise-based I/O とする。
 - Request / Response transport boundary では Zod Schema を使用する。
-- Domain Entity / UI ViewModel を HTTP DTO として直接流用しない。
+- Response は原則として `HTTP Response → Zod parse → Domain / Application representation` の順で transport representation を早期に閉じ込める。
+- Domain Object / UI ViewModel を HTTP DTO として直接流用しない。
+- Repository は必須ではない。導入する場合の主目的は sample / error implementation の差し替えではなく、UseCase 側の vocabulary と Infrastructure / transport vocabulary の boundary を明示することに置く。
 - Client-side Context Infrastructure が利用する Request / Response Schema は、その Context の `infrastructure/schemas/` に置く。
 - generic Zod helper は `support/` に置ける。
 - Architecture-wide transport protocol は、複数 Context で共通 contract が実証された場合のみ `framework/transport/` への抽出を検討する。先に作らない。
@@ -160,7 +228,7 @@ Vue composable 自体を禁止するわけではない。`useXxx()` のような
 例:
 
 ```text
-contexts/.../presentation/states/useTravelPlanEditState.ts
+contexts/.../presentation/states/useAsTravelPlanEditForm.ts
 app/stores/useAppShellStore.ts
 app/framework/cq-execution/...
 app/support/...

@@ -41,7 +41,7 @@ export function useTravelPlanForm() {
 ただし配置は:
 
 ```text
-contexts/.../presentation/states/useTravelPlanEditState.ts
+contexts/.../presentation/states/useAsTravelPlanEditForm.ts
 ```
 
 のように、その function が持つ architectural responsibility / ownership で決める。
@@ -112,7 +112,10 @@ Module-scope の mutable reactive singleton は SSR request 間で state leak �
 ### Placement examples
 
 ```text
-Context-specific reactive Form
+Context-specific reactive Form adaptation
+→ contexts/.../presentation/states/useAsXxxForm.ts
+
+Independent Context Presentation State
 → contexts/.../presentation/states/useXxxState.ts
 
 Application-wide shared reactive state
@@ -159,13 +162,15 @@ lower camel case を使用し、Primary Export function 名と一致させる。
 ```text
 createQueryExecution.ts
 watchQueryExecution.ts
-useTravelPlanForm.ts
+useAsTravelPlanEditForm.ts
 useAppShellStore.ts
 useUserIndexPageModel.ts
 useUserDetailPageModel.ts
 ```
 
-`useXxx` / `createXxx` / `watchXxx` の function-primary module を PascalCase にしない。
+`useXxx` / `useAsXxx` / `createXxx` / `watchXxx` の function-primary module を PascalCase にしない。
+
+`useAsXxxForm` は、別 representation を reactive `XxxForm` へ適応する API の naming として使用できる。Pure conversion 自体は `XxxForm.fromXxx(...)` / `XxxForm.toXxxInput(...)` 等の Form companion が owner となる。
 
 ### PageModel naming
 

@@ -6,31 +6,62 @@ Framework ownership の詳細は `docs/agent/framework-rules.md`、Presentation 
 
 ## 1. Core model
 
+この Architecture の中心課題は、**UI と非同期の Communication / Application Operation を一貫した形で接続すること**である。
+
+```text
+Communication / Application Operation
+↕
+Imperative CQ UseCases
+↕
+Reactive Execution State
+↕
+Declarative UI
+```
+
+実装上の backbone:
+
 ```text
 Imperative CQ UseCases
+→ createQueryExecution / createCommandExecution
 → Reactive Execution State
-→ Declarative UI
+├─ template / computed
+└─ watchQueryExecution / watchCommandExecution
+   └─ imperative UI reaction
 ```
+
+Architecture の最小構成は次で成立してよい。
+
+```text
+UI
+→ createQueryExecution / createCommandExecution
+→ QueryUseCase / CommandUseCase
+```
+
+Domain Object、Repository、Mapper、Presenter、Converter、Presentation State、PageModel、Capability は必須 scaffold ではない。Vertical Slice で concrete responsibility が生じた場合のみ導入する。
 
 ### 1.1 UseCase
 
-UseCase は Application Operation を表す Plain TypeScript API とする。
+UseCase は Communication / Application Operation を UI framework から独立した imperative Plain TypeScript API として表す。
 
 Vue / Nuxt の Reactive State を知らない。
 
 ### 1.2 Execution
 
-Execution は UseCase を Vue / Nuxt Reactive State へ適応する mechanism である。
+Execution は UseCase と Vue / Nuxt UI の間を Reactive State で接続する mechanism である。
 
 Execution は UI-side adapter だが Component / Page そのものではない。
 
 Reusable Architecture Mechanism として `app/framework/cq-execution/` が所有する。
+
+Query / Command は implementation を同一化するのではなく、`data` / `error` / `status` / `pending` / `execute` / `clear` 等の UI vocabulary を可能な範囲で対称に保つ。
 
 ### 1.3 UI
 
 UI は Execution が公開する state を declarative に利用する。
 
 loading / data / error 等を Component 側で二重管理しない。
+
+success / failure / data update 等の state transition に伴う toast、navigation、modal close、focus、scroll 等の imperative UI operation は `watchQueryExecution` / `watchCommandExecution` で正規化する。
 
 ## 2. Top-level ownership
 
@@ -61,7 +92,9 @@ Context
 ```
 
 - Kernel は Context 内の irreducible Core Domain。
-- Capability は複数 Kernel を組み合わせて成立する能力が必要な場合のみ導入する。
+- Domain / Repository / UseCase 等の responsibility が単一 Kernel の Domain vocabulary だけで意味を説明できるなら Kernel に置く。
+- 同一 Context 内の別 Kernel の Domain concept を組み合わせないと responsibility が成立しない場合のみ Capability を導入する。
+- 単なる technical utility import / reuse を Capability 導入理由にしない。
 - `Capability → Kernel` のみ許可する。
 - `Kernel → Capability` は禁止する。
 - Kernel / Capability は Layer 名ではない。
@@ -231,9 +264,24 @@ presentation/
 
 ## 10. Domain ownership
 
+Frontend Domain Object は server-side DDD Entity の mirror や business rule enforcement の主体を前提としない。
+
+この Repository では、Context における concept の **canonical representation / semantic specification** として扱う。
+
+- plain object を default としてよい。
+- HTTP DTO / transport representation ではない。
+- Form / page-specific ViewModel ではない。
+- Infrastructure / Application / Presentation が同じ concept meaning を参照し、必要な representation へ変換するための意味的な核とする。
+- Response は Zod parse 後、可能なら早い段階で Domain Object へ直接 mapping する。
+- Query UseCase の意味と Domain Object が一致するなら、その Domain Object をそのまま return してよい。
+- `XxxDetails` 等の Query-specific Output は projection / aggregation / query-specific meaning が実際に必要な場合のみ導入する。
+- server-authoritative business rule を Frontend Domain Object に重複実装することを目的にしない。Frontend で同じ state を用いた操作抑制や validation を行う場合は UX / Presentation responsibility として扱い、Server 側の authoritative check は残す。
+
 Entity / ValueObject / Aggregate / Repository / DomainService 等を generic DDD framework として先回りで抽象化しない。
 
 Concrete Repository contract は Domain / Context が所有する。
+
+Repository は Architecture core の必須 abstraction ではない。導入する場合、複数 implementation や test double のためだけでなく、UseCase / Domain vocabulary と Infrastructure / transport vocabulary の boundary を consumer 側から明示することを主な意義とする。
 
 Generic `Repository<Entity, Id>` 等へ Domain semantics を押し込めない。
 
@@ -279,6 +327,20 @@ Domain/Application Value
 → Response Mapper
 → Domain/Application Value
 ```
+
+Response は可能なら次の順で transport representation を早期に閉じ込める。
+
+```text
+HTTP Response
+→ Zod parse
+→ Domain Object
+→ Repository
+→ QueryUseCase
+→ QueryExecution
+→ Presentation
+```
+
+Query-specific Output が必要な場合のみ Domain Object の後に専用 representation を導入する。
 
 Domain Entity / UI ViewModel / Raw API Response を transport shape と直接流用しない。
 
@@ -402,37 +464,47 @@ Architecture docs は target layout を定義するが、既存 code には lega
 
 Architecture Framework を先に大量実装しない。
 
-Query:
+最初に通すべき core flow は、UI と Communication / Application Operation の接続である。
 
 ```text
-UI
+QueryUseCase
 → createQueryExecution
-→ useAsyncData
-→ QueryUseCase
-→ Repository
-→ HTTP
-→ Zod
-→ Mapper
-→ Presenter
 → Reactive State
 → UI
-```
 
-Command:
-
-```text
 UI
 → createCommandExecution
+→ CommandUseCase
+```
+
+Repository / Domain / Mapper / Presenter 等は、その Vertical Slice で concrete responsibility がある場合のみ追加する。
+
+Communication を伴う代表的な Query flow:
+
+```text
+HTTP Response
+→ Zod
+→ Domain Object
+→ Repository
+→ QueryUseCase
+→ QueryExecution
+→ UI / Form
+```
+
+Editing を伴う代表的な CQ flow:
+
+```text
+QueryExecution.data
+→ useAsXxxForm
+→ reactive XxxForm
+→ XxxForm.toXxxInput(...)
 → CommandExecution
 → CommandUseCase
-→ Repository
+→ Repository / Infrastructure
 → HTTP
-→ Zod
-→ Mapper
-→ Presenter
-→ Reactive State
-→ UI
 ```
+
+Read-only UI は Presenter / ViewModel を機械的に挟まず、Execution data を template / computed から直接利用してよい。
 
 ## 18. Architecture modification policy
 

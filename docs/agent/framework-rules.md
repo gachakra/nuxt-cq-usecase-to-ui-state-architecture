@@ -133,9 +133,23 @@ Concrete UseCase は Context が所有する。
 
 Concrete Repository contract は Domain / Context が所有する。
 
+Repository は CQ Execution Architecture の必須 abstraction ではない。UseCase が Infrastructure detail へ直接依存せずに十分明瞭な Vertical Slice では、Repository を機械的に追加しない。
+
+Repository を導入する主な理由は、複数具象 implementation や test double を用意すること自体ではない。
+
+```text
+UseCase / Domain vocabulary
+──────── Repository contract ────────
+Infrastructure / transport vocabulary
+```
+
+という consumer-owned boundary を明示し、endpoint、HTTP DTO、status code、transport parsing 等を UseCase 側から隔離することにある。
+
+Server 側で sample data / deliberate error / slow response 等を返して full HTTP path を検証できる場合、Frontend production code に `SampleXxxRepository` / `ErrorXxxRepository` を置くことを Repository interface の存在理由にしない。
+
 Generic CRUD-style `Repository<Entity, Id>` へ押し込まない。
 
-Repository operation は Domain Language を優先する。
+Repository operation は Domain Language を優先する。HTTP endpoint の mirror だけになっている Repository contract は見直す。
 
 ## 8. Infrastructure schemas
 
