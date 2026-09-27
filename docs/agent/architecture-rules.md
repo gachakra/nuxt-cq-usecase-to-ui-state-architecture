@@ -219,6 +219,10 @@ Execution が持つ state を別 `ref` へ mirror しない。
 
 State Transition に応じた imperative UI operation に限定する。
 
+Watcher callback は client-side execution transition に対してのみ発火する。SSR 中の execution や hydration 済み initial state を callback event として扱わない。
+
+成功 / 失敗の reaction は value identity ではなく、観測した `pending → success` / `pending → error` transition を基準にする。同じ data value が連続して返っても、別 execution であれば別 transition として1回ずつ反応できるようにする。
+
 例:
 
 ```text
@@ -254,7 +258,7 @@ presentation/
 - Presenter は read-only display ViewModel への pure transformation を基本とする。
 - ViewModel / Form は UI purpose-oriented naming を使い、`XxxForm` は ViewModel の一種として `view-models/` を canonical placement とする。
 - Form 専用の `forms/` umbrella directory は作らない。
-- `states/` は Context Presentation が所有する named reactive identity / lifecycle contract に限定する。単に stateful / reactive であることだけでは配置理由にしない。
+- `states/` は Context Presentation が所有する reactive lifecycle mechanism の optional directory とし、`useAsXxxForm` のような Form lifecycle adapter と、独立 identity / lifecycle を持つ named Presentation State の両方を置ける。Form adapter のために独立 `XxxState` concept を作らない。
 - `options/` / `validations/` は、単純な companion operation では足りない独立 policy が成立した場合のみ導入する。
 - Presentation boundary の複雑な representation conversion は `Converter`、Infrastructure の transport / persistence mapping は `Mapper` と呼び分ける。generic `Converter<S, D>` / `Mapper<S, D>` abstraction は先回りで作らない。
 - `useXxx` は既存の `Xxx` concept への accessor / reactive adapter として扱う。
@@ -328,19 +332,29 @@ Domain/Application Value
 → Domain/Application Value
 ```
 
-Response は可能なら次の順で transport representation を早期に閉じ込める。
+Response は transport boundary で Zod parse した後、必要な **Domain / Application representation** へ早期に変換して transport vocabulary を閉じ込める。
+
+代表的な flow:
 
 ```text
+canonical Domain concept がある
 HTTP Response
 → Zod parse
 → Domain Object
-→ Repository
+→ Repository / QueryUseCase
+→ QueryExecution
+→ Presentation
+
+Query-specific projection / aggregation
+HTTP Response
+→ Zod parse
+→ Application Query Output
 → QueryUseCase
 → QueryExecution
 → Presentation
 ```
 
-Query-specific Output が必要な場合のみ Domain Object の後に専用 representation を導入する。
+Domain Object は optional であり、Query-specific Output を導入するための前提にしない。
 
 Domain Entity / UI ViewModel / Raw API Response を transport shape と直接流用しない。
 
