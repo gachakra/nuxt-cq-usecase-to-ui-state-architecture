@@ -19,7 +19,7 @@ export function watchQueryExecution<Data, Failure extends Error>(
   watcher: QueryExecutionWatcher<Data, Failure>,
 ): WatchStopHandle {
 
-  if (import.meta.env.SSR) {
+  if (typeof window === 'undefined') {
     return () => undefined
   }
 
