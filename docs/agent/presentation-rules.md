@@ -225,9 +225,21 @@ Generic `Converter<S, D>` / `Mapper<S, D>` abstraction は先回りで作らな�
 
 ## 5. Presentation State
 
-`presentation/states/` は、Form の通常の reactive editing lifecycle では説明できない **独立した名前を持つ reactive identity / lifecycle contract** が必要な場合の optional directory。
+`presentation/states/` は Context Presentation が所有する **reactive lifecycle mechanism** の optional directory とする。
 
-単に `ref` / `reactive` を使用したこと、Form が dirty / reset / replace を持つこと、値が state であることだけでは独立 Presentation State の導入理由にならない。
+ここには次の2種類を置ける。
+
+```text
+useAsXxxForm.ts
+= 既存 representation を reactive XxxForm へ適応する Form lifecycle adapter
+
+XxxState.ts / useXxxState.ts
+= Form とは別に独立 identity / lifecycle contract が成立する Presentation State
+```
+
+`useAsXxxForm` を置くために独立した `XxxState` concept を作る必要はない。
+
+一方、`XxxState` / `useXxxState` を導入する場合は、単に `ref` / `reactive` を使用したこと、Form が dirty / reset / replace を持つこと、値が state であることだけを理由にしない。
 
 導入条件:
 
@@ -247,7 +259,7 @@ presentation/
 
 `useXxxState` のように `State` を名前へ含める場合は、`XxxState` という Form とは別の独立 contract を説明できることを条件とする。単に stateful function だから `State` を付けない。
 
-Form 自体を reactive に適応する場合は `useAsTravelPlanEditForm.ts` のように、先行 concept である `TravelPlanEditForm` への adaptation を名前で表してよい。
+Form 自体を reactive に適応する場合は `presentation/states/useAsTravelPlanEditForm.ts` のように、先行 concept である `TravelPlanEditForm` への adaptation を名前で表してよい。これは独立 `TravelPlanEditState` の導入を意味しない。
 
 `states/` へ置かないもの:
 
