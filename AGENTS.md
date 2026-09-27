@@ -258,9 +258,10 @@ app/support/...
 - Concrete Domain / Infrastructure / UseCase / Presentation Error は意味を所有する Context 側へ置く。
 - UseCase は lower-level Error を catch し、Application Meaning を持つ Concrete UseCaseError へ変換する。
 - semantics を generic な `toUseCaseError()` 一箇所へ集約しない。
-- CQ Execution は UseCase Error を raw `error` として保持し、Presentation 変換を行わない。
-- UI boundary では `UiError.from(error)` を標準 Factory とする。UseCaseError は自身の UI-safe `userMessage` を提供し、それ以外の Error / unknown は内部情報を露出しない generic safe message へ fallback する。
-- `UiError.from()` は original Error を `cause` として保持し、Context-specific Application semantics を generic switch へ集約しない。
+- CommandExecution は UseCase Error を raw `error` として保持する。QueryExecution は Nuxt AsyncData の `createError()` normalization boundary を通るため、original Error identity を public contract にしない。
+- Query boundary では同一 runtime 用の original Error を `cause` に保持し、SSR hydration を越えて必要な browser-safe UseCaseError 情報を serializable `error.data` に格納する。予期しない Error の internal message / stack は `data` へ公開しない。
+- UI boundary では `UiError.from(error)` を標準 Factory とする。direct UseCaseError と Nuxt/H3-normalized Error の安全な payload の両方を吸収し、それ以外は generic safe message へ fallback する。
+- `UiError.from()` は Context-specific Application semantics を generic switch へ集約しない。
 - `traceId` は Error 専用ではなく request / operation / distributed trace 全体を相関付ける identifier として扱う。
 - Error 発生時は、その Error が属する trace の `traceId` を Error metadata / response に含めてもよい。
 - 個別 Error Event 自体を識別する必要がある場合は `errorId` 等を別概念として使用する。

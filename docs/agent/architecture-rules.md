@@ -423,13 +423,32 @@ errorId = 個別 Error Event の識別
 
 Server Stack / internal cause は Browser に公開しない。
 
-CQ Execution は UseCase が投げた Error を Presentation 変換せず raw `error` として保持する。`failure` / `error` の二重 state は持たない。
+CommandExecution は UseCase が投げた Error を Presentation 変換せず raw `error` として保持する。
+
+QueryExecution は Nuxt AsyncData を利用するため、handler rejection が Nuxt/H3 `createError()` normalization boundary を通る。このため QueryExecution.error で concrete UseCaseError の class identity を保持することを contract にしない。
+
+Query boundary では次を分離する。
+
+```text
+same runtime diagnostics
+original UseCaseError / Error
+→ normalized Error.cause
+
+SSR / hydration boundary
+browser-safe UseCaseError subset
+→ normalized Error.data
+```
+
+`error.data` に含めてよいのは `userMessage`、browser へ公開可能な Application Error `code`、`traceId` 等の明示的に安全な情報だけとする。予期しない Error の internal message / stack / arbitrary metadata は `data` へ格納しない。
+
+`failure` / `error` の二重 Execution State は持たない。Query / Command とも public vocabulary は `error` に統一するが、Query の `error` は Nuxt/H3-normalized Error、Command の `error` は original Error という backing semantics の違いを documentation に残す。
 
 UI boundary では `UiError.from(error)` を標準 Factory として使用する。
 
-- UseCaseError は concrete Error が保証する UI-safe `userMessage` を表示 message とする。
+- direct UseCaseError は concrete Error が保証する UI-safe `userMessage` を利用する。
+- Nuxt/H3-normalized Error は `data` の validated UseCaseError payload から `userMessage` / `code` / `traceId` を復元する。
 - その他の Error / unknown は内部 message を露出しない generic safe message へ fallback する。
-- original Error は `cause` として保持してよい。
+- same-runtime original Error または normalized Error は `UiError.cause` として保持してよい。
 - Context-specific Error code を framework の巨大な switch で再解釈しない。
 - toast、inline rendering、Sentry 等への送信は Factory 内で行わない。
 

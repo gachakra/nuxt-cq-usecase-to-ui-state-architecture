@@ -51,10 +51,10 @@ app/framework/cq-execution/
 │  ├─ QueryExecution.ts
 │  ├─ QueryExecutionOptions.ts
 │  ├─ createQueryExecution.ts
+│  ├─ createQueryExecutionError.ts
 │  └─ watchQueryExecution.ts
 ├─ command/
 │  ├─ CommandExecution.ts
-│  ├─ CommandExecutionOptions.ts
 │  ├─ createCommandExecution.ts
 │  └─ watchCommandExecution.ts
 └─ shared/
@@ -71,10 +71,11 @@ Architecture mechanism として framework が所有する。
 app/framework/error/
 ├─ AppError.ts
 ├─ UseCaseError.ts
+├─ UseCaseErrorPayload.ts
 └─ UiError.ts
 ```
 
-Architecture-wide Error Boundary / Translation vocabulary を所有する。`UiError.from()` は UseCaseError の UI-safe `userMessage` を利用し、未知の Error / unknown を generic safe message へ normalization する。Context-specific code semantics を framework 側の generic converter へ集約しない。
+Architecture-wide Error Boundary / Translation vocabulary を所有する。`UseCaseErrorPayload` は Nuxt SSR / hydration 等で original Error identity を保持できない boundary を越えるための browser-safe serializable subset とする。`UiError.from()` は direct UseCaseError と、この payload を持つ Nuxt/H3-normalized Error の両方を吸収し、未知の Error / unknown は generic safe message へ normalization する。Context-specific code semantics を framework 側の generic converter へ集約しない。
 
 Concrete Error は Context 側へ置く。
 
