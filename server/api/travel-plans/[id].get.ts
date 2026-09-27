@@ -1,10 +1,16 @@
+import { defineEventHandler, getRouterParam } from 'h3'
+
+import { TravelPlanStore } from '../../utils/TravelPlanStore'
+import { TravelPlanHttpErrorCode } from '../../utils/TravelPlanHttpErrorCode'
+import { createTracedHttpError } from '../../utils/createTracedHttpError'
+
 export default defineEventHandler((event) => {
   const id = getRouterParam(event, 'id') ?? ''
-  const plan = findStoredTravelPlan(id)
+  const plan = TravelPlanStore.findById(id)
 
   if (plan === undefined) {
     throw createTracedHttpError(event, {
-      code: 'TRAVEL_PLAN_NOT_FOUND',
+      code: TravelPlanHttpErrorCode.NotFound,
       error: new Error(`Travel plan ${JSON.stringify(id)} was not found.`),
       publicMessage: 'The requested travel plan was not found.',
       statusCode: 404,
@@ -14,4 +20,3 @@ export default defineEventHandler((event) => {
 
   return plan
 })
-

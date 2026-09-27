@@ -1,5 +1,11 @@
+import { defineNuxtConfig } from 'nuxt/config'
+
 export default defineNuxtConfig({
   compatibilityDate: '2026-09-06',
+
+  imports: {
+    autoImport: false,
+  },
 
   devtools: {
     enabled: true,
@@ -10,16 +16,9 @@ export default defineNuxtConfig({
     pages: 'ui/pages',
   },
 
-  components: [
-    {
-      path: '~/ui/components',
-      pathPrefix: false,
-    },
-    {
-      path: '~/ui/widgets',
-      pathPrefix: false,
-    },
-  ],
+  components: {
+    dirs: [],
+  },
 
   css: ['~/ui/assets/styles/main.css'],
 })
