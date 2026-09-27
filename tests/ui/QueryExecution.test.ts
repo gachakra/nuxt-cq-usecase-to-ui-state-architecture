@@ -6,24 +6,70 @@ import { watchQueryExecution } from '~/framework/cq-execution/query/watchQueryEx
 import { ExecutionStatus } from '~/framework/cq-execution/shared/ExecutionStatus'
 
 describe('watchQueryExecution', () => {
-  it('synchronizes query data before the next render cycle', () => {
-    const data = ref<string>()
+  it('ignores hydrated data and reacts once to a later execution transition', () => {
+    const data = ref<string>('hydrated plan')
+    const failure = ref<Error>()
+    const status = ref(ExecutionStatus.Success)
     const onDataUpdated = vi.fn()
+    const onSettled = vi.fn()
+    const onStarted = vi.fn()
     const execution: QueryExecution<string, Error, undefined> = {
       clear: () => undefined,
       data,
       error: computed(() => undefined),
       execute: async () => undefined,
-      failure: ref(),
-      pending: ref(false),
+      failure,
+      pending: computed(() => status.value === ExecutionStatus.Pending),
       refresh: async () => undefined,
-      status: ref(ExecutionStatus.Idle),
+      status,
     }
-    const stop = watchQueryExecution(execution, { onDataUpdated })
+    const stop = watchQueryExecution(execution, {
+      onDataUpdated,
+      onSettled,
+      onStarted,
+    })
 
-    data.value = 'loaded plan'
+    expect(onDataUpdated).not.toHaveBeenCalled()
 
-    expect(onDataUpdated).toHaveBeenCalledWith('loaded plan')
+    status.value = ExecutionStatus.Pending
+    data.value = 'hydrated plan'
+    status.value = ExecutionStatus.Success
+
+    expect(onStarted).toHaveBeenCalledTimes(1)
+    expect(onDataUpdated).toHaveBeenCalledTimes(1)
+    expect(onDataUpdated).toHaveBeenCalledWith('hydrated plan')
+    expect(onSettled).toHaveBeenCalledTimes(1)
+    stop()
+  })
+
+  it('reports the failure from a pending to error transition', () => {
+    const failure = new Error('query failed')
+    const status = ref(ExecutionStatus.Success)
+    const failureRef = ref<Error>()
+    const onFailure = vi.fn()
+    const onSettled = vi.fn()
+    const execution: QueryExecution<string, Error, undefined> = {
+      clear: () => undefined,
+      data: ref<string>('existing data'),
+      error: computed(() => undefined),
+      execute: async () => undefined,
+      failure: failureRef,
+      pending: computed(() => status.value === ExecutionStatus.Pending),
+      refresh: async () => undefined,
+      status,
+    }
+    const stop = watchQueryExecution(execution, {
+      onFailure,
+      onSettled,
+    })
+
+    status.value = ExecutionStatus.Pending
+    failureRef.value = failure
+    status.value = ExecutionStatus.Error
+
+    expect(onFailure).toHaveBeenCalledTimes(1)
+    expect(onFailure).toHaveBeenCalledWith(failure)
+    expect(onSettled).toHaveBeenCalledTimes(1)
     stop()
   })
 })

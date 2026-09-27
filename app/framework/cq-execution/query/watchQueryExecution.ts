@@ -6,48 +6,54 @@ import type { QueryExecutionWatcher } from '~/framework/cq-execution/query/Query
 import { ExecutionStatus } from '~/framework/cq-execution/shared/ExecutionStatus'
 
 /**
- * Observes a QueryExecution solely for imperative UI effects such as focus,
- * toast display, or synchronization with another UI control.
+ * Observes client-side QueryExecution transitions solely for imperative UI
+ * effects such as focus, toast display, or synchronization with another UI
+ * control.
+ *
+ * SSR execution and already-hydrated state do not produce callbacks. A
+ * callback is emitted from an observed pending -> success/error transition,
+ * not from the identity of the data or failure value.
  */
 export function watchQueryExecution<Data, Failure extends Error>(
   execution: QueryExecution<Data, Failure, unknown>,
   watcher: QueryExecutionWatcher<Data, Failure>,
 ): WatchStopHandle {
 
-  const stops = [
-    watch(
-      execution.data,
-      (data, previousData) => {
-        if (data !== undefined && data !== previousData) {
-          watcher.onDataUpdated?.(data)
-        }
-      },
-      {
-        flush: 'sync',
-        immediate: true,
-      },
-    ),
-    watch(execution.failure, (failure, previousFailure) => {
-      if (failure !== undefined && failure !== previousFailure) {
-        watcher.onFailure?.(failure)
-      }
-    }),
-    watch(execution.status, (status, previousStatus) => {
+  if (import.meta.server) {
+    return () => undefined
+  }
+
+  return watch(
+    execution.status,
+    (status, previousStatus) => {
       if (
         status === ExecutionStatus.Pending
         && previousStatus !== ExecutionStatus.Pending
       ) {
         watcher.onStarted?.()
+        return
       }
 
-      if (
-        previousStatus === ExecutionStatus.Pending
-        && (status === ExecutionStatus.Success || status === ExecutionStatus.Error)
-      ) {
+      if (previousStatus !== ExecutionStatus.Pending) {
+        return
+      }
+
+      if (status === ExecutionStatus.Success) {
+        watcher.onDataUpdated?.(execution.data.value as Data)
+        watcher.onSettled?.()
+        return
+      }
+
+      if (status === ExecutionStatus.Error) {
+        const failure = execution.failure.value
+
+        if (failure !== undefined) {
+          watcher.onFailure?.(failure)
+        }
+
         watcher.onSettled?.()
       }
-    }),
-  ]
-
-  return () => stops.forEach(stop => stop())
+    },
+    { flush: 'sync' },
+  )
 }

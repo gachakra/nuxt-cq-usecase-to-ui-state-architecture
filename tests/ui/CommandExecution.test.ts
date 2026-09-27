@@ -28,7 +28,23 @@ describe('createCommandExecution', () => {
     expect(execution.data.value).toBe('result:42')
     expect(execution.pending.value).toBe(false)
     expect(execution.status.value).toBe(ExecutionStatus.Success)
+    expect(onSuccess).toHaveBeenCalledTimes(1)
     expect(onSuccess).toHaveBeenCalledWith('result:42')
+    stop()
+  })
+
+  it('emits a success transition for a command with no result value', async () => {
+    const onSuccess = vi.fn()
+    const execution = createCommandExecution({
+      execute: async () => undefined,
+    })
+    const stop = watchCommandExecution(execution, { onSuccess })
+
+    await execution.execute(undefined)
+
+    expect(execution.status.value).toBe(ExecutionStatus.Success)
+    expect(onSuccess).toHaveBeenCalledTimes(1)
+    expect(onSuccess).toHaveBeenCalledWith(undefined)
     stop()
   })
 
