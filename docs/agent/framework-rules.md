@@ -71,11 +71,10 @@ Architecture mechanism として framework が所有する。
 app/framework/error/
 ├─ AppError.ts
 ├─ UseCaseError.ts
-├─ UiError.ts
-└─ UiErrorSeverity.ts   # 必要な場合
+└─ UiError.ts
 ```
 
-Architecture-wide Error Boundary / Translation vocabulary を所有する。
+Architecture-wide Error Boundary / Translation vocabulary を所有する。`UiError.from()` は UseCaseError の UI-safe `userMessage` を利用し、未知の Error / unknown を generic safe message へ normalization する。Context-specific code semantics を framework 側の generic converter へ集約しない。
 
 Concrete Error は Context 側へ置く。
 

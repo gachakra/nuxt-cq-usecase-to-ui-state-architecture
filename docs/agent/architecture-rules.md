@@ -61,7 +61,7 @@ UI は Execution が公開する state を declarative に利用する。
 
 loading / data / error 等を Component 側で二重管理しない。
 
-success / failure / data update 等の state transition に伴う toast、navigation、modal close、focus、scroll 等の imperative UI operation は `watchQueryExecution` / `watchCommandExecution` で正規化する。
+`watchQueryExecution` / `watchCommandExecution` は通常の Vue `watch` を CQ 向け callback vocabulary へ構造化する。Query の `onDataUpdated` は Form / ViewModel 等への data synchronization に利用でき、SSR / hydration を含む watcher 登録 runtime で発火し得る。toast、navigation、modal close、focus、scroll 等の browser-only operation は callback 利用側で `import.meta.client` 等を用いて guard する。
 
 ## 2. Top-level ownership
 
@@ -203,6 +203,8 @@ server: true
 lazy: false
 ```
 
+`server: true` の Query Output は Nuxt payload を経由して browser へ渡り得るため、serialize 可能かつ browser へ公開してよい Domain / Application representation でなければならない。CQ Execution は payload 化のために Presentation representation へ変換しない。
+
 ## 7. State driven UI
 
 Execution State を UI State の primary source とする。
@@ -215,25 +217,29 @@ Execution が持つ state を別 `ref` へ mirror しない。
 
 ## 8. Execution watchers
 
-`watchQueryExecution` / `watchCommandExecution` は State Mirroring に使用しない。
+`watchQueryExecution` / `watchCommandExecution` は通常の Vue `watch` を CQ Execution 向けの callback vocabulary へ構造化する mechanism とする。
 
-State Transition に応じた imperative UI operation に限定する。
-
-Watcher callback は client-side execution transition に対してのみ発火する。SSR 中の execution や hydration 済み initial state を callback event として扱わない。
-
-成功 / 失敗の reaction は value identity ではなく、観測した `pending → success` / `pending → error` transition を基準にする。同じ data value が連続して返っても、別 execution であれば別 transition として1回ずつ反応できるようにする。
-
-例:
+最小 contract:
 
 ```text
-toast
-modal close
-focus
-scroll
-navigation
-animation
-selection synchronization
+Query
+- onDataUpdated
+- onFailure
+
+Command
+- onSuccess
+- onFailure
 ```
+
+`pending` / `status` は Execution State を template / computed から declarative に利用する。`onStarted` / `onSettled` は具体的な必要性が生じるまで追加しない。
+
+Query の `onDataUpdated` は data synchronization hook とする。`immediate: true` の Vue watch semantics により、SSR 中に取得した data や hydration 時に既に利用可能な data も current runtime の initial observation として扱える。Form / ViewModel への imperative adaptation はここで行ってよい。
+
+Watcher は SSR / client runtime を隠蔽しない。DOM、focus、toast、navigation、scroll 等の browser-only operation を callback 内で行う場合は、利用側が `import.meta.client` 等で明示的に guard する。
+
+Command の success / failure は data identity だけでは表せないため execution completion transition を観測する。同じ値や `undefined` を返す Command でも各 execution の完了を独立して扱う。
+
+Query 再取得時に Form を replace するか、dirty input を維持するか、確認を挟むかは Vertical Slice ごとの editing lifecycle policy とし、generic CQ watcher へ先回りで組み込まない。
 
 ## 9. Presentation
 
@@ -417,14 +423,19 @@ errorId = 個別 Error Event の識別
 
 Server Stack / internal cause は Browser に公開しない。
 
-Presentation 側では Application Error を `UiError` へ変換する。
+CQ Execution は UseCase が投げた Error を Presentation 変換せず raw `error` として保持する。`failure` / `error` の二重 state は持たない。
+
+UI boundary では `UiError.from(error)` を標準 Factory として使用する。
+
+- UseCaseError は concrete Error が保証する UI-safe `userMessage` を表示 message とする。
+- その他の Error / unknown は内部 message を露出しない generic safe message へ fallback する。
+- original Error は `cause` として保持してよい。
+- Context-specific Error code を framework の巨大な switch で再解釈しない。
+- toast、inline rendering、Sentry 等への送信は Factory 内で行わない。
+
+Application Meaning の解釈は concrete UseCaseError の生成時に完了させ、`UiError.from()` は UI-safe representation への最終 normalization だけを担う。
 
 `UserFacingError` を Architecture 標準名にはしない。
-
-Execution が `failure` と `error` を分離する場合:
-
-- `failure`: traceable Application Error
-- `error`: UI-facing representation
 
 ## 14. Stores and support
 

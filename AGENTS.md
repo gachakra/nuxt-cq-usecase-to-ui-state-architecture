@@ -49,7 +49,8 @@ Imperative CQ UseCases
 - UseCase は imperative な Application Operation。
 - Execution は UseCase と Vue / Nuxt UI の間を Reactive State で接続する UI-side mechanism。
 - UI は loading / data / error / status 等を Execution State から declarative に利用する。
-- success / failure / data update 等に伴う toast、navigation、modal close、focus、scroll 等は `watchQueryExecution` / `watchCommandExecution` で正規化する。Watcher は client-side の execution transition にのみ反応し、SSR / hydration 済み initial state では発火させない。
+- `watchQueryExecution` / `watchCommandExecution` は通常の Vue `watch` を CQ 向け callback vocabulary へ構造化する mechanism とする。Query の `onDataUpdated` は SSR / hydration を含む current runtime の data synchronization に利用できる。browser-only operation は callback 利用側で `import.meta.client` 等を用いて guard する。
+- Watcher の最小 callback は Query が `onDataUpdated` / `onFailure`、Command が `onSuccess` / `onFailure`。`pending` / `status` は Execution State から declarative に利用し、`onStarted` / `onSettled` は先回りで追加しない。
 - Execution State を別 `ref` へ複製して二重管理しない。
 - Query / Command は内部実装を同一化するのではなく、`data` / `error` / `status` / `pending` / `execute` / `clear` 等の UI vocabulary を可能な範囲で対称に保つ。
 
@@ -257,8 +258,9 @@ app/support/...
 - Concrete Domain / Infrastructure / UseCase / Presentation Error は意味を所有する Context 側へ置く。
 - UseCase は lower-level Error を catch し、Application Meaning を持つ Concrete UseCaseError へ変換する。
 - semantics を generic な `toUseCaseError()` 一箇所へ集約しない。
-- Presentation 側では UseCaseError を `UiError` へ変換する。
-- UiError へ変換する直前までは original cause / traceability を保持する。
+- CQ Execution は UseCase Error を raw `error` として保持し、Presentation 変換を行わない。
+- UI boundary では `UiError.from(error)` を標準 Factory とする。UseCaseError は自身の UI-safe `userMessage` を提供し、それ以外の Error / unknown は内部情報を露出しない generic safe message へ fallback する。
+- `UiError.from()` は original Error を `cause` として保持し、Context-specific Application semantics を generic switch へ集約しない。
 - `traceId` は Error 専用ではなく request / operation / distributed trace 全体を相関付ける identifier として扱う。
 - Error 発生時は、その Error が属する trace の `traceId` を Error metadata / response に含めてもよい。
 - 個別 Error Event 自体を識別する必要がある場合は `errorId` 等を別概念として使用する。

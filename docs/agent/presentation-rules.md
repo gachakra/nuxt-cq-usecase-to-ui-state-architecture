@@ -48,7 +48,7 @@ page-wide workflow orchestration
 TravelPlanPresenter
 ```
 
-UiError 自体を UI-facing error representation として扱う。通常の error message 表示のためだけに `XxxErrorPresenter` を追加しない。
+UiError 自体を UI-facing error representation として扱う。通常の error message 表示のためだけに `XxxErrorPresenter` を追加せず、raw Execution Error は `UiError.from()` で安全な表示用 Error へ変換する。
 
 ## 3. ViewModel and Form
 
@@ -569,11 +569,10 @@ Execution が所有する state を Presentation で mirror しない。
 ```text
 data
 error
-failure
 status
 pending
 ```
 
-Presentation / PageModel は computed / template から Execution State を参照する。
+Presentation / PageModel は computed / template から Execution State を参照する。Execution の raw `error` を表示する場合は `UiError.from()` から declaratively 導出し、別 error ref へ mirror しない。
 
-Watcher は toast、navigation、focus、scroll 等の imperative UI operation に限定する。
+Query の `onDataUpdated` は current runtime の data synchronization / Presentation adaptation に利用できる。Command の `onSuccess` と両 watcher の `onFailure` は imperative reaction に利用する。browser-only operation は callback 側で runtime guard を行う。

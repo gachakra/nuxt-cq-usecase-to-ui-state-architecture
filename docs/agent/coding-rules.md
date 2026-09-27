@@ -289,21 +289,15 @@ export interface TravelPlanRepository {
 Architecture-facing contract の member は原則として member 間を空行で分離する。
 
 ```ts
-export interface QueryExecution<
-  Data,
-  Failure extends Error,
-  UiFailure,
-> {
+export interface QueryExecution<Data> {
 
   clear(): void
 
   readonly data: Ref<Data | undefined>
 
-  readonly error: ComputedRef<UiFailure | undefined>
+  readonly error: Ref<Error | undefined>
 
   execute(): Promise<void>
-
-  readonly failure: Ref<Failure | undefined>
 
   readonly pending: Ref<boolean>
 
@@ -324,15 +318,12 @@ export function isReady(): boolean {
   return status.value === ExecutionStatus.Ready
 }
 
-export function createCommandExecution<
-  Input,
-  Output,
-  Data = Output,
->(
+export function createCommandExecution<Input, Output>(
   commandUseCase: CommandUseCase<Input, Output>,
-): CommandExecution<Data, Error, Error, Input> {
+): CommandExecution<Output, Input> {
 
-  const data = shallowRef<Data>()
+  const data = shallowRef<Output>()
+  const error = shallowRef<Error>()
   const status = shallowRef<ExecutionStatus>(ExecutionStatus.Idle)
 
   // ...
@@ -383,14 +374,6 @@ Formatter と継続的に衝突する Formatting Rule を作らない。
 Substantial logic を return object 内へ直接記述しない。
 
 ```ts
-const error = computed(() => {
-  const currentFailure = failure.value
-
-  return currentFailure === undefined
-    ? undefined
-    : presentError(currentFailure)
-})
-
 const execute = async (): Promise<void> => {
   await asyncData.execute()
 }
@@ -404,7 +387,6 @@ return {
   data,
   error,
   execute,
-  failure,
   pending,
   refresh,
   status,
