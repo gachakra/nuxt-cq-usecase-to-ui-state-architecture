@@ -49,7 +49,7 @@ Imperative CQ UseCases
 - UseCase は imperative な Application Operation。
 - Execution は UseCase と Vue / Nuxt UI の間を Reactive State で接続する UI-side mechanism。
 - UI は loading / data / error / status 等を Execution State から declarative に利用する。
-- success / failure / data update 等に伴う toast、navigation、modal close、focus、scroll 等は `watchQueryExecution` / `watchCommandExecution` で正規化する。
+- success / failure / data update 等に伴う toast、navigation、modal close、focus、scroll 等は `watchQueryExecution` / `watchCommandExecution` で正規化する。Watcher は client-side の execution transition にのみ反応し、SSR / hydration 済み initial state では発火させない。
 - Execution State を別 `ref` へ複製して二重管理しない。
 - Query / Command は内部実装を同一化するのではなく、`data` / `error` / `status` / `pending` / `execute` / `clear` 等の UI vocabulary を可能な範囲で対称に保つ。
 
@@ -111,7 +111,7 @@ Context-specific Presentation の詳細は `docs/agent/presentation-rules.md` �
 - Form の標準的かつ一意な pure conversion は `XxxForm.fromXxx(...)` / `XxxForm.toXxxInput(...)` のように same-name companion object が所有してよい。
 - `useAsXxxForm` は別 representation を reactive `XxxForm` へ適応する API として使用できる。内部で `XxxForm.fromXxx(...)` を呼んでよいが、conversion rule 自体の owner は Form に残す。
 - `XxxForm.toXxxInput(...)` が返す UseCase Input は Presentation が知ってよい Application contract だが、Form から HTTP Request DTO / transport schema を参照してはならない。
-- 通常の Form editing lifecycle は Form 用 reactive adapter が所有する。Form とは別の named reactive identity / lifecycle が本当に成立する場合のみ `presentation/states/` に独立 State を導入する。
+- 通常の Form editing lifecycle は Form 用 reactive adapter が所有し、その adapter は `presentation/states/useAsXxxForm.ts` に置ける。Form とは別の named reactive identity / lifecycle が本当に成立する場合のみ独立 `XxxState` を導入する。
 - `options/` / `validations/` / `converters/` は独立した policy / conversion responsibility が生じた場合のみ導入し、単純かつ一意な operation は ViewModel / Form の same-name companion object を優先する。
 - `useXxx` / `useAsXxx` は、それ自体を concept にせず、先に意味が定義された `Xxx` への Vue/Nuxt accessor / reactive adapter として扱う。
 - PageModel は Nuxt Page ごとの必須 abstraction ではない。Page が Execution / Context Presentation API を直接 declarative に composition して十分読みやすい場合は作らない。複数 Execution、Form、refresh、navigation、notification 等の page-specific orchestration が実際に生じ、Page から分離する意味が出た時点で導入する。導入時は configured Nuxt pages directory（この Repository では `app/ui/pages/`）内の対応 page file の近くへ colocate し、専用の `page-models/` 集約 directory は作らない。将来必要になりそうという理由だけで先回りして作らない。
@@ -157,9 +157,9 @@ Frontend Domain Object は server-side DDD Entity の複製や business rule enf
 - plain object を default としてよい。
 - HTTP DTO、Form、画面固有 ViewModel ではない。
 - Infrastructure / Application / Presentation が同じ concept meaning を参照するための核として利用する。
-- Response は transport boundary で Zod により検証し、可能なら早い段階で Domain Object へ直接 mapping する。
+- Response は transport boundary で Zod により検証し、可能なら早い段階で Domain Object または Application Query Output へ mapping する。
 - Query UseCase の目的が Domain Object 自体を返すことで表現できるなら、`XxxDetails` 等の専用 Output を機械的に追加せず Domain Object をそのまま return してよい。
-- Query-specific projection / aggregation が実際に必要な場合のみ専用 Output を導入する。
+- Query-specific projection / aggregation が必要なら Domain Object を先に作らず、検証済み Response から Application Query Output へ直接 mapping してよい。
 - server-authoritative business rule を Frontend Domain Object に重複実装することを目的にしない。Frontend 側で同じ state を参照する場合は UX / Presentation validation として役割を分ける。
 
 ## Persisted Draft modeling
