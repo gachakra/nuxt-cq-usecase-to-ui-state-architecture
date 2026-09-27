@@ -6,12 +6,15 @@ import type { CommandExecutionWatcher } from '~/framework/cq-execution/command/C
 import { ExecutionStatus } from '~/framework/cq-execution/shared/ExecutionStatus'
 
 /**
- * Observes client-side CommandExecution transitions for imperative UI effects
- * only.
+ * CommandExecution の client-side state transition を監視し、imperative な UI operation へ接続する。
  *
- * Callbacks are emitted from observed pending -> success/error transitions,
- * so one completed execution produces one success/failure reaction even when
- * consecutive executions resolve to the same value.
+ * callback は data / failure の値変化そのものではなく、観測した
+ * `pending -> success` / `pending -> error` transition を基準に発火する。
+ * そのため、連続する Command が同じ値を返した場合でも、各 execution の完了を独立した reaction
+ * として扱える。
+ *
+ * SSR 中は watcher を登録しない。CommandExecution の reactive state は declarative UI から直接参照し、
+ * この API では toast、navigation、modal close 等の imperative operation のみを扱う。
  */
 export function watchCommandExecution<Data, Failure extends Error>(
   execution: CommandExecution<Data, Failure, unknown, unknown>,
