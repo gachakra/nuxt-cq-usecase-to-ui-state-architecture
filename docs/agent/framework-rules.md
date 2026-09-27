@@ -65,6 +65,28 @@ Execution は UI-side adapter だが concrete UI に属さない。
 
 Architecture mechanism として framework が所有する。
 
+#### Query / Command execution mechanism
+
+Query / Command は共通 vocabulary を可能な範囲で持つが、backing mechanism は意図的に分ける。
+
+```text
+QueryExecution
+→ read-oriented lifecycle
+→ AsyncData
+→ keyed reuse / SSR / hydration / dedupe / refresh
+
+CommandExecution
+→ operation-oriented lifecycle
+→ custom reactive state
+→ invocation ごとに CommandUseCase を実行
+```
+
+CommandExecution に AsyncData を流用しない主な理由は、Query 向け cache / payload reuse semantics を mutation lifecycle へ持ち込まないためである。
+
+Command 成功後に Query state を再同期する必要がある場合は、`watchCommandExecution(...).onSuccess` から関連 QueryExecution の `refresh()` を呼ぶことを基本形とする。直接 cache update が必要な場合は Query lifecycle の explicit API として別途設計し、CommandExecution 自体に Query cache ownership を持たせない。
+
+UseCase boundary で Query / Command が分かれているため、将来的に read model / write model の responsibility が分岐した場合にも、それぞれの downstream mechanism を独立して発展させられる。ただし、その将来可能性だけを理由に Domain / Repository / Infrastructure を先行分離しない。
+
 ### 3.2 error
 
 ```text

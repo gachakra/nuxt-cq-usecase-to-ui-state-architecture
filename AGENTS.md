@@ -54,6 +54,29 @@ Imperative CQ UseCases
 - Execution State を別 `ref` へ複製して二重管理しない。
 - Query / Command は内部実装を同一化するのではなく、`data` / `error` / `status` / `pending` / `execute` / `clear` 等の UI vocabulary を可能な範囲で対称に保つ。
 
+### Why Query / Command are separated
+
+Query / Command separation の主要な実務上の理由は、read と mutation で Execution lifecycle、特に cache / reuse semantics が異なることにある。
+
+```text
+Query
+→ read-oriented lifecycle
+→ keyed data reuse / SSR payload hydration / dedupe / refresh
+→ Nuxt AsyncData
+
+Command
+→ operation-oriented lifecycle
+→ invocation ごとに UseCase を実行
+→ Query 向け cache semantics を持ち込まない
+→ custom CommandExecution
+```
+
+Command は過去 result の reuse によって operation 自体が省略されてはならないため、AsyncData を流用しない。
+
+UseCase boundary ですでに Query / Command を分けておくことは、将来 read model / write model の責務がさらに分かれた場合に、UseCase 以降の Application / Domain / Repository / Infrastructure を独立して発展させやすくする副次的な利点も持つ。ただし、完全な CQRS-style model separation を現在の前提にはしない。
+
+Command 成功によって Query が stale になった場合は、`watchCommandExecution(...).onSuccess` を synchronization point として関連 Query の `refresh()` を行うことを default とする。Command result を `query.data` へ直接代入することは default にせず、直接 cache synchronization が必要になった場合のみ Query lifecycle を所有する explicit API を設計する。
+
 ### Minimal core and optional expansion
 
 Architecture を成立させる最小構成は次でよい。

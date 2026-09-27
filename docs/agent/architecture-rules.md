@@ -63,6 +63,37 @@ loading / data / error 等を Component 側で二重管理しない。
 
 `watchQueryExecution` / `watchCommandExecution` は通常の Vue `watch` を CQ 向け callback vocabulary へ構造化する。Query の `onDataUpdated` は Form / ViewModel 等への data synchronization に利用でき、SSR / hydration を含む watcher 登録 runtime で発火し得る。toast、navigation、modal close、focus、scroll 等の browser-only operation は callback 利用側で `import.meta.client` 等を用いて guard する。
 
+### 1.4 Why Query / Command are separated
+
+Query / Command separation の主要な実務上の理由は、**read と mutation で Execution lifecycle、特に cache / reuse semantics が異なるため**である。
+
+Query は現在の read result を UI が再利用する operation であり、次の semantics と自然に結びつく。
+
+```text
+keyed data reuse
+SSR execution
+payload hydration
+dedupe
+refresh / revalidation
+```
+
+このため QueryExecution は Nuxt AsyncData を backing mechanism として利用する。
+
+一方 Command は state change を要求する operation であり、invocation 自体に意味がある。過去の result が存在することを理由に新しい invocation が省略されてはならない。
+
+```text
+Command invocation
+→ pending
+→ CommandUseCase を実行
+→ success / error
+```
+
+したがって CommandExecution には Query 向けの cache / payload reuse / refresh semantics を持ち込まず、AsyncData を流用しない custom execution state を使用する。
+
+この separation は cache semantics のためだけに Domain model を二重化することを意味しない。現時点では同じ Domain Object / Repository を Query / Command が利用してよい。
+
+一方、UseCase boundary で Query / Command が既に分かれているため、将来 read model / write model の責務が大きく異なった場合には、Query / Command それぞれの Application Output、Domain representation、Repository contract、Infrastructure implementation を独立して発展させやすい。これは副次的な extensibility であり、必要性がない段階で完全な CQRS-style model separation を導入する理由にはしない。
+
 ## 2. Top-level ownership
 
 ```text
@@ -128,6 +159,8 @@ QueryUseCase
 → Reactive State
 ```
 
+QueryExecution は read-oriented lifecycle を所有する。AsyncData の key / payload hydration / dedupe / refresh 等を Query 側だけへ閉じ込め、これらを QueryUseCase へ漏らさない。
+
 QueryExecution は可能な限り次の vocabulary を維持する。
 
 ```text
@@ -149,7 +182,7 @@ CommandUseCase
 → Reactive State
 ```
 
-CommandExecution に AsyncData を流用しない。
+CommandExecution に AsyncData を流用しない。Command は invocation ごとに UseCase を実行する operation-oriented lifecycle を持ち、Query 向けの cache / payload reuse / refresh semantics を必要としないためである。
 
 可能な限り次の vocabulary を QueryExecution と揃える。
 
@@ -238,6 +271,35 @@ Query の `onDataUpdated` は data synchronization hook とする。`immediate: 
 Watcher は SSR / client runtime を隠蔽しない。DOM、focus、toast、navigation、scroll 等の browser-only operation を callback 内で行う場合は、利用側が `import.meta.client` 等で明示的に guard する。
 
 Command の success / failure は data identity だけでは表せないため execution completion transition を観測する。同じ値や `undefined` を返す Command でも各 execution の完了を独立して扱う。
+
+### 8.1 Command → Query synchronization
+
+Command 成功によって既存の Query result が stale になった場合、`watchCommandExecution(...).onSuccess` を Command lifecycle と Query lifecycle の synchronization point として利用してよい。
+
+default は、関連する QueryExecution の `refresh()` により authoritative source から再取得する。
+
+```ts
+watchCommandExecution(updateCommand, {
+  onSuccess() {
+    void detailQuery.refresh()
+    void listQuery.refresh()
+  },
+})
+```
+
+これは Command 自体を cache することを意味しない。
+
+```text
+Command
+→ mutation success
+→ watchCommandExecution.onSuccess
+→ related QueryExecution.refresh()
+→ Query-side read/cache state を再同期
+```
+
+Command result を `query.data` へ直接代入することは default にしない。QueryExecution.data は Query lifecycle の一部であり、UI 側から ad hoc に書き換えると cache / refresh / hydration semantics の owner が曖昧になるためである。
+
+optimistic update や Command result による Query cache の直接更新が実際に必要になった場合のみ、QueryExecution-owned な explicit synchronization API を Vertical Slice で設計する。必要性がない段階で generic cache mutation API を追加しない。
 
 Query 再取得時に Form を replace するか、dirty input を維持するか、確認を挟むかは Vertical Slice ごとの editing lifecycle policy とし、generic CQ watcher へ先回りで組み込まない。
 
