@@ -16,8 +16,12 @@ import { UiError } from '~/framework/error/UiError'
  * hydration 時にも同じ data から client-side Presentation state を再構築できる。
  * browser-only UI operation は callback 側で `import.meta.client` 等を用いて guard する。
  *
- * Error は Execution 内では raw Error のまま保持し、UI boundary へ渡す直前に
- * `UiError.from()` で安全な表示用 Error へ変換する。
+ * QueryExecution.error は Nuxt / H3 normalization boundary を通った Error を保持する。
+ * same runtime では cause から original Error を辿れるが、SSR hydration を越える public
+ * contract は validated error.data の browser-safe payload のみとする。
+ *
+ * watcher は UI boundary へ渡す直前に `UiError.from()` を適用し、direct UseCaseError と
+ * Nuxt/H3-normalized Query Error の両方を安全な表示用 Error へ正規化する。
  */
 export function watchQueryExecution<Data>(
   execution: QueryExecution<Data>,

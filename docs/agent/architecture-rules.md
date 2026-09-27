@@ -501,7 +501,24 @@ browser-safe UseCaseError subset
 → normalized Error.data
 ```
 
-`error.data` に含めてよいのは `userMessage`、browser へ公開可能な Application Error `code`、`traceId` 等の明示的に安全な情報だけとする。予期しない Error の internal message / stack / arbitrary metadata は `data` へ格納しない。
+UseCaseError は UI / browser boundary へ公開され得る Application Error として、次を base contract の invariant とする。
+
+```text
+browser-safe
+- code
+- userMessage
+- traceId
+
+internal / diagnostics
+- native message
+- cause
+- metadata
+- stack
+```
+
+`code` は client に公開可能な stable Application Error code、`traceId` は secret や内部情報を含まない opaque correlation identifier とする。Concrete UseCaseError はこの invariant を満たさない値を `code` / `traceId` に入れてはならない。
+
+Query の `error.data` には、この browser-safe subset だけを `UseCaseErrorPayload` として格納する。予期しない Error の internal message / stack / cause / arbitrary metadata は `data` へ格納しない。
 
 `failure` / `error` の二重 Execution State は持たない。Query / Command とも public vocabulary は `error` に統一するが、Query の `error` は Nuxt/H3-normalized Error、Command の `error` は original Error という backing semantics の違いを documentation に残す。
 

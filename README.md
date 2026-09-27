@@ -18,7 +18,7 @@ Declarative UI
 - UI は `data` / `error` / `status` / `pending` から描画状態を導出する
 - Infrastructure は `$fetch` 相当の Promise-based client のみを受け取り、`useFetch` を使わない
 - HTTP request / response の両境界を Zod で検証する
-- Error は `cause` と `traceId` を保持し、UiError へ投影する直前まで追跡可能にする
+- Command Error は same runtime で original Error を保持する。Query Error は Nuxt/H3-normalized Error を保持し、same runtime では `cause`、SSR hydration を越える場合は validated `error.data` の browser-safe payload で追跡する
 - Nuxt / Vue / Component を含むすべての依存を明示 import する
 - Architecture-defined file は PascalCase、UseCase は Domain-first で命名する
 

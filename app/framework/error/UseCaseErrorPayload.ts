@@ -9,8 +9,10 @@ const useCaseErrorPayloadType = 'use-case-error'
  * original class identity / cause chain をそのまま保持できない。そこで Query boundary では、
  * UI が必要とする最小情報だけをこの payload として Error.data に格納する。
  *
- * diagnostics 用 message / stack / arbitrary metadata は含めない。Application Error code と
- * traceId を browser へ公開してよいことが確認できる場合のみ、この contract に保持する。
+ * UseCaseError の base contract により `code`、`userMessage`、`traceId` は browser-safe
+ * であることが保証されるため、この payload はそれらだけをコピーする。
+ *
+ * diagnostics 用 native message / stack / cause / arbitrary metadata は含めない。
  */
 export interface UseCaseErrorPayload {
 

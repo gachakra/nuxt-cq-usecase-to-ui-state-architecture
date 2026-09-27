@@ -1,11 +1,15 @@
 /**
  * Application-level UseCase Error を構築するための共通情報。
  *
- * `message` は diagnostics 用であり browser UI へ直接表示しない。
- * `userMessage` は UseCase Error 自身が保証する UI-safe な message で、
- * UI boundary では `UiError.from()` がこの値を利用する。
+ * UseCaseError は UI / browser boundary へ公開され得る Application Error なので、
+ * `code`、`userMessage`、`traceId` は browser-safe な値だけを指定する。
  *
- * `cause` / `traceId` は lower-level failure までの traceability を維持するために保持する。
+ * - `code`: client に公開可能な stable Application Error code。
+ * - `userMessage`: UI に表示可能な message。
+ * - `traceId`: secret や内部情報を含まない opaque correlation identifier。
+ *
+ * `message`、`cause`、`metadata` は diagnostics / internal information であり、
+ * browser-safe を前提にしない。Query SSR payload へは自動的に公開しない。
  */
 export interface UseCaseErrorOptions<Code extends string> {
 
