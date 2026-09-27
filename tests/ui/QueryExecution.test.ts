@@ -50,6 +50,36 @@ describe('watchQueryExecution', () => {
     stop()
   })
 
+  it('does not emit UI reactions in the server runtime', () => {
+    vi.unstubAllGlobals()
+
+    const status = ref(ExecutionStatus.Idle)
+    const onDataUpdated = vi.fn()
+    const onStarted = vi.fn()
+    const execution: QueryExecution<string, Error, undefined> = {
+      clear: () => undefined,
+      data: ref<string>(),
+      error: computed(() => undefined),
+      execute: async () => undefined,
+      failure: ref(),
+      pending: computed(() => status.value === ExecutionStatus.Pending),
+      refresh: async () => undefined,
+      status,
+    }
+    const stop = watchQueryExecution(execution, {
+      onDataUpdated,
+      onStarted,
+    })
+
+    status.value = ExecutionStatus.Pending
+    execution.data.value = 'server result'
+    status.value = ExecutionStatus.Success
+
+    expect(onStarted).not.toHaveBeenCalled()
+    expect(onDataUpdated).not.toHaveBeenCalled()
+    stop()
+  })
+
   it('reports the failure from a pending to error transition', () => {
     const failure = new Error('query failed')
     const status = ref(ExecutionStatus.Success)
