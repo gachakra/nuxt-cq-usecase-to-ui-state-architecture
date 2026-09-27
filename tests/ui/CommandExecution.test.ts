@@ -1,11 +1,19 @@
 import { nextTick } from 'vue'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createCommandExecution } from '~/framework/cq-execution/command/createCommandExecution'
 import { watchCommandExecution } from '~/framework/cq-execution/command/watchCommandExecution'
 import { ExecutionStatus } from '~/framework/cq-execution/shared/ExecutionStatus'
 
 describe('createCommandExecution', () => {
+  beforeEach(() => {
+    vi.stubGlobal('window', {})
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
   it('projects a successful command into reactive execution state', async () => {
     const onSuccess = vi.fn()
     const execution = createCommandExecution(
