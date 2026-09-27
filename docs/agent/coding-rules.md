@@ -415,19 +415,28 @@ Simple な return object の property 間には機械的に空行を入れない
 
 単純 alias を必ず local variable 化する必要はない。目的は return expression 内に implementation logic を混在させないことである。
 
-## 11. JSDoc / TSDoc
+## 11. Comment / JSDoc / TSDoc
 
-Architecture Abstraction には比較的厚めの Documentation を付ける。
+この Repository では、Comment / JSDoc / TSDoc を比較的厚めに記述する。
 
-特に次を対象とする。
+当面、**説明文は日本語を default** とする。Identifier、TypeScript / Vue / Nuxt の API 名、Architecture 上定着している technical term は無理に日本語化しなくてよい。
+
+特に Architecture Boundary に現れる exported abstraction には、短い名前や Type signature だけでは分からない設計意図を JSDoc / TSDoc として残す。
+
+対象例:
 
 ```text
 Domain Object
+Value Object / ID
 UseCase
+UseCase Input / Output
 Repository
 Provider
 Execution
+Execution Watcher
 Presenter
+ViewModel / Form
+Converter / Mapper
 Error
 Factory Method
 important exported type
@@ -437,18 +446,47 @@ non-trivial support utility
 必要に応じて次を説明する。
 
 ```text
-What it represents
-Why it exists
-Boundary
-Invariant
-Side effects
-Error semantics
+何を表すか
+なぜ存在するか
+どの Boundary に属するか
+誰が生成し、誰が利用するか
+Invariant / normalization rule
+入力値・戻り値の semantic meaning
+副作用
+Error semantics / cause preservation
 SSR / Client behavior
-State scope / identity / lifetime
-Forbidden dependencies
+Reactive state の identity / scope / lifetime
+State transition semantics
+Concurrency / stale result handling
+禁止される dependency
+一般的な convention と意図的に異なる理由
 ```
 
-Code を言い換えるだけの Comment は避ける。
+Method / Factory / companion operation についても、処理内容だけでなく「どの concept の責務としてこの operation が存在するのか」が非自明なら documentation を付ける。
+
+Implementation 内の Comment は、次のような **code から直接は読み取れない理由** を残すために使う。
+
+```text
+なぜこの順序で処理するのか
+なぜこの branch / guard が必要なのか
+なぜ一般的な実装を採用していないのか
+SSR / hydration / concurrency 上の注意
+transport / application / presentation boundary を跨ぐ理由
+将来の変更時に壊してはいけない semantic constraint
+```
+
+次のような Comment は避ける。
+
+```text
+コードを日本語で逐語的に言い換えるだけ
+変数名・function 名から自明な内容
+古くなりやすい implementation detail の重複説明
+意味のない section comment の大量追加
+```
+
+「Comment を増やすこと」自体を目的にせず、**設計判断と semantic context を将来の開発者へ残すこと**を目的とする。
+
+既存コードを documentation 追加だけのために一括変更する必要はない。ただし既存 abstraction を変更する場合は、その周辺の Comment / JSDoc もこの基準へ可能な範囲で揃える。
 
 ## 12. Named constant sets
 
