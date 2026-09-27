@@ -1,22 +1,29 @@
 import { $fetch } from '#imports'
-import { nextTick, onScopeDispose, ref } from 'vue'
+import { computed, nextTick, onScopeDispose, ref } from 'vue'
 
-import { TravelPlanErrorPresenter } from '~/contexts/Travel/kernel/TravelPlan/presentation/presenters/TravelPlanErrorPresenter'
 import { TravelPlanPresenter } from '~/contexts/Travel/kernel/TravelPlan/presentation/presenters/TravelPlanPresenter'
+import type { TravelPlanOverview } from '~/contexts/Travel/kernel/TravelPlan/presentation/view-models/TravelPlanOverview'
 import { TravelPlanRenameForm } from '~/contexts/Travel/kernel/TravelPlan/presentation/view-models/TravelPlanRenameForm'
 import { createTravelPlanProvider } from '~/contexts/Travel/kernel/TravelPlan/providers/createTravelPlanProvider'
 import { createCommandExecution } from '~/framework/cq-execution/command/createCommandExecution'
 import { watchCommandExecution } from '~/framework/cq-execution/command/watchCommandExecution'
 import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
 import { watchQueryExecution } from '~/framework/cq-execution/query/watchQueryExecution'
+import { UiError } from '~/framework/error/UiError'
 
 /**
- * Composes the TravelPlan vertical slice for the root index page.
+ * root index page で TravelPlan vertical slice を composition する。
  *
- * Nuxt-aware fetching and reactive execution are introduced here, after the
- * framework-independent repository and UseCases have been composed. Every
- * invocation owns local form and notice state; watchers are disposed with the
- * calling Vue effect scope and are never shared across SSR requests.
+ * Query / Command Execution は UseCase の Domain / Application Output を変換せず保持する。
+ * PageModel は Query data update / Command success を Presentation Boundary として観測し、
+ * TravelPlanOverview / TravelPlanRenameForm へ変換する。
+ *
+ * Query watcher は SSR と client hydration の両方で data synchronization に利用される。
+ * 一方、focus のような browser-only UI operation は `focusAlert()` 内で
+ * `import.meta.client` guard を行い、watcher 自体には runtime policy を持たせない。
+ *
+ * 各 invocation が local Presentation state を所有し、watcher は現在の Vue effect scope と
+ * ともに dispose されるため SSR request 間で state を共有しない。
  */
 export function useIndexPageModel() {
 
@@ -34,25 +41,39 @@ export function useIndexPageModel() {
       key: 'travel-plan:demo',
       server: true,
       lazy: false,
-      present: TravelPlanPresenter.toOverview,
-      presentError: TravelPlanErrorPresenter.toUiError,
     },
   )
 
   const renameCommand = createCommandExecution(
     provider.travelPlanRenameUseCase,
-    {
-      present: TravelPlanPresenter.toOverview,
-      presentError: TravelPlanErrorPresenter.toUiError,
-    },
   )
 
+  const plan = ref<TravelPlanOverview>()
   const renameForm = ref<TravelPlanRenameForm>(TravelPlanRenameForm.new())
   const notice = ref('')
 
+  const queryError = computed(() => {
+    const error = query.error.value
+
+    return error === undefined
+      ? undefined
+      : UiError.from(error)
+  })
+
+  const commandError = computed(() => {
+    const error = renameCommand.error.value
+
+    return error === undefined
+      ? undefined
+      : UiError.from(error)
+  })
+
   const stopQueryWatcher = watchQueryExecution(query, {
-    onDataUpdated(plan) {
-      renameForm.value = TravelPlanRenameForm.fromOverview(plan)
+    onDataUpdated(output) {
+
+      const overview = TravelPlanPresenter.toOverview(output)
+      plan.value = overview
+      renameForm.value = TravelPlanRenameForm.fromOverview(overview)
     },
 
     onFailure() {
@@ -61,9 +82,11 @@ export function useIndexPageModel() {
   })
 
   const stopCommandWatcher = watchCommandExecution(renameCommand, {
-    onSuccess(plan) {
+    onSuccess(output) {
 
-      renameForm.value = TravelPlanRenameForm.fromOverview(plan)
+      const overview = TravelPlanPresenter.toOverview(output)
+      plan.value = overview
+      renameForm.value = TravelPlanRenameForm.fromOverview(overview)
       notice.value = 'プラン名を保存しました。'
       void query.refresh()
     },
@@ -90,13 +113,13 @@ export function useIndexPageModel() {
   }
 
   return {
-    commandError: renameCommand.error,
+    commandError,
     isLoading: query.pending,
     isSaving: renameCommand.pending,
     notice,
-    plan: query.data,
+    plan,
     query,
-    queryError: query.error,
+    queryError,
     renameForm,
     saveTitle,
   }

@@ -1,113 +1,136 @@
 import { computed, ref } from 'vue'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import type { QueryExecution } from '~/framework/cq-execution/query/QueryExecution'
 import { watchQueryExecution } from '~/framework/cq-execution/query/watchQueryExecution'
 import { ExecutionStatus } from '~/framework/cq-execution/shared/ExecutionStatus'
+import { UiError } from '~/framework/error/UiError'
+import { UseCaseError } from '~/framework/error/UseCaseError'
+
+class TestQueryUseCaseError extends UseCaseError<'QUERY_FAILED'> {
+
+  public constructor() {
+    super({
+      code: 'QUERY_FAILED',
+      message: 'technical query detail',
+      userMessage: '読み込みに失敗しました。',
+    })
+  }
+}
 
 describe('watchQueryExecution', () => {
-  beforeEach(() => {
-    vi.stubGlobal('window', {})
-  })
-
-  afterEach(() => {
-    vi.unstubAllGlobals()
-  })
-
-  it('ignores hydrated data and reacts once to a later execution transition', () => {
-    const data = ref<string>('hydrated plan')
-    const failure = ref<Error>()
-    const status = ref(ExecutionStatus.Success)
-    const onDataUpdated = vi.fn()
-    const onSettled = vi.fn()
-    const onStarted = vi.fn()
-    const execution: QueryExecution<string, Error, undefined> = {
+  it('initializes presentation state from already hydrated data', () => {
+    const data = ref<{ title: string }>({
+      title: 'hydrated plan',
+    })
+    const form = ref({ title: '' })
+    const onDataUpdated = vi.fn((editSource: { title: string }) => {
+      form.value = {
+        title: editSource.title,
+      }
+    })
+    const execution: QueryExecution<{ title: string }> = {
       clear: () => undefined,
       data,
-      error: computed(() => undefined),
+      error: ref(),
       execute: async () => undefined,
-      failure,
-      pending: computed(() => status.value === ExecutionStatus.Pending),
+      pending: computed(() => false),
       refresh: async () => undefined,
-      status,
+      status: ref(ExecutionStatus.Success),
     }
+
     const stop = watchQueryExecution(execution, {
       onDataUpdated,
-      onSettled,
-      onStarted,
     })
 
-    expect(onDataUpdated).not.toHaveBeenCalled()
-
-    status.value = ExecutionStatus.Pending
-    data.value = 'hydrated plan'
-    status.value = ExecutionStatus.Success
-
-    expect(onStarted).toHaveBeenCalledTimes(1)
     expect(onDataUpdated).toHaveBeenCalledTimes(1)
-    expect(onDataUpdated).toHaveBeenCalledWith('hydrated plan')
-    expect(onSettled).toHaveBeenCalledTimes(1)
+    expect(form.value).toEqual({
+      title: 'hydrated plan',
+    })
     stop()
   })
 
-  it('does not emit UI reactions in the server runtime', () => {
-    vi.unstubAllGlobals()
-
-    const status = ref(ExecutionStatus.Idle)
+  it('reports each observed data identity update', () => {
+    const initial = {
+      title: 'first',
+    }
+    const data = ref(initial)
     const onDataUpdated = vi.fn()
-    const onStarted = vi.fn()
-    const execution: QueryExecution<string, Error, undefined> = {
+    const execution: QueryExecution<{ title: string }> = {
       clear: () => undefined,
-      data: ref<string>(),
-      error: computed(() => undefined),
+      data,
+      error: ref(),
       execute: async () => undefined,
-      failure: ref(),
-      pending: computed(() => status.value === ExecutionStatus.Pending),
+      pending: computed(() => false),
       refresh: async () => undefined,
-      status,
+      status: ref(ExecutionStatus.Success),
     }
     const stop = watchQueryExecution(execution, {
       onDataUpdated,
-      onStarted,
     })
 
-    status.value = ExecutionStatus.Pending
-    execution.data.value = 'server result'
-    status.value = ExecutionStatus.Success
+    data.value = initial
+    data.value = {
+      title: 'second',
+    }
 
-    expect(onStarted).not.toHaveBeenCalled()
-    expect(onDataUpdated).not.toHaveBeenCalled()
+    expect(onDataUpdated).toHaveBeenCalledTimes(2)
+    expect(onDataUpdated).toHaveBeenLastCalledWith({
+      title: 'second',
+    })
     stop()
   })
 
-  it('reports the failure from a pending to error transition', () => {
-    const failure = new Error('query failed')
-    const status = ref(ExecutionStatus.Success)
-    const failureRef = ref<Error>()
+  it('converts an observed UseCaseError to UiError at the UI boundary', () => {
+    const failure = new TestQueryUseCaseError()
+    const error = ref<Error>()
     const onFailure = vi.fn()
-    const onSettled = vi.fn()
-    const execution: QueryExecution<string, Error, undefined> = {
+    const execution: QueryExecution<string> = {
       clear: () => undefined,
-      data: ref<string>('existing data'),
-      error: computed(() => undefined),
+      data: ref(),
+      error,
       execute: async () => undefined,
-      failure: failureRef,
-      pending: computed(() => status.value === ExecutionStatus.Pending),
+      pending: computed(() => false),
       refresh: async () => undefined,
-      status,
+      status: ref(ExecutionStatus.Error),
     }
     const stop = watchQueryExecution(execution, {
       onFailure,
-      onSettled,
     })
 
-    status.value = ExecutionStatus.Pending
-    failureRef.value = failure
-    status.value = ExecutionStatus.Error
+    error.value = failure
 
     expect(onFailure).toHaveBeenCalledTimes(1)
-    expect(onFailure).toHaveBeenCalledWith(failure)
-    expect(onSettled).toHaveBeenCalledTimes(1)
+
+    const uiError = onFailure.mock.calls[0]?.[0]
+    expect(uiError).toBeInstanceOf(UiError)
+    expect(uiError.message).toBe('読み込みに失敗しました。')
+    expect(uiError.cause).toBe(failure)
+    stop()
+  })
+
+  it('does not expose an unexpected Error message to the UI', () => {
+    const error = ref<Error>()
+    const onFailure = vi.fn()
+    const execution: QueryExecution<string> = {
+      clear: () => undefined,
+      data: ref(),
+      error,
+      execute: async () => undefined,
+      pending: computed(() => false),
+      refresh: async () => undefined,
+      status: ref(ExecutionStatus.Error),
+    }
+    const stop = watchQueryExecution(execution, {
+      onFailure,
+    })
+
+    const failure = new Error('sensitive technical detail')
+    error.value = failure
+
+    const uiError = onFailure.mock.calls[0]?.[0]
+    expect(uiError.message).toBe('予期しないエラーが発生しました。')
+    expect(uiError.cause).toBe(failure)
     stop()
   })
 })

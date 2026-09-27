@@ -1,28 +1,25 @@
-import type { ComputedRef, Ref } from 'vue'
+import type { Ref } from 'vue'
 
 import type { ExecutionStatus } from '~/framework/cq-execution/shared/ExecutionStatus'
 
 /**
- * Reactive UI-side representation of one QueryUseCase execution.
+ * QueryUseCase の imperative な実行結果を、Vue / Nuxt UI が参照できる Reactive State として表す。
  *
- * `failure` retains the traceable application error while `error` exposes its
- * presentation projection. The UseCase itself remains imperative.
+ * `data` と `error` は UseCase の Output / Error を Presentation 変換せずそのまま保持する。
+ * ViewModel / Form / UiError への変換は CQ Execution の責務ではなく、UI boundary 側で行う。
+ *
+ * Query は Nuxt AsyncData を backing mechanism とするため、CommandExecution と異なり `refresh`
+ * を公開する。loading 表示等は `pending` / `status` から宣言的に導出し、別 ref へ mirror しない。
  */
-export interface QueryExecution<
-  Data,
-  Failure extends Error,
-  UiFailure,
-> {
+export interface QueryExecution<Data> {
 
   clear(): void
 
   readonly data: Ref<Data | undefined>
 
-  readonly error: ComputedRef<UiFailure | undefined>
+  readonly error: Ref<Error | undefined>
 
   execute(): Promise<void>
-
-  readonly failure: Ref<Failure | undefined>
 
   readonly pending: Ref<boolean>
 

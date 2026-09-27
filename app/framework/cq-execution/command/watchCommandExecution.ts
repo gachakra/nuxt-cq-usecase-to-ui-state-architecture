@@ -4,56 +4,40 @@ import type { WatchStopHandle } from 'vue'
 import type { CommandExecution } from '~/framework/cq-execution/command/CommandExecution'
 import type { CommandExecutionWatcher } from '~/framework/cq-execution/command/CommandExecutionWatcher'
 import { ExecutionStatus } from '~/framework/cq-execution/shared/ExecutionStatus'
+import { UiError } from '~/framework/error/UiError'
 
 /**
- * CommandExecution の client-side state transition を監視し、imperative な UI operation へ接続する。
+ * CommandExecution の完了 transition を CQ 向け callback vocabulary へ構造化する。
  *
- * callback は data / failure の値変化そのものではなく、観測した
- * `pending -> success` / `pending -> error` transition を基準に発火する。
- * そのため、連続する Command が同じ値を返した場合でも、各 execution の完了を独立した reaction
- * として扱える。
+ * Command は同じ data value や `undefined` を返すことがあるため、success は data identity ではなく
+ * `pending -> success` transition から判定する。failure も `pending -> error` transition を
+ * 観測し、raw Error を callback へ渡す直前に `UiError.from()` で安全な UI Error へ変換する。
  *
- * SSR 中は watcher を登録しない。CommandExecution の reactive state は declarative UI から直接参照し、
- * この API では toast、navigation、modal close 等の imperative operation のみを扱う。
+ * runtime は隠蔽しない。browser-only UI operation は callback 利用側で明示的に guard する。
  */
-export function watchCommandExecution<Data, Failure extends Error>(
-  execution: CommandExecution<Data, Failure, unknown, unknown>,
-  watcher: CommandExecutionWatcher<Data, Failure>,
+export function watchCommandExecution<Data, Input>(
+  execution: CommandExecution<Data, Input>,
+  watcher: CommandExecutionWatcher<Data>,
 ): WatchStopHandle {
-
-  if (typeof window === 'undefined') {
-    return () => undefined
-  }
 
   return watch(
     execution.status,
     (status, previousStatus) => {
-      if (
-        status === ExecutionStatus.Pending
-        && previousStatus !== ExecutionStatus.Pending
-      ) {
-        watcher.onStarted?.()
-        return
-      }
-
       if (previousStatus !== ExecutionStatus.Pending) {
         return
       }
 
       if (status === ExecutionStatus.Success) {
         watcher.onSuccess?.(execution.data.value as Data)
-        watcher.onSettled?.()
         return
       }
 
       if (status === ExecutionStatus.Error) {
-        const failure = execution.failure.value
+        const error = execution.error.value
 
-        if (failure !== undefined) {
-          watcher.onFailure?.(failure)
+        if (error !== undefined) {
+          watcher.onFailure?.(UiError.from(error))
         }
-
-        watcher.onSettled?.()
       }
     },
     { flush: 'sync' },

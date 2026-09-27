@@ -1,19 +1,22 @@
+import type { UiError } from '~/framework/error/UiError'
+
 /**
- * QueryExecution の意味のある state transition に対する imperative UI reaction を定義する。
+ * QueryExecution の data / failure observation を CQ 向けの callback vocabulary で表す。
  *
- * loading、data、error 等の declarative rendering state を callback 経由で別 state へ複製するための
- * contract ではない。表示に必要な state は QueryExecution の reactive state を直接参照する。
+ * `onDataUpdated` は data synchronization hook であり、SSR 中や client hydration 時を含め、
+ * watcher を登録した runtime で利用可能な data を観測したときに呼ばれ得る。
+ * Form / ViewModel への imperative な adaptation はここで行ってよい。
  *
- * この watcher contract は、toast、navigation、focus、scroll 等のように transition を契機として
- * imperative に実行する UI operation だけを表現する。
+ * `onFailure` は raw Execution Error を直接公開せず、`UiError.from()` を通した安全な
+ * UI-facing Error を受け取る。DOM / focus / toast 等の browser-only operation を行う場合は、
+ * callback 利用側が `import.meta.client` 等で runtime を明示的に guard する。
+ *
+ * `pending` / `status` は Execution State から宣言的に利用するため、
+ * started / settled callback はこの contract に含めない。
  */
-export interface QueryExecutionWatcher<Data, Failure extends Error> {
+export interface QueryExecutionWatcher<Data> {
 
   readonly onDataUpdated?: (data: Data) => void
 
-  readonly onFailure?: (failure: Failure) => void
-
-  readonly onSettled?: () => void
-
-  readonly onStarted?: () => void
+  readonly onFailure?: (error: UiError) => void
 }
