@@ -309,6 +309,15 @@ Target layout と legacy layout を同一 mechanism 内で混在させない。
 - Migration を開始した場合は、同一 mechanism の files と imports を同じ change でまとめて移し、旧 path と新 path を split-brain 状態にしない。
 - `cq-execution` は Query / Command / shared / UseCase contracts を含む framework module 全体を migration unit とする。
 
+## Documentation in source code
+
+- Comment / JSDoc / TSDoc は比較的厚めに記述し、当面は説明文を日本語で書く。
+- Architecture Abstraction、Domain Object、UseCase、Repository、Execution、Presenter / Form、Error、Factory Method、重要な exported type では、名前や Type signature だけで分からない設計意図を documentation に残す。
+- 「何を表すか」だけでなく、存在理由、Boundary、Invariant、Error semantics、SSR / Client behavior、state scope / lifetime、禁止 dependency、一般的 convention と異なる理由等を必要に応じて説明する。
+- Implementation Comment は code の逐語説明ではなく、非自明な design decision、guard の理由、concurrency / hydration 上の制約、壊してはいけない semantic constraint を説明する。
+- 既存コードを Comment 追加だけのために一括 refactor しない。触る abstraction から順次この基準へ揃える。
+- 詳細は `docs/agent/coding-rules.md` の Comment / JSDoc / TSDoc 規約を参照する。
+
 ## Source readability
 
 - minimum line count より Human Readability を優先する。
