@@ -18,7 +18,7 @@ export function watchCommandExecution<Data, Failure extends Error>(
   watcher: CommandExecutionWatcher<Data, Failure>,
 ): WatchStopHandle {
 
-  if (import.meta.env.SSR) {
+  if (typeof window === 'undefined') {
     return () => undefined
   }
 
