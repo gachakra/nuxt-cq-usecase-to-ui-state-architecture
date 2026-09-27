@@ -114,6 +114,7 @@ Module-scope の mutable reactive singleton は SSR request 間で state leak �
 ```text
 Context-specific reactive Form adaptation
 → contexts/.../presentation/states/useAsXxxForm.ts
+  (`XxxState` concept は不要)
 
 Independent Context Presentation State
 → contexts/.../presentation/states/useXxxState.ts
