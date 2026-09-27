@@ -1,6 +1,8 @@
+import { createError } from 'h3'
 import { computed, ref } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 
+import { createQueryExecutionError } from '~/framework/cq-execution/query/createQueryExecutionError'
 import type { QueryExecution } from '~/framework/cq-execution/query/QueryExecution'
 import { watchQueryExecution } from '~/framework/cq-execution/query/watchQueryExecution'
 import { ExecutionStatus } from '~/framework/cq-execution/shared/ExecutionStatus'
@@ -13,6 +15,7 @@ class TestQueryUseCaseError extends UseCaseError<'QUERY_FAILED'> {
     super({
       code: 'QUERY_FAILED',
       message: 'technical query detail',
+      traceId: 'trace-query-123',
       userMessage: '読み込みに失敗しました。',
     })
   }
@@ -81,7 +84,31 @@ describe('watchQueryExecution', () => {
     stop()
   })
 
-  it('converts an observed UseCaseError to UiError at the UI boundary', () => {
+  it('preserves safe UseCaseError data through H3 normalization and hydration-like serialization', () => {
+    const failure = new TestQueryUseCaseError()
+    const boundaryError = createQueryExecutionError(failure)
+
+    expect(boundaryError.cause).toBe(failure)
+
+    const normalizedError = createError(boundaryError)
+    const serializedData = JSON.parse(
+      JSON.stringify(normalizedError.data),
+    )
+    const hydratedError = createError({
+      data: serializedData,
+      message: normalizedError.message,
+    })
+
+    const uiError = UiError.from(hydratedError)
+
+    expect(uiError).toBeInstanceOf(UiError)
+    expect(uiError.message).toBe('読み込みに失敗しました。')
+    expect(uiError.code).toBe('QUERY_FAILED')
+    expect(uiError.traceId).toBe('trace-query-123')
+    expect(uiError.cause).toBe(hydratedError)
+  })
+
+  it('converts a normalized Query UseCaseError before invoking onFailure', () => {
     const failure = new TestQueryUseCaseError()
     const error = ref<Error>()
     const onFailure = vi.fn()
@@ -98,18 +125,19 @@ describe('watchQueryExecution', () => {
       onFailure,
     })
 
-    error.value = failure
+    error.value = createQueryExecutionError(failure)
 
     expect(onFailure).toHaveBeenCalledTimes(1)
 
     const uiError = onFailure.mock.calls[0]?.[0]
     expect(uiError).toBeInstanceOf(UiError)
     expect(uiError.message).toBe('読み込みに失敗しました。')
-    expect(uiError.cause).toBe(failure)
+    expect(uiError.code).toBe('QUERY_FAILED')
+    expect(uiError.traceId).toBe('trace-query-123')
     stop()
   })
 
-  it('does not expose an unexpected Error message to the UI', () => {
+  it('does not expose an unexpected Query Error message to the UI', () => {
     const error = ref<Error>()
     const onFailure = vi.fn()
     const execution: QueryExecution<string> = {
@@ -126,11 +154,11 @@ describe('watchQueryExecution', () => {
     })
 
     const failure = new Error('sensitive technical detail')
-    error.value = failure
+    error.value = createQueryExecutionError(failure)
 
     const uiError = onFailure.mock.calls[0]?.[0]
     expect(uiError.message).toBe('予期しないエラーが発生しました。')
-    expect(uiError.cause).toBe(failure)
+    expect(uiError.cause).toBe(error.value)
     stop()
   })
 })
