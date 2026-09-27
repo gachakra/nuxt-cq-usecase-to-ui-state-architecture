@@ -1,8 +1,11 @@
 /**
- * Imperative UI effects triggered by meaningful QueryExecution transitions.
+ * QueryExecution の意味のある state transition に対する imperative UI reaction を定義する。
  *
- * Derived rendering state should read Execution refs directly rather than be
- * duplicated through these callbacks.
+ * loading、data、error 等の declarative rendering state を callback 経由で別 state へ複製するための
+ * contract ではない。表示に必要な state は QueryExecution の reactive state を直接参照する。
+ *
+ * この watcher contract は、toast、navigation、focus、scroll 等のように transition を契機として
+ * imperative に実行する UI operation だけを表現する。
  */
 export interface QueryExecutionWatcher<Data, Failure extends Error> {
 
