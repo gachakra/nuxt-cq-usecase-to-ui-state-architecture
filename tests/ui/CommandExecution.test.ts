@@ -56,6 +56,22 @@ describe('createCommandExecution', () => {
     stop()
   })
 
+  it('does not emit UI reactions in the server runtime', async () => {
+    vi.unstubAllGlobals()
+
+    const onSuccess = vi.fn()
+    const execution = createCommandExecution({
+      execute: async () => 'server result',
+    })
+    const stop = watchCommandExecution(execution, { onSuccess })
+
+    await execution.execute(undefined)
+
+    expect(execution.status.value).toBe(ExecutionStatus.Success)
+    expect(onSuccess).not.toHaveBeenCalled()
+    stop()
+  })
+
   it('keeps traceable failure separate from its UI projection', async () => {
     const failure = Object.assign(new Error('technical detail'), {
       code: 'SAVE_FAILED',
