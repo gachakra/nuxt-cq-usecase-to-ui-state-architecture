@@ -37,8 +37,8 @@ export function useIndexPageModel() {
 
   const query = createQueryExecution(
     provider.travelPlanFindUseCase,
+    'travel-plan:demo',
     {
-      key: 'travel-plan:demo',
       server: true,
       lazy: false,
     },

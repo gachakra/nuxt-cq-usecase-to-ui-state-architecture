@@ -3,10 +3,27 @@ import type { Ref } from 'vue'
 
 import { createQueryExecutionError } from '~/framework/cq-execution/query/createQueryExecutionError'
 import type { QueryExecution } from '~/framework/cq-execution/query/QueryExecution'
-import type { QueryExecutionOptions } from '~/framework/cq-execution/query/QueryExecutionOptions'
 import type { ExecutionStatus } from '~/framework/cq-execution/shared/ExecutionStatus'
 import type { QueryUseCase } from '~/framework/cq-execution/usecases/QueryUseCase'
 import type { UseCaseErrorPayload } from '~/framework/error/UseCaseErrorPayload'
+
+/**
+ * QueryUseCase を Nuxt AsyncData へ適応するときの execution policy。
+ *
+ * AsyncData key は Reactive Execution の identity なので factory の独立した引数とし、
+ * `server` / `lazy` だけを behavior option として扱う。これらは Nuxt と同じ vocabulary を
+ * 使用し、default も Nuxt と揃えて `server: true` / `lazy: false` とする。
+ *
+ * `server: true` の Query Output は Nuxt payload を通って browser へ渡り得るため、
+ * serialize 可能であり、かつ browser へ公開してよい Domain / Application representation
+ * でなければならない。CQ Execution はその representation を Presentation 用に変換しない。
+ */
+export interface QueryExecutionOptions {
+
+  readonly lazy?: boolean
+
+  readonly server?: boolean
+}
 
 /**
  * imperative な QueryUseCase を Nuxt AsyncData-backed な Reactive State へ適応する。
@@ -25,11 +42,12 @@ import type { UseCaseErrorPayload } from '~/framework/error/UseCaseErrorPayload'
  */
 export function createQueryExecution<Output>(
   queryUseCase: QueryUseCase<Output>,
+  key: string,
   options: QueryExecutionOptions = {},
 ): QueryExecution<Output> {
 
   const asyncData = useAsyncData<Output, UseCaseErrorPayload | undefined>(
-    options.key ?? defaultKeyFor(queryUseCase),
+    key,
     async () => {
       try {
         return await queryUseCase.execute()
@@ -68,10 +86,4 @@ export function createQueryExecution<Output>(
     refresh,
     status,
   }
-}
-
-function defaultKeyFor(queryUseCase: QueryUseCase<unknown>): string {
-
-  const name = queryUseCase.constructor.name || 'anonymous'
-  return `query:${name}`
 }
