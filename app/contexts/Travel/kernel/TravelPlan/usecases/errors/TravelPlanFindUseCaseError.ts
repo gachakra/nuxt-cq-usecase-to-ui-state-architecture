@@ -6,7 +6,9 @@ import {
 } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/errors/TravelPlanRepositoryError'
 import { Errors } from '~/support/Error/Errors'
 
-/** TravelPlanFindUseCase が公開する Application failure category。 */
+/**
+ * TravelPlanFindUseCase が公開する Application failure category。
+ */
 export const TravelPlanFindUseCaseErrorCode = {
 
   InvalidData: 'INVALID_TRAVEL_PLAN_DATA',
@@ -15,7 +17,9 @@ export const TravelPlanFindUseCaseErrorCode = {
   Unexpected: 'UNEXPECTED',
 } as const
 
-/** TravelPlanFindUseCaseErrorCode が取り得る値。 */
+/**
+ * TravelPlanFindUseCaseErrorCode が取り得る値。
+ */
 export type TravelPlanFindUseCaseErrorCode = typeof TravelPlanFindUseCaseErrorCode[
   keyof typeof TravelPlanFindUseCaseErrorCode
 ]
@@ -74,7 +78,7 @@ export class TravelPlanFindUseCaseError extends UseCaseError<TravelPlanFindUseCa
       cause: error,
       code: TravelPlanFindUseCaseErrorCode.Unexpected,
       message: 'Unexpected failure while getting a travel plan.',
-      traceId: Errors.traceId(error),
+      traceId: Errors.extractTraceId(error),
       userMessage: '旅行プランの読み込みに失敗しました。',
     })
   }

@@ -1,4 +1,5 @@
 import { Objects } from '~/support/Object/Objects'
+import { Strings } from '~/support/String/Strings'
 import { TraceId } from '~/support/Tracing/TraceId'
 
 /**
@@ -9,7 +10,12 @@ import { TraceId } from '~/support/Tracing/TraceId'
  */
 export const Errors = {
 
-  /** native Error の cause chain を循環せずに先頭から順に返す。 */
+  /**
+   * native Error の cause chain を循環せずに先頭から順に返す。
+   *
+   * @param error chain の起点となる Error。
+   * @returns 起点を含む外側から内側への Error sequence。
+   */
   causeChain(error: Error): readonly Error[] {
 
     const chain: Error[] = []
@@ -27,24 +33,34 @@ export const Errors = {
     return chain
   },
 
-  /** native Error、transport data、cause から diagnostic message を抽出する。 */
-  message(error: unknown): string | undefined {
-    return extractMessage(error, new Set<object>())
+  /**
+   * native Error、transport data、cause から diagnostic message を抽出する。
+   *
+   * @param error 検査する Error、error-like object、または string。
+   * @returns 最初に見つかった trim 済みの非空 message。存在しなければ undefined。
+  */
+  extractMessage(error: unknown): string | undefined {
+    return extractMessageRecursively(error, new Set<object>())
   },
 
-  /** Error と transport data の cause chain から trace identifier を抽出する。 */
-  traceId(error: unknown): TraceId | undefined {
-    return extractTraceId(error, new Set<object>())
+  /**
+   * Error と transport data の cause chain から trace identifier を抽出する。
+   *
+   * @param error traceId を探索する Error または error-like object。
+   * @returns 最初に見つかった有効な TraceId。存在しなければ undefined。
+  */
+  extractTraceId(error: unknown): TraceId | undefined {
+    return extractTraceIdRecursively(error, new Set<object>())
   },
 } as const
 
-function extractMessage(
+function extractMessageRecursively(
   error: unknown,
   visited: Set<object>,
 ): string | undefined {
 
   if (typeof error === 'string') {
-    return nonEmpty(error)
+    return Strings.trimNonEmptyOrUndefined(error)
   }
 
   if (!Objects.isRecord(error) || visited.has(error)) {
@@ -53,24 +69,24 @@ function extractMessage(
 
   visited.add(error)
 
-  const message = nonEmpty(error.message)
+  const message = Strings.trimNonEmptyOrUndefined(error.message)
 
   if (message !== undefined) {
     return message
   }
 
   if (Objects.isRecord(error.data)) {
-    const dataMessage = nonEmpty(error.data.message)
+    const dataMessage = Strings.trimNonEmptyOrUndefined(error.data.message)
 
     if (dataMessage !== undefined) {
       return dataMessage
     }
   }
 
-  return extractMessage(error.cause, visited)
+  return extractMessageRecursively(error.cause, visited)
 }
 
-function extractTraceId(
+function extractTraceIdRecursively(
   error: unknown,
   visited: Set<object>,
 ): TraceId | undefined {
@@ -95,16 +111,5 @@ function extractTraceId(
     }
   }
 
-  return extractTraceId(error.cause, visited)
-}
-
-function nonEmpty(value: unknown): string | undefined {
-
-  if (typeof value !== 'string') {
-    return undefined
-  }
-
-  const message = value.trim()
-
-  return message === '' ? undefined : message
+  return extractTraceIdRecursively(error.cause, visited)
 }

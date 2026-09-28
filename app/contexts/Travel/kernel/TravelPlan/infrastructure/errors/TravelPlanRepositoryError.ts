@@ -16,7 +16,9 @@ export const TravelPlanRepositoryErrorCode = {
   Unexpected: 'TRAVEL_PLAN_REPOSITORY_UNEXPECTED',
 } as const
 
-/** TravelPlanRepositoryErrorCode が取り得る値。 */
+/**
+ * TravelPlanRepositoryErrorCode が取り得る値。
+ */
 export type TravelPlanRepositoryErrorCode = typeof TravelPlanRepositoryErrorCode[
   keyof typeof TravelPlanRepositoryErrorCode
 ]
@@ -40,7 +42,7 @@ export class TravelPlanRepositoryError extends AppError {
     super({
       cause,
       message,
-      traceId: Errors.traceId(cause),
+      traceId: Errors.extractTraceId(cause),
     })
     this.code = code
   }

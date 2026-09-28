@@ -15,21 +15,27 @@ export interface TravelPlanRenameForm {
  * Standard construction and conversion operations for TravelPlanRenameForm.
  */
 export const TravelPlanRenameForm = {
-  /** Creates the empty form used before query data becomes available. */
+  /**
+   * Creates the empty form used before query data becomes available.
+   */
   new(): TravelPlanRenameForm {
     return {
       title: '',
     }
   },
 
-  /** Creates a form initialized from the current TravelPlan read state. */
+  /**
+   * Creates a form initialized from the current TravelPlan read state.
+   */
   fromTravelPlan(plan: TravelPlan): TravelPlanRenameForm {
     return {
       title: plan.title,
     }
   },
 
-  /** Derives an immutable form update from the current form. */
+  /**
+   * Derives an immutable form update from the current form.
+   */
   copy(
     source: TravelPlanRenameForm,
     patch: Partial<TravelPlanRenameForm>,
@@ -40,7 +46,9 @@ export const TravelPlanRenameForm = {
     }
   },
 
-  /** Converts the presentation model to application input at submit time. */
+  /**
+   * Converts the presentation model to application input at submit time.
+   */
   toInput(form: TravelPlanRenameForm): TravelPlanRenameInput {
     return {
       title: form.title,

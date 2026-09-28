@@ -12,7 +12,9 @@ export const HttpMethod = {
   Put: 'PUT',
 } as const
 
-/** HttpMethod が取り得る値。 */
+/**
+ * HttpMethod が取り得る値。
+ */
 export type HttpMethod = typeof HttpMethod[
   keyof typeof HttpMethod
 ]

@@ -10,13 +10,17 @@ const causedBySeparator = 'Caused by:'
  */
 export const Loggers = {
 
-  /** Error 自身と native cause chain に含まれる全 stack を出力する。 */
+  /**
+   * Error 自身と native cause chain に含まれる全 stack を出力する。
+   *
+   * @param error log entry の起点となる Error。
+   */
   error(error: Error): void {
 
     const output = Errors.causeChain(error)
       .map((currentError, index) => {
         const stack = currentError.stack
-          ?? `${currentError.name}: ${Errors.message(currentError) ?? 'Unknown error'}`
+          ?? `${currentError.name}: ${Errors.extractMessage(currentError) ?? 'Unknown error'}`
 
         return index === 0
           ? stack

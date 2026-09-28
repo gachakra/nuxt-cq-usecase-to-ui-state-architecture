@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { Errors } from '~/support/Error/Errors'
 import { Loggers } from '~/support/Logging/Loggers'
 import { Objects } from '~/support/Object/Objects'
+import { Strings } from '~/support/String/Strings'
 import { TraceId } from '~/support/Tracing/TraceId'
 
 describe('support utilities', () => {
@@ -12,9 +13,15 @@ describe('support utilities', () => {
     expect(TraceId.tryParse(undefined)).toBeUndefined()
   })
 
+  it('unknown value を trim 済みの非空文字列または undefined に正規化する', () => {
+    expect(Strings.trimNonEmptyOrUndefined('  value  ')).toBe('value')
+    expect(Strings.trimNonEmptyOrUndefined('   ')).toBeUndefined()
+    expect(Strings.trimNonEmptyOrUndefined(123)).toBeUndefined()
+  })
+
   it('native Error と transport error shape から message を抽出する', () => {
-    expect(Errors.message(new Error('native failure'))).toBe('native failure')
-    expect(Errors.message({
+    expect(Errors.extractMessage(new Error('native failure'))).toBe('native failure')
+    expect(Errors.extractMessage({
       data: { message: 'transport failure' },
     })).toBe('transport failure')
   })
@@ -26,8 +33,8 @@ describe('support utilities', () => {
 
     Object.defineProperty(root, 'cause', { value: cyclic })
 
-    expect(Errors.message(cyclic)).toBe('root failure')
-    expect(Errors.traceId(cyclic)).toBeUndefined()
+    expect(Errors.extractMessage(cyclic)).toBe('root failure')
+    expect(Errors.extractTraceId(cyclic)).toBeUndefined()
   })
 
   it('cause chain に含まれる native Error を一度ずつ返す', () => {

@@ -29,7 +29,9 @@ export interface QueryExecutionOptions {
   readonly lazy?: boolean
 }
 
-/** QueryExecution の initial execution policy。 */
+/**
+ * QueryExecution の initial execution policy。
+ */
 export const QueryExecutionInitial = {
 
   Server: 'server',
@@ -37,12 +39,16 @@ export const QueryExecutionInitial = {
   Manual: 'manual',
 } as const
 
-/** QueryExecutionInitial が取り得る値。 */
+/**
+ * QueryExecutionInitial が取り得る値。
+ */
 export type QueryExecutionInitial = typeof QueryExecutionInitial[
   keyof typeof QueryExecutionInitial
 ]
 
-/** QueryUseCase へ渡す query を execution ごとに生成する。 */
+/**
+ * QueryUseCase へ渡す query を execution ごとに生成する。
+ */
 export type QueryBuilder<Query> = () => Query
 
 /**
@@ -115,7 +121,9 @@ export function createQueryExecution<Query, Output>(
 
 const executionErrorMessage = 'QueryUseCase execution failed.'
 
-/** QueryUseCase Error を Nuxt AsyncData が安全に保持できる Error へ正規化する。 */
+/**
+ * QueryUseCase Error を Nuxt AsyncData が安全に保持できる Error へ正規化する。
+ */
 function createExecutionError(
   error: unknown,
 ): ReturnType<typeof createError> {

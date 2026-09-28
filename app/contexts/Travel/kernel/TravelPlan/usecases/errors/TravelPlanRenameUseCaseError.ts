@@ -6,7 +6,9 @@ import {
 } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/errors/TravelPlanRepositoryError'
 import { Errors } from '~/support/Error/Errors'
 
-/** TravelPlanRenameUseCase が公開する Application failure category。 */
+/**
+ * TravelPlanRenameUseCase が公開する Application failure category。
+ */
 export const TravelPlanRenameUseCaseErrorCode = {
 
   Conflict: 'CONFLICT',
@@ -16,7 +18,9 @@ export const TravelPlanRenameUseCaseErrorCode = {
   Unexpected: 'UNEXPECTED',
 } as const
 
-/** TravelPlanRenameUseCaseErrorCode が取り得る値。 */
+/**
+ * TravelPlanRenameUseCaseErrorCode が取り得る値。
+ */
 export type TravelPlanRenameUseCaseErrorCode = typeof TravelPlanRenameUseCaseErrorCode[
   keyof typeof TravelPlanRenameUseCaseErrorCode
 ]
@@ -84,7 +88,7 @@ export class TravelPlanRenameUseCaseError extends UseCaseError<TravelPlanRenameU
       cause: error,
       code: TravelPlanRenameUseCaseErrorCode.Unexpected,
       message: 'Unexpected failure while renaming a travel plan.',
-      traceId: Errors.traceId(error),
+      traceId: Errors.extractTraceId(error),
       userMessage: 'プラン名の保存に失敗しました。',
     })
   }

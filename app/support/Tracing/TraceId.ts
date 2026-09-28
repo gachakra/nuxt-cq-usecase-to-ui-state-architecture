@@ -1,3 +1,5 @@
+import { Strings } from '~/support/String/Strings'
+
 declare const traceIdBrand: unique symbol
 
 /**
@@ -7,7 +9,9 @@ export type TraceId = string & {
   readonly [traceIdBrand]: 'TraceId'
 }
 
-/** TraceId の生成・validation operation。 */
+/**
+ * TraceId の生成・validation operation。
+ */
 export const TraceId = {
 
   /**
@@ -26,16 +30,17 @@ export const TraceId = {
     return traceId
   },
 
-  /** unknown value が有効な TraceId なら正規化して返す。 */
+  /**
+   * unknown value が有効な TraceId なら正規化して返す。
+   *
+   * @param value 検査・正規化する値。
+   * @returns trim 済みの TraceId。string でないか空文字列なら undefined。
+   */
   tryParse(value: unknown): TraceId | undefined {
 
-    if (typeof value !== 'string') {
-      return undefined
-    }
+    const normalized = Strings.trimNonEmptyOrUndefined(value)
 
-    const normalized = value.trim()
-
-    return normalized === ''
+    return normalized === undefined
       ? undefined
       : normalized as TraceId
   },

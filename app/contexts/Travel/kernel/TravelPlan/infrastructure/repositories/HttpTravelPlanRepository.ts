@@ -17,7 +17,9 @@ export class HttpTravelPlanRepository implements TravelPlanRepository {
 
   public constructor(private readonly httpClient: TravelPlanHttpClient) {}
 
-  /** Retrieves and validates one TravelPlan from the HTTP API. */
+  /**
+   * Retrieves and validates one TravelPlan from the HTTP API.
+   */
   public async findById(id: TravelPlanId): Promise<TravelPlan> {
 
     try {
@@ -32,7 +34,9 @@ export class HttpTravelPlanRepository implements TravelPlanRepository {
     }
   }
 
-  /** Renames a TravelPlan through a validated request/response boundary. */
+  /**
+   * Renames a TravelPlan through a validated request/response boundary.
+   */
   public async rename(id: TravelPlanId, title: TravelPlanTitle): Promise<TravelPlan> {
 
     try {
