@@ -1,7 +1,7 @@
 import type { QueryUseCase } from '~/framework/cq-execution/usecases/QueryUseCase'
+import type { TravelPlan } from '~/contexts/Travel/kernel/TravelPlan/domain/entities/TravelPlan'
 import type { TravelPlanId } from '~/contexts/Travel/kernel/TravelPlan/domain/ids/TravelPlanId'
 import type { TravelPlanRepository } from '~/contexts/Travel/kernel/TravelPlan/domain/repositories/TravelPlanRepository'
-import type { TravelPlanFindOutput } from '~/contexts/Travel/kernel/TravelPlan/usecases/dto/TravelPlanFindOutput'
 import { TravelPlanFindUseCaseError } from '~/contexts/Travel/kernel/TravelPlan/usecases/errors/TravelPlanFindUseCaseError'
 
 /**
@@ -11,7 +11,7 @@ import { TravelPlanFindUseCaseError } from '~/contexts/Travel/kernel/TravelPlan/
  * converted into a concrete application error before leaving the boundary;
  * reactive execution policy is applied later by createQueryExecution.
  */
-export class TravelPlanFindUseCase implements QueryUseCase<TravelPlanFindOutput> {
+export class TravelPlanFindUseCase implements QueryUseCase<TravelPlan> {
 
   public constructor(
     private readonly repository: TravelPlanRepository,
@@ -23,11 +23,10 @@ export class TravelPlanFindUseCase implements QueryUseCase<TravelPlanFindOutput>
    *
    * @throws TravelPlanFindUseCaseError when the plan cannot be found.
    */
-  public async execute(): Promise<TravelPlanFindOutput> {
+  public async execute(): Promise<TravelPlan> {
+
     try {
-      return {
-        plan: await this.repository.findById(this.planId),
-      }
+      return await this.repository.findById(this.planId)
     }
     catch (error) {
       throw TravelPlanFindUseCaseError.from(error)

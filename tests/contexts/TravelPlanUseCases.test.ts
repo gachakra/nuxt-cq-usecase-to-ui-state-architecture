@@ -35,7 +35,7 @@ describe('TravelPlan UseCases', () => {
     const repository = repositoryStub()
     const useCase = new TravelPlanFindUseCase(repository, plan.id)
 
-    await expect(useCase.execute()).resolves.toEqual({ plan })
+    await expect(useCase.execute()).resolves.toBe(plan)
   })
 
   it('keeps the repository failure as the cause of a query failure', async () => {
