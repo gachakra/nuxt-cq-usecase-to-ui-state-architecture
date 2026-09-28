@@ -90,6 +90,39 @@ Command invocation
 
 したがって CommandExecution には Query 向けの cache / payload reuse / refresh semantics を持ち込まず、AsyncData を流用しない custom execution state を使用する。
 
+ただし、backing mechanism を分けることは UI の programming model まで分断することを意味しない。この Architecture では、Query / Command のどちらも UI から見れば非同期 Application Operation であり、Reactive Execution State を通して一貫した vocabulary で扱う。
+
+避ける形:
+
+```text
+Query
+→ AsyncData
+→ data / error / status / pending
+→ Declarative UI
+
+Command
+→ Promise
+→ Page / Component の try/catch
+→ 手作業の loading / error ref
+→ ad-hoc imperative state management
+```
+
+基本形:
+
+```text
+QueryUseCase
+→ QueryExecution
+→ Reactive Execution State
+
+CommandUseCase
+→ CommandExecution
+→ Reactive Execution State
+
+→ Declarative UI
+```
+
+このため CommandExecution は単なる Promise helper ではなく、Command の pending / data / error / status lifecycle を UI-side Reactive State へ適応する mechanism とする。Page / Component は Command execution lifecycle を `try/catch` と独自 state で再実装せず、Execution State を declarative に利用する。Command completion に対する imperative reaction が必要な場合のみ `watchCommandExecution` を使用する。
+
 この separation は cache semantics のためだけに Domain model を二重化することを意味しない。現時点では同じ Domain Object / Repository を Query / Command が利用してよい。
 
 一方、UseCase boundary で Query / Command が既に分かれているため、将来 read model / write model の責務が大きく異なった場合には、Query / Command それぞれの Application Output、Domain representation、Repository contract、Infrastructure implementation を独立して発展させやすい。これは副次的な extensibility であり、必要性がない段階で完全な CQRS-style model separation を導入する理由にはしない。
