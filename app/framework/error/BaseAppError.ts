@@ -8,11 +8,13 @@ import type { AppErrorOptions } from '~/framework/error/AppErrorOptions'
  * mechanics shared by every application-defined error.
  */
 export abstract class BaseAppError extends Error implements AppError {
+
   public abstract readonly code: string
 
   public readonly traceId?: string
 
   protected constructor(options: AppErrorOptions) {
+
     super(options.message, { cause: options.cause })
     this.name = new.target.name
     this.traceId = options.traceId

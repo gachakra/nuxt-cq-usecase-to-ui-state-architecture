@@ -5,6 +5,7 @@ import type { TravelPlanStatus } from '~/contexts/Travel/kernel/TravelPlan/domai
  * Mutable fields accepted when deriving an immutable TravelPlan copy.
  */
 export interface TravelPlanPatch {
+
   readonly destination?: string
 
   readonly endDate?: string

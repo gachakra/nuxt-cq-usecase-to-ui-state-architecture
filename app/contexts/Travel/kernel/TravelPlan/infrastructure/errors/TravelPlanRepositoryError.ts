@@ -13,6 +13,7 @@ import { TraceId } from '~/support/Error/TraceId'
  * the failure its application-specific meaning.
  */
 export class TravelPlanRepositoryError extends BaseAppError {
+
   public readonly code: TravelPlanRepositoryErrorCode
 
   protected constructor(
@@ -20,6 +21,7 @@ export class TravelPlanRepositoryError extends BaseAppError {
     message: string,
     cause: unknown,
   ) {
+
     super({
       cause,
       message,
@@ -32,6 +34,7 @@ export class TravelPlanRepositoryError extends BaseAppError {
    * Normalizes validation and HTTP-like failures into repository categories.
    */
   public static from(error: unknown): TravelPlanRepositoryError {
+
     if (error instanceof TravelPlanRepositoryError) {
       return error
     }
@@ -83,6 +86,7 @@ export class TravelPlanRepositoryError extends BaseAppError {
 }
 
 function extractStatus(error: unknown): number | undefined {
+
   if (!isRecord(error)) {
     return undefined
   }

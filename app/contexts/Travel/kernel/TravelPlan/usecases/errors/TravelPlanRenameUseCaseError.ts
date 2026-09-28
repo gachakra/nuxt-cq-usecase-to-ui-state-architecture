@@ -13,6 +13,7 @@ import { TraceId } from '~/support/Error/TraceId'
  * operation rather than exposed as a protocol-level error.
  */
 export class TravelPlanRenameUseCaseError extends UseCaseError<TravelPlanRenameUseCaseErrorCode> {
+
   private constructor(options: UseCaseErrorOptions<TravelPlanRenameUseCaseErrorCode>) {
     super(options)
   }
@@ -22,6 +23,7 @@ export class TravelPlanRenameUseCaseError extends UseCaseError<TravelPlanRenameU
    * application meanings while retaining the original cause chain.
    */
   public static from(error: unknown): TravelPlanRenameUseCaseError {
+
     if (error instanceof InvalidTravelPlanTitleError) {
       return new TravelPlanRenameUseCaseError({
         cause: error,

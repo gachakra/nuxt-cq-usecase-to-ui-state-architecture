@@ -14,6 +14,7 @@ import { TravelPlanHttpMethod } from '~/contexts/Travel/kernel/TravelPlan/infras
  * unaware of Nuxt AsyncData and Vue reactivity.
  */
 export class HttpTravelPlanRepository implements TravelPlanRepository {
+
   public constructor(private readonly httpClient: TravelPlanHttpClient) {}
 
   /** Retrieves and validates one TravelPlan from the HTTP API. */

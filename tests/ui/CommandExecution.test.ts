@@ -4,18 +4,27 @@ import { describe, expect, it, vi } from 'vitest'
 import { createCommandExecution } from '~/framework/cq-execution/command/createCommandExecution'
 import { watchCommandExecution } from '~/framework/cq-execution/command/watchCommandExecution'
 import { ExecutionStatus } from '~/framework/cq-execution/shared/ExecutionStatus'
+import { UiError } from '~/framework/error/UiError'
+import { UseCaseError } from '~/framework/error/UseCaseError'
+
+class TestCommandUseCaseError extends UseCaseError<'SAVE_FAILED'> {
+
+  public constructor() {
+    super({
+      code: 'SAVE_FAILED',
+      message: 'technical save detail',
+      traceId: 'trace-456',
+      userMessage: '保存できませんでした。',
+    })
+  }
+}
 
 describe('createCommandExecution', () => {
-  it('projects a successful command into reactive execution state', async () => {
+  it('keeps the successful UseCase output unchanged in reactive state', async () => {
     const onSuccess = vi.fn()
-    const execution = createCommandExecution(
-      {
-        execute: async (input: number) => input * 2,
-      },
-      {
-        present: output => `result:${output}`,
-      },
-    )
+    const execution = createCommandExecution({
+      execute: async (input: number) => input * 2,
+    })
     const stop = watchCommandExecution(execution, { onSuccess })
 
     const pending = execution.execute(21)
@@ -25,41 +34,63 @@ describe('createCommandExecution', () => {
     await pending
     await nextTick()
 
-    expect(execution.data.value).toBe('result:42')
+    expect(execution.data.value).toBe(42)
     expect(execution.pending.value).toBe(false)
     expect(execution.status.value).toBe(ExecutionStatus.Success)
-    expect(onSuccess).toHaveBeenCalledWith('result:42')
+    expect(onSuccess).toHaveBeenCalledTimes(1)
+    expect(onSuccess).toHaveBeenCalledWith(42)
     stop()
   })
 
-  it('keeps traceable failure separate from its UI projection', async () => {
-    const failure = Object.assign(new Error('technical detail'), {
-      code: 'SAVE_FAILED',
-      traceId: 'trace-456',
+  it('emits success for a command whose output is undefined', async () => {
+    const onSuccess = vi.fn()
+    const execution = createCommandExecution({
+      execute: async () => undefined,
     })
-    const execution = createCommandExecution(
-      {
-        execute: async () => {
-          throw failure
-        },
-      },
-      {
-        presentError: (error: typeof failure) => ({
-          message: '保存できませんでした。',
-          retryable: true,
-          traceId: error.traceId,
-        }),
-      },
-    )
+    const stop = watchCommandExecution(execution, { onSuccess })
 
     await execution.execute(undefined)
 
-    expect(execution.failure.value).toBe(failure)
-    expect(execution.error.value).toEqual({
-      message: '保存できませんでした。',
-      retryable: true,
-      traceId: 'trace-456',
+    expect(execution.status.value).toBe(ExecutionStatus.Success)
+    expect(onSuccess).toHaveBeenCalledTimes(1)
+    expect(onSuccess).toHaveBeenCalledWith(undefined)
+    stop()
+  })
+
+  it('does not hide the runtime in which the command transition occurs', async () => {
+    const onSuccess = vi.fn()
+    const execution = createCommandExecution({
+      execute: async () => 'server-capable result',
     })
+    const stop = watchCommandExecution(execution, { onSuccess })
+
+    await execution.execute(undefined)
+
+    expect(onSuccess).toHaveBeenCalledTimes(1)
+    expect(onSuccess).toHaveBeenCalledWith('server-capable result')
+    stop()
+  })
+
+  it('keeps the raw UseCaseError in Execution and exposes UiError to the watcher', async () => {
+    const failure = new TestCommandUseCaseError()
+    const onFailure = vi.fn()
+    const execution = createCommandExecution({
+      execute: async () => {
+        throw failure
+      },
+    })
+    const stop = watchCommandExecution(execution, { onFailure })
+
+    await execution.execute(undefined)
+
+    expect(execution.error.value).toBe(failure)
     expect(execution.status.value).toBe(ExecutionStatus.Error)
+    expect(onFailure).toHaveBeenCalledTimes(1)
+
+    const uiError = onFailure.mock.calls[0]?.[0]
+    expect(uiError).toBeInstanceOf(UiError)
+    expect(uiError.message).toBe('保存できませんでした。')
+    expect(uiError.cause).toBe(failure)
+    stop()
   })
 })

@@ -41,7 +41,7 @@ export function useTravelPlanForm() {
 ただし配置は:
 
 ```text
-contexts/.../presentation/states/useTravelPlanEditState.ts
+contexts/.../presentation/states/useAsTravelPlanEditForm.ts
 ```
 
 のように、その function が持つ architectural responsibility / ownership で決める。
@@ -112,7 +112,11 @@ Module-scope の mutable reactive singleton は SSR request 間で state leak �
 ### Placement examples
 
 ```text
-Context-specific reactive Form
+Context-specific reactive Form adaptation
+→ contexts/.../presentation/states/useAsXxxForm.ts
+  (`XxxState` concept は不要)
+
+Independent Context Presentation State
 → contexts/.../presentation/states/useXxxState.ts
 
 Application-wide shared reactive state
@@ -159,13 +163,15 @@ lower camel case を使用し、Primary Export function 名と一致させる。
 ```text
 createQueryExecution.ts
 watchQueryExecution.ts
-useTravelPlanForm.ts
+useAsTravelPlanEditForm.ts
 useAppShellStore.ts
 useUserIndexPageModel.ts
 useUserDetailPageModel.ts
 ```
 
-`useXxx` / `createXxx` / `watchXxx` の function-primary module を PascalCase にしない。
+`useXxx` / `useAsXxx` / `createXxx` / `watchXxx` の function-primary module を PascalCase にしない。
+
+`useAsXxxForm` は、別 representation を reactive `XxxForm` へ適応する API の naming として使用できる。Pure conversion 自体は `XxxForm.fromXxx(...)` / `XxxForm.toXxxInput(...)` 等の Form companion が owner となる。
 
 ### PageModel naming
 
@@ -254,23 +260,44 @@ minimum line count より scanability を優先する。
 
 異なる conceptual unit の間には空行を入れる。
 
+Named class / interface declaration では、body が複数 member を持つなど一定の大きさになる場合、opening brace と最初の member の間に空行を入れる。
+
+単一 member だけの compact な declaration では省略してよい。line count 自体を機械的なしきい値にはせず、declaration body の scanability を基準にする。
+
+```ts
+export class ErrorCode {
+  readonly value: string
+}
+
+export class TravelPlanRepositoryError extends BaseAppError {
+
+  readonly code: RepositoryErrorCode
+
+  constructor(code: RepositoryErrorCode) {
+    // ...
+  }
+}
+
+export interface TravelPlanRepository {
+
+  findById(id: TravelPlanId): Promise<TravelPlan | null>
+
+  save(travelPlan: TravelPlan): Promise<void>
+}
+```
+
 Architecture-facing contract の member は原則として member 間を空行で分離する。
 
 ```ts
-export interface QueryExecution<
-  Data,
-  Failure extends Error,
-  UiFailure,
-> {
+export interface QueryExecution<Data> {
+
   clear(): void
 
   readonly data: Ref<Data | undefined>
 
-  readonly error: ComputedRef<UiFailure | undefined>
+  readonly error: Ref<Error | undefined>
 
   execute(): Promise<void>
-
-  readonly failure: Ref<Failure | undefined>
 
   readonly pending: Ref<boolean>
 
@@ -282,7 +309,28 @@ export interface QueryExecution<
 
 ## 8. Function body spacing
 
-Function 内では meaningful processing step の間に空行を入れる。
+Function declaration / method / constructor では、body が複数 statement / declaration / processing phase を持つなど一定の大きさになる場合、opening brace と最初の statement の間に空行を入れる。
+
+単一 statement だけの very small body では省略してよい。line count 自体を機械的なしきい値にはせず、body の scanability と processing structure を基準にする。
+
+```ts
+export function isReady(): boolean {
+  return status.value === ExecutionStatus.Ready
+}
+
+export function createCommandExecution<Input, Output>(
+  commandUseCase: CommandUseCase<Input, Output>,
+): CommandExecution<Output, Input> {
+
+  const data = shallowRef<Output>()
+  const error = shallowRef<Error>()
+  const status = shallowRef<ExecutionStatus>(ExecutionStatus.Idle)
+
+  // ...
+}
+```
+
+Function 内では meaningful processing step の間にも空行を入れる。
 
 典型的な phase:
 
@@ -306,7 +354,16 @@ return public shape
 
 Whitespace を最大化することが目的ではない。
 
-Block 開始直後・終了直前の空行を Rule として要求しない。
+一般的な block 開始直後・終了直前の空行を機械的には要求しない。
+
+ただし、次の body が compact ではなくなった場合は、body の開始を視覚的に分離するため opening brace 直後へ空行を入れる。
+
+- 複数 member を持つ named class / interface declaration
+- 複数 statement / declaration / processing phase を持つ function declaration / method / constructor
+
+単一 member / 単一 statement の very small body では省略してよい。固定の行数 threshold ではなく、scanability を基準に判断する。
+
+Object literal、object type、control-flow block 等へこの Rule を一般化しない。
 
 Formatter と継続的に衝突する Formatting Rule を作らない。
 
@@ -317,14 +374,6 @@ Formatter と継続的に衝突する Formatting Rule を作らない。
 Substantial logic を return object 内へ直接記述しない。
 
 ```ts
-const error = computed(() => {
-  const currentFailure = failure.value
-
-  return currentFailure === undefined
-    ? undefined
-    : presentError(currentFailure)
-})
-
 const execute = async (): Promise<void> => {
   await asyncData.execute()
 }
@@ -338,7 +387,6 @@ return {
   data,
   error,
   execute,
-  failure,
   pending,
   refresh,
   status,
@@ -349,19 +397,28 @@ Simple な return object の property 間には機械的に空行を入れない
 
 単純 alias を必ず local variable 化する必要はない。目的は return expression 内に implementation logic を混在させないことである。
 
-## 11. JSDoc / TSDoc
+## 11. Comment / JSDoc / TSDoc
 
-Architecture Abstraction には比較的厚めの Documentation を付ける。
+この Repository では、Comment / JSDoc / TSDoc を比較的厚めに記述する。
 
-特に次を対象とする。
+当面、**説明文は日本語を default** とする。Identifier、TypeScript / Vue / Nuxt の API 名、Architecture 上定着している technical term は無理に日本語化しなくてよい。
+
+特に Architecture Boundary に現れる exported abstraction には、短い名前や Type signature だけでは分からない設計意図を JSDoc / TSDoc として残す。
+
+対象例:
 
 ```text
 Domain Object
+Value Object / ID
 UseCase
+UseCase Input / Output
 Repository
 Provider
 Execution
+Execution Watcher
 Presenter
+ViewModel / Form
+Converter / Mapper
 Error
 Factory Method
 important exported type
@@ -371,18 +428,47 @@ non-trivial support utility
 必要に応じて次を説明する。
 
 ```text
-What it represents
-Why it exists
-Boundary
-Invariant
-Side effects
-Error semantics
+何を表すか
+なぜ存在するか
+どの Boundary に属するか
+誰が生成し、誰が利用するか
+Invariant / normalization rule
+入力値・戻り値の semantic meaning
+副作用
+Error semantics / cause preservation
 SSR / Client behavior
-State scope / identity / lifetime
-Forbidden dependencies
+Reactive state の identity / scope / lifetime
+State transition semantics
+Concurrency / stale result handling
+禁止される dependency
+一般的な convention と意図的に異なる理由
 ```
 
-Code を言い換えるだけの Comment は避ける。
+Method / Factory / companion operation についても、処理内容だけでなく「どの concept の責務としてこの operation が存在するのか」が非自明なら documentation を付ける。
+
+Implementation 内の Comment は、次のような **code から直接は読み取れない理由** を残すために使う。
+
+```text
+なぜこの順序で処理するのか
+なぜこの branch / guard が必要なのか
+なぜ一般的な実装を採用していないのか
+SSR / hydration / concurrency 上の注意
+transport / application / presentation boundary を跨ぐ理由
+将来の変更時に壊してはいけない semantic constraint
+```
+
+次のような Comment は避ける。
+
+```text
+コードを日本語で逐語的に言い換えるだけ
+変数名・function 名から自明な内容
+古くなりやすい implementation detail の重複説明
+意味のない section comment の大量追加
+```
+
+「Comment を増やすこと」自体を目的にせず、**設計判断と semantic context を将来の開発者へ残すこと**を目的とする。
+
+既存コードを documentation 追加だけのために一括変更する必要はない。ただし既存 abstraction を変更する場合は、その周辺の Comment / JSDoc もこの基準へ可能な範囲で揃える。
 
 ## 12. Named constant sets
 

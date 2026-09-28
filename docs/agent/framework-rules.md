@@ -51,10 +51,10 @@ app/framework/cq-execution/
 │  ├─ QueryExecution.ts
 │  ├─ QueryExecutionOptions.ts
 │  ├─ createQueryExecution.ts
+│  ├─ createQueryExecutionError.ts
 │  └─ watchQueryExecution.ts
 ├─ command/
 │  ├─ CommandExecution.ts
-│  ├─ CommandExecutionOptions.ts
 │  ├─ createCommandExecution.ts
 │  └─ watchCommandExecution.ts
 └─ shared/
@@ -65,17 +65,39 @@ Execution は UI-side adapter だが concrete UI に属さない。
 
 Architecture mechanism として framework が所有する。
 
+#### Query / Command execution mechanism
+
+Query / Command は共通 vocabulary を可能な範囲で持つが、backing mechanism は意図的に分ける。
+
+```text
+QueryExecution
+→ read-oriented lifecycle
+→ AsyncData
+→ keyed reuse / SSR / hydration / dedupe / refresh
+
+CommandExecution
+→ operation-oriented lifecycle
+→ custom reactive state
+→ invocation ごとに CommandUseCase を実行
+```
+
+CommandExecution に AsyncData を流用しない主な理由は、Query 向け cache / payload reuse semantics を mutation lifecycle へ持ち込まないためである。
+
+Command 成功後に Query state を再同期する必要がある場合は、`watchCommandExecution(...).onSuccess` から関連 QueryExecution の `refresh()` を呼ぶことを基本形とする。直接 cache update が必要な場合は Query lifecycle の explicit API として別途設計し、CommandExecution 自体に Query cache ownership を持たせない。
+
+UseCase boundary で Query / Command が分かれているため、将来的に read model / write model の responsibility が分岐した場合にも、それぞれの downstream mechanism を独立して発展させられる。ただし、その将来可能性だけを理由に Domain / Repository / Infrastructure を先行分離しない。
+
 ### 3.2 error
 
 ```text
 app/framework/error/
 ├─ AppError.ts
 ├─ UseCaseError.ts
-├─ UiError.ts
-└─ UiErrorSeverity.ts   # 必要な場合
+├─ UseCaseErrorPayload.ts
+└─ UiError.ts
 ```
 
-Architecture-wide Error Boundary / Translation vocabulary を所有する。
+Architecture-wide Error Boundary / Translation vocabulary を所有する。UseCaseError の `code` / `userMessage` / `traceId` は browser-safe Application Error metadata であることを base contract の invariant とし、native `message` / `cause` / `metadata` は internal / diagnostics として browser-safe を前提にしない。`UseCaseErrorPayload` は Nuxt SSR / hydration 等で original Error identity を保持できない boundary を越えるため、この safe subset だけを serializable representation として持つ。`UiError.from()` は direct UseCaseError と、この payload を持つ Nuxt/H3-normalized Error の両方を吸収し、未知の Error / unknown は generic safe message へ normalization する。Context-specific code semantics を framework 側の generic converter へ集約しない。
 
 Concrete Error は Context 側へ置く。
 
@@ -133,9 +155,23 @@ Concrete UseCase は Context が所有する。
 
 Concrete Repository contract は Domain / Context が所有する。
 
+Repository は CQ Execution Architecture の必須 abstraction ではない。UseCase が Infrastructure detail へ直接依存せずに十分明瞭な Vertical Slice では、Repository を機械的に追加しない。
+
+Repository を導入する主な理由は、複数具象 implementation や test double を用意すること自体ではない。
+
+```text
+UseCase / Domain vocabulary
+──────── Repository contract ────────
+Infrastructure / transport vocabulary
+```
+
+という consumer-owned boundary を明示し、endpoint、HTTP DTO、status code、transport parsing 等を UseCase 側から隔離することにある。
+
+Server 側で sample data / deliberate error / slow response 等を返して full HTTP path を検証できる場合、Frontend production code に `SampleXxxRepository` / `ErrorXxxRepository` を置くことを Repository interface の存在理由にしない。
+
 Generic CRUD-style `Repository<Entity, Id>` へ押し込まない。
 
-Repository operation は Domain Language を優先する。
+Repository operation は Domain Language を優先する。HTTP endpoint の mirror だけになっている Repository contract は見直す。
 
 ## 8. Infrastructure schemas
 

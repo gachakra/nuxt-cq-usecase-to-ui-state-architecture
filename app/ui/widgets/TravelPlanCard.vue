@@ -17,6 +17,7 @@ const emit = defineEmits<{
 }>()
 
 function updateTitle(event: Event): void {
+
   const title = (event.target as HTMLInputElement).value
 
   emit(

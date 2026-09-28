@@ -5,6 +5,7 @@
  * Domain representations.
  */
 export interface TravelPlanOverview {
+
   readonly dateRange: string
 
   readonly destination: string

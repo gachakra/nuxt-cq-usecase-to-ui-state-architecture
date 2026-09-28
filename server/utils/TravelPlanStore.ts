@@ -22,12 +22,14 @@ const plans = new Map<string, StoredTravelPlan>([
 export const TravelPlanStore = {
   /** Retrieves a defensive copy of one stored plan. */
   findById(id: string): StoredTravelPlan | undefined {
+
     const plan = plans.get(id)
     return plan === undefined ? undefined : structuredClone(plan)
   },
 
   /** Replaces a plan title and returns a defensive copy of the result. */
   rename(id: string, title: string): StoredTravelPlan | undefined {
+
     const plan = plans.get(id)
 
     if (plan === undefined) {
