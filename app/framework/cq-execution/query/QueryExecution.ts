@@ -14,6 +14,7 @@ import type { ExecutionStatus } from '~/framework/cq-execution/shared/ExecutionS
  * ViewModel / Form / UiError への変換は QueryExecution 自体の責務ではなく、UI boundary 側で行う。
  * Query は Nuxt AsyncData を backing mechanism とするため、CommandExecution と異なり `refresh`
  * を公開する。loading 表示等は `pending` / `status` から宣言的に導出し、別 ref へ mirror しない。
+ * `key` は AsyncData identity と同じ値を保持し、watcher callback の log context 等に利用できる。
  */
 export interface QueryExecution<Data> {
 
@@ -24,6 +25,8 @@ export interface QueryExecution<Data> {
   readonly error: Ref<Error | undefined>
 
   execute(): Promise<void>
+
+  readonly key: string
 
   readonly pending: Ref<boolean>
 

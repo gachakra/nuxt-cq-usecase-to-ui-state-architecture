@@ -161,6 +161,19 @@ QueryUseCase
 
 QueryExecution は read-oriented lifecycle を所有する。AsyncData の key / payload hydration / dedupe / refresh 等を Query 側だけへ閉じ込め、これらを QueryUseCase へ漏らさない。
 
+`createQueryExecution` は次の順で dependency と policy を受け取る。
+
+```text
+key
+useCase
+queryBuilder
+options
+```
+
+`queryBuilder` は QueryUseCase へ渡す query を execution ごとに生成する。初回実行だけでなく、`execute()` / `refresh()` による再実行でも current state から query を組み立て直す。
+
+QueryExecution は渡された `key` を public contract として保持する。AsyncData identity の確認や watcher callback 内の log context 等に同じ key を利用できる。
+
 QueryExecution は可能な限り次の vocabulary を維持する。
 
 ```text
@@ -168,6 +181,7 @@ data
 error
 status
 pending
+key
 execute
 clear
 refresh
@@ -218,25 +232,43 @@ UseCase が toast / modal / router 等を操作してはならない。
 
 ## 6. QueryExecution options
 
-Nuxt と同じ vocabulary を使用する。
+QueryExecution は次の option だけを公開する。
 
 ```text
-server
+initial
 lazy
+deep
 ```
 
-独自の `ssr` option 名を作らない。
+`initial` は `QueryExecutionInitial` の named constant set を使用する。
 
-`server` / `lazy` は Execution concern であり UseCase に漏らさない。
+```text
+Server
+→ SSR で自動実行する
+→ client-side navigation でも必要になれば自動実行する
 
-特別な理由がない限り Nuxt と同じ既定値を使う。
+Client
+→ SSR では実行しない
+→ browser の準備が整った時点で自動実行する
+
+Manual
+→ server / client のどちらでも自動実行しない
+→ execute() / refresh() の呼び出し側が timing を決める
+```
+
+default:
 
 ```ts
-server: true
+initial: QueryExecutionInitial.Server
 lazy: false
+deep: false
 ```
 
-`server: true` の Query Output は Nuxt payload を経由して browser へ渡り得るため、serialize 可能かつ browser へ公開してよい Domain / Application representation でなければならない。CQ Execution は payload 化のために Presentation representation へ変換しない。
+`lazy` は automatic execution の navigation blocking policy とする。`Manual` では automatic execution 自体を行わないため、明示的に `execute()` / `refresh()` が呼ばれるまで実行しない。
+
+`deep` は取得した object の nested property を同じ identity のまま mutation し、その変更を reactive に観測する必要がある場合だけ `true` にする。default は shallow な `false` とする。
+
+`initial: Server` の Query Output は Nuxt payload を経由して browser へ渡り得るため、serialize 可能かつ browser へ公開してよい Domain / Application representation でなければならない。CQ Execution は payload 化のために Presentation representation へ変換しない。
 
 ## 7. State driven UI
 

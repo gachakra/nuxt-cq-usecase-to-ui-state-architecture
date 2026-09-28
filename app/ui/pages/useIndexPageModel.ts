@@ -7,7 +7,10 @@ import { TravelPlanRenameForm } from '~/contexts/Travel/kernel/TravelPlan/presen
 import { createTravelPlanProvider } from '~/contexts/Travel/kernel/TravelPlan/providers/createTravelPlanProvider'
 import { createCommandExecution } from '~/framework/cq-execution/command/createCommandExecution'
 import { watchCommandExecution } from '~/framework/cq-execution/command/watchCommandExecution'
-import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
+import {
+  createQueryExecution,
+  QueryExecutionInitial,
+} from '~/framework/cq-execution/query/createQueryExecution'
 import { watchQueryExecution } from '~/framework/cq-execution/query/watchQueryExecution'
 import { UiError } from '~/framework/error/UiError'
 
@@ -36,10 +39,12 @@ export function useIndexPageModel() {
   )
 
   const query = createQueryExecution(
-    provider.travelPlanFindUseCase,
     'travel-plan:demo',
+    provider.travelPlanFindUseCase,
+    provider.buildTravelPlanFindQuery,
     {
-      server: true,
+      deep: false,
+      initial: QueryExecutionInitial.Server,
       lazy: false,
     },
   )

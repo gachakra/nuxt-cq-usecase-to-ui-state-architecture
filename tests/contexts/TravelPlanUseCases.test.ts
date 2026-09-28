@@ -33,9 +33,9 @@ const plan = TravelPlan.new({
 describe('TravelPlan UseCases', () => {
   it('returns a plan through the query UseCase', async () => {
     const repository = repositoryStub()
-    const useCase = new TravelPlanFindUseCase(repository, plan.id)
+    const useCase = new TravelPlanFindUseCase(repository)
 
-    await expect(useCase.execute()).resolves.toBe(plan)
+    await expect(useCase.execute({ planId: plan.id })).resolves.toBe(plan)
   })
 
   it('keeps the repository failure as the cause of a query failure', async () => {
@@ -48,9 +48,9 @@ describe('TravelPlan UseCases', () => {
         throw TravelPlanRepositoryError.from(transportError)
       },
     })
-    const useCase = new TravelPlanFindUseCase(repository, plan.id)
+    const useCase = new TravelPlanFindUseCase(repository)
 
-    const failure = await useCase.execute().catch(error => error)
+    const failure = await useCase.execute({ planId: plan.id }).catch(error => error)
 
     expect(failure).toBeInstanceOf(TravelPlanFindUseCaseError)
     expect(failure.code).toBe(TravelPlanFindUseCaseErrorCode.Unavailable)

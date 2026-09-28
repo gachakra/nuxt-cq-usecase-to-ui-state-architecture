@@ -2,12 +2,12 @@ import { createError } from 'h3'
 import { computed, ref } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 
-import { createQueryExecutionError } from '~/framework/cq-execution/query/createQueryExecutionError'
 import type { QueryExecution } from '~/framework/cq-execution/query/QueryExecution'
 import { watchQueryExecution } from '~/framework/cq-execution/query/watchQueryExecution'
 import { ExecutionStatus } from '~/framework/cq-execution/shared/ExecutionStatus'
 import { UiError } from '~/framework/error/UiError'
 import { UseCaseError } from '~/framework/error/UseCaseError'
+import { UseCaseErrorPayload } from '~/framework/error/UseCaseErrorPayload'
 import { TraceId } from '~/support/Tracing/TraceId'
 
 class TestQueryUseCaseError extends UseCaseError<'QUERY_FAILED'> {
@@ -38,6 +38,7 @@ describe('watchQueryExecution', () => {
       data,
       error: ref(),
       execute: async () => undefined,
+      key: 'travel-plan:hydrated',
       pending: computed(() => false),
       refresh: async () => undefined,
       status: ref(ExecutionStatus.Success),
@@ -65,6 +66,7 @@ describe('watchQueryExecution', () => {
       data,
       error: ref(),
       execute: async () => undefined,
+      key: 'travel-plan:updated',
       pending: computed(() => false),
       refresh: async () => undefined,
       status: ref(ExecutionStatus.Success),
@@ -87,7 +89,7 @@ describe('watchQueryExecution', () => {
 
   it('preserves safe UseCaseError data through H3 normalization and hydration-like serialization', () => {
     const failure = new TestQueryUseCaseError()
-    const boundaryError = createQueryExecutionError(failure)
+    const boundaryError = createNormalizedQueryError(failure)
 
     expect(boundaryError.cause).toBe(failure)
 
@@ -118,6 +120,7 @@ describe('watchQueryExecution', () => {
       data: ref(),
       error,
       execute: async () => undefined,
+      key: 'travel-plan:failure',
       pending: computed(() => false),
       refresh: async () => undefined,
       status: ref(ExecutionStatus.Error),
@@ -126,7 +129,7 @@ describe('watchQueryExecution', () => {
       onFailure,
     })
 
-    error.value = createQueryExecutionError(failure)
+    error.value = createNormalizedQueryError(failure)
 
     expect(onFailure).toHaveBeenCalledTimes(1)
 
@@ -146,6 +149,7 @@ describe('watchQueryExecution', () => {
       data: ref(),
       error,
       execute: async () => undefined,
+      key: 'travel-plan:unexpected-failure',
       pending: computed(() => false),
       refresh: async () => undefined,
       status: ref(ExecutionStatus.Error),
@@ -155,7 +159,7 @@ describe('watchQueryExecution', () => {
     })
 
     const failure = new Error('sensitive technical detail')
-    error.value = createQueryExecutionError(failure)
+    error.value = createNormalizedQueryError(failure)
 
     const uiError = onFailure.mock.calls[0]?.[0]
     expect(uiError.message).toBe('予期しないエラーが発生しました。')
@@ -163,3 +167,21 @@ describe('watchQueryExecution', () => {
     stop()
   })
 })
+
+function createNormalizedQueryError(
+  error: unknown,
+): ReturnType<typeof createError> {
+
+  if (error instanceof UseCaseError) {
+    return createError({
+      cause: error,
+      data: UseCaseErrorPayload.from(error),
+      message: 'QueryUseCase execution failed.',
+    })
+  }
+
+  return createError({
+    cause: error,
+    message: 'QueryUseCase execution failed.',
+  })
+}

@@ -49,9 +49,7 @@ app/framework/cq-execution/
 │  └─ CommandUseCase.ts
 ├─ query/
 │  ├─ QueryExecution.ts
-│  ├─ QueryExecutionOptions.ts
 │  ├─ createQueryExecution.ts
-│  ├─ createQueryExecutionError.ts
 │  └─ watchQueryExecution.ts
 ├─ command/
 │  ├─ CommandExecution.ts
@@ -80,6 +78,8 @@ CommandExecution
 → custom reactive state
 → invocation ごとに CommandUseCase を実行
 ```
+
+QueryExecution の `key`、query input generation、initial execution runtime、lazy / deep policy は `createQueryExecution` が所有する。QueryUseCase は query を受け取る imperative operation に留め、Nuxt execution policy を知らない。
 
 CommandExecution に AsyncData を流用しない主な理由は、Query 向け cache / payload reuse semantics を mutation lifecycle へ持ち込まないためである。
 

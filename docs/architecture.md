@@ -51,9 +51,12 @@ CommandUseCase
   -> data / failure / error / status / pending
 ```
 
-- Query option は Nuxt と同じ `server` / `lazy` vocabulary を使う。
-- 既定値は Nuxt と同じ `server: true` / `lazy: false` とする。
-- `server` / `lazy` / hydration / navigation は UseCase に漏らさない。
+- Query option は `initial` / `lazy` / `deep` とする。
+- `initial` は `Server` / `Client` / `Manual` から選び、既定値は `Server` とする。
+- `lazy` / `deep` の既定値は `false` とする。
+- initial execution runtime / lazy / deep / hydration / navigation は UseCase に漏らさない。
+- `createQueryExecution` は `key / useCase / queryBuilder / options` の順で受け取り、実行ごとに query を組み立てる。
+- QueryExecution は AsyncData identity と同じ `key` を保持する。
 - Infrastructure で `useFetch` / `useAsyncData` / Vue Ref を使わない。
 - `watchQueryExecution` / `watchCommandExecution` は focus、toast、selection sync など imperative UI operation にだけ使う。
 - loading など state から導出できる値を watch callback で二重管理しない。

@@ -3,6 +3,7 @@ import { HttpTravelPlanRepository } from '~/contexts/Travel/kernel/TravelPlan/in
 import type { TravelPlanHttpClient } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/repositories/TravelPlanHttpClient'
 import { TravelPlanFindUseCase } from '~/contexts/Travel/kernel/TravelPlan/usecases/TravelPlanFindUseCase'
 import { TravelPlanRenameUseCase } from '~/contexts/Travel/kernel/TravelPlan/usecases/TravelPlanRenameUseCase'
+import type { TravelPlanFindQuery } from '~/contexts/Travel/kernel/TravelPlan/usecases/dto/TravelPlanFindQuery'
 
 /**
  * Composes the concrete repository and TravelPlan UseCases for one plan.
@@ -18,8 +19,13 @@ export function createTravelPlanProvider(
   const repository = new HttpTravelPlanRepository(httpClient)
   const planId = TravelPlanId.parse(rawPlanId)
 
+  const buildTravelPlanFindQuery = (): TravelPlanFindQuery => ({
+    planId,
+  })
+
   return {
-    travelPlanFindUseCase: new TravelPlanFindUseCase(repository, planId),
+    buildTravelPlanFindQuery,
+    travelPlanFindUseCase: new TravelPlanFindUseCase(repository),
     travelPlanRenameUseCase: new TravelPlanRenameUseCase(repository, planId),
   }
 }
