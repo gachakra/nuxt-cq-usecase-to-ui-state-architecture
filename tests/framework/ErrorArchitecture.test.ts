@@ -77,6 +77,7 @@ describe('Error architecture', () => {
     expect(error).toBeInstanceOf(AppError)
     expect(error).toBeInstanceOf(UiError)
     expect(error.message).toBe('処理に失敗しました。')
+    expect(error.userMessage).toBe('処理に失敗しました。')
     expect(error.cause).toBe(failure)
     expect(error.code).toBe('USE_CASE_FAILED')
     expect(error.traceId).toBe(traceId)
@@ -92,6 +93,7 @@ describe('Error architecture', () => {
 
     expect(error).toBeInstanceOf(AppError)
     expect(error.message).toBe('処理に失敗しました。')
+    expect(error.userMessage).toBe('処理に失敗しました。')
     expect(error.cause).toBe(normalizedError)
     expect(error.code).toBe('USE_CASE_FAILED')
     expect(error.traceId).toBe(traceId)
@@ -103,6 +105,7 @@ describe('Error architecture', () => {
 
     expect(error).toBeInstanceOf(AppError)
     expect(error.message).toBe('予期しないエラーが発生しました。')
+    expect(error.userMessage).toBe('予期しないエラーが発生しました。')
     expect(error.cause).toBe(failure)
     expect(error.code).toBeUndefined()
     expect(error.traceId).toBeUndefined()

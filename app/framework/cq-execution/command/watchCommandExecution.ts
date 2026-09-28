@@ -8,7 +8,7 @@ import { UiError } from '~/framework/error/UiError'
 /**
  * CommandExecution の success / failure に対する imperative reaction を定義する。
  *
- * `onSuccess` は Command の完了結果を受け取り、Form replacement、notice、navigation 等の
+ * `onSuccess` は Command の完了結果を受け取り、Form replacement、feedback、navigation 等の
  * imperative UI operation へ接続できる。`onFailure` は `UiError.from()` で安全な
  * UI-facing Error へ変換された値を受け取る。
  *

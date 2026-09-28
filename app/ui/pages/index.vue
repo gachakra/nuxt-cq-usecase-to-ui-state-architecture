@@ -3,7 +3,11 @@ import { useHead } from '#imports'
 
 import AppButton from '~/ui/components/AppButton.vue'
 import { AppButtonVariant } from '~/ui/components/AppButtonVariant'
-import { useIndexPageModel } from '~/ui/pages/useIndexPageModel'
+import {
+  PageMessageSource,
+  PageMessageType,
+  useIndexPageModel,
+} from '~/ui/pages/useIndexPageModel'
 import TravelPlanCard from '~/ui/widgets/TravelPlanCard.vue'
 
 useHead({
@@ -49,38 +53,55 @@ const model = useIndexPageModel()
         </button>
       </div>
 
-      <div v-if="model.isLoading.value && !model.plan.value" class="plan-skeleton" aria-live="polite">
-        <span>旅程を読み込んでいます…</span>
-      </div>
-
       <div
-        v-else-if="model.queryError.value"
-        class="alert alert--error alert--standalone"
-        data-query-error
-        role="alert"
-        tabindex="-1"
+        v-if="model.message.value"
+        :class="[
+          'message',
+          `message--${model.message.value.type}`,
+        ]"
+        data-message
+        :role="model.message.value.type === PageMessageType.Error
+          ? 'alert'
+          : 'status'"
+        :tabindex="model.message.value.type === PageMessageType.Error
+          ? -1
+          : undefined"
       >
-        <strong>プランを読み込めませんでした。</strong>
-        <span>{{ model.queryError.value.message }}</span>
-        <AppButton :variant="AppButtonVariant.Secondary" @click="model.query.refresh">
+        <span
+          v-if="model.message.value.type === PageMessageType.Success"
+          class="message__icon"
+          aria-hidden="true"
+        >
+          ✓
+        </span>
+        <span>{{ model.message.value.text }}</span>
+        <AppButton
+          v-if="model.message.value.type === PageMessageType.Error
+            && model.message.value.source === PageMessageSource.Query
+            && model.query.data.value === undefined"
+          :variant="AppButtonVariant.Secondary"
+          @click="model.query.refresh"
+        >
           もう一度試す
         </AppButton>
       </div>
 
+      <div
+        v-if="model.isLoading.value && model.query.data.value === undefined"
+        class="plan-skeleton"
+        aria-live="polite"
+      >
+        <span>旅程を読み込んでいます…</span>
+      </div>
+
       <TravelPlanCard
-        v-else-if="model.plan.value"
-        :plan="model.plan.value"
+        v-else-if="model.query.data.value"
+        :plan="model.query.data.value"
         :form="model.renameForm.value"
         :is-saving="model.isSaving.value"
-        :command-error="model.commandError.value"
         @update:form="model.renameForm.value = $event"
         @save="model.saveTitle"
       />
-
-      <p v-if="model.notice.value" class="success-note" role="status">
-        <span aria-hidden="true">✓</span>
-        {{ model.notice.value }}
-      </p>
     </section>
 
     <section class="flow-strip" aria-label="Architecture flow">

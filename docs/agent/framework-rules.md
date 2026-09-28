@@ -117,8 +117,6 @@ TravelPlanRepositoryError
 HttpTravelPlanRepository
 TravelPlanMapper
 TravelPlanResponseSchema
-TravelPlanPresenter
-TravelPlanOverview
 ```
 
 Generic abstraction を作ること自体を目的にしない。
@@ -223,7 +221,8 @@ Concrete Mapper は Context Infrastructure が所有する。
 
 Concrete Presenter / ViewModel は Context が所有する。
 
-Architecture-level `UiError` contract は framework が所有できる。
+Architecture-level `UiError` contract は framework が所有し、UI 表示用の browser-safe な
+`userMessage` を公開する。
 
 Generic `Presenter<Input, Output>` は actual shared invariant / lifecycle が生じるまで作らない。
 

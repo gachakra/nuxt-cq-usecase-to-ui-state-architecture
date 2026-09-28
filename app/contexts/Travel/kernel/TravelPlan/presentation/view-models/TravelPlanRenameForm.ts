@@ -1,4 +1,4 @@
-import type { TravelPlanOverview } from '~/contexts/Travel/kernel/TravelPlan/presentation/view-models/TravelPlanOverview'
+import type { TravelPlan } from '~/contexts/Travel/kernel/TravelPlan/domain/entities/TravelPlan'
 import type { TravelPlanRenameInput } from '~/contexts/Travel/kernel/TravelPlan/usecases/dto/TravelPlanRenameInput'
 
 /**
@@ -22,10 +22,10 @@ export const TravelPlanRenameForm = {
     }
   },
 
-  /** Creates a form initialized from the read-only TravelPlan overview. */
-  fromOverview(overview: TravelPlanOverview): TravelPlanRenameForm {
+  /** Creates a form initialized from the current TravelPlan read state. */
+  fromTravelPlan(plan: TravelPlan): TravelPlanRenameForm {
     return {
-      title: overview.title,
+      title: plan.title,
     }
   },
 

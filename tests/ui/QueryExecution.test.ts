@@ -106,6 +106,7 @@ describe('watchQueryExecution', () => {
 
     expect(uiError).toBeInstanceOf(UiError)
     expect(uiError.message).toBe('読み込みに失敗しました。')
+    expect(uiError.userMessage).toBe('読み込みに失敗しました。')
     expect(uiError.code).toBe('QUERY_FAILED')
     expect(uiError.traceId).toBe('trace-query-123')
     expect(uiError.cause).toBe(hydratedError)
@@ -136,6 +137,7 @@ describe('watchQueryExecution', () => {
     const uiError = onFailure.mock.calls[0]?.[0]
     expect(uiError).toBeInstanceOf(UiError)
     expect(uiError.message).toBe('読み込みに失敗しました。')
+    expect(uiError.userMessage).toBe('読み込みに失敗しました。')
     expect(uiError.code).toBe('QUERY_FAILED')
     expect(uiError.traceId).toBe('trace-query-123')
     stop()
@@ -163,6 +165,7 @@ describe('watchQueryExecution', () => {
 
     const uiError = onFailure.mock.calls[0]?.[0]
     expect(uiError.message).toBe('予期しないエラーが発生しました。')
+    expect(uiError.userMessage).toBe('予期しないエラーが発生しました。')
     expect(uiError.cause).toBe(error.value)
     stop()
   })

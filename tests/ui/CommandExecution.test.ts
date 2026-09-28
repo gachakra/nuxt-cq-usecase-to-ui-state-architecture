@@ -91,6 +91,7 @@ describe('createCommandExecution', () => {
     const uiError = onFailure.mock.calls[0]?.[0]
     expect(uiError).toBeInstanceOf(UiError)
     expect(uiError.message).toBe('保存できませんでした。')
+    expect(uiError.userMessage).toBe('保存できませんでした。')
     expect(uiError.cause).toBe(failure)
     stop()
   })

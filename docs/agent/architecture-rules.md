@@ -568,6 +568,7 @@ Query の `error.data` には、この browser-safe subset だけを `UseCaseErr
 
 UI boundary では `UiError.from(error)` を標準 Factory として使用する。
 
+- UI 表示には browser-safe な `UiError.userMessage` を使用する。
 - direct UseCaseError は concrete Error が保証する UI-safe `userMessage` を利用する。
 - Nuxt/H3-normalized Error は `data` の validated UseCaseError payload から `userMessage` / `code` / `traceId` を復元する。
 - その他の Error / unknown は内部 message を露出しない generic safe message へ fallback する。

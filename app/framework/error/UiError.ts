@@ -21,8 +21,10 @@ export class UiError extends AppError {
 
   public readonly code?: string
 
+  public readonly userMessage: string
+
   private constructor(
-    message: string,
+    userMessage: string,
     options: {
       readonly cause?: unknown
       readonly code?: string
@@ -32,10 +34,11 @@ export class UiError extends AppError {
 
     super({
       cause: options.cause,
-      message,
+      message: userMessage,
       traceId: options.traceId,
     })
     this.code = options.code
+    this.userMessage = userMessage
   }
 
   /**

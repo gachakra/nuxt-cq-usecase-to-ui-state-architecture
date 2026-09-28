@@ -45,10 +45,10 @@ page-wide workflow orchestration
 例:
 
 ```text
-TravelPlanPresenter
+UserPresenter
 ```
 
-UiError 自体を UI-facing error representation として扱う。通常の error message 表示のためだけに `XxxErrorPresenter` を追加しない。Command の raw Error と Query の Nuxt/H3-normalized Error は、どちらも `UiError.from()` で安全な表示用 Error へ変換する。
+UiError 自体を UI-facing error representation として扱い、UI 表示には browser-safe な `UiError.userMessage` を使用する。通常の error message 表示のためだけに `XxxErrorPresenter` を追加しない。Command の raw Error と Query の Nuxt/H3-normalized Error は、どちらも `UiError.from()` で安全な表示用 Error へ変換する。
 
 ## 3. ViewModel and Form
 
@@ -60,7 +60,7 @@ ViewModel は Entity-oriented ではなく UI purpose-oriented naming を使用�
 
 ```text
 presentation/view-models/
-├─ TravelPlanOverview.ts
+├─ UserSummary.ts
 ├─ TravelPlanEditForm.ts
 ├─ TravelPlanListItem.ts
 ├─ TravelPlanStatusOption.ts
@@ -213,7 +213,7 @@ Mapper
 例:
 
 ```text
-TravelPlanPresenter.toOverview(...)
+UserPresenter.toSummary(...)
 TravelPlanEditFormConverter.fromDetails(...)
 TravelPlanEditFormConverter.toUpdateInput(...)
 TravelPlanMapper.toDomain(...)
