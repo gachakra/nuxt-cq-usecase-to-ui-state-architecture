@@ -6,6 +6,7 @@ import { watchCommandExecution } from '~/framework/cq-execution/command/watchCom
 import { ExecutionStatus } from '~/framework/cq-execution/shared/ExecutionStatus'
 import { UiError } from '~/framework/error/UiError'
 import { UseCaseError } from '~/framework/error/UseCaseError'
+import { TraceId } from '~/support/Tracing/TraceId'
 
 class TestCommandUseCaseError extends UseCaseError<'SAVE_FAILED'> {
 
@@ -13,7 +14,7 @@ class TestCommandUseCaseError extends UseCaseError<'SAVE_FAILED'> {
     super({
       code: 'SAVE_FAILED',
       message: 'technical save detail',
-      traceId: 'trace-456',
+      traceId: TraceId.parse('trace-456'),
       userMessage: '保存できませんでした。',
     })
   }

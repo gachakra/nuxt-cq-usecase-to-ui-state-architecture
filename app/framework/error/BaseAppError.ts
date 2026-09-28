@@ -1,5 +1,6 @@
 import type { AppError } from '~/framework/error/AppError'
 import type { AppErrorOptions } from '~/framework/error/AppErrorOptions'
+import type { TraceId } from '~/support/Tracing/TraceId'
 
 /**
  * Base implementation that preserves native Error cause chains.
@@ -11,7 +12,7 @@ export abstract class BaseAppError extends Error implements AppError {
 
   public abstract readonly code: string
 
-  public readonly traceId?: string
+  public readonly traceId?: TraceId
 
   protected constructor(options: AppErrorOptions) {
 

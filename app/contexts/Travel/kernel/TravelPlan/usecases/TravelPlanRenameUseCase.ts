@@ -1,6 +1,6 @@
 import type { CommandUseCase } from '~/framework/cq-execution/usecases/CommandUseCase'
-import { TravelPlanTitle } from '~/contexts/Travel/kernel/TravelPlan/domain/constraints/TravelPlanTitle'
 import type { TravelPlanId } from '~/contexts/Travel/kernel/TravelPlan/domain/ids/TravelPlanId'
+import { TravelPlanTitle } from '~/contexts/Travel/kernel/TravelPlan/domain/value-objects/TravelPlanTitle'
 import type { TravelPlanRepository } from '~/contexts/Travel/kernel/TravelPlan/domain/repositories/TravelPlanRepository'
 import type { TravelPlanRenameInput } from '~/contexts/Travel/kernel/TravelPlan/usecases/dto/TravelPlanRenameInput'
 import type { TravelPlanRenameOutput } from '~/contexts/Travel/kernel/TravelPlan/usecases/dto/TravelPlanRenameOutput'

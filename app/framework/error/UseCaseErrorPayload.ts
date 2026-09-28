@@ -1,4 +1,6 @@
 import type { UseCaseError } from '~/framework/error/UseCaseError'
+import { Objects } from '~/support/Object/Objects'
+import { TraceId } from '~/support/Tracing/TraceId'
 
 const useCaseErrorPayloadType = 'use-case-error'
 
@@ -18,7 +20,7 @@ export interface UseCaseErrorPayload {
 
   readonly code: string
 
-  readonly traceId?: string
+  readonly traceId?: TraceId
 
   readonly type: typeof useCaseErrorPayloadType
 
@@ -29,6 +31,7 @@ export interface UseCaseErrorPayload {
  * UseCaseErrorPayload の生成・validation operation。
  */
 export const UseCaseErrorPayload = {
+
   /**
    * Concrete UseCaseError から browser-safe な payload を生成する。
    */
@@ -50,7 +53,7 @@ export const UseCaseErrorPayload = {
    */
   parse(value: unknown): UseCaseErrorPayload | undefined {
 
-    if (!isRecord(value)) {
+    if (!Objects.isRecord(value)) {
       return undefined
     }
 
@@ -62,23 +65,22 @@ export const UseCaseErrorPayload = {
       return undefined
     }
 
+    const traceId = value.traceId === undefined
+      ? undefined
+      : TraceId.tryParse(value.traceId)
+
     if (
       value.traceId !== undefined
-      && typeof value.traceId !== 'string'
+      && traceId === undefined
     ) {
       return undefined
     }
 
     return {
       code: value.code,
-      traceId: value.traceId,
+      traceId,
       type: useCaseErrorPayloadType,
       userMessage: value.userMessage,
     }
   },
 } as const
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object'
-    && value !== null
-}

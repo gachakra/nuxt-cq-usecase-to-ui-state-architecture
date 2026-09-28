@@ -1,3 +1,5 @@
+import type { TraceId } from '~/support/Tracing/TraceId'
+
 /**
  * Common contract for errors defined by the application.
  *
@@ -11,5 +13,5 @@ export interface AppError extends Error {
 
   readonly code: string
 
-  readonly traceId?: string
+  readonly traceId?: TraceId
 }

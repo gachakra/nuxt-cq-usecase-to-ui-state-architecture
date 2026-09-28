@@ -1,10 +1,25 @@
 import { UseCaseError } from '~/framework/error/UseCaseError'
 import type { UseCaseErrorOptions } from '~/framework/error/UseCaseErrorOptions'
-import { InvalidTravelPlanTitleError } from '~/contexts/Travel/kernel/TravelPlan/domain/errors/InvalidTravelPlanTitleError'
-import { TravelPlanRepositoryError } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/errors/TravelPlanRepositoryError'
-import { TravelPlanRepositoryErrorCode } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/errors/TravelPlanRepositoryErrorCode'
-import { TravelPlanRenameUseCaseErrorCode } from '~/contexts/Travel/kernel/TravelPlan/usecases/errors/TravelPlanRenameUseCaseErrorCode'
-import { TraceId } from '~/support/Error/TraceId'
+import {
+  TravelPlanRepositoryError,
+  TravelPlanRepositoryErrorCode,
+} from '~/contexts/Travel/kernel/TravelPlan/infrastructure/errors/TravelPlanRepositoryError'
+import { Errors } from '~/support/Error/Errors'
+
+/** TravelPlanRenameUseCase が公開する Application failure category。 */
+export const TravelPlanRenameUseCaseErrorCode = {
+
+  Conflict: 'CONFLICT',
+  InvalidTitle: 'INVALID_TITLE',
+  NotFound: 'TRAVEL_PLAN_NOT_FOUND',
+  Unavailable: 'TRAVEL_PLAN_UNAVAILABLE',
+  Unexpected: 'UNEXPECTED',
+} as const
+
+/** TravelPlanRenameUseCaseErrorCode が取り得る値。 */
+export type TravelPlanRenameUseCaseErrorCode = typeof TravelPlanRenameUseCaseErrorCode[
+  keyof typeof TravelPlanRenameUseCaseErrorCode
+]
 
 /**
  * Application-level failure produced by TravelPlanRenameUseCase.
@@ -24,7 +39,7 @@ export class TravelPlanRenameUseCaseError extends UseCaseError<TravelPlanRenameU
    */
   public static from(error: unknown): TravelPlanRenameUseCaseError {
 
-    if (error instanceof InvalidTravelPlanTitleError) {
+    if (error instanceof RangeError) {
       return new TravelPlanRenameUseCaseError({
         cause: error,
         code: TravelPlanRenameUseCaseErrorCode.InvalidTitle,
@@ -69,7 +84,7 @@ export class TravelPlanRenameUseCaseError extends UseCaseError<TravelPlanRenameU
       cause: error,
       code: TravelPlanRenameUseCaseErrorCode.Unexpected,
       message: 'Unexpected failure while renaming a travel plan.',
-      traceId: TraceId.extract(error),
+      traceId: Errors.traceId(error),
       userMessage: 'プラン名の保存に失敗しました。',
     })
   }

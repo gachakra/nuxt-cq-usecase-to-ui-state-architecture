@@ -1,17 +1,24 @@
 import { describe, expect, it } from 'vitest'
 
-import { TravelPlanTitle } from '~/contexts/Travel/kernel/TravelPlan/domain/constraints/TravelPlanTitle'
 import { TravelPlan } from '~/contexts/Travel/kernel/TravelPlan/domain/entities/TravelPlan'
 import { TravelPlanStatus } from '~/contexts/Travel/kernel/TravelPlan/domain/enums/TravelPlanStatus'
 import { TravelPlanId } from '~/contexts/Travel/kernel/TravelPlan/domain/ids/TravelPlanId'
 import type { TravelPlanRepository } from '~/contexts/Travel/kernel/TravelPlan/domain/repositories/TravelPlanRepository'
-import { TravelPlanRepositoryError } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/errors/TravelPlanRepositoryError'
+import { TravelPlanTitle } from '~/contexts/Travel/kernel/TravelPlan/domain/value-objects/TravelPlanTitle'
+import {
+  TravelPlanRepositoryError,
+  TravelPlanRepositoryErrorCode,
+} from '~/contexts/Travel/kernel/TravelPlan/infrastructure/errors/TravelPlanRepositoryError'
 import { TravelPlanFindUseCase } from '~/contexts/Travel/kernel/TravelPlan/usecases/TravelPlanFindUseCase'
 import { TravelPlanRenameUseCase } from '~/contexts/Travel/kernel/TravelPlan/usecases/TravelPlanRenameUseCase'
-import { TravelPlanFindUseCaseError } from '~/contexts/Travel/kernel/TravelPlan/usecases/errors/TravelPlanFindUseCaseError'
-import { TravelPlanFindUseCaseErrorCode } from '~/contexts/Travel/kernel/TravelPlan/usecases/errors/TravelPlanFindUseCaseErrorCode'
-import { TravelPlanRenameUseCaseError } from '~/contexts/Travel/kernel/TravelPlan/usecases/errors/TravelPlanRenameUseCaseError'
-import { TravelPlanRenameUseCaseErrorCode } from '~/contexts/Travel/kernel/TravelPlan/usecases/errors/TravelPlanRenameUseCaseErrorCode'
+import {
+  TravelPlanFindUseCaseError,
+  TravelPlanFindUseCaseErrorCode,
+} from '~/contexts/Travel/kernel/TravelPlan/usecases/errors/TravelPlanFindUseCaseError'
+import {
+  TravelPlanRenameUseCaseError,
+  TravelPlanRenameUseCaseErrorCode,
+} from '~/contexts/Travel/kernel/TravelPlan/usecases/errors/TravelPlanRenameUseCaseError'
 
 const plan = TravelPlan.new({
   destination: '直島',
@@ -59,7 +66,7 @@ describe('TravelPlan UseCases', () => {
 
     expect(failure).toBeInstanceOf(TravelPlanRenameUseCaseError)
     expect(failure.code).toBe(TravelPlanRenameUseCaseErrorCode.InvalidTitle)
-    expect(failure.cause.code).toBe('INVALID_TRAVEL_PLAN_TITLE')
+    expect(failure.cause).toBeInstanceOf(RangeError)
   })
 })
 

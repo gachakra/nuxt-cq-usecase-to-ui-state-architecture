@@ -1,10 +1,25 @@
 import { ZodError } from 'zod'
 
-import { InvalidTravelPlanIdError } from '~/contexts/Travel/kernel/TravelPlan/domain/errors/InvalidTravelPlanIdError'
-import { InvalidTravelPlanTitleError } from '~/contexts/Travel/kernel/TravelPlan/domain/errors/InvalidTravelPlanTitleError'
-import { TravelPlanRepositoryErrorCode } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/errors/TravelPlanRepositoryErrorCode'
 import { BaseAppError } from '~/framework/error/BaseAppError'
-import { TraceId } from '~/support/Error/TraceId'
+import { Errors } from '~/support/Error/Errors'
+import { Objects } from '~/support/Object/Objects'
+
+/**
+ * TravelPlanRepository adapter が通知する infrastructure failure category。
+ */
+export const TravelPlanRepositoryErrorCode = {
+
+  Conflict: 'TRAVEL_PLAN_CONFLICT',
+  InvalidResponse: 'INVALID_TRAVEL_PLAN_RESPONSE',
+  NotFound: 'TRAVEL_PLAN_NOT_FOUND',
+  Unavailable: 'TRAVEL_PLAN_UNAVAILABLE',
+  Unexpected: 'TRAVEL_PLAN_REPOSITORY_UNEXPECTED',
+} as const
+
+/** TravelPlanRepositoryErrorCode が取り得る値。 */
+export type TravelPlanRepositoryErrorCode = typeof TravelPlanRepositoryErrorCode[
+  keyof typeof TravelPlanRepositoryErrorCode
+]
 
 /**
  * Infrastructure-level failure raised by a TravelPlanRepository adapter.
@@ -25,7 +40,7 @@ export class TravelPlanRepositoryError extends BaseAppError {
     super({
       cause,
       message,
-      traceId: TraceId.extract(cause),
+      traceId: Errors.traceId(cause),
     })
     this.code = code
   }
@@ -39,11 +54,7 @@ export class TravelPlanRepositoryError extends BaseAppError {
       return error
     }
 
-    if (
-      error instanceof ZodError
-      || error instanceof InvalidTravelPlanIdError
-      || error instanceof InvalidTravelPlanTitleError
-    ) {
+    if (error instanceof ZodError || error instanceof RangeError) {
       return new TravelPlanRepositoryError(
         TravelPlanRepositoryErrorCode.InvalidResponse,
         'The travel plan response did not match the transport contract.',
@@ -87,7 +98,7 @@ export class TravelPlanRepositoryError extends BaseAppError {
 
 function extractStatus(error: unknown): number | undefined {
 
-  if (!isRecord(error)) {
+  if (!Objects.isRecord(error)) {
     return undefined
   }
 
@@ -96,8 +107,4 @@ function extractStatus(error: unknown): number | undefined {
   }
 
   return typeof error.status === 'number' ? error.status : undefined
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null
 }

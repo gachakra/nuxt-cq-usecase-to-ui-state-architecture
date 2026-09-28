@@ -1,4 +1,4 @@
-import { TravelPlanTitle } from '~/contexts/Travel/kernel/TravelPlan/domain/constraints/TravelPlanTitle'
+import { TravelPlanTitle } from '~/contexts/Travel/kernel/TravelPlan/domain/value-objects/TravelPlanTitle'
 import { TravelPlan } from '~/contexts/Travel/kernel/TravelPlan/domain/entities/TravelPlan'
 import { TravelPlanId } from '~/contexts/Travel/kernel/TravelPlan/domain/ids/TravelPlanId'
 import {
@@ -14,6 +14,7 @@ import { TravelPlanResponseSchema } from '~/contexts/Travel/kernel/TravelPlan/in
  * as domain entities or presentation models.
  */
 export const TravelPlanMapper = {
+
   /**
    * Validates an unknown response and constructs a TravelPlan domain value.
    */

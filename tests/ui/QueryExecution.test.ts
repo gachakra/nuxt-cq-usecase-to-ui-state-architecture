@@ -8,6 +8,7 @@ import { watchQueryExecution } from '~/framework/cq-execution/query/watchQueryEx
 import { ExecutionStatus } from '~/framework/cq-execution/shared/ExecutionStatus'
 import { UiError } from '~/framework/error/UiError'
 import { UseCaseError } from '~/framework/error/UseCaseError'
+import { TraceId } from '~/support/Tracing/TraceId'
 
 class TestQueryUseCaseError extends UseCaseError<'QUERY_FAILED'> {
 
@@ -15,7 +16,7 @@ class TestQueryUseCaseError extends UseCaseError<'QUERY_FAILED'> {
     super({
       code: 'QUERY_FAILED',
       message: 'technical query detail',
-      traceId: 'trace-query-123',
+      traceId: TraceId.parse('trace-query-123'),
       userMessage: '読み込みに失敗しました。',
     })
   }

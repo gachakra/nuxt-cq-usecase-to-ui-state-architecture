@@ -1,5 +1,7 @@
 import { UseCaseError } from '~/framework/error/UseCaseError'
 import { UseCaseErrorPayload } from '~/framework/error/UseCaseErrorPayload'
+import { Objects } from '~/support/Object/Objects'
+import type { TraceId } from '~/support/Tracing/TraceId'
 
 const unexpectedErrorMessage = '予期しないエラーが発生しました。'
 
@@ -18,14 +20,14 @@ export class UiError extends Error {
 
   public readonly code?: string
 
-  public readonly traceId?: string
+  public readonly traceId?: TraceId
 
   private constructor(
     message: string,
     options: {
       readonly cause?: unknown
       readonly code?: string
-      readonly traceId?: string
+      readonly traceId?: TraceId
     } = {},
   ) {
 
@@ -82,11 +84,7 @@ export class UiError extends Error {
 
 function errorDataOf(error: unknown): unknown {
 
-  if (
-    typeof error !== 'object'
-    || error === null
-    || !('data' in error)
-  ) {
+  if (!Objects.isRecord(error)) {
     return undefined
   }
 
