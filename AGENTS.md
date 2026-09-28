@@ -73,6 +73,39 @@ Command
 
 Command は過去 result の reuse によって operation 自体が省略されてはならないため、AsyncData を流用しない。
 
+同時に、Query / Command で backing lifecycle を分けても、UI から見た非同期 Application Operation の programming model は可能な範囲で揃える。Query だけが AsyncData により `data` / `error` / `status` / `pending` を持ち、Command になった途端に Page / Component が `try/catch` と loading / error 用の ad-hoc `ref` を手作業で管理する構造にはしない。
+
+```text
+Avoid:
+
+QueryUseCase
+→ AsyncData
+→ Reactive State
+→ Declarative UI
+
+CommandUseCase
+→ Promise
+→ page-level try/catch
+→ ad-hoc loading / error refs
+→ imperative state management
+```
+
+Query / Command は異なる execution mechanism を使いながら、どちらも Execution を介して Reactive State へ適応する。
+
+```text
+QueryUseCase
+→ QueryExecution
+→ Reactive Execution State
+
+CommandUseCase
+→ CommandExecution
+→ Reactive Execution State
+
+→ Declarative UI
+```
+
+したがって、Command の pending / success / error lifecycle を Page ごとに再実装しない。loading / data / error / status は Execution State から declarative に利用し、success / failure に伴う navigation、focus、feedback、related Query refresh 等の imperative reaction だけを `watchCommandExecution` へ接続する。
+
 UseCase boundary ですでに Query / Command を分けておくことは、将来 read model / write model の責務がさらに分かれた場合に、UseCase 以降の Application / Domain / Repository / Infrastructure を独立して発展させやすくする副次的な利点も持つ。ただし、完全な CQRS-style model separation を現在の前提にはしない。
 
 Command 成功によって Query が stale になった場合は、`watchCommandExecution(...).onSuccess` を synchronization point として関連 Query の `refresh()` を行うことを default とする。Command result を `query.data` へ直接代入することは default にせず、直接 cache synchronization が必要になった場合のみ Query lifecycle を所有する explicit API を設計する。
