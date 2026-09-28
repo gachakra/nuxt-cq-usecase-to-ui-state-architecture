@@ -41,6 +41,41 @@ Command
 
 Command は「同じ結果が既にあるから実行を省略する」対象ではありません。過去の result の reuse によって mutation 自体が省略されないよう、CommandExecution に AsyncData を流用しません。
 
+もう一つの重要な動機は、**Query / Command で UI の programming model を急に変えないこと**です。
+
+Query では AsyncData により `data` / `error` / `status` / `pending` を宣言的に扱えるのに、Command になった途端に各 Page が `try/catch`、loading flag、error ref を個別に管理する形にはしません。
+
+```text
+Avoid:
+
+QueryUseCase
+→ AsyncData
+→ Reactive State
+→ Declarative UI
+
+CommandUseCase
+→ Promise
+→ try/catch
+→ ad-hoc refs
+→ imperative state management
+```
+
+代わりに Query / Command は異なる lifecycle を保ったまま、どちらも Execution を介して Reactive State へ適応します。
+
+```text
+QueryUseCase
+→ QueryExecution
+→ Reactive Execution State
+
+CommandUseCase
+→ CommandExecution
+→ Reactive Execution State
+
+→ Declarative UI
+```
+
+つまり、**execution semantics は分けるが、UI が Application Operation を扱う vocabulary は可能な範囲で揃える**ことがこの Architecture の狙いです。
+
 この separation は、将来 read model / write model をより明確に分けたくなった場合にも、Query / Command それぞれの UseCase 以降の Application / Domain / Repository / Infrastructure を独立して発展させやすくします。ただし、現時点で完全な CQRS-style model separation を要求するものではありません。
 
 Command によって既存 Query が stale になった場合は、Command 自体を cache するのではなく、Command completion を synchronization point として Query を更新します。default は authoritative source からの再取得です。
