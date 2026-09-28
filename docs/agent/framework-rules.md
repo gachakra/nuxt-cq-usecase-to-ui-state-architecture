@@ -97,7 +97,9 @@ app/framework/error/
 └─ UiError.ts
 ```
 
-Architecture-wide Error Boundary / Translation vocabulary を所有する。UseCaseError の `code` / `userMessage` / `traceId` は browser-safe Application Error metadata であることを base contract の invariant とし、native `message` / `cause` / `metadata` は internal / diagnostics として browser-safe を前提にしない。`UseCaseErrorPayload` は Nuxt SSR / hydration 等で original Error identity を保持できない boundary を越えるため、この safe subset だけを serializable representation として持つ。`UiError.from()` は direct UseCaseError と、この payload を持つ Nuxt/H3-normalized Error の両方を吸収し、未知の Error / unknown は generic safe message へ normalization する。Context-specific code semantics を framework 側の generic converter へ集約しない。
+Architecture-wide Error Boundary / Translation vocabulary を所有する。`AppError` は native `Error` を直接継承する abstract class であり、Application-defined Error を `instanceof AppError` で識別可能にする。native `message` / `cause` と optional な `code` / `traceId` を共通構造として持つが、AppError 全体を browser-safe とは定義せず、`userMessage` も持たせない。
+
+UseCaseError の `code` / `userMessage` / `traceId` は browser-safe Application Error metadata であることを UseCaseError contract の invariant とし、native `message` / `cause` / `metadata` は internal / diagnostics として browser-safe を前提にしない。`UseCaseErrorPayload` は Nuxt SSR / hydration 等で original Error identity を保持できない boundary を越えるため、この safe subset だけを serializable representation として持つ。`UiError.from()` は direct UseCaseError と、この payload を持つ Nuxt/H3-normalized Error の両方を吸収し、未知の Error / unknown は generic safe message へ normalization する。Context-specific code semantics を framework 側の generic converter へ集約しない。
 
 Concrete Error は Context 側へ置く。
 

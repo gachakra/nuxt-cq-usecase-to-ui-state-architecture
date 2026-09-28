@@ -19,6 +19,7 @@ import {
   TravelPlanRenameUseCaseError,
   TravelPlanRenameUseCaseErrorCode,
 } from '~/contexts/Travel/kernel/TravelPlan/usecases/errors/TravelPlanRenameUseCaseError'
+import { AppError } from '~/framework/error/AppError'
 
 const plan = TravelPlan.new({
   destination: '直島',
@@ -53,9 +54,11 @@ describe('TravelPlan UseCases', () => {
     const failure = await useCase.execute({ planId: plan.id }).catch(error => error)
 
     expect(failure).toBeInstanceOf(TravelPlanFindUseCaseError)
+    expect(failure).toBeInstanceOf(AppError)
     expect(failure.code).toBe(TravelPlanFindUseCaseErrorCode.Unavailable)
     expect(failure.traceId).toBe('trace-123')
     expect(failure.cause).toBeInstanceOf(TravelPlanRepositoryError)
+    expect(failure.cause).toBeInstanceOf(AppError)
     expect(failure.cause.cause).toBe(transportError)
   })
 

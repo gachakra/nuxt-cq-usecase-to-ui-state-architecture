@@ -1,6 +1,6 @@
 import { ZodError } from 'zod'
 
-import { BaseAppError } from '~/framework/error/BaseAppError'
+import { AppError } from '~/framework/error/AppError'
 import { Errors } from '~/support/Error/Errors'
 import { Objects } from '~/support/Object/Objects'
 
@@ -27,7 +27,7 @@ export type TravelPlanRepositoryErrorCode = typeof TravelPlanRepositoryErrorCode
  * HTTP and schema details are normalized here before a concrete UseCase gives
  * the failure its application-specific meaning.
  */
-export class TravelPlanRepositoryError extends BaseAppError {
+export class TravelPlanRepositoryError extends AppError {
 
   public readonly code: TravelPlanRepositoryErrorCode
 

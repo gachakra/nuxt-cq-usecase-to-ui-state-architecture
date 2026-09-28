@@ -89,7 +89,9 @@ Original Error
   -> UiError
 ```
 
-- application-defined error の最上位 contract を `AppError` とする。
+- application-defined error の最上位 abstraction は、native `Error` を直接継承する abstract class `AppError` とする。
+- Application-defined Error は `AppError` を継承し、`instanceof AppError` で識別可能にする。
+- `AppError` の optional な `code` / `traceId` は、それだけでは browser-safe を保証しない。browser-safe invariant は `UseCaseError` が所有し、`userMessage` は `AppError` へ持たせない。
 - UseCase は内部 error を必ず catch し、UseCase-specific error の static factory で意味を翻訳する。
 - 万能な global UseCase error converter に application semantics を集約しない。
 - 同一 process 内では `cause` / stack chain を保持する。

@@ -269,7 +269,7 @@ export class ErrorCode {
   readonly value: string
 }
 
-export class TravelPlanRepositoryError extends BaseAppError {
+export class TravelPlanRepositoryError extends AppError {
 
   readonly code: RepositoryErrorCode
 

@@ -480,7 +480,19 @@ Client / Server の両方が同一 schema module に依存する必要が実証�
 
 Architecture-level Error vocabulary は `app/framework/error/` が所有する。
 
-Application-defined Error の最上位 abstraction は `AppError`。
+Application-defined Error の最上位 abstraction は、native `Error` を直接継承する abstract class `AppError`。
+
+```text
+Error
+└─ AppError
+   ├─ UseCaseError
+   ├─ UiError
+   └─ Concrete Application-defined Error
+```
+
+`AppError` は native `message` / `cause` / `stack` semantics と、Application Error に共通する optional な `code` / `traceId` shape を持つ。Application-defined Error は `AppError` を継承し、`instanceof AppError` で識別可能にする。
+
+`AppError` 自体は browser-safe boundary ではない。`code` / `traceId` が存在しても、その値が browser へ公開可能であることを AppError 全体の invariant にはしない。`userMessage` は AppError へ持たせない。
 
 `UseCaseError` / `UiError` も architecture-level contract は framework が所有する。
 
