@@ -3,28 +3,23 @@ import type { ComputedRef, Ref, ShallowRef } from 'vue'
 import type { ExecutionStatus } from '~/framework/cq-execution/shared/ExecutionStatus'
 
 /**
- * Reactive UI-side representation of one CommandUseCase execution.
+ * CommandUseCase の imperative な実行を Reactive State として表す。
  *
- * This project intentionally uses a custom command state rather than
- * AsyncData because mutation lifecycle and replacement semantics differ from
- * SSR-aware query data.
+ * Command は mutation lifecycle と latest-invocation-wins semantics を持つため、
+ * SSR-aware な Query 用 AsyncData を流用せず custom state として実装する。
+ *
+ * UseCase Output / Error は Presentation 変換せず `data` / `error` にそのまま保持する。
+ * success / failure 後の imperative UI reaction は `watchCommandExecution` が観測する。
  */
-export interface CommandExecution<
-  Data,
-  Failure extends Error,
-  UiFailure,
-  Input,
-> {
+export interface CommandExecution<Data, Input> {
 
   clear(): void
 
   readonly data: ShallowRef<Data | undefined>
 
-  readonly error: ComputedRef<UiFailure | undefined>
+  readonly error: ShallowRef<Error | undefined>
 
   execute(input: Input): Promise<Data | undefined>
-
-  readonly failure: ShallowRef<Failure | undefined>
 
   readonly pending: ComputedRef<boolean>
 

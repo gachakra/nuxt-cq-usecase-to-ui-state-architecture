@@ -1,15 +1,94 @@
-import type { UiErrorSeverity } from '~/framework/error/UiErrorSeverity'
+import { UseCaseError } from '~/framework/error/UseCaseError'
+import { UseCaseErrorPayload } from '~/framework/error/UseCaseErrorPayload'
+
+const unexpectedErrorMessage = '予期しないエラーが発生しました。'
 
 /**
- * Safe, UI-oriented projection of a traceable application failure.
+ * UI boundary で安全に表示できる Error。
+ *
+ * CommandExecution のように original UseCaseError が同一 runtime に存在する場合と、
+ * QueryExecution のように Nuxt/H3 Error へ正規化され hydration を跨ぐ場合の両方を
+ * `UiError.from()` で吸収する。
+ *
+ * Query の normalized Error では `error.data` に格納された UseCaseErrorPayload を読み、
+ * browser-safe な userMessage / code / traceId を復元する。予期しない Error の technical
+ * message / stack は UI に公開せず generic message へ fallback する。
  */
-export interface UiError {
+export class UiError extends Error {
 
-  readonly fieldErrors?: Readonly<Record<string, string>>
+  public readonly code?: string
 
-  readonly message: string
+  public readonly traceId?: string
 
-  readonly retryable: boolean
+  private constructor(
+    message: string,
+    options: {
+      readonly cause?: unknown
+      readonly code?: string
+      readonly traceId?: string
+    } = {},
+  ) {
 
-  readonly severity: UiErrorSeverity
+    super(message, { cause: options.cause })
+    this.name = 'UiError'
+    this.code = options.code
+    this.traceId = options.traceId
+  }
+
+  /**
+   * Application / runtime failure を安全な UI Error へ正規化する。
+   *
+   * - UiError はそのまま返す。
+   * - direct UseCaseError は自身の UI-safe userMessage を利用する。
+   * - Nuxt/H3 normalized Error は data 内の UseCaseErrorPayload を利用する。
+   * - その他の Error / unknown は内部情報を表示せず generic message へ fallback する。
+   */
+  public static from(error: unknown): UiError {
+
+    if (error instanceof UiError) {
+      return error
+    }
+
+    if (error instanceof UseCaseError) {
+      return new UiError(
+        error.userMessage,
+        {
+          cause: error,
+          code: error.code,
+          traceId: error.traceId,
+        },
+      )
+    }
+
+    const payload = UseCaseErrorPayload.parse(errorDataOf(error))
+
+    if (payload !== undefined) {
+      return new UiError(
+        payload.userMessage,
+        {
+          cause: error,
+          code: payload.code,
+          traceId: payload.traceId,
+        },
+      )
+    }
+
+    return new UiError(
+      unexpectedErrorMessage,
+      { cause: error },
+    )
+  }
+}
+
+function errorDataOf(error: unknown): unknown {
+
+  if (
+    typeof error !== 'object'
+    || error === null
+    || !('data' in error)
+  ) {
+    return undefined
+  }
+
+  return error.data
 }

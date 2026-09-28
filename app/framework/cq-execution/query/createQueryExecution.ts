@@ -1,45 +1,43 @@
 import { useAsyncData } from '#imports'
-import { computed } from 'vue'
 import type { Ref } from 'vue'
 
+import { createQueryExecutionError } from '~/framework/cq-execution/query/createQueryExecutionError'
 import type { QueryExecution } from '~/framework/cq-execution/query/QueryExecution'
 import type { QueryExecutionOptions } from '~/framework/cq-execution/query/QueryExecutionOptions'
 import type { ExecutionStatus } from '~/framework/cq-execution/shared/ExecutionStatus'
 import type { QueryUseCase } from '~/framework/cq-execution/usecases/QueryUseCase'
+import type { UseCaseErrorPayload } from '~/framework/error/UseCaseErrorPayload'
 
 /**
- * Adapts an imperative QueryUseCase to Nuxt AsyncData-backed UI state.
+ * imperative な QueryUseCase を Nuxt AsyncData-backed な Reactive State へ適応する。
  *
- * @example
- * ```ts
- * const query = createQueryExecution(useCase, {
- *   server: true,
- *   lazy: false,
- * })
- * ```
+ * UseCase Output はそのまま `QueryExecution.data` へ保持する。
+ * Presenter / ViewModel / Form への変換は行わず、Application と Presentation の Boundary を
+ * CQ Execution 内へ取り込まない。
  *
- * @remarks
- * Nuxt execution policy and presentation mapping belong here rather than in
- * the UseCase or repository.
+ * Error だけは Nuxt AsyncData 自身が createError() normalization を行うため、
+ * Query boundary で `createQueryExecutionError()` を通してから throw する。
+ * 同一 runtime の original Error は cause に保持し、SSR hydration を越えて必要な
+ * browser-safe UseCaseError 情報だけを error.data に格納する。
+ *
+ * `server: true` の Output は Nuxt payload を経由できる serialize-safe / browser-safe な
+ * representation であることを caller 側の contract とする。
  */
-export function createQueryExecution<
-  Output,
-  Data = Output,
-  Failure extends Error = Error,
-  UiFailure = Failure,
->(
+export function createQueryExecution<Output>(
   queryUseCase: QueryUseCase<Output>,
-  options: QueryExecutionOptions<Output, Data, Failure, UiFailure> = {},
-): QueryExecution<Data, Failure, UiFailure> {
+  options: QueryExecutionOptions = {},
+): QueryExecution<Output> {
 
-  const present = options.present
-    ?? ((output: Output) => output as unknown as Data)
-  const presentError = options.presentError
-    ?? ((failure: Failure) => failure as unknown as UiFailure)
-
-  const asyncData = useAsyncData<Data, Failure>(
+  const asyncData = useAsyncData<Output, UseCaseErrorPayload | undefined>(
     options.key ?? defaultKeyFor(queryUseCase),
-    async () => present(await queryUseCase.execute()),
+    async () => {
+      try {
+        return await queryUseCase.execute()
+      }
+      catch (error) {
+        throw createQueryExecutionError(error)
+      }
+    },
     {
       deep: false,
       lazy: options.lazy ?? false,
@@ -48,18 +46,10 @@ export function createQueryExecution<
   )
 
   const clear = asyncData.clear
-  const data = asyncData.data as Ref<Data | undefined>
-  const failure = asyncData.error as Ref<Failure | undefined>
+  const data = asyncData.data as Ref<Output | undefined>
+  const error = asyncData.error as Ref<Error | undefined>
   const pending = asyncData.pending
   const status = asyncData.status as Ref<ExecutionStatus>
-
-  const error = computed(() => {
-    const currentFailure = failure.value
-
-    return currentFailure === undefined
-      ? undefined
-      : presentError(currentFailure)
-  })
 
   const execute = async (): Promise<void> => {
     await asyncData.execute()
@@ -74,7 +64,6 @@ export function createQueryExecution<
     data,
     error,
     execute,
-    failure,
     pending,
     refresh,
     status,

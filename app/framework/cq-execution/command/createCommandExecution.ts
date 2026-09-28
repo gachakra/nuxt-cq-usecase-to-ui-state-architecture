@@ -1,45 +1,36 @@
 import { computed, shallowRef } from 'vue'
 
 import type { CommandExecution } from '~/framework/cq-execution/command/CommandExecution'
-import type { CommandExecutionOptions } from '~/framework/cq-execution/command/CommandExecutionOptions'
 import { ExecutionStatus } from '~/framework/cq-execution/shared/ExecutionStatus'
 import type { CommandUseCase } from '~/framework/cq-execution/usecases/CommandUseCase'
 
 /**
- * Adapts an imperative CommandUseCase to custom reactive UI execution state.
+ * imperative な CommandUseCase を custom Reactive State へ適応する。
  *
- * A monotonically increasing revision prevents an older overlapping command
- * from replacing state produced by a newer invocation.
+ * UseCase Output は変換せずそのまま `data` に保持し、UseCase Error も raw `error` として
+ * 保持する。Presentation / UiError への変換は CQ Execution の外側で行う。
+ *
+ * monotonically increasing な revision により、overlap した古い Command の完了結果が
+ * より新しい invocation の state を上書きしない latest-invocation-wins semantics を保証する。
  */
-export function createCommandExecution<
-  Input,
-  Output,
-  Data = Output,
-  Failure extends Error = Error,
-  UiFailure = Failure,
->(
+export function createCommandExecution<Input, Output>(
   commandUseCase: CommandUseCase<Input, Output>,
-  options: CommandExecutionOptions<Output, Data, Failure, UiFailure> = {},
-): CommandExecution<Data, Failure, UiFailure, Input> {
+): CommandExecution<Output, Input> {
 
-  const data = shallowRef<Data>()
-  const failure = shallowRef<Failure>()
+  const data = shallowRef<Output>()
+  const error = shallowRef<Error>()
   const status = shallowRef<ExecutionStatus>(ExecutionStatus.Idle)
-  const present = options.present
-    ?? ((output: Output) => output as unknown as Data)
-  const presentError = options.presentError
-    ?? ((currentFailure: Failure) => currentFailure as unknown as UiFailure)
   let revision = 0
 
-  async function execute(input: Input): Promise<Data | undefined> {
+  async function execute(input: Input): Promise<Output | undefined> {
 
     const executionRevision = ++revision
     data.value = undefined
-    failure.value = undefined
+    error.value = undefined
     status.value = ExecutionStatus.Pending
 
     try {
-      const result = present(await commandUseCase.execute(input))
+      const result = await commandUseCase.execute(input)
 
       if (executionRevision === revision) {
         data.value = result
@@ -48,9 +39,14 @@ export function createCommandExecution<
 
       return result
     }
-    catch (error) {
+    catch (caughtError) {
       if (executionRevision === revision) {
-        failure.value = error as Failure
+        error.value = caughtError instanceof Error
+          ? caughtError
+          : new Error(
+              'CommandUseCase threw a non-Error value.',
+              { cause: caughtError },
+            )
         status.value = ExecutionStatus.Error
       }
 
@@ -62,17 +58,9 @@ export function createCommandExecution<
 
     revision += 1
     data.value = undefined
-    failure.value = undefined
+    error.value = undefined
     status.value = ExecutionStatus.Idle
   }
-
-  const error = computed(() => {
-    const currentFailure = failure.value
-
-    return currentFailure === undefined
-      ? undefined
-      : presentError(currentFailure)
-  })
 
   const pending = computed(
     () => status.value === ExecutionStatus.Pending,
@@ -83,7 +71,6 @@ export function createCommandExecution<
     data,
     error,
     execute,
-    failure,
     pending,
     status,
   }
