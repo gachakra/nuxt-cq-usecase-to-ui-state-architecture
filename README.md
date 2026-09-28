@@ -81,15 +81,25 @@ npm run build
 ## First vertical slice
 
 ```text
+Composition
+app/plugins/repository-dependencies.ts
+→ registerTravelPlanRepository(nuxtApp.vueApp, publicConfig)
+
+providers/travelPlanRepository.ts
+→ HttpTravelPlanRepository を選択・生成
+→ vueApp.provide() で application-level DI scope へ binding
+
 app/ui/pages/index.vue
-  ↓
-app/framework/cq-execution
-  ↓
-TravelPlanFindUseCase / TravelPlanRenameUseCase
-  ↓
-HttpTravelPlanRepository
-  ↓
-/api/travel-plans/demo
+→ useTravelPlanFindUseCase / useTravelPlanRenameUseCase
+→ useTravelPlanRepository
+→ module-private TravelPlan UseCase
+
+Execution
+app/ui/pages/index.vue
+→ createQueryExecution / createCommandExecution
+→ TravelPlan UseCase
+→ provider-scoped TravelPlanRepository
+→ /api/travel-plans/demo
 ```
 
 現在の旅行プラン領域は仮実装です。Context / Kernel の境界を保ったまま、実際のプロダクト定義に応じて Kernel や Capability を追加します。
@@ -100,6 +110,8 @@ HttpTravelPlanRepository
 - Nuxt API は `#imports`、組み込み component は `#components` から明示 import する
 - 一つの named architecture abstraction を表すファイルは、その symbol と同じ PascalCase 名にする
 - UseCase は `{Subject}{Operation}UseCase` の順で命名し、CQ の意味は `QueryUseCase` / `CommandUseCase` contract で表す
+- Repository 等の shared dependency だけを Context Provider で DI 管理し、UseCase は `useXxxUseCase()` の呼び出しごとに compose する
+- `providers/<xxxRepository>.ts` は Repository ごとの `InjectionKey` / provide / inject を所有し、UseCase instance は provide しない
 - named constant set は原則として同名の `as const` object と literal union type を使い、Domain factory は `TravelPlan.new()` のように概念へ所属させる
 - CQ Execution と architecture-level Error vocabulary は `app/framework/` が所有する
 - PageModel が必要な場合は対応する Nuxt page と同じ route directory に置く

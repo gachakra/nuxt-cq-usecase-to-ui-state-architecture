@@ -150,7 +150,43 @@ Query と Command は UseCase level で意味を分離する。
 
 Concrete UseCase は Context 側が所有する。
 
-### 4.1 Query
+### 4.1 UseCase composition / Repository DI
+
+DI 管理する対象は、Repository 等の provider scope で共有する infrastructure-backed dependency に限定する。
+
+```text
+repository-dependencies Nuxt plugin
+→ registerXxxRepository(nuxtApp.vueApp, publicConfig)
+
+providers/<xxxRepository>.ts
+→ public runtime config から concrete Repository を選択・生成
+→ vueApp.provide() で application-level DI scope へ binding
+
+UI / PageModel
+→ useXxxUseCase()
+→ useXxxRepository()
+→ new module-private XxxUseCase(repository)
+```
+
+UseCase は stateless な Application Operation とし、UseCase instance 自体を provide しない。`useXxxUseCase()` は呼び出しごとに dependency を取得し、新しい UseCase instance を compose する。
+
+UseCase module は `useXxxUseCase.ts` を public module とし、public acquisition function と module-private な concrete UseCase class を同居させてよい。Vue DI-aware な処理は acquisition function だけに限定し、concrete class implementation は Vue / Nuxt API を使用しない。
+
+Repository の具象 composition と Vue DI binding は Context Provider が所有する。
+
+```text
+providers/<xxxRepository>.ts
+├─ concrete implementation selection / construction
+├─ private InjectionKey
+├─ registerXxxRepository()
+└─ useXxxRepository()
+```
+
+Repository ごとに一 file とし、generic な `provider.ts` / `repositories.ts` へ複数 binding を集約しない。`repository-dependencies` Nuxt plugin は各 `registerXxxRepository(nuxtApp.vueApp, publicConfig)` を列挙する全 Repository registration の composition root とするが、具象 class や constructor dependency を知らない。各 Provider が current configuration に対応する具象を選択・生成し、Vue app ごとに binding するため、SSR request 間で instance を共有しない。`app.vue` に Context dependency registration を列挙しない。
+
+UI / PageModel は Repository や Provider object を直接参照せず、`useXxxUseCase()` から Application Operation を取得する。Repository accessor は UseCase / Capability composition から利用し、UI が UseCase boundary を bypass する標準経路にはしない。
+
+### 4.2 Query
 
 ```text
 QueryUseCase
@@ -187,7 +223,7 @@ clear
 refresh
 ```
 
-### 4.2 Command
+### 4.3 Command
 
 ```text
 CommandUseCase
@@ -213,7 +249,9 @@ Query 固有 API を Command へ無理に持ち込まない。
 
 ## 5. UseCase boundary
 
-UseCase は Vue / Nuxt API を知らない。
+Concrete UseCase class implementation は Vue / Nuxt API を知らない。
+
+同じ module の `useXxxUseCase()` は public acquisition / composition boundary であり、Repository accessor を通して Vue DI を利用してよい。この Vue-aware composition と、framework-independent な concrete class implementation を分離する。
 
 UseCase 内で使用しない例:
 

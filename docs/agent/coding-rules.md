@@ -165,6 +165,7 @@ createQueryExecution.ts
 watchQueryExecution.ts
 useAsTravelPlanEditForm.ts
 useAppShellStore.ts
+useUserFindUseCase.ts
 useUserIndexPageModel.ts
 useUserDetailPageModel.ts
 ```
@@ -267,6 +268,10 @@ Rule は `one export per file` ではない。
 Rule は `one coherent architectural responsibility per file`。
 
 `QueryUseCase` と `QueryExecution`、`CommandUseCase` と `CommandExecution` を同一 file にまとめない。
+
+Concrete UseCase では、public acquisition function と module-private class implementation を「Application Operation の取得・構成・実行」という一つの responsibility として `useXxxUseCase.ts` にまとめてよい。Concrete class を別の public module として export しない。
+
+Repository provider では、public runtime config に基づく具象の選択・生成、private `InjectionKey`、Vue app への `registerXxxRepository()`、`useXxxRepository()` を「Repository の composition と Vue DI binding」という一つの responsibility として `providers/<xxxRepository>.ts` にまとめる。`repository-dependencies` Nuxt plugin は `nuxtApp.vueApp` と `useRuntimeConfig().public` を渡して全 Repository registration を列挙し、`app.vue` へ Context dependency を列挙しない。
 
 ## 7. Human-readable vertical spacing
 

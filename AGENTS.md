@@ -205,7 +205,11 @@ Frontend Domain Object は server-side DDD Entity の複製や business rule enf
 - Query は `createQueryExecution` で Nuxt AsyncData-backed state へ接続する。
 - Command は custom `createCommandExecution` を使用する。
 - CommandExecution に AsyncData を流用しない。
-- UseCase 内で Vue / Nuxt Reactive API を使用しない。
+- DI 管理する対象は Repository 等の provider scope で共有する infrastructure-backed dependency とする。UseCase instance 自体は provide しない。
+- Repository Provider は Context の `providers/<xxxRepository>.ts` が public runtime config に基づく concrete implementation の選択・生成、`InjectionKey`、Vue app への `registerXxxRepository()`、`useXxxRepository()` を一つの coherent responsibility として所有する。`repository-dependencies` Nuxt plugin は `nuxtApp.vueApp` と `useRuntimeConfig().public` を渡し、全 Repository の application-level DI registration を列挙する。
+- UseCase の public acquisition API は `useXxxUseCase()` とし、provider-scoped dependency を取得して呼び出しごとに stateless な UseCase instance を compose する。
+- Concrete UseCase class は `useXxxUseCase.ts` 内の module-private implementation detail とし、Vue / Nuxt API を使用しない。Vue dependency は public composition function に限定する。
+- UseCase instance に mutable Application state や long-lived lifecycle を持たせない。instance identity / lifetime が必要な concrete requirement が生じるまで DI 対象にしない。
 
 ## Infrastructure
 

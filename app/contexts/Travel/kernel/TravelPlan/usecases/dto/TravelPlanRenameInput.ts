@@ -1,9 +1,13 @@
+import type { TravelPlanId } from '~/contexts/Travel/kernel/TravelPlan/domain/ids/TravelPlanId'
+
 /**
- * Raw application input accepted by TravelPlanRenameUseCase.
+ * TravelPlan rename operation が対象 plan と新しい title を受け取る Application input。
  *
- * Validation belongs to the UseCase boundary and is applied before the
- * repository receives a domain value.
+ * Raw title の validation は UseCase boundary が行い、Repository には Domain value を渡す。
  */
 export interface TravelPlanRenameInput {
+
+  readonly planId: TravelPlanId
+
   readonly title: string
 }

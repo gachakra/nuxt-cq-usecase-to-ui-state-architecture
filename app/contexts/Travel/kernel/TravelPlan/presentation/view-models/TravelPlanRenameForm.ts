@@ -1,22 +1,23 @@
 import type { TravelPlan } from '~/contexts/Travel/kernel/TravelPlan/domain/entities/TravelPlan'
+import type { TravelPlanId } from '~/contexts/Travel/kernel/TravelPlan/domain/ids/TravelPlanId'
 import type { TravelPlanRenameInput } from '~/contexts/Travel/kernel/TravelPlan/usecases/dto/TravelPlanRenameInput'
 
 /**
- * Presentation model for the title currently edited by the rename UI.
+ * Rename UI で編集中の title を表す Presentation model。
  *
- * This form is local, unsaved UI state. It is deliberately distinct from a
- * persisted Domain draft, which would require its own identity and lifecycle.
+ * local な未保存 UI state であり、独立した identity / lifecycle を持つ persisted Domain draft
+ * とは区別する。
  */
 export interface TravelPlanRenameForm {
   readonly title: string
 }
 
 /**
- * Standard construction and conversion operations for TravelPlanRenameForm.
+ * TravelPlanRenameForm の標準的な生成・変換 operation。
  */
 export const TravelPlanRenameForm = {
   /**
-   * Creates the empty form used before query data becomes available.
+   * Query data を取得する前に使用する空の form を生成する。
    */
   new(): TravelPlanRenameForm {
     return {
@@ -25,7 +26,7 @@ export const TravelPlanRenameForm = {
   },
 
   /**
-   * Creates a form initialized from the current TravelPlan read state.
+   * 現在の TravelPlan read state から form を生成する。
    */
   fromTravelPlan(plan: TravelPlan): TravelPlanRenameForm {
     return {
@@ -34,7 +35,7 @@ export const TravelPlanRenameForm = {
   },
 
   /**
-   * Derives an immutable form update from the current form.
+   * 現在の form から immutable な更新結果を生成する。
    */
   copy(
     source: TravelPlanRenameForm,
@@ -47,10 +48,14 @@ export const TravelPlanRenameForm = {
   },
 
   /**
-   * Converts the presentation model to application input at submit time.
+   * submit 時に対象 plan の identity と form を Application input へ変換する。
    */
-  toInput(form: TravelPlanRenameForm): TravelPlanRenameInput {
+  toInput(
+    form: TravelPlanRenameForm,
+    planId: TravelPlanId,
+  ): TravelPlanRenameInput {
     return {
+      planId,
       title: form.title,
     }
   },

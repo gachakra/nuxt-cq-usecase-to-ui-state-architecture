@@ -24,7 +24,8 @@ describe('TravelPlan presentation models', () => {
     })
 
     expect(initial).toEqual({ title: '秋の旅' })
-    expect(TravelPlanRenameForm.toInput(edited)).toEqual({
+    expect(TravelPlanRenameForm.toInput(edited, travelPlan.id)).toEqual({
+      planId: travelPlan.id,
       title: '瀬戸内の旅',
     })
   })

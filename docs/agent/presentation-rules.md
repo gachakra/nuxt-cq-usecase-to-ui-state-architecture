@@ -394,8 +394,11 @@ useTravelPlanComparisonState
 useAppShellStore
 → application-wide AppShell state の accessor
 
-provider-owned useXxx
-→ provider が所有する DI 済み instance への accessor
+provider-owned useXxxRepository
+→ provider が所有する DI 済み shared Repository instance への accessor
+
+useXxxUseCase
+→ provider-scoped dependency を取得し、stateless な Application Operation を都度 compose
 ```
 
 単純な pure factory / constructor なら `useXxx` ではなく `createXxx` または concept-owned operation を使う。

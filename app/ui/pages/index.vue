@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { $fetch, useHead } from '#imports'
+import { useHead } from '#imports'
 import { nextTick, ref } from 'vue'
 
+import { TravelPlanId } from '~/contexts/Travel/kernel/TravelPlan/domain/ids/TravelPlanId'
 import { TravelPlanRenameForm } from '~/contexts/Travel/kernel/TravelPlan/presentation/view-models/TravelPlanRenameForm'
-import { createTravelPlanProvider } from '~/contexts/Travel/kernel/TravelPlan/providers/createTravelPlanProvider'
+import { useTravelPlanFindUseCase } from '~/contexts/Travel/kernel/TravelPlan/usecases/useTravelPlanFindUseCase'
+import { useTravelPlanRenameUseCase } from '~/contexts/Travel/kernel/TravelPlan/usecases/useTravelPlanRenameUseCase'
 import { createCommandExecution } from '~/framework/cq-execution/command/createCommandExecution'
 import { watchCommandExecution } from '~/framework/cq-execution/command/watchCommandExecution'
 import {
@@ -52,18 +54,14 @@ useHead({
   ],
 })
 
-const provider = createTravelPlanProvider(
-  (request, options) => $fetch(request, {
-    body: options?.body,
-    method: options?.method,
-  }),
-  'demo',
-)
+const planId = TravelPlanId.parse('demo')
+const findUseCase = useTravelPlanFindUseCase()
+const renameUseCase = useTravelPlanRenameUseCase()
 
 const query = createQueryExecution(
-  'travel-plan:demo',
-  provider.travelPlanFindUseCase,
-  provider.buildTravelPlanFindQuery,
+  `travel-plan:${planId}`,
+  findUseCase,
+  () => ({ planId }),
   {
     deep: false,
     initial: QueryExecutionInitial.Server,
@@ -72,7 +70,7 @@ const query = createQueryExecution(
 )
 
 const renameCommand = createCommandExecution(
-  provider.travelPlanRenameUseCase,
+  renameUseCase,
 )
 
 const renameForm = ref<TravelPlanRenameForm>(TravelPlanRenameForm.new())
@@ -130,7 +128,7 @@ async function saveTitle(): Promise<void> {
   message.value = null
 
   await renameCommand.execute(
-    TravelPlanRenameForm.toInput(renameForm.value),
+    TravelPlanRenameForm.toInput(renameForm.value, planId),
   )
 }
 

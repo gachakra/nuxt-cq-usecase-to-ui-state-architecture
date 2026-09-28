@@ -226,7 +226,19 @@ Architecture-level `UiError` contract は framework が所有し、UI 表示用�
 
 Generic `Presenter<Input, Output>` は actual shared invariant / lifecycle が生じるまで作らない。
 
-Context-specific dependency composition を行う Provider は Context が所有する。
+Context-specific Provider は、Repository 等の provider-scoped shared dependency の concrete composition と DI binding を所有する。
+
+```text
+providers/<xxxRepository>.ts
+├─ concrete implementation selection / construction
+├─ private InjectionKey
+├─ registerXxxRepository()
+└─ useXxxRepository()
+```
+
+Repository ごとに一 file とし、Nuxt plugin へ concrete Repository class や constructor dependency を公開しない。`repository-dependencies` Plugin は `nuxtApp.vueApp` と `useRuntimeConfig().public` を各 Provider の registration operation へ渡し、全 Repository registration だけを列挙する。UseCase instance の生成・登録や複数 dependency を束ねる Provider object は所有しない。
+
+UseCase composition は Context の `usecases/useXxxUseCase.ts` が所有する。`useXxxUseCase()` が Repository accessor から dependency を取得して都度 compose し、concrete UseCase class は同 module 内の private implementation とする。
 
 Generic Provider framework を先に作らない。
 
