@@ -20,17 +20,23 @@ import { UiError } from '~/framework/error/UiError'
  */
 export interface CommandExecutionWatcher<Data> {
 
-  readonly onFailure?: (error: UiError) => void
-
   readonly onSuccess?: (data: Data) => void
+
+  readonly onFailure?: (error: UiError) => void
 }
 
 /**
- * CommandExecution の完了 transition を CQ 向け callback vocabulary へ構造化する。
+ * CommandExecution の完了状態を CQ 向け callback vocabulary へ構造化する。
  *
  * Command は同じ data value や `undefined` を返すことがあるため、success は data identity ではなく
- * `pending -> success` transition から判定する。failure も `pending -> error` transition を
- * 観測し、raw Error を callback へ渡す直前に `UiError.from()` で安全な UI Error へ変換する。
+ * status state の更新を観測し、`success` へ入ったときに反応する。failure は error state の更新を観測し、
+ * raw Error を callback へ渡す直前に `UiError.from()` で安全な UI Error へ変換する。
+ *
+ * 正規のCommand実行は実行ごとに`pending -> success`と遷移する。
+ * `triggerRef(execution.status)`は同じ`success` stateを強制的に再通知するだけで、
+ * 新しいCommand完了ではないため`onSuccess`を再実行しない。
+ *
+ * callback が定義された reaction だけを個別に watch する。
  *
  * runtime は隠蔽しない。browser-only UI operation は callback 利用側で明示的に guard する。
  */
@@ -39,26 +45,47 @@ export function watchCommandExecution<Data, Input>(
   watcher: CommandExecutionWatcher<Data>,
 ): WatchStopHandle {
 
-  return watch(
-    execution.status,
-    (status, previousStatus) => {
-      if (previousStatus !== ExecutionStatus.Pending) {
-        return
-      }
+  const stops: WatchStopHandle[] = []
 
-      if (status === ExecutionStatus.Success) {
-        watcher.onSuccess?.(execution.data.value as Data)
-        return
-      }
+  const onSuccess = watcher.onSuccess
+  if (onSuccess) {
+    stops.push(
+      watch(
+        execution.status,
+        (status, previousStatus) => {
 
-      if (status === ExecutionStatus.Error) {
-        const error = execution.error.value
+          if (previousStatus !== ExecutionStatus.Pending // triggerRefによるsuccess -> success遷移を検知しない
+            || status !== ExecutionStatus.Success) {
+            return
+          }
 
-        if (error !== undefined) {
-          watcher.onFailure?.(UiError.from(error))
-        }
-      }
-    },
-    { flush: 'sync' },
-  )
+          onSuccess(execution.data.value as Data)
+        },
+        { flush: 'sync' },
+      ),
+    )
+  }
+
+  const onFailure = watcher.onFailure
+  if (onFailure) {
+    stops.push(
+      watch(
+        execution.error,
+        (error) => {
+
+          // execute開始時やclearでErrorがない更新はfailureとして通知しない。
+          if (!error) {
+            return
+          }
+
+          onFailure(UiError.from(error))
+        },
+        { flush: 'sync' },
+      ),
+    )
+  }
+
+  return () => {
+    stops.forEach(stop => stop())
+  }
 }

@@ -12,8 +12,32 @@ import type { TraceId } from '~/support/Tracing/TraceId'
  */
 export abstract class AppError extends Error {
 
+  /**
+   * native Error semanticsを維持するError message。
+   *
+   * AppError全体ではbrowser-safeやUI表示可能であることを保証しない。
+   */
+  public declare message: string
+
+  /**
+   * このAppErrorへ至ったoriginal failure。
+   *
+   * Errorをboundaryごとに変換してもdiagnostic chainを辿れるよう、native Error causeとして保持する。
+   */
+  public declare cause?: unknown
+
+  /**
+   * Application-defined Error categoryを機械的に識別するcode。
+   *
+   * Error categoryによっては存在せず、AppError全体ではbrowser-safeを保証しない。
+   */
   public abstract readonly code?: string
 
+  /**
+   * request / operation / distributed traceを相関付けるidentifier。
+   *
+   * 個別Error eventのidentifierではなく、Error categoryによっては存在しない。
+   */
   public readonly traceId?: TraceId
 
   protected constructor(options: {

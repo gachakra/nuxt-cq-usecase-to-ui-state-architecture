@@ -6,6 +6,19 @@ import type { ExecutionStatus } from '~/framework/cq-execution/shared/ExecutionS
  * QueryUseCase の imperative な実行結果を、Vue / Nuxt UI が参照できる Reactive State として表す。
  *
  * `data` は UseCase Output を Presentation 変換せずそのまま保持する。
+ * `undefined` は利用可能なOutputがない状態を表す。default値を指定していない現在のAsyncDataでは、
+ * 次の場合に`undefined`となる。
+ *
+ * - cacheがない状態でQueryExecutionを生成してから、最初のQueryが成功するまで
+ * - `initial: manual`で生成してから、`execute()` / `refresh()`が成功するまで
+ * - Queryが失敗し、AsyncDataがdataをdefault値へ戻したとき
+ * - `clear()`またはNuxtによるpurgeがdataをdefault値へ戻したとき
+ * - UseCaseがcontractに反して`undefined`を返したとき
+ *
+ * refresh開始時やrequest中断時は、それだけを理由に既存dataを`undefined`へ戻さない。
+ *
+ * `null` は未取得状態を表さない。UseCase Outputの型が`null`を含む場合は正しいdataとして保持する。
+ * UseCaseが`undefined`を正しいOutputとして返す設計は、この未取得状態と区別できないため扱わない。
  *
  * `error` は CommandExecution と異なり、Nuxt AsyncData の Error normalization boundary を通る。
  * 同一 runtime では normalized Error の cause から original Error を辿れるが、SSR hydration を
@@ -18,19 +31,53 @@ import type { ExecutionStatus } from '~/framework/cq-execution/shared/ExecutionS
  */
 export interface QueryExecution<Data> {
 
+  /**
+   * 実行中のrequestを中断し、data / errorをdefault値、statusをidleへ戻す。
+   */
   clear(): void
 
+  /**
+   * 最後に利用可能になったUseCase Output。
+   *
+   * Outputがない状態は`undefined`で表し、`null`はData型に含まれる場合に正しい値として保持する。
+   */
   readonly data: Ref<Data | undefined>
 
+  /**
+   * Nuxt AsyncDataのnormalization boundaryを通った最新のQuery Error。
+   *
+   * Errorが発生していない状態、成功後、clear後は`undefined`となる。
+   */
   readonly error: Ref<Error | undefined>
 
+  /**
+   * Queryを明示的に実行する。
+   *
+   * `initial: manual`での初回実行を含め、現在のquery builderからInputを生成する。
+   */
   execute(): Promise<void>
 
+  /**
+   * Nuxt AsyncDataのidentityとして使用するkey。
+   *
+   * watcherやlogでQuery Executionを識別するcontextとしても利用できる。
+   */
   readonly key: string
 
+  /**
+   * Query requestが実行中かを表すReactive State。
+   */
   readonly pending: Ref<boolean>
 
+  /**
+   * 同じkeyのQueryを再実行する。
+   *
+   * 実行時点のquery builderからInputを生成し直す。
+   */
   refresh(): Promise<void>
 
+  /**
+   * Query lifecycleのidle / pending / success / errorを表すReactive State。
+   */
   readonly status: Ref<ExecutionStatus>
 }

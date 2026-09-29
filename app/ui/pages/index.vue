@@ -17,33 +17,6 @@ import AppButton from '~/ui/components/AppButton.vue'
 import { AppButtonVariant } from '~/ui/components/AppButtonVariant'
 import TravelPlanCard from '~/ui/widgets/TravelPlanCard.vue'
 
-const PageMessageType = {
-  Error: 'error',
-  Success: 'success',
-} as const
-
-const PageMessageSource = {
-  Command: 'command',
-  Query: 'query',
-} as const
-
-type PageMessageType = typeof PageMessageType[
-  keyof typeof PageMessageType
-]
-
-type PageMessageSource = typeof PageMessageSource[
-  keyof typeof PageMessageSource
-]
-
-interface PageMessage {
-
-  readonly source: PageMessageSource
-
-  readonly text: string
-
-  readonly type: PageMessageType
-}
-
 useHead({
   title: 'Michi — Travel plan prototype',
   meta: [
@@ -74,29 +47,18 @@ const renameCommand = createCommandExecution(
 )
 
 const renameForm = ref<TravelPlanRenameForm>(TravelPlanRenameForm.new())
-const message = ref<PageMessage | null>(null)
+const errorMessage = ref<string | null>(null)
 
 watchQueryExecution(query, {
   onDataUpdated(output) {
 
     renameForm.value = TravelPlanRenameForm.fromTravelPlan(output)
-
-    if (
-      message.value?.source === PageMessageSource.Query
-      && message.value.type === PageMessageType.Error
-    ) {
-      message.value = null
-    }
+    errorMessage.value = null
   },
 
   onFailure(error) {
 
-    message.value = {
-      source: PageMessageSource.Query,
-      text: error.userMessage,
-      type: PageMessageType.Error,
-    }
-
+    errorMessage.value = error.userMessage
     focusAlert()
   },
 })
@@ -104,28 +66,19 @@ watchQueryExecution(query, {
 watchCommandExecution(renameCommand, {
   onSuccess() {
 
-    message.value = {
-      source: PageMessageSource.Command,
-      text: 'プラン名を保存しました。',
-      type: PageMessageType.Success,
-    }
     void query.refresh()
   },
 
   onFailure(error) {
 
-    message.value = {
-      source: PageMessageSource.Command,
-      text: error.userMessage,
-      type: PageMessageType.Error,
-    }
+    errorMessage.value = error.userMessage
     focusAlert()
   },
 })
 
 async function saveTitle(): Promise<void> {
 
-  message.value = null
+  errorMessage.value = null
 
   await renameCommand.execute(
     TravelPlanRenameForm.toInput(renameForm.value, planId),
@@ -133,7 +86,6 @@ async function saveTitle(): Promise<void> {
 }
 
 function focusAlert(): void {
-
   if (!import.meta.client) {
     return
   }
@@ -175,30 +127,15 @@ function focusAlert(): void {
       </div>
 
       <div
-        v-if="message"
-        :class="[
-          'message',
-          `message--${message.type}`,
-        ]"
+        v-if="errorMessage"
+        class="message message--error"
         data-message
-        :role="message.type === PageMessageType.Error
-          ? 'alert'
-          : 'status'"
-        :tabindex="message.type === PageMessageType.Error
-          ? -1
-          : undefined"
+        role="alert"
+        tabindex="-1"
       >
-        <span
-          v-if="message.type === PageMessageType.Success"
-          class="message__icon"
-          aria-hidden="true"
-        >
-          ✓
-        </span>
-        <span>{{ message.text }}</span>
+        <span>{{ errorMessage }}</span>
         <AppButton
-          v-if="message.type === PageMessageType.Error
-            && message.source === PageMessageSource.Query
+          v-if="query.error.value !== undefined
             && query.data.value === undefined"
           :variant="AppButtonVariant.Secondary"
           @click="query.refresh"

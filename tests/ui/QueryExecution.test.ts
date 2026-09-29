@@ -1,5 +1,10 @@
 import { createError } from 'h3'
-import { computed, ref } from 'vue'
+import {
+  computed,
+  ref,
+  shallowRef,
+  triggerRef,
+} from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { QueryExecution } from '~/framework/cq-execution/query/QueryExecution'
@@ -55,11 +60,11 @@ describe('watchQueryExecution', () => {
     stop()
   })
 
-  it('reports each observed data identity update', () => {
+  it('reports each observed data update including an explicit same-reference trigger', () => {
     const initial = {
       title: 'first',
     }
-    const data = ref(initial)
+    const data = shallowRef(initial)
     const onDataUpdated = vi.fn()
     const execution: QueryExecution<{ title: string }> = {
       clear: () => undefined,
@@ -76,11 +81,13 @@ describe('watchQueryExecution', () => {
     })
 
     data.value = initial
+    triggerRef(data)
     data.value = {
       title: 'second',
     }
 
-    expect(onDataUpdated).toHaveBeenCalledTimes(2)
+    expect(onDataUpdated).toHaveBeenCalledTimes(3)
+    expect(onDataUpdated).toHaveBeenNthCalledWith(2, initial)
     expect(onDataUpdated).toHaveBeenLastCalledWith({
       title: 'second',
     })
@@ -140,6 +147,34 @@ describe('watchQueryExecution', () => {
     expect(uiError.userMessage).toBe('読み込みに失敗しました。')
     expect(uiError.code).toBe('QUERY_FAILED')
     expect(uiError.traceId).toBe('trace-query-123')
+    stop()
+  })
+
+  it('reports an explicitly triggered failure again for the same Error instance', () => {
+    const failure = new TestQueryUseCaseError()
+    const normalizedError = createNormalizedQueryError(failure)
+    const error = shallowRef<Error>()
+    const onFailure = vi.fn()
+    const execution: QueryExecution<string> = {
+      clear: () => undefined,
+      data: ref(),
+      error,
+      execute: async () => undefined,
+      key: 'travel-plan:repeated-failure',
+      pending: computed(() => false),
+      refresh: async () => undefined,
+      status: ref(ExecutionStatus.Error),
+    }
+    const stop = watchQueryExecution(execution, {
+      onFailure,
+    })
+
+    error.value = normalizedError
+    triggerRef(error)
+
+    expect(onFailure).toHaveBeenCalledTimes(2)
+    expect(onFailure.mock.calls[0]?.[0].cause).toBe(normalizedError)
+    expect(onFailure.mock.calls[1]?.[0].cause).toBe(normalizedError)
     stop()
   })
 

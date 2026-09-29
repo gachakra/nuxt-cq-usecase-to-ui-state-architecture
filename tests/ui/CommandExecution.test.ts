@@ -1,4 +1,4 @@
-import { nextTick } from 'vue'
+import { nextTick, triggerRef } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 
 import { createCommandExecution } from '~/framework/cq-execution/command/createCommandExecution'
@@ -40,6 +40,20 @@ describe('createCommandExecution', () => {
     expect(execution.status.value).toBe(ExecutionStatus.Success)
     expect(onSuccess).toHaveBeenCalledTimes(1)
     expect(onSuccess).toHaveBeenCalledWith(42)
+    stop()
+  })
+
+  it('does not treat triggerRef(status) as a new command success', async () => {
+    const onSuccess = vi.fn()
+    const execution = createCommandExecution({
+      execute: async () => 'saved',
+    })
+    const stop = watchCommandExecution(execution, { onSuccess })
+
+    await execution.execute(undefined)
+    triggerRef(execution.status)
+
+    expect(onSuccess).toHaveBeenCalledOnce()
     stop()
   })
 
@@ -93,6 +107,25 @@ describe('createCommandExecution', () => {
     expect(uiError.message).toBe('保存できませんでした。')
     expect(uiError.userMessage).toBe('保存できませんでした。')
     expect(uiError.cause).toBe(failure)
+    stop()
+  })
+
+  it('reports an explicitly triggered failure again for the same Error instance', async () => {
+    const failure = new TestCommandUseCaseError()
+    const onFailure = vi.fn()
+    const execution = createCommandExecution({
+      execute: async () => {
+        throw failure
+      },
+    })
+    const stop = watchCommandExecution(execution, { onFailure })
+
+    await execution.execute(undefined)
+    triggerRef(execution.error)
+
+    expect(onFailure).toHaveBeenCalledTimes(2)
+    expect(onFailure.mock.calls[0]?.[0].cause).toBe(failure)
+    expect(onFailure.mock.calls[1]?.[0].cause).toBe(failure)
     stop()
   })
 })

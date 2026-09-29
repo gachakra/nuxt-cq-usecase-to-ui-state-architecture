@@ -10,6 +10,8 @@ import { UiError } from '~/framework/error/UiError'
  * `onDataUpdated` は data synchronization hook であり、SSR 中や client hydration 時を含め、
  * watcher を登録した runtime で利用可能な data を観測したときに呼ばれ得る。
  * Form / ViewModel への imperative な adaptation はここで行ってよい。
+ * `immediate: true` による初期観測やclear / failureでdataが`undefined`になった更新は通知せず、
+ * UseCase Outputの型に含まれる`null`は正しいdataとして通知する。
  *
  * `onFailure` は raw Execution Error を直接公開せず、`UiError.from()` を通した安全な
  * UI-facing Error を受け取る。DOM / focus / toast 等の browser-only operation を行う場合は、
@@ -50,19 +52,19 @@ export function watchQueryExecution<Data>(
 
   const stops: WatchStopHandle[] = []
 
-  if (watcher.onDataUpdated !== undefined) {
-    const onDataUpdated = watcher.onDataUpdated
-
+  const onDataUpdated = watcher.onDataUpdated
+  if (onDataUpdated) {
     stops.push(
       watch(
         execution.data,
-        (data, previousData) => {
-          if (
-            data !== undefined
-            && data !== previousData
-          ) {
-            onDataUpdated(data)
+        (data) => {
+
+          // undefinedは未取得state。Outputとしてのnullは通知対象。
+          if (data === undefined) {
+            return
           }
+
+          onDataUpdated(data)
         },
         {
           flush: 'sync',
@@ -72,19 +74,19 @@ export function watchQueryExecution<Data>(
     )
   }
 
-  if (watcher.onFailure !== undefined) {
-    const onFailure = watcher.onFailure
-
+  const onFailure = watcher.onFailure
+  if (onFailure) {
     stops.push(
       watch(
         execution.error,
-        (error, previousError) => {
-          if (
-            error !== undefined
-            && error !== previousError
-          ) {
-            onFailure(UiError.from(error))
+        (error) => {
+
+          // 初期状態やclear / successでErrorがない更新はfailureとして通知しない。
+          if (!error) {
+            return
           }
+
+          onFailure(UiError.from(error))
         },
         {
           flush: 'sync',
