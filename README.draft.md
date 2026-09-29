@@ -27,7 +27,7 @@ Declarative UI
 
 ## What this looks like in UI
 
-取得・編集・更新を行う Page は、Query / Command 固有の実行方式を意識せず、Execution State と UI operation の接続に集中します。
+取得・編集・更新を行う Page は、Nuxt AsyncData や Command 用 state management の実装詳細を直接管理せず、Query / Command の Execution State と UI operation の接続に集中します。
 
 ```vue
 <script setup lang="ts">
@@ -42,7 +42,7 @@ const planFindQuery = createQueryExecution(
   `travel-plan:detail:${planId}`,
   planFindUseCase,
   () => ({ id: planId }), // UseCase へ渡す引数を実行時に生成
-  { initial: 'server' }, // 即時実行
+  { initial: 'server' }, // Server で初回実行
 )
 
 const planUpdateCommand = createCommandExecution(planUpdateUseCase)
