@@ -30,7 +30,7 @@ Declarative UI
 ```ts
 // UseCase は QueryUseCase / CommandUseCase いずれかのシンプルな contract を持つ
 
-// この repo では探索性のため Domain-first naming / local variable は語順を保ったまま簡略化
+// この repo では探索性のため Domain-first naming
 const planFindUseCase = useTravelPlanFindUseCase()
 const placeListUseCase = useRelatedPlaceListUseCase()
 const planUpdateUseCase = useTravelPlanUpdateUseCase()
@@ -193,12 +193,10 @@ function prepareForPublish(): void {
     <!-- Query data と Form state の境界がない -->
     <!-- 更新箇所が散らばり、どこで変更される State なのか追いづらい -->
     <input v-model="plan.name">
-
     <input
       v-model.number="plan.budget"
       type="number"
     >
-
     <button @click="prepareForPublish">
       公開準備
     </button>
@@ -328,7 +326,7 @@ Query は `useAsyncData` / `useFetch` によって Reactive State として扱�
 
 ### この repo では
 
-ありがちな例1・2の処理は、責務を分けながら次のように短く記述できます。
+例1・2の処理は、責務を分けながら次のように短く記述できます。
 
 ```vue
 <script setup lang="ts">
@@ -391,7 +389,6 @@ async function updatePlan(): Promise<void> {
       v-model.number="form.budget"
       type="number"
     >
-
     <button
       :disabled="isLoading"
       @click="updatePlan"
