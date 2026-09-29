@@ -421,6 +421,23 @@ Target layout と legacy layout を同一 mechanism 内で混在させない。
 
 Architecture Framework を先に大量実装せず、実際の Vertical Slice を通して設計を検証する。
 
+## GitHub development operations
+
+Code / documentation / configuration の変更を commit / push し、必要に応じて Pull Request を作成する場合は、Repository の `.github/workflows/cdx-dev.yml` を使用し、`gachakra-cdx-dev[bot]` identity から操作する。
+
+- Coding Agent / Codex は `CDX_DEV_PRIVATE_KEY` を直接扱わない。
+- GitHub App private key を prompt、comment、log、artifact、repository file に出力しない。
+- Development operation は `scripts/cdx-dev.sh` から workflow_dispatch する。
+- `main` / `master` へ直接 commit / push しない。
+- branch name は Repository の Branch naming rule に従う。
+- Commit / push のみ行う場合は `bash scripts/cdx-dev.sh <BRANCH_NAME> "<COMMIT_MESSAGE>"` を使用する。
+- Pull Request まで作成する場合は `bash scripts/cdx-dev.sh <BRANCH_NAME> "<COMMIT_MESSAGE>" --pr-title "<PR_TITLE>" --pr-body "<PR_BODY>"` を使用する。
+- Pull Request の base が `main` 以外の場合は `--base <BASE_BRANCH>` を明示する。
+- helper は current working tree の変更を temporary Git index から patch 化して dispatch する。通常の staging area を development operation の credential handoff に利用しない。
+- workflow は patch 生成元の commit SHA と target branch の current head を照合し、branch が移動している場合は stale patch を適用しない。
+- helper / workflow が失敗した場合、別 identity で直接 commit / push / Pull Request 作成して迂回しない。失敗理由を報告する。
+- Pull Request review の投稿・編集は development operation に含めず、後述の `gachakra-cdx-review[bot]` workflow を使用する。
+
 ## GitHub review operations
 
 Pull request review を GitHub へ投稿・編集する場合は、Repository の `.github/workflows/cdx-review.yml` を使用し、`gachakra-cdx-review[bot]` identity から操作する。
