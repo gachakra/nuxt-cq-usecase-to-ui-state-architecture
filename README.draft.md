@@ -304,6 +304,90 @@ Query は `useAsyncData` / `useFetch` によって Reactive State として扱�
 
 このリポジトリでは Command も Reactive Execution State へ適応し、Transport / Application Error の意味変換を Page の外へ置きながら、Query / Command を UI から一貫した vocabulary で扱います。
 
+### この repo では
+
+同じ取得・編集・更新の流れを、このリポジトリでは責務ごとに分けて接続します。
+
+```vue
+<script setup lang="ts">
+/* == Dependencies == */
+const planFindUseCase = useTravelPlanFindUseCase()
+const planUpdateUseCase = useTravelPlanUpdateUseCase()
+
+/* == Command / Query Executions == */
+const planFindQuery = createQueryExecution(
+  `travel-plan:detail:${travelPlanId}`,
+  planFindUseCase,
+  () => ({ id: travelPlanId }), // UseCase へ渡す引数を実行時に生成
+  { initial: 'server' },
+)
+
+const planUpdateCommand = createCommandExecution(planUpdateUseCase)
+
+/* == View Model / Derived State == */
+const form = ref<PlanEditForm>(PlanEditForm.new())
+const errorMessage = ref<string | null>(null)
+const isLoading = computed(() =>
+  planFindQuery.pending.value || planUpdateCommand.pending.value,
+)
+
+/* == Reactions == */
+watchQueryExecution(planFindQuery, {
+  onDataUpdated(plan) {
+    form.value = PlanEditForm.fromPlan(plan)
+  },
+  onFailure(error) {
+    errorMessage.value = error.userMessage
+  },
+})
+
+watchCommandExecution(planUpdateCommand, {
+  onSuccess() {
+    toast.success('更新しました。')
+    void planFindQuery.refresh()
+  },
+  onFailure(error) {
+    errorMessage.value = error.userMessage
+  },
+})
+
+/* == Actions == */
+async function updatePlan(): Promise<void> {
+  errorMessage.value = null
+
+  await planUpdateCommand.execute(
+    PlanEditForm.toUpdateInput(form.value),
+  )
+}
+</script>
+
+<template>
+  <div>
+    <input v-model="form.name">
+
+    <input
+      v-model.number="form.budget"
+      type="number"
+    >
+
+    <button
+      :disabled="isLoading"
+      @click="updatePlan"
+    >
+      更新
+    </button>
+
+    <p v-if="errorMessage">
+      {{ errorMessage }}
+    </p>
+  </div>
+</template>
+```
+
+Query data を直接編集せず、UI 上の編集対象は ViewModel として分離します。表示上の判定や編集用 State は ViewModel / Derived State へ寄せ、業務上の状態判定・変更はその意味に応じて UseCase / Domain 側で扱います。
+
+Communication / Transport、状態変更の意味、Query / Command の実行状態をそれぞれの責務へ戻し、Page は Execution State と UI operation の接続に集中します。
+
 ## Why this architecture exists
 
 この Architecture は、大きく3つの問題意識から構成されています。
