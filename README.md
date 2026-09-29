@@ -181,6 +181,9 @@ Command の実行開始は UI event から明示的に行い、その後の load
 
 冒頭で述べたとおり、**然るべき場所で然るべきことを行い、各責務を UI まで淀みなくつなぐ**ことを目指しています。
 
+このように責務・境界・依存関係を明示的に構造化することは、Human Readable であるだけでなく、AI Friendly な Architecture にもつながります。
+AI が必要なコードを特定しやすくなり、不要な探索や Context 消費を抑えやすくなります。
+
 詳しくは次を参照してください。
 
 - [Architecture Motivation](docs/architecture-motivation.md) — なぜこの Architecture が必要なのか、用語と3つの主要な動機
