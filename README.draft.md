@@ -130,6 +130,10 @@ Command の開始は UI event から明示し、その後の loading / success /
 
 ## What this replaces
 
+ここでは、この Architecture が解決しようとしている問題を、**Nuxt で実装を始めたときに生まれやすい典型的なコード例**で示します。
+
+どれも小さいうちは扱いやすい実装ですが、機能が増えるにつれて責務や State の ownership が Page に集まり、変更箇所や依存関係を追いづらくなっていきます。
+
 ### Communication / Transport から UI までが Page に集まる
 
 Nuxt の `useFetch` を使えば、Query の取得結果や loading / error は Reactive State として簡単に扱えます。
@@ -138,26 +142,32 @@ Nuxt の `useFetch` を使えば、Query の取得結果や loading / error は 
 
 ```vue
 <script setup lang="ts">
-const route = useRoute()
-
-// Response shape / endpoint を Page が直接知っている
-const response = await useFetch<{
+interface Plan {
   id: string
   name: string
   status: 'draft' | 'confirmed'
   budget: number
-}>(`/api/travel-plans/${route.params.id}`)
+}
 
-const plan = response.data
+// ありがちな例1: Query data / Form state / 状態変更が Page に混在
+// ここに Place などの別の Query も加わるとなれば、さらに混乱する
+
+const route = useRoute()
+
+const planResponse = await useFetch<Plan>(
+  `/api/travel-plans/${route.params.id}`,
+)
+
+const plan = planResponse.data
 
 // Transport / Execution の状態解釈まで Page に入り込む
-if (response.error.value) {
-  if (response.error.value.statusCode === 404) {
+if (planResponse.error.value) {
+  if (planResponse.error.value.statusCode === 404) {
     console.log('プランが見つかりません')
   } else {
     console.log('取得に失敗しました')
   }
-} else if (response.status.value === 'success') {
+} else if (planResponse.status.value === 'success') {
   if (plan.value?.status === 'confirmed') {
     console.log('確定済みプランです')
   }
@@ -168,7 +178,7 @@ function prepareForPublish(): void {
     return
   }
 
-  // Application / Domain 的な状態変更が Page 内の条件分岐へ混ざる
+  // 状態変更が Page 内の条件分岐へ混ざる
   if (plan.value.budget > 100000) {
     plan.value.status = 'confirmed'
   }
@@ -178,7 +188,7 @@ function prepareForPublish(): void {
 <template>
   <div v-if="plan">
     <!-- Query data と Form state の境界がない -->
-    <!-- 更新対象への書き込みが各所に散らばり、どこで変更される State なのか追いづらくなる -->
+    <!-- 更新箇所が散らばり、どこで変更される State なのか追いづらい -->
     <input v-model="plan.name">
 
     <input
@@ -186,16 +196,9 @@ function prepareForPublish(): void {
       type="number"
     >
 
-    <button
-      :disabled="response.pending.value"
-      @click="prepareForPublish"
-    >
+    <button @click="prepareForPublish">
       公開準備
     </button>
-
-    <p v-if="response.error.value">
-      読み込みに失敗しました。
-    </p>
   </div>
 </template>
 ```
@@ -225,7 +228,8 @@ Page 内の関数や条件分岐から変更
 通信や Application Operation を UseCase の背後へ分離していても、Command を Execution State へ適応しない場合、Page ごとに次のような実装を持ちやすくなります。
 
 ```ts
-// ありがちな例: Query と非対称なコード 状態管理が散らかる
+// ありがちな例2: Query と非対称なコード 状態管理が散らかる
+// 更新後の Query 再取得も増えるとなれば、依存関係がさらに Page に広がる
 
 const isSaving = ref(false)
 const errorMessage = ref<string | null>(null)
@@ -239,7 +243,7 @@ async function updatePlan(): Promise<void> {
   errorMessage.value = null
 
   try {
-    const response = await $fetch.raw(
+    const updateResponse = await $fetch.raw(
       `/api/travel-plans/${plan.value.id}`,
       {
         method: 'PATCH',
@@ -253,12 +257,15 @@ async function updatePlan(): Promise<void> {
     )
 
     // Transport の status を Page 側で解釈
-    if (response.status === 200) {
-      if (response._data?.status === 'confirmed') {
+    if (updateResponse.status === 200) {
+      if (updateResponse._data?.status === 'confirmed') {
         toast.success('プランを確定しました。')
       } else {
         toast.success('更新しました。')
       }
+
+      // 更新後にどの Query を再取得するかも Page が知る
+      void planResponse.refresh()
     }
   } catch (error) {
     // Error の種類や HTTP status の解釈も Page に積み上がる
