@@ -159,17 +159,20 @@ const planResponse = await useFetch<Plan>(
 )
 
 const plan = planResponse.data
+const errorMessage = ref<string | null>(null)
 
 // Transport / Execution の状態解釈まで Page に入り込む
 if (planResponse.error.value) {
   if (planResponse.error.value.statusCode === 404) {
-    console.log('プランが見つかりません')
+    errorMessage.value = 'プランが見つかりません。'
   } else {
-    console.log('取得に失敗しました')
+    errorMessage.value = '取得に失敗しました。'
   }
-} else if (planResponse.status.value === 'success') {
+}
+
+if (planResponse.status.value === 'success') {
   if (plan.value?.status === 'confirmed') {
-    console.log('確定済みプランです')
+    prepareForPublish()
   }
 }
 
@@ -199,6 +202,10 @@ function prepareForPublish(): void {
     <button @click="prepareForPublish">
       公開準備
     </button>
+
+    <p v-if="errorMessage">
+      {{ errorMessage }}
+    </p>
   </div>
 </template>
 ```
@@ -227,7 +234,8 @@ Page 内の関数や条件分岐から変更
 
 通信や Application Operation を UseCase の背後へ分離していても、Command を Execution State へ適応しない場合、Page ごとに次のような実装を持ちやすくなります。
 
-```ts
+```vue
+<script setup lang="ts">
 // ありがちな例2: Query と非対称なコード 状態管理が散らかる
 // 更新後の Query 再取得も増えるとなれば、依存関係がさらに Page に広がる
 
@@ -284,6 +292,20 @@ async function updatePlan(): Promise<void> {
     isSaving.value = false
   }
 }
+</script>
+
+<template>
+  <button
+    :disabled="isSaving"
+    @click="updatePlan"
+  >
+    更新
+  </button>
+
+  <p v-if="errorMessage">
+    {{ errorMessage }}
+  </p>
+</template>
 ```
 
 処理が増えるにつれて、
@@ -306,7 +328,7 @@ Query は `useAsyncData` / `useFetch` によって Reactive State として扱�
 
 ### この repo では
 
-同じ取得・編集・更新の流れを、このリポジトリでは責務ごとに分けて接続します。
+ありがちな例1・2の処理は、責務を分けながら次のように短く記述できます。
 
 ```vue
 <script setup lang="ts">
@@ -327,6 +349,7 @@ const planUpdateCommand = createCommandExecution(planUpdateUseCase)
 /* == View Model / Derived State == */
 const form = ref<PlanEditForm>(PlanEditForm.new())
 const errorMessage = ref<string | null>(null)
+
 const isLoading = computed(() =>
   planFindQuery.pending.value || planUpdateCommand.pending.value,
 )
@@ -364,7 +387,6 @@ async function updatePlan(): Promise<void> {
 <template>
   <div>
     <input v-model="form.name">
-
     <input
       v-model.number="form.budget"
       type="number"
