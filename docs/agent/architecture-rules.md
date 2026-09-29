@@ -374,7 +374,7 @@ presentation/
 
 この tree を preset scaffold として要求しない。Vertical Slice で実際に責務が生じた directory だけを作る。
 
-- Presenter は Application / Domain 側の data / value / reactive source を、UI が扱いやすい ViewModel や reactive Presentation state へ適応する responsibility を持つ。pure transformation に限定しない。
+- Presenter は Application / Domain 側の data / state を UI が扱いやすい ViewModel や reactive Presentation state へ適応し、必要に応じて UI-side lifecycle を所有する。pure function に限定しないが、stateless な pure conversion だけで responsibility が完結する場合は ViewModel companion / Converter を owner とする。
 - `useAsXxxForm` のような reactive adapter は Presenter として `presentation/presenters/` に置く。reactive であることだけを理由に `states/` へ移動しない。
 - ViewModel / Form は UI purpose-oriented naming を使い、`XxxForm` は ViewModel の一種として `view-models/` を canonical placement とする。
 - Form 専用の `forms/` umbrella directory は作らない。
