@@ -24,9 +24,9 @@ Declarative UI
 
 ## What this looks like in UI
 
-Query と Command は実行特性が異なります。
+Query と Command は実行特性、特に求められる cache / reuse semantics が異なります。
 
-Query は Nuxt AsyncData-backed、Command は custom execution state として別々に実装します。通常、Query は Reactive State として扱えても、Command は `try/catch` を中心とした命令的な実装になりがちです。
+Query は取得結果の再利用や refresh を前提とする Nuxt AsyncData-backed、Command は呼び出し自体に意味があり過去結果を再利用しない custom execution state として別々に実装します。通常、Query は Reactive State として扱えても、Command は `try/catch` を中心とした命令的な実装になりがちです。
 
 **実行方式の違いを吸収し、UI からは共通した Reactive State として扱えることが、このリポジトリの特長です。**
 
@@ -78,6 +78,7 @@ Page ごとに取得データや loading 用の `ref` を二重管理せず、Ex
 ### 3. 状態遷移に反応する命令的な UI 操作だけ watcher へ接続する
 
 ```ts
+const form = ref<PlanEditForm>(PlanEditForm.new()) // UI 上でのみ扱う ViewModel
 const errorMessage = ref<string | null>(null)
 
 watchQueryExecution(findPlanQuery, {
@@ -134,8 +135,6 @@ async function updatePlan(): Promise<void> {
 ### 4. ユーザー操作から Command を明示的に実行する
 
 ```ts
-const form = ref<PlanEditForm>(PlanEditForm.new())
-
 async function updatePlan(): Promise<void> {
   errorMessage.value = null
 
