@@ -27,9 +27,7 @@ Query は Nuxt AsyncData-backed、Command は custom execution state として�
 const detailQuery = createQueryExecution(
   'travel-plan:detail',
   detailUseCase,
-  () => ({
-    id: travelPlanId.value,
-  }),
+  () => ({ id: travelPlanId.value }),
   {
     initial: 'client',
   },
@@ -61,11 +59,10 @@ UI 側の Execution が、命令的な UseCase を `data` / `error` / `status` /
 ### 2. loading は Execution State から導出する
 
 ```ts
-const isLoading = computed(
-  () =>
-    listQuery.pending.value
-    || detailQuery.pending.value
-    || updateCommand.pending.value,
+const isLoading = computed(() =>
+  listQuery.pending.value
+  || detailQuery.pending.value
+  || updateCommand.pending.value,
 )
 ```
 
@@ -90,7 +87,6 @@ watchQueryExecution(detailQuery, {
 
 watchCommandExecution(updateCommand, {
   onSuccess() {
-    errorMessage.value = null
     toast.success('更新しました。')
 
     void detailQuery.refresh()
