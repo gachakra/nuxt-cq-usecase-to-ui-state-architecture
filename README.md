@@ -31,13 +31,21 @@ Declarative UI
 
 ```vue
 <script setup lang="ts">
-/* == Dependencies == */
+
+
+/* ===== Inputs ===== */
+
 const planId = TravelPlanId.parse(useRoute().params.id as string)
+
+
+/* ===== Dependencies ===== */
 
 const planFindUseCase = useTravelPlanFindUseCase()
 const planUpdateUseCase = useTravelPlanUpdateUseCase()
 
-/* == Command / Query Executions == */
+
+/* ===== Command / Query Executions ===== */
+
 const planFindQuery = createQueryExecution(
   `travel-plan:detail:${planId}`,
   planFindUseCase,
@@ -47,16 +55,21 @@ const planFindQuery = createQueryExecution(
 
 const planUpdateCommand = createCommandExecution(planUpdateUseCase)
 
-/* == View Model / Derived State == */
+
+/* ===== View Model / Derived State ===== */
+
 const form = ref<TravelPlanEditForm>(TravelPlanEditForm.new())
 const errorMessage = ref<string | null>(null)
 
 const plan = computed(() => planFindQuery.data.value)
-const isLoading = computed(() =>
-  planFindQuery.pending.value || planUpdateCommand.pending.value,
-)
 
-/* == Synchronization / Reactions == */
+const isFetching = computed(() => planFindQuery.pending.value)
+const isSaving = computed(() => planUpdateCommand.pending.value)
+const isLoading = computed(() => isFetching.value || isSaving.value)
+
+
+/* ===== Synchronization / Reactions ===== */
+
 watchQueryExecution(planFindQuery, {
   onDataUpdated(plan) {
     form.value = TravelPlanEditForm.fromPlan(plan)
@@ -76,7 +89,9 @@ watchCommandExecution(planUpdateCommand, {
   },
 })
 
-/* == Actions == */
+
+/* ===== Actions ===== */
+
 async function updatePlan(): Promise<void> {
   errorMessage.value = null
 

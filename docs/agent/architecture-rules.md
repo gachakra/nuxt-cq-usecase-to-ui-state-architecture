@@ -371,7 +371,9 @@ UI templateではExecutionのreactive member chainを直接参照せず、UI上�
 
 ```ts
 const plan = computed(() => findQuery.data.value)
-const isLoading = computed(() => findQuery.pending.value)
+const isFetching = computed(() => findQuery.pending.value)
+const isSaving = computed(() => renameCommand.pending.value)
+const isLoading = computed(() => isFetching.value || isSaving.value)
 const canRetry = computed(() => findQuery.hasFailed.value)
 ```
 

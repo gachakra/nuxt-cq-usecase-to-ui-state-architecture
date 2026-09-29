@@ -14,7 +14,9 @@ import AppButton from '~/ui/components/AppButton.vue'
 import { AppButtonVariant } from '~/ui/components/AppButtonVariant'
 import TravelPlanCard from '~/ui/widgets/TravelPlanCard.vue'
 
-/* == Page Metadata == */
+
+/* ===== Meta ===== */
+
 useHead({
   title: 'Michi — Travel plan prototype',
   meta: [
@@ -25,43 +27,50 @@ useHead({
   ],
 })
 
-/* == Dependencies == */
+
+/* ===== Inputs ===== */
+
 const planId = TravelPlanId.parse('demo')
+
+
+/* ===== Dependencies ===== */
 
 const findUseCase = useTravelPlanFindUseCase()
 const renameUseCase = useTravelPlanRenameUseCase()
 
-/* == Command / Query Executions == */
+
+/* ===== Command / Query Executions ===== */
+
 const findQuery = createQueryExecution(
   `travel-plan:${planId}`,
   findUseCase,
   () => ({ planId }),
-  {
-    initial: 'server',
-  },
+  { initial: 'server' },
 )
 
 const renameCommand = createCommandExecution(renameUseCase)
 
-/* == View Model / Derived State == */
+
+/* ===== View Model / Derived State ===== */
+
 const renameForm = ref<TravelPlanRenameForm>(TravelPlanRenameForm.new())
 const errorMessage = ref<string | null>(null)
 
 const plan = computed(() => findQuery.data.value)
-const isLoading = computed(
-  () => findQuery.pending.value
-    || renameCommand.pending.value,
-)
-const isLoadingPlan = computed(() => findQuery.pending.value)
+
+const isFetching = computed(() => findQuery.pending.value)
 const isSaving = computed(() => renameCommand.pending.value)
+const isLoading = computed(() => isFetching.value || isSaving.value)
+
 const canRetry = computed(() => findQuery.hasFailed.value)
 
-/* == Synchronization / Reactions == */
+
+/* ===== Synchronization / Reactions ===== */
+
 watchQueryExecution(findQuery, {
   onDataUpdated(output) {
     renameForm.value = TravelPlanRenameForm.fromTravelPlan(output)
   },
-
   onFailure(error) {
     errorMessage.value = error.userMessage
     focusAlert()
@@ -72,14 +81,15 @@ watchCommandExecution(renameCommand, {
   onSuccess() {
     void findQuery.refresh()
   },
-
   onFailure(error) {
     errorMessage.value = error.userMessage
     focusAlert()
   },
 })
 
-/* == Actions == */
+
+/* ===== Actions ===== */
+
 async function saveTitle(): Promise<void> {
   errorMessage.value = null
 
@@ -151,7 +161,7 @@ function focusAlert(): void {
       </div>
 
       <div
-        v-if="isLoadingPlan"
+        v-if="isFetching"
         class="plan-skeleton"
         aria-live="polite"
       >

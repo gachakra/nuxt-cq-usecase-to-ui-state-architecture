@@ -376,33 +376,91 @@ return public shape
 
 この種の code は記述量が一定以上になりやすく、空行だけでは ownership / responsibility boundary を追いにくくなるため、section comment で区分することを基本とする。
 
-基本となる区分は次のとおり。
+section comment は次の形式に統一する。
+
+```ts
+/* ===== Section Name ===== */
+```
+
+section boundary を明瞭にするため、section comment の前には空行を2行、comment と最初の declaration / statement の間には空行を1行置く。imports後の最初のsectionも同じspacingとする。
+
+このspacingはUI orchestration scopeのtop-level section boundaryに限定し、通常のfunction / object / class内部へ一般化しない。
+
+section内では、同じsemantic groupに属する隣接declarationを詰めて記述する。異なるsubgroupを分ける場合だけ空行を1行置く。
+
+基本となるsection候補は次のとおり。
 
 ```text
+Types
+Meta
+Inputs
 Dependencies
-Executions
-Presentation State
+Command / Query Executions
+View Model / Derived State
 Synchronization / Reactions
 Actions
 ```
 
-これは固定された必須 section の一覧ではない。実際に存在する responsibility に応じて section を省略・追加・具体化してよい。
+これは固定された必須sectionや固定順序ではない。実際に存在するresponsibilityに応じて省略・追加・具体化し、上から読んだときにPage compositionの流れを追える順に並べる。
 
-例えば Query / Command を区別して示す場合や、ViewModel / derived state を明示する場合は、次のように具体化できる。
+代表的なownership:
+
+```text
+Types
+→ Page / PageModel内だけで意味を持つtype / interface
+
+Meta
+→ useHead等のpage metadata
+
+Inputs
+→ route params / props / parsed Domain ID等、Pageへ与えられるinput / context
+
+Dependencies
+→ UseCase / service等、Pageが取得するdependency
+
+Command / Query Executions
+→ createQueryExecution / createCommandExecutionで構成するExecution
+
+View Model / Derived State
+→ Form、feedback state、Execution Stateから導出するcomputed
+
+Synchronization / Reactions
+→ watchQueryExecution / watchCommandExecutionによる同期とreaction
+
+Actions
+→ template eventから呼び出すoperationと、そのoperationを支えるlocal function
+```
+
+例えば次のように記述する。
 
 ```ts
-/* == Dependencies == */
 
-/* == Command / Query Executions == */
 
-/* == View Model / Derived State == */
+/* ===== Types ===== */
 
-/* == Synchronization / Reactions == */
+interface PageMessage {
+  readonly text: string
+}
 
-/* == Actions == */
+
+/* ===== Inputs ===== */
+
+const planId = TravelPlanId.parse(route.params.id)
+
+
+/* ===== Dependencies ===== */
+
+const findUseCase = useTravelPlanFindUseCase()
+
+
+/* ===== Command / Query Executions ===== */
+
+const findQuery = createQueryExecution(/* ... */)
 ```
 
 これらは code の逐語説明や単純な processing phase の label ではなく、UI orchestration に現れる architectural responsibility の境界を可視化するための comment である。
+
+`watchQueryExecution` / `watchCommandExecution` のoption objectでは、短い `onDataUpdated` / `onSuccess` と `onFailure` の間に機械的な空行を入れない。同じobject内の隣接callbackは詰めて記述し、各callback内部に複数のmeaningful processing stepがある場合だけ、そのbody内を空行で分ける。
 
 ## 9. Do not add empty lines mechanically
 
