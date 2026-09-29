@@ -130,31 +130,172 @@ Command の開始は UI event から明示し、その後の loading / success /
 
 ## What this replaces
 
-Query は Reactive State で扱えても、Command だけ Page ごとの `try/catch` と state management に戻る構成は珍しくありません。
+### Communication / Transport から UI までが Page に集まる
+
+Nuxt の `useFetch` を使えば、Query の取得結果や loading / error は Reactive State として簡単に扱えます。
+
+一方、それだけでは Communication / Transport、Application Operation、編集用の UI State までが分離されるわけではありません。
+
+```vue
+<script setup lang="ts">
+const route = useRoute()
+
+// Response shape / endpoint を Page が直接知っている
+const response = await useFetch<{
+  id: string
+  name: string
+  status: 'draft' | 'confirmed'
+  budget: number
+}>(`/api/travel-plans/${route.params.id}`)
+
+const plan = response.data
+
+// Transport / Execution の状態解釈まで Page に入り込む
+if (response.error.value) {
+  if (response.error.value.statusCode === 404) {
+    console.log('プランが見つかりません')
+  } else {
+    console.log('取得に失敗しました')
+  }
+} else if (response.status.value === 'success') {
+  if (plan.value?.status === 'confirmed') {
+    console.log('確定済みプランです')
+  }
+}
+
+function prepareForPublish(): void {
+  if (!plan.value) {
+    return
+  }
+
+  // Application / Domain 的な状態変更が Page 内の条件分岐へ混ざる
+  if (plan.value.budget > 100000) {
+    plan.value.status = 'confirmed'
+  }
+}
+</script>
+
+<template>
+  <div v-if="plan">
+    <!-- Query data と Form state の境界がない -->
+    <!-- 更新対象への書き込みが各所に散らばり、どこで変更される State なのか追いづらくなる -->
+    <input v-model="plan.name">
+
+    <input
+      v-model.number="plan.budget"
+      type="number"
+    >
+
+    <button
+      :disabled="response.pending.value"
+      @click="prepareForPublish"
+    >
+      公開準備
+    </button>
+
+    <p v-if="response.error.value">
+      読み込みに失敗しました。
+    </p>
+  </div>
+</template>
+```
+
+最初はシンプルでも、機能が増えるにつれて、
+
+```text
+useFetch で取得
+        ↓
+response.status / error を Page で判定
+        ↓
+template の v-model から直接変更
+        ↓
+Page 内の関数や条件分岐から変更
+        ↓
+別の UI 操作からさらに変更
+```
+
+のように、**同じ State に対する更新箇所だけでなく、通信結果の解釈まで Page 内へ散らばり、「何が更新対象で、どこで状態やエラーが判断されるのか」を追いづらくなります。**
+
+さらに Page が endpoint、Response shape、HTTP / Execution の状態、状態変更の意味、Form state まで知るようになると、機能追加とともに責務も Page へ積み上がっていきます。
+
+このリポジトリでは Communication / Transport を UseCase の背後へ置き、取得したデータを必要に応じて Presentation の ViewModel へ適応することで、それぞれの責務と State の ownership を明確にします。
+
+### Command だけ命令的な state management に戻る
+
+通信や Application Operation を UseCase の背後へ分離していても、Command を Execution State へ適応しない場合、Page ごとに次のような実装を持ちやすくなります。
 
 ```ts
 // ありがちな例: Query と非対称なコード 状態管理が散らかる
 
-const isSaving = ref(false) // loading 用の場当たり的な ref
-const errorMessage = ref<string | null>(null) // error 用の場当たり的な ref
+const isSaving = ref(false)
+const errorMessage = ref<string | null>(null)
 
 async function updatePlan(): Promise<void> {
+  if (!plan.value) {
+    return
+  }
+
   isSaving.value = true
   errorMessage.value = null
 
   try {
-    await planUpdateUseCase.execute(
-      PlanEditForm.toUpdateInput(form.value),
+    const response = await $fetch.raw(
+      `/api/travel-plans/${plan.value.id}`,
+      {
+        method: 'PATCH',
+        // Request shape も Page が直接組み立てる
+        body: {
+          name: plan.value.name,
+          status: plan.value.status,
+          budget: plan.value.budget,
+        },
+      },
     )
+
+    // Transport の status を Page 側で解釈
+    if (response.status === 200) {
+      if (response._data?.status === 'confirmed') {
+        toast.success('プランを確定しました。')
+      } else {
+        toast.success('更新しました。')
+      }
+    }
   } catch (error) {
-    errorMessage.value = UiError.from(error).userMessage
+    // Error の種類や HTTP status の解釈も Page に積み上がる
+    if (error instanceof FetchError) {
+      if (error.response?.status === 409) {
+        errorMessage.value = '他の更新と競合しました。'
+      } else if (error.response?.status === 403) {
+        errorMessage.value = '更新する権限がありません。'
+      } else {
+        errorMessage.value = '更新に失敗しました。'
+      }
+    } else {
+      errorMessage.value = '更新に失敗しました。'
+    }
   } finally {
     isSaving.value = false
   }
 }
 ```
 
-このような `try/catch` と loading / error 用の場当たり的な `ref` を Page ごとに繰り返すことで生じる Query との非対称性を、**Command も Reactive Execution State として扱う**ことで解消します。
+処理が増えるにつれて、
+
+```text
+try / catch
+  ├─ response.status の判定
+  │    └─ Response data の状態判定
+  │
+  └─ error の判定
+       └─ HTTP status の判定
+            └─ UI feedback の決定
+```
+
+のように条件分岐がネストし、**Command の実行、Transport の解釈、Application 上の意味、UI feedback が1つの Page 処理へ集まりやすくなります。**
+
+Query は `useAsyncData` / `useFetch` によって Reactive State として扱えても、Command だけ `try/catch` と loading / error 用の `ref` を Page ごとに持つと、Query と Command で UI の programming model も非対称になります。
+
+このリポジトリでは Command も Reactive Execution State へ適応し、Transport / Application Error の意味変換を Page の外へ置きながら、Query / Command を UI から一貫した vocabulary で扱います。
 
 ## Why this architecture exists
 
