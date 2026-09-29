@@ -2,11 +2,11 @@
 
 Nuxt 4 / Vue 3 / TypeScript で、**命令的な Query / Command UseCase を Reactive State へ適応し、UI から宣言的に扱う**ための Architecture Starter です。
 
+**然るべき場所で然るべきことを行い、それらを UI と淀みなく接続する**ことを設計の目的としています。
+
+Communication / Transport は原則として UseCase の背後で扱い、UI はその詳細を直接知りません。
+
 旅行プラン領域を仮題材に、最初の Vertical Slice（1つの機能を UI から通信まで縦に通した最小実装）を実装しています。
-
-**然るべき場所で然るべきことを行い、それらを UI と淀みなく接続する。**
-
-通信は原則として UseCase の背後にある Repository / Infrastructure が担い、UI は Communication / Transport の詳細を直接扱いません。
 
 ```text
 Imperative Command / Query UseCases
