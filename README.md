@@ -1,4 +1,4 @@
-# Nuxt 4 CQ UseCase to UI State Architecture
+# Nuxt 4 CQ-Separated UseCases to UI-Oriented State Architecture
 
 Nuxt 4 / Vue 3 / TypeScript で、**命令的な Query / Command UseCase を Reactive State へ適応し、UI から宣言的に扱う**ための Architecture Starter です。
 
