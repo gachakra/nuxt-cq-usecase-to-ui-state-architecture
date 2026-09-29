@@ -108,7 +108,8 @@ loading / data / error の source of truth は Execution State に残します�
 Command を Execution State へ適応しない場合、例えば Page ごとに次のような実装を持ちやすくなります。
 
 ```ts
-// ありがちな例
+// ありがちな例: Query と非対称なコードになり、状態管理が散らかる
+
 const isSaving = ref(false) // loading 用の場当たり的な ref
 const errorMessage = ref<string | null>(null) // error 用の場当たり的な ref
 
