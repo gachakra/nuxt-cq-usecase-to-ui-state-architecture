@@ -133,11 +133,9 @@ async function updatePlan(): Promise<void> {
     await updatePlanUseCase.execute(
       PlanEditForm.toUpdateInput(form.value),
     )
-  }
-  catch (error) {
+  } catch (error) {
     errorMessage.value = UiError.from(error).userMessage
-  }
-  finally {
+  } finally {
     isSaving.value = false
   }
 }
