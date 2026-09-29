@@ -296,7 +296,7 @@ Vue composable 自体を禁止するわけではない。`useXxx()` のような
 例:
 
 ```text
-contexts/.../presentation/states/useAsTravelPlanEditForm.ts
+contexts/.../presentation/presenters/useAsTravelPlanEditForm.ts
 app/stores/useAppShellStore.ts
 app/framework/cq-execution/...
 app/support/...
