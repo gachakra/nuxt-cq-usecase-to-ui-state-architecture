@@ -130,7 +130,7 @@ async function updatePlan(): Promise<void> {
 }
 ```
 
-このような `try/catch` と loading / error 用の場当たり的な `ref` を Page ごとに繰り返さず、Command も Reactive Execution State として扱います。
+このような `try/catch` と loading / error 用の場当たり的な `ref` を Page ごとに繰り返すことで生じる Query との非対称性を、Command も Reactive Execution State として扱うことで解消します。
 
 ### 4. ユーザー操作から Command を明示的に実行する
 
