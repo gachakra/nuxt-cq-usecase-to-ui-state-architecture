@@ -95,7 +95,7 @@ watchCommandExecution(planUpdateCommand, {
   onSuccess() {
     toast.success('更新しました。')
 
-    void planFindQuery.refresh()
+    void planFindQuery.refresh() // 再取得
     void placeListQuery.refresh()
   },
   onFailure(error) {
@@ -331,6 +331,9 @@ Query は `useAsyncData` / `useFetch` によって Reactive State として扱�
 ```vue
 <script setup lang="ts">
 /* == Dependencies == */
+const route = useRoute()
+const travelPlanId = TravelPlanId.parse(route.params.id as string)
+
 const planFindUseCase = useTravelPlanFindUseCase()
 const planUpdateUseCase = useTravelPlanUpdateUseCase()
 
@@ -339,7 +342,7 @@ const planFindQuery = createQueryExecution(
   `travel-plan:detail:${travelPlanId}`,
   planFindUseCase,
   () => ({ id: travelPlanId }), // UseCase へ渡す引数を実行時に生成
-  { initial: 'server' },
+  { initial: 'server' }, // 即時実行
 )
 
 const planUpdateCommand = createCommandExecution(planUpdateUseCase)
