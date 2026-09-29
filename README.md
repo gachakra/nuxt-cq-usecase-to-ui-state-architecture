@@ -181,8 +181,8 @@ Command の実行開始は UI event から明示的に行い、その後の load
 
 冒頭で述べたとおり、**然るべき場所で然るべきことを行い、各責務を UI まで淀みなくつなぐ**ことを目指しています。
 
-このように責務・境界・依存関係を明示的に構造化することは、Human Readable であるだけでなく、AI Friendly な Architecture にもつながります。
-AI が必要なコードを特定しやすくなり、不要な探索や Context 消費を抑えやすくなります。
+このように、プロジェクト構築の初期段階から、ある程度決まった方法で責務・境界・依存関係を明示的に構造化することは、Human Readable であるだけでなく、AI Friendly な Architecture にもつながります。
+AI が必要なコードを特定しやすくなり、不要な探索や Context 消費を抑えやすくなることが期待できます。
 
 詳しくは次を参照してください。
 
@@ -205,6 +205,12 @@ HttpTravelPlanRepository
 ```
 
 現在の旅行プラン領域は仮実装です。Context / Kernel の境界を保ったまま、実際のプロダクト定義に応じて Kernel や Capability を追加します。
+
+## Repository structure
+
+このリポジトリでは、例えば次のように責務を配置しています。
+
+Pending.
 
 ## Setup
 
