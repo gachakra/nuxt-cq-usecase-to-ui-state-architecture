@@ -13,11 +13,11 @@
 
 ## Documentation priority
 
-現在の `docs/architecture.md` は初期 Vertical Slice 時点の設計書であり、今後人間向けに再構成予定である。
+人間向けの設計背景・動機は `docs/architecture-motivation.md`、現在の Architecture Specification は `docs/architecture-specification.md` を参照する。
 
-それまでの間、`AGENTS.md` と `docs/agent/` は最新の operational rule として扱う。
+実装時の operational rule は `AGENTS.md` と `docs/agent/` を Source of Truth とする。
 
-既存 `docs/architecture.md` と `docs/agent/` が明示的に衝突する場合、`docs/agent/` に記載された対象については `docs/agent/` を優先する。
+`docs/architecture-specification.md` と `docs/agent/` が明示的に衝突する場合、実装判断については `AGENTS.md` / `docs/agent/` を優先する。Specification 側の記述も後続変更で整合させる。
 
 既存コードには旧命名・旧ファイル配置・旧 formatting が残っている可能性がある。既存コードを新規コードの前例として扱わず、本資料を優先する。ただし、依頼されていない一括リファクタリングは行わない。
 
