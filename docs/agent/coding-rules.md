@@ -351,7 +351,39 @@ framework adaptation
 return public shape
 ```
 
-空行だけで十分に構造が見える場合、section comment を追加しない。
+通常の function processing phase は、空行だけで十分に構造が見える場合、section comment を追加しない。
+
+一方、Page / PageModel、また必要に応じて Widget 等で、複数の architecture-level responsibility を同一 scope に composition する UI orchestration code は別とする。
+
+この種の code は記述量が一定以上になりやすく、空行だけでは ownership / responsibility boundary を追いにくくなるため、section comment で区分することを基本とする。
+
+基本となる区分は次のとおり。
+
+```text
+Dependencies
+Executions
+Presentation State
+Synchronization / Reactions
+Actions
+```
+
+これは固定された必須 section の一覧ではない。実際に存在する responsibility に応じて section を省略・追加・具体化してよい。
+
+例えば Query / Command を区別して示す場合や、ViewModel / derived state を明示する場合は、次のように具体化できる。
+
+```ts
+/* == Dependencies == */
+
+/* == Command / Query Executions == */
+
+/* == View Model / Derived State == */
+
+/* == Synchronization / Reactions == */
+
+/* == Actions == */
+```
+
+これらは code の逐語説明や単純な processing phase の label ではなく、UI orchestration に現れる architectural responsibility の境界を可視化するための comment である。
 
 ## 9. Do not add empty lines mechanically
 
