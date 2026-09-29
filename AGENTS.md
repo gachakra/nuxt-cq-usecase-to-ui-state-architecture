@@ -172,7 +172,7 @@ app/
 Context-specific Presentation の詳細は `docs/agent/presentation-rules.md` を参照する。
 
 - Presentation は UI で必要な ViewModel と、それらへ適応する Presenter 等を所有する。
-- Presenter は UseCase Output / Domain Object / Application Value / reactive source を、UI が扱いやすい ViewModel や reactive Presentation state へ適応する責務を持てる。Presenter を pure read-only projection に限定しない。
+- Presenter は Application / Domain 側の data / state を UI が扱いやすい ViewModel や reactive Presentation state へ適応し、必要に応じて UI-side lifecycle を所有する。pure function に限定しないが、stateless な pure conversion だけで責務が完結する場合は ViewModel companion / Converter を owner とする。
 - `XxxForm` は UI-purpose ViewModel の一種であり、canonical placement は `presentation/view-models/` とする。Form 専用の `forms/` umbrella directory は作らない。
 - 標準的な編集 flow は `QueryExecution.data → useAsXxxForm → reactive XxxForm → XxxForm.toXxxInput → CommandExecution` とする。
 - `useAsXxxForm` のような reactive adapter は Presenter として `presentation/presenters/` に置く。reactive であることだけを理由に `states/` へ移動しない。
