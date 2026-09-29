@@ -9,7 +9,7 @@ Imperative Command / Query UseCases
 (取得・状態変更を行う命令的な UseCase)
         ↓
 Reactive Execution State
-(取得データ・エラー・実行状態)
+(取得データ・通信や処理のエラー・実行状態)
         ↓
 Declarative UI
 (状態に応じて表示を決める UI)
@@ -31,7 +31,7 @@ Declarative UI
 
 ```text
 1. Meaningful Structure / Ownership (意味と責務に沿った整理)
-   → 通信、型定義、業務処理、UI 用データや UI の処理を
+   → 通信、送受信データの型、業務処理、UI 用データや UI の処理を
      「何のためのコードか」が分かる場所へ整理する
 
 2. Query / Command Execution Semantics (取得 / 状態変更ごとの実行特性)
@@ -39,7 +39,7 @@ Declarative UI
      それぞれに適した実行方式を使う
 
 3. Consistent UI Programming Model (UI から見た一貫した扱い方)
-   → 実行方式は違っても、取得データ・エラー・実行中状態などを
+   → 実行方式は違っても、取得データ・通信や処理のエラー・実行中状態などを
      Reactive Execution State として UI から一貫して扱う
 ```
 
