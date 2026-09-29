@@ -93,7 +93,6 @@ watchQueryExecution(findPlanQuery, {
   onDataUpdated(plan) {
     form.value = PlanEditForm.fromPlan(plan)
   },
-
   onFailure(error) {
     errorMessage.value = error.userMessage
   },
