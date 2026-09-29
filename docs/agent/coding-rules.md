@@ -41,7 +41,7 @@ export function useTravelPlanForm() {
 ただし配置は:
 
 ```text
-contexts/.../presentation/states/useAsTravelPlanEditForm.ts
+contexts/.../presentation/presenters/useAsTravelPlanEditForm.ts
 ```
 
 のように、その function が持つ architectural responsibility / ownership で決める。
@@ -113,11 +113,12 @@ Module-scope の mutable reactive singleton は SSR request 間で state leak �
 
 ```text
 Context-specific reactive Form adaptation
-→ contexts/.../presentation/states/useAsXxxForm.ts
-  (`XxxState` concept は不要)
+→ contexts/.../presentation/presenters/useAsXxxForm.ts
+  (Presenter として UI 用 reactive state へ適応する)
 
 Independent Context Presentation State
 → contexts/.../presentation/states/useXxxState.ts
+  (独立 identity / lifecycle / sharing semantics がある場合のみ)
 
 Application-wide shared reactive state
 → app/stores/useXxxStore.ts
@@ -129,7 +130,9 @@ Architecture-independent technical helper
 → app/support/
 ```
 
-`useXxx` prefix を持つこと自体は placement rule ではない。
+`ref` / `reactive` を使うこと自体は placement rule ではない。例えば `useAsXxxForm` が reactive lifecycle を持っても、Application / Domain 側の data / state を UI 用 ViewModel へ適応する責務である限り Presenter に置く。
+
+`useXxx` prefix を持つこと自体も placement rule ではない。
 
 ## 3. Barrel files
 
@@ -171,7 +174,7 @@ useUserDetailPageModel.ts
 
 `useXxx` / `useAsXxx` / `createXxx` / `watchXxx` の function-primary module を PascalCase にしない。
 
-`useAsXxxForm` は、別 representation を reactive `XxxForm` へ適応する API の naming として使用できる。Pure conversion 自体は `XxxForm.fromXxx(...)` / `XxxForm.toXxxInput(...)` 等の Form companion が owner となる。
+`useAsXxxForm` は、別 representation / reactive source を reactive `XxxForm` へ適応する Presenter API の naming として使用できる。Canonical placement は `presentation/presenters/`。Pure conversion 自体は `XxxForm.fromXxx(...)` / `XxxForm.toXxxInput(...)` 等の Form companion、または独立 responsibility が成立する場合の `presentation/converters/` が owner となる。
 
 ### PageModel naming
 
