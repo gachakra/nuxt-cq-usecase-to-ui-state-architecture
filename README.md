@@ -29,7 +29,7 @@ const findPlanQuery = createQueryExecution(
   findPlanDetailUseCase,
   () => ({ id: travelPlanId.value }), // 実行時の最新 ID を渡す
   {
-    initial: 'client', // Client で初回実行
+    initial: 'server', // Server で初回実行
   },
 )
 
@@ -38,7 +38,7 @@ const listPlaceQuery = createQueryExecution(
   listRelatedPlaceUseCase,
   buildSearchFilter, // 実行時に検索条件を組み立てる
   {
-    initial: 'server', // Server で初回実行
+    initial: 'client', // Client で初回実行
     lazy: true,        // navigation を block しない
   },
 )
@@ -59,9 +59,7 @@ const plan = computed(() => findPlanQuery.data.value)
 const places = computed(() => listPlaceQuery.data.value)
 
 const isLoading = computed(() =>
-  findPlanQuery.pending.value
-  || listPlaceQuery.pending.value
-  || updatePlanCommand.pending.value,
+  findPlanQuery.pending.value || listPlaceQuery.pending.value || updatePlanCommand.pending.value,
 )
 ```
 
