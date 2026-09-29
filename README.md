@@ -4,7 +4,9 @@ Nuxt 4 / Vue 3 / TypeScript で、**命令的な Query / Command UseCase を Rea
 
 **然るべき場所で然るべきことを行い、それらを UI と淀みなく接続する**ことを設計の目的としています。
 
-Communication / Transport は原則として UseCase の背後で扱い、UI はその詳細を直接知りません。
+Communication / Transport は原則として UseCase の背後で扱われ、**UI は通信や送受信スキーマの都合に振り回されません。**
+
+このリポジトリでは、UseCase の背後は DDD / Clean Architecture の考え方をベースにしていますが、固定的な Layer 構成は強制せず、必要な責務に応じて柔軟に組み立てられます。
 
 旅行プラン領域を仮題材に、最初の Vertical Slice（1つの機能を UI から通信まで縦に通した最小実装）を実装しています。
 
