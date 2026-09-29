@@ -5,9 +5,9 @@ Nuxt 4 / Vue 3 / TypeScript で、**命令的な Query / Command UseCase を Rea
 **然るべき場所で然るべきことを行い、各責務を UI まで淀みなくつなぐ**ことを設計の目的としており、
 フロントエンドで散らかりがちな通信、業務処理、状態管理、UI 向けデータ変換、概念や型の定義などを、意味と責務に沿って整理し、それぞれを適切な場所へ配置しています。
 
-Communication / Transport は原則として UseCase の背後で扱われ、**UI は通信や送受信スキーマの都合に振り回されません。**
+例えば、Communication / Transport は原則として UseCase の背後で扱われ、**UI は通信や送受信スキーマの都合に振り回されません。**
 
-このリポジトリでは、UseCase の背後は DDD / Clean Architecture の考え方をベースにしていますが、固定的な Layer 構成は強制せず、必要な責務に応じて柔軟に組み立てられます。
+また、このリポジトリでは、UseCase の背後は DDD / Clean Architecture の考え方をベースに実装されていますが、固定的な Layer 構成は強制せず、必要な責務に応じて柔軟に組み立てられます。
 
 旅行プラン領域を仮題材に、最初の Vertical Slice（1つの機能を UI から通信まで縦に通した最小実装）を実装しています。
 
@@ -22,11 +22,13 @@ Declarative UI
 (状態に応じて表示を決める UI)
 ```
 
-## UI からどう見えるか
+## What this looks like in UI
 
 Query と Command は実行特性が異なります。
 
-Query は Nuxt AsyncData-backed、Command は custom execution state として別々に実装します。**実行方式の違いを吸収し、UI からは共通した Reactive State として扱えることが、このリポジトリの特長です。**
+Query は Nuxt AsyncData-backed、Command は custom execution state として別々に実装します。通常、Query は Reactive State として扱えても、Command は `try/catch` を中心とした命令的な実装になりがちです。
+
+**実行方式の違いを吸収し、UI からは共通した Reactive State として扱えることが、このリポジトリの特長です。**
 
 ### 1. UseCase を UI 向け Reactive Execution State へ接続する
 
@@ -37,6 +39,7 @@ const findPlanQuery = createQueryExecution(
   () => ({ id: travelPlanId.value }), // 実行時の最新 ID を渡す
   {
     initial: 'server', // Server で初回実行
+    lazy: true,        // navigation を block しない
   },
 )
 
@@ -46,7 +49,6 @@ const listPlaceQuery = createQueryExecution(
   buildSearchFilter, // 実行時に検索条件を組み立てる
   {
     initial: 'client', // Client で初回実行
-    lazy: true,        // navigation を block しない
   },
 )
 
@@ -72,11 +74,6 @@ const isLoading = computed(() =>
 
 Page ごとに取得データや loading 用の `ref` を二重管理せず、Execution が既に持っている state から UI を導出します。
 
-```text
-Execution State
-→ computed / template
-→ Declarative UI
-```
 
 ### 3. 状態遷移に反応する命令的な UI 操作だけ watcher へ接続する
 
@@ -91,9 +88,7 @@ watchQueryExecution(findPlanQuery, {
 
 watchCommandExecution(updatePlanCommand, {
   onSuccess() {
-    if (import.meta.client) {
-      toast.success('更新しました。')
-    }
+    toast.success('更新しました。')
 
     void findPlanQuery.refresh()
     void listPlaceQuery.refresh()
@@ -109,16 +104,31 @@ loading / data / error の source of truth は Execution State に残します�
 
 一方、Command 成功後の Query 再取得、エラーメッセージ更新、navigation、focus、scroll、modal close など、**state transition に反応して行う imperative UI operation** だけを watcher へ接続します。
 
-そのため Command だけが突然、
+Command を Execution State へ適応しない場合、例えば Page ごとに次のような実装を持ちやすくなります。
 
-```text
-Promise
-→ page-level try/catch
-→ loading / error 用の ad-hoc ref
-→ imperative state management
+```ts
+const isSaving = ref(false) // loading 用の場当たり的な ref
+const errorMessage = ref<string | null>(null) // error 用の場当たり的な ref
+
+async function updatePlan(): Promise<void> {
+  isSaving.value = true
+  errorMessage.value = null
+
+  try {
+    await updatePlanUseCase.execute(
+      PlanEditForm.toUpdateInput(form.value),
+    )
+  }
+  catch (error) {
+    errorMessage.value = UiError.from(error).userMessage
+  }
+  finally {
+    isSaving.value = false
+  }
+}
 ```
 
-へ戻ることを避けられます。
+このような `try/catch` と loading / error 用の場当たり的な `ref` を Page ごとに繰り返さず、Command も Reactive Execution State として扱います。
 
 ### 4. ユーザー操作から Command を明示的に実行する
 
@@ -142,7 +152,7 @@ async function updatePlan(): Promise<void> {
 
 Command の実行開始は UI event から明示的に行い、その後の loading / success / failure は `CommandExecution` の Reactive State と watcher に任せます。
 
-## なぜこの Architecture なのか
+## Why this architecture exists
 
 この Architecture は、次の3つの実務上の問題を解決することを目的としています。
 
@@ -160,7 +170,7 @@ Command の実行開始は UI event から明示的に行い、その後の load
      Reactive Execution State として UI から一貫して扱う
 ```
 
-冒頭で述べたとおり、**然るべき場所で然るべきことを行い、それらを UI と淀みなく接続する**ことを目指しています。
+冒頭で述べたとおり、**然るべき場所で然るべきことを行い、各責務を UI まで淀みなくつなぐ**ことを目指しています。
 
 詳しくは次を参照してください。
 
