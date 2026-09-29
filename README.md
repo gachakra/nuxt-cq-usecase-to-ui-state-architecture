@@ -5,11 +5,14 @@
 中心となる考え方は次のとおりです。
 
 ```text
-Imperative CQ UseCases
+Imperative Command / Query UseCases
+(取得・状態変更を行う命令的な UseCase)
         ↓
 Reactive Execution State
+(取得データ・エラー・実行状態)
         ↓
 Declarative UI
+(状態に応じて表示を決める UI)
 ```
 
 - Query は `createQueryExecution` で Nuxt AsyncData に接続する
@@ -22,76 +25,30 @@ Declarative UI
 - Nuxt / Vue / Component を含むすべての依存を明示 import する
 - Architecture-defined file は PascalCase、UseCase は Domain-first で命名する
 
-## Why Query / Command are separated
+## Why this architecture exists
 
-この Architecture で Query / Command を分ける主要な実務上の理由は、**read と mutation で Execution lifecycle、特に cache / reuse semantics が異なるため**です。
-
-```text
-Query
-→ read-oriented lifecycle
-→ keyed data reuse / SSR payload hydration / dedupe / refresh
-→ Nuxt AsyncData
-
-Command
-→ operation-oriented lifecycle
-→ invocation ごとに UseCase を実行
-→ Query 向け cache semantics を持ち込まない
-→ custom CommandExecution
-```
-
-Command は「同じ結果が既にあるから実行を省略する」対象ではありません。過去の result の reuse によって mutation 自体が省略されないよう、CommandExecution に AsyncData を流用しません。
-
-もう一つの重要な動機は、**Query / Command で UI の programming model を急に変えないこと**です。
-
-Query では AsyncData により `data` / `error` / `status` / `pending` を宣言的に扱えるのに、Command になった途端に各 Page が `try/catch`、loading flag、error ref を個別に管理する形にはしません。
+この Architecture は、次の3つの実務上の問題を解決することを目的としています。
 
 ```text
-Avoid:
+1. Meaningful Structure / Ownership (意味と責務に沿った整理)
+   → 通信、型定義、業務処理、UI 用データや UI の処理を
+     「何のためのコードか」が分かる場所へ整理する
 
-QueryUseCase
-→ AsyncData
-→ Reactive State
-→ Declarative UI
+2. Query / Command Execution Semantics (取得 / 状態変更ごとの実行特性)
+   → データ取得と状態変更では cache / reuse / execution lifecycle が異なるため、
+     それぞれに適した実行方式を使う
 
-CommandUseCase
-→ Promise
-→ try/catch
-→ ad-hoc refs
-→ imperative state management
+3. Consistent UI Programming Model (UI から見た一貫した扱い方)
+   → 実行方式は違っても、取得データ・エラー・実行中状態などを
+     Reactive Execution State として UI から一貫して扱う
 ```
 
-代わりに Query / Command は異なる lifecycle を保ったまま、どちらも Execution を介して Reactive State へ適応します。
+一言でまとめると、**然るべき場所で然るべきことを行い、それらを UI と淀みなく接続する**ことを目指しています。
 
-```text
-QueryUseCase
-→ QueryExecution
-→ Reactive Execution State
+背景、用語、Context / Domain / Presentation / Presenter / ViewModel / PageModel / Widget、Query / Command Execution の詳細は
+[Architecture Motivation](docs/architecture-motivation.md) を参照してください。
 
-CommandUseCase
-→ CommandExecution
-→ Reactive Execution State
-
-→ Declarative UI
-```
-
-つまり、**execution semantics は分けるが、UI が Application Operation を扱う vocabulary は可能な範囲で揃える**ことがこの Architecture の狙いです。
-
-この separation は、将来 read model / write model をより明確に分けたくなった場合にも、Query / Command それぞれの UseCase 以降の Application / Domain / Repository / Infrastructure を独立して発展させやすくします。ただし、現時点で完全な CQRS-style model separation を要求するものではありません。
-
-Command によって既存 Query が stale になった場合は、Command 自体を cache するのではなく、Command completion を synchronization point として Query を更新します。default は authoritative source からの再取得です。
-
-```ts
-watchCommandExecution(updateCommand, {
-  onSuccess() {
-    void detailQuery.refresh()
-    void listQuery.refresh()
-  },
-})
-```
-
-Command result を `query.data` へ直接代入することは default にしません。将来、optimistic update や cache の直接更新が必要になった場合のみ、Query lifecycle を所有する explicit synchronization API を設計します。
-
-設計概要は [docs/architecture.md](docs/architecture.md)、最新の実装規約は
+設計仕様の概要は [docs/architecture.md](docs/architecture.md)、最新の実装規約は
 [AGENTS.md](AGENTS.md) と [docs/agent/](docs/agent/) を参照してください。
 
 ## Setup
