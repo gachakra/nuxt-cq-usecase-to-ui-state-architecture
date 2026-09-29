@@ -146,7 +146,7 @@ Widget
 (複数の UI 部品を組み合わせた、再利用可能な機能単位)
 ```
 
-Presenter は pure transformation に限定しない。`useAsXxxForm` のように Application / Domain / Query 側のデータを reactive Form へ適応する処理も Presenter とする。
+Presenter は pure function に限定しない。`useAsXxxForm` のように Application / Domain / Query 側のデータを reactive Form へ適応し、UI-side lifecycle を扱う処理も Presenter とする。一方、stateless な pure conversion だけで責務が完結する場合は ViewModel companion / Converter を owner とする。
 
 ```text
 presentation/
