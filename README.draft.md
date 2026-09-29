@@ -46,7 +46,7 @@ const planFindQuery = createQueryExecution(
 const planUpdateCommand = createCommandExecution(planUpdateUseCase)
 
 /* == View Model / Derived State == */
-const form = ref<PlanEditForm>(PlanEditForm.new())
+const form = ref<TravelPlanEditForm>(TravelPlanEditForm.new())
 const errorMessage = ref<string | null>(null)
 
 const plan = computed(() => planFindQuery.data.value)
@@ -57,7 +57,7 @@ const isLoading = computed(() =>
 /* == Synchronization / Reactions == */
 watchQueryExecution(planFindQuery, {
   onDataUpdated(plan) {
-    form.value = PlanEditForm.fromPlan(plan)
+    form.value = TravelPlanEditForm.fromPlan(plan)
   },
   onFailure(error) {
     errorMessage.value = error.userMessage
@@ -79,7 +79,7 @@ async function updatePlan(): Promise<void> {
   errorMessage.value = null
 
   await planUpdateCommand.execute(
-    PlanEditForm.toUpdateInput(form.value),
+    TravelPlanEditForm.toUpdateInput(form.value),
   )
 }
 </script>
@@ -134,8 +134,9 @@ interface Plan {
   budget: number
 }
 
+// よくある例1:
 // Query data / Form state / Command / Transport が Page に混在
-// ここに Place などの別の Query も加わるとなれば、さらに混乱する
+// ここに関連旅行先の一覧取得などの別の Query も加わるとなれば、さらに混乱する
 
 const route = useRoute()
 
@@ -205,6 +206,11 @@ async function updatePlan(): Promise<void> {
 
 <template>
   <div v-if="plan">
+    <header>
+      <h1>{{ plan.name }}</h1>
+      <span>{{ plan.status }}</span>
+    </header>
+
     <input v-model="plan.name">
     <input
       v-model.number="plan.budget"
@@ -234,6 +240,17 @@ async function updatePlan(): Promise<void> {
 Communication / Transport を UseCase の背後へ分離しても、Command を Execution State へ適応しなければ、Query と Command の UI programming model はまだ非対称です。
 
 ```ts
+const planResponse = await useAsyncData(
+  `travel-plan:detail:${planId}`,
+  () => planFindUseCase.execute({ id: planId }),
+)
+
+// ...（省略）
+
+// よくある例2: Command 部分のみ抜粋
+// Query と非対称なコード 状態管理が散らかる
+// 処理や再取得対象が増えるとなれば、それに伴う記述もさらに Page に広がる
+
 const isSaving = ref(false)
 const errorMessage = ref<string | null>(null)
 
@@ -243,11 +260,11 @@ async function updatePlan(): Promise<void> {
 
   try {
     await planUpdateUseCase.execute(
-      PlanEditForm.toUpdateInput(form.value),
+      TravelPlanEditForm.toUpdateInput(form.value),
     )
 
     toast.success('更新しました。')
-    void planFindQuery.refresh()
+    void planResponse.refresh()
   } catch {
     errorMessage.value = '更新に失敗しました。'
   } finally {
@@ -265,7 +282,7 @@ Query は Reactive State として扱えても Command だけ命令的な state 
 <details>
 <summary>3. Query / Command を Execution State へ適応する</summary>
 
-Query / Command をそれぞれの実行特性に適した Execution へ接続すると、冒頭の canonical sample の形になります。
+Query / Command をそれぞれの実行特性に適した Execution へ接続すると、[冒頭の canonical sample](#what-this-looks-like-in-ui) の形になります。
 
 - Query / Command の実行状態は Execution が所有する
 - UI は Execution State から data / loading を宣言的に導出する
@@ -307,7 +324,7 @@ Query / Command をそれぞれの実行特性に適した Execution へ接続�
 
 このリポジトリでは DDD / Clean Architecture の考え方をベースに責務と依存関係を整理していますが、**それらの定型的な Layer 構成をそのまま適用することは目的としていません。**
 
-**UseCase の背後は必要な責務だけを持ち、**実際の Domain や Vertical Slice に応じて構造を組み立てます。小さな機能に不要な Layer や Abstraction を先回りして追加することも避けます。
+**UseCase の背後は必要な責務だけを持ち、** 実際の Domain や Vertical Slice に応じて構造を組み立てます。小さな機能に不要な Layer や Abstraction を先回りして追加することも避けます。
 
 ## Error Architecture
 
