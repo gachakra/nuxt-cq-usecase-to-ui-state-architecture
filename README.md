@@ -1,8 +1,8 @@
 # Nuxt 4 CQ UI State Architecture
 
-旅行プラン領域を仮題材にした、Nuxt 4 の CQ-separated UI State Architecture Starter です。ドメイン名や詳細は後から差し替えられるよう、最初の Vertical Slice だけを実装しています。
+Nuxt 4 / Vue 3 / TypeScript で、**命令的な Query / Command UseCase を Reactive State へ適応し、UI から宣言的に扱う**ための Architecture Starter です。
 
-中心となる考え方は次のとおりです。
+旅行プラン領域を仮題材に、最初の Vertical Slice を実装しています。
 
 ```text
 Imperative Command / Query UseCases
@@ -15,15 +15,95 @@ Declarative UI
 (状態に応じて表示を決める UI)
 ```
 
-- Query は `createQueryExecution` で Nuxt AsyncData に接続する
-- Query の `server` / `lazy` は Execution concern とし、UseCase へ渡さない
-- Command は独自の `createCommandExecution` で実行状態を持つ
-- UI は `data` / `error` / `status` / `pending` から描画状態を導出する
-- Infrastructure は `$fetch` 相当の Promise-based client のみを受け取り、`useFetch` を使わない
-- HTTP request / response の両境界を Zod で検証する
-- Command Error は same runtime で original Error を保持する。Query Error は Nuxt/H3-normalized Error を保持し、same runtime では `cause`、SSR hydration を越える場合は validated `error.data` の browser-safe payload で追跡する
-- Nuxt / Vue / Component を含むすべての依存を明示 import する
-- Architecture-defined file は PascalCase、UseCase は Domain-first で命名する
+## What this looks like in UI
+
+Query と Command は実行特性が異なります。
+
+Query は Nuxt AsyncData-backed、Command は custom execution state として別々に実装しますが、UI からは共通した Reactive State として扱います。
+
+### 1. UseCase を Execution State へ接続する
+
+```ts
+const detailQuery = createQueryExecution(
+  detailUseCase,
+  { key: 'travel-plan:detail' },
+)
+
+const listQuery = createQueryExecution(
+  listUseCase,
+  { key: 'travel-plan:list' },
+)
+
+const updateCommand = createCommandExecution(
+  updateUseCase,
+)
+```
+
+UseCase 自身は Vue / Nuxt の Reactive API を知りません。
+
+UI 側の Execution が、命令的な UseCase を `data` / `error` / `status` / `pending` を持つ Reactive State へ適応します。
+
+### 2. loading は Execution State から導出する
+
+```ts
+const isInitialLoading = computed(
+  () =>
+    detailQuery.status.value === ExecutionStatus.Pending
+    && detailQuery.data.value === undefined,
+)
+
+const isSaving = computed(
+  () => updateCommand.status.value === ExecutionStatus.Pending,
+)
+```
+
+Page ごとに `isLoading` / `isSaving` を命令的に切り替えるのではなく、Execution が既に持っている state から UI を導出します。
+
+```text
+Execution State
+→ computed / template
+→ Declarative UI
+```
+
+### 3. imperative な処理だけ transition を監視する
+
+```ts
+const errorMessage = ref<string | null>(null)
+
+watchQueryExecution(detailQuery, {
+  onFailure(error) {
+    errorMessage.value = error.message
+  },
+})
+
+watchCommandExecution(updateCommand, {
+  onSuccess() {
+    errorMessage.value = null
+
+    void detailQuery.refresh()
+    void listQuery.refresh()
+  },
+
+  onFailure(error) {
+    errorMessage.value = error.message
+  },
+})
+```
+
+loading / data / error の source of truth は Execution State に残します。
+
+一方、Command 成功後の Query 再取得、エラーメッセージ更新、navigation、focus、scroll、modal close など、**state transition に反応して行う imperative UI operation** だけを watcher へ接続します。
+
+そのため Command だけが突然、
+
+```text
+Promise
+→ page-level try/catch
+→ loading / error 用の ad-hoc ref
+→ imperative state management
+```
+
+へ戻ることを避けられます。
 
 ## Why this architecture exists
 
@@ -45,11 +125,27 @@ Declarative UI
 
 一言でまとめると、**然るべき場所で然るべきことを行い、それらを UI と淀みなく接続する**ことを目指しています。
 
-背景、用語、Context / Domain / Presentation / Presenter / ViewModel / PageModel / Widget、Query / Command Execution の詳細は
-[Architecture Motivation](docs/architecture-motivation.md) を参照してください。
+詳しくは次を参照してください。
 
-設計仕様の概要は [docs/architecture-specification.md](docs/architecture-specification.md)、最新の実装規約は
-[AGENTS.md](AGENTS.md) と [docs/agent/](docs/agent/) を参照してください。
+- [Architecture Motivation](docs/architecture-motivation.md) — なぜこの Architecture が必要なのか、用語と3つの主要な動機
+- [Architecture Specification](docs/architecture-specification.md) — Context / Domain / CQ Execution / Presentation などの設計概要
+- [AGENTS.md](AGENTS.md) / [docs/agent/](docs/agent/) — 実装時の最新 operational rules
+
+## First vertical slice
+
+```text
+app/ui/pages/index.vue
+  ↓
+app/framework/cq-execution
+  ↓
+TravelPlanFindUseCase / TravelPlanRenameUseCase
+  ↓
+HttpTravelPlanRepository
+  ↓
+/api/travel-plans/demo
+```
+
+現在の旅行プラン領域は仮実装です。Context / Kernel の境界を保ったまま、実際のプロダクト定義に応じて Kernel や Capability を追加します。
 
 ## Setup
 
@@ -69,29 +165,3 @@ npm run typecheck
 npm test
 npm run build
 ```
-
-## First vertical slice
-
-```text
-app/ui/pages/index.vue
-  ↓
-app/framework/cq-execution
-  ↓
-TravelPlanFindUseCase / TravelPlanRenameUseCase
-  ↓
-HttpTravelPlanRepository
-  ↓
-/api/travel-plans/demo
-```
-
-現在の旅行プラン領域は仮実装です。Context / Kernel の境界を保ったまま、実際のプロダクト定義に応じて Kernel や Capability を追加します。
-
-## Source conventions
-
-- Nuxt の composable / utility auto-import と component directory scan は無効化する
-- Nuxt API は `#imports`、組み込み component は `#components` から明示 import する
-- 一つの named architecture abstraction を表すファイルは、その symbol と同じ PascalCase 名にする
-- UseCase は `{Subject}{Operation}UseCase` の順で命名し、CQ の意味は `QueryUseCase` / `CommandUseCase` contract で表す
-- named constant set は原則として同名の `as const` object と literal union type を使い、Domain factory は `TravelPlan.new()` のように概念へ所属させる
-- CQ Execution と architecture-level Error vocabulary は `app/framework/` が所有する
-- PageModel が必要な場合は対応する Nuxt page と同じ route directory に置く
