@@ -6,46 +6,46 @@ Framework ownership の詳細は `docs/agent/framework-rules.md`、Presentation 
 
 ## 1. Core model
 
-この Architecture の中心課題は、**UI と非同期の Communication / Application Operation を一貫した形で接続すること**である。
+人間向けの設計動機と用語説明は `docs/architecture-motivation.md` を参照する。
+
+この Architecture は、次の順序で責務を整理する。
 
 ```text
-Communication / Application Operation
-↕
-Imperative CQ UseCases
-↕
-Reactive Execution State
-↕
-Declarative UI
+1. Meaningful Structure / Ownership (意味と責務に沿った整理)
+   → 通信、型定義、業務処理、UI 用データや UI の処理を
+     semantic ownership に沿って配置する
+
+2. Query / Command Execution Semantics (取得 / 状態変更ごとの実行特性)
+   → Query と Command の lifecycle semantics を分ける
+
+3. Consistent UI Programming Model (UI から見た一貫した扱い方)
+   → 異なる lifecycle を Reactive Execution State へ適応し、
+     UI から一貫した vocabulary で利用する
 ```
 
-実装上の backbone:
+### 1.1 Semantic separation / ownership
+
+Communication / Transport、Request / Response 型、Application Operation、Domain meaning、Presentation concern を Page / Component 周辺へ無秩序に混在させない。
 
 ```text
-Imperative CQ UseCases
-→ createQueryExecution / createCommandExecution
-→ Reactive Execution State
-├─ template / computed
-└─ watchQueryExecution / watchCommandExecution
-   └─ imperative UI reaction
+UI (画面)
+→ Application Operation (取得・更新などのアプリケーション処理)
+→ Domain / Repository Boundary (業務上の意味と通信・保存処理の境界)
+→ Infrastructure (HTTP 通信や外部サービスとの接続処理)
+→ Communication / Transport (通信 / 外部とのデータのやり取り)
 ```
 
-Architecture の最小構成は次で成立してよい。
+Context は同じ意味・概念を共有する業務や機能を、ひとつの領域としてまとめる boundary である。Context / Kernel / Capability により semantic ownership を先に表し、その中で必要に応じて UseCase / Domain / Infrastructure / Presentation 等の responsibility を置く。
 
-```text
-UI
-→ createQueryExecution / createCommandExecution
-→ QueryUseCase / CommandUseCase
-```
+目的は layer 数や file 数を増やすことではない。responsibility が存在するときに、その意味を最も自然に説明できる owner / boundary を与え、人間が file tree と import graph から dependency と変更影響範囲を追えるようにする。
 
-Domain Object、Repository、Mapper、Presenter、Converter、Presentation State、PageModel、Capability は必須 scaffold ではない。Vertical Slice で concrete responsibility が生じた場合のみ導入する。
-
-### 1.1 UseCase
+### 1.2 UseCase
 
 UseCase は Communication / Application Operation を UI framework から独立した imperative Plain TypeScript API として表す。
 
 Vue / Nuxt の Reactive State を知らない。
 
-### 1.2 Execution
+### 1.3 Execution
 
 Execution は UseCase と Vue / Nuxt UI の間を Reactive State で接続する mechanism である。
 
@@ -55,26 +55,28 @@ Reusable Architecture Mechanism として `app/framework/cq-execution/` が所�
 
 Query / Command は implementation を同一化するのではなく、`data` / `error` / `status` / `pending` / `execute` / `clear` 等の UI vocabulary を可能な範囲で対称に保つ。
 
-### 1.3 UI
+### 1.4 UI
 
 UI は Execution が公開する state を declarative に利用する。
 
-loading / data / error 等を Component 側で二重管理しない。
+Execution が所有する loading / data / error / status を、同じ意味の別 state として Component 側で二重管理しない。
 
-`watchQueryExecution` / `watchCommandExecution` は通常の Vue `watch` を CQ 向け callback vocabulary へ構造化する。Query の `onDataUpdated` は Form / ViewModel 等への data synchronization に利用でき、SSR / hydration を含む watcher 登録 runtime で発火し得る。toast、navigation、modal close、focus、scroll 等の browser-only operation は callback 利用側で `import.meta.client` 等を用いて guard する。
+一方、Form、feedback message、selection 等の purpose-specific Presentation state へ projection することは、独立した UI meaning がある場合に許可する。
 
-### 1.4 Why Query / Command are separated
+`watchQueryExecution` / `watchCommandExecution` は通常の Vue `watch` を CQ 向け callback vocabulary へ構造化する。Query の `onDataUpdated` は Form / ViewModel 等への data synchronization / Presentation adaptation に利用でき、SSR / hydration を含む watcher 登録 runtime で発火し得る。toast、navigation、modal close、focus、scroll 等の browser-only operation は callback 利用側で `import.meta.client` 等を用いて guard する。
+
+### 1.5 Query / Command execution semantics
 
 Query / Command separation の主要な実務上の理由は、**read と mutation で Execution lifecycle、特に cache / reuse semantics が異なるため**である。
 
 Query は現在の read result を UI が再利用する operation であり、次の semantics と自然に結びつく。
 
 ```text
-keyed data reuse
-SSR execution
-payload hydration
-dedupe
-refresh / revalidation
+Keyed Data Reuse (キーによる取得結果の再利用)
+SSR Execution (サーバー側での初期取得)
+Payload Hydration (取得済みデータのクライアント引き継ぎ)
+Deduplication (同じ取得処理の重複抑制)
+Refresh / Revalidation (再取得 / 再検証)
 ```
 
 このため QueryExecution は Nuxt AsyncData を backing mechanism として利用する。
@@ -82,50 +84,66 @@ refresh / revalidation
 一方 Command は state change を要求する operation であり、invocation 自体に意味がある。過去の result が存在することを理由に新しい invocation が省略されてはならない。
 
 ```text
-Command invocation
-→ pending
-→ CommandUseCase を実行
-→ success / error
+Command Invocation (状態変更処理の呼び出し)
+→ Pending (実行中)
+→ CommandUseCase Execution (状態変更 UseCase の実行)
+→ Success / Failure (成功 / 失敗)
 ```
 
 したがって CommandExecution には Query 向けの cache / payload reuse / refresh semantics を持ち込まず、AsyncData を流用しない custom execution state を使用する。
 
-ただし、backing mechanism を分けることは UI の programming model まで分断することを意味しない。この Architecture では、Query / Command のどちらも UI から見れば非同期 Application Operation であり、Reactive Execution State を通して一貫した vocabulary で扱う。
+この separation は cache semantics のためだけに Domain model を二重化することを意味しない。現時点では同じ Domain Object / Repository を Query / Command が利用してよい。
+
+一方、UseCase boundary で Query / Command が既に分かれているため、将来 read model / write model の責務が大きく異なった場合には、それぞれの Application Output、Domain representation、Repository contract、Infrastructure implementation を独立して発展させやすい。これは副次的な extensibility であり、必要性がない段階で完全な CQRS-style model separation を導入する理由にはしない。
+
+### 1.6 Consistent UI programming model
+
+backing mechanism を分けることは、UI の programming model まで分断することを意味しない。この Architecture では Query / Command のどちらも UI から見れば非同期 Application Operation であり、Reactive Execution State を通して一貫した vocabulary で扱う。
 
 避ける形:
 
 ```text
-Query
+QueryUseCase (データ取得の UseCase)
 → AsyncData
-→ data / error / status / pending
-→ Declarative UI
+→ Reactive State (取得データ・エラー・実行状態)
+→ Declarative UI (状態に応じて表示を決める UI)
 
-Command
+CommandUseCase (状態変更の UseCase)
 → Promise
 → Page / Component の try/catch
-→ 手作業の loading / error ref
-→ ad-hoc imperative state management
+→ Ad-hoc Refs (その場ごとの実行中・エラー用 ref)
+→ Imperative State Management (画面ごとの命令的な状態管理)
 ```
 
 基本形:
 
 ```text
-QueryUseCase
-→ QueryExecution
-→ Reactive Execution State
+QueryUseCase (データ取得の UseCase)
+→ QueryExecution (取得処理の実行状態)
+→ Reactive Execution State (取得データ・エラー・実行状態)
 
-CommandUseCase
-→ CommandExecution
-→ Reactive Execution State
+CommandUseCase (状態変更の UseCase)
+→ CommandExecution (状態変更処理の実行状態)
+→ Reactive Execution State (処理結果・エラー・実行状態)
 
-→ Declarative UI
+→ Declarative UI (状態に応じて表示を決める UI)
 ```
 
-このため CommandExecution は単なる Promise helper ではなく、Command の pending / data / error / status lifecycle を UI-side Reactive State へ適応する mechanism とする。Page / Component は Command execution lifecycle を `try/catch` と独自 state で再実装せず、Execution State を declarative に利用する。Command completion に対する imperative reaction が必要な場合のみ `watchCommandExecution` を使用する。
+CommandExecution は単なる Promise helper ではなく、Command の pending / data / error / status lifecycle を UI-side Reactive State へ適応する mechanism とする。Page / Component は Command execution lifecycle を `try/catch` と独自 state で再実装しない。
 
-この separation は cache semantics のためだけに Domain model を二重化することを意味しない。現時点では同じ Domain Object / Repository を Query / Command が利用してよい。
+Command completion に対する navigation、focus、feedback、related Query refresh 等の imperative reaction / Presentation projection が必要な場合に `watchCommandExecution` を使用する。
 
-一方、UseCase boundary で Query / Command が既に分かれているため、将来 read model / write model の責務が大きく異なった場合には、Query / Command それぞれの Application Output、Domain representation、Repository contract、Infrastructure implementation を独立して発展させやすい。これは副次的な extensibility であり、必要性がない段階で完全な CQRS-style model separation を導入する理由にはしない。
+### 1.7 Minimal core and optional expansion
+
+Architecture の最小構成は次で成立してよい。
+
+```text
+UI (画面)
+→ createQueryExecution / createCommandExecution
+→ QueryUseCase / CommandUseCase (取得 / 状態変更のアプリケーション処理)
+```
+
+Domain Object、Repository、Mapper、Presenter、Converter、ViewModel、Presentation State、PageModel、Widget、Capability は必須 scaffold ではない。Vertical Slice で concrete responsibility が生じた場合のみ導入する。
 
 ## 2. Top-level ownership
 
