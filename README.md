@@ -2,7 +2,7 @@
 
 Nuxt 4 / Vue 3 / TypeScript で、**命令的な Query / Command UseCase を Reactive State へ適応し、UI から宣言的に扱う**ための Architecture Starter です。
 
-旅行プラン領域を仮題材に、最初の Vertical Slice を実装しています。
+旅行プラン領域を仮題材に、最初の Vertical Slice（1つの機能を UI から通信まで縦に通した最小実装）を実装しています。
 
 ```text
 Imperative Command / Query UseCases
@@ -19,19 +19,30 @@ Declarative UI
 
 Query と Command は実行特性が異なります。
 
-Query は Nuxt AsyncData-backed、Command は custom execution state として別々に実装しますが、UI からは共通した Reactive State として扱います。
+Query は Nuxt AsyncData-backed、Command は custom execution state として別々に実装します。**実行方式の違いを吸収し、UI からは共通した Reactive State として扱えることが、この Repository の特長です。**
 
 ### 1. UseCase を Execution State へ接続する
 
 ```ts
 const detailQuery = createQueryExecution(
+  'travel-plan:detail',
   detailUseCase,
-  { key: 'travel-plan:detail' },
+  () => ({
+    id: travelPlanId.value,
+  }),
+  {
+    initial: 'client',
+  },
 )
 
 const listQuery = createQueryExecution(
+  'travel-plan:list',
   listUseCase,
-  { key: 'travel-plan:list' },
+  buildSearchFilter,
+  {
+    initial: 'server',
+    lazy: true,
+  },
 )
 
 const updateCommand = createCommandExecution(
@@ -41,23 +52,24 @@ const updateCommand = createCommandExecution(
 
 UseCase 自身は Vue / Nuxt の Reactive API を知りません。
 
+Query の第3引数には `queryBuilder` を渡し、`execute()` / `refresh()` のたびに現在の入力を組み立てて UseCase へ渡します。単純な Detail Query なら ID をその場で組み立て、List / Search Query なら `buildSearchFilter` のような定義済み builder をそのまま渡せます。
+
+`initial` は最初に Server / Client のどちらで実行するかを表し、`lazy` は自動実行時の navigation blocking policy を表します。`deep` は Query Output 自体に deep reactivity が本当に必要な場合だけ opt-in します。
+
 UI 側の Execution が、命令的な UseCase を `data` / `error` / `status` / `pending` を持つ Reactive State へ適応します。
 
 ### 2. loading は Execution State から導出する
 
 ```ts
-const isInitialLoading = computed(
+const isLoading = computed(
   () =>
-    detailQuery.status.value === ExecutionStatus.Pending
-    && detailQuery.data.value === undefined,
-)
-
-const isSaving = computed(
-  () => updateCommand.status.value === ExecutionStatus.Pending,
+    listQuery.pending.value
+    || detailQuery.pending.value
+    || updateCommand.pending.value,
 )
 ```
 
-Page ごとに `isLoading` / `isSaving` を命令的に切り替えるのではなく、Execution が既に持っている state から UI を導出します。
+Page ごとに loading 用の `ref` を命令的に切り替えるのではなく、Execution が既に持っている state から UI を導出します。
 
 ```text
 Execution State
@@ -72,20 +84,21 @@ const errorMessage = ref<string | null>(null)
 
 watchQueryExecution(detailQuery, {
   onFailure(error) {
-    errorMessage.value = error.message
+    errorMessage.value = error.userMessage
   },
 })
 
 watchCommandExecution(updateCommand, {
   onSuccess() {
     errorMessage.value = null
+    toast.success('更新しました。')
 
     void detailQuery.refresh()
     void listQuery.refresh()
   },
 
   onFailure(error) {
-    errorMessage.value = error.message
+    errorMessage.value = error.userMessage
   },
 })
 ```
@@ -131,7 +144,7 @@ Promise
 - [Architecture Specification](docs/architecture-specification.md) — Context / Domain / CQ Execution / Presentation などの設計概要
 - [AGENTS.md](AGENTS.md) / [docs/agent/](docs/agent/) — 実装時の最新 operational rules
 
-## First vertical slice
+## First vertical slice (最初の縦断実装)
 
 ```text
 app/ui/pages/index.vue
