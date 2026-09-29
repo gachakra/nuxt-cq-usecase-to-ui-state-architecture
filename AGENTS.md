@@ -444,6 +444,15 @@ Code / documentation / configuration の変更を commit / push し、必要に�
 - helper / workflow が失敗した場合、別 identity で直接 commit / push / Pull Request 作成して迂回しない。失敗理由を報告する。
 - Pull Request review の投稿・編集は development operation に含めず、後述の `gachakra-cdx-review[bot]` workflow を使用する。
 
+## GitHub pull request conversation comments
+
+Pull Request の通常コメントは `scripts/cdx-dev-comment.sh` から `.github/workflows/cdx-dev.yml` を dispatch し、`gachakra-cdx-dev[bot]` として投稿する。
+
+- 投稿は `bash scripts/cdx-dev-comment.sh <PR_NUMBER> "<COMMENT_BODY>"` を使用する。複数行の本文は stdin から渡してよい。
+- workflow が `main` に未反映の場合は `--ref <BRANCH_NAME>` で検証対象のbranchを指定する。
+- helper / workflow が失敗した場合、個人 identity で通常コメントを投稿して迂回しない。失敗理由を報告する。
+- Pull Request review は通常コメントと区別し、後述のreview bot workflowを使用する。
+
 ## GitHub review operations
 
 Pull request review を GitHub へ投稿・編集する場合は、Repository の `.github/workflows/cdx-review.yml` を使用し、`gachakra-cdx-review[bot]` identity から操作する。
