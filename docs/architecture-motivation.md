@@ -10,7 +10,7 @@
 
 ```text
 1. Meaningful Structure / Ownership (意味と責務に沿った整理)
-   → 通信、型定義、業務処理、UI 用データや UI の処理を
+   → 通信、送受信データの型、業務処理、UI 用データや UI の処理を
      「何のためのコードか」が分かる場所へ整理する
 
 2. Query / Command Execution Semantics (取得 / 状態変更ごとの実行特性)
@@ -18,7 +18,7 @@
      それぞれに適した実行方式を使う
 
 3. Consistent UI Programming Model (UI から見た一貫した扱い方)
-   → 実行方式は違っても、取得データ・エラー・実行中状態などを
+   → 実行方式は違っても、取得データ・通信や処理のエラー・実行中状態などを
      Reactive Execution State として UI から一貫して扱う
 ```
 
@@ -30,7 +30,7 @@
 
 ## 1. Meaningful Structure / Ownership
 
-第一の動機は、Communication / Transport (通信や外部とのデータのやり取り)、その Request / Response 型、Application 処理、UI 用データ、UI coordination が Page / Component 周辺へ無秩序に散らばる状態を避けることである。
+第一の動機は、Communication / Transport (通信や外部とのデータのやり取り)、その Request / Response 型、取得・更新等の処理、UI 用データ、UI coordination が Page / Component 周辺へ無秩序に散らばる状態を避けることである。
 
 避けたい状態の一例:
 
@@ -41,41 +41,46 @@ Page / Component (画面 / UI 部品)
 ├─ Application Processing (取得・更新など画面から呼び出す処理)
 ├─ Data Conversion (データ変換)
 ├─ Loading / Error Handling (読込中 / 通信・処理エラーの扱い)
-├─ Page Orchestration (ページ単位の処理の組み合わせ)
+├─ Page Orchestration (ページ単位の処理をまとめるオーケストレーション)
 ├─ View Data (画面用途に合わせたデータ)
 ├─ Widget Logic (再利用可能な機能単位 UI の処理)
 └─ Rendering / Interaction (表示 / ユーザー操作)
 ```
 
-このような構造では、似た通信処理や型定義が複数箇所へ増えやすく、canonical な定義が分かりにくくなる。また transport shape の変更が UI まで直接波及しやすく、変更時に確認すべき範囲も広がる。
+このような構造では、似た通信処理や型定義が複数箇所へ増えやすく、どれが正しい定義なのか分かりにくくなる。また transport shape の変更が UI まで直接波及しやすく、変更時に確認すべき範囲も広がる。
 
 この Architecture では、HTTP、Request / Response DTO、transport schema、parsing、mapping 等を UI から分離し、必要に応じて Infrastructure / Repository boundary の背後へ閉じ込める。
 
 ```text
 UI (画面)
-→ Application Operation (取得・更新などのアプリケーション処理)
+→ UseCase / Application Operation (取得・更新など画面から呼び出す処理)
 → Domain / Repository Boundary (業務上の意味と通信・保存処理の境界)
 → Infrastructure (HTTP 通信や外部サービスとの接続処理)
 → Communication / Transport (通信 / 外部とのデータのやり取り)
 ```
 
-UI は endpoint や HTTP response shape ではなく、Application Operation と UI に必要な representation を中心に扱う。
+UI は endpoint や HTTP response shape ではなく、UseCase と UI に必要な representation を中心に扱う。
 
 ### Semantic ownership
 
 ファイル配置も、単なる technical category ではなく「何の意味を持つコードか」を先に表現する。
 
 ```text
-Context (同じ意味・概念を共有する業務や機能を、ひとつの領域としてまとめる境界)
-└─ Kernel (その Context の中で、それ以上意味のある単位へ分けにくい中核)
-   └─ Domain (その機能の概念的な核となる、業務上の意味・データ・ルール)
+Context
+(同じ意味・概念を共有する業務や機能を、ひとつの領域としてまとめる境界)
+
+└─ Kernel
+   (その Context の中で、それ以上意味のある単位へ分けにくい中核)
+
+   └─ Domain
+      (その機能の概念的な核となる、業務上の意味・データ・ルール)
 ```
 
 Context 内では、必要な responsibility に応じて次のような場所を使う。
 
 ```text
 providers/        # Dependency Provision (依存関係の提供)
-usecases/         # Application Operations (取得・更新などのアプリケーション処理)
+usecases/         # Application Operations (取得・更新など画面から呼び出す処理)
 domain/           # Domain (概念的な核となる業務上の意味・データ・ルール)
 infrastructure/   # External Integration (HTTP 通信や外部サービスとの接続処理)
 presentation/     # UI Adaptation (UI 用データモデルやリアクティブ状態への適応)
@@ -138,9 +143,9 @@ Domain Object、Repository、Mapper、Presenter、ViewModel、PageModel、Widget
 
 ## 2. Query / Command Execution Semantics
 
-第二の動機は、Query (データ取得) と Command (作成・更新・削除などの状態変更) では、非同期 operation の lifecycle semantics が異なることである。
+第二の動機は、Query (データ取得) と Command (作成・更新・削除などの状態変更) では、非同期処理の lifecycle semantics が異なることである。
 
-Query は現在の read result を取得し、UI から再利用する operation であり、次の semantics と自然に結びつく。
+Query は現在の取得結果を UI から再利用する処理であり、次の semantics と自然に結びつく。
 
 ```text
 Keyed Data Reuse (キーによる取得結果の再利用)
@@ -156,10 +161,10 @@ Nuxt では、この lifecycle に AsyncData が適している。
 QueryUseCase (データ取得の UseCase)
 → QueryExecution (取得処理の実行状態)
 → Nuxt AsyncData
-→ Reactive Execution State (取得データ・エラー・実行状態)
+→ Reactive Execution State (取得データ・通信や処理のエラー・実行状態)
 ```
 
-一方 Command は state change を要求する operation であり、過去の result の存在より invocation 自体に意味がある。
+一方 Command は状態変更を要求する処理であり、過去の結果の存在より invocation 自体に意味がある。
 
 ```text
 Command Invocation (状態変更処理の呼び出し)
@@ -168,7 +173,7 @@ Command Invocation (状態変更処理の呼び出し)
 → Success / Failure (成功 / 失敗)
 ```
 
-過去に同じ result が存在することを理由に、新しい Command invocation が省略されてはならない。
+過去に同じ結果が存在することを理由に、新しい Command invocation が省略されてはならない。
 
 そのため Command へ Query 用の cache / payload reuse / refresh semantics を持ち込まず、AsyncData を流用しない。
 
@@ -186,16 +191,16 @@ Command (作成・更新・削除などの状態変更)
 
 ## 3. Consistent UI Programming Model
 
-第三の動機は、Query / Command の execution lifecycle が異なっても、UI が非同期 Application Operation を扱う programming model まで不必要に分断しないことである。
+第三の動機は、Query / Command の execution lifecycle が異なっても、UI が非同期 UseCase を扱う programming model まで不必要に分断しないことである。
 
-Query では AsyncData により取得データ、エラー、実行状態を Reactive State として扱えるのに、Command になった途端に Page / Component ごとに `try/catch`、loading flag、error ref を再実装する構造は避ける。
+Query では AsyncData により取得データ、通信や処理のエラー、実行状態を Reactive State として扱えるのに、Command になった途端に Page / Component ごとに `try/catch`、loading flag、error ref を再実装する構造は避ける。
 
 ```text
 Avoid (避ける構造):
 
 QueryUseCase (データ取得の UseCase)
 → AsyncData
-→ Reactive State (取得データ・エラー・実行状態)
+→ Reactive State (取得データ・通信や処理のエラー・実行状態)
 → Declarative UI (状態に応じて表示を決める UI)
 
 CommandUseCase (状態変更の UseCase)
@@ -210,11 +215,11 @@ CommandUseCase (状態変更の UseCase)
 ```text
 QueryUseCase (データ取得の UseCase)
 → QueryExecution (取得処理の実行状態)
-→ Reactive Execution State (取得データ・エラー・実行状態)
+→ Reactive Execution State (取得データ・通信や処理のエラー・実行状態)
 
 CommandUseCase (状態変更の UseCase)
 → CommandExecution (状態変更処理の実行状態)
-→ Reactive Execution State (処理結果・エラー・実行状態)
+→ Reactive Execution State (処理結果・通信や処理のエラー・実行状態)
 
 → Declarative UI (状態に応じて表示を決める UI)
 ```
@@ -223,7 +228,7 @@ Query / Command は backing mechanism を無理に共通化しない。その代
 
 ```text
 data     # Result Data (取得データ / 処理結果)
-error    # Communication / Application Error (通信・アプリケーション処理のエラー)
+error    # Communication / Application Error (通信・処理エラー)
 status   # Execution Status (実行状態)
 pending  # In Progress (実行中かどうか)
 execute  # Execute (実行)
@@ -234,7 +239,7 @@ refresh  # Refresh (再取得。Query 固有)
 UI はこれらを Execution State から declarative に利用する。
 
 ```text
-Execution State (取得データ・エラー・実行状態)
+Execution State (取得データ・通信や処理のエラー・実行状態)
 → computed / template (算出値 / テンプレート)
 → Declarative UI (状態に応じて表示を決める UI)
 ```
@@ -253,7 +258,7 @@ Form Synchronization (フォームへのデータ同期)
 
 つまり、
 
-> **Query / Command の execution semantics は正しく分ける。しかし、UI が Application Operation を扱う vocabulary は一貫させる。**
+> **Query / Command の execution semantics は正しく分ける。しかし、UI が UseCase を扱う vocabulary は一貫させる。**
 
 という方針を取る。
 
@@ -286,14 +291,36 @@ presentation/presenters/
 
 独立した Presentation State として identity / lifecycle / sharing semantics を説明できる場合にのみ導入する。
 
-例えば Context 固有の navigation selection、複数 UI surface で共有する interaction state 等が独立した概念として成立するなら候補になり得る。一方、application-wide navigation / sidebar 等は `app/stores/` の ownership を検討する。
+候補になり得る例:
 
-サーバーから取得する menu / selectable options 等は、「サーバー由来だから State」になるわけではない。取得 lifecycle は QueryExecution が所有し、UI で扱う representation が必要なら ViewModel、そこへの適応が必要なら Presenter として設計する。
+```text
+Context-specific Navigation Selection
+(同じ機能領域の複数 UI で共有するナビゲーション選択状態)
+
+Comparison State
+(複数の画面や Widget で共有する比較対象の選択状態)
+
+Reusable Interaction Mode
+(機能領域内で共有する表示・操作モード)
+```
+
+ただし、application-wide navigation / sidebar / drawer 等は Context Presentation State ではなく `app/stores/` の ownership を検討する。
+
+サーバーから取得する menu / selectable options 等も、「サーバー由来だから State」にはしない。
+
+```text
+Server Data (サーバーから取得するメニュー・選択肢データ)
+→ QueryExecution (取得 lifecycle を管理)
+→ ViewModel (UI 用のメニュー・選択肢データモデル。必要な場合)
+→ Presenter (UI 用データやリアクティブ状態への適応。必要な場合)
+```
+
+named Presentation State が別途必要かどうかは、その取得データとは独立した identity / lifecycle / sharing semantics が存在するかで判断する。
 
 ## Overall principle
 
 3つの動機をまとめると、この Architecture が目指すのは、
 
-> **Communication / Transport とその型定義を UI から分離し、意味と責務に応じた ownership / boundary を作り、Application Operation を適切な Query / Command lifecycle で実行し、Reactive Execution State を介して Declarative UI へ淀みなく接続すること。**
+> **Communication / Transport とその型定義を UI から分離し、意味と責務に応じた ownership / boundary を作り、UseCase を適切な Query / Command lifecycle で実行し、Reactive Execution State を介して Declarative UI へ淀みなく接続すること。**
 
 である。
