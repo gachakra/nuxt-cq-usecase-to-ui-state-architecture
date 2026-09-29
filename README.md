@@ -181,6 +181,9 @@ Command の実行開始は UI event から明示的に行い、その後の load
 
 冒頭で述べたとおり、**然るべき場所で然るべきことを行い、各責務を UI まで淀みなくつなぐ**ことを目指しています。
 
+また、一貫した Execution / watcher 機構と併せて Error Architecture を提供することで、Query / Command の error handling も同じ vocabulary で記述でき、Page ごとの実装をシンプルに保てます。
+`UseCaseError` / `UiError` / `traceId` などによって Error の意味と責務を保ちながら変換し、original cause / stack trace を辿れる traceability を可能な限り維持します。
+
 このように、プロジェクト構築の初期段階から、ある程度決まった方法で責務・境界・依存関係を明示的に構造化することは、Human Readable であるだけでなく、AI Friendly な Architecture にもつながります。
 AI が必要なコードを特定しやすくなり、不要な探索や Context 消費を抑えやすくなることが期待できます。
 
