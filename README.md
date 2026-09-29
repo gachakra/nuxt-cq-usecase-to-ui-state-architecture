@@ -81,8 +81,8 @@ Page ごとに取得データや loading 用の `ref` を二重管理せず、Ex
 const errorMessage = ref<string | null>(null)
 
 watchQueryExecution(findPlanQuery, {
-  onFailure(error) {
-    errorMessage.value = error.userMessage
+  onDataUpdated(plan) {
+    form.value = PlanEditForm.fromPlan(plan)
   },
 })
 
