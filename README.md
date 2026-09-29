@@ -37,14 +37,14 @@ Query は取得結果の再利用や refresh を前提とする Nuxt AsyncData-b
 
 const travelPlanId = TravelPlanId.parse(useRoute().params.id as string)
 
-// Provider は探索性のため Domain-first naming / local variable は Page scope で簡略化
-const findPlanUseCase = useFindPlanDetailUseCase()
-const listPlaceUseCase = useListRelatedPlaceUseCase()
-const updatePlanUseCase = useUpdatePlanUseCase()
+// この repo では探索性のため Domain-first naming / local variable は語順を保ったまま簡略化
+const planFindUseCase = useTravelPlanFindUseCase()
+const placeListUseCase = useRelatedPlaceListUseCase()
+const planUpdateUseCase = useTravelPlanUpdateUseCase()
 
-const findPlanQuery = createQueryExecution(
+const planFindQuery = createQueryExecution(
   `travel-plan:detail:${travelPlanId}`, // Query は cache 管理用の key が必要 logging にも利用可能
-  findPlanUseCase,
+  planFindUseCase,
   () => ({ id: travelPlanId }),
   {
     initial: 'server', // Server で初回実行
@@ -52,17 +52,17 @@ const findPlanQuery = createQueryExecution(
   },
 )
 
-const listPlaceQuery = createQueryExecution(
+const placeListQuery = createQueryExecution(
   `travel-plan:related-places:${travelPlanId}`,
-  listPlaceUseCase,
+  placeListUseCase,
   buildSearchFilter, // 実行時に検索条件を組み立てる
   {
     initial: 'client', // Client で初回実行。任意のタイミングで実行する 'manual' も指定可能
   },
 )
 
-const updatePlanCommand = createCommandExecution(
-  updatePlanUseCase,
+const planUpdateCommand = createCommandExecution(
+  planUpdateUseCase,
 )
 ```
 
@@ -73,11 +73,11 @@ UI 側の Execution が、命令的な UseCase を `data` / `error` / `status` /
 ### 2. Execution State から UI を宣言的に導出する
 
 ```ts
-const plan = computed(() => findPlanQuery.data.value)
-const places = computed(() => listPlaceQuery.data.value)
+const plan = computed(() => planFindQuery.data.value)
+const places = computed(() => placeListQuery.data.value)
 
 const isLoading = computed(() =>
-  findPlanQuery.pending.value || listPlaceQuery.pending.value || updatePlanCommand.pending.value,
+  planFindQuery.pending.value || placeListQuery.pending.value || planUpdateCommand.pending.value,
 )
 ```
 
@@ -90,7 +90,7 @@ Page ごとに取得データや loading 用の `ref` を二重管理せず、Ex
 const form = ref<PlanEditForm>(PlanEditForm.new()) // UI 上でのみ扱う ViewModel
 const errorMessage = ref<string | null>(null)
 
-watchQueryExecution(findPlanQuery, {
+watchQueryExecution(planFindQuery, {
   onDataUpdated(plan) {
     form.value = PlanEditForm.fromPlan(plan)
   },
@@ -99,12 +99,12 @@ watchQueryExecution(findPlanQuery, {
   },
 })
 
-watchCommandExecution(updatePlanCommand, {
+watchCommandExecution(planUpdateCommand, {
   onSuccess() {
     toast.success('更新しました。')
 
-    void findPlanQuery.refresh()
-    void listPlaceQuery.refresh()
+    void planFindQuery.refresh()
+    void placeListQuery.refresh()
   },
   onFailure(error) {
     errorMessage.value = error.userMessage
@@ -129,7 +129,7 @@ async function updatePlan(): Promise<void> {
   errorMessage.value = null
 
   try {
-    await updatePlanUseCase.execute(
+    await planUpdateUseCase.execute(
       PlanEditForm.toUpdateInput(form.value),
     )
   } catch (error) {
@@ -148,7 +148,7 @@ async function updatePlan(): Promise<void> {
 async function updatePlan(): Promise<void> {
   errorMessage.value = null
 
-  await updatePlanCommand.execute(
+  await planUpdateCommand.execute(
     PlanEditForm.toUpdateInput(form.value),
   )
 }
