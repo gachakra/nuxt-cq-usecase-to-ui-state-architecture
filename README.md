@@ -4,6 +4,10 @@ Nuxt 4 / Vue 3 / TypeScript で、**命令的な Query / Command UseCase を Rea
 
 旅行プラン領域を仮題材に、最初の Vertical Slice（1つの機能を UI から通信まで縦に通した最小実装）を実装しています。
 
+**然るべき場所で然るべきことを行い、それらを UI と淀みなく接続する。**
+
+通信は原則として UseCase の背後にある Repository / Infrastructure が担い、UI は Communication / Transport の詳細を直接扱いません。
+
 ```text
 Imperative Command / Query UseCases
 (取得・状態変更を行う命令的な UseCase)
@@ -15,13 +19,13 @@ Declarative UI
 (状態に応じて表示を決める UI)
 ```
 
-## What this looks like in UI
+## UI からどう見えるか
 
 Query と Command は実行特性が異なります。
 
 Query は Nuxt AsyncData-backed、Command は custom execution state として別々に実装します。**実行方式の違いを吸収し、UI からは共通した Reactive State として扱えることが、この Repository の特長です。**
 
-### 1. UseCase を Execution State へ接続する
+### 1. UseCase を UI 向け Reactive Execution State へ接続する
 
 ```ts
 const findPlanQuery = createQueryExecution(
@@ -52,7 +56,7 @@ UseCase 自身は Vue / Nuxt の Reactive API を知りません。
 
 UI 側の Execution が、命令的な UseCase を `data` / `error` / `status` / `pending` を持つ Reactive State へ適応します。
 
-### 2. UI は Execution State から導出する
+### 2. Execution State から UI を宣言的に導出する
 
 ```ts
 const plan = computed(() => findPlanQuery.data.value)
@@ -71,7 +75,7 @@ Execution State
 → Declarative UI
 ```
 
-### 3. imperative な処理だけ transition を監視する
+### 3. 状態遷移に反応する命令的な UI 操作だけ watcher へ接続する
 
 ```ts
 const errorMessage = ref<string | null>(null)
@@ -113,7 +117,7 @@ Promise
 
 へ戻ることを避けられます。
 
-### 4. ユーザー操作から Command を実行する
+### 4. ユーザー操作から Command を明示的に実行する
 
 ```ts
 const form = ref<PlanEditForm>(PlanEditForm.new())
@@ -135,7 +139,7 @@ async function updatePlan(): Promise<void> {
 
 Command の実行開始は UI event から明示的に行い、その後の loading / success / failure は `CommandExecution` の Reactive State と watcher に任せます。
 
-## Why this architecture exists
+## なぜこの Architecture なのか
 
 この Architecture は、次の3つの実務上の問題を解決することを目的としています。
 
@@ -153,7 +157,7 @@ Command の実行開始は UI event から明示的に行い、その後の load
      Reactive Execution State として UI から一貫して扱う
 ```
 
-一言でまとめると、**然るべき場所で然るべきことを行い、それらを UI と淀みなく接続する**ことを目指しています。
+冒頭で述べたとおり、**然るべき場所で然るべきことを行い、それらを UI と淀みなく接続する**ことを目指しています。
 
 詳しくは次を参照してください。
 
