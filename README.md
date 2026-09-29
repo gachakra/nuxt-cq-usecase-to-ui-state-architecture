@@ -35,14 +35,16 @@ Query は取得結果の再利用や refresh を前提とする Nuxt AsyncData-b
 ```ts
 // UseCase は QueryUseCase / CommandUseCase いずれかのシンプルな contract を持つ
 
+const travelPlanId = TravelPlanId.parse(useRoute().params.id as string)
+
 const findPlanUseCase = useFindPlanDetailUseCase()
 const listPlaceUseCase = useListRelatedPlaceUseCase()
 const updatePlanUseCase = useUpdatePlanUseCase()
 
 const findPlanQuery = createQueryExecution(
-  `travel-plan:detail:${travelPlanId.value}`, // Query は cache 管理用の key が必要 logging にも利用可能
+  `travel-plan:detail:${travelPlanId}`, // Query は cache 管理用の key が必要 logging にも利用可能
   findPlanUseCase,
-  () => ({ id: travelPlanId.value }), // 実行時の最新 ID を渡す
+  () => ({ id: travelPlanId }),
   {
     initial: 'server', // Server で初回実行
     lazy: true,        // navigation を block しない
@@ -50,7 +52,7 @@ const findPlanQuery = createQueryExecution(
 )
 
 const listPlaceQuery = createQueryExecution(
-  'travel-plan:related-places',
+  `travel-plan:related-places:${travelPlanId}`,
   listPlaceUseCase,
   buildSearchFilter, // 実行時に検索条件を組み立てる
   {
