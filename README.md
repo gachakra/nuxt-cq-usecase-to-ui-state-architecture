@@ -52,17 +52,20 @@ UseCase 自身は Vue / Nuxt の Reactive API を知りません。
 
 UI 側の Execution が、命令的な UseCase を `data` / `error` / `status` / `pending` を持つ Reactive State へ適応します。
 
-### 2. loading は Execution State から導出する
+### 2. UI は Execution State から導出する
 
 ```ts
+const plan = computed(() => findPlanQuery.data.value)
+const places = computed(() => listPlaceQuery.data.value)
+
 const isLoading = computed(() =>
-  listPlaceQuery.pending.value
-  || findPlanQuery.pending.value
+  findPlanQuery.pending.value
+  || listPlaceQuery.pending.value
   || updateCommand.pending.value,
 )
 ```
 
-Page ごとに loading 用の `ref` を命令的に切り替えるのではなく、Execution が既に持っている state から UI を導出します。
+Page ごとに取得データや loading 用の `ref` を二重管理せず、Execution が既に持っている state から UI を導出します。
 
 ```text
 Execution State
