@@ -429,6 +429,12 @@ Architecture Framework を先に大量実装せず、実際の Vertical Slice �
 
 ## GitHub development operations
 
+GitHub への書き込みに使う Bot は、チャット開始時にユーザーが指定した役割に合わせ、そのチャット内で一貫させる。
+
+- dev / 実装者のチャットでは、commit / push、Pull Request 作成、通常の Pull Request コメントを `gachakra-cdx-dev[bot]` で行う。
+- reviewer / レビュアーのチャットでは、Pull Request review を `gachakra-cdx-review[bot]` で行う。通常の Pull Request コメントが必要な場合も dev Bot へ切り替えず、review Bot 用の投稿経路がなければその旨を報告する。
+- 役割が明示されていないチャットで GitHub へ書き込む必要がある場合は、先に役割を確認する。操作の種類だけを理由に、チャット中に Bot identity を切り替えない。
+
 Code / documentation / configuration の変更を commit / push し、必要に応じて Pull Request を作成する場合は、Repository の `.github/workflows/cdx-dev.yml` を使用し、`gachakra-cdx-dev[bot]` identity から操作する。
 
 - Coding Agent / Codex は `CDX_DEV_PRIVATE_KEY` を直接扱わない。
