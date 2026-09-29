@@ -48,7 +48,7 @@ Declarative UI
 背景、用語、Context / Domain / Presentation / Presenter / ViewModel / PageModel / Widget、Query / Command Execution の詳細は
 [Architecture Motivation](docs/architecture-motivation.md) を参照してください。
 
-設計仕様の概要は [docs/architecture.md](docs/architecture.md)、最新の実装規約は
+設計仕様の概要は [docs/architecture-specification.md](docs/architecture-specification.md)、最新の実装規約は
 [AGENTS.md](AGENTS.md) と [docs/agent/](docs/agent/) を参照してください。
 
 ## Setup
