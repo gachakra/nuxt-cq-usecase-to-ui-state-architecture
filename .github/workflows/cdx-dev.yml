@@ -475,7 +475,7 @@ jobs:
           client-id: ${{ vars.CDX_DEV_CLIENT_ID }}
           private-key: ${{ secrets.CDX_DEV_PRIVATE_KEY }}
           permission-issues: write
-          permission-pull-requests: read
+          permission-pull-requests: write
 
       - name: Post pull request conversation comment
         env:
@@ -503,6 +503,7 @@ jobs:
           fi
 
           gh api "repos/${GH_REPO}/pulls/${PR_NUMBER}" --silent
+          echo "Verified target pull request #${PR_NUMBER}."
 
           comment_url="$(
             gh api \
