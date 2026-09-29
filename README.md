@@ -23,7 +23,7 @@ Declarative UI
 
 Query と Command は実行特性が異なります。
 
-Query は Nuxt AsyncData-backed、Command は custom execution state として別々に実装します。**実行方式の違いを吸収し、UI からは共通した Reactive State として扱えることが、この Repository の特長です。**
+Query は Nuxt AsyncData-backed、Command は custom execution state として別々に実装します。**実行方式の違いを吸収し、UI からは共通した Reactive State として扱えることが、このリポジトリの特長です。**
 
 ### 1. UseCase を UI 向け Reactive Execution State へ接続する
 
