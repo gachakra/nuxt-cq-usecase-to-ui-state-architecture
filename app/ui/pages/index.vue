@@ -14,6 +14,7 @@ import AppButton from '~/ui/components/AppButton.vue'
 import { AppButtonVariant } from '~/ui/components/AppButtonVariant'
 import TravelPlanCard from '~/ui/widgets/TravelPlanCard.vue'
 
+/* == Page Metadata == */
 useHead({
   title: 'Michi — Travel plan prototype',
   meta: [
@@ -24,11 +25,13 @@ useHead({
   ],
 })
 
+/* == Dependencies == */
 const planId = TravelPlanId.parse('demo')
 
 const findUseCase = useTravelPlanFindUseCase()
 const renameUseCase = useTravelPlanRenameUseCase()
 
+/* == Command / Query Executions == */
 const findQuery = createQueryExecution(
   `travel-plan:${planId}`,
   findUseCase,
@@ -40,14 +43,20 @@ const findQuery = createQueryExecution(
 
 const renameCommand = createCommandExecution(renameUseCase)
 
-const plan = computed(() => findQuery.data.value)
-const isLoading = computed(() => findQuery.pending.value)
-const isSaving = computed(() => renameCommand.pending.value)
-const canRetry = computed(() => findQuery.hasFailed.value)
-
+/* == View Model / Derived State == */
 const renameForm = ref<TravelPlanRenameForm>(TravelPlanRenameForm.new())
 const errorMessage = ref<string | null>(null)
 
+const plan = computed(() => findQuery.data.value)
+const isLoading = computed(
+  () => findQuery.pending.value
+    || renameCommand.pending.value,
+)
+const isLoadingPlan = computed(() => findQuery.pending.value)
+const isSaving = computed(() => renameCommand.pending.value)
+const canRetry = computed(() => findQuery.hasFailed.value)
+
+/* == Synchronization / Reactions == */
 watchQueryExecution(findQuery, {
   onDataUpdated(output) {
     renameForm.value = TravelPlanRenameForm.fromTravelPlan(output)
@@ -59,7 +68,6 @@ watchQueryExecution(findQuery, {
   },
 })
 
-/*  */
 watchCommandExecution(renameCommand, {
   onSuccess() {
     void findQuery.refresh()
@@ -71,6 +79,7 @@ watchCommandExecution(renameCommand, {
   },
 })
 
+/* == Actions == */
 async function saveTitle(): Promise<void> {
   errorMessage.value = null
 
@@ -108,7 +117,11 @@ function focusAlert(): void {
       </aside>
     </section>
 
-    <section class="workspace" aria-labelledby="workspace-title">
+    <section
+      class="workspace"
+      aria-labelledby="workspace-title"
+      :aria-busy="isLoading"
+    >
       <div class="section-heading">
         <div>
           <p class="kicker">YOUR NEXT JOURNEY</p>
@@ -138,7 +151,7 @@ function focusAlert(): void {
       </div>
 
       <div
-        v-if="isLoading"
+        v-if="isLoadingPlan"
         class="plan-skeleton"
         aria-live="polite"
       >

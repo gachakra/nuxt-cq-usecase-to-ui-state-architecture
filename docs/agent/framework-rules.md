@@ -83,6 +83,12 @@ QueryExecution の `key`、query input generation、initial execution runtime、
 
 CommandExecution に AsyncData を流用しない主な理由は、Query 向け cache / payload reuse semantics を mutation lifecycle へ持ち込まないためである。
 
+一方、UI から見た programming model は Query / Command で不必要に分断しない。Query が AsyncData により Reactive State を得るのに対し、Command だけを raw Promise として扱い、各 Page / Component が `try/catch`、pending flag、error ref 等を個別に組み立てる形は避ける。
+
+`CommandExecution` は CommandUseCase の imperative execution を `data` / `error` / `status` / `pending` を持つ Reactive State へ適応する。これにより backing mechanism は Query と異なっても、UI はどちらも Execution State から declarative に描画できる。
+
+`watchCommandExecution` はこの state を置き換えるものではなく、success / failure transition に伴う navigation、focus、feedback、related Query refresh 等の imperative reaction を構造化するために使用する。
+
 Command 成功後に Query state を再同期する必要がある場合は、`watchCommandExecution(...).onSuccess` から関連 QueryExecution の `refresh()` を呼ぶことを基本形とする。直接 cache update が必要な場合は Query lifecycle の explicit API として別途設計し、CommandExecution 自体に Query cache ownership を持たせない。
 
 UseCase boundary で Query / Command が分かれているため、将来的に read model / write model の responsibility が分岐した場合にも、それぞれの downstream mechanism を独立して発展させられる。ただし、その将来可能性だけを理由に Domain / Repository / Infrastructure を先行分離しない。
