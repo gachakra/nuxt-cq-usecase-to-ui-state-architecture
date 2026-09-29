@@ -53,7 +53,7 @@ Execution は UI-side adapter だが Component / Page そのものではない�
 
 Reusable Architecture Mechanism として `app/framework/cq-execution/` が所有する。
 
-Query / Command は implementation を同一化するのではなく、`data` / `error` / `status` / `pending` / `execute` / `clear` 等の UI vocabulary を可能な範囲で対称に保つ。
+Query / Command は implementation を同一化するのではなく、`data` / `error` / `status` / `hasFailed` / `hasSucceeded` / `pending` / `execute` / `clear` 等の UI vocabulary を可能な範囲で対称に保つ。
 
 ### 1.3 UI
 
@@ -216,6 +216,8 @@ QueryExecution は可能な限り次の vocabulary を維持する。
 data
 error
 status
+hasFailed
+hasSucceeded
 pending
 key
 execute
@@ -240,6 +242,8 @@ CommandExecution に AsyncData を流用しない。Command は invocation ご�
 data
 error
 status
+hasFailed
+hasSucceeded
 pending
 execute
 clear
@@ -312,11 +316,15 @@ deep: false
 
 Execution State を UI State の primary source とする。
 
+UI templateではExecutionのreactive member chainを直接参照せず、UI上の意味を持つ名前のcomputed stateとして公開する。
+
 ```ts
-const isLoading = computed(() => query.pending.value)
+const plan = computed(() => findQuery.data.value)
+const isLoading = computed(() => findQuery.pending.value)
+const canRetry = computed(() => findQuery.hasFailed.value)
 ```
 
-Execution が持つ state を別 `ref` へ mirror しない。
+computedによる命名はExecution Stateの複製ではない。Executionが持つstateを別の`ref`へmirrorしない。
 
 ## 8. Execution watchers
 
@@ -334,9 +342,11 @@ Command
 - onFailure
 ```
 
-`pending` / `status` は Execution State を template / computed から declarative に利用する。`onStarted` / `onSettled` は具体的な必要性が生じるまで追加しない。
+`pending` / `hasFailed` / `hasSucceeded` / `status` は Execution State を template / computed から declarative に利用する。`onStarted` / `onSettled` は具体的な必要性が生じるまで追加しない。
 
 Query の `onDataUpdated` は data synchronization hook とする。`immediate: true` の Vue watch semantics により、SSR 中に取得した data や hydration 時に既に利用可能な data も current runtime の initial observation として扱える。Form / ViewModel への imperative adaptation はここで行ってよい。
+
+`hasFailed` / `hasSucceeded` は履歴を保持するflagではなく、現在の `status` がそれぞれ `error` / `success` かを表す computed state とする。message 等の表示期間はこれらを条件に宣言し、同じ情報を callback 側で手動resetしない。
 
 Watcher は SSR / client runtime を隠蔽しない。DOM、focus、toast、navigation、scroll 等の browser-only operation を callback 内で行う場合は、利用側が `import.meta.client` 等で明示的に guard する。
 

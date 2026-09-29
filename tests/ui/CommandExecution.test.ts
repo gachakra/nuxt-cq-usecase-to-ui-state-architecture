@@ -28,9 +28,13 @@ describe('createCommandExecution', () => {
     })
     const stop = watchCommandExecution(execution, { onSuccess })
 
+    expect(execution.hasFailed.value).toBe(false)
+    expect(execution.hasSucceeded.value).toBe(false)
     const pending = execution.execute(21)
     expect(execution.pending.value).toBe(true)
     expect(execution.status.value).toBe(ExecutionStatus.Pending)
+    expect(execution.hasFailed.value).toBe(false)
+    expect(execution.hasSucceeded.value).toBe(false)
 
     await pending
     await nextTick()
@@ -38,6 +42,8 @@ describe('createCommandExecution', () => {
     expect(execution.data.value).toBe(42)
     expect(execution.pending.value).toBe(false)
     expect(execution.status.value).toBe(ExecutionStatus.Success)
+    expect(execution.hasFailed.value).toBe(false)
+    expect(execution.hasSucceeded.value).toBe(true)
     expect(onSuccess).toHaveBeenCalledTimes(1)
     expect(onSuccess).toHaveBeenCalledWith(42)
     stop()
@@ -100,6 +106,8 @@ describe('createCommandExecution', () => {
 
     expect(execution.error.value).toBe(failure)
     expect(execution.status.value).toBe(ExecutionStatus.Error)
+    expect(execution.hasFailed.value).toBe(true)
+    expect(execution.hasSucceeded.value).toBe(false)
     expect(onFailure).toHaveBeenCalledTimes(1)
 
     const uiError = onFailure.mock.calls[0]?.[0]

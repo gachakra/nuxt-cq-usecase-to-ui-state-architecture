@@ -41,6 +41,16 @@ export interface CommandExecution<Data, Input> {
   execute(input: Input): Promise<Data | undefined>
 
   /**
+   * 最新のCommand lifecycleがerrorかをstatusから導出したReactive State。
+   */
+  readonly hasFailed: ComputedRef<boolean>
+
+  /**
+   * 最新のCommand lifecycleがsuccessかをstatusから導出したReactive State。
+   */
+  readonly hasSucceeded: ComputedRef<boolean>
+
+  /**
    * Commandが実行中かをstatusから導出したReactive State。
    */
   readonly pending: ComputedRef<boolean>

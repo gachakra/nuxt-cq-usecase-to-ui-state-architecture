@@ -1,4 +1,4 @@
-import type { Ref } from 'vue'
+import type { ComputedRef, Ref } from 'vue'
 
 import type { ExecutionStatus } from '~/framework/cq-execution/shared/ExecutionStatus'
 
@@ -63,6 +63,16 @@ export interface QueryExecution<Data> {
    * watcherやlogでQuery Executionを識別するcontextとしても利用できる。
    */
   readonly key: string
+
+  /**
+   * 最新のQuery lifecycleがerrorかをstatusから導出したReactive State。
+   */
+  readonly hasFailed: ComputedRef<boolean>
+
+  /**
+   * 最新のQuery lifecycleがsuccessかをstatusから導出したReactive State。
+   */
+  readonly hasSucceeded: ComputedRef<boolean>
 
   /**
    * Query requestが実行中かを表すReactive State。

@@ -1,9 +1,10 @@
 import { useAsyncData } from '#imports'
 import { createError } from 'h3'
+import { computed } from 'vue'
 import type { Ref } from 'vue'
 
 import type { QueryExecution } from '~/framework/cq-execution/query/QueryExecution'
-import type { ExecutionStatus } from '~/framework/cq-execution/shared/ExecutionStatus'
+import { ExecutionStatus } from '~/framework/cq-execution/shared/ExecutionStatus'
 import type { QueryUseCase } from '~/framework/cq-execution/usecases/QueryUseCase'
 import { UseCaseError } from '~/framework/error/UseCaseError'
 import { UseCaseErrorPayload } from '~/framework/error/UseCaseErrorPayload'
@@ -103,6 +104,14 @@ export function createQueryExecution<Query, Output>(
   const pending = asyncData.pending
   const status = asyncData.status as Ref<ExecutionStatus>
 
+  const hasFailed = computed(
+    () => status.value === ExecutionStatus.Error,
+  )
+
+  const hasSucceeded = computed(
+    () => status.value === ExecutionStatus.Success,
+  )
+
   const execute = async (): Promise<void> => {
     await asyncData.execute()
   }
@@ -117,6 +126,8 @@ export function createQueryExecution<Query, Output>(
     error,
     execute,
     key,
+    hasFailed,
+    hasSucceeded,
     pending,
     refresh,
     status,

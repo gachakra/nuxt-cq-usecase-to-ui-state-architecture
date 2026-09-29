@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useHead } from '#imports'
-import { nextTick, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 
 import { TravelPlanId } from '~/contexts/Travel/kernel/TravelPlan/domain/ids/TravelPlanId'
 import { TravelPlanRenameForm } from '~/contexts/Travel/kernel/TravelPlan/presentation/view-models/TravelPlanRenameForm'
@@ -25,56 +25,53 @@ useHead({
 })
 
 const planId = TravelPlanId.parse('demo')
+
 const findUseCase = useTravelPlanFindUseCase()
 const renameUseCase = useTravelPlanRenameUseCase()
 
-const query = createQueryExecution(
+const findQuery = createQueryExecution(
   `travel-plan:${planId}`,
   findUseCase,
   () => ({ planId }),
   {
     initial: 'server',
-    lazy: false,
-    deep: false,
   },
 )
 
-const renameCommand = createCommandExecution(
-  renameUseCase,
-)
+const renameCommand = createCommandExecution(renameUseCase)
+
+const plan = computed(() => findQuery.data.value)
+const isLoading = computed(() => findQuery.pending.value)
+const isSaving = computed(() => renameCommand.pending.value)
+const canRetry = computed(() => findQuery.hasFailed.value)
 
 const renameForm = ref<TravelPlanRenameForm>(TravelPlanRenameForm.new())
 const errorMessage = ref<string | null>(null)
 
-watchQueryExecution(query, {
+watchQueryExecution(findQuery, {
   onDataUpdated(output) {
-
     renameForm.value = TravelPlanRenameForm.fromTravelPlan(output)
-    errorMessage.value = null
   },
 
   onFailure(error) {
-
     errorMessage.value = error.userMessage
     focusAlert()
   },
 })
 
+/*  */
 watchCommandExecution(renameCommand, {
   onSuccess() {
-
-    void query.refresh()
+    void findQuery.refresh()
   },
 
   onFailure(error) {
-
     errorMessage.value = error.userMessage
     focusAlert()
   },
 })
 
 async function saveTitle(): Promise<void> {
-
   errorMessage.value = null
 
   await renameCommand.execute(
@@ -117,7 +114,7 @@ function focusAlert(): void {
           <p class="kicker">YOUR NEXT JOURNEY</p>
           <h2 id="workspace-title">次の旅</h2>
         </div>
-        <button class="text-button" type="button" @click="query.refresh">
+        <button class="text-button" type="button" @click="findQuery.refresh">
           最新の状態を読む
           <span aria-hidden="true">↗</span>
         </button>
@@ -132,17 +129,16 @@ function focusAlert(): void {
       >
         <span>{{ errorMessage }}</span>
         <AppButton
-          v-if="query.error.value !== undefined
-            && query.data.value === undefined"
+          v-if="canRetry"
           :variant="AppButtonVariant.Secondary"
-          @click="query.refresh"
+          @click="findQuery.refresh"
         >
           もう一度試す
         </AppButton>
       </div>
 
       <div
-        v-if="query.pending.value && query.data.value === undefined"
+        v-if="isLoading"
         class="plan-skeleton"
         aria-live="polite"
       >
@@ -150,10 +146,10 @@ function focusAlert(): void {
       </div>
 
       <TravelPlanCard
-        v-else-if="query.data.value"
-        :plan="query.data.value"
+        v-else-if="plan"
+        :plan="plan"
         :form="renameForm"
-        :is-saving="renameCommand.pending.value"
+        :is-saving="isSaving"
         @update:form="renameForm = $event"
         @save="saveTitle"
       />
