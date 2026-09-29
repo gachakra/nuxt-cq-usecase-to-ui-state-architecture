@@ -12,7 +12,7 @@ Framework ownership の詳細は `docs/agent/framework-rules.md`、Presentation 
 
 ```text
 1. Meaningful Structure / Ownership (意味と責務に沿った整理)
-   → 通信、型定義、業務処理、UI 用データや UI の処理を
+   → 通信、送受信データの型、業務処理、UI 用データや UI の処理を
      semantic ownership に沿って配置する
 
 2. Query / Command Execution Semantics (取得 / 状態変更ごとの実行特性)
@@ -105,7 +105,7 @@ backing mechanism を分けることは、UI の programming model まで分断�
 ```text
 QueryUseCase (データ取得の UseCase)
 → AsyncData
-→ Reactive State (取得データ・エラー・実行状態)
+→ Reactive State (取得データ・通信や処理のエラー・実行状態)
 → Declarative UI (状態に応じて表示を決める UI)
 
 CommandUseCase (状態変更の UseCase)
@@ -120,11 +120,11 @@ CommandUseCase (状態変更の UseCase)
 ```text
 QueryUseCase (データ取得の UseCase)
 → QueryExecution (取得処理の実行状態)
-→ Reactive Execution State (取得データ・エラー・実行状態)
+→ Reactive Execution State (取得データ・通信や処理のエラー・実行状態)
 
 CommandUseCase (状態変更の UseCase)
 → CommandExecution (状態変更処理の実行状態)
-→ Reactive Execution State (処理結果・エラー・実行状態)
+→ Reactive Execution State (処理結果・通信や処理のエラー・実行状態)
 
 → Declarative UI (状態に応じて表示を決める UI)
 ```
