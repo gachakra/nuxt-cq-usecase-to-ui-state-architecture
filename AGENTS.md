@@ -29,7 +29,7 @@
 
 ```text
 1. Meaningful Structure / Ownership (意味と責務に沿った整理)
-   → 通信、型定義、業務処理、UI 用データや UI の処理を
+   → 通信、送受信データの型、業務処理、UI 用データや UI の処理を
      semantic ownership に沿って配置する
 
 2. Query / Command Execution Semantics (取得 / 状態変更ごとの実行特性)
@@ -44,7 +44,7 @@
 ```text
 Communication / Transport (通信 / 外部とのデータのやり取り)
 → Imperative Query / Command UseCases (取得・状態変更を行う命令的な UseCase)
-→ Reactive Execution State (取得データ・エラー・実行状態)
+→ Reactive Execution State (取得データ・通信や処理のエラー・実行状態)
 ├─ template / computed による declarative consumption
 └─ watchQueryExecution / watchCommandExecution
    └─ state transition に対する imperative UI reaction
@@ -93,7 +93,7 @@ Avoid (避ける構造):
 
 QueryUseCase (データ取得の UseCase)
 → AsyncData
-→ Reactive State (取得データ・エラー・実行状態)
+→ Reactive State (取得データ・通信や処理のエラー・実行状態)
 → Declarative UI (状態に応じて表示を決める UI)
 
 CommandUseCase (状態変更の UseCase)
@@ -108,11 +108,11 @@ Preferred (基本形):
 
 QueryUseCase (データ取得の UseCase)
 → QueryExecution (取得処理の実行状態)
-→ Reactive Execution State (取得データ・エラー・実行状態)
+→ Reactive Execution State (取得データ・通信や処理のエラー・実行状態)
 
 CommandUseCase (状態変更の UseCase)
 → CommandExecution (状態変更処理の実行状態)
-→ Reactive Execution State (処理結果・エラー・実行状態)
+→ Reactive Execution State (処理結果・通信や処理のエラー・実行状態)
 
 → Declarative UI (状態に応じて表示を決める UI)
 ```
@@ -132,13 +132,13 @@ UI (画面)
 次は必須 scaffold ではない。
 
 ```text
-Domain Object (業務上の意味を持つデータ)
+Domain Object (業務上の意味を持つデータや概念)
 Repository (通信や保存方法を隠す窓口)
 Mapper (通信形式と内部データの変換)
 Presenter (UI 用データ・状態への適応)
 Converter (独立した純粋変換)
 Presentation State (独立した UI 状態概念)
-PageModel (ページ単位のオーケストレーション)
+PageModel (ページ単位の処理をまとめるオーケストレーション)
 Capability (複数 Kernel を組み合わせて成立する能力)
 ```
 
