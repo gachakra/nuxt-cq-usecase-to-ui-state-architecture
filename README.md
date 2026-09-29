@@ -27,19 +27,19 @@ Query は Nuxt AsyncData-backed、Command は custom execution state として�
 const detailQuery = createQueryExecution(
   'travel-plan:detail',
   detailUseCase,
-  () => ({ id: travelPlanId.value }),
+  () => ({ id: travelPlanId.value }), // 実行時の最新 ID を渡す
   {
-    initial: 'client',
+    initial: 'client', // Client で初回実行
   },
 )
 
 const listQuery = createQueryExecution(
   'travel-plan:list',
   listUseCase,
-  buildSearchFilter,
+  buildSearchFilter, // 実行時に検索条件を組み立てる
   {
-    initial: 'server',
-    lazy: true,
+    initial: 'server', // Server で初回実行
+    lazy: true,        // navigation を block しない
   },
 )
 
@@ -49,10 +49,6 @@ const updateCommand = createCommandExecution(
 ```
 
 UseCase 自身は Vue / Nuxt の Reactive API を知りません。
-
-Query の第3引数には `queryBuilder` を渡し、`execute()` / `refresh()` のたびに現在の入力を組み立てて UseCase へ渡します。単純な Detail Query なら ID をその場で組み立て、List / Search Query なら `buildSearchFilter` のような定義済み builder をそのまま渡せます。
-
-`initial` は最初に Server / Client のどちらで実行するかを表し、`lazy` は自動実行時の navigation blocking policy を表します。`deep` は Query Output 自体に deep reactivity が本当に必要な場合だけ opt-in します。
 
 UI 側の Execution が、命令的な UseCase を `data` / `error` / `status` / `pending` を持つ Reactive State へ適応します。
 
