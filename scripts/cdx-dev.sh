@@ -126,6 +126,7 @@ cd "$repository_root"
 
 source_sha="$(git rev-parse HEAD)"
 temporary_index="$(mktemp)"
+rm -f "$temporary_index"
 trap 'rm -f "$temporary_index"' EXIT
 
 GIT_INDEX_FILE="$temporary_index" git read-tree HEAD
