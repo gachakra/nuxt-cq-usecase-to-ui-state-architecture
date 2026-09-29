@@ -37,6 +37,7 @@ Query は取得結果の再利用や refresh を前提とする Nuxt AsyncData-b
 
 const travelPlanId = TravelPlanId.parse(useRoute().params.id as string)
 
+// Provider は探索性のため Domain-first naming / local variable は Page scope で簡略化
 const findPlanUseCase = useFindPlanDetailUseCase()
 const listPlaceUseCase = useListRelatedPlaceUseCase()
 const updatePlanUseCase = useUpdatePlanUseCase()
