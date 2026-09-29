@@ -374,12 +374,16 @@ presentation/
 
 この tree を preset scaffold として要求しない。Vertical Slice で実際に責務が生じた directory だけを作る。
 
-- Presenter は read-only display ViewModel への pure transformation を基本とする。
+- Presenter は Application / Domain 側の data / value / reactive source を、UI が扱いやすい ViewModel や reactive Presentation state へ適応する responsibility を持つ。pure transformation に限定しない。
+- `useAsXxxForm` のような reactive adapter は Presenter として `presentation/presenters/` に置く。reactive であることだけを理由に `states/` へ移動しない。
 - ViewModel / Form は UI purpose-oriented naming を使い、`XxxForm` は ViewModel の一種として `view-models/` を canonical placement とする。
 - Form 専用の `forms/` umbrella directory は作らない。
-- `states/` は Context Presentation が所有する reactive lifecycle mechanism の optional directory とし、`useAsXxxForm` のような Form lifecycle adapter と、独立 identity / lifecycle を持つ named Presentation State の両方を置ける。Form adapter のために独立 `XxxState` concept を作らない。
+- ViewModel / Form の standard / unique / pure conversion は `XxxForm.fromXxx(...)` / `XxxForm.toXxxInput(...)` のように ViewModel 自身が所有してよい。独立 conversion responsibility が成立する場合のみ `presentation/converters/` へ分離する。
+- `states/` は禁止しないが、reactive なものを置く directory ではない。Presenter / ViewModel / PageModel / component-local state / app-wide Store のどれにも自然に所有されず、独立 identity / lifecycle / sharing semantics を持つ Context Presentation state concept が成立する場合のみ導入する。
+- Context 固有の navigation selection、複数 UI で共有する comparison state / interaction mode 等は `states/` の候補になり得る。一方、application-wide navigation / sidebar / drawer 等は `app/stores/` の ownership を検討する。
+- server から取得する menu / selectable options 等は、取得 lifecycle を QueryExecution が所有する。UI purpose の representation が必要なら ViewModel、そこへの adaptation が必要なら Presenter を検討し、server data であること自体を Presentation State の導入理由にしない。
 - `options/` / `validations/` は、単純な companion operation では足りない独立 policy が成立した場合のみ導入する。
-- Presentation boundary の複雑な representation conversion は `Converter`、Infrastructure の transport / persistence mapping は `Mapper` と呼び分ける。generic `Converter<S, D>` / `Mapper<S, D>` abstraction は先回りで作らない。
+- Presentation boundary の独立した pure representation conversion は `Converter`、Infrastructure の transport / persistence mapping は `Mapper` と呼び分ける。generic `Converter<S, D>` / `Mapper<S, D>` abstraction は先回りで作らない。
 - `useXxx` は既存の `Xxx` concept への accessor / reactive adapter として扱う。
 - state-management mechanism は隠蔽してよいが、scope / identity / lifetime は API contract とする。
 - PageModel は必須 abstraction ではない。Page が Execution / Presentation API を直接 declarative に composition して十分明瞭な場合は作らない。複数 Execution、Form、navigation、notification 等の page-specific orchestration が実際に生じ、Page Component から responsibility を分離する必要が出た時点で導入する。導入時は configured Nuxt pages directory（この Repository では `app/ui/pages/`）内の対応 page file と同じ route directory に colocateし、独立した `page-models/` directory へ集約しない。将来の複雑化を予測して先回りで作らない。
