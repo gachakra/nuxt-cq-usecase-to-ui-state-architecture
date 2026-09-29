@@ -41,7 +41,7 @@ export function useTravelPlanForm() {
 ただし配置は:
 
 ```text
-contexts/.../presentation/states/useAsTravelPlanEditForm.ts
+contexts/.../presentation/presenters/useAsTravelPlanEditForm.ts
 ```
 
 のように、その function が持つ architectural responsibility / ownership で決める。
@@ -113,11 +113,12 @@ Module-scope の mutable reactive singleton は SSR request 間で state leak �
 
 ```text
 Context-specific reactive Form adaptation
-→ contexts/.../presentation/states/useAsXxxForm.ts
-  (`XxxState` concept は不要)
+→ contexts/.../presentation/presenters/useAsXxxForm.ts
+  (Presenter として UI 用 reactive state へ適応する)
 
 Independent Context Presentation State
 → contexts/.../presentation/states/useXxxState.ts
+  (独立 identity / lifecycle / sharing semantics がある場合のみ)
 
 Application-wide shared reactive state
 → app/stores/useXxxStore.ts
@@ -129,7 +130,9 @@ Architecture-independent technical helper
 → app/support/
 ```
 
-`useXxx` prefix を持つこと自体は placement rule ではない。
+`ref` / `reactive` を使うこと自体は placement rule ではない。例えば `useAsXxxForm` が reactive lifecycle を持っても、Application / Domain 側の data / state を UI 用 ViewModel へ適応する責務である限り Presenter に置く。
+
+`useXxx` prefix を持つこと自体も placement rule ではない。
 
 ## 3. Barrel files
 
@@ -171,7 +174,7 @@ useUserDetailPageModel.ts
 
 `useXxx` / `useAsXxx` / `createXxx` / `watchXxx` の function-primary module を PascalCase にしない。
 
-`useAsXxxForm` は、別 representation を reactive `XxxForm` へ適応する API の naming として使用できる。Pure conversion 自体は `XxxForm.fromXxx(...)` / `XxxForm.toXxxInput(...)` 等の Form companion が owner となる。
+`useAsXxxForm` は、別 representation / reactive source を reactive `XxxForm` へ適応する Presenter API の naming として使用できる。Canonical placement は `presentation/presenters/`。Pure conversion 自体は `XxxForm.fromXxx(...)` / `XxxForm.toXxxInput(...)` 等の Form companion、または独立 responsibility が成立する場合の `presentation/converters/` が owner となる。
 
 ### PageModel naming
 
@@ -348,7 +351,39 @@ framework adaptation
 return public shape
 ```
 
-空行だけで十分に構造が見える場合、section comment を追加しない。
+通常の function processing phase は、空行だけで十分に構造が見える場合、section comment を追加しない。
+
+一方、Page / PageModel、また必要に応じて Widget 等で、複数の architecture-level responsibility を同一 scope に composition する UI orchestration code は別とする。
+
+この種の code は記述量が一定以上になりやすく、空行だけでは ownership / responsibility boundary を追いにくくなるため、section comment で区分することを基本とする。
+
+基本となる区分は次のとおり。
+
+```text
+Dependencies
+Executions
+Presentation State
+Synchronization / Reactions
+Actions
+```
+
+これは固定された必須 section の一覧ではない。実際に存在する responsibility に応じて section を省略・追加・具体化してよい。
+
+例えば Query / Command を区別して示す場合や、ViewModel / derived state を明示する場合は、次のように具体化できる。
+
+```ts
+/* == Dependencies == */
+
+/* == Command / Query Executions == */
+
+/* == View Model / Derived State == */
+
+/* == Synchronization / Reactions == */
+
+/* == Actions == */
+```
+
+これらは code の逐語説明や単純な processing phase の label ではなく、UI orchestration に現れる architectural responsibility の境界を可視化するための comment である。
 
 ## 9. Do not add empty lines mechanically
 

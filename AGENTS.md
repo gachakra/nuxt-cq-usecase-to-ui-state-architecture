@@ -13,59 +13,66 @@
 
 ## Documentation priority
 
-現在の `docs/architecture.md` は初期 Vertical Slice 時点の設計書であり、今後人間向けに再構成予定である。
+人間向けの設計背景・動機は `docs/architecture-motivation.md`、現在の Architecture Specification は `docs/architecture-specification.md` を参照する。
 
-それまでの間、`AGENTS.md` と `docs/agent/` は最新の operational rule として扱う。
+実装時の operational rule は `AGENTS.md` と `docs/agent/` を Source of Truth とする。
 
-既存 `docs/architecture.md` と `docs/agent/` が明示的に衝突する場合、`docs/agent/` に記載された対象については `docs/agent/` を優先する。
+`docs/architecture-specification.md` と `docs/agent/` が明示的に衝突する場合、実装判断については `AGENTS.md` / `docs/agent/` を優先する。Specification 側の記述も後続変更で整合させる。
 
 既存コードには旧命名・旧ファイル配置・旧 formatting が残っている可能性がある。既存コードを新規コードの前例として扱わず、本資料を優先する。ただし、依頼されていない一括リファクタリングは行わない。
 
 ## Core architecture
 
-この Architecture の中心課題は、**UI と非同期の Communication / Application Operation を一貫した形で接続すること**である。
+人間向けの設計動機と用語説明は `docs/architecture-motivation.md` を参照する。
+
+この Architecture は、次の3つを中核の動機とする。
 
 ```text
-Communication / Application Operation
-↕
-Imperative CQ UseCases
-↕
-Reactive Execution State
-↕
-Declarative UI
+1. Meaningful Structure / Ownership (意味と責務に沿った整理)
+   → 通信、送受信データの型、業務処理、UI 用データや UI の処理を
+     semantic ownership に沿って配置する
+
+2. Query / Command Execution Semantics (取得 / 状態変更ごとの実行特性)
+   → Query は read-oriented、Command は operation-oriented な lifecycle として分ける
+
+3. Consistent UI Programming Model (UI から見た一貫した扱い方)
+   → backing mechanism は分けても、どちらも Reactive Execution State を介して UI へ接続する
 ```
 
 実装上の backbone は次とする。
 
 ```text
-Imperative CQ UseCases
-→ createQueryExecution / createCommandExecution
-→ Reactive Execution State
+Communication / Transport (通信 / 外部とのデータのやり取り)
+→ Imperative Query / Command UseCases (取得・状態変更を行う命令的な UseCase)
+→ Reactive Execution State (取得データ・通信や処理のエラー・実行状態)
 ├─ template / computed による declarative consumption
 └─ watchQueryExecution / watchCommandExecution
    └─ state transition に対する imperative UI reaction
+→ Declarative UI (状態に応じて表示を決める UI)
 ```
 
+- Communication / Transport と Request / Response 型を UI へ散在させず、必要な boundary の背後へ閉じ込める。
+- Context / Kernel / Capability は code を Domain meaning / ownership に沿って整理するための boundary とする。
 - UseCase は imperative な Application Operation。
 - Execution は UseCase と Vue / Nuxt UI の間を Reactive State で接続する UI-side mechanism。
 - UI は loading / data / error / status 等を Execution State から declarative に利用する。
-- `watchQueryExecution` / `watchCommandExecution` は通常の Vue `watch` を CQ 向け callback vocabulary へ構造化する mechanism とする。Query の `onDataUpdated` は SSR / hydration を含む current runtime の data synchronization に利用できる。browser-only operation は callback 利用側で `import.meta.client` 等を用いて guard する。
-- Watcher の最小 callback は Query が `onDataUpdated` / `onFailure`、Command が `onSuccess` / `onFailure`。`pending` / `status` は Execution State から declarative に利用し、`onStarted` / `onSettled` は先回りで追加しない。
-- Execution State を別 `ref` へ複製して二重管理しない。
+- `watchQueryExecution` / `watchCommandExecution` は通常の Vue `watch` を CQ 向け callback vocabulary へ構造化する mechanism とする。Query の `onDataUpdated` は SSR / hydration を含む current runtime の data synchronization / Presentation adaptation に利用できる。browser-only operation は callback 利用側で `import.meta.client` 等を用いて guard する。
+- Watcher の最小 callback は Query が `onDataUpdated` / `onFailure`、Command が `onSuccess` / `onFailure`。Execution State から declarative に導出できる loading / status 等を watcher callback で二重管理しない。
+- Execution State の Error object 等を意味なく別 `ref` へ mirror しない。一方、Error message、Form、feedback 等の purpose-specific Presentation state / projection は、独立した UI meaning がある場合に watcher から更新してよい。
 - Query / Command は内部実装を同一化するのではなく、`data` / `error` / `status` / `pending` / `execute` / `clear` 等の UI vocabulary を可能な範囲で対称に保つ。
 
-### Why Query / Command are separated
+### Query / Command execution semantics
 
 Query / Command separation の主要な実務上の理由は、read と mutation で Execution lifecycle、特に cache / reuse semantics が異なることにある。
 
 ```text
-Query
-→ read-oriented lifecycle
+Query (データ取得)
+→ Read-oriented Lifecycle (取得結果の再利用を前提とするライフサイクル)
 → keyed data reuse / SSR payload hydration / dedupe / refresh
 → Nuxt AsyncData
 
-Command
-→ operation-oriented lifecycle
+Command (作成・更新・削除などの状態変更)
+→ Operation-oriented Lifecycle (呼び出し自体に意味があるライフサイクル)
 → invocation ごとに UseCase を実行
 → Query 向け cache semantics を持ち込まない
 → custom CommandExecution
@@ -77,32 +84,67 @@ UseCase boundary ですでに Query / Command を分けておくことは、将�
 
 Command 成功によって Query が stale になった場合は、`watchCommandExecution(...).onSuccess` を synchronization point として関連 Query の `refresh()` を行うことを default とする。Command result を `query.data` へ直接代入することは default にせず、直接 cache synchronization が必要になった場合のみ Query lifecycle を所有する explicit API を設計する。
 
+### Consistent UI programming model
+
+Query / Command で backing lifecycle を分けても、UI から見た非同期 Application Operation の programming model は可能な範囲で揃える。
+
+```text
+Avoid (避ける構造):
+
+QueryUseCase (データ取得の UseCase)
+→ AsyncData
+→ Reactive State (取得データ・通信や処理のエラー・実行状態)
+→ Declarative UI (状態に応じて表示を決める UI)
+
+CommandUseCase (状態変更の UseCase)
+→ Promise
+→ page-level try/catch
+→ Ad-hoc Refs (その場ごとの実行中・エラー用 ref)
+→ Imperative State Management (画面ごとの命令的な状態管理)
+```
+
+```text
+Preferred (基本形):
+
+QueryUseCase (データ取得の UseCase)
+→ QueryExecution (取得処理の実行状態)
+→ Reactive Execution State (取得データ・通信や処理のエラー・実行状態)
+
+CommandUseCase (状態変更の UseCase)
+→ CommandExecution (状態変更処理の実行状態)
+→ Reactive Execution State (処理結果・通信や処理のエラー・実行状態)
+
+→ Declarative UI (状態に応じて表示を決める UI)
+```
+
+Command の pending / success / error lifecycle を Page ごとに `try/catch` と ad-hoc state で再実装しない。loading / data / error / status は Execution State から declarative に利用し、success / failure に伴う navigation、focus、feedback、related Query refresh 等の imperative reaction / Presentation projection だけを watcher へ接続する。
+
 ### Minimal core and optional expansion
 
 Architecture を成立させる最小構成は次でよい。
 
 ```text
-UI
+UI (画面)
 → createQueryExecution / createCommandExecution
-→ QueryUseCase / CommandUseCase
+→ QueryUseCase / CommandUseCase (取得 / 状態変更のアプリケーション処理)
 ```
 
 次は必須 scaffold ではない。
 
 ```text
-Domain Object
-Repository
-Mapper
-Presenter
-Converter
-Presentation State
-PageModel
-Capability
+Domain Object (業務上の意味を持つデータや概念)
+Repository (通信や保存方法を隠す窓口)
+Mapper (通信形式と内部データの変換)
+Presenter (UI 用データ・状態への適応)
+Converter (独立した純粋変換)
+Presentation State (独立した UI 状態概念)
+PageModel (ページ単位の処理をまとめるオーケストレーション)
+Capability (複数 Kernel を組み合わせて成立する能力)
 ```
 
 これらは Vertical Slice で具体的 responsibility が生じた場合のみ導入する。
 
-Architecture の目的は abstraction を積み上げることではなく、Communication / Application Operation の結果を Reactive State として UI へ接続し、その consumption と state-transition reaction を一貫した vocabulary で扱うことにある。
+Architecture の目的は abstraction を積み上げることではなく、responsibility が存在するときに正しい ownership / boundary を与え、それらを Reactive Execution State を介して UI へ一貫して接続することにある。
 
 ## Top-level ownership
 
@@ -129,20 +171,22 @@ app/
 
 Context-specific Presentation の詳細は `docs/agent/presentation-rules.md` を参照する。
 
-- Presenter は UseCase Output / Domain Object から read-only な表示用 ViewModel への pure transformation を基本とする。
+- Presentation は UI で必要な ViewModel と、それらへ適応する Presenter 等を所有する。
+- Presenter は Application / Domain 側の data / state を UI が扱いやすい ViewModel や reactive Presentation state へ適応し、必要に応じて UI-side lifecycle を所有する。pure function に限定しないが、stateless な pure conversion だけで責務が完結する場合は ViewModel companion / Converter を owner とする。
 - `XxxForm` は UI-purpose ViewModel の一種であり、canonical placement は `presentation/view-models/` とする。Form 専用の `forms/` umbrella directory は作らない。
 - 標準的な編集 flow は `QueryExecution.data → useAsXxxForm → reactive XxxForm → XxxForm.toXxxInput → CommandExecution` とする。
-- Form の標準的かつ一意な pure conversion は `XxxForm.fromXxx(...)` / `XxxForm.toXxxInput(...)` のように same-name companion object が所有してよい。
-- `useAsXxxForm` は別 representation を reactive `XxxForm` へ適応する API として使用できる。内部で `XxxForm.fromXxx(...)` を呼んでよいが、conversion rule 自体の owner は Form に残す。
+- `useAsXxxForm` のような reactive adapter は Presenter として `presentation/presenters/` に置く。reactive であることだけを理由に `states/` へ移動しない。
+- Form / ViewModel の標準的かつ一意な pure conversion は `XxxForm.fromXxx(...)` / `XxxForm.toXxxInput(...)` のように same-name companion object が所有してよい。独立 conversion responsibility が成立する場合のみ `presentation/converters/` へ分離する。
 - `XxxForm.toXxxInput(...)` が返す UseCase Input は Presentation が知ってよい Application contract だが、Form から HTTP Request DTO / transport schema を参照してはならない。
-- 通常の Form editing lifecycle は Form 用 reactive adapter が所有し、その adapter は `presentation/states/useAsXxxForm.ts` に置ける。Form とは別の named reactive identity / lifecycle が本当に成立する場合のみ独立 `XxxState` を導入する。
+- `presentation/states/` は禁止しない。ただし、独立 identity / lifecycle / sharing semantics を持つ named Presentation State が本当に成立する場合のみ導入する。単に `ref` / `reactive` を使うこと、Form が reactive であること、server data を UI で利用することは導入理由にしない。
+- server から取得する menu / selectable option 等は、取得 lifecycle を QueryExecution が所有する。UI representation が必要なら ViewModel、そこへの adaptation が必要なら Presenter を検討する。
 - `options/` / `validations/` / `converters/` は独立した policy / conversion responsibility が生じた場合のみ導入し、単純かつ一意な operation は ViewModel / Form の same-name companion object を優先する。
 - `useXxx` / `useAsXxx` は、それ自体を concept にせず、先に意味が定義された `Xxx` への Vue/Nuxt accessor / reactive adapter として扱う。
-- PageModel は Nuxt Page ごとの必須 abstraction ではない。Page が Execution / Context Presentation API を直接 declarative に composition して十分読みやすい場合は作らない。複数 Execution、Form、refresh、navigation、notification 等の page-specific orchestration が実際に生じ、Page から分離する意味が出た時点で導入する。導入時は configured Nuxt pages directory（この Repository では `app/ui/pages/`）内の対応 page file の近くへ colocate し、専用の `page-models/` 集約 directory は作らない。将来必要になりそうという理由だけで先回りして作らない。
-- Context 内で完結する state は Context Presentation に残し、Application-wide shared state のみ `app/stores/` の候補とする。
+- PageModel は Nuxt Page ごとの必須 abstraction ではない。Page が Execution / Context Presentation API を直接 declarative に composition して十分読みやすい場合は作らない。複数 Execution、Form、refresh、navigation、notification 等の page-specific orchestration が実際に生じ、Page から分離する意味が出た時点で導入する。導入時は configured Nuxt pages directory（この Repository では `app/ui/pages/`）内の対応 page file の近くへ colocate し、専用の `page-models/` 集約 directory は作らない。
+- Context 内で独立した Presentation State concept が成立する場合は Context Presentation に置ける。Application-wide navigation / sidebar / global overlay 等の shared state は `app/stores/` の ownership を検討する。
 - `ref` / `reactive` / `useState` / Pinia / provide-inject 等の mechanism は隠蔽してよいが、local / provider / request / application-wide という scope / lifetime は observable contract として明示する。
 - SSR で request 間共有され得る module-scope mutable reactive state を作らない。
-- Execution が既に所有する `data` / `error` / `status` / `pending` 等は Presentation state として複製しない。
+- Execution が既に所有する `data` / `error` / `status` / `pending` 等を、そのまま同じ意味の Presentation state として複製しない。ただし Form、feedback message、selection 等の purpose-specific UI state への projection は別 responsibility として持てる。
 
 ## Framework
 
@@ -252,7 +296,7 @@ Vue composable 自体を禁止するわけではない。`useXxx()` のような
 例:
 
 ```text
-contexts/.../presentation/states/useAsTravelPlanEditForm.ts
+contexts/.../presentation/presenters/useAsTravelPlanEditForm.ts
 app/stores/useAppShellStore.ts
 app/framework/cq-execution/...
 app/support/...

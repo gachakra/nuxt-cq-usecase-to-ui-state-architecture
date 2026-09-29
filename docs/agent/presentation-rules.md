@@ -4,7 +4,7 @@
 
 ## 1. Presentation ownership
 
-Context-specific な UI representation / editing meaning は Context の `presentation/` が所有する。
+Context-specific な UI representation / adaptation / editing meaning は Context の `presentation/` が所有する。
 
 責務が実際に存在する場合、次のような purpose-oriented directory を使用できる。
 
@@ -20,35 +20,87 @@ contexts/.../presentation/
 
 この tree を preset scaffold として要求しない。空 directory や将来用 category を先に作らず、Vertical Slice で責務が実際に生じた時だけ導入する。
 
+この Repository では各 category を次の意味で使う。
+
+```text
+Presentation
+= UI で必要なデータモデルと、それらへ適応する処理を所有する領域
+
+Presenter
+= Application / Domain 側のデータや状態を、
+  UI が扱いやすいデータモデルやリアクティブ状態へ適応する処理
+
+ViewModel
+= 画面の用途に合わせたデータモデル。Form、ListItem、Option 等
+
+Converter
+= Presentation model と Application / Domain representation 間の
+  独立した pure conversion responsibility
+
+Presentation State
+= Presenter / ViewModel だけでは表せない、
+  独立 identity / lifecycle / sharing semantics を持つ UI state concept
+```
+
 Form 専用の `forms/` umbrella directory は作らない。Form は ViewModel の一種として扱い、周辺責務は model type ではなく responsibility ごとに horizontal に分ける。
+
+`ref` / `reactive` を使うかどうかは file placement の第一基準にしない。pure だった Presenter が reactive lifecycle を持つようになったことだけを理由に `presenters/` から `states/` へ移動するような分類は避ける。
 
 ## 2. Presenter
 
-Presenter は UseCase Output / Domain Object / Application Value を read-only な表示用 ViewModel へ変換する pure transformation を基本とする。
+Presenter は Application / Domain 側の data / value / reactive source を、UI が扱いやすい ViewModel や reactive Presentation state へ適応する responsibility を持つ。
 
-ただし Presenter は必須ではない。Execution data を template / computed から直接利用して十分な read-only UI では導入しない。
+Presenter は pure function に限定しない。Presenter の中心責務は、Application / Domain 側の data / state を UI が扱いやすい representation / reactive state へ適応し、その Presentation-side lifecycle を必要に応じて所有することにある。
 
-Presenter は label / formatting / display decision 等、表示目的の projection を所有できる。
-
-Presenter は原則として次を所有しない。
+例えば次を所有できる。
 
 ```text
-reactive editing state
-draft / dirty / reset lifecycle
-UseCase execution
-Repository / HTTP
-navigation
-toast / notification
-page-wide workflow orchestration
+QueryExecution.data → reactive Form adaptation
+source data update → ViewModel / Form synchronization
+UI-purpose reactive lifecycle
+display-oriented derivation tied to Presentation adaptation
 ```
+
+一方、stateless な source → ViewModel の pure conversion だけで責務が完結する場合は Presenter とせず、ViewModel の same-name companion object または `presentation/converters/` を owner とする。
 
 例:
 
 ```text
-TravelPlanPresenter
+presentation/presenters/
+├─ useAsTravelPlanEditForm.ts
+└─ useAsUserSearchResult.ts
 ```
 
-UiError 自体を UI-facing error representation として扱う。通常の error message 表示のためだけに `XxxErrorPresenter` を追加しない。Command の raw Error と Query の Nuxt/H3-normalized Error は、どちらも `UiError.from()` で安全な表示用 Error へ変換する。
+`useAsXxxForm` のような reactive adapter は Presenter として扱う。reactive であることだけを理由に `presentation/states/` へ置かない。
+
+Presenter は ViewModel の pure conversion rule を所有するためだけに作らない。Presenter 内部で pure conversion を利用することはよいが、pure conversion だけで abstraction の責務が完結するなら Presenter ではない。
+
+standard / unique / pure conversion がその ViewModel に自然に属する場合は same-name companion object を使用する。
+
+```text
+TravelPlanEditForm.fromTravelPlan(...)
+TravelPlanEditForm.toUpdateInput(...)
+```
+
+conversion が複数 source / destination / policy を持つ等、独立 responsibility になった場合は `presentation/converters/` へ分離する。
+
+Presenter は原則として次を所有しない。
+
+```text
+UseCase execution semantics
+Repository / HTTP
+transport DTO / schema
+navigationそのものの実行
+toast / notification service
+page-wide workflow orchestration
+application-wide shared state
+```
+
+navigation、focus、feedback 等を行う契機となる Presentation projection / reactive adaptation は所有できるが、page-wide workflow の orchestration owner は Page / PageModel とする。
+
+Presenter は必須ではない。Execution data や Domain / Application representation を template / computed から直接利用して十分明瞭な UI では導入しない。
+
+UiError 自体を UI-facing error representation として扱ってよい。通常の error message 表示のためだけに `XxxErrorPresenter` を追加しない。
 
 ## 3. ViewModel and Form
 
@@ -131,21 +183,31 @@ User
 const form = useAsUserEditForm(query.data)
 ```
 
+`useAsUserEditForm` は Presenter であり、canonical placement は `presentation/presenters/` とする。
+
+```text
+presentation/
+├─ presenters/
+│  └─ useAsUserEditForm.ts
+└─ view-models/
+   └─ UserEditForm.ts
+```
+
 `useAsUserEditForm` は reactive adaptation / editing lifecycle を所有し、内部で `UserEditForm.fromUser(...)` 等を利用してよい。
 
-ただし conversion rule 自体の semantic owner は `UserEditForm` に残す。
+ただし pure conversion rule 自体の semantic owner は `UserEditForm` または、独立 responsibility が成立する場合の Converter に残す。
 
 ```text
 UserEditForm.fromUser(...)
-= pure representation conversion
+= ViewModel-owned pure representation conversion
 
 useAsUserEditForm(...)
-= reactive adaptation / editing lifecycle
+= Presenter-owned reactive adaptation / editing lifecycle
 ```
 
 `useAsXxxForm` に `QueryExecution` object 全体を渡すことを default にしない。Execution mechanism ではなく、原則として `query.data` 等の reactive source / value を入力とする。
 
-Query data の再取得時に編集中 Form を自動 replace するか、初期化だけに使うかは observable lifecycle semantics である。Form adapter ごとに意図を明示し、dirty な編集を暗黙に破棄しない。
+Query data の再取得時に編集中 Form を自動 replace するか、初期化だけに使うかは observable lifecycle semantics である。Presenter ごとに意図を明示し、dirty な編集を暗黙に破棄しない。
 
 ### 3.3 Form と persisted Draft の境界
 
@@ -177,7 +239,7 @@ Presentation State が持つ `current draft` 等の語は reactive editing state
 
 ## 4. Presentation conversion
 
-UseCase Output / Application Value / Domain Object と Presentation model 間の変換は Presentation Boundary の責務。
+UseCase Output / Application Value / Domain Object と Presentation model 間の pure conversion は Presentation Boundary の責務。
 
 変換がその ViewModel / Form にとって standard かつ一意なら、same-name companion object の concept-owned operation を第一選択にできる。
 
@@ -200,66 +262,85 @@ external dependency required by conversion
 
 ```text
 Presenter
-= read-only display purpose への projection
+= Application / Domain 側の data / state を
+  UI 用 ViewModel / reactive Presentation state へ適応する
 
 Converter
-= Presentation model と Application / Domain representation 間の conversion
+= Presentation model と Application / Domain representation 間の
+  independent pure conversion
 
 Mapper
-= transport / persistence representation と Domain / Application value 間の mapping
+= transport / persistence representation と
+  Domain / Application value 間の mapping
 = Infrastructure ownership
 ```
 
-例:
+Presenter が内部で ViewModel companion / Converter を呼ぶことはよい。ただし pure conversion だけを担当する object を Presenter と呼ばない。
 
-```text
-TravelPlanPresenter.toOverview(...)
-TravelPlanEditFormConverter.fromDetails(...)
-TravelPlanEditFormConverter.toUpdateInput(...)
-TravelPlanMapper.toDomain(...)
-```
-
-Form conversion を Presenter に混ぜない。
+既存コードに pure conversion だけを担当する Presenter が残っている場合、それは旧 convention の実装として扱う。例えば現在の `TravelPlanPresenter.toOverview(...)` は新規実装の前例にせず、その Vertical Slice を変更する際に、標準かつ一意な変換なら ViewModel companion、独立した変換責務なら Converter へ移すことを検討する。
 
 Generic `Converter<S, D>` / `Mapper<S, D>` abstraction は先回りで作らない。
 
 ## 5. Presentation State
 
-`presentation/states/` は Context Presentation が所有する **reactive lifecycle mechanism** の optional directory とする。
+`presentation/states/` は禁止しない。ただし **reactive なものを置く directory** ではない。
 
-ここには次の2種類を置ける。
+Presenter / ViewModel / PageModel / component-local state / app-wide Store のどれにも自然に所有されず、Context Presentation に属する独立した state concept が成立する場合のみ使用する。
 
-```text
-useAsXxxForm.ts
-= 既存 representation を reactive XxxForm へ適応する Form lifecycle adapter
+導入条件の例:
 
-XxxState.ts / useXxxState.ts
-= Form とは別に独立 identity / lifecycle contract が成立する Presentation State
-```
+- plain ViewModel だけでは表せない independent identity / lifecycle がある。
+- 複数の Presentation consumer から同じ state identity を共有する意味がある。
+- reset / replace / dispose 等の lifecycle owner を説明できる。
+- scope が local per invocation / provider-scoped 等の observable contract として説明できる。
+- Page 固有 orchestration ではなく、Context Presentation に reusable meaning がある。
 
-`useAsXxxForm` を置くために独立した `XxxState` concept を作る必要はない。
-
-一方、`XxxState` / `useXxxState` を導入する場合は、単に `ref` / `reactive` を使用したこと、Form が dirty / reset / replace を持つこと、値が state であることだけを理由にしない。
-
-導入条件:
-
-- plain ViewModel だけでは表せない identity / lifecycle がある。
-- `initial snapshot` / `current draft` / `dirty` / `touched` / `reset` / `replace` 等が一つの coherent contract を形成する。
-- その意味が concrete Page 固有ではなく Context Presentation に属する。
-- local per invocation / provider-scoped 等の scope と reset / dispose owner を説明できる。
-
-独立 State が本当に必要な場合の例:
+候補になり得る例:
 
 ```text
-presentation/
-└─ states/
-   ├─ TravelPlanComparisonState.ts
-   └─ useTravelPlanComparisonState.ts
+Context-specific Navigation Selection
+(同じ機能領域の複数 UI で共有するナビゲーション選択状態)
+
+Comparison State
+(複数画面 / Widget で共有する比較対象の選択状態)
+
+Reusable Interaction Mode
+(機能領域内で共有する表示・操作モード)
 ```
 
-`useXxxState` のように `State` を名前へ含める場合は、`XxxState` という Form とは別の独立 contract を説明できることを条件とする。単に stateful function だから `State` を付けない。
+ただし ownership を優先する。
 
-Form 自体を reactive に適応する場合は `presentation/states/useAsTravelPlanEditForm.ts` のように、先行 concept である `TravelPlanEditForm` への adaptation を名前で表してよい。これは独立 `TravelPlanEditState` の導入を意味しない。
+```text
+page-specific navigation / workflow state
+→ Page / PageModel
+
+component-local state
+→ Component
+
+application-wide navigation / sidebar / drawer
+→ app/stores/
+
+Execution data / error / status / pending
+→ Execution
+
+Query / Domain data → reactive Form adaptation
+→ Presenter
+```
+
+例えば application navigation 全体、sidebar、drawer 等は Context-specific Presentation State ではなく `app/stores/` の候補とする。
+
+server から menu / selectable options を取得する場合も、「server data だから State」にはしない。
+
+```text
+Server Data (サーバー取得データ)
+→ QueryExecution (取得 lifecycle)
+→ ViewModel (UI 用の menu / option data model。必要な場合)
+→ Presenter (UI 用 representation / reactive state への適応。必要な場合)
+```
+
+named Presentation State が別途必要かどうかは、その menu data とは独立した identity / lifecycle / sharing semantics が存在するかで判断する。
+
+`useAsXxxForm` を置くために `states/` を使わない。Form が reactive かどうかは Presenter / ViewModel ownership を変えない。
 
 `states/` へ置かないもの:
 
@@ -267,28 +348,10 @@ Form 自体を reactive に適応する場合は `presentation/states/useAsTrave
 component-local な小さな state
 page-specific coordination
 Execution data / error / status / pending の mirror
+Application / Domain → UI の adaptation mechanism
 application-wide shared state
 Repository / HTTP
 UseCase orchestration
-```
-
-それぞれの owner:
-
-```text
-component-local state
-→ component
-
-page-specific coordination
-→ page / PageModel
-
-Execution state
-→ Execution
-
-application-wide shared identity
-→ app/stores/
-
-Repository / HTTP / UseCase orchestration
-→ corresponding Domain / Application / Infrastructure / PageModel responsibility
 ```
 
 ## 6. Selectable option policy
@@ -368,7 +431,11 @@ rule 数が増える、複数 policy がある、複数 UI で再利用する、
 validations/TravelPlanEditFormValidation.ts
 ```
 
-Validation は「何が invalid か」を判定する。Presentation State は `touched` 等の lifecycle と「いつ error を表示するか」を所有する。
+Validation は「何が invalid か」を判定する。
+
+Form-local な `touched` / `dirty` / error 表示 timing 等の editing lifecycle は、通常、その Form を reactive に適応する Presenter / Form adapter、または scope が Component 内だけなら Component-local state が所有する。
+
+それらが複数 consumer で共有される独立した identity / lifecycle / sharing semantics を持つ state concept として成立した場合のみ、Presentation State へ分離する。
 
 Server / UseCase から返る validation failure を Presentation validation で再判定しない。必要に応じて UiError や Form error representation へ変換する。
 
@@ -376,9 +443,9 @@ Server / UseCase から返る validation failure を Presentation validation で
 
 `useXxx` / `useAsXxx` は concept 自体ではない。
 
-> `useXxx` は、先に定義された `Xxx` capability / model / state を現在の Vue/Nuxt context で利用可能にする accessor / adapter。
+> `useXxx` は、先に定義された `Xxx` capability / model / state / dependency を現在の Vue/Nuxt context で利用可能にする accessor / adapter。
 >
-> `useAsXxx` は、別 representation を `Xxx` として reactive に適応することを名前で明示する。
+> `useAsXxx` は、別 representation / reactive source を `Xxx` として UI から扱えるよう適応することを名前で明示する。
 
 `useXxx` / `useAsXxx` だけが存在し、対応する `Xxx` の意味を説明できない状態を避ける。
 
@@ -386,19 +453,21 @@ Server / UseCase から返る validation failure を Presentation validation で
 
 ```text
 useAsTravelPlanEditForm
-→ Domain / Query representation を reactive TravelPlanEditForm へ適応
+→ Query / Domain representation を reactive TravelPlanEditForm へ適応する Presenter
 
 useTravelPlanComparisonState
-→ TravelPlanComparisonState の accessor / reactive adapter
+→ 独立した TravelPlanComparisonState が実際に存在する場合の accessor
 
 useAppShellStore
 → application-wide AppShell state の accessor
 
-provider-owned useXxx
-→ provider が所有する DI 済み instance への accessor
+provider-owned useXxxRepository
+→ provider が所有する DI 済み Repository への accessor
 ```
 
 単純な pure factory / constructor なら `useXxx` ではなく `createXxx` または concept-owned operation を使う。
+
+`useAsXxx` が reactive lifecycle を持っていても、それだけを理由に `states/` へ置かない。何へ適応する API なのかという semantic responsibility を placement の基準にする。
 
 ## 9. PageModel
 
@@ -564,7 +633,7 @@ Context 内で自然に所有できる state を単に shared にしたいとい
 
 ## 12. Execution state
 
-Execution が所有する state を Presentation で mirror しない。
+Execution が所有する state を、同じ意味の Presentation state として mirror しない。
 
 ```text
 data
@@ -573,6 +642,22 @@ status
 pending
 ```
 
-Presentation / PageModel は computed / template から Execution State を参照する。Execution の `error` を表示する場合は `UiError.from()` から declaratively 導出し、別 error ref へ mirror しない。Query の `error` は Nuxt/H3-normalized Error であり得るため、concrete UseCaseError の `instanceof` を Presentation 側の前提にしない。
+例えば `execution.error` の Error object 自体を別 `ref` へ複製して source of truth を二重化しない。
 
-Query の `onDataUpdated` は current runtime の data synchronization / Presentation adaptation に利用できる。Command の `onSuccess` と両 watcher の `onFailure` は imperative reaction に利用する。browser-only operation は callback 側で runtime guard を行う。
+一方、Presentation が実際に必要とする別の UI meaning へ projection することは許可する。
+
+```text
+Execution Error
+→ UiError
+→ feedback message / alert state
+
+Query Data
+→ Presenter
+→ Form / selection / UI-purpose ViewModel
+```
+
+この場合、feedback message、Form、selection 等は Execution State の duplicate ではなく purpose-specific Presentation state である。
+
+Query の `onDataUpdated` は current runtime の data synchronization / Presentation adaptation に利用できる。Command の `onSuccess` と両 watcher の `onFailure` は imperative reaction / Presentation projection に利用できる。browser-only operation は callback 側で runtime guard を行う。
+
+Execution State から template / computed で直接導出できるだけの loading / status 等を watcher で別 state に複製しない。

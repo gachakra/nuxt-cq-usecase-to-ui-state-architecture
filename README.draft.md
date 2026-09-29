@@ -1,0 +1,390 @@
+# Nuxt 4 CQ-Separated UseCases to UI-Oriented State Architecture
+
+**命令的な Query / Command UseCase を Reactive State へ適応し、UI から宣言的に扱う**ための Nuxt 4 / Vue 3 / TypeScript Architecture Starter です。
+
+Query と Command では、求められる cache / reuse / execution semantics が異なります。
+それぞれに適した実行方式を維持しながら、**UI からは `data` / `error` / `status` / `pending` を持つ共通した Reactive State として扱えること**が、このリポジトリの特長です。
+
+```text
+Communication / Transport / DTO Schemas
+(通信・送受信スキーマなど、UseCase の背後で扱う詳細)
+        ↑
+Imperative Command / Query UseCases
+(取得・状態変更を行う命令的な UseCase)
+        ↓
+Reactive Execution State
+(取得データ・通信や処理のエラー・実行状態)
+        ↓
+Declarative UI
+(状態に応じて表示を決める UI)
+```
+
+同時に、フロントエンドで散らかりがちな責務を、その意味と役割に沿って整理し、それぞれを適切な場所へ配置します。
+
+全体として、**然るべき場所で然るべきことを行い、各責務を UI まで淀みなくつなぐ**ことを設計の目的としています。
+
+例えば、Communication / Transport は原則として UseCase の背後で扱われ、**UI は通信や送受信スキーマの都合に振り回されません。**
+
+## What this looks like in UI
+
+取得・編集・更新を行う Page は、Nuxt AsyncData や Command 用 state management の実装詳細を直接管理せず、Query / Command の Execution State と UI operation の接続に集中します。
+
+```vue
+<script setup lang="ts">
+/* == Dependencies == */
+const planId = TravelPlanId.parse(useRoute().params.id as string)
+
+const planFindUseCase = useTravelPlanFindUseCase()
+const planUpdateUseCase = useTravelPlanUpdateUseCase()
+
+/* == Command / Query Executions == */
+const planFindQuery = createQueryExecution(
+  `travel-plan:detail:${planId}`,
+  planFindUseCase,
+  () => ({ id: planId }), // UseCase へ渡す引数を実行時に生成
+  { initial: 'server' }, // Server で初回実行
+)
+
+const planUpdateCommand = createCommandExecution(planUpdateUseCase)
+
+/* == View Model / Derived State == */
+const form = ref<TravelPlanEditForm>(TravelPlanEditForm.new())
+const errorMessage = ref<string | null>(null)
+
+const plan = computed(() => planFindQuery.data.value)
+const isLoading = computed(() =>
+  planFindQuery.pending.value || planUpdateCommand.pending.value,
+)
+
+/* == Synchronization / Reactions == */
+watchQueryExecution(planFindQuery, {
+  onDataUpdated(plan) {
+    form.value = TravelPlanEditForm.fromPlan(plan)
+  },
+  onFailure(error) {
+    errorMessage.value = error.userMessage
+  },
+})
+
+watchCommandExecution(planUpdateCommand, {
+  onSuccess() {
+    toast.success('更新しました。')
+    void planFindQuery.refresh() // 再取得
+  },
+  onFailure(error) {
+    errorMessage.value = error.userMessage
+  },
+})
+
+/* == Actions == */
+async function updatePlan(): Promise<void> {
+  errorMessage.value = null
+
+  await planUpdateCommand.execute(
+    TravelPlanEditForm.toUpdateInput(form.value),
+  )
+}
+</script>
+
+<template>
+  <div>
+    <header v-if="plan">
+      <h1>{{ plan.name }}</h1>
+      <span>{{ plan.status }}</span>
+    </header>
+
+    <input v-model="form.name">
+    <input
+      v-model.number="form.budget"
+      type="number"
+    >
+    <button
+      :disabled="isLoading"
+      @click="updatePlan"
+    >
+      更新
+    </button>
+
+    <p v-if="errorMessage">
+      {{ errorMessage }}
+    </p>
+  </div>
+</template>
+```
+
+Query は Nuxt AsyncData-backed、Command は custom CommandExecution として別々に実装します。UseCase 自身は Vue / Nuxt の Reactive API を知りません。
+
+取得結果や loading は Execution State から `computed` で導出し、編集用 State は ViewModel として分離します。Query の `onDataUpdated` は current data を Presentation へ同期し、Command の success / failure などに対する imperative UI operation は reaction として接続します。
+
+表示上の判定や編集用 State は ViewModel / Derived State へ寄せ、業務上の状態判定・変更はその意味に応じて UseCase / Domain 側で扱います。
+
+## What this replaces
+
+この Architecture が何を置き換えるのかを、Page 直書きから Execution 導入までの3段階で比較します。
+
+<details>
+<summary>1. Communication / Transport から UI までを Page に直接書く</summary>
+
+Nuxt の `useFetch` を使えば Query の取得結果や loading / error は Reactive State として扱えます。一方、それだけでは Communication / Transport、Application Operation、Form、Command の実行状態までが分離されるわけではありません。
+
+```vue
+<script setup lang="ts">
+interface Plan {
+  id: string
+  name: string
+  status: 'draft' | 'confirmed'
+  budget: number
+}
+
+// よくある例1:
+// Query data / Form state / Command / Transport が Page に混在
+// ここに関連旅行先の一覧取得などの別の Query も加わるとなれば、さらに混乱する
+
+const route = useRoute()
+
+const planResponse = await useFetch<Plan>(
+  `/api/travel-plans/${route.params.id}`,
+)
+
+const plan = planResponse.data
+const isSaving = ref(false)
+const errorMessage = ref<string | null>(null)
+
+if (planResponse.error.value) {
+  if (planResponse.error.value.statusCode === 404) {
+    errorMessage.value = 'プランが見つかりません。'
+  } else {
+    errorMessage.value = '取得に失敗しました。'
+  }
+}
+
+async function updatePlan(): Promise<void> {
+  if (!plan.value) {
+    return
+  }
+
+  isSaving.value = true
+  errorMessage.value = null
+
+  try {
+    const updateResponse = await $fetch.raw(
+      `/api/travel-plans/${plan.value.id}`,
+      {
+        method: 'PATCH',
+        body: {
+          name: plan.value.name,
+          status: plan.value.status,
+          budget: plan.value.budget,
+        },
+      },
+    )
+
+    if (updateResponse.status === 200) {
+      if (updateResponse._data?.status === 'confirmed') {
+        toast.success('プランを確定しました。')
+      } else {
+        toast.success('更新しました。')
+      }
+
+      void planResponse.refresh()
+    }
+  } catch (error) {
+    if (error instanceof FetchError) {
+      if (error.response?.status === 409) {
+        errorMessage.value = '他の更新と競合しました。'
+      } else if (error.response?.status === 403) {
+        errorMessage.value = '更新する権限がありません。'
+      } else {
+        errorMessage.value = '更新に失敗しました。'
+      }
+    } else {
+      errorMessage.value = '更新に失敗しました。'
+    }
+  } finally {
+    isSaving.value = false
+  }
+}
+</script>
+
+<template>
+  <div v-if="plan">
+    <header>
+      <h1>{{ plan.name }}</h1>
+      <span>{{ plan.status }}</span>
+    </header>
+
+    <input v-model="plan.name">
+    <input
+      v-model.number="plan.budget"
+      type="number"
+    >
+    <button
+      :disabled="isSaving"
+      @click="updatePlan"
+    >
+      更新
+    </button>
+
+    <p v-if="errorMessage">
+      {{ errorMessage }}
+    </p>
+  </div>
+</template>
+```
+
+小さいうちは扱いやすくても、Page が endpoint、Request / Response shape、HTTP error、Form state、Command lifecycle、Query synchronization まで知るようになると、機能追加とともに責務も積み上がっていきます。
+
+</details>
+
+<details>
+<summary>2. UseCase を導入しても Command State を Page で管理する</summary>
+
+Communication / Transport を UseCase の背後へ分離しても、Command を Execution State へ適応しなければ、Query と Command の UI programming model はまだ非対称です。
+
+```ts
+const planResponse = await useAsyncData(
+  `travel-plan:detail:${planId}`,
+  () => planFindUseCase.execute({ id: planId }),
+)
+
+// ...（省略）
+
+// よくある例2: Command 部分のみ抜粋
+// Query と非対称なコード 状態管理が散らかる
+// 処理や再取得対象が増えるとなれば、それに伴う記述もさらに Page に広がる
+
+const isSaving = ref(false)
+const errorMessage = ref<string | null>(null)
+
+async function updatePlan(): Promise<void> {
+  isSaving.value = true
+  errorMessage.value = null
+
+  try {
+    await planUpdateUseCase.execute(
+      TravelPlanEditForm.toUpdateInput(form.value),
+    )
+
+    toast.success('更新しました。')
+    void planResponse.refresh()
+  } catch {
+    errorMessage.value = '更新に失敗しました。'
+  } finally {
+    isSaving.value = false
+  }
+}
+```
+
+Transport の詳細は Page から消えても、Command ごとの `try/catch`、loading / error 用の `ref`、success / failure lifecycle の管理は Page に残ります。
+
+Query は Reactive State として扱えても Command だけ命令的な state management に戻るため、UI から見た扱い方が揃いません。
+
+</details>
+
+<details>
+<summary>3. Query / Command を Execution State へ適応する</summary>
+
+Query / Command をそれぞれの実行特性に適した Execution へ接続すると、[冒頭の canonical sample](#what-this-looks-like-in-ui) の形になります。
+
+- Query / Command の実行状態は Execution が所有する
+- UI は Execution State から data / loading を宣言的に導出する
+- Query data と編集用 Form State を分離する
+- current data の synchronization と State Transition に対する reaction を明示的に接続する
+- Command の開始は UI event から明示する
+
+これにより、Query / Command 固有の semantics を保ちながら、UI からは一貫した vocabulary で扱えます。
+
+</details>
+
+## Why this architecture exists
+
+この Architecture は、大きく3つの問題意識から構成されています。
+
+```text
+1. Meaningful Structure / Ownership
+   (意味と責務に沿った整理)
+
+   → 通信、業務処理、状態管理、UI 向けデータ変換、
+     概念や型の定義を「何のためのコードか」が分かる場所へ置く
+
+
+2. Query / Command Execution Semantics
+   (取得 / 状態変更ごとの実行特性)
+
+   → Query と Command では cache / reuse / execution lifecycle が異なる
+   → それぞれに適した実行方式を使う
+
+
+3. Consistent UI Programming Model
+   (UI から見た一貫した扱い方)
+
+   → 実行方式は違っても Reactive Execution State として UI へ公開する
+   → loading / data / error / status を同じ vocabulary で扱う
+```
+
+このリポジトリでは DDD / Clean Architecture の考え方をベースに責務と依存関係を整理していますが、**それらの定型的な Layer 構成をそのまま適用することは目的としていません。**
+
+**UseCase の背後は必要な責務だけを持ち、** 実際の Domain や Vertical Slice に応じて構造を組み立てます。小さな機能に不要な Layer や Abstraction を先回りして追加することも避けます。
+
+## Error Architecture
+
+一貫した Execution / watcher 機構と併せて Error Architecture を提供することで、Query / Command の error handling も同じ vocabulary で記述でき、Page ごとの実装をシンプルに保てます。
+
+`UseCaseError` / `UiError` / `traceId` などによって Error の意味と責務を保ちながら変換し、original cause / stack trace を辿れる traceability を可能な限り維持します。
+
+また、**Error の変換だけでなく、ユーザーへ表示する message をどの責務で生成・決定するかも追える構造**とし、lower-level Error や HTTP response から Page が直接 message を組み立てないようにします。
+
+## Human Readable / AI Friendly
+
+もしプロジェクト構築の初期段階から、ある程度決まった方法で責務・境界・依存関係を明示的に構造化できれば、それは Human Readable であるだけでなく、AI Friendly な Architecture にもつながります。
+
+AI が必要なコードを特定しやすくなり、不要な探索や Context 消費を抑えやすくなることが期待できます。
+
+## First vertical slice (最初の縦断実装)
+
+旅行プラン領域を仮題材に、1つの機能を UI から通信まで縦に通す最初の Vertical Slice を実装しています。
+
+```text
+app/ui/pages/index.vue
+  ↓
+app/framework/cq-execution
+  ↓
+TravelPlanFindUseCase / TravelPlanRenameUseCase
+  ↓
+HttpTravelPlanRepository
+  ↓
+/api/travel-plans/demo
+```
+
+現在の旅行プラン領域は仮実装です。Context / Kernel の境界を保ったまま、実際のプロダクト定義に応じて Kernel や Capability を追加します。
+
+## Documentation
+
+- [Architecture Motivation](docs/architecture-motivation.md) — なぜこの Architecture が必要なのか
+- [Architecture Specification](docs/architecture-specification.md) — Context / Domain / CQ Execution / Presentation などの設計概要
+- [AGENTS.md](AGENTS.md) / [docs/agent/](docs/agent/) — 実装時の operational rules
+
+## Repository structure
+
+このリポジトリでは、例えば次のように責務を配置しています。
+
+Pending.
+
+## Setup
+
+Node.js 22 以上を使用します。
+
+```bash
+npm install
+npm run dev
+```
+
+開発サーバーは通常 `http://localhost:3000` で起動します。
+
+## Verification
+
+```bash
+npm run typecheck
+npm test
+npm run build
+```
