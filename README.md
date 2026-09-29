@@ -33,6 +33,8 @@ Query は取得結果の再利用や refresh を前提とする Nuxt AsyncData-b
 ### 1. UseCase を UI 向け Reactive Execution State へ接続する
 
 ```ts
+// UseCase は QueryUseCase / CommandUseCase いずれかのシンプルな contract を持つ
+
 const findPlanQuery = createQueryExecution(
   'travel-plan:detail',
   findPlanDetailUseCase,
