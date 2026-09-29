@@ -24,18 +24,18 @@ Query は Nuxt AsyncData-backed、Command は custom execution state として�
 ### 1. UseCase を Execution State へ接続する
 
 ```ts
-const detailQuery = createQueryExecution(
+const findPlanQuery = createQueryExecution(
   'travel-plan:detail',
-  detailUseCase,
+  findPlanDetailUseCase,
   () => ({ id: travelPlanId.value }), // 実行時の最新 ID を渡す
   {
     initial: 'client', // Client で初回実行
   },
 )
 
-const listQuery = createQueryExecution(
-  'travel-plan:list',
-  listUseCase,
+const listPlaceQuery = createQueryExecution(
+  'travel-plan:related-places',
+  listRelatedPlaceUseCase,
   buildSearchFilter, // 実行時に検索条件を組み立てる
   {
     initial: 'server', // Server で初回実行
@@ -56,8 +56,8 @@ UI 側の Execution が、命令的な UseCase を `data` / `error` / `status` /
 
 ```ts
 const isLoading = computed(() =>
-  listQuery.pending.value
-  || detailQuery.pending.value
+  listPlaceQuery.pending.value
+  || findPlanQuery.pending.value
   || updateCommand.pending.value,
 )
 ```
@@ -75,7 +75,7 @@ Execution State
 ```ts
 const errorMessage = ref<string | null>(null)
 
-watchQueryExecution(detailQuery, {
+watchQueryExecution(findPlanQuery, {
   onFailure(error) {
     errorMessage.value = error.userMessage
   },
@@ -83,10 +83,12 @@ watchQueryExecution(detailQuery, {
 
 watchCommandExecution(updateCommand, {
   onSuccess() {
-    toast.success('更新しました。')
+    if (import.meta.client) {
+      toast.success('更新しました。')
+    }
 
-    void detailQuery.refresh()
-    void listQuery.refresh()
+    void findPlanQuery.refresh()
+    void listPlaceQuery.refresh()
   },
 
   onFailure(error) {
