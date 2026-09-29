@@ -109,7 +109,8 @@ Presentation
 
 Presenter
 (Application / Domain 側のデータや状態を、
- UI が扱いやすいデータモデルやリアクティブ状態へ適応する処理)
+ UI が扱いやすいデータモデルやリアクティブ状態へ適応する処理。
+ 単純な純粋変換だけなら ViewModel / Converter が担当する)
 
 ViewModel
 (画面の用途に合わせたデータモデル。フォームや一覧項目など)
