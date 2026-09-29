@@ -105,7 +105,6 @@ watchCommandExecution(updatePlanCommand, {
     void findPlanQuery.refresh()
     void listPlaceQuery.refresh()
   },
-
   onFailure(error) {
     errorMessage.value = error.userMessage
   },
