@@ -50,15 +50,18 @@ Form 専用の `forms/` umbrella directory は作らない。Form は ViewModel 
 
 Presenter は Application / Domain 側の data / value / reactive source を、UI が扱いやすい ViewModel や reactive Presentation state へ適応する responsibility を持つ。
 
-Presenter は pure function に限定しない。例えば次を所有できる。
+Presenter は pure function に限定しない。Presenter の中心責務は、Application / Domain 側の data / state を UI が扱いやすい representation / reactive state へ適応し、その Presentation-side lifecycle を必要に応じて所有することにある。
+
+例えば次を所有できる。
 
 ```text
-UseCase Output / Domain Object → ViewModel adaptation
 QueryExecution.data → reactive Form adaptation
 source data update → ViewModel / Form synchronization
 UI-purpose reactive lifecycle
-display-oriented derivation that requires an adaptation boundary
+display-oriented derivation tied to Presentation adaptation
 ```
+
+一方、stateless な source → ViewModel の pure conversion だけで責務が完結する場合は Presenter とせず、ViewModel の same-name companion object または `presentation/converters/` を owner とする。
 
 例:
 
@@ -70,7 +73,7 @@ presentation/presenters/
 
 `useAsXxxForm` のような reactive adapter は Presenter として扱う。reactive であることだけを理由に `presentation/states/` へ置かない。
 
-Presenter は ViewModel の pure conversion rule を所有するためだけに作らない。
+Presenter は ViewModel の pure conversion rule を所有するためだけに作らない。Presenter 内部で pure conversion を利用することはよいが、pure conversion だけで abstraction の責務が完結するなら Presenter ではない。
 
 standard / unique / pure conversion がその ViewModel に自然に属する場合は same-name companion object を使用する。
 
@@ -274,6 +277,8 @@ Mapper
 
 Presenter が内部で ViewModel companion / Converter を呼ぶことはよい。ただし pure conversion だけを担当する object を Presenter と呼ばない。
 
+既存コードに pure conversion だけを担当する Presenter が残っている場合、それは旧 convention の実装として扱う。例えば現在の `TravelPlanPresenter.toOverview(...)` は新規実装の前例にせず、その Vertical Slice を変更する際に、標準かつ一意な変換なら ViewModel companion、独立した変換責務なら Converter へ移すことを検討する。
+
 Generic `Converter<S, D>` / `Mapper<S, D>` abstraction は先回りで作らない。
 
 ## 5. Presentation State
@@ -426,7 +431,11 @@ rule 数が増える、複数 policy がある、複数 UI で再利用する、
 validations/TravelPlanEditFormValidation.ts
 ```
 
-Validation は「何が invalid か」を判定する。Presentation State は `touched` 等の lifecycle と「いつ error を表示するか」を所有する。
+Validation は「何が invalid か」を判定する。
+
+Form-local な `touched` / `dirty` / error 表示 timing 等の editing lifecycle は、通常、その Form を reactive に適応する Presenter / Form adapter、または scope が Component 内だけなら Component-local state が所有する。
+
+それらが複数 consumer で共有される独立した identity / lifecycle / sharing semantics を持つ state concept として成立した場合のみ、Presentation State へ分離する。
 
 Server / UseCase から返る validation failure を Presentation validation で再判定しない。必要に応じて UiError や Form error representation へ変換する。
 
