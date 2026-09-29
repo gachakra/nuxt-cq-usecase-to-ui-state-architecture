@@ -43,8 +43,8 @@ const listPlaceQuery = createQueryExecution(
   },
 )
 
-const updateCommand = createCommandExecution(
-  updateUseCase,
+const updatePlanCommand = createCommandExecution(
+  updatePlanUseCase,
 )
 ```
 
@@ -61,7 +61,7 @@ const places = computed(() => listPlaceQuery.data.value)
 const isLoading = computed(() =>
   findPlanQuery.pending.value
   || listPlaceQuery.pending.value
-  || updateCommand.pending.value,
+  || updatePlanCommand.pending.value,
 )
 ```
 
@@ -84,7 +84,7 @@ watchQueryExecution(findPlanQuery, {
   },
 })
 
-watchCommandExecution(updateCommand, {
+watchCommandExecution(updatePlanCommand, {
   onSuccess() {
     if (import.meta.client) {
       toast.success('更新しました。')
@@ -114,6 +114,28 @@ Promise
 ```
 
 へ戻ることを避けられます。
+
+### 4. ユーザー操作から Command を実行する
+
+```ts
+const form = ref<PlanEditForm>(PlanEditForm.new())
+
+async function updatePlan(): Promise<void> {
+  errorMessage.value = null
+
+  await updatePlanCommand.execute(
+    PlanEditForm.toUpdateInput(form.value),
+  )
+}
+```
+
+```vue
+<button @click="updatePlan">
+  更新
+</button>
+```
+
+Command の実行開始は UI event から明示的に行い、その後の loading / success / failure は `CommandExecution` の Reactive State と watcher に任せます。
 
 ## Why this architecture exists
 
