@@ -48,7 +48,7 @@ const listPlaceQuery = createQueryExecution(
   listRelatedPlaceUseCase,
   buildSearchFilter, // 実行時に検索条件を組み立てる
   {
-    initial: 'client', // Client で初回実行
+    initial: 'client', // Client で初回実行。任意のタイミングで実行する 'manual' も指定可能
   },
 )
 
