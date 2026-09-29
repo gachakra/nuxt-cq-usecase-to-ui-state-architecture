@@ -168,6 +168,7 @@ createQueryExecution.ts
 watchQueryExecution.ts
 useAsTravelPlanEditForm.ts
 useAppShellStore.ts
+useUserFindUseCase.ts
 useUserIndexPageModel.ts
 useUserDetailPageModel.ts
 ```
@@ -231,7 +232,9 @@ app/framework/cq-execution/
 
 `command-query-execution` / `CommandQueryExecution` を directory name として新規導入しない。
 
-## 5. UseCase naming
+## 5. Naming
+
+### UseCase naming
 
 UseCase は `Subject + Operation + UseCase`。
 
@@ -249,6 +252,18 @@ generic retrieval では `Get` より `Find` を優先する。
 
 Concrete UseCase 名へ機械的に `Query` / `Command` を追加しない。
 
+### Support utility operation naming
+
+Support utility は、call site だけでも operation と通常の戻り値 shape が判別できる名前を優先する。
+
+値が存在しないことを通常結果として `undefined` で表す utility は、曖昧さが残る場合に `OrUndefined` suffix を使用する。
+
+```text
+Strings.trimNonEmptyOrUndefined(...)
+```
+
+短さより、呼び出し側で戻り値と fallback の必要性を一目で判断できることを優先する。
+
 ## 6. File responsibility
 
 Rule は `one export per file` ではない。
@@ -256,6 +271,10 @@ Rule は `one export per file` ではない。
 Rule は `one coherent architectural responsibility per file`。
 
 `QueryUseCase` と `QueryExecution`、`CommandUseCase` と `CommandExecution` を同一 file にまとめない。
+
+Concrete UseCase では、public acquisition function と module-private class implementation を「Application Operation の取得・構成・実行」という一つの responsibility として `useXxxUseCase.ts` にまとめてよい。Concrete class を別の public module として export しない。
+
+Repository provider では、public runtime config に基づく具象の選択・生成、private `InjectionKey`、Vue app への `registerXxxRepository()`、`useXxxRepository()` を「Repository の composition と Vue DI binding」という一つの responsibility として `providers/<xxxRepository>.ts` にまとめる。`repository-dependencies` Nuxt plugin は `nuxtApp.vueApp` と `useRuntimeConfig().public` を渡して全 Repository registration を列挙し、`app.vue` へ Context dependency を列挙しない。
 
 ## 7. Human-readable vertical spacing
 
@@ -272,7 +291,7 @@ export class ErrorCode {
   readonly value: string
 }
 
-export class TravelPlanRepositoryError extends BaseAppError {
+export class TravelPlanRepositoryError extends AppError {
 
   readonly code: RepositoryErrorCode
 
@@ -437,6 +456,18 @@ Simple な return object の property 間には機械的に空行を入れない
 この Repository では、Comment / JSDoc / TSDoc を比較的厚めに記述する。
 
 当面、**説明文は日本語を default** とする。Identifier、TypeScript / Vue / Nuxt の API 名、Architecture 上定着している technical term は無理に日本語化しなくてよい。
+
+JSDoc / TSDoc は、説明が一文だけの場合も複数行形式で記述する。
+
+```ts
+/**
+ * Error chain から trace identifier を抽出する。
+ */
+```
+
+`/** ... */` の一行形式は使用しない。
+
+`@param` / `@returns` は型情報を機械的に言い換えるためには追加しない。受け付ける入力 shape、normalization、fallback、戻り値の sentinel など、signature だけでは分からない semantic information がある場合に記述する。
 
 特に Architecture Boundary に現れる exported abstraction には、短い名前や Type signature だけでは分からない設計意図を JSDoc / TSDoc として残す。
 

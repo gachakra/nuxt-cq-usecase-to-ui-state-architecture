@@ -1,5 +1,3 @@
-import { InvalidTravelPlanIdError } from '~/contexts/Travel/kernel/TravelPlan/domain/errors/InvalidTravelPlanIdError'
-
 declare const travelPlanIdBrand: unique symbol
 
 /**
@@ -13,17 +11,20 @@ export type TravelPlanId = string & {
  * Concept namespace for constructing TravelPlanId values.
  */
 export const TravelPlanId = {
+
   /**
    * Validates untrusted text and constructs a normalized TravelPlanId.
    *
-   * @throws InvalidTravelPlanIdError when the normalized value is empty.
+   * @throws RangeError when the normalized value is empty.
    */
   parse(value: string): TravelPlanId {
 
     const normalized = value.trim()
 
     if (normalized.length === 0) {
-      throw new InvalidTravelPlanIdError(value)
+      throw new RangeError(
+        `Travel plan id must not be empty (received: ${JSON.stringify(value)}).`,
+      )
     }
 
     return normalized as TravelPlanId

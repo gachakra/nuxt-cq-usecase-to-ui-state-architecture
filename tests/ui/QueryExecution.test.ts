@@ -1,13 +1,19 @@
 import { createError } from 'h3'
-import { computed, ref } from 'vue'
+import {
+  computed,
+  ref,
+  shallowRef,
+  triggerRef,
+} from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 
-import { createQueryExecutionError } from '~/framework/cq-execution/query/createQueryExecutionError'
 import type { QueryExecution } from '~/framework/cq-execution/query/QueryExecution'
 import { watchQueryExecution } from '~/framework/cq-execution/query/watchQueryExecution'
 import { ExecutionStatus } from '~/framework/cq-execution/shared/ExecutionStatus'
 import { UiError } from '~/framework/error/UiError'
 import { UseCaseError } from '~/framework/error/UseCaseError'
+import { UseCaseErrorPayload } from '~/framework/error/UseCaseErrorPayload'
+import { TraceId } from '~/support/Tracing/TraceId'
 
 class TestQueryUseCaseError extends UseCaseError<'QUERY_FAILED'> {
 
@@ -15,7 +21,7 @@ class TestQueryUseCaseError extends UseCaseError<'QUERY_FAILED'> {
     super({
       code: 'QUERY_FAILED',
       message: 'technical query detail',
-      traceId: 'trace-query-123',
+      traceId: TraceId.parse('trace-query-123'),
       userMessage: '読み込みに失敗しました。',
     })
   }
@@ -37,6 +43,9 @@ describe('watchQueryExecution', () => {
       data,
       error: ref(),
       execute: async () => undefined,
+      hasFailed: computed(() => false),
+      hasSucceeded: computed(() => true),
+      key: 'travel-plan:hydrated',
       pending: computed(() => false),
       refresh: async () => undefined,
       status: ref(ExecutionStatus.Success),
@@ -53,17 +62,20 @@ describe('watchQueryExecution', () => {
     stop()
   })
 
-  it('reports each observed data identity update', () => {
+  it('reports each observed data update including an explicit same-reference trigger', () => {
     const initial = {
       title: 'first',
     }
-    const data = ref(initial)
+    const data = shallowRef(initial)
     const onDataUpdated = vi.fn()
     const execution: QueryExecution<{ title: string }> = {
       clear: () => undefined,
       data,
       error: ref(),
       execute: async () => undefined,
+      hasFailed: computed(() => false),
+      hasSucceeded: computed(() => true),
+      key: 'travel-plan:updated',
       pending: computed(() => false),
       refresh: async () => undefined,
       status: ref(ExecutionStatus.Success),
@@ -73,11 +85,13 @@ describe('watchQueryExecution', () => {
     })
 
     data.value = initial
+    triggerRef(data)
     data.value = {
       title: 'second',
     }
 
-    expect(onDataUpdated).toHaveBeenCalledTimes(2)
+    expect(onDataUpdated).toHaveBeenCalledTimes(3)
+    expect(onDataUpdated).toHaveBeenNthCalledWith(2, initial)
     expect(onDataUpdated).toHaveBeenLastCalledWith({
       title: 'second',
     })
@@ -86,7 +100,7 @@ describe('watchQueryExecution', () => {
 
   it('preserves safe UseCaseError data through H3 normalization and hydration-like serialization', () => {
     const failure = new TestQueryUseCaseError()
-    const boundaryError = createQueryExecutionError(failure)
+    const boundaryError = createNormalizedQueryError(failure)
 
     expect(boundaryError.cause).toBe(failure)
 
@@ -103,6 +117,7 @@ describe('watchQueryExecution', () => {
 
     expect(uiError).toBeInstanceOf(UiError)
     expect(uiError.message).toBe('読み込みに失敗しました。')
+    expect(uiError.userMessage).toBe('読み込みに失敗しました。')
     expect(uiError.code).toBe('QUERY_FAILED')
     expect(uiError.traceId).toBe('trace-query-123')
     expect(uiError.cause).toBe(hydratedError)
@@ -117,6 +132,9 @@ describe('watchQueryExecution', () => {
       data: ref(),
       error,
       execute: async () => undefined,
+      hasFailed: computed(() => true),
+      hasSucceeded: computed(() => false),
+      key: 'travel-plan:failure',
       pending: computed(() => false),
       refresh: async () => undefined,
       status: ref(ExecutionStatus.Error),
@@ -125,15 +143,46 @@ describe('watchQueryExecution', () => {
       onFailure,
     })
 
-    error.value = createQueryExecutionError(failure)
+    error.value = createNormalizedQueryError(failure)
 
     expect(onFailure).toHaveBeenCalledTimes(1)
 
     const uiError = onFailure.mock.calls[0]?.[0]
     expect(uiError).toBeInstanceOf(UiError)
     expect(uiError.message).toBe('読み込みに失敗しました。')
+    expect(uiError.userMessage).toBe('読み込みに失敗しました。')
     expect(uiError.code).toBe('QUERY_FAILED')
     expect(uiError.traceId).toBe('trace-query-123')
+    stop()
+  })
+
+  it('reports an explicitly triggered failure again for the same Error instance', () => {
+    const failure = new TestQueryUseCaseError()
+    const normalizedError = createNormalizedQueryError(failure)
+    const error = shallowRef<Error>()
+    const onFailure = vi.fn()
+    const execution: QueryExecution<string> = {
+      clear: () => undefined,
+      data: ref(),
+      error,
+      execute: async () => undefined,
+      hasFailed: computed(() => true),
+      hasSucceeded: computed(() => false),
+      key: 'travel-plan:repeated-failure',
+      pending: computed(() => false),
+      refresh: async () => undefined,
+      status: ref(ExecutionStatus.Error),
+    }
+    const stop = watchQueryExecution(execution, {
+      onFailure,
+    })
+
+    error.value = normalizedError
+    triggerRef(error)
+
+    expect(onFailure).toHaveBeenCalledTimes(2)
+    expect(onFailure.mock.calls[0]?.[0].cause).toBe(normalizedError)
+    expect(onFailure.mock.calls[1]?.[0].cause).toBe(normalizedError)
     stop()
   })
 
@@ -145,6 +194,9 @@ describe('watchQueryExecution', () => {
       data: ref(),
       error,
       execute: async () => undefined,
+      hasFailed: computed(() => true),
+      hasSucceeded: computed(() => false),
+      key: 'travel-plan:unexpected-failure',
       pending: computed(() => false),
       refresh: async () => undefined,
       status: ref(ExecutionStatus.Error),
@@ -154,11 +206,30 @@ describe('watchQueryExecution', () => {
     })
 
     const failure = new Error('sensitive technical detail')
-    error.value = createQueryExecutionError(failure)
+    error.value = createNormalizedQueryError(failure)
 
     const uiError = onFailure.mock.calls[0]?.[0]
     expect(uiError.message).toBe('予期しないエラーが発生しました。')
+    expect(uiError.userMessage).toBe('予期しないエラーが発生しました。')
     expect(uiError.cause).toBe(error.value)
     stop()
   })
 })
+
+function createNormalizedQueryError(
+  error: unknown,
+): ReturnType<typeof createError> {
+
+  if (error instanceof UseCaseError) {
+    return createError({
+      cause: error,
+      data: UseCaseErrorPayload.from(error),
+      message: 'QueryUseCase execution failed.',
+    })
+  }
+
+  return createError({
+    cause: error,
+    message: 'QueryUseCase execution failed.',
+  })
+}

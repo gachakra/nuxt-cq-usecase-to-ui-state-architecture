@@ -1,11 +1,11 @@
-import { BaseAppError } from '~/framework/error/BaseAppError'
+import { AppError } from '~/framework/error/AppError'
 import type { UseCaseErrorOptions } from '~/framework/error/UseCaseErrorOptions'
 
 /**
  * UseCase が lower-level failure を Application Meaning へ翻訳した Error の基底型。
  *
- * Concrete UseCaseError が Domain / Infrastructure Error を解釈し、この base class は
- * architecture-wide に共通する Application Error contract を保持する。
+ * Concrete UseCaseError が Domain / Infrastructure Error を解釈する。native Error semantics と
+ * Application-defined Error の共通構造は、直接の親である AppError が保持する。
  *
  * UseCaseError は UI / browser boundary へ公開され得る Application-level Error であるため、
  * `code`、`userMessage`、`traceId` は browser-safe であることを invariant とする。
@@ -15,7 +15,7 @@ import type { UseCaseErrorOptions } from '~/framework/error/UseCaseErrorOptions'
  * `UiError.from()` は concrete code を再解釈せず `userMessage` を利用するため、
  * Application semantics を generic converter へ集約しない。
  */
-export abstract class UseCaseError<Code extends string = string> extends BaseAppError {
+export abstract class UseCaseError<Code extends string = string> extends AppError {
 
   public readonly code: Code
 

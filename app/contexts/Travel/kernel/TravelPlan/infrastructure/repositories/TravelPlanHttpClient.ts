@@ -1,3 +1,5 @@
+import type { HttpMethod } from '~/support/Http/HttpMethod'
+
 /**
  * Minimal Promise-based HTTP dependency required by the repository adapter.
  *
@@ -8,7 +10,6 @@ export type TravelPlanHttpClient = (
   request: string,
   options?: {
     readonly body?: Record<string, unknown>
-    readonly method?: TravelPlanHttpMethod
+    readonly method?: HttpMethod
   },
 ) => Promise<unknown>
-import type { TravelPlanHttpMethod } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/repositories/TravelPlanHttpMethod'

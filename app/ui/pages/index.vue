@@ -1,11 +1,20 @@
 <script setup lang="ts">
 import { useHead } from '#imports'
+import { computed, nextTick, ref } from 'vue'
 
+import { TravelPlanId } from '~/contexts/Travel/kernel/TravelPlan/domain/ids/TravelPlanId'
+import { TravelPlanRenameForm } from '~/contexts/Travel/kernel/TravelPlan/presentation/view-models/TravelPlanRenameForm'
+import { useTravelPlanFindUseCase } from '~/contexts/Travel/kernel/TravelPlan/usecases/useTravelPlanFindUseCase'
+import { useTravelPlanRenameUseCase } from '~/contexts/Travel/kernel/TravelPlan/usecases/useTravelPlanRenameUseCase'
+import { createCommandExecution } from '~/framework/cq-execution/command/createCommandExecution'
+import { watchCommandExecution } from '~/framework/cq-execution/command/watchCommandExecution'
+import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
+import { watchQueryExecution } from '~/framework/cq-execution/query/watchQueryExecution'
 import AppButton from '~/ui/components/AppButton.vue'
 import { AppButtonVariant } from '~/ui/components/AppButtonVariant'
-import { useIndexPageModel } from '~/ui/pages/useIndexPageModel'
 import TravelPlanCard from '~/ui/widgets/TravelPlanCard.vue'
 
+/* == Page Metadata == */
 useHead({
   title: 'Michi — Travel plan prototype',
   meta: [
@@ -16,7 +25,78 @@ useHead({
   ],
 })
 
-const model = useIndexPageModel()
+/* == Dependencies == */
+const planId = TravelPlanId.parse('demo')
+
+const findUseCase = useTravelPlanFindUseCase()
+const renameUseCase = useTravelPlanRenameUseCase()
+
+/* == Command / Query Executions == */
+const findQuery = createQueryExecution(
+  `travel-plan:${planId}`,
+  findUseCase,
+  () => ({ planId }),
+  {
+    initial: 'server',
+  },
+)
+
+const renameCommand = createCommandExecution(renameUseCase)
+
+/* == View Model / Derived State == */
+const renameForm = ref<TravelPlanRenameForm>(TravelPlanRenameForm.new())
+const errorMessage = ref<string | null>(null)
+
+const plan = computed(() => findQuery.data.value)
+const isLoading = computed(
+  () => findQuery.pending.value
+    || renameCommand.pending.value,
+)
+const isLoadingPlan = computed(() => findQuery.pending.value)
+const isSaving = computed(() => renameCommand.pending.value)
+const canRetry = computed(() => findQuery.hasFailed.value)
+
+/* == Synchronization / Reactions == */
+watchQueryExecution(findQuery, {
+  onDataUpdated(output) {
+    renameForm.value = TravelPlanRenameForm.fromTravelPlan(output)
+  },
+
+  onFailure(error) {
+    errorMessage.value = error.userMessage
+    focusAlert()
+  },
+})
+
+watchCommandExecution(renameCommand, {
+  onSuccess() {
+    void findQuery.refresh()
+  },
+
+  onFailure(error) {
+    errorMessage.value = error.userMessage
+    focusAlert()
+  },
+})
+
+/* == Actions == */
+async function saveTitle(): Promise<void> {
+  errorMessage.value = null
+
+  await renameCommand.execute(
+    TravelPlanRenameForm.toInput(renameForm.value, planId),
+  )
+}
+
+function focusAlert(): void {
+  if (!import.meta.client) {
+    return
+  }
+
+  void nextTick(() => {
+    document.querySelector<HTMLElement>('[data-message]')?.focus()
+  })
+}
 </script>
 
 <template>
@@ -37,50 +117,55 @@ const model = useIndexPageModel()
       </aside>
     </section>
 
-    <section class="workspace" aria-labelledby="workspace-title">
+    <section
+      class="workspace"
+      aria-labelledby="workspace-title"
+      :aria-busy="isLoading"
+    >
       <div class="section-heading">
         <div>
           <p class="kicker">YOUR NEXT JOURNEY</p>
           <h2 id="workspace-title">次の旅</h2>
         </div>
-        <button class="text-button" type="button" @click="model.query.refresh">
+        <button class="text-button" type="button" @click="findQuery.refresh">
           最新の状態を読む
           <span aria-hidden="true">↗</span>
         </button>
       </div>
 
-      <div v-if="model.isLoading.value && !model.plan.value" class="plan-skeleton" aria-live="polite">
-        <span>旅程を読み込んでいます…</span>
-      </div>
-
       <div
-        v-else-if="model.queryError.value"
-        class="alert alert--error alert--standalone"
-        data-query-error
+        v-if="errorMessage"
+        class="message message--error"
+        data-message
         role="alert"
         tabindex="-1"
       >
-        <strong>プランを読み込めませんでした。</strong>
-        <span>{{ model.queryError.value.message }}</span>
-        <AppButton :variant="AppButtonVariant.Secondary" @click="model.query.refresh">
+        <span>{{ errorMessage }}</span>
+        <AppButton
+          v-if="canRetry"
+          :variant="AppButtonVariant.Secondary"
+          @click="findQuery.refresh"
+        >
           もう一度試す
         </AppButton>
       </div>
 
-      <TravelPlanCard
-        v-else-if="model.plan.value"
-        :plan="model.plan.value"
-        :form="model.renameForm.value"
-        :is-saving="model.isSaving.value"
-        :command-error="model.commandError.value"
-        @update:form="model.renameForm.value = $event"
-        @save="model.saveTitle"
-      />
+      <div
+        v-if="isLoadingPlan"
+        class="plan-skeleton"
+        aria-live="polite"
+      >
+        <span>旅程を読み込んでいます…</span>
+      </div>
 
-      <p v-if="model.notice.value" class="success-note" role="status">
-        <span aria-hidden="true">✓</span>
-        {{ model.notice.value }}
-      </p>
+      <TravelPlanCard
+        v-else-if="plan"
+        :plan="plan"
+        :form="renameForm"
+        :is-saving="isSaving"
+        @update:form="renameForm = $event"
+        @save="saveTitle"
+      />
     </section>
 
     <section class="flow-strip" aria-label="Architecture flow">

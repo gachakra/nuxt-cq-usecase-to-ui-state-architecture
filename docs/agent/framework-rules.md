@@ -49,9 +49,7 @@ app/framework/cq-execution/
 │  └─ CommandUseCase.ts
 ├─ query/
 │  ├─ QueryExecution.ts
-│  ├─ QueryExecutionOptions.ts
 │  ├─ createQueryExecution.ts
-│  ├─ createQueryExecutionError.ts
 │  └─ watchQueryExecution.ts
 ├─ command/
 │  ├─ CommandExecution.ts
@@ -81,6 +79,8 @@ CommandExecution
 → invocation ごとに CommandUseCase を実行
 ```
 
+QueryExecution の `key`、query input generation、initial execution runtime、lazy / deep policy は `createQueryExecution` が所有する。QueryUseCase は query を受け取る imperative operation に留め、Nuxt execution policy を知らない。
+
 CommandExecution に AsyncData を流用しない主な理由は、Query 向け cache / payload reuse semantics を mutation lifecycle へ持ち込まないためである。
 
 一方、UI から見た programming model は Query / Command で不必要に分断しない。Query が AsyncData により Reactive State を得るのに対し、Command だけを raw Promise として扱い、各 Page / Component が `try/catch`、pending flag、error ref 等を個別に組み立てる形は避ける。
@@ -103,7 +103,9 @@ app/framework/error/
 └─ UiError.ts
 ```
 
-Architecture-wide Error Boundary / Translation vocabulary を所有する。UseCaseError の `code` / `userMessage` / `traceId` は browser-safe Application Error metadata であることを base contract の invariant とし、native `message` / `cause` / `metadata` は internal / diagnostics として browser-safe を前提にしない。`UseCaseErrorPayload` は Nuxt SSR / hydration 等で original Error identity を保持できない boundary を越えるため、この safe subset だけを serializable representation として持つ。`UiError.from()` は direct UseCaseError と、この payload を持つ Nuxt/H3-normalized Error の両方を吸収し、未知の Error / unknown は generic safe message へ normalization する。Context-specific code semantics を framework 側の generic converter へ集約しない。
+Architecture-wide Error Boundary / Translation vocabulary を所有する。`AppError` は native `Error` を直接継承する abstract class であり、Application-defined Error を `instanceof AppError` で識別可能にする。native `message` / `cause` と optional な `code` / `traceId` を共通構造として持つが、AppError 全体を browser-safe とは定義せず、`userMessage` も持たせない。
+
+UseCaseError の `code` / `userMessage` / `traceId` は browser-safe Application Error metadata であることを UseCaseError contract の invariant とし、native `message` / `cause` / `metadata` は internal / diagnostics として browser-safe を前提にしない。`UseCaseErrorPayload` は Nuxt SSR / hydration 等で original Error identity を保持できない boundary を越えるため、この safe subset だけを serializable representation として持つ。`UiError.from()` は direct UseCaseError と、この payload を持つ Nuxt/H3-normalized Error の両方を吸収し、未知の Error / unknown は generic safe message へ normalization する。Context-specific code semantics を framework 側の generic converter へ集約しない。
 
 Concrete Error は Context 側へ置く。
 
@@ -121,8 +123,6 @@ TravelPlanRepositoryError
 HttpTravelPlanRepository
 TravelPlanMapper
 TravelPlanResponseSchema
-TravelPlanPresenter
-TravelPlanOverview
 ```
 
 Generic abstraction を作ること自体を目的にしない。
@@ -227,11 +227,24 @@ Concrete Mapper は Context Infrastructure が所有する。
 
 Concrete Presenter / ViewModel は Context が所有する。
 
-Architecture-level `UiError` contract は framework が所有できる。
+Architecture-level `UiError` contract は framework が所有し、UI 表示用の browser-safe な
+`userMessage` を公開する。
 
 Generic `Presenter<Input, Output>` は actual shared invariant / lifecycle が生じるまで作らない。
 
-Context-specific dependency composition を行う Provider は Context が所有する。
+Context-specific Provider は、Repository 等の provider-scoped shared dependency の concrete composition と DI binding を所有する。
+
+```text
+providers/<xxxRepository>.ts
+├─ concrete implementation selection / construction
+├─ private InjectionKey
+├─ registerXxxRepository()
+└─ useXxxRepository()
+```
+
+Repository ごとに一 file とし、Nuxt plugin へ concrete Repository class や constructor dependency を公開しない。`repository-dependencies` Plugin は `nuxtApp.vueApp` と `useRuntimeConfig().public` を各 Provider の registration operation へ渡し、全 Repository registration だけを列挙する。UseCase instance の生成・登録や複数 dependency を束ねる Provider object は所有しない。
+
+UseCase composition は Context の `usecases/useXxxUseCase.ts` が所有する。`useXxxUseCase()` が Repository accessor から dependency を取得して都度 compose し、concrete UseCase class は同 module 内の private implementation とする。
 
 Generic Provider framework を先に作らない。
 

@@ -13,15 +13,50 @@ import type { ExecutionStatus } from '~/framework/cq-execution/shared/ExecutionS
  */
 export interface CommandExecution<Data, Input> {
 
+  /**
+   * 現在のinvocationを無効化し、data / errorを`undefined`、statusをidleへ戻す。
+   */
   clear(): void
 
+  /**
+   * 最新のCommand成功時にUseCaseが返したOutput。
+   *
+   * 初期状態、実行中、failure後、clear後は`undefined`となる。
+   */
   readonly data: ShallowRef<Data | undefined>
 
+  /**
+   * 最新のCommand failureでUseCaseがthrowしたraw Error。
+   *
+   * 初期状態、実行中、success後、clear後は`undefined`となる。
+   */
   readonly error: ShallowRef<Error | undefined>
 
+  /**
+   * Inputを渡してCommandを実行する。
+   *
+   * invocationが重なった場合は最新の実行だけがReactive Stateを更新する。戻り値の`undefined`だけでは
+   * successful undefined Outputとfailureを区別できないため、結果判定にはstatus / errorを利用する。
+   */
   execute(input: Input): Promise<Data | undefined>
 
+  /**
+   * 最新のCommand lifecycleがerrorかをstatusから導出したReactive State。
+   */
+  readonly hasFailed: ComputedRef<boolean>
+
+  /**
+   * 最新のCommand lifecycleがsuccessかをstatusから導出したReactive State。
+   */
+  readonly hasSucceeded: ComputedRef<boolean>
+
+  /**
+   * Commandが実行中かをstatusから導出したReactive State。
+   */
   readonly pending: ComputedRef<boolean>
 
+  /**
+   * Command lifecycleのidle / pending / success / errorを表すReactive State。
+   */
   readonly status: Ref<ExecutionStatus>
 }

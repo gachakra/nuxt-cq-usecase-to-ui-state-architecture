@@ -249,7 +249,11 @@ Frontend Domain Object は server-side DDD Entity の複製や business rule enf
 - Query は `createQueryExecution` で Nuxt AsyncData-backed state へ接続する。
 - Command は custom `createCommandExecution` を使用する。
 - CommandExecution に AsyncData を流用しない。
-- UseCase 内で Vue / Nuxt Reactive API を使用しない。
+- DI 管理する対象は Repository 等の provider scope で共有する infrastructure-backed dependency とする。UseCase instance 自体は provide しない。
+- Repository Provider は Context の `providers/<xxxRepository>.ts` が public runtime config に基づく concrete implementation の選択・生成、`InjectionKey`、Vue app への `registerXxxRepository()`、`useXxxRepository()` を一つの coherent responsibility として所有する。`repository-dependencies` Nuxt plugin は `nuxtApp.vueApp` と `useRuntimeConfig().public` を渡し、全 Repository の application-level DI registration を列挙する。
+- UseCase の public acquisition API は `useXxxUseCase()` とし、provider-scoped dependency を取得して呼び出しごとに stateless な UseCase instance を compose する。
+- Concrete UseCase class は `useXxxUseCase.ts` 内の module-private implementation detail とし、Vue / Nuxt API を使用しない。Vue dependency は public composition function に限定する。
+- UseCase instance に mutable Application state や long-lived lifecycle を持たせない。instance identity / lifetime が必要な concrete requirement が生じるまで DI 対象にしない。
 
 ## Infrastructure
 
@@ -320,15 +324,17 @@ app/support/...
 
 ## Errors
 
-- Application-defined Error の最上位 abstraction は `AppError`。
+- Application-defined Error の最上位 abstraction は、native `Error` を直接継承する abstract class `AppError`。
 - `AppError` / `UseCaseError` / `UiError` の architecture-level contract は `app/framework/error/` が所有する。
+- Application-defined Error は `AppError` を継承し、`instanceof AppError` で識別可能にする。共通の native `message` / `cause` と optional な `code` / `traceId` は `AppError` が保持する。
+- `AppError` の `code` / `traceId` は、それだけでは browser-safe を保証しない。`userMessage` は `AppError` に持たせない。
 - Concrete Domain / Infrastructure / UseCase / Presentation Error は意味を所有する Context 側へ置く。
 - UseCase は lower-level Error を catch し、Application Meaning を持つ Concrete UseCaseError へ変換する。
 - semantics を generic な `toUseCaseError()` 一箇所へ集約しない。
 - CommandExecution は UseCase Error を raw `error` として保持する。QueryExecution は Nuxt AsyncData の `createError()` normalization boundary を通るため、original Error identity を public contract にしない。
 - Query boundary では同一 runtime 用の original Error を `cause` に保持し、SSR hydration を越えて必要な browser-safe UseCaseError 情報を serializable `error.data` に格納する。予期しない Error の internal message / stack は `data` へ公開しない。
-- UseCaseError の `code` / `userMessage` / `traceId` は browser-safe な Application Error metadata であることを base contract の invariant とする。native `message` / `cause` / `metadata` は browser-safe を前提にしない。
-- UI boundary では `UiError.from(error)` を標準 Factory とする。direct UseCaseError と Nuxt/H3-normalized Error の安全な payload の両方を吸収し、それ以外は generic safe message へ fallback する。
+- UseCaseError の `code` / `userMessage` / `traceId` は browser-safe な Application Error metadata であることを UseCaseError contract の invariant とする。native `message` / `cause` / `metadata` は browser-safe を前提にしない。
+- UI boundary では `UiError.from(error)` を標準 Factory とする。direct UseCaseError と Nuxt/H3-normalized Error の安全な payload の両方を吸収し、それ以外は generic safe message へ fallback する。UI 表示には `UiError.userMessage` を使用する。
 - `UiError.from()` は Context-specific Application semantics を generic switch へ集約しない。
 - `traceId` は Error 専用ではなく request / operation / distributed trace 全体を相関付ける identifier として扱う。
 - Error 発生時は、その Error が属する trace の `traceId` を Error metadata / response に含めてもよい。
@@ -452,4 +458,3 @@ Pull request review を GitHub へ投稿・編集する場合は、Repository �
 - helper が GitHub CLI の未認証・権限不足等で dispatch できない場合、別 identity で直接 review を投稿・編集して迂回しない。失敗理由を報告する。
 - 現在の review workflow は `COMMENT` review の作成と本文編集のみを許可する。
 - `APPROVE` / `REQUEST_CHANGES` を自動化する場合は、別途明示的な設計判断と workflow 変更を行う。
-

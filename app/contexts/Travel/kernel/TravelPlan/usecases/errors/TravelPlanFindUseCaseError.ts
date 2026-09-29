@@ -1,9 +1,28 @@
 import { UseCaseError } from '~/framework/error/UseCaseError'
 import type { UseCaseErrorOptions } from '~/framework/error/UseCaseErrorOptions'
-import { TravelPlanRepositoryError } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/errors/TravelPlanRepositoryError'
-import { TravelPlanRepositoryErrorCode } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/errors/TravelPlanRepositoryErrorCode'
-import { TravelPlanFindUseCaseErrorCode } from '~/contexts/Travel/kernel/TravelPlan/usecases/errors/TravelPlanFindUseCaseErrorCode'
-import { TraceId } from '~/support/Error/TraceId'
+import {
+  TravelPlanRepositoryError,
+  TravelPlanRepositoryErrorCode,
+} from '~/contexts/Travel/kernel/TravelPlan/infrastructure/errors/TravelPlanRepositoryError'
+import { Errors } from '~/support/Error/Errors'
+
+/**
+ * TravelPlanFindUseCase が公開する Application failure category。
+ */
+export const TravelPlanFindUseCaseErrorCode = {
+
+  InvalidData: 'INVALID_TRAVEL_PLAN_DATA',
+  NotFound: 'TRAVEL_PLAN_NOT_FOUND',
+  Unavailable: 'TRAVEL_PLAN_UNAVAILABLE',
+  Unexpected: 'UNEXPECTED',
+} as const
+
+/**
+ * TravelPlanFindUseCaseErrorCode が取り得る値。
+ */
+export type TravelPlanFindUseCaseErrorCode = typeof TravelPlanFindUseCaseErrorCode[
+  keyof typeof TravelPlanFindUseCaseErrorCode
+]
 
 /**
  * Application-level failure produced by TravelPlanFindUseCase.
@@ -59,7 +78,7 @@ export class TravelPlanFindUseCaseError extends UseCaseError<TravelPlanFindUseCa
       cause: error,
       code: TravelPlanFindUseCaseErrorCode.Unexpected,
       message: 'Unexpected failure while getting a travel plan.',
-      traceId: TraceId.extract(error),
+      traceId: Errors.extractTraceId(error),
       userMessage: '旅行プランの読み込みに失敗しました。',
     })
   }

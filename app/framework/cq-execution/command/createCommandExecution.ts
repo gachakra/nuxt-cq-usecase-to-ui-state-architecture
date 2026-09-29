@@ -62,6 +62,14 @@ export function createCommandExecution<Input, Output>(
     status.value = ExecutionStatus.Idle
   }
 
+  const hasFailed = computed(
+    () => status.value === ExecutionStatus.Error,
+  )
+
+  const hasSucceeded = computed(
+    () => status.value === ExecutionStatus.Success,
+  )
+
   const pending = computed(
     () => status.value === ExecutionStatus.Pending,
   )
@@ -71,6 +79,8 @@ export function createCommandExecution<Input, Output>(
     data,
     error,
     execute,
+    hasFailed,
+    hasSucceeded,
     pending,
     status,
   }

@@ -1,3 +1,5 @@
+import type { TraceId } from '~/support/Tracing/TraceId'
+
 /**
  * Application-level UseCase Error を構築するための共通情報。
  *
@@ -21,7 +23,7 @@ export interface UseCaseErrorOptions<Code extends string> {
 
   readonly metadata?: Readonly<Record<string, unknown>>
 
-  readonly traceId?: string
+  readonly traceId?: TraceId
 
   readonly userMessage: string
 }

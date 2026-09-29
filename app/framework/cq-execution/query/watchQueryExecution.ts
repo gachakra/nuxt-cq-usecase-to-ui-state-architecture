@@ -2,8 +2,30 @@ import { watch } from 'vue'
 import type { WatchStopHandle } from 'vue'
 
 import type { QueryExecution } from '~/framework/cq-execution/query/QueryExecution'
-import type { QueryExecutionWatcher } from '~/framework/cq-execution/query/QueryExecutionWatcher'
 import { UiError } from '~/framework/error/UiError'
+
+/**
+ * QueryExecution の data / failure observation を CQ 向けの callback vocabulary で表す。
+ *
+ * `onDataUpdated` は data synchronization hook であり、SSR 中や client hydration 時を含め、
+ * watcher を登録した runtime で利用可能な data を観測したときに呼ばれ得る。
+ * Form / ViewModel への imperative な adaptation はここで行ってよい。
+ * `immediate: true` による初期観測やclear / failureでdataが`undefined`になった更新は通知せず、
+ * UseCase Outputの型に含まれる`null`は正しいdataとして通知する。
+ *
+ * `onFailure` は raw Execution Error を直接公開せず、`UiError.from()` を通した安全な
+ * UI-facing Error を受け取る。DOM / focus / toast 等の browser-only operation を行う場合は、
+ * callback 利用側が `import.meta.client` 等で runtime を明示的に guard する。
+ *
+ * `pending` / `status` は Execution State から宣言的に利用するため、
+ * started / settled callback はこの contract に含めない。
+ */
+export interface QueryExecutionWatcher<Data> {
+
+  readonly onDataUpdated?: (data: Data) => void
+
+  readonly onFailure?: (error: UiError) => void
+}
 
 /**
  * QueryExecution の reactive state を CQ 向け callback vocabulary へ構造化する。
@@ -28,40 +50,53 @@ export function watchQueryExecution<Data>(
   watcher: QueryExecutionWatcher<Data>,
 ): WatchStopHandle {
 
-  const stopDataWatcher = watch(
-    execution.data,
-    (data, previousData) => {
-      if (
-        data !== undefined
-        && data !== previousData
-      ) {
-        watcher.onDataUpdated?.(data)
-      }
-    },
-    {
-      flush: 'sync',
-      immediate: true,
-    },
-  )
+  const stops: WatchStopHandle[] = []
 
-  const stopErrorWatcher = watch(
-    execution.error,
-    (error, previousError) => {
-      if (
-        error !== undefined
-        && error !== previousError
-      ) {
-        watcher.onFailure?.(UiError.from(error))
-      }
-    },
-    {
-      flush: 'sync',
-      immediate: true,
-    },
-  )
+  const onDataUpdated = watcher.onDataUpdated
+  if (onDataUpdated) {
+    stops.push(
+      watch(
+        execution.data,
+        (data) => {
+
+          // undefinedは未取得state。Outputとしてのnullは通知対象。
+          if (data === undefined) {
+            return
+          }
+
+          onDataUpdated(data)
+        },
+        {
+          flush: 'sync',
+          immediate: true,
+        },
+      ),
+    )
+  }
+
+  const onFailure = watcher.onFailure
+  if (onFailure) {
+    stops.push(
+      watch(
+        execution.error,
+        (error) => {
+
+          // 初期状態やclear / successでErrorがない更新はfailureとして通知しない。
+          if (!error) {
+            return
+          }
+
+          onFailure(UiError.from(error))
+        },
+        {
+          flush: 'sync',
+          immediate: true,
+        },
+      ),
+    )
+  }
 
   return () => {
-    stopDataWatcher()
-    stopErrorWatcher()
+    stops.forEach(stop => stop())
   }
 }

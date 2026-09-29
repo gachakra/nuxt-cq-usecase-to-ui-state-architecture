@@ -53,7 +53,7 @@ Execution は UI-side adapter だが Component / Page そのものではない�
 
 Reusable Architecture Mechanism として `app/framework/cq-execution/` が所有する。
 
-Query / Command は implementation を同一化するのではなく、`data` / `error` / `status` / `pending` / `execute` / `clear` 等の UI vocabulary を可能な範囲で対称に保つ。
+Query / Command は implementation を同一化するのではなく、`data` / `error` / `status` / `hasFailed` / `hasSucceeded` / `pending` / `execute` / `clear` 等の UI vocabulary を可能な範囲で対称に保つ。
 
 ### 1.4 UI
 
@@ -201,7 +201,43 @@ Query と Command は UseCase level で意味を分離する。
 
 Concrete UseCase は Context 側が所有する。
 
-### 4.1 Query
+### 4.1 UseCase composition / Repository DI
+
+DI 管理する対象は、Repository 等の provider scope で共有する infrastructure-backed dependency に限定する。
+
+```text
+repository-dependencies Nuxt plugin
+→ registerXxxRepository(nuxtApp.vueApp, publicConfig)
+
+providers/<xxxRepository>.ts
+→ public runtime config から concrete Repository を選択・生成
+→ vueApp.provide() で application-level DI scope へ binding
+
+UI / PageModel
+→ useXxxUseCase()
+→ useXxxRepository()
+→ new module-private XxxUseCase(repository)
+```
+
+UseCase は stateless な Application Operation とし、UseCase instance 自体を provide しない。`useXxxUseCase()` は呼び出しごとに dependency を取得し、新しい UseCase instance を compose する。
+
+UseCase module は `useXxxUseCase.ts` を public module とし、public acquisition function と module-private な concrete UseCase class を同居させてよい。Vue DI-aware な処理は acquisition function だけに限定し、concrete class implementation は Vue / Nuxt API を使用しない。
+
+Repository の具象 composition と Vue DI binding は Context Provider が所有する。
+
+```text
+providers/<xxxRepository>.ts
+├─ concrete implementation selection / construction
+├─ private InjectionKey
+├─ registerXxxRepository()
+└─ useXxxRepository()
+```
+
+Repository ごとに一 file とし、generic な `provider.ts` / `repositories.ts` へ複数 binding を集約しない。`repository-dependencies` Nuxt plugin は各 `registerXxxRepository(nuxtApp.vueApp, publicConfig)` を列挙する全 Repository registration の composition root とするが、具象 class や constructor dependency を知らない。各 Provider が current configuration に対応する具象を選択・生成し、Vue app ごとに binding するため、SSR request 間で instance を共有しない。`app.vue` に Context dependency registration を列挙しない。
+
+UI / PageModel は Repository や Provider object を直接参照せず、`useXxxUseCase()` から Application Operation を取得する。Repository accessor は UseCase / Capability composition から利用し、UI が UseCase boundary を bypass する標準経路にはしない。
+
+### 4.2 Query
 
 ```text
 QueryUseCase
@@ -212,19 +248,35 @@ QueryUseCase
 
 QueryExecution は read-oriented lifecycle を所有する。AsyncData の key / payload hydration / dedupe / refresh 等を Query 側だけへ閉じ込め、これらを QueryUseCase へ漏らさない。
 
+`createQueryExecution` は次の順で dependency と policy を受け取る。
+
+```text
+key
+useCase
+queryBuilder
+options
+```
+
+`queryBuilder` は QueryUseCase へ渡す query を execution ごとに生成する。初回実行だけでなく、`execute()` / `refresh()` による再実行でも current state から query を組み立て直す。
+
+QueryExecution は渡された `key` を public contract として保持する。AsyncData identity の確認や watcher callback 内の log context 等に同じ key を利用できる。
+
 QueryExecution は可能な限り次の vocabulary を維持する。
 
 ```text
 data
 error
 status
+hasFailed
+hasSucceeded
 pending
+key
 execute
 clear
 refresh
 ```
 
-### 4.2 Command
+### 4.3 Command
 
 ```text
 CommandUseCase
@@ -241,6 +293,8 @@ CommandExecution に AsyncData を流用しない。Command は invocation ご�
 data
 error
 status
+hasFailed
+hasSucceeded
 pending
 execute
 clear
@@ -250,7 +304,9 @@ Query 固有 API を Command へ無理に持ち込まない。
 
 ## 5. UseCase boundary
 
-UseCase は Vue / Nuxt API を知らない。
+Concrete UseCase class implementation は Vue / Nuxt API を知らない。
+
+同じ module の `useXxxUseCase()` は public acquisition / composition boundary であり、Repository accessor を通して Vue DI を利用してよい。この Vue-aware composition と、framework-independent な concrete class implementation を分離する。
 
 UseCase 内で使用しない例:
 
@@ -269,35 +325,57 @@ UseCase が toast / modal / router 等を操作してはならない。
 
 ## 6. QueryExecution options
 
-Nuxt と同じ vocabulary を使用する。
+QueryExecution は次の option だけを公開する。
+
+```text
+initial
+lazy
+deep
+```
+
+`initial` は `QueryExecutionInitial` のliteral unionで型付けし、利用側では文字列literalを使用する。
 
 ```text
 server
-lazy
+→ SSR で自動実行する
+→ client-side navigation でも必要になれば自動実行する
+
+client
+→ SSR では実行しない
+→ browser の準備が整った時点で自動実行する
+
+manual
+→ server / client のどちらでも自動実行しない
+→ execute() / refresh() の呼び出し側が timing を決める
 ```
 
-独自の `ssr` option 名を作らない。
-
-`server` / `lazy` は Execution concern であり UseCase に漏らさない。
-
-特別な理由がない限り Nuxt と同じ既定値を使う。
+default:
 
 ```ts
-server: true
+initial: 'server'
 lazy: false
+deep: false
 ```
 
-`server: true` の Query Output は Nuxt payload を経由して browser へ渡り得るため、serialize 可能かつ browser へ公開してよい Domain / Application representation でなければならない。CQ Execution は payload 化のために Presentation representation へ変換しない。
+`lazy` は automatic execution の navigation blocking policy とする。`initial: 'manual'` では automatic execution 自体を行わないため、明示的に `execute()` / `refresh()` が呼ばれるまで実行しない。
+
+`deep` は取得した object の nested property を同じ identity のまま mutation し、その変更を reactive に観測する必要がある場合だけ `true` にする。default は shallow な `false` とする。
+
+`initial: 'server'` の Query Output は Nuxt payload を経由して browser へ渡り得るため、serialize 可能かつ browser へ公開してよい Domain / Application representation でなければならない。CQ Execution は payload 化のために Presentation representation へ変換しない。
 
 ## 7. State driven UI
 
 Execution State を UI State の primary source とする。
 
+UI templateではExecutionのreactive member chainを直接参照せず、UI上の意味を持つ名前のcomputed stateとして公開する。
+
 ```ts
-const isLoading = computed(() => query.pending.value)
+const plan = computed(() => findQuery.data.value)
+const isLoading = computed(() => findQuery.pending.value)
+const canRetry = computed(() => findQuery.hasFailed.value)
 ```
 
-Execution が持つ state を別 `ref` へ mirror しない。
+computedによる命名はExecution Stateの複製ではない。Executionが持つstateを別の`ref`へmirrorしない。
 
 ## 8. Execution watchers
 
@@ -315,9 +393,11 @@ Command
 - onFailure
 ```
 
-`pending` / `status` は Execution State を template / computed から declarative に利用する。`onStarted` / `onSettled` は具体的な必要性が生じるまで追加しない。
+`pending` / `hasFailed` / `hasSucceeded` / `status` は Execution State を template / computed から declarative に利用する。`onStarted` / `onSettled` は具体的な必要性が生じるまで追加しない。
 
 Query の `onDataUpdated` は data synchronization hook とする。`immediate: true` の Vue watch semantics により、SSR 中に取得した data や hydration 時に既に利用可能な data も current runtime の initial observation として扱える。Form / ViewModel への imperative adaptation はここで行ってよい。
+
+`hasFailed` / `hasSucceeded` は履歴を保持するflagではなく、現在の `status` がそれぞれ `error` / `success` かを表す computed state とする。これらはmessage lifetimeを所有しない。`errorMessage`等の独立したPresentation stateを表示・clearするtimingは、UI interaction policyとして明示する。
 
 Watcher は SSR / client runtime を隠蔽しない。DOM、focus、toast、navigation、scroll 等の browser-only operation を callback 内で行う場合は、利用側が `import.meta.client` 等で明示的に guard する。
 
@@ -503,7 +583,19 @@ Client / Server の両方が同一 schema module に依存する必要が実証�
 
 Architecture-level Error vocabulary は `app/framework/error/` が所有する。
 
-Application-defined Error の最上位 abstraction は `AppError`。
+Application-defined Error の最上位 abstraction は、native `Error` を直接継承する abstract class `AppError`。
+
+```text
+Error
+└─ AppError
+   ├─ UseCaseError
+   ├─ UiError
+   └─ Concrete Application-defined Error
+```
+
+`AppError` は native `message` / `cause` / `stack` semantics と、Application Error に共通する optional な `code` / `traceId` shape を持つ。Application-defined Error は `AppError` を継承し、`instanceof AppError` で識別可能にする。
+
+`AppError` 自体は browser-safe boundary ではない。`code` / `traceId` が存在しても、その値が browser へ公開可能であることを AppError 全体の invariant にはしない。`userMessage` は AppError へ持たせない。
 
 `UseCaseError` / `UiError` も architecture-level contract は framework が所有する。
 
@@ -579,6 +671,7 @@ Query の `error.data` には、この browser-safe subset だけを `UseCaseErr
 
 UI boundary では `UiError.from(error)` を標準 Factory として使用する。
 
+- UI 表示には browser-safe な `UiError.userMessage` を使用する。
 - direct UseCaseError は concrete Error が保証する UI-safe `userMessage` を利用する。
 - Nuxt/H3-normalized Error は `data` の validated UseCaseError payload から `userMessage` / `code` / `traceId` を復元する。
 - その他の Error / unknown は内部 message を露出しない generic safe message へ fallback する。
