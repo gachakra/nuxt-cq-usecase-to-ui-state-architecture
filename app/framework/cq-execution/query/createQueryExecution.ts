@@ -22,29 +22,33 @@ import { UseCaseErrorPayload } from '~/framework/error/UseCaseErrorPayload'
  */
 export interface QueryExecutionOptions {
 
+  /**
+   * Queryを自動実行するruntime。defaultは`server`。
+   */
   readonly initial?: QueryExecutionInitial
 
-  readonly deep?: boolean
-
+  /**
+   * automatic executionでnavigation完了をblockしないか。defaultは`false`。
+   */
   readonly lazy?: boolean
+
+  /**
+   * Query Outputをdeep reactiveに保持するか。defaultは`false`。
+   */
+  readonly deep?: boolean
 }
 
 /**
- * QueryExecution の initial execution policy。
+ * QueryExecutionのinitial execution policy。
+ *
+ * - `server`: SSRで自動実行し、client-side navigationでも必要に応じて自動実行する
+ * - `client`: SSRでは実行せず、browserの準備後に自動実行する
+ * - `manual`: server / clientのどちらでも自動実行しない
  */
-export const QueryExecutionInitial = {
-
-  Server: 'server',
-  Client: 'client',
-  Manual: 'manual',
-} as const
-
-/**
- * QueryExecutionInitial が取り得る値。
- */
-export type QueryExecutionInitial = typeof QueryExecutionInitial[
-  keyof typeof QueryExecutionInitial
-]
+export type QueryExecutionInitial =
+  | 'server'
+  | 'client'
+  | 'manual'
 
 /**
  * QueryUseCase へ渡す query を execution ごとに生成する。
@@ -73,7 +77,7 @@ export function createQueryExecution<Query, Output>(
   options: QueryExecutionOptions = {},
 ): QueryExecution<Output> {
 
-  const initial = options.initial ?? QueryExecutionInitial.Server
+  const initial = options.initial ?? 'server'
 
   const asyncData = useAsyncData<Output, UseCaseErrorPayload | undefined>(
     key,
@@ -88,8 +92,8 @@ export function createQueryExecution<Query, Output>(
     {
       deep: options.deep ?? false,
       lazy: options.lazy ?? false,
-      immediate: initial !== QueryExecutionInitial.Manual,
-      server: initial === QueryExecutionInitial.Server,
+      immediate: initial !== 'manual',
+      server: initial === 'server',
     },
   )
 

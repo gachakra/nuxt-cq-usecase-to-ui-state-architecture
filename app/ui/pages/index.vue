@@ -8,10 +8,7 @@ import { useTravelPlanFindUseCase } from '~/contexts/Travel/kernel/TravelPlan/us
 import { useTravelPlanRenameUseCase } from '~/contexts/Travel/kernel/TravelPlan/usecases/useTravelPlanRenameUseCase'
 import { createCommandExecution } from '~/framework/cq-execution/command/createCommandExecution'
 import { watchCommandExecution } from '~/framework/cq-execution/command/watchCommandExecution'
-import {
-  createQueryExecution,
-  QueryExecutionInitial,
-} from '~/framework/cq-execution/query/createQueryExecution'
+import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
 import { watchQueryExecution } from '~/framework/cq-execution/query/watchQueryExecution'
 import AppButton from '~/ui/components/AppButton.vue'
 import { AppButtonVariant } from '~/ui/components/AppButtonVariant'
@@ -36,9 +33,9 @@ const query = createQueryExecution(
   findUseCase,
   () => ({ planId }),
   {
-    deep: false,
-    initial: QueryExecutionInitial.Server,
+    initial: 'server',
     lazy: false,
+    deep: false,
   },
 )
 

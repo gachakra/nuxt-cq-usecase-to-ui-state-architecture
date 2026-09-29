@@ -278,18 +278,18 @@ lazy
 deep
 ```
 
-`initial` は `QueryExecutionInitial` の named constant set を使用する。
+`initial` は `QueryExecutionInitial` のliteral unionで型付けし、利用側では文字列literalを使用する。
 
 ```text
-Server
+server
 → SSR で自動実行する
 → client-side navigation でも必要になれば自動実行する
 
-Client
+client
 → SSR では実行しない
 → browser の準備が整った時点で自動実行する
 
-Manual
+manual
 → server / client のどちらでも自動実行しない
 → execute() / refresh() の呼び出し側が timing を決める
 ```
@@ -297,16 +297,16 @@ Manual
 default:
 
 ```ts
-initial: QueryExecutionInitial.Server
+initial: 'server'
 lazy: false
 deep: false
 ```
 
-`lazy` は automatic execution の navigation blocking policy とする。`Manual` では automatic execution 自体を行わないため、明示的に `execute()` / `refresh()` が呼ばれるまで実行しない。
+`lazy` は automatic execution の navigation blocking policy とする。`initial: 'manual'` では automatic execution 自体を行わないため、明示的に `execute()` / `refresh()` が呼ばれるまで実行しない。
 
 `deep` は取得した object の nested property を同じ identity のまま mutation し、その変更を reactive に観測する必要がある場合だけ `true` にする。default は shallow な `false` とする。
 
-`initial: Server` の Query Output は Nuxt payload を経由して browser へ渡り得るため、serialize 可能かつ browser へ公開してよい Domain / Application representation でなければならない。CQ Execution は payload 化のために Presentation representation へ変換しない。
+`initial: 'server'` の Query Output は Nuxt payload を経由して browser へ渡り得るため、serialize 可能かつ browser へ公開してよい Domain / Application representation でなければならない。CQ Execution は payload 化のために Presentation representation へ変換しない。
 
 ## 7. State driven UI
 
