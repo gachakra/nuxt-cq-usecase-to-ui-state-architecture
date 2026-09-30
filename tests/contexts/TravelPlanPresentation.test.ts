@@ -17,16 +17,13 @@ const travelPlan = TravelPlan.new({
 })
 
 describe('TravelPlan presentation models', () => {
-  it('converts the current TravelPlan into immutable rename form input', () => {
+  it('creates and copies an immutable rename form', () => {
     const initial = TravelPlanRenameForm.fromTravelPlan(travelPlan)
     const edited = TravelPlanRenameForm.copy(initial, {
       title: '瀬戸内の旅',
     })
 
     expect(initial).toEqual({ title: '秋の旅' })
-    expect(TravelPlanRenameForm.toInput(edited, travelPlan.id)).toEqual({
-      planId: travelPlan.id,
-      title: '瀬戸内の旅',
-    })
+    expect(edited).toEqual({ title: '瀬戸内の旅' })
   })
 })

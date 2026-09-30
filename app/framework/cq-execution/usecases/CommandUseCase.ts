@@ -1,9 +1,9 @@
 /**
- * Application-side contract for an operation that changes state.
+ * 状態変更を行う Application Operation の契約。
  *
- * Commands expose only imperative input/output behavior. Pending, success,
- * and error state belong to CommandExecution in the CQ execution framework.
+ * `Inputs` は各 UseCase が要求する位置引数の tuple とする。UseCase は命令的な
+ * 入出力のみを持ち、pending / success / error の状態は CommandExecution が所有する。
  */
-export interface CommandUseCase<Input, Output> {
-  execute(input: Input): Promise<Output>
+export interface CommandUseCase<Inputs extends unknown[], Output> {
+  execute(...inputs: Inputs): Promise<Output>
 }

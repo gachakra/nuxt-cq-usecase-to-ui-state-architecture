@@ -49,6 +49,14 @@ describe('createCommandExecution', () => {
     stop()
   })
 
+  it('forwards multiple positional inputs to the CommandUseCase', async () => {
+    const executeUseCase = vi.fn(async (planId: string, title: string) => `${planId}:${title}`)
+    const execution = createCommandExecution({ execute: executeUseCase })
+
+    await expect(execution.execute('demo', '春の旅')).resolves.toBe('demo:春の旅')
+    expect(executeUseCase).toHaveBeenCalledWith('demo', '春の旅')
+  })
+
   it('does not treat triggerRef(status) as a new command success', async () => {
     const onSuccess = vi.fn()
     const execution = createCommandExecution({
@@ -56,7 +64,7 @@ describe('createCommandExecution', () => {
     })
     const stop = watchCommandExecution(execution, { onSuccess })
 
-    await execution.execute(undefined)
+    await execution.execute()
     triggerRef(execution.status)
 
     expect(onSuccess).toHaveBeenCalledOnce()
@@ -81,13 +89,13 @@ describe('createCommandExecution', () => {
       execution.data,
       (data) => {
         if (data === 'first') {
-          secondExecution = execution.execute(undefined)
+          secondExecution = execution.execute()
         }
       },
       { flush: 'sync' },
     )
 
-    await execution.execute(undefined)
+    await execution.execute()
 
     expect(attempts).toBe(2)
     expect(execution.status.value).toBe(ExecutionStatus.Pending)
@@ -110,7 +118,7 @@ describe('createCommandExecution', () => {
       execute: async () => await commandResult,
     })
 
-    const pending = execution.execute(undefined)
+    const pending = execution.execute()
     execution.clear()
 
     expect(execution.status.value).toBe(ExecutionStatus.Idle)
@@ -138,12 +146,12 @@ describe('createCommandExecution', () => {
       },
     })
 
-    await execution.execute(undefined)
+    await execution.execute()
     const stop = watch(
       execution.data,
       (data) => {
         if (data === undefined) {
-          secondExecution = execution.execute(undefined)
+          secondExecution = execution.execute()
         }
       },
       { flush: 'sync' },
@@ -167,7 +175,7 @@ describe('createCommandExecution', () => {
     const executeUseCase = vi.fn(async () => 'saved')
     const execution = createCommandExecution({ execute: executeUseCase })
 
-    await execution.execute(undefined)
+    await execution.execute()
     const stop = watch(
       execution.data,
       (data) => {
@@ -178,7 +186,7 @@ describe('createCommandExecution', () => {
       { flush: 'sync' },
     )
 
-    await expect(execution.execute(undefined)).resolves.toBeUndefined()
+    await expect(execution.execute()).resolves.toBeUndefined()
 
     expect(executeUseCase).toHaveBeenCalledOnce()
     expect(execution.status.value).toBe(ExecutionStatus.Idle)
@@ -194,7 +202,7 @@ describe('createCommandExecution', () => {
     })
     const stop = watchCommandExecution(execution, { onSuccess })
 
-    await execution.execute(undefined)
+    await execution.execute()
 
     expect(execution.status.value).toBe(ExecutionStatus.Success)
     expect(onSuccess).toHaveBeenCalledTimes(1)
@@ -209,7 +217,7 @@ describe('createCommandExecution', () => {
     })
     const stop = watchCommandExecution(execution, { onSuccess })
 
-    await execution.execute(undefined)
+    await execution.execute()
 
     expect(onSuccess).toHaveBeenCalledTimes(1)
     expect(onSuccess).toHaveBeenCalledWith('server-capable result')
@@ -226,7 +234,7 @@ describe('createCommandExecution', () => {
     })
     const stop = watchCommandExecution(execution, { onFailure })
 
-    await execution.execute(undefined)
+    await execution.execute()
 
     expect(execution.error.value).toBe(failure)
     expect(execution.status.value).toBe(ExecutionStatus.Error)
@@ -252,7 +260,7 @@ describe('createCommandExecution', () => {
     })
     const stop = watchCommandExecution(execution, { onFailure })
 
-    await execution.execute(undefined)
+    await execution.execute()
     triggerRef(execution.error)
 
     expect(onFailure).toHaveBeenCalledTimes(2)
@@ -285,11 +293,11 @@ describe('createCommandExecution', () => {
     const stop = watchCommandExecution(execution, {
       onFailure() {
         observedStatuses.push(execution.status.value)
-        retry = execution.execute(undefined)
+        retry = execution.execute()
       },
     })
 
-    await execution.execute(undefined)
+    await execution.execute()
 
     expect(observedStatuses).toEqual([ExecutionStatus.Error])
     expect(attempts).toBe(2)

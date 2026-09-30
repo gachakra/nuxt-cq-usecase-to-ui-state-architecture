@@ -16,16 +16,16 @@ import type { CommandUseCase } from '~/framework/cq-execution/usecases/CommandUs
  * 更新の続きを公開する前に revision を再確認する。failure は status を Error にしてから
  * error を公開し、sync な onFailure callback が一貫した完了状態を観測できるようにする。
  */
-export function createCommandExecution<Input, Output>(
-  commandUseCase: CommandUseCase<Input, Output>,
-): CommandExecution<Output, Input> {
+export function createCommandExecution<Inputs extends unknown[], Output>(
+  commandUseCase: CommandUseCase<Inputs, Output>,
+): CommandExecution<Output, Inputs> {
 
   const data = shallowRef<Output>()
   const error = shallowRef<Error>()
   const status = shallowRef<ExecutionStatus>(ExecutionStatus.Idle)
   let currentRevision = 0
 
-  async function execute(input: Input): Promise<Output | undefined> {
+  async function execute(...inputs: Inputs): Promise<Output | undefined> {
 
     const revisionOfThisExecution = ++currentRevision
 
@@ -57,7 +57,7 @@ export function createCommandExecution<Input, Output>(
     }
 
     try {
-      const result = await commandUseCase.execute(input)
+      const result = await commandUseCase.execute(...inputs)
       // この実行を待つ間に同じインスタンスで再実行やclear()が行われた場合、
       // 古い結果を現在のstateへ反映しない。
       if (isThisExecutionInvalidated()) {

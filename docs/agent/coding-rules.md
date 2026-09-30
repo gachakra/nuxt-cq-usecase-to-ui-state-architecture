@@ -340,9 +340,9 @@ export function isReady(): boolean {
   return status.value === ExecutionStatus.Ready
 }
 
-export function createCommandExecution<Input, Output>(
-  commandUseCase: CommandUseCase<Input, Output>,
-): CommandExecution<Output, Input> {
+export function createCommandExecution<Inputs extends unknown[], Output>(
+  commandUseCase: CommandUseCase<Inputs, Output>,
+): CommandExecution<Output, Inputs> {
 
   const data = shallowRef<Output>()
   const error = shallowRef<Error>()

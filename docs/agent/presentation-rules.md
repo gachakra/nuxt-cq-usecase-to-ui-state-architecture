@@ -151,8 +151,7 @@ Form を伴う標準的な CQ flow は次とする。
 QueryExecution.data
 → useAsXxxForm
 → reactive XxxForm
-→ XxxForm.toXxxInput(...)
-→ CommandExecution
+→ CommandExecution.execute(...inputs)
 → CommandUseCase
 ```
 
@@ -169,8 +168,9 @@ User
 原則:
 
 - Form は UI-purpose editing representation。
+- Command UseCase の少数の必須入力は位置引数で直接渡してよい。入力 object や Form conversion は必要な場合に導入する。
 - `XxxForm.fromXxx(...)` / `XxxForm.toXxxInput(...)` のような standard / unique / pure conversion は Form の same-name companion object が所有してよい。
-- `XxxUpdateInput` 等は HTTP DTO ではなく Command UseCase の Application Input。Presentation からこの型を参照してよい。
+- `XxxUpdateInput` 等を導入する場合、それは HTTP DTO ではなく Command UseCase の Application Input。Presentation からこの型を参照してよい。
 - Form から HTTP Request DTO、Response DTO、transport schema、endpoint representation を参照しない。
 - Form の conversion が multiple source / destination / policy を持ち、独立 responsibility になった場合のみ Converter へ分離する。
 - Form の reactive lifecycle は通常 Form 用 reactive adapter が扱う。Form とは別の named Presentation State を機械的に追加しない。

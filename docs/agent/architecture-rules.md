@@ -770,7 +770,7 @@ Editing を伴う代表的な CQ flow:
 QueryExecution.data
 → useAsXxxForm
 → reactive XxxForm
-→ XxxForm.toXxxInput(...)
+→ 必要な位置引数（独立した変換が必要なら Form companion 等）
 → CommandExecution
 → CommandUseCase
 → Repository / Infrastructure

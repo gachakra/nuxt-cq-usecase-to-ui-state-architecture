@@ -100,7 +100,8 @@ async function saveTitle(): Promise<void> {
   errorMessage.value = null
 
   await renameCommand.execute(
-    TravelPlanRenameForm.toInput(renameForm.value, planId),
+    planId,
+    renameForm.value.title,
   )
 }
 

@@ -45,8 +45,8 @@ export interface CommandExecutionWatcher<Data> {
  *
  * runtime は隠蔽しない。browser-only UI operation は callback 利用側で明示的に guard する。
  */
-export function watchCommandExecution<Data, Input>(
-  execution: CommandExecution<Data, Input>,
+export function watchCommandExecution<Data, Inputs extends unknown[]>(
+  execution: CommandExecution<Data, Inputs>,
   watcher: CommandExecutionWatcher<Data>,
 ): WatchStopHandle {
 

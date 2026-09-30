@@ -174,10 +174,10 @@ Context-specific Presentation の詳細は `docs/agent/presentation-rules.md` �
 - Presentation は UI で必要な ViewModel と、それらへ適応する Presenter 等を所有する。
 - Presenter は Application / Domain 側の data / state を UI が扱いやすい ViewModel や reactive Presentation state へ適応し、必要に応じて UI-side lifecycle を所有する。pure function に限定しないが、stateless な pure conversion だけで責務が完結する場合は ViewModel companion / Converter を owner とする。
 - `XxxForm` は UI-purpose ViewModel の一種であり、canonical placement は `presentation/view-models/` とする。Form 専用の `forms/` umbrella directory は作らない。
-- 標準的な編集 flow は `QueryExecution.data → useAsXxxForm → reactive XxxForm → XxxForm.toXxxInput → CommandExecution` とする。
+- 標準的な編集 flow は `QueryExecution.data → useAsXxxForm → reactive XxxForm → CommandExecution` とする。Command UseCase の少数の必須入力は位置引数で直接渡してよい。独立した変換が必要な場合のみ Form の companion operation 等を使う。
 - `useAsXxxForm` のような reactive adapter は Presenter として `presentation/presenters/` に置く。reactive であることだけを理由に `states/` へ移動しない。
 - Form / ViewModel の標準的かつ一意な pure conversion は `XxxForm.fromXxx(...)` / `XxxForm.toXxxInput(...)` のように same-name companion object が所有してよい。独立 conversion responsibility が成立する場合のみ `presentation/converters/` へ分離する。
-- `XxxForm.toXxxInput(...)` が返す UseCase Input は Presentation が知ってよい Application contract だが、Form から HTTP Request DTO / transport schema を参照してはならない。
+- UseCase Input object を導入する場合、その型は Presentation が知ってよい Application contract だが、Form から HTTP Request DTO / transport schema を参照してはならない。
 - `presentation/states/` は禁止しない。ただし、独立 identity / lifecycle / sharing semantics を持つ named Presentation State が本当に成立する場合のみ導入する。単に `ref` / `reactive` を使うこと、Form が reactive であること、server data を UI で利用することは導入理由にしない。
 - server から取得する menu / selectable option 等は、取得 lifecycle を QueryExecution が所有する。UI representation が必要なら ViewModel、そこへの adaptation が必要なら Presenter を検討する。
 - `options/` / `validations/` / `converters/` は独立した policy / conversion responsibility が生じた場合のみ導入し、単純かつ一意な operation は ViewModel / Form の same-name companion object を優先する。

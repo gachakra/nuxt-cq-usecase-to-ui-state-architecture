@@ -16,7 +16,6 @@ import {
 } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/errors/TravelPlanRepositoryError'
 import { registerTravelPlanRepository } from '~/contexts/Travel/kernel/TravelPlan/providers/travelPlanRepository'
 import type { TravelPlanFindQuery } from '~/contexts/Travel/kernel/TravelPlan/usecases/dto/TravelPlanFindQuery'
-import type { TravelPlanRenameInput } from '~/contexts/Travel/kernel/TravelPlan/usecases/dto/TravelPlanRenameInput'
 import {
   TravelPlanFindUseCaseError,
   TravelPlanFindUseCaseErrorCode,
@@ -27,6 +26,7 @@ import {
 } from '~/contexts/Travel/kernel/TravelPlan/usecases/errors/TravelPlanRenameUseCaseError'
 import { useTravelPlanFindUseCase } from '~/contexts/Travel/kernel/TravelPlan/usecases/useTravelPlanFindUseCase'
 import { useTravelPlanRenameUseCase } from '~/contexts/Travel/kernel/TravelPlan/usecases/useTravelPlanRenameUseCase'
+import type { TravelPlanRenameInputs } from '~/contexts/Travel/kernel/TravelPlan/usecases/useTravelPlanRenameUseCase'
 import type { CommandUseCase } from '~/framework/cq-execution/usecases/CommandUseCase'
 import type { QueryUseCase } from '~/framework/cq-execution/usecases/QueryUseCase'
 import { AppError } from '~/framework/error/AppError'
@@ -78,10 +78,7 @@ describe('TravelPlan UseCases', () => {
   it('maps invalid command input to a UseCase-specific error', async () => {
     const { renameUseCase } = await resolveUseCases(repositoryStub())
 
-    const failure = await renameUseCase.execute({
-      planId: plan.id,
-      title: '   ',
-    }).catch(error => error)
+    const failure = await renameUseCase.execute(plan.id, '   ').catch(error => error)
 
     expect(failure).toBeInstanceOf(TravelPlanRenameUseCaseError)
     expect(failure.code).toBe(TravelPlanRenameUseCaseErrorCode.InvalidTitle)
@@ -100,11 +97,11 @@ interface ResolvedUseCases {
 
   readonly findUseCase: QueryUseCase<TravelPlanFindQuery, TravelPlan>
 
-  readonly renameUseCase: CommandUseCase<TravelPlanRenameInput, TravelPlan>
+  readonly renameUseCase: CommandUseCase<TravelPlanRenameInputs, TravelPlan>
 
   readonly secondFindUseCase: QueryUseCase<TravelPlanFindQuery, TravelPlan>
 
-  readonly secondRenameUseCase: CommandUseCase<TravelPlanRenameInput, TravelPlan>
+  readonly secondRenameUseCase: CommandUseCase<TravelPlanRenameInputs, TravelPlan>
 }
 
 async function resolveUseCases(

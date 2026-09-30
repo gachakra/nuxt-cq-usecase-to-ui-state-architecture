@@ -1,6 +1,4 @@
 import type { TravelPlan } from '~/contexts/Travel/kernel/TravelPlan/domain/entities/TravelPlan'
-import type { TravelPlanId } from '~/contexts/Travel/kernel/TravelPlan/domain/ids/TravelPlanId'
-import type { TravelPlanRenameInput } from '~/contexts/Travel/kernel/TravelPlan/usecases/dto/TravelPlanRenameInput'
 
 /**
  * Rename UI で編集中の title を表す Presentation model。
@@ -44,19 +42,6 @@ export const TravelPlanRenameForm = {
     return {
       ...source,
       ...patch,
-    }
-  },
-
-  /**
-   * submit 時に対象 plan の identity と form を Application input へ変換する。
-   */
-  toInput(
-    form: TravelPlanRenameForm,
-    planId: TravelPlanId,
-  ): TravelPlanRenameInput {
-    return {
-      planId,
-      title: form.title,
     }
   },
 } as const
