@@ -131,7 +131,7 @@ CommandUseCase (状態変更の UseCase)
 
 CommandExecution は単なる Promise helper ではなく、Command の pending / data / error / status lifecycle を UI-side Reactive State へ適応する mechanism とする。Page / Component は Command execution lifecycle を `try/catch` と独自 state で再実装しない。
 
-Command completion に対する navigation、focus、feedback、related Query refresh 等の imperative reaction / Presentation projection が必要な場合に `watchCommandExecution` を使用する。
+Command は開始した各 invocation の完了を通知し、未完了の invocation が1件以上なら aggregate な `pending` を保つ。共有 `data` / `error` / `status` は全件完了後の最後の結果を表す表示用 snapshot であり、各完了通知とは分離する。`clear()` は表示用 state を reset するが、実行や通知を取り消さない。各 completion に対する navigation、focus、feedback、related Query refresh 等の imperative reaction / Presentation projection が必要な場合に `watchCommandExecution` を使用する。
 
 ### 1.7 Minimal core and optional expansion
 

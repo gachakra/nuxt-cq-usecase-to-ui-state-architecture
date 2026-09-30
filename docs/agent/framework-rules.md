@@ -114,37 +114,34 @@ CommandExecution に AsyncData を流用しない主な理由は、Query 向け 
 
 両 watcher は `flush: 'sync'` で state の変化をその場で観測するが、`immediate` は意図的に異なる。Query の `onDataUpdated` / `onFailure` は **現在ある state の同期**であり、SSR Query 完了後の更新に加え、hydration 中に payload から復元済みの data / error も処理する必要がある。このため `watchQueryExecution` は `immediate: true` とする。
 
-Command の `onSuccess` / `onFailure` は **新しい operation の完了への反応**である。`watchCommandExecution` は watcher 登録時の過去の結果を再通知せず、登録後の `pending → success` と新たな error の更新を観測するため、`immediate` を指定しない。`flush: 'sync'` により、これらの遷移を batching せずにその場で観測できる。Query は初期値の同期が必要であり、Command は完了 transition のみを扱う、という差である。
+Command の `onSuccess` / `onFailure` は **各 invocation の完了への反応**である。`watchCommandExecution` は watcher 登録時の過去の結果を再通知せず、登録後に発行される completion event を観測するため、`immediate` を指定しない。`flush: 'sync'` により、重複実行中の各完了も batching せずにその場で観測できる。Query は現在値の同期が必要であり、Command は新しい完了 event のみを扱う、という差である。
 
 #### CommandExecution の重複実行と同期 watcher
 
-同じ CommandExecution で複数の `execute()` が重なった場合、後から**開始した**実行の state を古い実行の完了結果で上書きしない。`currentRevision` は新しい実行の開始時と `clear()` 時に進み、各実行は自分に割り当てられた値を `revisionOfThisExecution` として保持する。古い実行の Promise 自体は結果を返すが、新しい実行の開始後は完了結果を共有 state へ反映しない。
+同じ CommandExecution の `execute()` が重なっても、開始した各 invocation は必ず UseCase を実行し、成功・失敗の完了をそれぞれ1回通知する。後から開始した実行が先に終わっても、先の実行の結果をクライアント側だけで消さない。未完了件数が1件以上なら `pending = true` / `status = pending` を保つ。全件完了後、共有 `data` / `error` / `status` は**最後に完了した** invocation の結果を表す。途中で完了した結果への imperative reaction は `watchCommandExecution` の completion event で扱い、共有 snapshot と混同しない。
 
-`watchCommandExecution` は data を監視しない。ただし公開された `execution.data` を別の場所で `watch(..., { flush: 'sync' })` すると、`data.value` への代入中に watcher が次の `execute()` を開始できる。
-
-この再入は完了時だけでなく、`execute()` 開始時や `clear()` 中に `data` / `error` を初期化する代入でも起こる。各代入後に revision を再確認し、古い呼び出しは残りの state 更新を中断する。開始中に失効した `execute()` は UseCase も実行しない。例えば `clear()` の `data = undefined` を見た同期 watcher が新しい `execute()` を始めた場合、古い `clear()` はその `pending` を `idle` へ戻さない。
+`clear()` は表示用 snapshot の reset であり、実行中の UseCase を cancel せず、後の完了通知も抑止しない。未完了件数が残る間は `clear()` 後も `pending` を保ち、全件完了後には最後の完了結果が snapshot に反映される。実際の request 中断が必要なら別の明示的な cancellation contract を設計する。
 
 ```mermaid
 sequenceDiagram
-    participant A as execute A
-    participant S as 共有 state
-    participant W as data watcher (flush sync)
-    participant B as execute B
+    participant A as execute(1)
+    participant B as execute(2)
+    participant S as 共有 snapshot
+    participant W as watchCommandExecution
 
-    A->>S: 開始 (currentRevision = 1)
-    A->>S: data = A の結果
-    S->>W: 代入中に同期通知
-    W->>B: execute() を呼ぶ
-    B->>S: currentRevision = 2; status = pending
-    W-->>A: A の処理へ戻る
-    A->>S: isThisExecutionInvalidated() で revision を再比較
-    Note over A,S: 1 と 2 は不一致。A は status を success にしない
-    B->>S: B 完了後に data と status を更新
+    A->>S: 開始 (未完了 1件 / pending)
+    B->>S: 開始 (未完了 2件 / pending)
+    B->>S: 成功 (未完了 1件 / pending維持)
+    B->>W: onSuccess(2)
+    A->>S: 成功 (未完了 0件 / data=1, success)
+    A->>W: onSuccess(1)
 ```
 
-Vue の標準 `flush: 'pre'` や `flush: 'post'` の watcher は代入中に callback を実行しないため、各代入直後の再比較を必要とするのは同期 watcher からの再入に備える場合である。failure 時も `status` を同期監視した callback が次の実行を開始し得るため、`status` 更新後に再比較してから `error` を公開する。
+共有 state は単一 snapshot の代入で更新する。公開された `execution.data` 等を `watch(..., { flush: 'sync' })` した callback や `onSuccess` / `onFailure` が次の `execute()` / `clear()` を呼んでも、元の完了処理はその後に古い snapshot を再代入しない。完了処理は未完了件数の減算、必要な snapshot 更新、個別 event の発行の順で行う。これにより callback は更新済みの aggregate state を観測できる。
 
-`watchCommandExecution` はこの state を置き換えるものではなく、success / failure transition に伴う navigation、focus、feedback、related Query refresh 等の imperative reaction を構造化するために使用する。
+同一対象に対する保存順序を最終的にどう扱うかは server-side contract であり、必要なら version check、optimistic concurrency、idempotency、serialization 等で保証する。CommandExecution の共有 snapshot は server の永続状態を保証しない。
+
+`watchCommandExecution` はこの state を置き換えるものではなく、各成功・失敗の completion に伴う navigation、focus、feedback、related Query refresh 等の imperative reaction を構造化するために使用する。
 
 Command 成功後に Query state を再同期する必要がある場合は、`watchCommandExecution(...).onSuccess` から関連 QueryExecution の `refresh()` を呼ぶことを基本形とする。直接 cache update が必要な場合は Query lifecycle の explicit API として別途設計し、CommandExecution 自体に Query cache ownership を持たせない。
 

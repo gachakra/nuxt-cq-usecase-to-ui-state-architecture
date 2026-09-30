@@ -264,6 +264,18 @@ Strings.trimNonEmptyOrUndefined(...)
 
 短さより、呼び出し側で戻り値と fallback の必要性を一目で判断できることを優先する。
 
+### Positional arguments and input aliases
+
+UseCase / Repository の少数の必須入力は、各 operation の位置引数として直接表現する。`CommandUseCase` の型引数にも、必要な tuple を直接記述してよい。
+
+```ts
+CommandUseCase<[planId: TravelPlanId, title: string], TravelPlan>
+
+rename(planId: TravelPlanId, title: TravelPlanTitle): Promise<TravelPlan>
+```
+
+単一 operation の引数を包むだけの `XxxInputs` 型 alias や object Input を機械的に作らない。同じ UseCase の実装・取得関数・test でその型を参照するだけでは、独立した再利用とはみなさない。複数の独立した contract で共有する場合、入力自体に固有の意味・不変条件がある場合、または引数や optional 項目が多く位置引数では読みにくい場合に named Input を検討する。
+
 ## 6. File responsibility
 
 Rule は `one export per file` ではない。

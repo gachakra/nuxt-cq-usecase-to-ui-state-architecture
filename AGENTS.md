@@ -47,7 +47,7 @@ Communication / Transport (通信 / 外部とのデータのやり取り)
 → Reactive Execution State (取得データ・通信や処理のエラー・実行状態)
 ├─ template / computed による declarative consumption
 └─ watchQueryExecution / watchCommandExecution
-   └─ state transition に対する imperative UI reaction
+   └─ Query state transition / Command completion に対する imperative UI reaction
 → Declarative UI (状態に応じて表示を決める UI)
 ```
 
@@ -58,6 +58,7 @@ Communication / Transport (通信 / 外部とのデータのやり取り)
 - UI は loading / data / error / status 等を Execution State から declarative に利用する。
 - `watchQueryExecution` / `watchCommandExecution` は通常の Vue `watch` を CQ 向け callback vocabulary へ構造化する mechanism とする。Query の `onDataUpdated` は SSR / hydration を含む current runtime の data synchronization / Presentation adaptation に利用できる。browser-only operation は callback 利用側で `import.meta.client` 等を用いて guard する。
 - Watcher の最小 callback は Query が `onDataUpdated` / `onFailure`、Command が `onSuccess` / `onFailure`。Execution State から declarative に導出できる loading / status 等を watcher callback で二重管理しない。
+- Command は開始した各 invocation の完了を通知し、`pending` は未完了の invocation が1件以上ある間 true とする。`data` / `error` / `status` は共有の表示用 snapshot であり、各完了通知とは分離する。`clear()` は表示用 state を reset するが、実行中の operation やその通知を取り消さない。
 - Execution State の Error object 等を意味なく別 `ref` へ mirror しない。一方、Error message、Form、feedback 等の purpose-specific Presentation state / projection は、独立した UI meaning がある場合に watcher から更新してよい。
 - Query / Command は内部実装を同一化するのではなく、`data` / `error` / `status` / `pending` / `execute` / `clear` 等の UI vocabulary を可能な範囲で対称に保つ。
 

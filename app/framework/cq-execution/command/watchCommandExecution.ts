@@ -2,21 +2,20 @@ import { watch } from 'vue'
 import type { WatchStopHandle } from 'vue'
 
 import type { CommandExecution } from '~/framework/cq-execution/command/CommandExecution'
-import { ExecutionStatus } from '~/framework/cq-execution/shared/ExecutionStatus'
 import { UiError } from '~/framework/error/UiError'
 
 /**
  * CommandExecution の success / failure に対する imperative reaction を定義する。
  *
- * `onSuccess` は Command の完了結果を受け取り、Form replacement、feedback、navigation 等の
- * imperative UI operation へ接続できる。`onFailure` は `UiError.from()` で安全な
- * UI-facing Error へ変換された値を受け取る。
+ * `onSuccess` は各Commandの完了結果を受け取り、Form replacement、feedback、navigation等の
+ * imperative UI operationへ接続できる。`onFailure` は `UiError.from()` で安全な
+ * UI-facing Errorへ変換された値を受け取る。
  *
- * watcher 自体は runtime を client-only にしない。DOM / focus / toast 等の browser-only
- * operation は callback 利用側が `import.meta.client` 等で guard する。
+ * watcher自体はruntimeをclient-onlyにしない。DOM / focus / toast等のbrowser-only
+ * operationはcallback利用側が`import.meta.client`等でguardする。
  *
- * loading / pending / status は Execution State を宣言的に利用するため、
- * started / settled callback はこの contract に含めない。
+ * loading / pending / statusはExecution Stateを宣言的に利用するため、
+ * started / settled callbackはこのcontractに含めない。
  */
 export interface CommandExecutionWatcher<Data> {
 
@@ -26,24 +25,16 @@ export interface CommandExecutionWatcher<Data> {
 }
 
 /**
- * CommandExecution の完了状態を CQ 向け callback vocabulary へ構造化する。
+ * 各Command invocationの完了eventをCQ向けcallback vocabularyへ構造化する。
  *
- * Command は同じ data value や `undefined` を返すことがあるため、success は data identity ではなく
- * status state の更新を観測し、`success` へ入ったときに反応する。failure は terminal な
- * `error` status の設定後に error state の更新を観測し、raw Error を callback へ渡す直前に
- * `UiError.from()` で安全な UI Error へ変換する。
+ * 共有statusがpendingのままでも、完了した実行ごとにcallbackを呼ぶ。
+ * 同じOutputやError instanceでもeventは毎回新しく発行される。
+ * failureのraw Errorはcallbackへ渡す直前に`UiError.from()`で変換する。
  *
- * 正規のCommand実行は実行ごとに`pending -> success`と遷移する。
- * `triggerRef(execution.status)`は同じ`success` stateを強制的に再通知するだけで、
- * 新しいCommand完了ではないため`onSuccess`を再実行しない。
- *
- * `flush: 'sync'` で完了時の status / error 更新を batching せずに観測する。
- * Query watcher と異なり `immediate` を指定しないのは、登録済みの state を初期同期する
- * ためではなく、登録後に起きた Command の完了 transition だけへ反応するためである。
- *
- * callback が定義された reaction だけを個別に watch する。
- *
- * runtime は隠蔽しない。browser-only UI operation は callback 利用側で明示的に guard する。
+ * `flush: 'sync'`により各完了をbatchingせず観測する。Query watcherと異なり
+ * `immediate`を指定しないため、登録時の過去の完了は再通知しない。
+ * callbackが定義されたreactionだけを個別にwatchする。
+ * browser-only UI operationはcallback利用側で明示的にguardする。
  */
 export function watchCommandExecution<Data, Inputs extends unknown[]>(
   execution: CommandExecution<Data, Inputs>,
@@ -56,15 +47,14 @@ export function watchCommandExecution<Data, Inputs extends unknown[]>(
   if (onSuccess) {
     stops.push(
       watch(
-        execution.status,
-        (status, previousStatus) => {
+        execution.completion,
+        (event) => {
 
-          if (previousStatus !== ExecutionStatus.Pending // triggerRefによるsuccess -> success遷移を検知しない
-            || status !== ExecutionStatus.Success) {
+          if (event?.type !== 'success') {
             return
           }
 
-          onSuccess(execution.data.value as Data)
+          onSuccess(event.data)
         },
         { flush: 'sync' },
       ),
@@ -75,15 +65,14 @@ export function watchCommandExecution<Data, Inputs extends unknown[]>(
   if (onFailure) {
     stops.push(
       watch(
-        execution.error,
-        (error) => {
+        execution.completion,
+        (event) => {
 
-          // execute開始時やclearでErrorがない更新はfailureとして通知しない。
-          if (!error) {
+          if (event?.type !== 'failure') {
             return
           }
 
-          onFailure(UiError.from(error))
+          onFailure(UiError.from(event.error))
         },
         { flush: 'sync' },
       ),

@@ -57,7 +57,7 @@ describe('createCommandExecution', () => {
     expect(executeUseCase).toHaveBeenCalledWith('demo', '春の旅')
   })
 
-  it('does not treat triggerRef(status) as a new command success', async () => {
+  it('does not treat a status trigger as a new command success', async () => {
     const onSuccess = vi.fn()
     const execution = createCommandExecution({
       execute: async () => 'saved',
@@ -109,7 +109,7 @@ describe('createCommandExecution', () => {
     stop()
   })
 
-  it('keeps cleared state idle after a pending command finishes', async () => {
+  it('keeps pending after clear and still reports the running command completion', async () => {
     let resolveCommand!: (value: string) => void
     const commandResult = new Promise<string>((resolve) => {
       resolveCommand = resolve
@@ -117,18 +117,23 @@ describe('createCommandExecution', () => {
     const execution = createCommandExecution({
       execute: async () => await commandResult,
     })
+    const onSuccess = vi.fn()
+    const stop = watchCommandExecution(execution, { onSuccess })
 
     const pending = execution.execute()
     execution.clear()
 
-    expect(execution.status.value).toBe(ExecutionStatus.Idle)
+    expect(execution.status.value).toBe(ExecutionStatus.Pending)
+    expect(execution.pending.value).toBe(true)
     expect(execution.data.value).toBeUndefined()
 
     resolveCommand('saved')
     await expect(pending).resolves.toBe('saved')
 
-    expect(execution.status.value).toBe(ExecutionStatus.Idle)
-    expect(execution.data.value).toBeUndefined()
+    expect(execution.status.value).toBe(ExecutionStatus.Success)
+    expect(execution.data.value).toBe('saved')
+    expect(onSuccess).toHaveBeenCalledExactlyOnceWith('saved')
+    stop()
   })
 
   it('keeps a command started by a synchronous data watcher pending during clear', async () => {
@@ -171,7 +176,7 @@ describe('createCommandExecution', () => {
     stop()
   })
 
-  it('does not start a command invalidated by clear in a synchronous data watcher', async () => {
+  it('still starts a command when a synchronous data watcher clears its display state', async () => {
     const executeUseCase = vi.fn(async () => 'saved')
     const execution = createCommandExecution({ execute: executeUseCase })
 
@@ -186,12 +191,12 @@ describe('createCommandExecution', () => {
       { flush: 'sync' },
     )
 
-    await expect(execution.execute()).resolves.toBeUndefined()
+    await expect(execution.execute()).resolves.toBe('saved')
 
-    expect(executeUseCase).toHaveBeenCalledOnce()
-    expect(execution.status.value).toBe(ExecutionStatus.Idle)
+    expect(executeUseCase).toHaveBeenCalledTimes(2)
+    expect(execution.status.value).toBe(ExecutionStatus.Success)
     expect(execution.pending.value).toBe(false)
-    expect(execution.data.value).toBeUndefined()
+    expect(execution.data.value).toBe('saved')
     stop()
   })
 
@@ -250,7 +255,7 @@ describe('createCommandExecution', () => {
     stop()
   })
 
-  it('reports an explicitly triggered failure again for the same Error instance', async () => {
+  it('reports each failure even when the UseCase throws the same Error instance', async () => {
     const failure = new TestCommandUseCaseError()
     const onFailure = vi.fn()
     const execution = createCommandExecution({
@@ -261,11 +266,122 @@ describe('createCommandExecution', () => {
     const stop = watchCommandExecution(execution, { onFailure })
 
     await execution.execute()
-    triggerRef(execution.error)
+    await execution.execute()
 
     expect(onFailure).toHaveBeenCalledTimes(2)
     expect(onFailure.mock.calls[0]?.[0].cause).toBe(failure)
     expect(onFailure.mock.calls[1]?.[0].cause).toBe(failure)
+    stop()
+  })
+
+  it('notifies both successes while pending tracks all overlapping invocations', async () => {
+    let resolveFirst!: (value: string) => void
+    let resolveSecond!: (value: string) => void
+    const firstResult = new Promise<string>(resolve => { resolveFirst = resolve })
+    const secondResult = new Promise<string>(resolve => { resolveSecond = resolve })
+    const onSuccess = vi.fn()
+    const execution = createCommandExecution({
+      execute: async (index: number) => await (index === 1 ? firstResult : secondResult),
+    })
+    const observedStatuses: ExecutionStatus[] = []
+    const stop = watchCommandExecution(execution, {
+      onSuccess(data) {
+        observedStatuses.push(execution.status.value)
+        onSuccess(data)
+      },
+    })
+
+    const first = execution.execute(1)
+    const second = execution.execute(2)
+
+    resolveSecond('second')
+    await expect(second).resolves.toBe('second')
+
+    expect(onSuccess).toHaveBeenCalledExactlyOnceWith('second')
+    expect(execution.pending.value).toBe(true)
+    expect(execution.status.value).toBe(ExecutionStatus.Pending)
+    expect(execution.data.value).toBeUndefined()
+
+    resolveFirst('first')
+    await expect(first).resolves.toBe('first')
+
+    expect(onSuccess.mock.calls.map(([value]) => value)).toEqual(['second', 'first'])
+    expect(observedStatuses).toEqual([
+      ExecutionStatus.Pending,
+      ExecutionStatus.Success,
+    ])
+    expect(execution.pending.value).toBe(false)
+    expect(execution.status.value).toBe(ExecutionStatus.Success)
+    expect(execution.data.value).toBe('first')
+    stop()
+  })
+
+  it('reports an earlier failure after a later success and makes it the final state', async () => {
+    let rejectFirst!: (reason: Error) => void
+    let resolveSecond!: (value: string) => void
+    const firstResult = new Promise<string>((_, reject) => { rejectFirst = reject })
+    const secondResult = new Promise<string>(resolve => { resolveSecond = resolve })
+    const failure = new TestCommandUseCaseError()
+    const onSuccess = vi.fn()
+    const onFailure = vi.fn()
+    const execution = createCommandExecution({
+      execute: async (index: number) => await (index === 1 ? firstResult : secondResult),
+    })
+    const stop = watchCommandExecution(execution, { onSuccess, onFailure })
+
+    const first = execution.execute(1)
+    const second = execution.execute(2)
+
+    resolveSecond('second')
+    await second
+
+    expect(onSuccess).toHaveBeenCalledExactlyOnceWith('second')
+    expect(execution.status.value).toBe(ExecutionStatus.Pending)
+    expect(execution.pending.value).toBe(true)
+
+    rejectFirst(failure)
+    await expect(first).resolves.toBeUndefined()
+
+    expect(onFailure).toHaveBeenCalledOnce()
+    expect(onFailure.mock.calls[0]?.[0].cause).toBe(failure)
+    expect(execution.error.value).toBe(failure)
+    expect(execution.status.value).toBe(ExecutionStatus.Error)
+    expect(execution.pending.value).toBe(false)
+    stop()
+  })
+
+  it('keeps a command started inside onSuccess pending after the previous completion', async () => {
+    let resolveSecond!: (value: string) => void
+    const secondResult = new Promise<string>(resolve => { resolveSecond = resolve })
+    let secondExecution: Promise<string | undefined> | undefined
+    const observedStatuses: ExecutionStatus[] = []
+    const execution = createCommandExecution({
+      execute: async (index: number) => index === 1 ? 'first' : await secondResult,
+    })
+    const stop = watchCommandExecution(execution, {
+      onSuccess(data) {
+        observedStatuses.push(execution.status.value)
+
+        if (data === 'first') {
+          secondExecution = execution.execute(2)
+        }
+      },
+    })
+
+    await execution.execute(1)
+
+    expect(observedStatuses).toEqual([ExecutionStatus.Success])
+    expect(execution.status.value).toBe(ExecutionStatus.Pending)
+    expect(execution.pending.value).toBe(true)
+
+    resolveSecond('second')
+    await secondExecution
+
+    expect(observedStatuses).toEqual([
+      ExecutionStatus.Success,
+      ExecutionStatus.Success,
+    ])
+    expect(execution.data.value).toBe('second')
     stop()
   })
 

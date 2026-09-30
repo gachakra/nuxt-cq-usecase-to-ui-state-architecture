@@ -1,86 +1,62 @@
 import { computed, shallowRef } from 'vue'
 
-import type { CommandExecution } from '~/framework/cq-execution/command/CommandExecution'
+import type { CommandExecution, CommandExecutionCompletion } from '~/framework/cq-execution/command/CommandExecution'
 import { ExecutionStatus } from '~/framework/cq-execution/shared/ExecutionStatus'
 import type { CommandUseCase } from '~/framework/cq-execution/usecases/CommandUseCase'
+
+interface CommandState<Output> {
+
+  readonly data: Output | undefined
+
+  readonly error: Error | undefined
+
+  readonly status: ExecutionStatus
+}
 
 /**
  * imperative な CommandUseCase を custom Reactive State へ適応する。
  *
- * UseCase Output は変換せずそのまま `data` に保持し、UseCase Error も raw `error` として
- * 保持する。Presentation / UiError への変換は CQ Execution の外側で行う。
+ * 各execute()は必ずUseCaseを実行し、その完了を個別のeventとして通知する。
+ * 共有stateは未完了の実行がある間pendingを保ち、全件完了後に最後に完了した実行の結果を表す。
+ * UseCase Output / Error はPresentation変換せずに保持する。
  *
- * monotonically increasing な revision により、overlap した古い Command の完了結果が
- * より新しい invocation の state を上書きしない latest-invocation-wins semantics を保証する。
- * 開始・完了・clear の各 state 更新中も同期 watcher から再入され得るため、
- * 更新の続きを公開する前に revision を再確認する。failure は status を Error にしてから
- * error を公開し、sync な onFailure callback が一貫した完了状態を観測できるようにする。
+ * stateを一つのsnapshotとして更新するため、flush: 'sync' のwatcherが更新中に
+ * execute() / clear()を呼んでも、元の更新が新しいstateを後から上書きしない。
  */
 export function createCommandExecution<Inputs extends unknown[], Output>(
   commandUseCase: CommandUseCase<Inputs, Output>,
 ): CommandExecution<Output, Inputs> {
 
-  const data = shallowRef<Output>()
-  const error = shallowRef<Error>()
-  const status = shallowRef<ExecutionStatus>(ExecutionStatus.Idle)
-  let currentRevision = 0
+  const state = shallowRef<CommandState<Output>>({
+    data: undefined,
+    error: undefined,
+    status: ExecutionStatus.Idle,
+  })
+  const completion = shallowRef<CommandExecutionCompletion<Output>>()
+  let inFlightCount = 0
+
+  const data = computed(() => state.value.data)
+  const error = computed(() => state.value.error)
+  const status = computed(() => state.value.status)
+  const pending = computed(() => status.value === ExecutionStatus.Pending)
+  const hasFailed = computed(() => status.value === ExecutionStatus.Error)
+  const hasSucceeded = computed(() => status.value === ExecutionStatus.Success)
 
   async function execute(...inputs: Inputs): Promise<Output | undefined> {
 
-    const revisionOfThisExecution = ++currentRevision
-
-    /**
-     * この実行が共有stateの更新対象から外れたか判定する。
-     *
-     * 後続のexecute()やclear()でcurrentRevisionが進むと、
-     * 開始時に保持したrevisionOfThisExecutionと一致しなくなる。
-     */
-    function isThisExecutionInvalidated(): boolean {
-      return revisionOfThisExecution !== currentRevision
+    inFlightCount += 1
+    state.value = {
+      data: undefined,
+      error: undefined,
+      status: ExecutionStatus.Pending,
     }
 
-    data.value = undefined
-    // 開始時の各代入でも flush: 'sync' の watcher が execute() / clear() を呼べる。
-    // 失効した呼び出しは、次の state 更新や UseCase の実行へ進めない。
-    if (isThisExecutionInvalidated()) {
-      return undefined
-    }
-
-    error.value = undefined
-    if (isThisExecutionInvalidated()) {
-      return undefined
-    }
-
-    status.value = ExecutionStatus.Pending
-    if (isThisExecutionInvalidated()) {
-      return undefined
-    }
+    let result: Output
 
     try {
-      const result = await commandUseCase.execute(...inputs)
-      // この実行を待つ間に同じインスタンスで再実行やclear()が行われた場合、
-      // 古い結果を現在のstateへ反映しない。
-      if (isThisExecutionInvalidated()) {
-        return result
-      }
-
-      data.value = result
-      // dataをwatch(..., { flush: 'sync' })で監視し、そのcallback内で
-      // execute()やclear()を呼ぶと、この代入中にcurrentRevisionが変わる。
-      // 古い実行のsuccessで、新しいpending/idleを上書きしない。
-      if (isThisExecutionInvalidated()) {
-        return result
-      }
-
-      status.value = ExecutionStatus.Success
-      return result
+      result = await commandUseCase.execute(...inputs)
     }
     catch (thrown) {
-
-      if (isThisExecutionInvalidated()) {
-        return undefined
-      }
-
       const errorObject = thrown instanceof Error
         ? thrown
         : new Error(
@@ -88,53 +64,50 @@ export function createCommandExecution<Inputs extends unknown[], Output>(
             { cause: thrown },
           )
 
-      status.value = ExecutionStatus.Error
-      // statusをwatch(..., { flush: 'sync' })で監視し、そのcallback内で
-      // execute()やclear()を呼ぶと、この代入中にcurrentRevisionが変わる。
-      // 古いfailureを、新しい実行やclear後のstateへ反映しない。
-      if (isThisExecutionInvalidated()) {
-        return undefined
-      }
-
-      error.value = errorObject
+      settle({ type: 'failure', error: errorObject })
       return undefined
     }
+
+    settle({ type: 'success', data: result })
+    return result
+  }
+
+  function settle(event: CommandExecutionCompletion<Output>): void {
+
+    inFlightCount -= 1
+
+    if (inFlightCount === 0) {
+      state.value = event.type === 'success'
+        ? {
+            data: event.data,
+            error: undefined,
+            status: ExecutionStatus.Success,
+          }
+        : {
+            data: undefined,
+            error: event.error,
+            status: ExecutionStatus.Error,
+          }
+    }
+
+    // stateの更新で同期watcherが次の実行を始めても、元の完了通知は失わない。
+    // ここから先に元の実行によるstate更新はない。
+    completion.value = event
   }
 
   function clear(): void {
 
-    // 処理中のexecute()自体は止めないが、完了後の結果で初期化したstateを
-    // 再び上書きしないように、このインスタンスのrevisionを進める。
-    const revisionOfThisClear = ++currentRevision
-    data.value = undefined
-    // data / error の同期 watcher が新しい実行を開始したら、古い clear の
-    // 残りの代入でその pending state を上書きしない。
-    if (revisionOfThisClear !== currentRevision) {
-      return
+    state.value = {
+      data: undefined,
+      error: undefined,
+      status: inFlightCount > 0 ? ExecutionStatus.Pending : ExecutionStatus.Idle,
     }
-
-    error.value = undefined
-    if (revisionOfThisClear !== currentRevision) {
-      return
-    }
-
-    status.value = ExecutionStatus.Idle
+    completion.value = undefined
   }
-
-  const hasFailed = computed(
-    () => status.value === ExecutionStatus.Error,
-  )
-
-  const hasSucceeded = computed(
-    () => status.value === ExecutionStatus.Success,
-  )
-
-  const pending = computed(
-    () => status.value === ExecutionStatus.Pending,
-  )
 
   return {
     clear,
+    completion,
     data,
     error,
     execute,
