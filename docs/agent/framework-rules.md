@@ -85,6 +85,8 @@ QueryExecution の `key`、query input generation、initial execution runtime、
 
 `watchQueryExecution` は `flush: 'sync'` の Vue `watch` を SSR と browser それぞれで登録する。同じ watcher が server から browser へ移動するわけではない。`immediate: true` は監視対象が変化する前でも、登録直後に現在値で **watch callback** を一度呼ぶ。現在値が `undefined` なら callback 内の guard で終了するため、`onDataUpdated` / `onFailure` は呼ばれない。`immediate: false` は登録時の callback 呼び出しを省くだけで、その後の値の変化は引き続き監視する。Query の自動実行を止める `initial: 'manual'` とは別の設定である。
 
+初回 Query が成功した場合、server では `useAsyncData` の Query 完了後、SSR HTML の描画前に `data` が更新され、`onDataUpdated(output)` が server 側の Form 等を初期化する。browser では hydration 中の page `setup` で別の Execution / watcher を作り、Nuxt payload から復元した `data` を `immediate: true` で観測して、browser 側の Form 等を初期化する。つまり同じ論理的な output について callback は server と browser の各 runtime で呼ばれ得るが、両者は別の reactive state を更新する。これは Query の client-side 再実行を意味しない。「hydration 時」は hydration **中**の `setup` を指し、hydration 完了後とは区別する。
+
 SSR で初回 Query が失敗した場合、この Repository では次の経路を想定する。
 
 ```text
