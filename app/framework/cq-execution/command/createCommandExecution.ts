@@ -12,8 +12,9 @@ import type { CommandUseCase } from '~/framework/cq-execution/usecases/CommandUs
  *
  * monotonically increasing な revision により、overlap した古い Command の完了結果が
  * より新しい invocation の state を上書きしない latest-invocation-wins semantics を保証する。
- * failure は status を Error にしてから error を公開し、sync な onFailure callback が
- * 一貫した完了状態を観測できるようにする。
+ * 開始・完了・clear の各 state 更新中も同期 watcher から再入され得るため、
+ * 更新の続きを公開する前に revision を再確認する。failure は status を Error にしてから
+ * error を公開し、sync な onFailure callback が一貫した完了状態を観測できるようにする。
  */
 export function createCommandExecution<Input, Output>(
   commandUseCase: CommandUseCase<Input, Output>,
@@ -27,9 +28,6 @@ export function createCommandExecution<Input, Output>(
   async function execute(input: Input): Promise<Output | undefined> {
 
     const revisionOfThisExecution = ++currentRevision
-    data.value = undefined
-    error.value = undefined
-    status.value = ExecutionStatus.Pending
 
     /**
      * この実行が共有stateの更新対象から外れたか判定する。
@@ -39,6 +37,23 @@ export function createCommandExecution<Input, Output>(
      */
     function isThisExecutionInvalidated(): boolean {
       return revisionOfThisExecution !== currentRevision
+    }
+
+    data.value = undefined
+    // 開始時の各代入でも flush: 'sync' の watcher が execute() / clear() を呼べる。
+    // 失効した呼び出しは、次の state 更新や UseCase の実行へ進めない。
+    if (isThisExecutionInvalidated()) {
+      return undefined
+    }
+
+    error.value = undefined
+    if (isThisExecutionInvalidated()) {
+      return undefined
+    }
+
+    status.value = ExecutionStatus.Pending
+    if (isThisExecutionInvalidated()) {
+      return undefined
     }
 
     try {
@@ -90,9 +105,19 @@ export function createCommandExecution<Input, Output>(
 
     // 処理中のexecute()自体は止めないが、完了後の結果で初期化したstateを
     // 再び上書きしないように、このインスタンスのrevisionを進める。
-    currentRevision += 1
+    const revisionOfThisClear = ++currentRevision
     data.value = undefined
+    // data / error の同期 watcher が新しい実行を開始したら、古い clear の
+    // 残りの代入でその pending state を上書きしない。
+    if (revisionOfThisClear !== currentRevision) {
+      return
+    }
+
     error.value = undefined
+    if (revisionOfThisClear !== currentRevision) {
+      return
+    }
+
     status.value = ExecutionStatus.Idle
   }
 

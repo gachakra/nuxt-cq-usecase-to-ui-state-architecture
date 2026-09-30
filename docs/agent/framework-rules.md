@@ -122,6 +122,8 @@ Command の `onSuccess` / `onFailure` は **新しい operation の完了への�
 
 `watchCommandExecution` は data を監視しない。ただし公開された `execution.data` を別の場所で `watch(..., { flush: 'sync' })` すると、`data.value` への代入中に watcher が次の `execute()` を開始できる。
 
+この再入は完了時だけでなく、`execute()` 開始時や `clear()` 中に `data` / `error` を初期化する代入でも起こる。各代入後に revision を再確認し、古い呼び出しは残りの state 更新を中断する。開始中に失効した `execute()` は UseCase も実行しない。例えば `clear()` の `data = undefined` を見た同期 watcher が新しい `execute()` を始めた場合、古い `clear()` はその `pending` を `idle` へ戻さない。
+
 ```mermaid
 sequenceDiagram
     participant A as execute A
@@ -140,7 +142,7 @@ sequenceDiagram
     B->>S: B 完了後に data と status を更新
 ```
 
-Vue の標準 `flush: 'pre'` や `flush: 'post'` の watcher は代入中に callback を実行しないため、この代入直後の再比較を必要とするのは同期 watcher からの再入に備える場合である。failure 時も `status` を同期監視した callback が次の実行を開始し得るため、`status` 更新後に再比較してから `error` を公開する。
+Vue の標準 `flush: 'pre'` や `flush: 'post'` の watcher は代入中に callback を実行しないため、各代入直後の再比較を必要とするのは同期 watcher からの再入に備える場合である。failure 時も `status` を同期監視した callback が次の実行を開始し得るため、`status` 更新後に再比較してから `error` を公開する。
 
 `watchCommandExecution` はこの state を置き換えるものではなく、success / failure transition に伴う navigation、focus、feedback、related Query refresh 等の imperative reaction を構造化するために使用する。
 

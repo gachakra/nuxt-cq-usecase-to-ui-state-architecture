@@ -123,6 +123,70 @@ describe('createCommandExecution', () => {
     expect(execution.data.value).toBeUndefined()
   })
 
+  it('keeps a command started by a synchronous data watcher pending during clear', async () => {
+    let resolveSecond!: (value: string) => void
+    const secondResult = new Promise<string>((resolve) => {
+      resolveSecond = resolve
+    })
+    let attempts = 0
+    let secondExecution: Promise<string | undefined> | undefined
+    const execution = createCommandExecution({
+      execute: async () => {
+        attempts += 1
+
+        return attempts === 1 ? 'first' : await secondResult
+      },
+    })
+
+    await execution.execute(undefined)
+    const stop = watch(
+      execution.data,
+      (data) => {
+        if (data === undefined) {
+          secondExecution = execution.execute(undefined)
+        }
+      },
+      { flush: 'sync' },
+    )
+
+    execution.clear()
+
+    expect(attempts).toBe(2)
+    expect(execution.status.value).toBe(ExecutionStatus.Pending)
+    expect(execution.pending.value).toBe(true)
+
+    resolveSecond('second')
+    await secondExecution
+
+    expect(execution.status.value).toBe(ExecutionStatus.Success)
+    expect(execution.data.value).toBe('second')
+    stop()
+  })
+
+  it('does not start a command invalidated by clear in a synchronous data watcher', async () => {
+    const executeUseCase = vi.fn(async () => 'saved')
+    const execution = createCommandExecution({ execute: executeUseCase })
+
+    await execution.execute(undefined)
+    const stop = watch(
+      execution.data,
+      (data) => {
+        if (data === undefined) {
+          execution.clear()
+        }
+      },
+      { flush: 'sync' },
+    )
+
+    await expect(execution.execute(undefined)).resolves.toBeUndefined()
+
+    expect(executeUseCase).toHaveBeenCalledOnce()
+    expect(execution.status.value).toBe(ExecutionStatus.Idle)
+    expect(execution.pending.value).toBe(false)
+    expect(execution.data.value).toBeUndefined()
+    stop()
+  })
+
   it('emits success for a command whose output is undefined', async () => {
     const onSuccess = vi.fn()
     const execution = createCommandExecution({
