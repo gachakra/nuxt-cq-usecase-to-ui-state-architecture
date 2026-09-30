@@ -62,6 +62,32 @@ describe('watchQueryExecution', () => {
     stop()
   })
 
+  it('reports an already present Query error when the watcher is registered', () => {
+    const error = ref<Error | undefined>(
+      createNormalizedQueryError(new TestQueryUseCaseError()),
+    )
+    const onFailure = vi.fn()
+    const execution: QueryExecution<string> = {
+      clear: () => undefined,
+      data: ref(),
+      error,
+      execute: async () => undefined,
+      hasFailed: computed(() => true),
+      hasSucceeded: computed(() => false),
+      key: 'travel-plan:hydrated-failure',
+      pending: computed(() => false),
+      refresh: async () => undefined,
+      status: ref(ExecutionStatus.Error),
+    }
+
+    const stop = watchQueryExecution(execution, { onFailure })
+
+    expect(onFailure).toHaveBeenCalledOnce()
+    expect(onFailure.mock.calls[0]?.[0].userMessage)
+      .toBe('読み込みに失敗しました。')
+    stop()
+  })
+
   it('reports each observed data update including an explicit same-reference trigger', () => {
     const initial = {
       title: 'first',

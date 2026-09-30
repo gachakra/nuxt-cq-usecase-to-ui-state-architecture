@@ -81,6 +81,25 @@ CommandExecution
 
 QueryExecution の `key`、query input generation、initial execution runtime、lazy / deep policy は `createQueryExecution` が所有する。QueryUseCase は query を受け取る imperative operation に留め、Nuxt execution policy を知らない。
 
+#### QueryExecution watcher の SSR / hydration
+
+`watchQueryExecution` は `flush: 'sync'` の Vue `watch` を SSR と browser それぞれで登録する。同じ watcher が server から browser へ移動するわけではない。`immediate: true` は監視対象が変化する前でも、登録直後に現在値で **watch callback** を一度呼ぶ。現在値が `undefined` なら callback 内の guard で終了するため、`onDataUpdated` / `onFailure` は呼ばれない。`immediate: false` は登録時の callback 呼び出しを省くだけで、その後の値の変化は引き続き監視する。Query の自動実行を止める `initial: 'manual'` とは別の設定である。
+
+SSR で初回 Query が失敗した場合、この Repository では次の経路を想定する。
+
+```text
+server: Query failure → error 更新 → onFailure → errorMessage 更新 → alert を SSR HTML に描画
+        focusAlert() は import.meta.client の guard で DOM 操作を行わない
+
+browser: Nuxt payload の Error から新しい Execution / watcher を構成
+         immediate: true で現在の Error を観測 → onFailure → errorMessage 更新
+         focusAlert() は nextTick 後に alert を focus する
+```
+
+この `onFailure` は server と browser でそれぞれ呼ばれ得るが、hydration のために Query を再通信することを意味しない。`nextTick` が待つのは Vue の DOM 更新であり、Nuxt アプリ全体の hydration 完了ではない。`onNuxtReady` は初期化完了の通知であって、各 Query failure に伴う DOM 更新を待つためのものではない。
+
+将来の検証課題: SSR 初回 Query failure を発生させる browser E2E test を追加し、SSR HTML の alert、hydration 後の安全な message と focus、hydration mismatch の有無、および不要な client-side 再取得がないことを確認する。現時点の unit test は Error payload の復元と watcher の通知を検証しているが、hydration 中の focus までは検証していない。
+
 CommandExecution に AsyncData を流用しない主な理由は、Query 向け cache / payload reuse semantics を mutation lifecycle へ持ち込まないためである。
 
 一方、UI から見た programming model は Query / Command で不必要に分断しない。Query が AsyncData により Reactive State を得るのに対し、Command だけを raw Promise として扱い、各 Page / Component が `try/catch`、pending flag、error ref 等を個別に組み立てる形は避ける。
