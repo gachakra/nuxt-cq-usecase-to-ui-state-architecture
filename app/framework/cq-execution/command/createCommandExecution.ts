@@ -31,6 +31,12 @@ export function createCommandExecution<Input, Output>(
     error.value = undefined
     status.value = ExecutionStatus.Pending
 
+    /**
+     * この実行が共有stateの更新対象から外れたか判定する。
+     *
+     * 後続のexecute()やclear()でcurrentRevisionが進むと、
+     * 開始時に保持したrevisionOfThisExecutionと一致しなくなる。
+     */
     function isThisExecutionInvalidated(): boolean {
       return revisionOfThisExecution !== currentRevision
     }
