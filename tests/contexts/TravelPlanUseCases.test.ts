@@ -26,8 +26,6 @@ import {
 } from '~/contexts/Travel/kernel/TravelPlan/usecases/errors/TravelPlanRenameUseCaseError'
 import { useTravelPlanFindUseCase } from '~/contexts/Travel/kernel/TravelPlan/usecases/useTravelPlanFindUseCase'
 import { useTravelPlanRenameUseCase } from '~/contexts/Travel/kernel/TravelPlan/usecases/useTravelPlanRenameUseCase'
-import type { TravelPlanRenameInputs } from '~/contexts/Travel/kernel/TravelPlan/usecases/useTravelPlanRenameUseCase'
-import type { CommandUseCase } from '~/framework/cq-execution/usecases/CommandUseCase'
 import type { QueryUseCase } from '~/framework/cq-execution/usecases/QueryUseCase'
 import { AppError } from '~/framework/error/AppError'
 
@@ -97,11 +95,11 @@ interface ResolvedUseCases {
 
   readonly findUseCase: QueryUseCase<TravelPlanFindQuery, TravelPlan>
 
-  readonly renameUseCase: CommandUseCase<TravelPlanRenameInputs, TravelPlan>
+  readonly renameUseCase: ReturnType<typeof useTravelPlanRenameUseCase>
 
   readonly secondFindUseCase: QueryUseCase<TravelPlanFindQuery, TravelPlan>
 
-  readonly secondRenameUseCase: CommandUseCase<TravelPlanRenameInputs, TravelPlan>
+  readonly secondRenameUseCase: ReturnType<typeof useTravelPlanRenameUseCase>
 }
 
 async function resolveUseCases(

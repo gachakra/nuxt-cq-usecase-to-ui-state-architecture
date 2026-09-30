@@ -75,17 +75,17 @@ export function createCommandExecution<Inputs extends unknown[], Output>(
       status.value = ExecutionStatus.Success
       return result
     }
-    catch (caughtError) {
+    catch (thrown) {
 
       if (isThisExecutionInvalidated()) {
         return undefined
       }
 
-      const errorObject = caughtError instanceof Error
-        ? caughtError
+      const errorObject = thrown instanceof Error
+        ? thrown
         : new Error(
             'CommandUseCase threw a non-Error value.',
-            { cause: caughtError },
+            { cause: thrown },
           )
 
       status.value = ExecutionStatus.Error

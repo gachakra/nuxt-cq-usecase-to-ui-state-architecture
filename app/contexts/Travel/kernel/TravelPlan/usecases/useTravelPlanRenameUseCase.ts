@@ -7,14 +7,12 @@ import { TravelPlanRenameUseCaseError } from '~/contexts/Travel/kernel/TravelPla
 import type { CommandUseCase } from '~/framework/cq-execution/usecases/CommandUseCase'
 
 /**
- * Rename operation が受け取る対象 plan と新しい title の位置引数。
- */
-export type TravelPlanRenameInputs = [planId: TravelPlanId, title: string]
-
-/**
  * TravelPlan title の validation と変更を行う framework-independent Application Operation。
  */
-class TravelPlanRenameUseCase implements CommandUseCase<TravelPlanRenameInputs, TravelPlan> {
+class TravelPlanRenameUseCase implements CommandUseCase<
+  [planId: TravelPlanId, title: string],
+  TravelPlan
+> {
 
   public constructor(
     private readonly repository: TravelPlanRepository,
@@ -42,7 +40,10 @@ class TravelPlanRenameUseCase implements CommandUseCase<TravelPlanRenameInputs, 
  *
  * 呼び出すたびに新しい UseCase instance を返す。instance identity / lifetime は共有しない。
  */
-export function useTravelPlanRenameUseCase(): CommandUseCase<TravelPlanRenameInputs, TravelPlan> {
+export function useTravelPlanRenameUseCase(): CommandUseCase<
+  [planId: TravelPlanId, title: string],
+  TravelPlan
+> {
 
   const repository = useTravelPlanRepository()
   return new TravelPlanRenameUseCase(repository)
