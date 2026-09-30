@@ -26,7 +26,7 @@ export function createCommandExecution<Input, Output>(
 
   async function execute(input: Input): Promise<Output | undefined> {
 
-    const revisionAtStart = ++currentRevision
+    const revisionOfThisExecution = ++currentRevision
     data.value = undefined
     error.value = undefined
     status.value = ExecutionStatus.Pending
@@ -34,15 +34,16 @@ export function createCommandExecution<Input, Output>(
     try {
       const result = await commandUseCase.execute(input)
 
-      if (revisionAtStart !== currentRevision) {
+      if (revisionOfThisExecution !== currentRevision) {
         return result
       }
 
       data.value = result
 
-      // dataをwatch(..., { flush: 'sync' })で監視している場合、この代入中に次の
-      // execute()やclear()が呼ばれ得る。古い実行で新しいpending/idleを上書きしない。
-      if (revisionAtStart !== currentRevision) {
+      // dataをwatch(..., { flush: 'sync' })で監視し、そのcallback内で
+      // execute()やclear()を呼ぶと、この代入中にcurrentRevisionが変わる。
+      // 古い実行のsuccessで、新しいpending/idleを上書きしない。
+      if (revisionOfThisExecution !== currentRevision) {
         return result
       }
 
@@ -50,7 +51,7 @@ export function createCommandExecution<Input, Output>(
       return result
     }
     catch (caughtError) {
-      if (revisionAtStart !== currentRevision) {
+      if (revisionOfThisExecution !== currentRevision) {
         return undefined
       }
 
@@ -62,9 +63,10 @@ export function createCommandExecution<Input, Output>(
           )
       status.value = ExecutionStatus.Error
 
-      // statusをwatch(..., { flush: 'sync' })で監視している場合、この代入中に次の
-      // execute()やclear()が呼ばれ得る。古いfailureを新しい実行へ反映しない。
-      if (revisionAtStart !== currentRevision) {
+      // statusをwatch(..., { flush: 'sync' })で監視し、そのcallback内で
+      // execute()やclear()を呼ぶと、この代入中にcurrentRevisionが変わる。
+      // 古いfailureを、新しい実行やclear後のstateへ反映しない。
+      if (revisionOfThisExecution !== currentRevision) {
         return undefined
       }
 
