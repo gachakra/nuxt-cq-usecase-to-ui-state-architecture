@@ -1,3 +1,4 @@
+import { createFetch, FetchError } from 'ofetch'
 import { describe, expect, it, vi } from 'vitest'
 
 import { Errors } from '~/support/Error/Errors'
@@ -31,10 +32,37 @@ describe('support utilities', () => {
     const nested: Record<string, unknown> = { cause: root }
     const cyclic: Record<string, unknown> = { cause: nested }
 
+    cyclic.data = cyclic
     Object.defineProperty(root, 'cause', { value: cyclic })
 
     expect(Errors.extractMessage(cyclic)).toBe('root failure')
     expect(Errors.extractTraceId(cyclic)).toBeUndefined()
+  })
+
+  it('ofetch の FetchError に入った H3 response data から traceId を復元する', async () => {
+    const responseBody = {
+      data: {
+        code: 'TRAVEL_PLAN_NOT_FOUND',
+        message: 'The requested travel plan was not found.',
+        traceId: 'trace-404',
+      },
+      statusCode: 404,
+      statusMessage: 'Travel plan not found',
+    }
+    const fetch = createFetch({
+      fetch: async () => new Response(JSON.stringify(responseBody), {
+        headers: { 'content-type': 'application/json' },
+        status: 404,
+        statusText: 'Not Found',
+      }),
+    })
+
+    const failure = await fetch('/api/travel-plans/missing', { retry: 0 })
+      .catch(error => error)
+
+    expect(failure).toBeInstanceOf(FetchError)
+    expect(failure.data).toEqual(responseBody)
+    expect(Errors.extractTraceId(failure)).toBe('trace-404')
   })
 
   it('cause chain に含まれる native Error を一度ずつ返す', () => {

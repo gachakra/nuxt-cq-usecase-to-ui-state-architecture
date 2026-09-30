@@ -51,7 +51,10 @@ describe('TravelPlan UseCases', () => {
 
   it('keeps the repository failure as the cause of a query failure', async () => {
     const transportError = Object.assign(new Error('offline'), {
-      data: { traceId: 'trace-123' },
+      data: {
+        data: { traceId: 'trace-123' },
+        statusCode: 503,
+      },
       statusCode: 503,
     })
     const repository = repositoryStub({

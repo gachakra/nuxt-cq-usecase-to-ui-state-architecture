@@ -44,7 +44,10 @@ export const Errors = {
   },
 
   /**
-   * Error と transport data の cause chain から trace identifier を抽出する。
+   * Error と transport data の入れ子、および cause chain から trace identifier を抽出する。
+   *
+   * ofetch の FetchError.data には H3 response body 全体が入り、その中の data に
+   * traceId がある場合も探索する。
    *
    * @param error traceId を探索する Error または error-like object。
    * @returns 最初に見つかった有効な TraceId。存在しなければ undefined。
@@ -103,12 +106,10 @@ function extractTraceIdRecursively(
     return traceId
   }
 
-  if (Objects.isRecord(error.data)) {
-    const dataTraceId = TraceId.tryParse(error.data.traceId)
+  const dataTraceId = extractTraceIdRecursively(error.data, visited)
 
-    if (dataTraceId !== undefined) {
-      return dataTraceId
-    }
+  if (dataTraceId !== undefined) {
+    return dataTraceId
   }
 
   return extractTraceIdRecursively(error.cause, visited)

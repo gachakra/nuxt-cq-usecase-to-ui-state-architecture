@@ -79,7 +79,7 @@ watchQueryExecution(findQuery, {
 
 watchCommandExecution(renameCommand, {
   onSuccess() {
-    void findQuery.refresh()
+    void refreshPlan()
   },
   onFailure(error) {
     errorMessage.value = error.userMessage
@@ -89,6 +89,12 @@ watchCommandExecution(renameCommand, {
 
 
 /* ===== Actions ===== */
+
+async function refreshPlan(): Promise<void> {
+  errorMessage.value = null
+
+  await findQuery.refresh()
+}
 
 async function saveTitle(): Promise<void> {
   errorMessage.value = null
@@ -137,7 +143,7 @@ function focusAlert(): void {
           <p class="kicker">YOUR NEXT JOURNEY</p>
           <h2 id="workspace-title">次の旅</h2>
         </div>
-        <button class="text-button" type="button" @click="findQuery.refresh">
+        <button class="text-button" type="button" @click="refreshPlan">
           最新の状態を読む
           <span aria-hidden="true">↗</span>
         </button>
@@ -154,7 +160,7 @@ function focusAlert(): void {
         <AppButton
           v-if="canRetry"
           :variant="AppButtonVariant.Secondary"
-          @click="findQuery.refresh"
+          @click="refreshPlan"
         >
           もう一度試す
         </AppButton>

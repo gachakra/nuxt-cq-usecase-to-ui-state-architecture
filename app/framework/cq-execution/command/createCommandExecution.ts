@@ -12,6 +12,8 @@ import type { CommandUseCase } from '~/framework/cq-execution/usecases/CommandUs
  *
  * monotonically increasing な revision により、overlap した古い Command の完了結果が
  * より新しい invocation の state を上書きしない latest-invocation-wins semantics を保証する。
+ * failure は status を Error にしてから error を公開し、sync な onFailure callback が
+ * 一貫した完了状態を観測できるようにする。
  */
 export function createCommandExecution<Input, Output>(
   commandUseCase: CommandUseCase<Input, Output>,
@@ -34,20 +36,29 @@ export function createCommandExecution<Input, Output>(
 
       if (executionRevision === revision) {
         data.value = result
-        status.value = ExecutionStatus.Success
+
+        // dataのsync watcherが次のCommandを開始した場合は、そのpendingを維持する。
+        if (executionRevision === revision) {
+          status.value = ExecutionStatus.Success
+        }
       }
 
       return result
     }
     catch (caughtError) {
       if (executionRevision === revision) {
-        error.value = caughtError instanceof Error
+        const failure = caughtError instanceof Error
           ? caughtError
           : new Error(
               'CommandUseCase threw a non-Error value.',
               { cause: caughtError },
             )
         status.value = ExecutionStatus.Error
+
+        // syncなstatus watcherが再実行した場合、古いfailureで新しいstateを上書きしない。
+        if (executionRevision === revision) {
+          error.value = failure
+        }
       }
 
       return undefined

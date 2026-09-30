@@ -24,6 +24,7 @@
   },
   "devDependencies": {
     "@vue/test-utils": "^2.4.6",
+    "ofetch": "^1.5.1",
     "typescript": "~6.0.3",
     "vue-tsc": "^3.3.11",
     "vitest": "^5.0.0"

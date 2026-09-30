@@ -29,8 +29,9 @@ export interface CommandExecutionWatcher<Data> {
  * CommandExecution の完了状態を CQ 向け callback vocabulary へ構造化する。
  *
  * Command は同じ data value や `undefined` を返すことがあるため、success は data identity ではなく
- * status state の更新を観測し、`success` へ入ったときに反応する。failure は error state の更新を観測し、
- * raw Error を callback へ渡す直前に `UiError.from()` で安全な UI Error へ変換する。
+ * status state の更新を観測し、`success` へ入ったときに反応する。failure は terminal な
+ * `error` status の設定後に error state の更新を観測し、raw Error を callback へ渡す直前に
+ * `UiError.from()` で安全な UI Error へ変換する。
  *
  * 正規のCommand実行は実行ごとに`pending -> success`と遷移する。
  * `triggerRef(execution.status)`は同じ`success` stateを強制的に再通知するだけで、

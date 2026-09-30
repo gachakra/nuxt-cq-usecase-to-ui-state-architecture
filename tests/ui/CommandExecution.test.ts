@@ -1,4 +1,4 @@
-import { nextTick, triggerRef } from 'vue'
+import { nextTick, triggerRef, watch } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 
 import { createCommandExecution } from '~/framework/cq-execution/command/createCommandExecution'
@@ -60,6 +60,44 @@ describe('createCommandExecution', () => {
     triggerRef(execution.status)
 
     expect(onSuccess).toHaveBeenCalledOnce()
+    stop()
+  })
+
+  it('does not replace a newer pending state after a data watcher starts another command', async () => {
+    let resolveSecond!: (value: string) => void
+    const secondResult = new Promise<string>((resolve) => {
+      resolveSecond = resolve
+    })
+    let attempts = 0
+    let secondExecution: Promise<string | undefined> | undefined
+    const execution = createCommandExecution({
+      execute: async () => {
+        attempts += 1
+
+        return attempts === 1 ? 'first' : await secondResult
+      },
+    })
+    const stop = watch(
+      execution.data,
+      (data) => {
+        if (data === 'first') {
+          secondExecution = execution.execute(undefined)
+        }
+      },
+      { flush: 'sync' },
+    )
+
+    await execution.execute(undefined)
+
+    expect(attempts).toBe(2)
+    expect(execution.status.value).toBe(ExecutionStatus.Pending)
+    expect(execution.pending.value).toBe(true)
+
+    resolveSecond('second')
+    await secondExecution
+
+    expect(execution.status.value).toBe(ExecutionStatus.Success)
+    expect(execution.data.value).toBe('second')
     stop()
   })
 
@@ -134,6 +172,50 @@ describe('createCommandExecution', () => {
     expect(onFailure).toHaveBeenCalledTimes(2)
     expect(onFailure.mock.calls[0]?.[0].cause).toBe(failure)
     expect(onFailure.mock.calls[1]?.[0].cause).toBe(failure)
+    stop()
+  })
+
+  it('keeps a retry started inside onFailure pending until the new command finishes', async () => {
+    const failure = new TestCommandUseCaseError()
+    let resolveRetry!: (value: string) => void
+    const retryResult = new Promise<string>((resolve) => {
+      resolveRetry = resolve
+    })
+    let attempts = 0
+    let retry: Promise<string | undefined> | undefined
+    const observedStatuses: ExecutionStatus[] = []
+
+    const execution = createCommandExecution({
+      execute: async () => {
+        attempts += 1
+
+        if (attempts === 1) {
+          throw failure
+        }
+
+        return await retryResult
+      },
+    })
+    const stop = watchCommandExecution(execution, {
+      onFailure() {
+        observedStatuses.push(execution.status.value)
+        retry = execution.execute(undefined)
+      },
+    })
+
+    await execution.execute(undefined)
+
+    expect(observedStatuses).toEqual([ExecutionStatus.Error])
+    expect(attempts).toBe(2)
+    expect(execution.status.value).toBe(ExecutionStatus.Pending)
+    expect(execution.pending.value).toBe(true)
+    expect(execution.error.value).toBeUndefined()
+
+    resolveRetry('saved')
+    await retry
+
+    expect(execution.status.value).toBe(ExecutionStatus.Success)
+    expect(execution.data.value).toBe('saved')
     stop()
   })
 })
