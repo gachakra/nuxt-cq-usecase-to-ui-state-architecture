@@ -1,4 +1,4 @@
-import type { ComputedRef, ShallowRef } from 'vue'
+import type { ComputedRef } from 'vue'
 
 import type { ExecutionStatus } from '~/framework/cq-execution/shared/ExecutionStatus'
 
@@ -15,7 +15,7 @@ export type CommandExecutionCompletion<Data> =
  * CommandUseCase の imperative な実行を Reactive State として表す。
  *
  * 各invocationは独立してUseCaseを実行し、個別のcompletionを発行する。
- * 共有stateは実行中の件数と最後に完了した結果を表す。
+ * status / pendingは実行中の件数を、data / errorは直近に完了した結果を表す。
  * UseCase Output / Error はPresentation変換せず、`data` / `error`にそのまま保持する。
  */
 export interface CommandExecution<Data, Inputs extends unknown[]> {
@@ -28,23 +28,27 @@ export interface CommandExecution<Data, Inputs extends unknown[]> {
   clear(): void
 
   /**
-   * 各invocationの完了event。watchCommandExecutionが個別の通知に使用する。
+   * 各invocationの完了eventを読み取る低レベルなstate。
    *
+   * 発行元はExecution内部が所有し、外部から書き換えられない。
+   * 通常のUI reactionは直接watchせずwatchCommandExecutionを使用する。
    * 実行前とclear後は`undefined`。同じ結果・Error instanceでも実行ごとに新しいeventになる。
    */
-  readonly completion: ShallowRef<CommandExecutionCompletion<Data> | undefined>
+  readonly completion: ComputedRef<CommandExecutionCompletion<Data> | undefined>
 
   /**
-   * 全invocationが完了したとき、最後に完了した成功のUseCase Output。
+   * 直近に完了した成功のUseCase Output。未完了の実行があっても保持する。
    *
-   * 初期状態、実行中、最後のfailure後、clear後は`undefined`となる。
+   * 初期状態、最後のfailure後、clear後は`undefined`となる。
+   * 新しい実行を開始しても、次の完了またはclearまでは前回の値を保持する。
    */
   readonly data: ComputedRef<Data | undefined>
 
   /**
-   * 全invocationが完了したとき、最後に完了したfailureのraw Error。
+   * 直近に完了したfailureのraw Error。未完了の実行があっても保持する。
    *
-   * 初期状態、実行中、最後のsuccess後、clear後は`undefined`となる。
+   * 初期状態、最後のsuccess後、clear後は`undefined`となる。
+   * 新しい実行を開始しても、次の完了またはclearまでは前回の値を保持する。
    */
   readonly error: ComputedRef<Error | undefined>
 
@@ -57,12 +61,16 @@ export interface CommandExecution<Data, Inputs extends unknown[]> {
   execute(...inputs: Inputs): Promise<Data | undefined>
 
   /**
-   * 未完了の実行がなく、最後に完了したCommandがfailureかを表す。
+   * 未完了の実行がなく、直近に完了したCommandがfailureかを表す。
+   *
+   * errorが残っていても実行中はfalseになる。
    */
   readonly hasFailed: ComputedRef<boolean>
 
   /**
-   * 未完了の実行がなく、最後に完了したCommandがsuccessかを表す。
+   * 未完了の実行がなく、直近に完了したCommandがsuccessかを表す。
+   *
+   * dataが残っていても実行中はfalseになる。
    */
   readonly hasSucceeded: ComputedRef<boolean>
 

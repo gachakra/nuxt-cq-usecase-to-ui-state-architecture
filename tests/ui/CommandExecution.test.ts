@@ -1,4 +1,4 @@
-import { nextTick, triggerRef, watch } from 'vue'
+import { isReadonly, nextTick, triggerRef, watch } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 
 import { createCommandExecution } from '~/framework/cq-execution/command/createCommandExecution'
@@ -68,6 +68,31 @@ describe('createCommandExecution', () => {
     triggerRef(execution.status)
 
     expect(onSuccess).toHaveBeenCalledOnce()
+    stop()
+  })
+
+  it('exposes completion as read-only and does not replay it when triggered externally', async () => {
+    const onSuccess = vi.fn()
+    const execution = createCommandExecution({ execute: async () => 'saved' })
+    const stop = watchCommandExecution(execution, { onSuccess })
+
+    expect(isReadonly(execution.completion)).toBe(true)
+
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      Reflect.set(execution.completion, 'value', { type: 'success', data: 'forged' })
+    }
+    finally {
+      warn.mockRestore()
+    }
+
+    expect(execution.completion.value).toBeUndefined()
+    expect(onSuccess).not.toHaveBeenCalled()
+
+    await execution.execute()
+    triggerRef(execution.completion)
+
+    expect(onSuccess).toHaveBeenCalledExactlyOnceWith('saved')
     stop()
   })
 
@@ -176,15 +201,15 @@ describe('createCommandExecution', () => {
     stop()
   })
 
-  it('still starts a command when a synchronous data watcher clears its display state', async () => {
+  it('still starts a command when a synchronous status watcher clears its display state', async () => {
     const executeUseCase = vi.fn(async () => 'saved')
     const execution = createCommandExecution({ execute: executeUseCase })
 
     await execution.execute()
     const stop = watch(
-      execution.data,
-      (data) => {
-        if (data === undefined) {
+      execution.status,
+      (status) => {
+        if (status === ExecutionStatus.Pending) {
           execution.clear()
         }
       },
@@ -274,6 +299,73 @@ describe('createCommandExecution', () => {
     stop()
   })
 
+  it('retains the last successful output when another command starts until clear or completion', async () => {
+    let resolveSecond!: (value: string) => void
+    const secondResult = new Promise<string>(resolve => { resolveSecond = resolve })
+    let attempts = 0
+    const execution = createCommandExecution({
+      execute: async () => {
+        attempts += 1
+
+        return attempts === 1 ? 'first' : await secondResult
+      },
+    })
+
+    await execution.execute()
+    const second = execution.execute()
+
+    expect(execution.data.value).toBe('first')
+    expect(execution.error.value).toBeUndefined()
+    expect(execution.status.value).toBe(ExecutionStatus.Pending)
+    expect(execution.hasSucceeded.value).toBe(false)
+
+    execution.clear()
+
+    expect(execution.data.value).toBeUndefined()
+    expect(execution.status.value).toBe(ExecutionStatus.Pending)
+    expect(execution.pending.value).toBe(true)
+
+    resolveSecond('second')
+    await second
+
+    expect(execution.data.value).toBe('second')
+    expect(execution.status.value).toBe(ExecutionStatus.Success)
+  })
+
+  it('exposes an intermediate failure while another command remains pending', async () => {
+    let resolveFirst!: (value: string) => void
+    let rejectSecond!: (reason: Error) => void
+    const firstResult = new Promise<string>(resolve => { resolveFirst = resolve })
+    const secondResult = new Promise<string>((_, reject) => { rejectSecond = reject })
+    const failure = new TestCommandUseCaseError()
+    const onFailure = vi.fn()
+    const execution = createCommandExecution({
+      execute: async (index: number) => await (index === 1 ? firstResult : secondResult),
+    })
+    const stop = watchCommandExecution(execution, { onFailure })
+
+    const first = execution.execute(1)
+    const second = execution.execute(2)
+
+    rejectSecond(failure)
+    await expect(second).resolves.toBeUndefined()
+
+    expect(onFailure).toHaveBeenCalledOnce()
+    expect(execution.data.value).toBeUndefined()
+    expect(execution.error.value).toBe(failure)
+    expect(execution.status.value).toBe(ExecutionStatus.Pending)
+    expect(execution.pending.value).toBe(true)
+    expect(execution.hasFailed.value).toBe(false)
+
+    resolveFirst('first')
+    await first
+
+    expect(execution.data.value).toBe('first')
+    expect(execution.error.value).toBeUndefined()
+    expect(execution.status.value).toBe(ExecutionStatus.Success)
+    stop()
+  })
+
   it('notifies both successes while pending tracks all overlapping invocations', async () => {
     let resolveFirst!: (value: string) => void
     let resolveSecond!: (value: string) => void
@@ -300,7 +392,10 @@ describe('createCommandExecution', () => {
     expect(onSuccess).toHaveBeenCalledExactlyOnceWith('second')
     expect(execution.pending.value).toBe(true)
     expect(execution.status.value).toBe(ExecutionStatus.Pending)
-    expect(execution.data.value).toBeUndefined()
+    expect(execution.data.value).toBe('second')
+    expect(execution.error.value).toBeUndefined()
+    expect(execution.hasSucceeded.value).toBe(false)
+    expect(execution.hasFailed.value).toBe(false)
 
     resolveFirst('first')
     await expect(first).resolves.toBe('first')
@@ -338,12 +433,15 @@ describe('createCommandExecution', () => {
     expect(onSuccess).toHaveBeenCalledExactlyOnceWith('second')
     expect(execution.status.value).toBe(ExecutionStatus.Pending)
     expect(execution.pending.value).toBe(true)
+    expect(execution.data.value).toBe('second')
+    expect(execution.hasSucceeded.value).toBe(false)
 
     rejectFirst(failure)
     await expect(first).resolves.toBeUndefined()
 
     expect(onFailure).toHaveBeenCalledOnce()
     expect(onFailure.mock.calls[0]?.[0].cause).toBe(failure)
+    expect(execution.data.value).toBeUndefined()
     expect(execution.error.value).toBe(failure)
     expect(execution.status.value).toBe(ExecutionStatus.Error)
     expect(execution.pending.value).toBe(false)
@@ -419,13 +517,15 @@ describe('createCommandExecution', () => {
     expect(attempts).toBe(2)
     expect(execution.status.value).toBe(ExecutionStatus.Pending)
     expect(execution.pending.value).toBe(true)
-    expect(execution.error.value).toBeUndefined()
+    expect(execution.error.value).toBe(failure)
+    expect(execution.hasFailed.value).toBe(false)
 
     resolveRetry('saved')
     await retry
 
     expect(execution.status.value).toBe(ExecutionStatus.Success)
     expect(execution.data.value).toBe('saved')
+    expect(execution.error.value).toBeUndefined()
     stop()
   })
 })

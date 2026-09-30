@@ -131,7 +131,7 @@ CommandUseCase (状態変更の UseCase)
 
 CommandExecution は単なる Promise helper ではなく、Command の pending / data / error / status lifecycle を UI-side Reactive State へ適応する mechanism とする。Page / Component は Command execution lifecycle を `try/catch` と独自 state で再実装しない。
 
-Command は開始した各 invocation の完了を通知し、未完了の invocation が1件以上なら aggregate な `pending` を保つ。共有 `data` / `error` / `status` は全件完了後の最後の結果を表す表示用 snapshot であり、各完了通知とは分離する。`clear()` は表示用 state を reset するが、実行や通知を取り消さない。各 completion に対する navigation、focus、feedback、related Query refresh 等の imperative reaction / Presentation projection が必要な場合に `watchCommandExecution` を使用する。
+Command は開始した各 invocation の完了を通知し、未完了の invocation が1件以上なら aggregate な `status = pending` / `pending = true` を保つ。`data` / `error` は実行中でも直近に完了した結果を表し、新しい実行の開始だけでは消さない。したがって pending 中に data または error が存在しても、`hasSucceeded` / `hasFailed` は false となる。`clear()` は表示用 state を reset するが、実行や通知を取り消さない。各 completion に対する navigation、focus、feedback、related Query refresh 等の imperative reaction / Presentation projection が必要な場合に `watchCommandExecution` を使用する。
 
 ### 1.7 Minimal core and optional expansion
 
@@ -403,7 +403,7 @@ Query の `onDataUpdated` は data synchronization hook とする。`immediate: 
 
 Watcher は SSR / client runtime を隠蔽しない。DOM、focus、toast、navigation、scroll 等の browser-only operation を callback 内で行う場合は、利用側が `import.meta.client` 等で明示的に guard する。
 
-Command の success / failure は data identity だけでは表せないため execution completion transition を観測する。同じ値や `undefined` を返す Command でも各 execution の完了を独立して扱う。
+Command の success / failure は data identity や aggregate status の遷移だけでは表せないため、invocation ごとの completion event を観測する。同じ値や `undefined` を返す Command でも各 execution の完了を独立して扱う。
 
 ### 8.1 Command → Query synchronization
 

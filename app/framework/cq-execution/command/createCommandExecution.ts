@@ -17,7 +17,8 @@ interface CommandState<Output> {
  * imperative な CommandUseCase を custom Reactive State へ適応する。
  *
  * 各execute()は必ずUseCaseを実行し、その完了を個別のeventとして通知する。
- * 共有stateは未完了の実行がある間pendingを保ち、全件完了後に最後に完了した実行の結果を表す。
+ * status / pendingは未完了の実行がある間pendingを保つ。
+ * data / errorは実行中でも直近に完了した実行の結果を表す。
  * UseCase Output / Error はPresentation変換せずに保持する。
  *
  * stateを一つのsnapshotとして更新するため、flush: 'sync' のwatcherが更新中に
@@ -32,9 +33,10 @@ export function createCommandExecution<Inputs extends unknown[], Output>(
     error: undefined,
     status: ExecutionStatus.Idle,
   })
-  const completion = shallowRef<CommandExecutionCompletion<Output>>()
+  const completionEvent = shallowRef<CommandExecutionCompletion<Output>>()
   let inFlightCount = 0
 
+  const completion = computed(() => completionEvent.value)
   const data = computed(() => state.value.data)
   const error = computed(() => state.value.error)
   const status = computed(() => state.value.status)
@@ -46,8 +48,8 @@ export function createCommandExecution<Inputs extends unknown[], Output>(
 
     inFlightCount += 1
     state.value = {
-      data: undefined,
-      error: undefined,
+      data: state.value.data,
+      error: state.value.error,
       status: ExecutionStatus.Pending,
     }
 
@@ -76,23 +78,21 @@ export function createCommandExecution<Inputs extends unknown[], Output>(
 
     inFlightCount -= 1
 
-    if (inFlightCount === 0) {
-      state.value = event.type === 'success'
-        ? {
-            data: event.data,
-            error: undefined,
-            status: ExecutionStatus.Success,
-          }
-        : {
-            data: undefined,
-            error: event.error,
-            status: ExecutionStatus.Error,
-          }
-    }
+    state.value = event.type === 'success'
+      ? {
+          data: event.data,
+          error: undefined,
+          status: inFlightCount > 0 ? ExecutionStatus.Pending : ExecutionStatus.Success,
+        }
+      : {
+          data: undefined,
+          error: event.error,
+          status: inFlightCount > 0 ? ExecutionStatus.Pending : ExecutionStatus.Error,
+        }
 
     // stateの更新で同期watcherが次の実行を始めても、元の完了通知は失わない。
     // ここから先に元の実行によるstate更新はない。
-    completion.value = event
+    completionEvent.value = event
   }
 
   function clear(): void {
@@ -102,7 +102,7 @@ export function createCommandExecution<Inputs extends unknown[], Output>(
       error: undefined,
       status: inFlightCount > 0 ? ExecutionStatus.Pending : ExecutionStatus.Idle,
     }
-    completion.value = undefined
+    completionEvent.value = undefined
   }
 
   return {

@@ -104,7 +104,7 @@ UI では Execution State を declarative に利用し、Command だけを Page 
 
 ## Execution watchers
 
-`watchQueryExecution` / `watchCommandExecution` は state transition に反応する処理を CQ vocabulary で構造化する。
+`watchQueryExecution` は Query state の観測、`watchCommandExecution` は各 Command invocation の completion に対する反応を CQ vocabulary で構造化する。
 
 利用例:
 

@@ -245,7 +245,7 @@ Execution State (取得データ・通信や処理のエラー・実行状態)
 → Declarative UI (状態に応じて表示を決める UI)
 ```
 
-一方、state transition に反応して imperative operation が必要な場合だけ `watchQueryExecution` / `watchCommandExecution` を使う。
+一方、Query state の変化や Command invocation の完了に対して imperative operation が必要な場合だけ `watchQueryExecution` / `watchCommandExecution` を使う。
 
 ```text
 Navigation (画面遷移)

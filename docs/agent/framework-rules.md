@@ -118,7 +118,9 @@ Command の `onSuccess` / `onFailure` は **各 invocation の完了への反応
 
 #### CommandExecution の重複実行と同期 watcher
 
-同じ CommandExecution の `execute()` が重なっても、開始した各 invocation は必ず UseCase を実行し、成功・失敗の完了をそれぞれ1回通知する。後から開始した実行が先に終わっても、先の実行の結果をクライアント側だけで消さない。未完了件数が1件以上なら `pending = true` / `status = pending` を保つ。全件完了後、共有 `data` / `error` / `status` は**最後に完了した** invocation の結果を表す。途中で完了した結果への imperative reaction は `watchCommandExecution` の completion event で扱い、共有 snapshot と混同しない。
+同じ CommandExecution の `execute()` が重なっても、開始した各 invocation は必ず UseCase を実行し、成功・失敗の完了をそれぞれ1回通知する。後から開始した実行が先に終わっても、先の実行の結果をクライアント側だけで消さない。`status` / `pending` は aggregate lifecycle を表し、未完了件数が1件以上なら `pending = true` / `status = pending` を保つ。一方、共有 `data` / `error` は**直近に完了した** invocation の結果を実行中でも公開する。success は `data` を更新して `error` を消し、failure は `error` を更新して `data` を消す。新しい実行の開始だけでは前回の `data` / `error` を消さない。
+
+このため `pending = true` と `data` または `error` の存在は両立する。`hasSucceeded` / `hasFailed` は直近結果の履歴ではなく aggregate な `status` から導出するため、pending 中はどちらも false となる。途中で完了した結果への imperative reaction は `watchCommandExecution` の completion event で扱う。completion は read-only な低レベルの観測口であり、通常の UI reaction は watcher を使用する。外部から event を偽造できないようにするが、完全隠蔽のためだけの registry は設けない。
 
 `clear()` は表示用 snapshot の reset であり、実行中の UseCase を cancel せず、後の完了通知も抑止しない。未完了件数が残る間は `clear()` 後も `pending` を保ち、全件完了後には最後の完了結果が snapshot に反映される。実際の request 中断が必要なら別の明示的な cancellation contract を設計する。
 
@@ -131,13 +133,13 @@ sequenceDiagram
 
     A->>S: 開始 (未完了 1件 / pending)
     B->>S: 開始 (未完了 2件 / pending)
-    B->>S: 成功 (未完了 1件 / pending維持)
+    B->>S: 成功 (未完了 1件 / data=2, pending維持)
     B->>W: onSuccess(2)
     A->>S: 成功 (未完了 0件 / data=1, success)
     A->>W: onSuccess(1)
 ```
 
-共有 state は単一 snapshot の代入で更新する。公開された `execution.data` 等を `watch(..., { flush: 'sync' })` した callback や `onSuccess` / `onFailure` が次の `execute()` / `clear()` を呼んでも、元の完了処理はその後に古い snapshot を再代入しない。完了処理は未完了件数の減算、必要な snapshot 更新、個別 event の発行の順で行う。これにより callback は更新済みの aggregate state を観測できる。
+共有 state は単一 snapshot の代入で更新する。公開された `execution.data` 等を `watch(..., { flush: 'sync' })` した callback や `onSuccess` / `onFailure` が次の `execute()` / `clear()` を呼んでも、元の完了処理はその後に古い snapshot を再代入しない。完了処理は未完了件数の減算、直近結果と aggregate status の snapshot 更新、個別 event の発行の順で行う。これにより callback は更新済みの state を観測できる。
 
 同一対象に対する保存順序を最終的にどう扱うかは server-side contract であり、必要なら version check、optimistic concurrency、idempotency、serialization 等で保証する。CommandExecution の共有 snapshot は server の永続状態を保証しない。
 
