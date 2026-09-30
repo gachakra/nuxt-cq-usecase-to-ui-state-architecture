@@ -332,7 +332,7 @@ app/support/...
 - Concrete Domain / Infrastructure / UseCase / Presentation Error は意味を所有する Context 側へ置く。
 - UseCase は lower-level Error を catch し、Application Meaning を持つ Concrete UseCaseError へ変換する。
 - semantics を generic な `toUseCaseError()` 一箇所へ集約しない。
-- CommandExecution は UseCase Error を raw `error` として保持する。QueryExecution は Nuxt AsyncData の `createError()` normalization boundary を通るため、original Error identity を public contract にしない。
+- CommandExecution は UseCase が投げた Error を同じinstanceのまま `error` に保持する。Error以外のthrowだけはnative Errorで包み、元の値をcauseに残す。QueryExecution は Nuxt AsyncData の `createError()` normalization boundary を通るため、original Error identity を public contract にしない。
 - Query boundary では同一 runtime 用の original Error を `cause` に保持し、SSR hydration を越えて必要な browser-safe UseCaseError 情報を serializable `error.data` に格納する。予期しない Error の internal message / stack は `data` へ公開しない。
 - UseCaseError の `code` / `userMessage` / `traceId` は browser-safe な Application Error metadata であることを UseCaseError contract の invariant とする。native `message` / `cause` / `metadata` は browser-safe を前提にしない。
 - UI boundary では `UiError.from(error)` を標準 Factory とする。direct UseCaseError と Nuxt/H3-normalized Error の安全な payload の両方を吸収し、それ以外は generic safe message へ fallback する。UI 表示には `UiError.userMessage` を使用する。

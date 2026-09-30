@@ -1,6 +1,7 @@
 import { watch } from 'vue'
 import type { WatchStopHandle } from 'vue'
 
+import { CommandExecutionCompletionType } from '~/framework/cq-execution/command/CommandExecution'
 import type { CommandExecution } from '~/framework/cq-execution/command/CommandExecution'
 import { UiError } from '~/framework/error/UiError'
 
@@ -50,7 +51,7 @@ export function watchCommandExecution<Data, Inputs extends unknown[]>(
         execution.completion,
         (event) => {
 
-          if (event?.type !== 'success') {
+          if (event?.type !== CommandExecutionCompletionType.Success) {
             return
           }
 
@@ -68,7 +69,7 @@ export function watchCommandExecution<Data, Inputs extends unknown[]>(
         execution.completion,
         (event) => {
 
-          if (event?.type !== 'failure') {
+          if (event?.type !== CommandExecutionCompletionType.Failure) {
             return
           }
 

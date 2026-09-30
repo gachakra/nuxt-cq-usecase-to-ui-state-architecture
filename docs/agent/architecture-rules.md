@@ -634,7 +634,7 @@ errorId = 個別 Error Event の識別
 
 Server Stack / internal cause は Browser に公開しない。
 
-CommandExecution は UseCase が投げた Error を Presentation 変換せず raw `error` として保持する。
+CommandExecution は UseCase が投げた Error を Presentation 変換せず同じinstanceのまま `error` として保持する。Error以外のthrowだけはnative Errorで包み、元の値をcauseに残す。
 
 QueryExecution は Nuxt AsyncData を利用するため、handler rejection が Nuxt/H3 `createError()` normalization boundary を通る。このため QueryExecution.error で concrete UseCaseError の class identity を保持することを contract にしない。
 

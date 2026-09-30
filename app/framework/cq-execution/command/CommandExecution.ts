@@ -3,13 +3,30 @@ import type { ComputedRef } from 'vue'
 import type { ExecutionStatus } from '~/framework/cq-execution/shared/ExecutionStatus'
 
 /**
+ * Command invocationごとの完了結果を識別する値。
+ *
+ * aggregateなExecutionStatusとは独立し、実行中でも個別の完了を表せる。
+ */
+export const CommandExecutionCompletionType = {
+  Failure: 'failure',
+  Success: 'success',
+} as const
+
+/**
+ * CommandExecutionCompletionTypeが公開するliteral値のunion。
+ */
+export type CommandExecutionCompletionType = typeof CommandExecutionCompletionType[
+  keyof typeof CommandExecutionCompletionType
+]
+
+/**
  * 実際に完了した各Command invocationの結果を表す。
  *
  * 共有statusがpendingのままでも、このeventは実行ごとに発行される。
  */
 export type CommandExecutionCompletion<Data> =
-  | { readonly type: 'success', readonly data: Data }
-  | { readonly type: 'failure', readonly error: Error }
+  | { readonly type: typeof CommandExecutionCompletionType.Success, readonly data: Data }
+  | { readonly type: typeof CommandExecutionCompletionType.Failure, readonly error: Error }
 
 /**
  * CommandUseCase の imperative な実行を Reactive State として表す。
@@ -45,7 +62,11 @@ export interface CommandExecution<Data, Inputs extends unknown[]> {
   readonly data: ComputedRef<Data | undefined>
 
   /**
-   * 直近に完了したfailureのraw Error。未完了の実行があっても保持する。
+   * 直近に完了したfailureのError。未完了の実行があっても保持する。
+   *
+   * UseCaseがErrorを投げた場合は同じinstanceを保持する。
+   * Error以外を投げた場合だけnative Errorで包み、元の値をcauseに保持する。
+   * Presentation向けのUiError変換はここでは行わない。
    *
    * 初期状態、最後のsuccess後、clear後は`undefined`となる。
    * 新しい実行を開始しても、次の完了またはclearまでは前回の値を保持する。

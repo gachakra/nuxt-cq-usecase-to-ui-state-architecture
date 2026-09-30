@@ -2,6 +2,7 @@ import { isReadonly, nextTick, triggerRef, watch } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 
 import { createCommandExecution } from '~/framework/cq-execution/command/createCommandExecution'
+import { CommandExecutionCompletionType } from '~/framework/cq-execution/command/CommandExecution'
 import { watchCommandExecution } from '~/framework/cq-execution/command/watchCommandExecution'
 import { ExecutionStatus } from '~/framework/cq-execution/shared/ExecutionStatus'
 import { UiError } from '~/framework/error/UiError'
@@ -80,7 +81,10 @@ describe('createCommandExecution', () => {
 
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     try {
-      Reflect.set(execution.completion, 'value', { type: 'success', data: 'forged' })
+      Reflect.set(execution.completion, 'value', {
+        type: CommandExecutionCompletionType.Success,
+        data: 'forged',
+      })
     }
     finally {
       warn.mockRestore()
@@ -277,6 +281,26 @@ describe('createCommandExecution', () => {
     expect(uiError.message).toBe('保存できませんでした。')
     expect(uiError.userMessage).toBe('保存できませんでした。')
     expect(uiError.cause).toBe(failure)
+    stop()
+  })
+
+  it('wraps a non-Error throw while preserving the original value as cause', async () => {
+    const thrown = { reason: 'unexpected rejection' }
+    const onFailure = vi.fn()
+    const execution = createCommandExecution({
+      execute: async () => {
+        throw thrown
+      },
+    })
+    const stop = watchCommandExecution(execution, { onFailure })
+
+    await expect(execution.execute()).resolves.toBeUndefined()
+
+    expect(execution.error.value).toBeInstanceOf(Error)
+    expect(execution.error.value?.message).toBe('CommandUseCase threw a non-Error value.')
+    expect(execution.error.value?.cause).toBe(thrown)
+    expect(onFailure).toHaveBeenCalledOnce()
+    expect(onFailure.mock.calls[0]?.[0].cause).toBe(execution.error.value)
     stop()
   })
 
