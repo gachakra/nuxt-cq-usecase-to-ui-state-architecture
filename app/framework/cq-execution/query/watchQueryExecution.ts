@@ -34,6 +34,10 @@ export interface QueryExecutionWatcher<Data> {
  * と同じように動作し、`onDataUpdated` は `immediate: true` により watcher 登録時点で
  * 既に利用可能な data も synchronization 対象にする。
  *
+ * `flush: 'sync'` は SSR 中に Query data / error が更新された時点で通知する。
+ * `immediate: true` は browser で登録する前に Nuxt payload から復元された
+ * data / error も通知する。登録時に値が `undefined` なら callback は guard で終了する。
+ *
  * これにより SSR で取得した Query data から server-side Presentation state を初期化し、
  * hydration 時にも同じ data から client-side Presentation state を再構築できる。
  * browser-only UI operation は callback 側で `import.meta.client` 等を用いて guard する。

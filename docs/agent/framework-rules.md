@@ -87,6 +87,8 @@ QueryExecution の `key`、query input generation、initial execution runtime、
 
 初回 Query が成功した場合、server では `useAsyncData` の Query 完了後、SSR HTML の描画前に `data` が更新され、`onDataUpdated(output)` が server 側の Form 等を初期化する。browser では hydration 中の page `setup` で別の Execution / watcher を作り、Nuxt payload から復元した `data` を `immediate: true` で観測して、browser 側の Form 等を初期化する。つまり同じ論理的な output について callback は server と browser の各 runtime で呼ばれ得るが、両者は別の reactive state を更新する。これは Query の client-side 再実行を意味しない。「hydration 時」は hydration **中**の `setup` を指し、hydration 完了後とは区別する。
 
+`index.vue` の `renameForm` はその具体例である。server 側の Form は `TravelPlanCard` の入力欄を `<input value="...">` として SSR HTML に描画する。HTML の値は browser に届き、JavaScript の読み込み前から表示できる。一方、server 側の `renameForm` という `ref` 自体は browser へ移らない。browser は Nuxt payload の Query data から自分の `renameForm` を作り直し、以後の編集・保存で参照する。HTML 上の値だけに頼ると、見えている入力値と browser 側の Form state が食い違い得る。Form 自体を payload に重複保存する必要はない。
+
 SSR で初回 Query が失敗した場合、この Repository では次の経路を想定する。
 
 ```text
@@ -107,6 +109,12 @@ CommandExecution に AsyncData を流用しない主な理由は、Query 向け 
 一方、UI から見た programming model は Query / Command で不必要に分断しない。Query が AsyncData により Reactive State を得るのに対し、Command だけを raw Promise として扱い、各 Page / Component が `try/catch`、pending flag、error ref 等を個別に組み立てる形は避ける。
 
 `CommandExecution` は CommandUseCase の imperative execution を `data` / `error` / `status` / `pending` を持つ Reactive State へ適応する。これにより backing mechanism は Query と異なっても、UI はどちらも Execution State から declarative に描画できる。
+
+#### Query / Command watcher の初期観測
+
+両 watcher は `flush: 'sync'` で state の変化をその場で観測するが、`immediate` は意図的に異なる。Query の `onDataUpdated` / `onFailure` は **現在ある state の同期**であり、SSR Query 完了後の更新に加え、hydration 中に payload から復元済みの data / error も処理する必要がある。このため `watchQueryExecution` は `immediate: true` とする。
+
+Command の `onSuccess` / `onFailure` は **新しい operation の完了への反応**である。`watchCommandExecution` は watcher 登録時の過去の結果を再通知せず、登録後の `pending → success` と新たな error の更新を観測するため、`immediate` を指定しない。`flush: 'sync'` により、これらの遷移を batching せずにその場で観測できる。Query は初期値の同期が必要であり、Command は完了 transition のみを扱う、という差である。
 
 #### CommandExecution の重複実行と同期 watcher
 

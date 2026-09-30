@@ -37,6 +37,10 @@ export interface CommandExecutionWatcher<Data> {
  * `triggerRef(execution.status)`は同じ`success` stateを強制的に再通知するだけで、
  * 新しいCommand完了ではないため`onSuccess`を再実行しない。
  *
+ * `flush: 'sync'` で完了時の status / error 更新を batching せずに観測する。
+ * Query watcher と異なり `immediate` を指定しないのは、登録済みの state を初期同期する
+ * ためではなく、登録後に起きた Command の完了 transition だけへ反応するためである。
+ *
  * callback が定義された reaction だけを個別に watch する。
  *
  * runtime は隠蔽しない。browser-only UI operation は callback 利用側で明示的に guard する。
