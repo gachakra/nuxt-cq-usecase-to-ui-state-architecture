@@ -1,4 +1,4 @@
-import type { TravelPlanTitle } from '~/contexts/Travel/kernel/TravelPlan/domain/constraints/TravelPlanTitle'
+import type { TravelPlanTitle } from '~/contexts/Travel/kernel/TravelPlan/domain/value-objects/TravelPlanTitle'
 import type { TravelPlanStatus } from '~/contexts/Travel/kernel/TravelPlan/domain/enums/TravelPlanStatus'
 import type { TravelPlanId } from '~/contexts/Travel/kernel/TravelPlan/domain/ids/TravelPlanId'
 

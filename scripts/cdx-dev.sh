@@ -143,7 +143,7 @@ if [[ -z "$patch" ]]; then
 fi
 
 patch_gzip_base64="$(
-  printf '%s' "$patch" |
+  printf '%s\n' "$patch" |
     gzip -9 |
     base64 |
     tr -d '\r\n'

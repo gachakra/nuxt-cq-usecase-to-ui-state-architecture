@@ -1,45 +1,86 @@
 import { watch } from 'vue'
 import type { WatchStopHandle } from 'vue'
 
+import { CommandExecutionCompletionType } from '~/framework/cq-execution/command/CommandExecution'
 import type { CommandExecution } from '~/framework/cq-execution/command/CommandExecution'
-import type { CommandExecutionWatcher } from '~/framework/cq-execution/command/CommandExecutionWatcher'
-import { ExecutionStatus } from '~/framework/cq-execution/shared/ExecutionStatus'
 import { UiError } from '~/framework/error/UiError'
 
 /**
- * CommandExecution の完了 transition を CQ 向け callback vocabulary へ構造化する。
+ * CommandExecution の success / failure に対する imperative reaction を定義する。
  *
- * Command は同じ data value や `undefined` を返すことがあるため、success は data identity ではなく
- * `pending -> success` transition から判定する。failure も `pending -> error` transition を
- * 観測し、raw Error を callback へ渡す直前に `UiError.from()` で安全な UI Error へ変換する。
+ * `onSuccess` は各Commandの完了結果を受け取り、Form replacement、feedback、navigation等の
+ * imperative UI operationへ接続できる。`onFailure` は `UiError.from()` で安全な
+ * UI-facing Errorへ変換された値を受け取る。
  *
- * runtime は隠蔽しない。browser-only UI operation は callback 利用側で明示的に guard する。
+ * watcher自体はruntimeをclient-onlyにしない。DOM / focus / toast等のbrowser-only
+ * operationはcallback利用側が`import.meta.client`等でguardする。
+ *
+ * loading / pending / statusはExecution Stateを宣言的に利用するため、
+ * started / settled callbackはこのcontractに含めない。
  */
-export function watchCommandExecution<Data, Input>(
-  execution: CommandExecution<Data, Input>,
+export interface CommandExecutionWatcher<Data> {
+
+  readonly onSuccess?: (data: Data) => void
+
+  readonly onFailure?: (error: UiError) => void
+}
+
+/**
+ * 各Command invocationの完了eventをCQ向けcallback vocabularyへ構造化する。
+ *
+ * 共有statusがpendingのままでも、完了した実行ごとにcallbackを呼ぶ。
+ * 同じOutputやError instanceでもeventは毎回新しく発行される。
+ * failureのraw Errorはcallbackへ渡す直前に`UiError.from()`で変換する。
+ *
+ * `flush: 'sync'`により各完了をbatchingせず観測する。Query watcherと異なり
+ * `immediate`を指定しないため、登録時の過去の完了は再通知しない。
+ * callbackが定義されたreactionだけを個別にwatchする。
+ * browser-only UI operationはcallback利用側で明示的にguardする。
+ */
+export function watchCommandExecution<Data, Inputs extends unknown[]>(
+  execution: CommandExecution<Data, Inputs>,
   watcher: CommandExecutionWatcher<Data>,
 ): WatchStopHandle {
 
-  return watch(
-    execution.status,
-    (status, previousStatus) => {
-      if (previousStatus !== ExecutionStatus.Pending) {
-        return
-      }
+  const stops: WatchStopHandle[] = []
 
-      if (status === ExecutionStatus.Success) {
-        watcher.onSuccess?.(execution.data.value as Data)
-        return
-      }
+  const onSuccess = watcher.onSuccess
+  if (onSuccess) {
+    stops.push(
+      watch(
+        execution.completion,
+        (event) => {
 
-      if (status === ExecutionStatus.Error) {
-        const error = execution.error.value
+          if (event?.type !== CommandExecutionCompletionType.Success) {
+            return
+          }
 
-        if (error !== undefined) {
-          watcher.onFailure?.(UiError.from(error))
-        }
-      }
-    },
-    { flush: 'sync' },
-  )
+          onSuccess(event.data)
+        },
+        { flush: 'sync' },
+      ),
+    )
+  }
+
+  const onFailure = watcher.onFailure
+  if (onFailure) {
+    stops.push(
+      watch(
+        execution.completion,
+        (event) => {
+
+          if (event?.type !== CommandExecutionCompletionType.Failure) {
+            return
+          }
+
+          onFailure(UiError.from(event.error))
+        },
+        { flush: 'sync' },
+      ),
+    )
+  }
+
+  return () => {
+    stops.forEach(stop => stop())
+  }
 }

@@ -1,4 +1,4 @@
-import type { TravelPlanTitle } from '~/contexts/Travel/kernel/TravelPlan/domain/constraints/TravelPlanTitle'
+import type { TravelPlanTitle } from '~/contexts/Travel/kernel/TravelPlan/domain/value-objects/TravelPlanTitle'
 import type { TravelPlanNewInput } from '~/contexts/Travel/kernel/TravelPlan/domain/entities/TravelPlanNewInput'
 import type { TravelPlanPatch } from '~/contexts/Travel/kernel/TravelPlan/domain/entities/TravelPlanPatch'
 import type { TravelPlanStatus } from '~/contexts/Travel/kernel/TravelPlan/domain/enums/TravelPlanStatus'
@@ -28,6 +28,7 @@ export interface TravelPlan {
  * Domain-owned construction and immutable-copy operations for TravelPlan.
  */
 export const TravelPlan = {
+
   /**
    * Creates a TravelPlan from values already validated at their boundaries.
    */

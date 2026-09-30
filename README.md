@@ -31,13 +31,21 @@ Declarative UI
 
 ```vue
 <script setup lang="ts">
-/* == Dependencies == */
+
+
+/* ===== Inputs ===== */
+
 const planId = TravelPlanId.parse(useRoute().params.id as string)
+
+
+/* ===== Dependencies ===== */
 
 const planFindUseCase = useTravelPlanFindUseCase()
 const planUpdateUseCase = useTravelPlanUpdateUseCase()
 
-/* == Command / Query Executions == */
+
+/* ===== Command / Query Executions ===== */
+
 const planFindQuery = createQueryExecution(
   `travel-plan:detail:${planId}`,
   planFindUseCase,
@@ -47,16 +55,21 @@ const planFindQuery = createQueryExecution(
 
 const planUpdateCommand = createCommandExecution(planUpdateUseCase)
 
-/* == View Model / Derived State == */
+
+/* ===== View Model / Derived State ===== */
+
 const form = ref<TravelPlanEditForm>(TravelPlanEditForm.new())
 const errorMessage = ref<string | null>(null)
 
 const plan = computed(() => planFindQuery.data.value)
-const isLoading = computed(() =>
-  planFindQuery.pending.value || planUpdateCommand.pending.value,
-)
 
-/* == Synchronization / Reactions == */
+const isFetching = computed(() => planFindQuery.pending.value)
+const isSaving = computed(() => planUpdateCommand.pending.value)
+const isLoading = computed(() => isFetching.value || isSaving.value)
+
+
+/* ===== Synchronization / Reactions ===== */
+
 watchQueryExecution(planFindQuery, {
   onDataUpdated(plan) {
     form.value = TravelPlanEditForm.fromPlan(plan)
@@ -76,7 +89,9 @@ watchCommandExecution(planUpdateCommand, {
   },
 })
 
-/* == Actions == */
+
+/* ===== Actions ===== */
+
 async function updatePlan(): Promise<void> {
   errorMessage.value = null
 
@@ -345,15 +360,25 @@ AI が必要なコードを特定しやすくなり、不要な探索や Context
 旅行プラン領域を仮題材に、1つの機能を UI から通信まで縦に通す最初の Vertical Slice を実装しています。
 
 ```text
+Composition
+app/plugins/repository-dependencies.ts
+→ registerTravelPlanRepository(nuxtApp.vueApp, publicConfig)
+
+providers/travelPlanRepository.ts
+→ HttpTravelPlanRepository を選択・生成
+→ vueApp.provide() で application-level DI scope へ binding
+
 app/ui/pages/index.vue
-  ↓
-app/framework/cq-execution
-  ↓
-TravelPlanFindUseCase / TravelPlanRenameUseCase
-  ↓
-HttpTravelPlanRepository
-  ↓
-/api/travel-plans/demo
+→ useTravelPlanFindUseCase / useTravelPlanRenameUseCase
+→ useTravelPlanRepository
+→ module-private TravelPlan UseCase
+
+Execution
+app/ui/pages/index.vue
+→ createQueryExecution / createCommandExecution
+→ TravelPlan UseCase
+→ provider-scoped TravelPlanRepository
+→ /api/travel-plans/demo
 ```
 
 現在の旅行プラン領域は仮実装です。Context / Kernel の境界を保ったまま、実際のプロダクト定義に応じて Kernel や Capability を追加します。

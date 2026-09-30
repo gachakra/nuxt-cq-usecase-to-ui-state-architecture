@@ -100,7 +100,7 @@ navigation、focus、feedback 等を行う契機となる Presentation projectio
 
 Presenter は必須ではない。Execution data や Domain / Application representation を template / computed から直接利用して十分明瞭な UI では導入しない。
 
-UiError 自体を UI-facing error representation として扱ってよい。通常の error message 表示のためだけに `XxxErrorPresenter` を追加しない。
+UiError 自体を UI-facing error representation として扱い、UI 表示には browser-safe な `UiError.userMessage` を使用する。通常の error message 表示のためだけに `XxxErrorPresenter` を追加しない。Command の raw Error と Query の Nuxt/H3-normalized Error は、どちらも `UiError.from()` で安全な表示用 Error へ変換する。
 
 ## 3. ViewModel and Form
 
@@ -112,7 +112,7 @@ ViewModel は Entity-oriented ではなく UI purpose-oriented naming を使用�
 
 ```text
 presentation/view-models/
-├─ TravelPlanOverview.ts
+├─ UserSummary.ts
 ├─ TravelPlanEditForm.ts
 ├─ TravelPlanListItem.ts
 ├─ TravelPlanStatusOption.ts
@@ -151,8 +151,7 @@ Form を伴う標準的な CQ flow は次とする。
 QueryExecution.data
 → useAsXxxForm
 → reactive XxxForm
-→ XxxForm.toXxxInput(...)
-→ CommandExecution
+→ CommandExecution.execute(...inputs)
 → CommandUseCase
 ```
 
@@ -169,8 +168,9 @@ User
 原則:
 
 - Form は UI-purpose editing representation。
+- Command UseCase の少数の必須入力は位置引数で直接渡してよい。入力 object や Form conversion は必要な場合に導入する。
 - `XxxForm.fromXxx(...)` / `XxxForm.toXxxInput(...)` のような standard / unique / pure conversion は Form の same-name companion object が所有してよい。
-- `XxxUpdateInput` 等は HTTP DTO ではなく Command UseCase の Application Input。Presentation からこの型を参照してよい。
+- `XxxUpdateInput` 等を導入する場合、それは HTTP DTO ではなく Command UseCase の Application Input。Presentation からこの型を参照してよい。
 - Form から HTTP Request DTO、Response DTO、transport schema、endpoint representation を参照しない。
 - Form の conversion が multiple source / destination / policy を持ち、独立 responsibility になった場合のみ Converter へ分離する。
 - Form の reactive lifecycle は通常 Form 用 reactive adapter が扱う。Form とは別の named Presentation State を機械的に追加しない。
@@ -462,7 +462,10 @@ useAppShellStore
 → application-wide AppShell state の accessor
 
 provider-owned useXxxRepository
-→ provider が所有する DI 済み Repository への accessor
+→ provider が所有する DI 済み shared Repository instance への accessor
+
+useXxxUseCase
+→ provider-scoped dependency を取得し、stateless な Application Operation を都度 compose
 ```
 
 単純な pure factory / constructor なら `useXxx` ではなく `createXxx` または concept-owned operation を使う。

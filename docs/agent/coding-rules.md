@@ -168,6 +168,7 @@ createQueryExecution.ts
 watchQueryExecution.ts
 useAsTravelPlanEditForm.ts
 useAppShellStore.ts
+useUserFindUseCase.ts
 useUserIndexPageModel.ts
 useUserDetailPageModel.ts
 ```
@@ -231,7 +232,9 @@ app/framework/cq-execution/
 
 `command-query-execution` / `CommandQueryExecution` を directory name として新規導入しない。
 
-## 5. UseCase naming
+## 5. Naming
+
+### UseCase naming
 
 UseCase は `Subject + Operation + UseCase`。
 
@@ -249,6 +252,30 @@ generic retrieval では `Get` より `Find` を優先する。
 
 Concrete UseCase 名へ機械的に `Query` / `Command` を追加しない。
 
+### Support utility operation naming
+
+Support utility は、call site だけでも operation と通常の戻り値 shape が判別できる名前を優先する。
+
+値が存在しないことを通常結果として `undefined` で表す utility は、曖昧さが残る場合に `OrUndefined` suffix を使用する。
+
+```text
+Strings.trimNonEmptyOrUndefined(...)
+```
+
+短さより、呼び出し側で戻り値と fallback の必要性を一目で判断できることを優先する。
+
+### Positional arguments and input aliases
+
+UseCase / Repository の少数の必須入力は、各 operation の位置引数として直接表現する。`CommandUseCase` の型引数にも、必要な tuple を直接記述してよい。
+
+```ts
+CommandUseCase<[planId: TravelPlanId, title: string], TravelPlan>
+
+rename(planId: TravelPlanId, title: TravelPlanTitle): Promise<TravelPlan>
+```
+
+単一 operation の引数を包むだけの `XxxInputs` 型 alias や object Input を機械的に作らない。同じ UseCase の実装・取得関数・test でその型を参照するだけでは、独立した再利用とはみなさない。複数の独立した contract で共有する場合、入力自体に固有の意味・不変条件がある場合、または引数や optional 項目が多く位置引数では読みにくい場合に named Input を検討する。
+
 ## 6. File responsibility
 
 Rule は `one export per file` ではない。
@@ -256,6 +283,10 @@ Rule は `one export per file` ではない。
 Rule は `one coherent architectural responsibility per file`。
 
 `QueryUseCase` と `QueryExecution`、`CommandUseCase` と `CommandExecution` を同一 file にまとめない。
+
+Concrete UseCase では、public acquisition function と module-private class implementation を「Application Operation の取得・構成・実行」という一つの responsibility として `useXxxUseCase.ts` にまとめてよい。Concrete class を別の public module として export しない。
+
+Repository provider では、public runtime config に基づく具象の選択・生成、private `InjectionKey`、Vue app への `registerXxxRepository()`、`useXxxRepository()` を「Repository の composition と Vue DI binding」という一つの responsibility として `providers/<xxxRepository>.ts` にまとめる。`repository-dependencies` Nuxt plugin は `nuxtApp.vueApp` と `useRuntimeConfig().public` を渡して全 Repository registration を列挙し、`app.vue` へ Context dependency を列挙しない。
 
 ## 7. Human-readable vertical spacing
 
@@ -272,7 +303,7 @@ export class ErrorCode {
   readonly value: string
 }
 
-export class TravelPlanRepositoryError extends BaseAppError {
+export class TravelPlanRepositoryError extends AppError {
 
   readonly code: RepositoryErrorCode
 
@@ -321,9 +352,9 @@ export function isReady(): boolean {
   return status.value === ExecutionStatus.Ready
 }
 
-export function createCommandExecution<Input, Output>(
-  commandUseCase: CommandUseCase<Input, Output>,
-): CommandExecution<Output, Input> {
+export function createCommandExecution<Inputs extends unknown[], Output>(
+  commandUseCase: CommandUseCase<Inputs, Output>,
+): CommandExecution<Output, Inputs> {
 
   const data = shallowRef<Output>()
   const error = shallowRef<Error>()
@@ -357,33 +388,91 @@ return public shape
 
 この種の code は記述量が一定以上になりやすく、空行だけでは ownership / responsibility boundary を追いにくくなるため、section comment で区分することを基本とする。
 
-基本となる区分は次のとおり。
+section comment は次の形式に統一する。
+
+```ts
+/* ===== Section Name ===== */
+```
+
+section boundary を明瞭にするため、section comment の前には空行を2行、comment と最初の declaration / statement の間には空行を1行置く。imports後の最初のsectionも同じspacingとする。
+
+このspacingはUI orchestration scopeのtop-level section boundaryに限定し、通常のfunction / object / class内部へ一般化しない。
+
+section内では、同じsemantic groupに属する隣接declarationを詰めて記述する。異なるsubgroupを分ける場合だけ空行を1行置く。
+
+基本となるsection候補は次のとおり。
 
 ```text
+Types
+Meta
+Inputs
 Dependencies
-Executions
-Presentation State
+Command / Query Executions
+View Model / Derived State
 Synchronization / Reactions
 Actions
 ```
 
-これは固定された必須 section の一覧ではない。実際に存在する responsibility に応じて section を省略・追加・具体化してよい。
+これは固定された必須sectionや固定順序ではない。実際に存在するresponsibilityに応じて省略・追加・具体化し、上から読んだときにPage compositionの流れを追える順に並べる。
 
-例えば Query / Command を区別して示す場合や、ViewModel / derived state を明示する場合は、次のように具体化できる。
+代表的なownership:
+
+```text
+Types
+→ Page / PageModel内だけで意味を持つtype / interface
+
+Meta
+→ useHead等のpage metadata
+
+Inputs
+→ route params / props / parsed Domain ID等、Pageへ与えられるinput / context
+
+Dependencies
+→ UseCase / service等、Pageが取得するdependency
+
+Command / Query Executions
+→ createQueryExecution / createCommandExecutionで構成するExecution
+
+View Model / Derived State
+→ Form、feedback state、Execution Stateから導出するcomputed
+
+Synchronization / Reactions
+→ watchQueryExecution / watchCommandExecutionによる同期とreaction
+
+Actions
+→ template eventから呼び出すoperationと、そのoperationを支えるlocal function
+```
+
+例えば次のように記述する。
 
 ```ts
-/* == Dependencies == */
 
-/* == Command / Query Executions == */
 
-/* == View Model / Derived State == */
+/* ===== Types ===== */
 
-/* == Synchronization / Reactions == */
+interface PageMessage {
+  readonly text: string
+}
 
-/* == Actions == */
+
+/* ===== Inputs ===== */
+
+const planId = TravelPlanId.parse(route.params.id)
+
+
+/* ===== Dependencies ===== */
+
+const findUseCase = useTravelPlanFindUseCase()
+
+
+/* ===== Command / Query Executions ===== */
+
+const findQuery = createQueryExecution(/* ... */)
 ```
 
 これらは code の逐語説明や単純な processing phase の label ではなく、UI orchestration に現れる architectural responsibility の境界を可視化するための comment である。
+
+`watchQueryExecution` / `watchCommandExecution` のoption objectでは、短い `onDataUpdated` / `onSuccess` と `onFailure` の間に機械的な空行を入れない。同じobject内の隣接callbackは詰めて記述し、各callback内部に複数のmeaningful processing stepがある場合だけ、そのbody内を空行で分ける。
 
 ## 9. Do not add empty lines mechanically
 
@@ -437,6 +526,18 @@ Simple な return object の property 間には機械的に空行を入れない
 この Repository では、Comment / JSDoc / TSDoc を比較的厚めに記述する。
 
 当面、**説明文は日本語を default** とする。Identifier、TypeScript / Vue / Nuxt の API 名、Architecture 上定着している technical term は無理に日本語化しなくてよい。
+
+JSDoc / TSDoc は、説明が一文だけの場合も複数行形式で記述する。
+
+```ts
+/**
+ * Error chain から trace identifier を抽出する。
+ */
+```
+
+`/** ... */` の一行形式は使用しない。
+
+`@param` / `@returns` は型情報を機械的に言い換えるためには追加しない。受け付ける入力 shape、normalization、fallback、戻り値の sentinel など、signature だけでは分からない semantic information がある場合に記述する。
 
 特に Architecture Boundary に現れる exported abstraction には、短い名前や Type signature だけでは分からない設計意図を JSDoc / TSDoc として残す。
 

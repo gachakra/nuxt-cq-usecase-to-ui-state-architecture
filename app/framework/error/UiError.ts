@@ -1,10 +1,13 @@
+import { AppError } from '~/framework/error/AppError'
 import { UseCaseError } from '~/framework/error/UseCaseError'
 import { UseCaseErrorPayload } from '~/framework/error/UseCaseErrorPayload'
+import { Objects } from '~/support/Object/Objects'
+import type { TraceId } from '~/support/Tracing/TraceId'
 
 const unexpectedErrorMessage = '予期しないエラーが発生しました。'
 
 /**
- * UI boundary で安全に表示できる Error。
+ * UI boundary で安全に表示できる AppError。
  *
  * CommandExecution のように original UseCaseError が同一 runtime に存在する場合と、
  * QueryExecution のように Nuxt/H3 Error へ正規化され hydration を跨ぐ場合の両方を
@@ -14,25 +17,28 @@ const unexpectedErrorMessage = '予期しないエラーが発生しました。
  * browser-safe な userMessage / code / traceId を復元する。予期しない Error の technical
  * message / stack は UI に公開せず generic message へ fallback する。
  */
-export class UiError extends Error {
+export class UiError extends AppError {
 
   public readonly code?: string
 
-  public readonly traceId?: string
+  public readonly userMessage: string
 
   private constructor(
-    message: string,
+    userMessage: string,
     options: {
       readonly cause?: unknown
       readonly code?: string
-      readonly traceId?: string
+      readonly traceId?: TraceId
     } = {},
   ) {
 
-    super(message, { cause: options.cause })
-    this.name = 'UiError'
+    super({
+      cause: options.cause,
+      message: userMessage,
+      traceId: options.traceId,
+    })
     this.code = options.code
-    this.traceId = options.traceId
+    this.userMessage = userMessage
   }
 
   /**
@@ -82,11 +88,7 @@ export class UiError extends Error {
 
 function errorDataOf(error: unknown): unknown {
 
-  if (
-    typeof error !== 'object'
-    || error === null
-    || !('data' in error)
-  ) {
+  if (!Objects.isRecord(error)) {
     return undefined
   }
 

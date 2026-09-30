@@ -1,17 +1,33 @@
 import { describe, expect, it } from 'vitest'
+import {
+  createSSRApp,
+  defineComponent,
+} from 'vue'
+import { renderToString } from 'vue/server-renderer'
 
-import { TravelPlanTitle } from '~/contexts/Travel/kernel/TravelPlan/domain/constraints/TravelPlanTitle'
 import { TravelPlan } from '~/contexts/Travel/kernel/TravelPlan/domain/entities/TravelPlan'
 import { TravelPlanStatus } from '~/contexts/Travel/kernel/TravelPlan/domain/enums/TravelPlanStatus'
 import { TravelPlanId } from '~/contexts/Travel/kernel/TravelPlan/domain/ids/TravelPlanId'
 import type { TravelPlanRepository } from '~/contexts/Travel/kernel/TravelPlan/domain/repositories/TravelPlanRepository'
-import { TravelPlanRepositoryError } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/errors/TravelPlanRepositoryError'
-import { TravelPlanFindUseCase } from '~/contexts/Travel/kernel/TravelPlan/usecases/TravelPlanFindUseCase'
-import { TravelPlanRenameUseCase } from '~/contexts/Travel/kernel/TravelPlan/usecases/TravelPlanRenameUseCase'
-import { TravelPlanFindUseCaseError } from '~/contexts/Travel/kernel/TravelPlan/usecases/errors/TravelPlanFindUseCaseError'
-import { TravelPlanFindUseCaseErrorCode } from '~/contexts/Travel/kernel/TravelPlan/usecases/errors/TravelPlanFindUseCaseErrorCode'
-import { TravelPlanRenameUseCaseError } from '~/contexts/Travel/kernel/TravelPlan/usecases/errors/TravelPlanRenameUseCaseError'
-import { TravelPlanRenameUseCaseErrorCode } from '~/contexts/Travel/kernel/TravelPlan/usecases/errors/TravelPlanRenameUseCaseErrorCode'
+import { TravelPlanTitle } from '~/contexts/Travel/kernel/TravelPlan/domain/value-objects/TravelPlanTitle'
+import {
+  TravelPlanRepositoryError,
+  TravelPlanRepositoryErrorCode,
+} from '~/contexts/Travel/kernel/TravelPlan/infrastructure/errors/TravelPlanRepositoryError'
+import { registerTravelPlanRepository } from '~/contexts/Travel/kernel/TravelPlan/providers/travelPlanRepository'
+import type { TravelPlanFindQuery } from '~/contexts/Travel/kernel/TravelPlan/usecases/dto/TravelPlanFindQuery'
+import {
+  TravelPlanFindUseCaseError,
+  TravelPlanFindUseCaseErrorCode,
+} from '~/contexts/Travel/kernel/TravelPlan/usecases/errors/TravelPlanFindUseCaseError'
+import {
+  TravelPlanRenameUseCaseError,
+  TravelPlanRenameUseCaseErrorCode,
+} from '~/contexts/Travel/kernel/TravelPlan/usecases/errors/TravelPlanRenameUseCaseError'
+import { useTravelPlanFindUseCase } from '~/contexts/Travel/kernel/TravelPlan/usecases/useTravelPlanFindUseCase'
+import { useTravelPlanRenameUseCase } from '~/contexts/Travel/kernel/TravelPlan/usecases/useTravelPlanRenameUseCase'
+import type { QueryUseCase } from '~/framework/cq-execution/usecases/QueryUseCase'
+import { AppError } from '~/framework/error/AppError'
 
 const plan = TravelPlan.new({
   destination: '直島',
@@ -26,14 +42,17 @@ const plan = TravelPlan.new({
 describe('TravelPlan UseCases', () => {
   it('returns a plan through the query UseCase', async () => {
     const repository = repositoryStub()
-    const useCase = new TravelPlanFindUseCase(repository, plan.id)
+    const { findUseCase } = await resolveUseCases(repository)
 
-    await expect(useCase.execute()).resolves.toEqual({ plan })
+    await expect(findUseCase.execute({ planId: plan.id })).resolves.toBe(plan)
   })
 
   it('keeps the repository failure as the cause of a query failure', async () => {
     const transportError = Object.assign(new Error('offline'), {
-      data: { traceId: 'trace-123' },
+      data: {
+        data: { traceId: 'trace-123' },
+        statusCode: 503,
+      },
       statusCode: 503,
     })
     const repository = repositoryStub({
@@ -41,27 +60,83 @@ describe('TravelPlan UseCases', () => {
         throw TravelPlanRepositoryError.from(transportError)
       },
     })
-    const useCase = new TravelPlanFindUseCase(repository, plan.id)
+    const { findUseCase } = await resolveUseCases(repository)
 
-    const failure = await useCase.execute().catch(error => error)
+    const failure = await findUseCase.execute({ planId: plan.id }).catch(error => error)
 
     expect(failure).toBeInstanceOf(TravelPlanFindUseCaseError)
+    expect(failure).toBeInstanceOf(AppError)
     expect(failure.code).toBe(TravelPlanFindUseCaseErrorCode.Unavailable)
     expect(failure.traceId).toBe('trace-123')
     expect(failure.cause).toBeInstanceOf(TravelPlanRepositoryError)
+    expect(failure.cause).toBeInstanceOf(AppError)
     expect(failure.cause.cause).toBe(transportError)
   })
 
   it('maps invalid command input to a UseCase-specific error', async () => {
-    const useCase = new TravelPlanRenameUseCase(repositoryStub(), plan.id)
+    const { renameUseCase } = await resolveUseCases(repositoryStub())
 
-    const failure = await useCase.execute({ title: '   ' }).catch(error => error)
+    const failure = await renameUseCase.execute(plan.id, '   ').catch(error => error)
 
     expect(failure).toBeInstanceOf(TravelPlanRenameUseCaseError)
     expect(failure.code).toBe(TravelPlanRenameUseCaseErrorCode.InvalidTitle)
-    expect(failure.cause.code).toBe('INVALID_TRAVEL_PLAN_TITLE')
+    expect(failure.cause).toBeInstanceOf(RangeError)
+  })
+
+  it('composes a new UseCase instance for each acquisition', async () => {
+    const useCases = await resolveUseCases(repositoryStub())
+
+    expect(useCases.findUseCase).not.toBe(useCases.secondFindUseCase)
+    expect(useCases.renameUseCase).not.toBe(useCases.secondRenameUseCase)
   })
 })
+
+interface ResolvedUseCases {
+
+  readonly findUseCase: QueryUseCase<TravelPlanFindQuery, TravelPlan>
+
+  readonly renameUseCase: ReturnType<typeof useTravelPlanRenameUseCase>
+
+  readonly secondFindUseCase: QueryUseCase<TravelPlanFindQuery, TravelPlan>
+
+  readonly secondRenameUseCase: ReturnType<typeof useTravelPlanRenameUseCase>
+}
+
+async function resolveUseCases(
+  repository: TravelPlanRepository,
+): Promise<ResolvedUseCases> {
+
+  let resolved: ResolvedUseCases | undefined
+
+  const Consumer = defineComponent({
+    setup() {
+      resolved = {
+        findUseCase: useTravelPlanFindUseCase(),
+        renameUseCase: useTravelPlanRenameUseCase(),
+        secondFindUseCase: useTravelPlanFindUseCase(),
+        secondRenameUseCase: useTravelPlanRenameUseCase(),
+      }
+
+      return () => null
+    },
+  })
+
+  const app = createSSRApp(Consumer)
+
+  registerTravelPlanRepository(
+    app,
+    {},
+    repository,
+  )
+
+  await renderToString(app)
+
+  if (resolved === undefined) {
+    throw new Error('TravelPlan UseCases were not resolved.')
+  }
+
+  return resolved
+}
 
 function repositoryStub(
   overrides: Partial<TravelPlanRepository> = {},

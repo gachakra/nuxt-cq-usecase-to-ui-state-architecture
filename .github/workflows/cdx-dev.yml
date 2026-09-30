@@ -8,9 +8,17 @@ on:
       - reopened
   workflow_dispatch:
     inputs:
+      operation:
+        description: Development commit or pull request comment
+        required: true
+        default: development
+        type: choice
+        options:
+          - development
+          - comment
       branch_name:
         description: Branch that receives the development commit
-        required: true
+        required: false
         type: string
       base_branch:
         description: Pull request base branch
@@ -19,15 +27,15 @@ on:
         type: string
       source_sha:
         description: Commit SHA the submitted patch was generated against
-        required: true
+        required: false
         type: string
       commit_message:
         description: Commit message
-        required: true
+        required: false
         type: string
       patch_gzip_base64:
         description: gzip-compressed base64 git patch
-        required: true
+        required: false
         type: string
       create_pull_request:
         description: Create a pull request after pushing
@@ -40,6 +48,14 @@ on:
         type: string
       pull_request_body:
         description: Pull request body when create_pull_request is true
+        required: false
+        type: string
+      comment_pull_request_number:
+        description: Pull request number when operation is comment
+        required: false
+        type: string
+      comment_body:
+        description: Pull request conversation comment when operation is comment
         required: false
         type: string
 
@@ -95,7 +111,9 @@ jobs:
         uses: actions/checkout@v6
 
       - name: Verify helper syntax
-        run: bash -n scripts/cdx-dev.sh
+        run: |
+          bash -n scripts/cdx-dev.sh
+          bash -n scripts/cdx-dev-comment.sh
 
       - name: Verify helper dispatch arguments
         shell: bash
@@ -228,7 +246,7 @@ jobs:
           rm cdx-dev-helper-verification.txt
 
   apply-development:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && inputs.operation == 'development'
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
@@ -443,3 +461,57 @@ jobs:
               echo "- Pull request: $PR_URL"
             fi
           } >> "$GITHUB_STEP_SUMMARY"
+
+  post-pr-comment:
+    if: github.event_name == 'workflow_dispatch' && inputs.operation == 'comment'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Create dev GitHub App token
+        id: dev-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.CDX_DEV_CLIENT_ID }}
+          private-key: ${{ secrets.CDX_DEV_PRIVATE_KEY }}
+          permission-issues: write
+          permission-pull-requests: write
+
+      - name: Post pull request conversation comment
+        env:
+          APP_SLUG: ${{ steps.dev-token.outputs.app-slug }}
+          COMMENT_BODY: ${{ inputs.comment_body }}
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ steps.dev-token.outputs.token }}
+          PR_NUMBER: ${{ inputs.comment_pull_request_number }}
+        run: |
+          set -euo pipefail
+
+          if [[ "$APP_SLUG" != 'gachakra-cdx-dev' ]]; then
+            echo "Unexpected GitHub App slug: $APP_SLUG" >&2
+            exit 65
+          fi
+
+          if [[ ! "$PR_NUMBER" =~ ^[1-9][0-9]*$ ]]; then
+            echo "comment_pull_request_number must be a positive integer." >&2
+            exit 64
+          fi
+
+          if [[ -z "${COMMENT_BODY//[[:space:]]/}" ]]; then
+            echo "comment_body must not be empty." >&2
+            exit 64
+          fi
+
+          gh api "repos/${GH_REPO}/pulls/${PR_NUMBER}" --silent
+          echo "Verified target pull request #${PR_NUMBER}."
+
+          comment_url="$(
+            gh api \
+              --method POST \
+              "repos/${GH_REPO}/issues/${PR_NUMBER}/comments" \
+              --raw-field body="$COMMENT_BODY" \
+              --jq .html_url
+          )"
+
+          echo "Posted dev bot comment: $comment_url"
+          echo "- Pull request comment: $comment_url" >> "$GITHUB_STEP_SUMMARY"

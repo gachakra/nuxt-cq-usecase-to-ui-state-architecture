@@ -1,12 +1,19 @@
 import { createError } from 'h3'
 import type { H3Event } from 'h3'
 
+import { Loggers } from '../../app/support/Logging/Loggers'
+import { TraceId } from '../../app/support/Tracing/TraceId'
+
 interface TracedHttpErrorOptions {
 
   readonly code: string
-  readonly error: unknown
+
+  readonly error: Error
+
   readonly publicMessage: string
+
   readonly statusCode: number
+
   readonly statusMessage: string
 }
 
@@ -21,15 +28,15 @@ export function createTracedHttpError(
   options: TracedHttpErrorOptions,
 ) {
 
-  const traceId = String(event.context.traceId ?? 'missing-trace-id')
+  const traceId = TraceId.tryParse(event.context.traceId)
+    ?? TraceId.parse('missing-trace-id')
 
-  console.error({
-    cause: options.error,
-    code: options.code,
-    context: 'Travel',
-    kernel: 'TravelPlan',
-    traceId,
-  })
+  const logError = new Error(
+    `[Travel/TravelPlan] ${options.code} (traceId: ${traceId})`,
+    { cause: options.error },
+  )
+
+  Loggers.error(logError)
 
   return createError({
     cause: options.error,
