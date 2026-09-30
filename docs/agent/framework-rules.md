@@ -87,6 +87,32 @@ CommandExecution に AsyncData を流用しない主な理由は、Query 向け 
 
 `CommandExecution` は CommandUseCase の imperative execution を `data` / `error` / `status` / `pending` を持つ Reactive State へ適応する。これにより backing mechanism は Query と異なっても、UI はどちらも Execution State から declarative に描画できる。
 
+#### CommandExecution の重複実行と同期 watcher
+
+同じ CommandExecution で複数の `execute()` が重なった場合、後から**開始した**実行の state を古い実行の完了結果で上書きしない。`currentRevision` は新しい実行の開始時と `clear()` 時に進み、各実行は開始時の値を `revisionAtStart` として保持する。古い実行の Promise 自体は結果を返すが、新しい実行の開始後は完了結果を共有 state へ反映しない。
+
+`watchCommandExecution` は data を監視しない。ただし公開された `execution.data` を別の場所で `watch(..., { flush: 'sync' })` すると、`data.value` への代入中に watcher が次の `execute()` を開始できる。
+
+```mermaid
+sequenceDiagram
+    participant A as execute A
+    participant S as 共有 state
+    participant W as data watcher (flush sync)
+    participant B as execute B
+
+    A->>S: 開始 (currentRevision = 1)
+    A->>S: data = A の結果
+    S->>W: 代入中に同期通知
+    W->>B: execute() を呼ぶ
+    B->>S: currentRevision = 2; status = pending
+    W-->>A: A の処理へ戻る
+    A->>S: revisionAtStart と currentRevision を再比較
+    Note over A,S: 1 と 2 は不一致。A は status を success にしない
+    B->>S: B 完了後に data と status を更新
+```
+
+Vue の標準 `flush: 'pre'` や `flush: 'post'` の watcher は代入中に callback を実行しないため、この代入直後の再比較を必要とするのは同期 watcher からの再入に備える場合である。failure 時も `status` を同期監視した callback が次の実行を開始し得るため、`status` 更新後に再比較してから `error` を公開する。
+
 `watchCommandExecution` はこの state を置き換えるものではなく、success / failure transition に伴う navigation、focus、feedback、related Query refresh 等の imperative reaction を構造化するために使用する。
 
 Command 成功後に Query state を再同期する必要がある場合は、`watchCommandExecution(...).onSuccess` から関連 QueryExecution の `refresh()` を呼ぶことを基本形とする。直接 cache update が必要な場合は Query lifecycle の explicit API として別途設計し、CommandExecution 自体に Query cache ownership を持たせない。

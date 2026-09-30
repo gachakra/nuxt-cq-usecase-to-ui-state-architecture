@@ -22,11 +22,11 @@ export function createCommandExecution<Input, Output>(
   const data = shallowRef<Output>()
   const error = shallowRef<Error>()
   const status = shallowRef<ExecutionStatus>(ExecutionStatus.Idle)
-  let revision = 0
+  let currentRevision = 0
 
   async function execute(input: Input): Promise<Output | undefined> {
 
-    const executionRevision = ++revision
+    const revisionAtStart = ++currentRevision
     data.value = undefined
     error.value = undefined
     status.value = ExecutionStatus.Pending
@@ -34,40 +34,48 @@ export function createCommandExecution<Input, Output>(
     try {
       const result = await commandUseCase.execute(input)
 
-      if (executionRevision === revision) {
-        data.value = result
-
-        // dataのsync watcherが次のCommandを開始した場合は、そのpendingを維持する。
-        if (executionRevision === revision) {
-          status.value = ExecutionStatus.Success
-        }
+      if (revisionAtStart !== currentRevision) {
+        return result
       }
 
+      data.value = result
+
+      // dataをwatch(..., { flush: 'sync' })で監視している場合、この代入中に次の
+      // execute()やclear()が呼ばれ得る。古い実行で新しいpending/idleを上書きしない。
+      if (revisionAtStart !== currentRevision) {
+        return result
+      }
+
+      status.value = ExecutionStatus.Success
       return result
     }
     catch (caughtError) {
-      if (executionRevision === revision) {
-        const failure = caughtError instanceof Error
-          ? caughtError
-          : new Error(
-              'CommandUseCase threw a non-Error value.',
-              { cause: caughtError },
-            )
-        status.value = ExecutionStatus.Error
-
-        // syncなstatus watcherが再実行した場合、古いfailureで新しいstateを上書きしない。
-        if (executionRevision === revision) {
-          error.value = failure
-        }
+      if (revisionAtStart !== currentRevision) {
+        return undefined
       }
 
+      const failure = caughtError instanceof Error
+        ? caughtError
+        : new Error(
+            'CommandUseCase threw a non-Error value.',
+            { cause: caughtError },
+          )
+      status.value = ExecutionStatus.Error
+
+      // statusをwatch(..., { flush: 'sync' })で監視している場合、この代入中に次の
+      // execute()やclear()が呼ばれ得る。古いfailureを新しい実行へ反映しない。
+      if (revisionAtStart !== currentRevision) {
+        return undefined
+      }
+
+      error.value = failure
       return undefined
     }
   }
 
   function clear(): void {
 
-    revision += 1
+    currentRevision += 1
     data.value = undefined
     error.value = undefined
     status.value = ExecutionStatus.Idle
