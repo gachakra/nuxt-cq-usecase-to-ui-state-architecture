@@ -122,7 +122,7 @@ Command の `onSuccess` / `onFailure` は **各 invocation の完了への反応
 
 このため `pending = true` と `data` または `error` の存在は両立する。`hasSucceeded` / `hasFailed` は直近結果の履歴ではなく aggregate な `status` から導出するため、pending 中はどちらも false となる。途中で完了した結果への imperative reaction は `watchCommandExecution` の completion event で扱う。completion は read-only な低レベルの観測口であり、通常の UI reaction は watcher を使用する。外部から event を偽造できないようにするが、完全隠蔽のためだけの registry は設けない。
 
-`clear()` は表示用 snapshot の reset であり、実行中の UseCase を cancel せず、後の完了通知も抑止しない。未完了件数が残る間は `clear()` 後も `pending` を保ち、全件完了後には最後の完了結果が snapshot に反映される。実際の request 中断が必要なら別の明示的な cancellation contract を設計する。
+`clear()` は表示用 snapshot の reset であり、実行中の UseCase を cancel せず、後の完了通知も抑止しない。未完了件数が残る間は `clear()` 後も `pending` を保つが、各 invocation の完了時には途中でも `data` / `error` を直近の結果へ更新する。全件完了後には最後に完了した結果が残る。実際の request 中断が必要なら別の明示的な cancellation contract を設計する。
 
 ```mermaid
 sequenceDiagram

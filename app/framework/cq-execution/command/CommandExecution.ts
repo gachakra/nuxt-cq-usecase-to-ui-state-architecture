@@ -40,7 +40,9 @@ export interface CommandExecution<Data, Inputs extends unknown[]> {
   /**
    * 表示用のdata / errorを消去する。実行中のUseCaseとその完了通知は取り消さない。
    *
-   * 実行中ならstatusはpendingを保ち、全件完了後に最後の結果が反映される。
+   * 実行中ならstatusはpendingを保つ。clear後に完了した各invocationは、
+   * 他の実行が残っていてもdata / errorへ直ちに反映される。
+   * 全件完了後には最後に完了した結果が残る。
    */
   clear(): void
 
