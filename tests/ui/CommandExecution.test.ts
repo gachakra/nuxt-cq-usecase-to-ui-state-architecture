@@ -101,6 +101,28 @@ describe('createCommandExecution', () => {
     stop()
   })
 
+  it('keeps cleared state idle after a pending command finishes', async () => {
+    let resolveCommand!: (value: string) => void
+    const commandResult = new Promise<string>((resolve) => {
+      resolveCommand = resolve
+    })
+    const execution = createCommandExecution({
+      execute: async () => await commandResult,
+    })
+
+    const pending = execution.execute(undefined)
+    execution.clear()
+
+    expect(execution.status.value).toBe(ExecutionStatus.Idle)
+    expect(execution.data.value).toBeUndefined()
+
+    resolveCommand('saved')
+    await expect(pending).resolves.toBe('saved')
+
+    expect(execution.status.value).toBe(ExecutionStatus.Idle)
+    expect(execution.data.value).toBeUndefined()
+  })
+
   it('emits success for a command whose output is undefined', async () => {
     const onSuccess = vi.fn()
     const execution = createCommandExecution({

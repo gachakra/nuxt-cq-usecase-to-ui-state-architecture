@@ -106,7 +106,7 @@ sequenceDiagram
     W->>B: execute() を呼ぶ
     B->>S: currentRevision = 2; status = pending
     W-->>A: A の処理へ戻る
-    A->>S: revisionOfThisExecution と currentRevision を再比較
+    A->>S: isThisExecutionInvalidated() で revision を再比較
     Note over A,S: 1 と 2 は不一致。A は status を success にしない
     B->>S: B 完了後に data と status を更新
 ```

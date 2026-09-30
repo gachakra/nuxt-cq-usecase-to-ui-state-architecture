@@ -31,19 +31,23 @@ export function createCommandExecution<Input, Output>(
     error.value = undefined
     status.value = ExecutionStatus.Pending
 
+    function isThisExecutionInvalidated(): boolean {
+      return revisionOfThisExecution !== currentRevision
+    }
+
     try {
       const result = await commandUseCase.execute(input)
-
-      if (revisionOfThisExecution !== currentRevision) {
+      // この実行を待つ間に同じインスタンスで再実行やclear()が行われた場合、
+      // 古い結果を現在のstateへ反映しない。
+      if (isThisExecutionInvalidated()) {
         return result
       }
 
       data.value = result
-
       // dataをwatch(..., { flush: 'sync' })で監視し、そのcallback内で
       // execute()やclear()を呼ぶと、この代入中にcurrentRevisionが変わる。
       // 古い実行のsuccessで、新しいpending/idleを上書きしない。
-      if (revisionOfThisExecution !== currentRevision) {
+      if (isThisExecutionInvalidated()) {
         return result
       }
 
@@ -51,32 +55,35 @@ export function createCommandExecution<Input, Output>(
       return result
     }
     catch (caughtError) {
-      if (revisionOfThisExecution !== currentRevision) {
+
+      if (isThisExecutionInvalidated()) {
         return undefined
       }
 
-      const failure = caughtError instanceof Error
+      const errorObject = caughtError instanceof Error
         ? caughtError
         : new Error(
             'CommandUseCase threw a non-Error value.',
             { cause: caughtError },
           )
-      status.value = ExecutionStatus.Error
 
+      status.value = ExecutionStatus.Error
       // statusをwatch(..., { flush: 'sync' })で監視し、そのcallback内で
       // execute()やclear()を呼ぶと、この代入中にcurrentRevisionが変わる。
       // 古いfailureを、新しい実行やclear後のstateへ反映しない。
-      if (revisionOfThisExecution !== currentRevision) {
+      if (isThisExecutionInvalidated()) {
         return undefined
       }
 
-      error.value = failure
+      error.value = errorObject
       return undefined
     }
   }
 
   function clear(): void {
 
+    // 処理中のexecute()自体は止めないが、完了後の結果で初期化したstateを
+    // 再び上書きしないように、このインスタンスのrevisionを進める。
     currentRevision += 1
     data.value = undefined
     error.value = undefined
