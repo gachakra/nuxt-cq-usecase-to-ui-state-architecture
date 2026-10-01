@@ -119,7 +119,7 @@ async function updatePlan(): Promise<void> {
       type="number"
     >
     <button
-      :disabled="isSaving"
+      :disabled="!plan || isSaving"
       @click="updatePlan"
     >
       更新
