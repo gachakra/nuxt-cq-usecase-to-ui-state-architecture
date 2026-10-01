@@ -5,7 +5,7 @@ import { TravelPlanStatus } from '~/contexts/Travel/kernel/TravelPlan/domain/enu
 import { TravelPlanId } from '~/contexts/Travel/kernel/TravelPlan/domain/ids/TravelPlanId'
 import type { TravelPlanRepository } from '~/contexts/Travel/kernel/TravelPlan/domain/repositories/TravelPlanRepository'
 import { TravelPlanTitle } from '~/contexts/Travel/kernel/TravelPlan/domain/value-objects/TravelPlanTitle'
-import { TravelPlanHttpApi } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/apis/TravelPlanHttpApi'
+import { TravelPlanHttpApi } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/repositories/TravelPlanHttpApi'
 import { TravelPlanRepositoryError, TravelPlanRepositoryErrorCode } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/errors/TravelPlanRepositoryError'
 import { TravelPlanRenameRequestSchema } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/schemas/TravelPlanRenameRequestSchema'
 import { TravelPlanResponseSchema } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/schemas/TravelPlanResponseSchema'

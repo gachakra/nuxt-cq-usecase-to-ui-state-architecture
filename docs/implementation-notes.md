@@ -41,6 +41,7 @@ HttpApiClient
 ```text
 app/support/Http/
 ├─ HttpApiClient.ts
+├─ HttpErrors.ts
 ├─ HttpMethod.ts
 ├─ HttpStatus.ts
 └─ errors/
@@ -136,7 +137,7 @@ Request / Response Schema は `HttpApiClient` が所有しない。
 例:
 
 ```ts
-const response = await httpApiClient.request(
+const response = await httpClient.request(
   `/api/travel-plans/${id}`,
   {
     method: HttpMethod.Patch,
@@ -154,6 +155,7 @@ Response は external value として受け取り、Response Schema が指定さ
 Schema が指定されていない場合に Domain / Application type を Client が推測しない。
 
 Sort / Pagination 等の実装を通して必要になった場合は、body だけでなく query / path parameter の validation ownership も具体的な usage から検討する。
+headers / query を渡す必要が生じた場合は `HttpApiRequestOptions` に公開し、`HttpApiTransport` と provider の transport 実装まで同時に通す。現在は利用する operation がないため追加しない。
 
 ### HTTP Errors
 

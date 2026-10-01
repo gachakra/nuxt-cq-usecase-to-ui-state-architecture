@@ -18,15 +18,14 @@ import { HttpMethod } from '~/support/Http/HttpMethod'
  */
 export class TravelPlanHttpApi implements TravelPlanRepository {
 
-  public constructor(private readonly httpApiClient: HttpApiClient) {}
+  public constructor(private readonly httpClient: HttpApiClient) {}
 
   /**
    * 検証済み response を Domain value に復元する。
    */
   public async findById(id: TravelPlanId): Promise<TravelPlan> {
-
     try {
-      const response = await this.httpApiClient.request(`/api/travel-plans/${id}`, {
+      const response = await this.httpClient.request(`/api/travel-plans/${id}`, {
         method: HttpMethod.Get,
         responseSchema: TravelPlanResponseSchema,
       })
@@ -42,10 +41,9 @@ export class TravelPlanHttpApi implements TravelPlanRepository {
    * Domain title を request DTO 候補に写し、通信直前の schema parse を Client に委ねる。
    */
   public async rename(id: TravelPlanId, title: TravelPlanTitle): Promise<TravelPlan> {
-
     try {
       const request = TravelPlanMapper.toRenameRequest(title)
-      const response = await this.httpApiClient.request(`/api/travel-plans/${id}`, {
+      const response = await this.httpClient.request(`/api/travel-plans/${id}`, {
         body: request,
         method: HttpMethod.Patch,
         requestSchema: TravelPlanRenameRequestSchema,

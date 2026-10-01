@@ -2,10 +2,10 @@ import { ZodError } from 'zod'
 import type { z } from 'zod'
 
 import type { HttpMethod } from '~/support/Http/HttpMethod'
+import { HttpErrors } from '~/support/Http/HttpErrors'
 import { ApiRequestSchemaContractError } from '~/support/Http/errors/ApiRequestSchemaContractError'
 import { ApiResponseSchemaContractError } from '~/support/Http/errors/ApiResponseSchemaContractError'
 import { HttpApiError } from '~/support/Http/errors/HttpApiError'
-import { Objects } from '~/support/Object/Objects'
 
 /**
  * Promise-based HTTP transport の最小 contract。
@@ -26,6 +26,8 @@ export type HttpApiTransport = (
  *
  * request body の入力型は schema.input、戻り値は response schema.output。
  * 未指定 responseSchema の戻り値は unknown とし、Domain 型を推測しない。
+ * headers / query を使う operation が生じたら、この公開 options から transport まで
+ * 同時に通す。現時点では body のみを検証対象とする。
  */
 export interface HttpApiRequestOptions<
   TRequestSchema extends z.ZodType | undefined = undefined,
@@ -58,6 +60,7 @@ export class HttpApiClient {
   /**
    * request validation、transport、response validation をこの順序で実行する。
    * request violation 時は transport を呼ばない。
+   * HTTP request を発行する操作なので、CQ UseCase の execute と区別して request と呼ぶ。
    */
   public async request<
     TRequestSchema extends z.ZodType | undefined = undefined,
@@ -91,7 +94,7 @@ export class HttpApiClient {
       })
     }
     catch (error) {
-      throw new HttpApiError(error, extractHttpStatus(error))
+      throw new HttpApiError(error, HttpErrors.extractStatus(error))
     }
 
     if (options.responseSchema !== undefined) {
@@ -111,17 +114,4 @@ export class HttpApiClient {
       ? z.output<TResponseSchema>
       : unknown
   }
-}
-
-function extractHttpStatus(error: unknown): number | undefined {
-
-  if (!Objects.isRecord(error)) {
-    return undefined
-  }
-
-  if (typeof error.statusCode === 'number') {
-    return error.statusCode
-  }
-
-  return typeof error.status === 'number' ? error.status : undefined
 }
