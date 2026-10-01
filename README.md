@@ -1,9 +1,12 @@
 # Nuxt 4 CQ-Separated UseCases to UI-Oriented State Architecture
 
-**命令的な Query / Command UseCase を Reactive State へ適応し、UI から宣言的に扱う**ための Nuxt 4 / Vue 3 / TypeScript Architecture Starter です。
+**命令的な UseCase をシームレスに UI へ接続し、宣言的に扱うための Nuxt 4 / Vue 3 / TypeScript Architecture Starter です。**
 
-Query と Command では、求められる cache / reuse / execution semantics が異なります。
-それぞれに適した実行方式を維持しながら、**UI からは `data` / `error` / `status` / `pending` を持つ共通した Reactive State として扱えること**が、このリポジトリの特長です。
+UseCase は Query と Command に分かれますが、どちらも Reactive State へ適応され、UI からは一貫した vocabulary で扱えます。
+
+## Core idea (中心となる考え方)
+
+Query と Command では、求められる cache / reuse / execution semantics が異なります。それぞれに適した実行方式を維持しながら、`data` / `error` / `status` / `pending` を持つ Reactive State として UI へ接続します。
 
 ```text
 Communication / Transport / DTO Schemas
@@ -25,7 +28,7 @@ Declarative UI
 
 例えば、Communication / Transport は原則として UseCase の背後で扱われ、**UI は通信や送受信スキーマの都合に振り回されません。**
 
-## What this looks like in UI
+## What this looks like in UI (UI ではどう見えるか)
 
 取得・編集・更新を行う Page は、Nuxt AsyncData や Command 用 state management の実装詳細を直接管理せず、Query / Command の Execution State と UI operation の接続に集中します。
 
@@ -133,16 +136,23 @@ Query は Nuxt AsyncData-backed、Command は custom CommandExecution として�
 
 表示上の判定や編集用 State は ViewModel / Derived State へ寄せ、業務上の状態判定・変更はその意味に応じて UseCase / Domain 側で扱います。
 
-## What this replaces
+## What this replaces (何を置き換えるのか)
 
 この Architecture が何を置き換えるのかを、Page 直書きから Execution 導入までの3段階で比較します。
 
 <details>
-<summary>1. Communication / Transport から UI までを Page に直接書く</summary>
+<summary>
+<strong>1. Communication / Transport から UI までを Page に直接書く</strong><br>
+<sub>コードを表示</sub>
+</summary>
 
 Nuxt の `useFetch` を使えば Query の取得結果や loading / error は Reactive State として扱えます。一方、それだけでは Communication / Transport、Application Operation、Form、Command の実行状態までが分離されるわけではありません。
 
 ```vue
+// 例1:
+// 少し極端だが、実際によく見かけるコード
+// Query data / Form state / Command / Transport / Error handling を Page が直接扱う
+
 <script setup lang="ts">
 interface Plan {
   id: string
@@ -150,10 +160,6 @@ interface Plan {
   status: 'draft' | 'confirmed'
   budget: number
 }
-
-// よくある例1:
-// Query data / Form state / Command / Transport が Page に混在
-// ここに関連旅行先の一覧取得などの別の Query も加わるとなれば、さらに混乱する
 
 const route = useRoute()
 
@@ -251,22 +257,27 @@ async function updatePlan(): Promise<void> {
 
 </details>
 
+<br>
+
 <details>
-<summary>2. UseCase を導入しても Command State を Page で管理する</summary>
+<summary>
+<strong>2. UseCase を導入しても Command State を Page で管理する</strong><br>
+<sub>コードを表示</sub>
+</summary>
 
 Communication / Transport を UseCase の背後へ分離しても、Command を Execution State へ適応しなければ、Query と Command の UI programming model はまだ非対称です。
 
 ```ts
+// 例2: Command 部分のみ抜粋
+// かなり構造化されているが、Queryと非対称 状態管理が散らばる
+// 宣言的なコードと命令的なコードが混在
+
 const planResponse = await useAsyncData(
   `travel-plan:detail:${planId}`,
   () => planFindUseCase.execute({ id: planId }),
 )
 
 // ...（省略）
-
-// よくある例2: Command 部分のみ抜粋
-// Query と非対称なコード 状態管理が散らかる
-// 処理や再取得対象が増えるとなれば、それに伴う記述もさらに Page に広がる
 
 const isSaving = ref(false)
 const errorMessage = ref<string | null>(null)
@@ -296,22 +307,89 @@ Query は Reactive State として扱えても Command だけ命令的な state 
 
 </details>
 
+<br>
+
 <details>
-<summary>3. Query / Command を Execution State へ適応する</summary>
+<summary>
+<strong>3. Query / Command を Execution State へ適応する</strong><br>
+<sub>コードを表示</sub>
+</summary>
 
 Query / Command をそれぞれの実行特性に適した Execution へ接続すると、[冒頭の canonical sample](#what-this-looks-like-in-ui) の形になります。
 
-- Query / Command の実行状態は Execution が所有する
-- UI は Execution State から data / loading を宣言的に導出する
-- Query data と編集用 Form State を分離する
-- current data の synchronization と State Transition に対する reaction を明示的に接続する
-- Command の開始は UI event から明示する
+```ts
+// 例3: 冒頭のサンプルと同じコード template は省略
+// Query と Command を共通の vocabulary で扱う
+// 状態管理も簡素になる
+
+/* ===== Command / Query Executions ===== */
+
+const planFindQuery = createQueryExecution(
+  `travel-plan:detail:${planId}`,
+  planFindUseCase,
+  () => ({ id: planId }), // UseCase へ渡す引数を実行時に生成
+  { initial: 'server' }, // Server で初回実行
+)
+
+const planUpdateCommand = createCommandExecution(planUpdateUseCase)
+
+
+/* ===== View Model / Derived State ===== */
+
+const form = ref<TravelPlanEditForm>(TravelPlanEditForm.new())
+const errorMessage = ref<string | null>(null)
+
+const plan = computed(() => planFindQuery.data.value)
+
+const isFetching = computed(() => planFindQuery.pending.value)
+const isSaving = computed(() => planUpdateCommand.pending.value)
+const isLoading = computed(() => isFetching.value || isSaving.value)
+
+
+/* ===== Synchronization / Reactions ===== */
+
+watchQueryExecution(planFindQuery, {
+  onDataUpdated(plan) {
+    form.value = TravelPlanEditForm.fromPlan(plan)
+  },
+  onFailure(error) {
+    errorMessage.value = error.userMessage
+  },
+})
+
+watchCommandExecution(planUpdateCommand, {
+  onSuccess() {
+    toast.success('更新しました。')
+    void planFindQuery.refresh() // 再取得
+  },
+  onFailure(error) {
+    errorMessage.value = error.userMessage
+  },
+})
+
+
+/* ===== Actions ===== */
+
+async function updatePlan(): Promise<void> {
+  errorMessage.value = null
+
+  await planUpdateCommand.execute(
+    TravelPlanEditForm.toUpdateInput(form.value),
+  )
+}
+```
+
+1. Query / Command の実行状態は Execution が所有する
+2. UI は Execution State から data / loading を宣言的に導出する
+3. 取得した Query data と、ユーザーが編集中の Form State を分離する
+4. Query data の Form への同期や、success / failure 後の処理は reaction として明示的に接続する
+5. Command の実行は UI event から明示的に開始する
 
 これにより、Query / Command 固有の semantics を保ちながら、UI からは一貫した vocabulary で扱えます。
 
 </details>
 
-## Why this architecture exists
+## Why this architecture exists (なぜこの Architecture が必要なのか)
 
 この Architecture は、大きく3つの問題意識から構成されています。
 
@@ -337,11 +415,19 @@ Query / Command をそれぞれの実行特性に適した Execution へ接続�
    → loading / data / error / status を同じ vocabulary で扱う
 ```
 
-このリポジトリでは DDD / Clean Architecture の考え方をベースに責務と依存関係を整理していますが、**それらの定型的な Layer 構成をそのまま適用することは目的としていません。**
+このリポジトリでは DDD / Clean Architecture の考え方をベースに責務と依存関係を整理していますが、特定の Layer 構成をそのまま再現することを目的としているわけではありません。
 
-**UseCase の背後は必要な責務だけを持ち、** 実際の Domain や Vertical Slice に応じて構造を組み立てます。小さな機能に不要な Layer や Abstraction を先回りして追加することも避けます。
+UseCase の背後には必要な責務だけを持たせることができ、実際の Domain や Vertical Slice に応じて柔軟に構造を組み立てられます。小さな機能に不要な Layer や Abstraction を先回りして追加することも避けられます。
 
-## Error Architecture
+ただし、**不要な Layer を増やさないことと、構造を持たないことは別です。**
+
+どのような Architecture でも、適切な Model の抽出と、一貫した責務・配置のルールがなければ、機能の成長とともにプロジェクトは次第に混沌へ向かいます。
+
+このリポジトリでは、フロントエンド固有の役割についてもできる限り責務を分け、それぞれの ownership を明確にする試みをしています。
+
+完璧な分類はありませんが、責務をどう分け、どこへ配置し、いかに UI までつなぐかについて一定のルールを持つことで迷いを減らし、Architecture を考えるうえでの整理につながればと考えています。
+
+## Error Architecture (Error の設計)
 
 一貫した Execution / watcher 機構と併せて Error Architecture を提供することで、Query / Command の error handling も同じ vocabulary で記述でき、Page ごとの実装をシンプルに保てます。
 
@@ -349,7 +435,7 @@ Query / Command をそれぞれの実行特性に適した Execution へ接続�
 
 また、**Error の変換だけでなく、ユーザーへ表示する message をどの責務で生成・決定するかも追える構造**とし、lower-level Error や HTTP response から Page が直接 message を組み立てないようにします。
 
-## Human Readable / AI Friendly
+## Human Readable / AI Friendly (人にも AI にも読みやすい構造)
 
 もしプロジェクト構築の初期段階から、ある程度決まった方法で責務・境界・依存関係を明示的に構造化できれば、それは Human Readable であるだけでなく、AI Friendly な Architecture にもつながります。
 
@@ -383,19 +469,19 @@ app/ui/pages/index.vue
 
 現在の旅行プラン領域は仮実装です。Context / Kernel の境界を保ったまま、実際のプロダクト定義に応じて Kernel や Capability を追加します。
 
-## Documentation
+## Documentation (ドキュメント)
 
 - [Architecture Motivation](docs/architecture-motivation.md) — なぜこの Architecture が必要なのか
 - [Architecture Specification](docs/architecture-specification.md) — Context / Domain / CQ Execution / Presentation などの設計概要
 - [AGENTS.md](AGENTS.md) / [docs/agent/](docs/agent/) — 実装時の operational rules
 
-## Repository structure
+## Repository structure (リポジトリ構成)
 
 このリポジトリでは、例えば次のように責務を配置しています。
 
 Pending.
 
-## Setup
+## Setup (セットアップ)
 
 Node.js 22 以上を使用します。
 
@@ -406,7 +492,7 @@ npm run dev
 
 開発サーバーは通常 `http://localhost:3000` で起動します。
 
-## Verification
+## Verification (検証)
 
 ```bash
 npm run typecheck
