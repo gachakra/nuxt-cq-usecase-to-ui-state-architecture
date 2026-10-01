@@ -149,6 +149,10 @@ Query は Nuxt AsyncData-backed、Command は custom CommandExecution として�
 Nuxt の `useFetch` を使えば Query の取得結果や loading / error は Reactive State として扱えます。一方、それだけでは Communication / Transport、Application Operation、Form、Command の実行状態までが分離されるわけではありません。
 
 ```vue
+// 例1:
+// 少し極端だが、実際によく見かけるコード
+// Query data / Form state / Command / Transport / Error handling を Page が直接扱う
+
 <script setup lang="ts">
 interface Plan {
   id: string
@@ -156,10 +160,6 @@ interface Plan {
   status: 'draft' | 'confirmed'
   budget: number
 }
-
-// 例1:
-// 少し極端だが、実際によく見かけるコード
-// Query data / Form state / Command / Transport / Error handling を Page が直接扱う
 
 const route = useRoute()
 
@@ -268,16 +268,16 @@ async function updatePlan(): Promise<void> {
 Communication / Transport を UseCase の背後へ分離しても、Command を Execution State へ適応しなければ、Query と Command の UI programming model はまだ非対称です。
 
 ```ts
+// 例2: Command 部分のみ抜粋
+// かなり構造化されているが、Queryと非対称 状態管理が散らばる
+// 宣言的なコードと命令的なコードが混在
+
 const planResponse = await useAsyncData(
   `travel-plan:detail:${planId}`,
   () => planFindUseCase.execute({ id: planId }),
 )
 
 // ...（省略）
-
-// 例2: Command 部分のみ抜粋
-// かなり構造化されているが、Queryと非対称 状態管理が散らばる
-// 宣言的なコードと命令的なコードが混在
 
 const isSaving = ref(false)
 const errorMessage = ref<string | null>(null)
