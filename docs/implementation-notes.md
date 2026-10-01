@@ -1,0 +1,438 @@
+# Implementation Notes
+
+この文書は今後の実装候補と検討中の設計を残すための作業メモである。
+
+Architecture Specification へ昇格していない項目を含む。実際の Vertical Slice を通して責務と必要性を確認し、確定したものだけを Architecture Rules / Specification へ反映する。
+
+## HTTP Communication
+
+Infrastructure から Nuxt / ofetch 固有の `$fetch` を直接扱わなくてよいように、HTTP Communication Boundary を用意する。
+
+単なる `$fetch` wrapper ではなく、HTTP 通信前後の transport validation と communication-specific Error normalization を担当する。
+
+```text
+Domain / Application Value
+→ Request Mapper
+→ Context-specific API
+→ Configured API Client
+→ HttpApiClient
+   → Request Schema Validation
+   → $fetch
+   → Response Schema Validation
+→ Response Mapper
+→ Domain / Application Value
+```
+
+### HttpApiClient
+
+generic な HTTP communication mechanism の Named Abstraction は `HttpApiClient` を第一候補とする。
+
+```text
+HttpApiClient
+→ $fetch の隠蔽
+→ Request validation
+→ HTTP request
+→ Response validation
+→ HTTP / Schema Error normalization
+```
+
+候補配置:
+
+```text
+app/support/Http/
+├─ HttpApiClient.ts
+├─ HttpMethod.ts
+└─ errors/
+   ├─ ApiError.ts
+   ├─ HttpApiError.ts
+   ├─ ApiRequestSchemaContractError.ts
+   └─ ApiResponseSchemaContractError.ts
+```
+
+`HttpApiClient` 自体は Domain / Application Meaning を持たない technical mechanism とする。
+
+当面は HTTP communication と密接に利用するため `app/support/Http/` が ownership を持つ。
+
+ただし `ApiError` / API contract validation 等の責務が HTTP 以外にも広がり、独立した API technical boundary が成立した場合は、将来的に `app/support/Api/` を分離することを検討する。
+
+### Configured API Clients
+
+generic な `HttpApiClient` を application-wide の標準入口として直接取得する形にはしない可能性がある。
+
+接続先ごとの base URL、cookie / session、authentication header、trace header、共通 error contract 等を構成した **configured connection** を別 Concept として表す。
+
+候補:
+
+```text
+HttpApiClient
+    generic HTTP + Zod + Error normalization mechanism
+
+BackendApiClient
+    Backend API 向けに構成された connection
+
+NuxtServerApiClient
+    Nuxt / Nitro Server API 向けに構成された connection
+```
+
+acquisition は既存 Concept への accessor として `useXxx` naming を利用できる。
+
+```ts
+const backendApiClient = useBackendApiClient()
+const nuxtServerApiClient = useNuxtServerApiClient()
+```
+
+概念上は次のように分ける。
+
+```text
+HttpApiClient
+= generic communication abstraction
+
+createHttpApiClient(...)
+= generic mechanism / instance construction
+
+useBackendApiClient()
+= current Nuxt app / request scope に対応した BackendApiClient の acquisition
+
+useNuxtServerApiClient()
+= current Nuxt app / request scope に対応した NuxtServerApiClient の acquisition
+```
+
+認証の有無だけを理由に `AuthenticatedHttpApiClient` のような別 Client を作ることは default にしない。
+
+認証情報が Backend API connection の contract の一部であるなら、`BackendApiClient` の composition で扱う。
+
+一方で public / authenticated API が base URL、credential policy、CSRF、error envelope、retry policy 等まで異なる独立した boundary である場合は、別 connection concept を検討する。
+
+### SSR / credential forwarding
+
+SSR では current request の cookie / session / header を configured API client へ引き継ぐ必要が生じ得る。
+
+ただし incoming request header を無条件にすべて forwarding しない。
+
+```text
+Nuxt / request-aware composition
+→ 必要な cookie / session / auth / trace information を取得
+→ explicit policy に従って HttpApiClient を configure
+→ HttpApiClient は与えられた HTTP configuration を利用
+```
+
+credential の取得や session の意味解釈は `HttpApiClient` 自体の責務にしない。
+
+### Request / Response Schema
+
+Request / Response Schema は `HttpApiClient` が所有しない。
+
+各 Context Infrastructure が transport contract として Schema を定義し、通信時に必要な Schema を API Client へ渡す。
+
+```text
+何を validation するか
+→ Context Infrastructure / Transport Schema
+
+いつ validation するか
+→ HttpApiClient
+```
+
+例:
+
+```ts
+const response = await httpApiClient.request(
+  `/api/travel-plans/${id}`,
+  {
+    method: HttpMethod.Patch,
+    body: request,
+    bodySchema: TravelPlanRenameRequestSchema,
+    responseSchema: TravelPlanResponseSchema,
+  },
+)
+```
+
+Request validation は HTTP request より前に行い、Schema violation 時には request を送信しない。
+
+Response は external value として受け取り、Response Schema が指定されている場合は transport boundary で parse する。
+
+Schema が指定されていない場合に Domain / Application type を Client が推測しない。
+
+Sort / Pagination 等の実装を通して必要になった場合は、body だけでなく query / path parameter の validation ownership も具体的な usage から検討する。
+
+### HTTP Errors
+
+HTTP / API Boundary の technical failure は、native `Error` を基底とする `ApiError` hierarchy で扱う案とする。
+
+```text
+Error
+└─ ApiError
+   ├─ HttpApiError
+   ├─ ApiRequestSchemaContractError
+   └─ ApiResponseSchemaContractError
+```
+
+`ApiError` は Application-defined Error ではなく、API Boundary 由来の domain-agnostic technical failure をまとめて識別するための abstraction とする。
+
+したがって `ApiError` 自体は `AppError` を継承しない。Context Infrastructure が technical failure を解釈した時点で、Concrete Infrastructure Error へ意味変換し、Application-defined Error として `AppError` hierarchy に入る。
+
+`HttpApiError` は HTTP / `$fetch` execution 自体の failure を表す。
+
+保持候補:
+
+```text
+status
+statusText
+data
+traceId
+cause
+```
+
+ofetch の concrete `FetchError` を Context Infrastructure へ直接露出させず、original Error は `cause` として保持する。
+
+`ApiRequestSchemaContractError` は送信予定の transport data が API Request Schema contract に違反したことを表し、request は実行されていない。
+
+`ApiResponseSchemaContractError` は取得した response が API Response Schema contract に違反したことを表す。HTTP request 自体は成功している可能性があるため `HttpApiError` と区別する。
+
+Schema violation の本質は HTTP failure ではなく API contract violation であるため、Schema Error 名には `Http` ではなく `Api` を用いる。
+
+どちらも original `ZodError` を `cause` として保持する。
+
+HTTP Client は Domain / Application Meaning を判断しない。
+
+TravelPlan Infrastructure では例えば次のように解釈する。
+
+```text
+HttpApiError(status = 404)
+→ TravelPlanRepositoryError.NotFound
+
+HttpApiError(status = 409)
+→ TravelPlanRepositoryError.Conflict
+
+ApiResponseSchemaContractError
+→ TravelPlanRepositoryError.InvalidResponse
+
+ApiRequestSchemaContractError
+→ TravelPlanRepositoryError.Unexpected
+```
+
+全体は既存 Error Architecture に従う。
+
+```text
+HTTP Error
+→ Repository / Infrastructure Error
+→ UseCase Error
+→ UiError
+```
+
+UiError 直前までは original cause chain を維持する。
+
+## Context-specific APIs
+
+Context ごとの endpoint / method / schema をまとめる独立 responsibility が成立する場合、Context Infrastructure に API Concept を導入する。
+
+TravelPlan の候補:
+
+```text
+TravelPlanHttpApi
+TravelPlanNuxtServerApi
+```
+
+Domain-first naming を維持し、`HttpTravelPlanApi` のように technical keyword を先頭へ置かない。
+
+IDE で `TravelPlan` を検索したときに関連 declaration を発見しやすくする。
+
+```text
+TravelPlanRepository
+TravelPlanHttpApi
+TravelPlanNuxtServerApi
+TravelPlanMapper
+TravelPlanResponseSchema
+TravelPlanFindUseCase
+```
+
+### TravelPlanHttpApi
+
+`TravelPlanHttpApi` を導入する場合、endpoint / HTTP method / Transport Schema と configured API Client の利用を ownership 候補とする。
+
+Repository は Repository semantics、Transport DTO / Domain mapping、Repository Error interpretation を所有する。
+
+```text
+TravelPlanHttpApi
+→ endpoint
+→ HTTP method
+→ Request / Response Schema
+→ API Client の利用
+
+Repository
+→ Repository semantics
+→ Transport DTO / Domain mapping
+→ Repository Error interpretation
+```
+
+ただし abstraction を一段増やすこと自体を目的にしない。
+
+現在の `HttpTravelPlanRepository` から responsibility を実際に分離できるかを Vertical Slice で確認する。
+
+### TravelPlanNuxtServerApi
+
+Nuxt Server API を使う実装サンプルを追加する場合、`TravelPlanNuxtServerApi` を候補とする。
+
+```text
+TravelPlanNuxtServerApi
+→ Nuxt / Nitro Server endpoint
+
+NuxtServerApiClient
+→ Nuxt Server API 向け configured connection
+
+HttpApiClient
+→ generic HTTP mechanism
+```
+
+`TravelPlanHttpApi` / `TravelPlanNuxtServerApi` を両方導入するのは、それぞれが実際に異なる communication boundary を表す場合に限る。
+
+## Sample Application Expansion
+
+Page / Feature を増やし、実際の Vertical Slice を通して Architecture を検証する。
+
+候補:
+
+```text
+List
+Detail
+Edit
+Create
+
+Sort
+Pagination
+Search / Filter
+
+Modal
+Dialog
+
+複数 Query の composition
+Command 後の related Query refresh
+
+Form editing lifecycle
+loading / error / empty state
+```
+
+特に Sort / Pagination / Modal 等を追加し、CQ Execution と Presentation responsibility が複雑になった場合でも Architecture が自然に維持できるか確認する。
+
+Architecture Framework を先に大量実装せず、具体的な UI / Application Operation から必要な mechanism を抽出する。
+
+## Logging
+
+Logging mechanism を充実させる。
+
+候補:
+
+```text
+Logger abstraction
+Structured Logging
+
+QueryExecution lifecycle
+CommandExecution lifecycle
+
+UseCase start
+UseCase success
+UseCase failure
+
+HTTP request
+HTTP response
+HTTP failure
+
+traceId correlation
+```
+
+CQ Execution の処理中へ logging point を追加することも検討する。
+
+ただし Execution lifecycle semantics と Logging responsibility は分離し、Logging のために Execution の public semantics を変更しない。
+
+## Support
+
+`app/support/` の technical utility を、具体的な利用箇所が増えたものから充実させる。
+
+候補:
+
+```text
+ZodUtil / Zod utilities
+Forms
+Numbers
+DateTimes
+```
+
+generic utility collection を増やすこと自体を目的にしない。
+
+Domain / Application / Architecture Meaning を持つ処理を `support/` に逃がさず、複数の concrete usage が成立したものから抽出する。
+
+## Additional Contexts
+
+### Analytics Context
+
+Marketing / Product Analytics を扱う Context。
+
+候補:
+
+```text
+Analytics
+├─ Marketing Analytics
+├─ Event Tracking
+└─ Product Usage Tracking
+```
+
+page view や application event を Domain / Application vocabulary から analytics provider へ適応する構造を検討する。
+
+vendor API を UI から直接呼ぶ形にはしない。
+
+### Observability Context
+
+Sentry を含む application observability を扱う Context。
+
+`Notification Context` とはしない。Sentry はユーザー向け Notification ではなく Error Reporting / Observability concern である。
+
+候補:
+
+```text
+Observability
+├─ Error Reporting
+│  └─ Sentry
+├─ Tracing
+├─ Performance Monitoring
+├─ Metrics
+└─ Session Replay
+```
+
+Sentry だけに concept を固定せず、必要なら OpenTelemetry 等も検討できる boundary とする。
+
+technical logging mechanism 自体をすべて Observability Context へ移すとは限らない。
+
+```text
+support/Logging
+→ generic Logger mechanism
+
+Observability Context
+→ 何を観測し、どの observability service へ接続するか
+```
+
+### Auth Context
+
+Authentication / Session 等を扱う Context。
+
+候補:
+
+```text
+Auth
+├─ Authentication
+├─ Session
+└─ Authorization-related Application Operations
+```
+
+Auth を単なる token utility として `support/` へ置かず、Application Meaning を持つ場合は独立 Context として扱う。
+
+## Implementation Policy
+
+これらを generic Architecture Framework として一括実装しない。
+
+```text
+1. concrete responsibility を発見する
+2. natural owner を決める
+3. 必要なら Named Concept として抽出する
+4. Architecture rule として安定したものだけを Documentation へ反映する
+```
+
+実際の Vertical Slice を増やしながら設計を検証する。
