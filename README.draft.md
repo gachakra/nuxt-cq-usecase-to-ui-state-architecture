@@ -1,9 +1,10 @@
 # Nuxt 4 CQ-Separated UseCases to UI-Oriented State Architecture
 
-**命令的な Query / Command UseCase を Reactive State へ適応し、UI から宣言的に扱う**ための Nuxt 4 / Vue 3 / TypeScript Architecture Starter です。
+**命令的な UseCase をシームレスに UI へ接続し、宣言的に扱うための Nuxt 4 / Vue 3 / TypeScript Architecture Starter です。**
 
-Query と Command では、求められる cache / reuse / execution semantics が異なります。
-それぞれに適した実行方式を維持しながら、**UI からは `data` / `error` / `status` / `pending` を持つ共通した Reactive State として扱えること**が、このリポジトリの特長です。
+UseCase は Query と Command に分かれますが、どちらも Reactive State へ適応され、UI からは一貫した vocabulary で扱えます。
+
+Query と Command では、求められる cache / reuse / execution semantics が異なります。それぞれに適した実行方式を維持しながら、`data` / `error` / `status` / `pending` を持つ Reactive State として UI へ接続します。
 
 ```text
 Communication / Transport / DTO Schemas
@@ -25,7 +26,7 @@ Declarative UI
 
 例えば、Communication / Transport は原則として UseCase の背後で扱われ、**UI は通信や送受信スキーマの都合に振り回されません。**
 
-## What this looks like in UI
+## What this looks like in UI (UI ではどう見えるか)
 
 取得・編集・更新を行う Page は、Nuxt AsyncData や Command 用 state management の実装詳細を直接管理せず、Query / Command の Execution State と UI operation の接続に集中します。
 
@@ -133,7 +134,7 @@ Query は Nuxt AsyncData-backed、Command は custom CommandExecution として�
 
 表示上の判定や編集用 State は ViewModel / Derived State へ寄せ、業務上の状態判定・変更はその意味に応じて UseCase / Domain 側で扱います。
 
-## What this replaces
+## What this replaces (何を置き換えるのか)
 
 この Architecture が何を置き換えるのかを、Page 直書きから Execution 導入までの3段階で比較します。
 
@@ -384,7 +385,7 @@ async function updatePlan(): Promise<void> {
 
 </details>
 
-## Why this architecture exists
+## Why this architecture exists (なぜこの Architecture が必要なのか)
 
 この Architecture は、大きく3つの問題意識から構成されています。
 
@@ -414,7 +415,7 @@ async function updatePlan(): Promise<void> {
 
 **UseCase の背後は必要な責務だけを持ち、** 実際の Domain や Vertical Slice に応じて構造を組み立てます。小さな機能に不要な Layer や Abstraction を先回りして追加することも避けます。
 
-## Error Architecture
+## Error Architecture (Error の設計)
 
 一貫した Execution / watcher 機構と併せて Error Architecture を提供することで、Query / Command の error handling も同じ vocabulary で記述でき、Page ごとの実装をシンプルに保てます。
 
@@ -422,7 +423,7 @@ async function updatePlan(): Promise<void> {
 
 また、**Error の変換だけでなく、ユーザーへ表示する message をどの責務で生成・決定するかも追える構造**とし、lower-level Error や HTTP response から Page が直接 message を組み立てないようにします。
 
-## Human Readable / AI Friendly
+## Human Readable / AI Friendly (人にも AI にも読みやすい構造)
 
 もしプロジェクト構築の初期段階から、ある程度決まった方法で責務・境界・依存関係を明示的に構造化できれば、それは Human Readable であるだけでなく、AI Friendly な Architecture にもつながります。
 
@@ -456,19 +457,19 @@ app/ui/pages/index.vue
 
 現在の旅行プラン領域は仮実装です。Context / Kernel の境界を保ったまま、実際のプロダクト定義に応じて Kernel や Capability を追加します。
 
-## Documentation
+## Documentation (ドキュメント)
 
 - [Architecture Motivation](docs/architecture-motivation.md) — なぜこの Architecture が必要なのか
 - [Architecture Specification](docs/architecture-specification.md) — Context / Domain / CQ Execution / Presentation などの設計概要
 - [AGENTS.md](AGENTS.md) / [docs/agent/](docs/agent/) — 実装時の operational rules
 
-## Repository structure
+## Repository structure (リポジトリ構成)
 
 このリポジトリでは、例えば次のように責務を配置しています。
 
 Pending.
 
-## Setup
+## Setup (セットアップ)
 
 Node.js 22 以上を使用します。
 
@@ -479,7 +480,7 @@ npm run dev
 
 開発サーバーは通常 `http://localhost:3000` で起動します。
 
-## Verification
+## Verification (検証)
 
 ```bash
 npm run typecheck
