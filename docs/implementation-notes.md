@@ -43,12 +43,17 @@ app/support/Http/
 ├─ HttpApiClient.ts
 ├─ HttpMethod.ts
 └─ errors/
+   ├─ ApiError.ts
    ├─ HttpApiError.ts
-   ├─ HttpRequestSchemaError.ts
-   └─ HttpResponseSchemaError.ts
+   ├─ ApiRequestSchemaContractError.ts
+   └─ ApiResponseSchemaContractError.ts
 ```
 
 `HttpApiClient` 自体は Domain / Application Meaning を持たない technical mechanism とする。
+
+当面は HTTP communication と密接に利用するため `app/support/Http/` が ownership を持つ。
+
+ただし `ApiError` / API contract validation 等の責務が HTTP 以外にも広がり、独立した API technical boundary が成立した場合は、将来的に `app/support/Api/` を分離することを検討する。
 
 ### Configured API Clients
 
@@ -151,13 +156,19 @@ Sort / Pagination 等の実装を通して必要になった場合は、body だ
 
 ### HTTP Errors
 
-HTTP Boundary では少なくとも次を区別する案とする。
+HTTP / API Boundary の technical failure は、native `Error` を基底とする `ApiError` hierarchy で扱う案とする。
 
 ```text
-HttpApiError
-HttpRequestSchemaError
-HttpResponseSchemaError
+Error
+└─ ApiError
+   ├─ HttpApiError
+   ├─ ApiRequestSchemaContractError
+   └─ ApiResponseSchemaContractError
 ```
+
+`ApiError` は Application-defined Error ではなく、API Boundary 由来の domain-agnostic technical failure をまとめて識別するための abstraction とする。
+
+したがって `ApiError` 自体は `AppError` を継承しない。Context Infrastructure が technical failure を解釈した時点で、Concrete Infrastructure Error へ意味変換し、Application-defined Error として `AppError` hierarchy に入る。
 
 `HttpApiError` は HTTP / `$fetch` execution 自体の failure を表す。
 
@@ -173,9 +184,11 @@ cause
 
 ofetch の concrete `FetchError` を Context Infrastructure へ直接露出させず、original Error は `cause` として保持する。
 
-`HttpRequestSchemaError` は送信予定の transport data が Request Schema に違反したことを表し、request は実行されていない。
+`ApiRequestSchemaContractError` は送信予定の transport data が API Request Schema contract に違反したことを表し、request は実行されていない。
 
-`HttpResponseSchemaError` は取得した response が期待する Response Schema に違反したことを表す。HTTP request 自体は成功している可能性があるため `HttpApiError` と区別する。
+`ApiResponseSchemaContractError` は取得した response が API Response Schema contract に違反したことを表す。HTTP request 自体は成功している可能性があるため `HttpApiError` と区別する。
+
+Schema violation の本質は HTTP failure ではなく API contract violation であるため、Schema Error 名には `Http` ではなく `Api` を用いる。
 
 どちらも original `ZodError` を `cause` として保持する。
 
@@ -190,10 +203,10 @@ HttpApiError(status = 404)
 HttpApiError(status = 409)
 → TravelPlanRepositoryError.Conflict
 
-HttpResponseSchemaError
+ApiResponseSchemaContractError
 → TravelPlanRepositoryError.InvalidResponse
 
-HttpRequestSchemaError
+ApiRequestSchemaContractError
 → TravelPlanRepositoryError.Unexpected
 ```
 
