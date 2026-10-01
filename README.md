@@ -349,9 +349,9 @@ const errorMessage = ref<string | null>(null)
 
 const plan = computed(() => planFindQuery.data.value)
 
-const isFetching = computed(() => planFindQuery.pending.value)
-const isSaving = computed(() => planUpdateCommand.pending.value)
-const isLoading = computed(() => isFetching.value || isSaving.value)
+const isLoading = computed(
+  () => planFindQuery.pending.value || planUpdateCommand.pending.value,
+)
 
 
 /* ===== Synchronization / Reactions ===== */
