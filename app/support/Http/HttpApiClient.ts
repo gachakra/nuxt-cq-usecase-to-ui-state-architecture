@@ -10,7 +10,7 @@ import { HttpApiError } from '~/support/Http/errors/HttpApiError'
 /**
  * Promise-based HTTP transport の最小 contract。
  *
- * $fetch / ofetch 固有の型は provider 側で閉じ、Client と Context API adapter は
+ * $fetch / ofetch 固有の型は transport adapter 側で閉じ、Client と Context API adapter は
  * URL、method、unknown body / response だけを共有する。
  */
 export type HttpApiTransport = (
@@ -70,20 +70,7 @@ export class HttpApiClient {
     options: HttpApiRequestOptions<TRequestSchema, TResponseSchema> = {},
   ): Promise<TResponseSchema extends z.ZodType ? z.output<TResponseSchema> : unknown> {
 
-    let body: unknown = options.body
-
-    if (options.requestSchema !== undefined) {
-      try {
-        body = options.requestSchema.parse(body)
-      }
-      catch (error) {
-        if (error instanceof ZodError) {
-          throw new ApiRequestSchemaContractError(error)
-        }
-
-        throw error
-      }
-    }
+    const body = parseRequestBody(options.body, options.requestSchema)
 
     let response: unknown
 
@@ -97,21 +84,48 @@ export class HttpApiClient {
       throw new HttpApiError(error, HttpErrors.extractStatus(error))
     }
 
-    if (options.responseSchema !== undefined) {
-      try {
-        response = options.responseSchema.parse(response)
-      }
-      catch (error) {
-        if (error instanceof ZodError) {
-          throw new ApiResponseSchemaContractError(error)
-        }
-
-        throw error
-      }
-    }
-
-    return response as TResponseSchema extends z.ZodType
+    return parseResponse(response, options.responseSchema) as TResponseSchema extends z.ZodType
       ? z.output<TResponseSchema>
       : unknown
+  }
+}
+
+/**
+ * requestSchema があれば、その parse output を transport body として返す。
+ * contract 違反時は transport を呼ぶ前に technical Error へ変換する。
+ */
+function parseRequestBody(candidate: unknown, schema: z.ZodType | undefined): unknown {
+
+  if (schema === undefined) {
+    return candidate
+  }
+
+  try {
+    return schema.parse(candidate)
+  }
+  catch (thrown) {
+    throw thrown instanceof ZodError
+      ? new ApiRequestSchemaContractError(thrown)
+      : thrown
+  }
+}
+
+/**
+ * 外部 response を unknown として受け取り、schema があれば parse output を返す。
+ * contract 違反は HTTP failure と区別して保持する。
+ */
+function parseResponse(response: unknown, schema: z.ZodType | undefined): unknown {
+
+  if (schema === undefined) {
+    return response
+  }
+
+  try {
+    return schema.parse(response)
+  }
+  catch (thrown) {
+    throw thrown instanceof ZodError
+      ? new ApiResponseSchemaContractError(thrown)
+      : thrown
   }
 }
