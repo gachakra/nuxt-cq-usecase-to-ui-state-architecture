@@ -106,6 +106,8 @@ async function updatePlan(): Promise<void> {
 
 <template>
   <div>
+    <Loading v-if="isLoading" />
+
     <header v-if="plan">
       <h1>{{ plan.name }}</h1>
       <span>{{ plan.status }}</span>
@@ -117,7 +119,7 @@ async function updatePlan(): Promise<void> {
       type="number"
     >
     <button
-      :disabled="isLoading"
+      :disabled="isSaving"
       @click="updatePlan"
     >
       更新
@@ -318,7 +320,7 @@ Query は Reactive State として扱えても Command だけ命令的な state 
 Query / Command をそれぞれの実行特性に適した Execution へ接続すると、[冒頭の canonical sample](#what-this-looks-like-in-ui) の形になります。
 
 ```ts
-// 例3: 冒頭のサンプルと同じコード template は省略
+// 例3: 冒頭のサンプルとほとんど同じコード template は省略
 // Query と Command を共通の vocabulary で扱う
 // 状態管理も簡素になる
 
