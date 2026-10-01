@@ -325,9 +325,11 @@ app/support/...
 
 ## Errors
 
-- Application-defined Error の最上位 abstraction は、native `Error` を直接継承する abstract class `AppError`。
+- Application-defined Error は Domain / Application / Context Infrastructure 等で Application Meaning を持つ Error を指す。その最上位 abstraction は、native `Error` を直接継承する abstract class `AppError`。
 - `AppError` / `UseCaseError` / `UiError` の architecture-level contract は `app/framework/error/` が所有する。
 - Application-defined Error は `AppError` を継承し、`instanceof AppError` で識別可能にする。共通の native `message` / `cause` と optional な `code` / `traceId` は `AppError` が保持する。
+- `support/` の domain-agnostic technical Error は Architecture / Domain Meaning を持たず、native `Error` を直接継承してよい。`ApiError` 等は `AppError` hierarchy の対象外とする。
+- technical Error を Context-defined Error へ意味変換する際は、original failure を `cause` に保持し、traceability を失わない。
 - `AppError` の `code` / `traceId` は、それだけでは browser-safe を保証しない。`userMessage` は `AppError` に持たせない。
 - Concrete Domain / Infrastructure / UseCase / Presentation Error は意味を所有する Context 側へ置く。
 - UseCase は lower-level Error を catch し、Application Meaning を持つ Concrete UseCaseError へ変換する。

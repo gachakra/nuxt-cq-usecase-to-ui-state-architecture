@@ -176,7 +176,7 @@ TravelPlanRepository
 TravelPlanFindUseCase
 TravelPlanNotFoundUseCaseError
 TravelPlanRepositoryError
-HttpTravelPlanRepository
+TravelPlanHttpApi
 TravelPlanMapper
 TravelPlanResponseSchema
 ```

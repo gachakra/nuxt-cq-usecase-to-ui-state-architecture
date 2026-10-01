@@ -184,7 +184,7 @@ PageModel は必須ではない。Page に Execution / Form / refresh / navigati
 
 ## Errors
 
-Application-defined Error の最上位 abstraction は `AppError` とする。
+Domain / Application / Context Infrastructure で Application Meaning を持つ Application-defined Error の最上位 abstraction は `AppError` とする。`support/` の domain-agnostic technical Error は native `Error` を直接継承してよく、Context-defined Error へ意味変換する際に original failure を `cause` に保持する。
 
 - Error を layer / boundary ごとに意味変換しても original cause / traceability を失わない。
 - UseCase は内部 Error を catch し、Concrete UseCaseError が lower-level Error を解釈する。

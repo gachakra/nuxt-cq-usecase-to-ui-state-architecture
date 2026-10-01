@@ -1,6 +1,6 @@
 # Implementation Notes
 
-この文書は今後の実装候補と検討中の設計を残すための作業メモである。
+この文書は実装済み contract と今後の実装候補を残すための作業メモである。
 
 Architecture Specification へ昇格していない項目を含む。実際の Vertical Slice を通して責務と必要性を確認し、確定したものだけを Architecture Rules / Specification へ反映する。
 
@@ -12,20 +12,20 @@ Infrastructure から Nuxt / ofetch 固有の `$fetch` を直接扱わなくて�
 
 ```text
 Domain / Application Value
-→ Request Mapper
-→ Context-specific API
-→ Configured API Client
+→ TravelPlanHttpApi implements TravelPlanRepository
+   → TravelPlanMapper
+   → endpoint / method / schema selection
 → HttpApiClient
    → Request Schema Validation
    → $fetch
    → Response Schema Validation
-→ Response Mapper
+→ TravelPlanMapper
 → Domain / Application Value
 ```
 
 ### HttpApiClient
 
-generic な HTTP communication mechanism の Named Abstraction は `HttpApiClient` を第一候補とする。
+generic な HTTP communication mechanism の Named Abstraction として `HttpApiClient` を実装した。
 
 ```text
 HttpApiClient
@@ -42,6 +42,7 @@ HttpApiClient
 app/support/Http/
 ├─ HttpApiClient.ts
 ├─ HttpMethod.ts
+├─ HttpStatus.ts
 └─ errors/
    ├─ ApiError.ts
    ├─ HttpApiError.ts
@@ -51,13 +52,13 @@ app/support/Http/
 
 `HttpApiClient` 自体は Domain / Application Meaning を持たない technical mechanism とする。
 
-当面は HTTP communication と密接に利用するため `app/support/Http/` が ownership を持つ。
+HTTP communication と密接に利用するため `app/support/Http/` が ownership を持つ。`HttpStatus` は意味を持って参照する status の Named Constant Set であり、外部 response の exhaustive type ではない。`HttpApiError.status` は未知の status も保持する `number | undefined` とする。
 
 ただし `ApiError` / API contract validation 等の責務が HTTP 以外にも広がり、独立した API technical boundary が成立した場合は、将来的に `app/support/Api/` を分離することを検討する。
 
 ### Configured API Clients
 
-generic な `HttpApiClient` を application-wide の標準入口として直接取得する形にはしない可能性がある。
+現在の provider は `HttpApiClient` を構成し、`TravelPlanHttpApi` へ渡す。次の configured connection は将来の候補である。
 
 接続先ごとの base URL、cookie / session、authentication header、trace header、共通 error contract 等を構成した **configured connection** を別 Concept として表す。
 
@@ -140,13 +141,13 @@ const response = await httpApiClient.request(
   {
     method: HttpMethod.Patch,
     body: request,
-    bodySchema: TravelPlanRenameRequestSchema,
+    requestSchema: TravelPlanRenameRequestSchema,
     responseSchema: TravelPlanResponseSchema,
   },
 )
 ```
 
-Request validation は HTTP request より前に行い、Schema violation 時には request を送信しない。
+`requestSchema` は現在 request body を対象とする。Request validation は HTTP request より前に行い、Schema violation 時には request を送信しない。Zod transform / coercion の output を実際の body として送信する。
 
 Response は external value として受け取り、Response Schema が指定されている場合は transport boundary で parse する。
 
@@ -156,7 +157,7 @@ Sort / Pagination 等の実装を通して必要になった場合は、body だ
 
 ### HTTP Errors
 
-HTTP / API Boundary の technical failure は、native `Error` を基底とする `ApiError` hierarchy で扱う案とする。
+HTTP / API Boundary の technical failure は、native `Error` を基底とする `ApiError` hierarchy で扱う。
 
 ```text
 Error
@@ -170,17 +171,7 @@ Error
 
 したがって `ApiError` 自体は `AppError` を継承しない。Context Infrastructure が technical failure を解釈した時点で、Concrete Infrastructure Error へ意味変換し、Application-defined Error として `AppError` hierarchy に入る。
 
-`HttpApiError` は HTTP / `$fetch` execution 自体の failure を表す。
-
-保持候補:
-
-```text
-status
-statusText
-data
-traceId
-cause
-```
+`HttpApiError` は HTTP / `$fetch` execution 自体の failure を表す。現実装は `status` と `cause` を保持する。
 
 ofetch の concrete `FetchError` を Context Infrastructure へ直接露出させず、original Error は `cause` として保持する。
 
@@ -197,10 +188,10 @@ HTTP Client は Domain / Application Meaning を判断しない。
 TravelPlan Infrastructure では例えば次のように解釈する。
 
 ```text
-HttpApiError(status = 404)
+HttpApiError(status = HttpStatus.NotFound)
 → TravelPlanRepositoryError.NotFound
 
-HttpApiError(status = 409)
+HttpApiError(status = HttpStatus.Conflict)
 → TravelPlanRepositoryError.Conflict
 
 ApiResponseSchemaContractError
@@ -223,13 +214,13 @@ UiError 直前までは original cause chain を維持する。
 
 ## Context-specific APIs
 
-Context ごとの endpoint / method / schema をまとめる独立 responsibility が成立する場合、Context Infrastructure に API Concept を導入する。
+TravelPlan Vertical Slice では、Context Infrastructure の API Concept が Repository port を直接実装する。
 
 TravelPlan の候補:
 
 ```text
-TravelPlanHttpApi
-TravelPlanNuxtServerApi
+TravelPlanHttpApi implements TravelPlanRepository
+TravelPlanNuxtServerApi（将来候補）
 ```
 
 Domain-first naming を維持し、`HttpTravelPlanApi` のように technical keyword を先頭へ置かない。
@@ -247,26 +238,20 @@ TravelPlanFindUseCase
 
 ### TravelPlanHttpApi
 
-`TravelPlanHttpApi` を導入する場合、endpoint / HTTP method / Transport Schema と configured API Client の利用を ownership 候補とする。
-
-Repository は Repository semantics、Transport DTO / Domain mapping、Repository Error interpretation を所有する。
+`TravelPlanHttpApi` は `TravelPlanRepository` を直接実装する。余分な `TravelPlanHttpRepository` 層は作らない。
 
 ```text
 TravelPlanHttpApi
 → endpoint
 → HTTP method
 → Request / Response Schema
-→ API Client の利用
-
-Repository
 → Repository semantics
 → Transport DTO / Domain mapping
 → Repository Error interpretation
+→ HttpApiClient の利用
 ```
 
-ただし abstraction を一段増やすこと自体を目的にしない。
-
-現在の `HttpTravelPlanRepository` から responsibility を実際に分離できるかを Vertical Slice で確認する。
+`TravelPlanMapper` は検証済み DTO と Domain value の mapping を所有する。Request / Response Schema の parse は `HttpApiClient` に一元化する。
 
 ### TravelPlanNuxtServerApi
 
