@@ -1,6 +1,6 @@
 # Implementation Notes
 
-この文書は今後の実装候補と検討中の設計を残すための作業メモである。
+この文書は実装済み contract と今後の実装候補を残すための作業メモである。
 
 Architecture Specification へ昇格していない項目を含む。実際の Vertical Slice を通して責務と必要性を確認し、確定したものだけを Architecture Rules / Specification へ反映する。
 
@@ -12,20 +12,20 @@ Infrastructure から Nuxt / ofetch 固有の `$fetch` を直接扱わなくて�
 
 ```text
 Domain / Application Value
-→ Request Mapper
-→ Context-specific API
-→ Configured API Client
+→ TravelPlanHttpApi implements TravelPlanRepository
+   → TravelPlanMapper
+   → endpoint / method / schema selection
 → HttpApiClient
    → Request Schema Validation
    → $fetch
    → Response Schema Validation
-→ Response Mapper
+→ TravelPlanMapper
 → Domain / Application Value
 ```
 
 ### HttpApiClient
 
-generic な HTTP communication mechanism の Named Abstraction は `HttpApiClient` を第一候補とする。
+generic な HTTP communication mechanism の Named Abstraction として `HttpApiClient` を実装した。
 
 ```text
 HttpApiClient
@@ -41,7 +41,10 @@ HttpApiClient
 ```text
 app/support/Http/
 ├─ HttpApiClient.ts
+├─ HttpErrors.ts
 ├─ HttpMethod.ts
+├─ HttpStatus.ts
+├─ createHttpApiClient.ts
 └─ errors/
    ├─ ApiError.ts
    ├─ HttpApiError.ts
@@ -51,13 +54,15 @@ app/support/Http/
 
 `HttpApiClient` 自体は Domain / Application Meaning を持たない technical mechanism とする。
 
-当面は HTTP communication と密接に利用するため `app/support/Http/` が ownership を持つ。
+HTTP communication と密接に利用するため `app/support/Http/` が ownership を持つ。`HttpStatus` は意味を持って参照する status の Named Constant Set であり、外部 response の exhaustive type ではない。`HttpApiError.status` は未知の status も保持する `number | undefined` とする。
 
 ただし `ApiError` / API contract validation 等の責務が HTTP 以外にも広がり、独立した API technical boundary が成立した場合は、将来的に `app/support/Api/` を分離することを検討する。
 
 ### Configured API Clients
 
-generic な `HttpApiClient` を application-wide の標準入口として直接取得する形にはしない可能性がある。
+現在は `createHttpApiClient()` が Nuxt の `$fetch` を generic client の transport に適応し、Context Provider がその client で `TravelPlanHttpApi` を構成する。次の configured connection は将来の候補である。
+
+`createHttpApiClient()` は引数を取らず、呼び出すたびに標準 transport を使う新しい `HttpApiClient` instance を構築する。ここでの `create` は dependency を引数として受け取ることではなく、**instance construction** を表す。現在の Factory は current Nuxt app / request から session や cookie を取得して client を構成しない。
 
 接続先ごとの base URL、cookie / session、authentication header、trace header、共通 error contract 等を構成した **configured connection** を別 Concept として表す。
 
@@ -74,7 +79,7 @@ NuxtServerApiClient
     Nuxt / Nitro Server API 向けに構成された connection
 ```
 
-acquisition は既存 Concept への accessor として `useXxx` naming を利用できる。
+configured client が current Nuxt / Vue / request scope の情報を使う場合、その Concept への accessor / composition に `useXxx` naming を利用できる。
 
 ```ts
 const backendApiClient = useBackendApiClient()
@@ -87,8 +92,8 @@ const nuxtServerApiClient = useNuxtServerApiClient()
 HttpApiClient
 = generic communication abstraction
 
-createHttpApiClient(...)
-= generic mechanism / instance construction
+createHttpApiClient()
+= 現在の application 標準である `$fetch` transport を使った instance construction
 
 useBackendApiClient()
 = current Nuxt app / request scope に対応した BackendApiClient の acquisition
@@ -96,6 +101,8 @@ useBackendApiClient()
 useNuxtServerApiClient()
 = current Nuxt app / request scope に対応した NuxtServerApiClient の acquisition
 ```
+
+この区別は instance を新しく作るか再利用するかではなく、operation が current runtime / provider / request scope に適応するかにある。`useXxx()` は同一 instance の返却を保証しない。例えばこの Repository の `useXxxUseCase()` も provider-scoped dependency を取得した後、UseCase instance を新しく構築する。将来の `useBackendApiClient()` / `useNuxtServerApiClient()` も、必要な scope の情報を使って毎回 client を構築してよい。
 
 認証の有無だけを理由に `AuthenticatedHttpApiClient` のような別 Client を作ることは default にしない。
 
@@ -105,9 +112,11 @@ useNuxtServerApiClient()
 
 ### SSR / credential forwarding
 
-SSR では current request の cookie / session / header を configured API client へ引き継ぐ必要が生じ得る。
+現在の `createHttpApiClient()` は `$fetch` へ body / method を渡すだけで、SSR 中に browser から受け取った cookie を引き継がない。backend API や Nuxt Server API で session が必要になった場合は、接続先と実行場所に応じた configured transport / accessor を設計する。その時点で必要な configuration interface を追加し、現在の Factory へ先回りして引数を増やさない。
 
-ただし incoming request header を無条件にすべて forwarding しない。
+Nuxt 内部 API へ SSR 中に request context を引き継ぐ場合は `useRequestFetch()` 等を候補とする。外部 backend API へは incoming headers を一括転送せず、その接続先へ渡してよい cookie / session / authorization / trace metadata のみを明示的に選ぶ。browser から外部 backend API へ直接 cookie を送る設計なら、`credentials`、backend 側の CORS、cookie 属性も合わせて決める。SSR の API 応答で session cookie を更新するなら、`Set-Cookie` を browser へどう返すかも別途設計する。
+
+configured client は current request / Nuxt app に対応する scope で構成し、request ごとの credential を module-scope の共有 instance に保持しない。
 
 ```text
 Nuxt / request-aware composition
@@ -117,6 +126,8 @@ Nuxt / request-aware composition
 ```
 
 credential の取得や session の意味解釈は `HttpApiClient` 自体の責務にしない。
+
+参考: [Nuxt Data Fetching](https://nuxt.com/docs/4.x/getting-started/data-fetching)（SSR の cookie / header 転送と `Set-Cookie`）、[MDN Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)（browser の credential 送信）。
 
 ### Request / Response Schema
 
@@ -135,28 +146,33 @@ Request / Response Schema は `HttpApiClient` が所有しない。
 例:
 
 ```ts
-const response = await httpApiClient.request(
+const response = await httpClient.request(
   `/api/travel-plans/${id}`,
   {
     method: HttpMethod.Patch,
     body: request,
-    bodySchema: TravelPlanRenameRequestSchema,
+    requestSchema: TravelPlanRenameRequestSchema,
     responseSchema: TravelPlanResponseSchema,
   },
 )
 ```
 
-Request validation は HTTP request より前に行い、Schema violation 時には request を送信しない。
+`requestSchema` は現在 request body を対象とする。Request validation は HTTP request より前に行い、Schema violation 時には request を送信しない。Zod transform / coercion の output を実際の body として送信する。
 
 Response は external value として受け取り、Response Schema が指定されている場合は transport boundary で parse する。
+
+現在の Request / Response Schema は同期 schema なので、両方の validation に `.parse()` を使用する。将来 async refinement / async transform を採用する場合は、該当する validation を `await schema.parseAsync(...)` に変更する必要がある。schema の性質が変わった時点で validation execution strategy を見直し、現在は async 対応を先行実装しない。[Zod の公式説明](https://zod.dev/basics)も参照。
+
+その場合も Request validation は送信前、Response validation は値を返す前に完了させる。失敗時は現在と同じく `ZodError` のみを対応する technical Error へ変換し、それ以外の throw / rejection は元の値を保持する。
 
 Schema が指定されていない場合に Domain / Application type を Client が推測しない。
 
 Sort / Pagination 等の実装を通して必要になった場合は、body だけでなく query / path parameter の validation ownership も具体的な usage から検討する。
+headers / query を渡す必要が生じた場合は `HttpApiRequestOptions` に公開し、`HttpApiTransport` と provider の transport 実装まで同時に通す。現在は利用する operation がないため追加しない。
 
 ### HTTP Errors
 
-HTTP / API Boundary の technical failure は、native `Error` を基底とする `ApiError` hierarchy で扱う案とする。
+HTTP / API Boundary の technical failure は、native `Error` を基底とする `ApiError` hierarchy で扱う。
 
 ```text
 Error
@@ -170,17 +186,7 @@ Error
 
 したがって `ApiError` 自体は `AppError` を継承しない。Context Infrastructure が technical failure を解釈した時点で、Concrete Infrastructure Error へ意味変換し、Application-defined Error として `AppError` hierarchy に入る。
 
-`HttpApiError` は HTTP / `$fetch` execution 自体の failure を表す。
-
-保持候補:
-
-```text
-status
-statusText
-data
-traceId
-cause
-```
+`HttpApiError` は HTTP / `$fetch` execution 自体の failure を表す。現実装は `status` と `cause` を保持する。
 
 ofetch の concrete `FetchError` を Context Infrastructure へ直接露出させず、original Error は `cause` として保持する。
 
@@ -197,10 +203,10 @@ HTTP Client は Domain / Application Meaning を判断しない。
 TravelPlan Infrastructure では例えば次のように解釈する。
 
 ```text
-HttpApiError(status = 404)
+HttpApiError(status = HttpStatus.NotFound)
 → TravelPlanRepositoryError.NotFound
 
-HttpApiError(status = 409)
+HttpApiError(status = HttpStatus.Conflict)
 → TravelPlanRepositoryError.Conflict
 
 ApiResponseSchemaContractError
@@ -223,13 +229,13 @@ UiError 直前までは original cause chain を維持する。
 
 ## Context-specific APIs
 
-Context ごとの endpoint / method / schema をまとめる独立 responsibility が成立する場合、Context Infrastructure に API Concept を導入する。
+TravelPlan Vertical Slice では、Context Infrastructure の API Concept が Repository port を直接実装する。
 
 TravelPlan の候補:
 
 ```text
-TravelPlanHttpApi
-TravelPlanNuxtServerApi
+TravelPlanHttpApi implements TravelPlanRepository
+TravelPlanNuxtServerApi（将来候補）
 ```
 
 Domain-first naming を維持し、`HttpTravelPlanApi` のように technical keyword を先頭へ置かない。
@@ -247,26 +253,20 @@ TravelPlanFindUseCase
 
 ### TravelPlanHttpApi
 
-`TravelPlanHttpApi` を導入する場合、endpoint / HTTP method / Transport Schema と configured API Client の利用を ownership 候補とする。
-
-Repository は Repository semantics、Transport DTO / Domain mapping、Repository Error interpretation を所有する。
+`TravelPlanHttpApi` は `TravelPlanRepository` を直接実装する。余分な `TravelPlanHttpRepository` 層は作らない。
 
 ```text
 TravelPlanHttpApi
 → endpoint
 → HTTP method
 → Request / Response Schema
-→ API Client の利用
-
-Repository
 → Repository semantics
 → Transport DTO / Domain mapping
 → Repository Error interpretation
+→ HttpApiClient の利用
 ```
 
-ただし abstraction を一段増やすこと自体を目的にしない。
-
-現在の `HttpTravelPlanRepository` から responsibility を実際に分離できるかを Vertical Slice で確認する。
+`TravelPlanMapper` は検証済み DTO と Domain value の mapping を所有する。Request / Response Schema の parse は `HttpApiClient` に一元化する。
 
 ### TravelPlanNuxtServerApi
 

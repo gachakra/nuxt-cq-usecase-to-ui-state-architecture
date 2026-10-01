@@ -1,8 +1,9 @@
-import { ZodError } from 'zod'
-
 import { AppError } from '~/framework/error/AppError'
 import { Errors } from '~/support/Error/Errors'
-import { Objects } from '~/support/Object/Objects'
+import { HttpStatus } from '~/support/Http/HttpStatus'
+import { ApiRequestSchemaContractError } from '~/support/Http/errors/ApiRequestSchemaContractError'
+import { ApiResponseSchemaContractError } from '~/support/Http/errors/ApiResponseSchemaContractError'
+import { HttpApiError } from '~/support/Http/errors/HttpApiError'
 
 /**
  * TravelPlanRepository adapter が通知する infrastructure failure category。
@@ -48,7 +49,10 @@ export class TravelPlanRepositoryError extends AppError {
   }
 
   /**
-   * Normalizes validation and HTTP-like failures into repository categories.
+   * technical ApiError を TravelPlan Repository の意味へ変換する。
+   *
+   * 既に変換済みなら同じ instance を返す。その他は全て original failure を cause に
+   * 保持し、HttpApiError の status と schema violation の方向を区別する。
    */
   public static from(error: unknown): TravelPlanRepositoryError {
 
@@ -56,7 +60,7 @@ export class TravelPlanRepositoryError extends AppError {
       return error
     }
 
-    if (error instanceof ZodError || error instanceof RangeError) {
+    if (error instanceof ApiResponseSchemaContractError || error instanceof RangeError) {
       return new TravelPlanRepositoryError(
         TravelPlanRepositoryErrorCode.InvalidResponse,
         'The travel plan response did not match the transport contract.',
@@ -64,9 +68,7 @@ export class TravelPlanRepositoryError extends AppError {
       )
     }
 
-    const status = extractStatus(error)
-
-    if (status === 404) {
+    if (error instanceof HttpApiError && error.status === HttpStatus.NotFound) {
       return new TravelPlanRepositoryError(
         TravelPlanRepositoryErrorCode.NotFound,
         'The requested travel plan was not found.',
@@ -74,7 +76,7 @@ export class TravelPlanRepositoryError extends AppError {
       )
     }
 
-    if (status === 409) {
+    if (error instanceof HttpApiError && error.status === HttpStatus.Conflict) {
       return new TravelPlanRepositoryError(
         TravelPlanRepositoryErrorCode.Conflict,
         'The travel plan was changed by another operation.',
@@ -82,10 +84,18 @@ export class TravelPlanRepositoryError extends AppError {
       )
     }
 
-    if (status !== undefined && status >= 500) {
+    if (error instanceof HttpApiError && error.status !== undefined && error.status >= 500) {
       return new TravelPlanRepositoryError(
         TravelPlanRepositoryErrorCode.Unavailable,
         'The travel plan service is unavailable.',
+        error,
+      )
+    }
+
+    if (error instanceof ApiRequestSchemaContractError) {
+      return new TravelPlanRepositoryError(
+        TravelPlanRepositoryErrorCode.Unexpected,
+        'The travel plan request did not match the transport contract.',
         error,
       )
     }
@@ -96,17 +106,4 @@ export class TravelPlanRepositoryError extends AppError {
       error,
     )
   }
-}
-
-function extractStatus(error: unknown): number | undefined {
-
-  if (!Objects.isRecord(error)) {
-    return undefined
-  }
-
-  if (typeof error.statusCode === 'number') {
-    return error.statusCode
-  }
-
-  return typeof error.status === 'number' ? error.status : undefined
 }

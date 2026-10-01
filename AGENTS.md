@@ -325,9 +325,11 @@ app/support/...
 
 ## Errors
 
-- Application-defined Error の最上位 abstraction は、native `Error` を直接継承する abstract class `AppError`。
+- Application-defined Error は Domain / Application / Context Infrastructure 等で Application Meaning を持つ Error を指す。その最上位 abstraction は、native `Error` を直接継承する abstract class `AppError`。
 - `AppError` / `UseCaseError` / `UiError` の architecture-level contract は `app/framework/error/` が所有する。
 - Application-defined Error は `AppError` を継承し、`instanceof AppError` で識別可能にする。共通の native `message` / `cause` と optional な `code` / `traceId` は `AppError` が保持する。
+- `support/` の domain-agnostic technical Error は Architecture / Domain Meaning を持たず、native `Error` を直接継承してよい。`ApiError` 等は `AppError` hierarchy の対象外とする。
+- technical Error を Context-defined Error へ意味変換する際は、original failure を `cause` に保持し、traceability を失わない。
 - `AppError` の `code` / `traceId` は、それだけでは browser-safe を保証しない。`userMessage` は `AppError` に持たせない。
 - Concrete Domain / Infrastructure / UseCase / Presentation Error は意味を所有する Context 側へ置く。
 - UseCase は lower-level Error を catch し、Application Meaning を持つ Concrete UseCaseError へ変換する。
@@ -402,6 +404,7 @@ Target layout と legacy layout を同一 mechanism 内で混在させない。
 - semantic に異なる declaration / processing step の間には空行を入れる。
 - named class / interface declaration が複数 member を持つなど compact でなくなる場合は、opening brace と最初の member の間に空行を入れる。単一 member の very small declaration では省略してよい。
 - function declaration / method / constructor が複数 statement / declaration / processing phase を持つなど compact でなくなる場合は、opening brace と最初の statement の間に空行を入れる。単一 statement の very small body では省略してよい。
+- opening brace 直後の空行は、その body の直下の処理構造で判断する。`try/catch` が関数本体の唯一の top-level processing unit なら、内側の長さだけを理由に `try` 前へ空行を入れない。
 - opening spacing は固定の line count threshold ではなく scanability を基準に判断する。
 - Architecture Contract の member は視覚的に分離する。
 - simple な return object の property 間には機械的な空行を入れない。

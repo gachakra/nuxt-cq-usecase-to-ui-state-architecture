@@ -467,8 +467,13 @@ app/plugins/repository-dependencies.ts
 → registerTravelPlanRepository(nuxtApp.vueApp, publicConfig)
 
 providers/travelPlanRepository.ts
-→ HttpTravelPlanRepository を選択・生成
+→ createHttpApiClient() で HTTP client を生成
+→ TravelPlanHttpApi を選択・生成
 → vueApp.provide() で application-level DI scope へ binding
+
+TravelPlanHttpApi
+→ TravelPlanRepository を直接実装
+→ HttpApiClient で request / response を検証して HTTP API へ接続
 
 app/ui/pages/index.vue
 → useTravelPlanFindUseCase / useTravelPlanRenameUseCase

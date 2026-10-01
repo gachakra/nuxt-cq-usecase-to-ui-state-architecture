@@ -1,27 +1,21 @@
 import { TravelPlanTitle } from '~/contexts/Travel/kernel/TravelPlan/domain/value-objects/TravelPlanTitle'
 import { TravelPlan } from '~/contexts/Travel/kernel/TravelPlan/domain/entities/TravelPlan'
 import { TravelPlanId } from '~/contexts/Travel/kernel/TravelPlan/domain/ids/TravelPlanId'
-import {
-  TravelPlanRenameRequestSchema,
-  type TravelPlanRenameRequest,
-} from '~/contexts/Travel/kernel/TravelPlan/infrastructure/schemas/TravelPlanRenameRequestSchema'
-import { TravelPlanResponseSchema } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/schemas/TravelPlanResponseSchema'
+import type { TravelPlanRenameRequest } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/schemas/TravelPlanRenameRequestSchema'
+import type { TravelPlanResponse } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/schemas/TravelPlanResponseSchema'
 
 /**
- * Converts between external transport data and TravelPlan domain values.
+ * 検証済み transport DTO と TravelPlan Domain value の相互 mapping を所有する。
  *
- * Both directions validate at the boundary; transport shapes are never reused
- * as domain entities or presentation models.
+ * Zod parse は HttpApiClient が通信 boundary で実行する。Domain 再構成時の
+ * Value Object invariant は Domain 側の parse に委ねる。
  */
 export const TravelPlanMapper = {
 
   /**
-   * Validates an unknown response and constructs a TravelPlan domain value.
+   * 検証済み response から TravelPlan を構成する。
    */
-  toDomain(input: unknown): TravelPlan {
-
-    const response = TravelPlanResponseSchema.parse(input)
-
+  toDomain(response: TravelPlanResponse): TravelPlan {
     return TravelPlan.new({
       destination: response.destination,
       endDate: response.end_date,
@@ -34,11 +28,11 @@ export const TravelPlanMapper = {
   },
 
   /**
-   * Maps a validated Domain title to the API request contract.
+   * Domain title を request DTO 候補へ写す。実際の送信前に Client が parse する。
    */
   toRenameRequest(title: TravelPlanTitle): TravelPlanRenameRequest {
-    return TravelPlanRenameRequestSchema.parse({
+    return {
       plan_title: title,
-    })
+    }
   },
 } as const

@@ -28,6 +28,7 @@ import { useTravelPlanFindUseCase } from '~/contexts/Travel/kernel/TravelPlan/us
 import { useTravelPlanRenameUseCase } from '~/contexts/Travel/kernel/TravelPlan/usecases/useTravelPlanRenameUseCase'
 import type { QueryUseCase } from '~/framework/cq-execution/usecases/QueryUseCase'
 import { AppError } from '~/framework/error/AppError'
+import { HttpApiError } from '~/support/Http/errors/HttpApiError'
 
 const plan = TravelPlan.new({
   destination: '直島',
@@ -57,7 +58,7 @@ describe('TravelPlan UseCases', () => {
     })
     const repository = repositoryStub({
       findById: async () => {
-        throw TravelPlanRepositoryError.from(transportError)
+        throw TravelPlanRepositoryError.from(new HttpApiError(transportError, 503))
       },
     })
     const { findUseCase } = await resolveUseCases(repository)
@@ -70,7 +71,8 @@ describe('TravelPlan UseCases', () => {
     expect(failure.traceId).toBe('trace-123')
     expect(failure.cause).toBeInstanceOf(TravelPlanRepositoryError)
     expect(failure.cause).toBeInstanceOf(AppError)
-    expect(failure.cause.cause).toBe(transportError)
+    expect(failure.cause.cause).toBeInstanceOf(HttpApiError)
+    expect(failure.cause.cause.cause).toBe(transportError)
   })
 
   it('maps invalid command input to a UseCase-specific error', async () => {

@@ -347,6 +347,8 @@ Function declaration / method / constructor では、body が複数 statement / 
 
 単一 statement だけの very small body では省略してよい。line count 自体を機械的なしきい値にはせず、body の scanability と processing structure を基準にする。
 
+opening brace 直後の空行は、その body の直下で処理がどう並ぶかを見て判断する。`try/catch` が関数本体の唯一の top-level processing unit なら、その内側が長いことだけを理由に `try` の前へ空行を入れない。前処理や後続処理がある場合も固定形式にはせず、body 全体の scanability に合わせる。
+
 ```ts
 export function isReady(): boolean {
   return status.value === ExecutionStatus.Ready
