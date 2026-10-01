@@ -234,7 +234,7 @@ async function updatePlan(): Promise<void> {
 </script>
 
 <template>
-  <div v-if="plan">
+  <div v-if="plan"> <!-- 取得後の Response data を直接編集するため、取得前は Form を表示しない -->
     <Loading v-if="isLoading" />
 
     <header>
