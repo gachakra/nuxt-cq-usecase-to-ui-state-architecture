@@ -28,7 +28,7 @@ Declarative UI
 
 例えば、Communication / Transport は原則として UseCase の背後で扱われ、**UI は通信や送受信スキーマの都合に振り回されません。**
 
-## What this looks like in UI (UI ではどう見えるか)
+## What this looks like in UI (UI でどう見えるか)
 
 取得・編集・更新を行う Page は、Nuxt AsyncData や Command 用 state management の実装詳細を直接管理せず、Query / Command の Execution State と UI operation の接続に集中します。
 
