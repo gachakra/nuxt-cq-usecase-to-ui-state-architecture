@@ -415,9 +415,17 @@ async function updatePlan(): Promise<void> {
    → loading / data / error / status を同じ vocabulary で扱う
 ```
 
-このリポジトリでは DDD / Clean Architecture の考え方をベースに責務と依存関係を整理していますが、**それらの定型的な Layer 構成をそのまま適用することは目的としていません。**
+このリポジトリでは DDD / Clean Architecture の考え方をベースに責務と依存関係を整理していますが、特定の Layer 構成をそのまま再現することを目的としているわけではありません。
 
-**UseCase の背後は必要な責務だけを持ち、** 実際の Domain や Vertical Slice に応じて構造を組み立てます。小さな機能に不要な Layer や Abstraction を先回りして追加することも避けます。
+UseCase の背後には必要な責務だけを持たせることができ、実際の Domain や Vertical Slice に応じて柔軟に構造を組み立てられます。小さな機能に不要な Layer や Abstraction を先回りして追加することも避けられます。
+
+ただし、**不要な Layer を増やさないことと、構造を持たないことは別です。**
+
+どのような Architecture でも、適切な Model の抽出と、一貫した責務・配置のルールがなければ、機能の成長とともにプロジェクトは次第に混沌へ向かいます。
+
+このリポジトリでは、フロントエンド固有の役割についてもできる限り責務を分け、それぞれの ownership を明確にする試みをしています。
+
+完璧な分類はありませんが、責務をどう分け、どこへ配置し、いかに UI までつなぐかについて一定のルールを持つことで迷いを減らし、Architecture を考えるうえでの整理につながればと考えています。
 
 ## Error Architecture (Error の設計)
 
