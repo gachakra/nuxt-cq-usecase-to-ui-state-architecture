@@ -4,6 +4,8 @@
 
 UseCase は Query と Command に分かれますが、どちらも Reactive State へ適応され、UI からは一貫した vocabulary で扱えます。
 
+## Core idea (中心となる考え方)
+
 Query と Command では、求められる cache / reuse / execution semantics が異なります。それぞれに適した実行方式を維持しながら、`data` / `error` / `status` / `pending` を持つ Reactive State として UI へ接続します。
 
 ```text
@@ -139,7 +141,10 @@ Query は Nuxt AsyncData-backed、Command は custom CommandExecution として�
 この Architecture が何を置き換えるのかを、Page 直書きから Execution 導入までの3段階で比較します。
 
 <details>
-<summary><strong>1. Communication / Transport から UI までを Page に直接書く</strong> — コードを表示</summary>
+<summary>
+<strong>1. Communication / Transport から UI までを Page に直接書く</strong><br>
+<sub>コードを表示</sub>
+</summary>
 
 Nuxt の `useFetch` を使えば Query の取得結果や loading / error は Reactive State として扱えます。一方、それだけでは Communication / Transport、Application Operation、Form、Command の実行状態までが分離されるわけではありません。
 
@@ -252,8 +257,13 @@ async function updatePlan(): Promise<void> {
 
 </details>
 
+<br>
+
 <details>
-<summary><strong>2. UseCase を導入しても Command State を Page で管理する</strong> — コードを表示</summary>
+<summary>
+<strong>2. UseCase を導入しても Command State を Page で管理する</strong><br>
+<sub>コードを表示</sub>
+</summary>
 
 Communication / Transport を UseCase の背後へ分離しても、Command を Execution State へ適応しなければ、Query と Command の UI programming model はまだ非対称です。
 
@@ -297,26 +307,20 @@ Query は Reactive State として扱えても Command だけ命令的な state 
 
 </details>
 
+<br>
+
 <details>
-<summary><strong>3. Query / Command を Execution State へ適応する</strong> — コードを表示</summary>
+<summary>
+<strong>3. Query / Command を Execution State へ適応する</strong><br>
+<sub>コードを表示</sub>
+</summary>
 
 Query / Command をそれぞれの実行特性に適した Execution へ接続すると、[冒頭の canonical sample](#what-this-looks-like-in-ui) の形になります。
 
 ```ts
-// 例3:
-// 冒頭のサンプルと同じコード
-// template は省略
-
-/* ===== Inputs ===== */
-
-const planId = TravelPlanId.parse(useRoute().params.id as string)
-
-
-/* ===== Dependencies ===== */
-
-const planFindUseCase = useTravelPlanFindUseCase()
-const planUpdateUseCase = useTravelPlanUpdateUseCase()
-
+// 例3: template は省略
+// 冒頭のサンプルと同じコード Query と Command を共通の vocabulary で扱う
+// 状態管理も簡素になる
 
 /* ===== Command / Query Executions ===== */
 
@@ -375,11 +379,11 @@ async function updatePlan(): Promise<void> {
 }
 ```
 
-- Query / Command の実行状態は Execution が所有する
-- UI は Execution State から data / loading を宣言的に導出する
-- Query data と編集用 Form State を分離する
-- current data の synchronization と State Transition に対する reaction を明示的に接続する
-- Command の開始は UI event から明示する
+1. Query / Command の実行状態は Execution が所有する
+2. UI は Execution State から data / loading を宣言的に導出する
+3. Query data と編集用 Form State を分離する
+4. current data の synchronization と State Transition に対する reaction を明示的に接続する
+5. Command の開始は UI event から明示する
 
 これにより、Query / Command 固有の semantics を保ちながら、UI からは一貫した vocabulary で扱えます。
 
