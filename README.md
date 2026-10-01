@@ -451,7 +451,8 @@ app/plugins/repository-dependencies.ts
 → registerTravelPlanRepository(nuxtApp.vueApp, publicConfig)
 
 providers/travelPlanRepository.ts
-→ HttpApiClient と TravelPlanHttpApi を選択・生成
+→ createHttpApiClient() で HTTP client を生成
+→ TravelPlanHttpApi を選択・生成
 → vueApp.provide() で application-level DI scope へ binding
 
 TravelPlanHttpApi

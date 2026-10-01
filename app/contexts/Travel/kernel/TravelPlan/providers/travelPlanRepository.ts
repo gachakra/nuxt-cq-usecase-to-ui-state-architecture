@@ -1,4 +1,3 @@
-import { $fetch } from '#imports'
 import type { PublicRuntimeConfig } from 'nuxt/schema'
 import { inject } from 'vue'
 import type {
@@ -8,7 +7,7 @@ import type {
 
 import type { TravelPlanRepository } from '~/contexts/Travel/kernel/TravelPlan/domain/repositories/TravelPlanRepository'
 import { TravelPlanHttpApi } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/repositories/TravelPlanHttpApi'
-import { HttpApiClient } from '~/support/Http/HttpApiClient'
+import { createHttpApiClient } from '~/support/Http/createHttpApiClient'
 
 const TravelPlanRepositoryKey: InjectionKey<TravelPlanRepository>
   = Symbol('TravelPlanRepository')
@@ -60,12 +59,7 @@ function createTravelPlanRepository(
   _publicConfig: PublicRuntimeConfig,
 ): TravelPlanRepository {
 
-  const httpClient = new HttpApiClient(
-    (request, options) => $fetch(request, {
-      body: options?.body,
-      method: options?.method,
-    }),
-  )
+  const httpClient = createHttpApiClient()
 
   return new TravelPlanHttpApi(httpClient)
 }

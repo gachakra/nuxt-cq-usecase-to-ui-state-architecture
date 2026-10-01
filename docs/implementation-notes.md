@@ -44,6 +44,7 @@ app/support/Http/
 ├─ HttpErrors.ts
 ├─ HttpMethod.ts
 ├─ HttpStatus.ts
+├─ createHttpApiClient.ts
 └─ errors/
    ├─ ApiError.ts
    ├─ HttpApiError.ts
@@ -59,7 +60,9 @@ HTTP communication と密接に利用するため `app/support/Http/` が owners
 
 ### Configured API Clients
 
-現在の provider は `HttpApiClient` を構成し、`TravelPlanHttpApi` へ渡す。次の configured connection は将来の候補である。
+現在は `createHttpApiClient()` が Nuxt の `$fetch` を generic client の transport に適応し、Context Provider がその client で `TravelPlanHttpApi` を構成する。次の configured connection は将来の候補である。
+
+`createHttpApiClient()` は引数を取らず、呼び出すたびに標準 transport を使う新しい `HttpApiClient` instance を構築する。ここでの `create` は dependency を引数として受け取ることではなく、**instance construction** を表す。現在の Factory は current Nuxt app / request から session や cookie を取得して client を構成しない。
 
 接続先ごとの base URL、cookie / session、authentication header、trace header、共通 error contract 等を構成した **configured connection** を別 Concept として表す。
 
@@ -76,7 +79,7 @@ NuxtServerApiClient
     Nuxt / Nitro Server API 向けに構成された connection
 ```
 
-acquisition は既存 Concept への accessor として `useXxx` naming を利用できる。
+configured client が current Nuxt / Vue / request scope の情報を使う場合、その Concept への accessor / composition に `useXxx` naming を利用できる。
 
 ```ts
 const backendApiClient = useBackendApiClient()
@@ -89,8 +92,8 @@ const nuxtServerApiClient = useNuxtServerApiClient()
 HttpApiClient
 = generic communication abstraction
 
-createHttpApiClient(...)
-= generic mechanism / instance construction
+createHttpApiClient()
+= 現在の application 標準である `$fetch` transport を使った instance construction
 
 useBackendApiClient()
 = current Nuxt app / request scope に対応した BackendApiClient の acquisition
@@ -98,6 +101,8 @@ useBackendApiClient()
 useNuxtServerApiClient()
 = current Nuxt app / request scope に対応した NuxtServerApiClient の acquisition
 ```
+
+この区別は instance を新しく作るか再利用するかではなく、operation が current runtime / provider / request scope に適応するかにある。`useXxx()` は同一 instance の返却を保証しない。例えばこの Repository の `useXxxUseCase()` も provider-scoped dependency を取得した後、UseCase instance を新しく構築する。将来の `useBackendApiClient()` / `useNuxtServerApiClient()` も、必要な scope の情報を使って毎回 client を構築してよい。
 
 認証の有無だけを理由に `AuthenticatedHttpApiClient` のような別 Client を作ることは default にしない。
 
@@ -107,9 +112,11 @@ useNuxtServerApiClient()
 
 ### SSR / credential forwarding
 
-SSR では current request の cookie / session / header を configured API client へ引き継ぐ必要が生じ得る。
+現在の `createHttpApiClient()` は `$fetch` へ body / method を渡すだけで、SSR 中に browser から受け取った cookie を引き継がない。backend API や Nuxt Server API で session が必要になった場合は、接続先と実行場所に応じた configured transport / accessor を設計する。その時点で必要な configuration interface を追加し、現在の Factory へ先回りして引数を増やさない。
 
-ただし incoming request header を無条件にすべて forwarding しない。
+Nuxt 内部 API へ SSR 中に request context を引き継ぐ場合は `useRequestFetch()` 等を候補とする。外部 backend API へは incoming headers を一括転送せず、その接続先へ渡してよい cookie / session / authorization / trace metadata のみを明示的に選ぶ。browser から外部 backend API へ直接 cookie を送る設計なら、`credentials`、backend 側の CORS、cookie 属性も合わせて決める。SSR の API 応答で session cookie を更新するなら、`Set-Cookie` を browser へどう返すかも別途設計する。
+
+configured client は current request / Nuxt app に対応する scope で構成し、request ごとの credential を module-scope の共有 instance に保持しない。
 
 ```text
 Nuxt / request-aware composition
@@ -119,6 +126,8 @@ Nuxt / request-aware composition
 ```
 
 credential の取得や session の意味解釈は `HttpApiClient` 自体の責務にしない。
+
+参考: [Nuxt Data Fetching](https://nuxt.com/docs/4.x/getting-started/data-fetching)（SSR の cookie / header 転送と `Set-Cookie`）、[MDN Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)（browser の credential 送信）。
 
 ### Request / Response Schema
 
