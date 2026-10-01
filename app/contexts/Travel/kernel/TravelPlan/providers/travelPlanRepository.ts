@@ -7,7 +7,8 @@ import type {
 } from 'vue'
 
 import type { TravelPlanRepository } from '~/contexts/Travel/kernel/TravelPlan/domain/repositories/TravelPlanRepository'
-import { HttpTravelPlanRepository } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/repositories/HttpTravelPlanRepository'
+import { TravelPlanHttpApi } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/apis/TravelPlanHttpApi'
+import { HttpApiClient } from '~/support/Http/HttpApiClient'
 
 const TravelPlanRepositoryKey: InjectionKey<TravelPlanRepository>
   = Symbol('TravelPlanRepository')
@@ -59,10 +60,12 @@ function createTravelPlanRepository(
   _publicConfig: PublicRuntimeConfig,
 ): TravelPlanRepository {
 
-  return new HttpTravelPlanRepository(
+  const httpApiClient = new HttpApiClient(
     (request, options) => $fetch(request, {
       body: options?.body,
       method: options?.method,
     }),
   )
+
+  return new TravelPlanHttpApi(httpApiClient)
 }

@@ -1,0 +1,101 @@
+import { describe, expect, it, vi } from 'vitest'
+import { z } from 'zod'
+
+import { TravelPlanStatus } from '~/contexts/Travel/kernel/TravelPlan/domain/enums/TravelPlanStatus'
+import { TravelPlanId } from '~/contexts/Travel/kernel/TravelPlan/domain/ids/TravelPlanId'
+import type { TravelPlanRepository } from '~/contexts/Travel/kernel/TravelPlan/domain/repositories/TravelPlanRepository'
+import { TravelPlanTitle } from '~/contexts/Travel/kernel/TravelPlan/domain/value-objects/TravelPlanTitle'
+import { TravelPlanHttpApi } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/apis/TravelPlanHttpApi'
+import { TravelPlanRepositoryError, TravelPlanRepositoryErrorCode } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/errors/TravelPlanRepositoryError'
+import { TravelPlanRenameRequestSchema } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/schemas/TravelPlanRenameRequestSchema'
+import { TravelPlanResponseSchema } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/schemas/TravelPlanResponseSchema'
+import { HttpApiClient } from '~/support/Http/HttpApiClient'
+import { HttpMethod } from '~/support/Http/HttpMethod'
+import { HttpStatus } from '~/support/Http/HttpStatus'
+import { ApiRequestSchemaContractError } from '~/support/Http/errors/ApiRequestSchemaContractError'
+import { ApiResponseSchemaContractError } from '~/support/Http/errors/ApiResponseSchemaContractError'
+import { HttpApiError } from '~/support/Http/errors/HttpApiError'
+
+const response = {
+  destination: '直島',
+  end_date: '2026-10-14',
+  highlights: ['美術館'],
+  id: 'demo',
+  start_date: '2026-10-11',
+  status: TravelPlanStatus.Draft,
+  title: '秋の旅',
+}
+const planId = TravelPlanId.parse('demo')
+
+describe('TravelPlanHttpApi', () => {
+  it('TravelPlanRepository として findById の endpoint、method、response schema を選ぶ', async () => {
+    const client = new HttpApiClient(async () => response)
+    const request = vi.spyOn(client, 'request')
+    const repository: TravelPlanRepository = new TravelPlanHttpApi(client)
+
+    const plan = await repository.findById(planId)
+
+    expect(request).toHaveBeenCalledWith('/api/travel-plans/demo', {
+      method: HttpMethod.Get,
+      responseSchema: TravelPlanResponseSchema,
+    })
+    expect(plan.id).toBe(planId)
+    expect(plan.title).toBe(TravelPlanTitle.parse(response.title))
+  })
+
+  it('rename の Domain input を request candidate へ写し、両 schema を指定する', async () => {
+    const transport = vi.fn(async () => response)
+    const client = new HttpApiClient(transport)
+    const request = vi.spyOn(client, 'request')
+    const repository = new TravelPlanHttpApi(client)
+    const title = TravelPlanTitle.parse('新しい旅')
+
+    const plan = await repository.rename(planId, title)
+
+    expect(request).toHaveBeenCalledWith('/api/travel-plans/demo', {
+      body: { plan_title: '新しい旅' },
+      method: HttpMethod.Patch,
+      requestSchema: TravelPlanRenameRequestSchema,
+      responseSchema: TravelPlanResponseSchema,
+    })
+    expect(transport).toHaveBeenCalledWith('/api/travel-plans/demo', {
+      body: { plan_title: '新しい旅' },
+      method: HttpMethod.Patch,
+    })
+    expect(plan.id).toBe(planId)
+  })
+
+  it.each([
+    [new HttpApiError(new Error('not found'), HttpStatus.NotFound), TravelPlanRepositoryErrorCode.NotFound],
+    [new HttpApiError(new Error('conflict'), HttpStatus.Conflict), TravelPlanRepositoryErrorCode.Conflict],
+    [new HttpApiError(new Error('server failure'), 503), TravelPlanRepositoryErrorCode.Unavailable],
+    [new ApiResponseSchemaContractError(z.number().safeParse('bad').error!), TravelPlanRepositoryErrorCode.InvalidResponse],
+    [new ApiRequestSchemaContractError(z.number().safeParse('bad').error!), TravelPlanRepositoryErrorCode.Unexpected],
+  ])('technical failure を Repository Error %s に変換し cause を保持する', async (technicalError, expectedCode) => {
+    const client = new HttpApiClient(async () => response)
+    vi.spyOn(client, 'request').mockRejectedValue(technicalError)
+    const repository = new TravelPlanHttpApi(client)
+
+    const failure = await repository.findById(planId).catch(error => error)
+
+    expect(failure).toBeInstanceOf(TravelPlanRepositoryError)
+    expect(failure.code).toBe(expectedCode)
+    expect(failure.cause).toBe(technicalError)
+  })
+
+  it('Domain 再構成 failure を InvalidResponse として cause に保持する', async () => {
+    const client = new HttpApiClient(async () => ({ ...response, id: '  ' }))
+    const repository = new TravelPlanHttpApi(client)
+
+    const failure = await repository.findById(planId).catch(error => error)
+
+    expect(failure.code).toBe(TravelPlanRepositoryErrorCode.InvalidResponse)
+    expect(failure.cause).toBeInstanceOf(RangeError)
+  })
+
+  it('Repository Error の再変換は同じ instance を返す', () => {
+    const existing = TravelPlanRepositoryError.from(new HttpApiError(new Error('offline'), 503))
+
+    expect(TravelPlanRepositoryError.from(existing)).toBe(existing)
+  })
+})
