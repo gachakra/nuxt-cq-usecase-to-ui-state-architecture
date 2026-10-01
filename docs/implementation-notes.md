@@ -161,6 +161,10 @@ const response = await httpClient.request(
 
 Response は external value として受け取り、Response Schema が指定されている場合は transport boundary で parse する。
 
+現在の Request / Response Schema は同期 schema なので、両方の validation に `.parse()` を使用する。将来 async refinement / async transform を採用する場合は、該当する validation を `await schema.parseAsync(...)` に変更する必要がある。schema の性質が変わった時点で validation execution strategy を見直し、現在は async 対応を先行実装しない。[Zod の公式説明](https://zod.dev/basics)も参照。
+
+その場合も Request validation は送信前、Response validation は値を返す前に完了させる。失敗時は現在と同じく `ZodError` のみを対応する technical Error へ変換し、それ以外の throw / rejection は元の値を保持する。
+
 Schema が指定されていない場合に Domain / Application type を Client が推測しない。
 
 Sort / Pagination 等の実装を通して必要になった場合は、body だけでなく query / path parameter の validation ownership も具体的な usage から検討する。
