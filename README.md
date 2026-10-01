@@ -28,7 +28,7 @@ Declarative UI
 
 例えば、Communication / Transport は原則として UseCase の背後で扱われ、**UI は通信や送受信スキーマの都合に振り回されません。**
 
-## What this looks like in UI (UI ではどう見えるか)
+## What this looks like in UI (UI でどう見えるか)
 
 取得・編集・更新を行う Page は、Nuxt AsyncData や Command 用 state management の実装詳細を直接管理せず、Query / Command の Execution State と UI operation の接続に集中します。
 
@@ -106,6 +106,8 @@ async function updatePlan(): Promise<void> {
 
 <template>
   <div>
+    <Loading v-if="isLoading" />
+
     <header v-if="plan">
       <h1>{{ plan.name }}</h1>
       <span>{{ plan.status }}</span>
@@ -117,7 +119,7 @@ async function updatePlan(): Promise<void> {
       type="number"
     >
     <button
-      :disabled="isLoading"
+      :disabled="!plan || isSaving"
       @click="updatePlan"
     >
       更新
@@ -170,6 +172,10 @@ const planResponse = await useFetch<Plan>(
 const plan = planResponse.data
 const isSaving = ref(false)
 const errorMessage = ref<string | null>(null)
+
+const isLoading = computed(
+  () => planResponse.pending.value || isSaving.value,
+)
 
 if (planResponse.error.value) {
   if (planResponse.error.value.statusCode === 404) {
@@ -229,6 +235,8 @@ async function updatePlan(): Promise<void> {
 
 <template>
   <div v-if="plan">
+    <Loading v-if="isLoading" />
+
     <header>
       <h1>{{ plan.name }}</h1>
       <span>{{ plan.status }}</span>
@@ -318,7 +326,7 @@ Query は Reactive State として扱えても Command だけ命令的な state 
 Query / Command をそれぞれの実行特性に適した Execution へ接続すると、[冒頭の canonical sample](#what-this-looks-like-in-ui) の形になります。
 
 ```ts
-// 例3: 冒頭のサンプルと同じコード template は省略
+// 例3: 冒頭のサンプルとほとんど同じコード template は省略
 // Query と Command を共通の vocabulary で扱う
 // 状態管理も簡素になる
 
@@ -389,7 +397,7 @@ async function updatePlan(): Promise<void> {
 
 </details>
 
-## Why this architecture exists (なぜこの Architecture が必要なのか)
+## Why this architecture exists (なぜこの設計が必要なのか)
 
 この Architecture は、小さな機能に必要以上の構造を持ち込まずに始められる一方で、**機能・Domain・コード量・開発者が増えた場合にも、責務と依存関係を追い続けられる構造**を想定しています。
 
@@ -437,9 +445,9 @@ UseCase の背後には必要な責務だけを持たせることができ、実
 
 AI が必要なコードを特定しやすくなり、不要な探索や Context 消費を抑えやすくなることが期待できます。
 
-## Naming and coding style (命名とコードの書き方)
+## Naming and coding style (命名とコードの書き味)
 
-この Repository の Naming、Object structure、File placement、Import style には、一般的な Frontend の慣習とは少し異なる部分があります。そのため、最初は違和感を覚える箇所があるかもしれません。
+このリポジトリの Naming、Object structure、File placement、Import style には、一般的な Frontend の慣習とは少し異なる部分があります。そのため、最初はコードの書き味に違和感を覚える箇所があるかもしれません。
 
 ここでは既存の Convention をそのまま出発点とするのではなく、**何が人にとって読みやすいか、Concept の意味や ownership を追いやすいか、関連するコードを発見しやすいか**を改めて考え、それぞれのルールを決めています。
 
@@ -447,9 +455,13 @@ AI が必要なコードを特定しやすくなり、不要な探索や Context
 
 特にこの Architecture は、小規模な画面だけで完結する構成ではなく、機能・Domain・開発者が増えた場合にも、コードの意味と配置を追い続けられる構造を想定しています。
 
-そのため、短いコードでの簡潔さだけではなく、規模が大きくなったときの Semantic consistency、Responsibility separation、Explicit dependency、IDE discoverability を重視しています。
+そのため、短いコードでの簡潔さや一般的な Frontend convention への適合だけではなく、規模が大きくなったときの Semantic consistency、Responsibility separation、Explicit dependency、IDE discoverability を重視しています。
 
-## Error Architecture (Error の設計)
+同じ理由から、small internal Domain / Application API では、micro-level な tree-shaking を常に最優先にはしていません。例えば Concept に自然に属する operation は、細かな bundle optimization のためだけに standalone function へ分解せず、`TravelPlan.new()` や `UserId.parse()` のように Conceptual Namespace、Readability、IDE Discoverability、Semantic Cohesion を優先します。
+
+一方で、large optional dependency や実際に bundle size へ影響する境界では、module boundary、ESM、dynamic import、code splitting、side effects、実測した bundle size を重視します。
+
+## Error Architecture (エラーの設計)
 
 一貫した Execution / watcher 機構と併せて Error Architecture を提供することで、Query / Command の error handling も同じ vocabulary で記述でき、Page ごとの実装をシンプルに保てます。
 
