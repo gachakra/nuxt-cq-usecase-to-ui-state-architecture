@@ -277,7 +277,7 @@ const planResponse = await useAsyncData(
 
 // 例2: Command 部分のみ抜粋
 // かなり構造化されているが、Queryと非対称 状態管理が散らばる
-// 宣言的なコードと命令的なコードが混在する
+// 宣言的なコードと命令的なコードが混在
 
 const isSaving = ref(false)
 const errorMessage = ref<string | null>(null)
@@ -318,8 +318,8 @@ Query は Reactive State として扱えても Command だけ命令的な state 
 Query / Command をそれぞれの実行特性に適した Execution へ接続すると、[冒頭の canonical sample](#what-this-looks-like-in-ui) の形になります。
 
 ```ts
-// 例3: template は省略
-// 冒頭のサンプルと同じコード Query と Command を共通の vocabulary で扱う
+// 例3: 冒頭のサンプルと同じコード template は省略
+// Query と Command を共通の vocabulary で扱う
 // 状態管理も簡素になる
 
 /* ===== Command / Query Executions ===== */
@@ -381,9 +381,9 @@ async function updatePlan(): Promise<void> {
 
 1. Query / Command の実行状態は Execution が所有する
 2. UI は Execution State から data / loading を宣言的に導出する
-3. Query data と編集用 Form State を分離する
-4. current data の synchronization と State Transition に対する reaction を明示的に接続する
-5. Command の開始は UI event から明示する
+3. 取得した Query data と、ユーザーが編集中の Form State を分離する
+4. Query data の Form への同期や、success / failure 後の処理は reaction として明示的に接続する
+5. Command の実行は UI event から明示的に開始する
 
 これにより、Query / Command 固有の semantics を保ちながら、UI からは一貫した vocabulary で扱えます。
 
