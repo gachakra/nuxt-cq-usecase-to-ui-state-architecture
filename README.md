@@ -391,6 +391,10 @@ async function updatePlan(): Promise<void> {
 
 ## Why this architecture exists (なぜこの Architecture が必要なのか)
 
+この Architecture は、小さな機能に必要以上の構造を持ち込まずに始められる一方で、**機能・Domain・コード量・開発者が増えた場合にも、責務と依存関係を追い続けられる構造**を想定しています。
+
+規模が大きくなるほど、個々のコードの短さだけではなく、何のためのコードなのか、どこに置かれるべきなのか、何に依存しているのかを一貫して判断できることが重要になります。
+
 この Architecture は、大きく3つの問題意識から構成されています。
 
 ```text
@@ -427,6 +431,24 @@ UseCase の背後には必要な責務だけを持たせることができ、実
 
 完璧な分類はありませんが、責務をどう分け、どこへ配置し、いかに UI までつなぐかについて一定のルールを持つことで迷いを減らし、Architecture を考えるうえでの整理につながればと考えています。
 
+## Human Readable / AI Friendly (人にも AI にも読みやすい構造)
+
+もしプロジェクト構築の初期段階から、ある程度決まった方法で責務・境界・依存関係を明示的に構造化できれば、それは Human Readable であるだけでなく、AI Friendly な Architecture にもつながります。
+
+AI が必要なコードを特定しやすくなり、不要な探索や Context 消費を抑えやすくなることが期待できます。
+
+## Naming and coding style (命名とコードの書き方)
+
+この Repository の Naming、Object structure、File placement、Import style には、一般的な Frontend の慣習とは少し異なる部分があります。そのため、最初は違和感を覚える箇所があるかもしれません。
+
+ここでは既存の Convention をそのまま出発点とするのではなく、**何が人にとって読みやすいか、Concept の意味や ownership を追いやすいか、関連するコードを発見しやすいか**を改めて考え、それぞれのルールを決めています。
+
+例えば、Domain-first naming、Concept に属する operation の配置、明示的な dependency、責務ごとの File organization なども、その考え方に基づいています。
+
+特にこの Architecture は、小規模な画面だけで完結する構成ではなく、機能・Domain・開発者が増えた場合にも、コードの意味と配置を追い続けられる構造を想定しています。
+
+そのため、短いコードでの簡潔さだけではなく、規模が大きくなったときの Semantic consistency、Responsibility separation、Explicit dependency、IDE discoverability を重視しています。
+
 ## Error Architecture (Error の設計)
 
 一貫した Execution / watcher 機構と併せて Error Architecture を提供することで、Query / Command の error handling も同じ vocabulary で記述でき、Page ごとの実装をシンプルに保てます。
@@ -434,12 +456,6 @@ UseCase の背後には必要な責務だけを持たせることができ、実
 `UseCaseError` / `UiError` / `traceId` などによって Error の意味と責務を保ちながら変換し、original cause / stack trace を辿れる traceability を可能な限り維持します。
 
 また、**Error の変換だけでなく、ユーザーへ表示する message をどの責務で生成・決定するかも追える構造**とし、lower-level Error や HTTP response から Page が直接 message を組み立てないようにします。
-
-## Human Readable / AI Friendly (人にも AI にも読みやすい構造)
-
-もしプロジェクト構築の初期段階から、ある程度決まった方法で責務・境界・依存関係を明示的に構造化できれば、それは Human Readable であるだけでなく、AI Friendly な Architecture にもつながります。
-
-AI が必要なコードを特定しやすくなり、不要な探索や Context 消費を抑えやすくなることが期待できます。
 
 ## First vertical slice (最初の縦断実装)
 
