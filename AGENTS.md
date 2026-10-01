@@ -404,6 +404,7 @@ Target layout と legacy layout を同一 mechanism 内で混在させない。
 - semantic に異なる declaration / processing step の間には空行を入れる。
 - named class / interface declaration が複数 member を持つなど compact でなくなる場合は、opening brace と最初の member の間に空行を入れる。単一 member の very small declaration では省略してよい。
 - function declaration / method / constructor が複数 statement / declaration / processing phase を持つなど compact でなくなる場合は、opening brace と最初の statement の間に空行を入れる。単一 statement の very small body では省略してよい。
+- opening brace 直後の空行は、その body の直下の処理構造で判断する。`try/catch` が関数本体の唯一の top-level processing unit なら、内側の長さだけを理由に `try` 前へ空行を入れない。
 - opening spacing は固定の line count threshold ではなく scanability を基準に判断する。
 - Architecture Contract の member は視覚的に分離する。
 - simple な return object の property 間には機械的な空行を入れない。
