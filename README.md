@@ -173,6 +173,10 @@ const plan = planResponse.data
 const isSaving = ref(false)
 const errorMessage = ref<string | null>(null)
 
+const isLoading = computed(
+  () => planResponse.pending.value || isSaving.value,
+)
+
 if (planResponse.error.value) {
   if (planResponse.error.value.statusCode === 404) {
     errorMessage.value = 'プランが見つかりません。'
@@ -231,6 +235,8 @@ async function updatePlan(): Promise<void> {
 
 <template>
   <div v-if="plan">
+    <Loading v-if="isLoading" />
+
     <header>
       <h1>{{ plan.name }}</h1>
       <span>{{ plan.status }}</span>
