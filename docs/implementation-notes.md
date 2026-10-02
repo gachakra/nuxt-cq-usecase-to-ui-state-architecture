@@ -430,33 +430,241 @@ invocation identity
 
 内部 identity は concrete な DevTools / Observability requirement が出るまでは public API に追加しない。
 
-## Logging
+## Execution Logging / Error Trace Design
 
-Logging mechanism を充実させる。
+> Draft: architecture discussion 用の設計案。実装前に responsibility / vocabulary / output format をレビューする。
 
-候補:
+Logging は Error semantics の変換とは分離し、**Error をその場で別の State / Response / result へ受け止める terminal boundary** を主な Error observation point とする。
 
 ```text
-Logger abstraction
-Structured Logging
+Repository catch
+→ technical failure を Repository Error へ意味変換
+→ original cause を保持
+→ 原則 log しない
 
-QueryExecution lifecycle
-CommandExecution lifecycle
+UseCase catch
+→ lower-level Error を UseCase Error へ意味変換
+→ original cause を保持
+→ 原則 log しない
 
-UseCase start
-UseCase success
-UseCase failure
+CQ Execution
+→ UseCase failure を Reactive Execution State へ受け止める
+→ terminal boundary として Error log
 
-HTTP request
-HTTP response
-HTTP failure
+UseCase direct caller
+→ caller 自身が try / catch
+→ caller が Error を処理して伝播を終える場合は terminal boundary として Error log
 
-traceId correlation
+watchQueryExecution / watchCommandExecution
+→ imperative UI reaction の発火を debug log
+→ Error trace 自体は重複出力しない
 ```
 
-CQ Execution の処理中へ logging point を追加することも検討する。
+Repository / UseCase の catch は Logging point ではなく Error meaning conversion point として扱う。同じ failure を layer ごとに繰り返し出力せず、cause chain を保持したまま terminal boundary で一度観測できる形を優先する。
 
-ただし Execution lifecycle semantics と Logging responsibility は分離し、Logging のために Execution の public semantics を変更しない。
+### ExecutionLogger
+
+CQ Execution 固有の logging policy / vocabulary は Architecture 側の `ExecutionLogger` が所有する案を第一候補とする。
+
+```text
+createQueryExecution
+createCommandExecution
+watchQueryExecution
+watchCommandExecution
+        ↓
+framework/.../ExecutionLogger
+        ↓
+support/Loggers
+```
+
+責務は次のように分ける。
+
+```text
+ExecutionLogger
+→ Query / Command Execution の何を logging event とするか
+→ debug / error 等の level
+→ key / invocationId / UseCase 等の Execution identity
+→ event title / metadata vocabulary
+
+support/Loggers
+→ 実際の出力 mechanism
+→ server / client の出力
+→ Error / stack / cause chain の formatting
+```
+
+`createQueryExecution` / `createCommandExecution` が generic な `Loggers.error(...)` の message / metadata policy を直接組み立てるのではなく、例えば次のような concept-owned API を検討する。
+
+```ts
+ExecutionLogger.queryFailed({
+  key,
+  useCase,
+  error,
+})
+
+ExecutionLogger.commandFailed({
+  useCase,
+  invocationId,
+  error,
+})
+```
+
+現時点では Logger interface / DI mechanism を先に一般化しない。まず concrete な Execution logging vocabulary を Vertical Slice で検証する。
+
+### Terminal Boundary
+
+CQ Execution を利用する場合、UseCase が throw した Error を Execution State へ吸収する地点を terminal boundary とみなす。
+
+```text
+QueryUseCase throws
+→ createQueryExecution catches
+→ Error log
+→ same Error を Nuxt AsyncData へ伝える
+→ AsyncData.error
+
+CommandUseCase throws
+→ createCommandExecution catches
+→ Error log
+→ same Error instance を CommandExecution failure completion / error snapshot へ保持
+```
+
+Query は SSR で実行される場合もあるため、Execution failure logging は client-only にしない。runtime-specific な出力先や `runtime: server | client` 等の共通 metadata は、可能な限り低レベル Logging mechanism 側で扱う。
+
+UseCase は Execution を経由せず直接呼び出してもよい。その場合は caller が `try / catch` を所有し、そこで Error を別の result / response / UI reaction へ受け止めて伝播を終えるなら、その caller が terminal boundary となる。
+
+```ts
+try {
+  return await planUpdateUseCase.execute(input)
+} catch (error) {
+  // terminal boundary として同じ Error trace format で出力する
+  // caller-specific な failure handling
+}
+```
+
+したがって Error trace format は CQ Execution 専用にせず、direct UseCase call でも再利用できる generic Logging mechanism とする。
+
+### Error Trace
+
+Error は message / stack を抽出した別 object に変換せず、**Error instance 自体を Logger へ渡す**。
+
+```text
+UseCaseError
+  cause → RepositoryError
+    cause → ApiError
+      cause → native / transport Error
+```
+
+`support/Loggers` は Error の `cause` chain を辿り、各 Error を人間が追いやすい形式で出力する。
+
+現時点では専用の `ErrorTraceFormatter` abstraction は作らず、formatting が独立 responsibility として十分に育った場合に抽出を検討する。
+
+Error block の title は debugging 用途として `error.constructor.name` を利用する案とする。これは永続的な machine-readable Error identity としては扱わず、将来 stable Error code 等が必要になった場合は別 concept として検討する。
+
+`Error.message` は developer / logging 向けの Error summary として利用する。現時点では `title` / `debugMessage` 等の追加 field は導入しない。User-facing message は Presentation で `UiError` へ変換する責務と分離する。
+
+想定 format:
+
+```text
+Command execution failed
+boundary: CommandExecution
+useCase: TravelPlanUpdateUseCase
+invocationId: 7
+runtime: client
+
+[TravelPlanUpdateUseCaseError]
+Failed to update travel plan
+    at TravelPlanUpdateUseCase.execute (...)
+    at async executeCommand (...)
+
+[TravelPlanRepositoryError]
+Failed to persist travel plan
+    at TravelPlanHttpApi.update (...)
+    at async TravelPlanUpdateUseCase.execute (...)
+
+[HttpApiError]
+PATCH /api/travel-plans/123 failed with status 409
+    at HttpApiClient.request (...)
+    at async TravelPlanHttpApi.update (...)
+```
+
+各 Error block 内では message と最初の stack frame の間に空行を入れず、Error block 同士を1行空ける。native `error.stack` に含まれる先頭の `ErrorName: message` と title / message が重複する場合は、stack frame 部分だけを利用する等の整形を検討する。
+
+Query の例:
+
+```text
+Query execution failed
+boundary: QueryExecution
+useCase: TravelPlanFindUseCase
+key: travel-plan:detail:123
+runtime: server
+
+[TravelPlanFindUseCaseError]
+Failed to find travel plan
+    at TravelPlanFindUseCase.execute (...)
+    at async executeQuery (...)
+```
+
+Execution を通さない direct call でも Error block 以下は同じ format とする。
+
+```text
+UseCase execution failed
+boundary: SomeServerHandler
+useCase: TravelPlanUpdateUseCase
+runtime: server
+
+[TravelPlanUpdateUseCaseError]
+Failed to update travel plan
+    at TravelPlanUpdateUseCase.execute (...)
+    at async SomeServerHandler (...)
+```
+
+### Execution Identity / Watcher Logging
+
+Query failure では `QueryExecution.key` を識別情報として利用する。
+
+Command では Query のような State-sharing key は導入せず、concurrent invocation の correlation が必要な logging point では内部の monotonic な `invocationId` / `invocationSequence` を利用する。
+
+`invocationId` だけでは何の Command か判別できないため、UseCase の識別名も併記する。debugging 用途では `commandUseCase.constructor.name` 等から `TravelPlanUpdateUseCase` を取得する案を検討する。
+
+Watcher logging は Error observation point ではなく、Presentation reaction が実際に発火したことを確認する debug event とする。
+
+```text
+query.watch.dataUpdated
+query.watch.failure
+
+command.watch.success
+command.watch.failure
+```
+
+Watcher で同じ full stack trace を再出力せず、Query key、Command invocation identity、callback kind 等を使って Execution failure log と correlation できる形を目指す。
+
+### Additional Candidates
+
+実装を進めながら、必要性が確認できたものから次を検討する。
+
+```text
+Execution start / success debug log
+durationMs
+
+HTTP request / response / failure
+traceId / errorId correlation
+
+structured logging
+Observability provider integration
+```
+
+Input / Output / HTTP body 等は credential や personal data を含む可能性があるため、debug convenience のために無条件で logging metadata へ載せない。
+
+### Open Questions
+
+この Draft PR では特に次を協議する。
+
+1. terminal boundary という logging ownership の定義でよいか。
+2. Architecture-owned abstraction 名は `ExecutionLogger` が適切か。
+3. terminal boundary の metadata 名は `boundary` が適切か。値は `CommandExecution` / `QueryExecution` / direct caller 名でよいか。
+4. Application Operation の識別 metadata は `useCase` が適切か、それともより generic な `operation` がよいか。
+5. `constructor.name` を debugging 用 display identity として利用してよいか。
+6. terminal failure log では full cause trace を常に出すか、development / debug configuration によって表示量を切り替えるか。
+7. watcher debug log に Command `invocationId` をどこまで露出させるか。public API を増やさず internal logging metadata として扱えるか。
 
 ## Support
 
