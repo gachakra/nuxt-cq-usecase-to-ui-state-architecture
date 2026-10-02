@@ -73,7 +73,7 @@ const isLoading = computed(() => isFetching.value || isSaving.value)
 
 /* ===== Synchronization / Reactions ===== */
 
-watchQueryExecution(planFindQuery, {
+watchQueryExecution(planFindQuery, { // DOM 操作を伴う reaction は必要に応じて DOM 更新を待つ
   onDataUpdated(plan) {
     form.value = TravelPlanEditForm.fromPlan(plan)
   },
