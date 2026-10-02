@@ -234,25 +234,27 @@ async function updatePlan(): Promise<void> {
 </script>
 
 <template>
-  <div v-if="plan"> <!-- 取得後の Response data を直接編集するため、取得前は Form を表示しない -->
+  <div>
     <Loading v-if="isLoading" />
 
-    <header>
-      <h1>{{ plan.name }}</h1>
-      <span>{{ plan.status }}</span>
-    </header>
+    <div v-if="plan"> <!-- 取得後の Response data を直接編集するため、取得前は Form を表示しない -->
+      <header>
+        <h1>{{ plan.name }}</h1>
+        <span>{{ plan.status }}</span>
+      </header>
 
-    <input v-model="plan.name">
-    <input
-      v-model.number="plan.budget"
-      type="number"
-    >
-    <button
-      :disabled="isSaving"
-      @click="updatePlan"
-    >
-      更新
-    </button>
+      <input v-model="plan.name">
+      <input
+        v-model.number="plan.budget"
+        type="number"
+      >
+      <button
+        :disabled="isSaving"
+        @click="updatePlan"
+      >
+        更新
+      </button>
+    </div>
 
     <p v-if="errorMessage">
       {{ errorMessage }}
