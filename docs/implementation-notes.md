@@ -170,6 +170,69 @@ Schema が指定されていない場合に Domain / Application type を Client
 Sort / Pagination 等の実装を通して必要になった場合は、body だけでなく query / path parameter の validation ownership も具体的な usage から検討する。
 headers / query を渡す必要が生じた場合は `HttpApiRequestOptions` に公開し、`HttpApiTransport` と provider の transport 実装まで同時に通す。現在は利用する operation がないため追加しない。
 
+### API Schema DSL / null・undefined Boundary
+
+Zod の上に API Contract 用の薄い DSL / vocabulary を設けることを検討する。独自 Validation Framework や Zod の置き換えを目的にせず、Transport Boundary で繰り返す contract semantics に名前を与える。
+
+特に次の境界を曖昧にしない。
+
+```text
+undefined
+→ property absent / unspecified
+
+null
+→ explicit no value
+
+[]
+→ explicit empty collection
+
+''
+→ explicit empty string
+```
+
+`undefined` / `null` / empty value を同一視するか、異なる意味として保持するかは Contract ごとに明示する。必要な場合のみ Zod transform / preprocess による normalization を行い、validation と normalization の responsibility は概念上分ける。
+
+候補となる vocabulary:
+
+```text
+Required
+├─ requiredValue
+├─ requiredArray
+└─ requiredObject
+
+Optional
+├─ optionalValue
+├─ optionalArray
+└─ optionalObject
+
+Boolean
+├─ booleanValue
+└─ ternaryBoolean
+
+Normalization
+├─ null → undefined
+├─ undefined → null
+├─ empty string → undefined
+└─ empty string → null
+```
+
+`nullableValue` / `optionalNullableValue`、non-empty collection、PATCH / Update semantics 等は concrete API Contract が必要になった時点で追加を検討する。同じ Type shape でも `undefined = unchanged`, `null = clear` のように semantic が異なる場合は別 Concept として扱う。
+
+Request / Response がほぼ同じ shape で Response にだけ field が追加される場合の `response-only`、Request にだけ存在する `request-only` も検討対象とする。ただしこれは value presence ではなく Contract Role なので、Zod の `.extend()` 等の composition で十分かを先に確認する。
+
+DSL の public API を先に網羅的に設計しない。
+
+```text
+Concrete Transport Schema
+→ 繰り返す Contract Pattern
+→ Named Concept
+→ Reusable Vocabulary
+```
+
+の順で、TravelPlan を含む実際の Vertical Slice から抽出する。
+
+大規模な Client / Server evolution も考慮し、Contract の意味を厳密にすることと、Contract の進化に対して許容範囲を持たせることを分けて設計する。たとえば known field の semantics は厳密に保ちつつ、Response への additive field をどこまで許容するかは compatibility policy として別途策定する。
+
 ### HTTP Errors
 
 HTTP / API Boundary の technical failure は、native `Error` を基底とする `ApiError` hierarchy で扱う。
