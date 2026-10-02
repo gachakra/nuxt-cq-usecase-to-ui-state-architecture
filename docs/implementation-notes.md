@@ -315,6 +315,55 @@ loading / error / empty state
 
 Architecture Framework を先に大量実装せず、具体的な UI / Application Operation から必要な mechanism を抽出する。
 
+## Query / Command Execution Identity
+
+QueryExecution の key は Query State の identity として扱う。
+
+```text
+same key
+→ same Query State / cache identity
+→ State sharing の意図を持つ
+```
+
+UseCase と input が同じでも、Page / UI scope が異なれば同じ Reactive State を共有したいとは限らない。したがって、UseCase identity や input から key を暗黙生成せず、`createQueryExecution` の caller が毎回 explicit に指定する。
+
+```text
+UseCase
+→ Query key を知らない
+
+createQueryExecution caller
+→ State sharing の意図を key として明示する
+
+QueryExecution
+→ 実際に使用している key を identity として保持する
+```
+
+debugging / inspection で Execution を識別できるよう、QueryExecution から resolved key を readonly で参照できる形を検討する。watcher callback へ key metadata を追加すること自体は目的にせず、必要なら Execution 自身から参照する。
+
+CommandExecution には Query と同じ意味の key を導入しない。Command の各 invocation は独立した Application Operation であり、Query のような cache / State sharing identity を持たない。
+
+複数 invocation を内部で識別する必要がある場合は、monotonic な `invocationSequence` / `invocationId` 等を利用する。
+
+```text
+CommandExecution
+├─ invocation 1
+├─ invocation 2
+└─ invocation 3
+```
+
+これは debugging / completion correlation のための identity であり、旧来の `revision` のような latest-only control として扱わない。
+
+```text
+invocation identity
+→ completion の識別
+
+× 先行 invocation の無効化
+× latest-only 判定
+× completion suppression
+```
+
+内部 identity は concrete な DevTools / Observability requirement が出るまでは public API に追加しない。
+
 ## Logging
 
 Logging mechanism を充実させる。
@@ -359,6 +408,41 @@ DateTimes
 generic utility collection を増やすこと自体を目的にしない。
 
 Domain / Application / Architecture Meaning を持つ処理を `support/` に逃がさず、複数の concrete usage が成立したものから抽出する。
+
+## Context Integration
+
+Context 同士を直接依存させることを基本形にはせず、dependency の意味に応じて接続方法を選ぶ。
+
+```text
+UI 上で複数 Context の State を組み合わせる
+→ Presentation で複数 Execution を compose
+
+Application Operation の成立に他 Context の能力が同期的に必要
+→ Consumer-owned Port / Adapter
+
+Operation 完了後に他 Context が独立して反応する
+→ Application / Domain Event
+
+logging / tracing / metrics 等の Observability
+→ technical observation point / Adapter
+```
+
+Context 間通信を一律に UI composition や Event へ寄せない。特に synchronous dependency を Event request / response で擬似 RPC 化しない。
+
+Auth は Authentication / Session / Authorization を一括して同じ接続方法にせず、少なくとも次を分けて検討する。
+
+```text
+UI visibility
+→ Presentation で Auth / permission State を compose
+
+current actor / Application authorization
+→ UseCase が必要とする narrow Port / Policy を通す
+
+Server-side enforcement
+→ Server が authoritative に保証する
+```
+
+Observability については Domain / Application UseCase から Monitoring provider を直接呼ぶ形を基本にせず、HTTP boundary、UseCase / Execution lifecycle、Application Event 等の既存 boundary を observation point として利用する。
 
 ## Additional Contexts
 
