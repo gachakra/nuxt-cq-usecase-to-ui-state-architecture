@@ -76,7 +76,7 @@ const isLoading = computed(() => isFetching.value || isSaving.value)
 watchQueryExecution(planFindQuery, {
   onDataUpdated(plan) {
     form.value = TravelPlanEditForm.fromPlan(plan)
-    // DOM 操作を伴う処理を書く場合は、hydration 後など必要に応じて DOM 更新を待つ
+    // DOM 操作を伴う場合は import.meta.client で guard し、hydration 後など必要に応じて DOM 更新を待つ
   },
   onFailure(error) {
     errorMessage.value = error.userMessage
