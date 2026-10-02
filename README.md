@@ -50,7 +50,7 @@ const planUpdateUseCase = useTravelPlanUpdateUseCase()
 /* ===== Command / Query Executions ===== */
 
 const planFindQuery = createQueryExecution(
-  `travel-plan:detail:${planId}`,
+  `travel-plan:detail:${planId}`, // State sharing の意図を明示するため key は暗黙生成しない
   planFindUseCase,
   () => ({ id: planId }), // UseCase へ渡す引数を実行時に生成
   { initial: 'server' }, // Server で初回実行
@@ -335,7 +335,7 @@ Query / Command をそれぞれの実行特性に適した Execution へ接続�
 /* ===== Command / Query Executions ===== */
 
 const planFindQuery = createQueryExecution(
-  `travel-plan:detail:${planId}`,
+  `travel-plan:detail:${planId}`, // State sharing の意図を明示するため key は暗黙生成しない
   planFindUseCase,
   () => ({ id: planId }), // UseCase へ渡す引数を実行時に生成
   { initial: 'server' }, // Server で初回実行
