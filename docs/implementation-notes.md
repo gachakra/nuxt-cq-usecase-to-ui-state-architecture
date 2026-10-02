@@ -384,9 +384,12 @@ QueryExecution の key は Query State の identity として扱う。
 
 ```text
 same key
+→ same logical Query contract
 → same Query State / cache identity
 → State sharing の意図を持つ
 ```
+
+同じ key を共有する caller 間では、Query の意味、返す data contract、query execution function、および `deep` 等の shared state に影響する設定が整合している必要がある。別の input による独立した結果や、異なる Query semantics / data contract を扱う場合は別 key とする。
 
 UseCase と input が同じでも、Page / UI scope が異なれば同じ Reactive State を共有したいとは限らない。したがって、UseCase identity や input から key を暗黙生成せず、`createQueryExecution` の caller が毎回 explicit に指定する。
 
@@ -395,13 +398,13 @@ UseCase
 → Query key を知らない
 
 createQueryExecution caller
-→ State sharing の意図を key として明示する
+→ State sharing の意図と logical Query contract を key として明示する
 
 QueryExecution
 → 実際に使用している key を identity として保持する
 ```
 
-debugging / inspection で Execution を識別できるよう、QueryExecution から resolved key を readonly で参照できる形を検討する。watcher callback へ key metadata を追加すること自体は目的にせず、必要なら Execution 自身から参照する。
+`QueryExecution.key` は readonly の public contract として現在の resolved key を公開する。debugging / inspection では Execution 自身から参照し、watcher callback へ key metadata を追加すること自体は目的にしない。
 
 CommandExecution には Query と同じ意味の key を導入しない。Command の各 invocation は独立した Application Operation であり、Query のような cache / State sharing identity を持たない。
 
