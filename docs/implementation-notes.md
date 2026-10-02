@@ -170,6 +170,69 @@ Schema が指定されていない場合に Domain / Application type を Client
 Sort / Pagination 等の実装を通して必要になった場合は、body だけでなく query / path parameter の validation ownership も具体的な usage から検討する。
 headers / query を渡す必要が生じた場合は `HttpApiRequestOptions` に公開し、`HttpApiTransport` と provider の transport 実装まで同時に通す。現在は利用する operation がないため追加しない。
 
+### API Schema DSL / null・undefined Boundary
+
+Zod の上に API Contract 用の薄い DSL / vocabulary を設けることを検討する。独自 Validation Framework や Zod の置き換えを目的にせず、Transport Boundary で繰り返す contract semantics に名前を与える。
+
+特に次の境界を曖昧にしない。
+
+```text
+undefined
+→ property absent / unspecified
+
+null
+→ explicit no value
+
+[]
+→ explicit empty collection
+
+''
+→ explicit empty string
+```
+
+`undefined` / `null` / empty value を同一視するか、異なる意味として保持するかは Contract ごとに明示する。必要な場合のみ Zod transform / preprocess による normalization を行い、validation と normalization の responsibility は概念上分ける。
+
+候補となる vocabulary:
+
+```text
+Required
+├─ requiredValue
+├─ requiredArray
+└─ requiredObject
+
+Optional
+├─ optionalValue
+├─ optionalArray
+└─ optionalObject
+
+Boolean
+├─ booleanValue
+└─ ternaryBoolean
+
+Normalization
+├─ null → undefined
+├─ undefined → null
+├─ empty string → undefined
+└─ empty string → null
+```
+
+`nullableValue` / `optionalNullableValue`、non-empty collection、PATCH / Update semantics 等は concrete API Contract が必要になった時点で追加を検討する。同じ Type shape でも `undefined = unchanged`, `null = clear` のように semantic が異なる場合は別 Concept として扱う。
+
+Request / Response がほぼ同じ shape で Response にだけ field が追加される場合の `response-only`、Request にだけ存在する `request-only` も検討対象とする。ただしこれは value presence ではなく Contract Role なので、Zod の `.extend()` 等の composition で十分かを先に確認する。
+
+DSL の public API を先に網羅的に設計しない。
+
+```text
+Concrete Transport Schema
+→ 繰り返す Contract Pattern
+→ Named Concept
+→ Reusable Vocabulary
+```
+
+の順で、TravelPlan を含む実際の Vertical Slice から抽出する。
+
+大規模な Client / Server evolution も考慮し、Contract の意味を厳密にすることと、Contract の進化に対して許容範囲を持たせることを分けて設計する。たとえば known field の semantics は厳密に保ちつつ、Response への additive field をどこまで許容するかは compatibility policy として別途策定する。
+
 ### HTTP Errors
 
 HTTP / API Boundary の technical failure は、native `Error` を基底とする `ApiError` hierarchy で扱う。
@@ -315,6 +378,58 @@ loading / error / empty state
 
 Architecture Framework を先に大量実装せず、具体的な UI / Application Operation から必要な mechanism を抽出する。
 
+## Query / Command Execution Identity
+
+QueryExecution の key は Query State の identity として扱う。
+
+```text
+same key
+→ same logical Query contract
+→ same Query State / cache identity
+→ State sharing の意図を持つ
+```
+
+同じ key を共有する caller 間では、Query の意味、返す data contract、query execution function、および `deep` 等の shared state に影響する設定が整合している必要がある。別の input による独立した結果や、異なる Query semantics / data contract を扱う場合は別 key とする。
+
+UseCase と input が同じでも、Page / UI scope が異なれば同じ Reactive State を共有したいとは限らない。したがって、UseCase identity や input から key を暗黙生成せず、`createQueryExecution` の caller が毎回 explicit に指定する。
+
+```text
+UseCase
+→ Query key を知らない
+
+createQueryExecution caller
+→ State sharing の意図と logical Query contract を key として明示する
+
+QueryExecution
+→ 実際に使用している key を identity として保持する
+```
+
+`QueryExecution.key` は readonly の public contract として現在の resolved key を公開する。debugging / inspection では Execution 自身から参照し、watcher callback へ key metadata を追加すること自体は目的にしない。
+
+CommandExecution には Query と同じ意味の key を導入しない。Command の各 invocation は独立した Application Operation であり、Query のような cache / State sharing identity を持たない。
+
+複数 invocation を内部で識別する必要がある場合は、monotonic な `invocationSequence` / `invocationId` 等を利用する。
+
+```text
+CommandExecution
+├─ invocation 1
+├─ invocation 2
+└─ invocation 3
+```
+
+これは debugging / completion correlation のための identity であり、旧来の `revision` のような latest-only control として扱わない。
+
+```text
+invocation identity
+→ completion の識別
+
+× 先行 invocation の無効化
+× latest-only 判定
+× completion suppression
+```
+
+内部 identity は concrete な DevTools / Observability requirement が出るまでは public API に追加しない。
+
 ## Logging
 
 Logging mechanism を充実させる。
@@ -359,6 +474,41 @@ DateTimes
 generic utility collection を増やすこと自体を目的にしない。
 
 Domain / Application / Architecture Meaning を持つ処理を `support/` に逃がさず、複数の concrete usage が成立したものから抽出する。
+
+## Context Integration
+
+Context 同士を直接依存させることを基本形にはせず、dependency の意味に応じて接続方法を選ぶ。
+
+```text
+UI 上で複数 Context の State を組み合わせる
+→ Presentation で複数 Execution を compose
+
+Application Operation の成立に他 Context の能力が同期的に必要
+→ Consumer-owned Port / Adapter
+
+Operation 完了後に他 Context が独立して反応する
+→ Application / Domain Event
+
+logging / tracing / metrics 等の Observability
+→ technical observation point / Adapter
+```
+
+Context 間通信を一律に UI composition や Event へ寄せない。特に synchronous dependency を Event request / response で擬似 RPC 化しない。
+
+Auth は Authentication / Session / Authorization を一括して同じ接続方法にせず、少なくとも次を分けて検討する。
+
+```text
+UI visibility
+→ Presentation で Auth / permission State を compose
+
+current actor / Application authorization
+→ UseCase が必要とする narrow Port / Policy を通す
+
+Server-side enforcement
+→ Server が authoritative に保証する
+```
+
+Observability については Domain / Application UseCase から Monitoring provider を直接呼ぶ形を基本にせず、HTTP boundary、UseCase / Execution lifecycle、Application Event 等の既存 boundary を observation point として利用する。
 
 ## Additional Contexts
 

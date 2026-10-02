@@ -50,7 +50,7 @@ const planUpdateUseCase = useTravelPlanUpdateUseCase()
 /* ===== Command / Query Executions ===== */
 
 const planFindQuery = createQueryExecution(
-  `travel-plan:detail:${planId}`,
+  `travel-plan:detail:${planId}`, // State sharing の意図を明示するため key は暗黙生成しない
   planFindUseCase,
   () => ({ id: planId }), // UseCase へ渡す引数を実行時に生成
   { initial: 'server' }, // Server で初回実行
@@ -76,6 +76,7 @@ const isLoading = computed(() => isFetching.value || isSaving.value)
 watchQueryExecution(planFindQuery, {
   onDataUpdated(plan) {
     form.value = TravelPlanEditForm.fromPlan(plan)
+    // DOM 操作を伴う場合は import.meta.client で guard し、hydration 後など必要に応じて DOM 更新を待つ
   },
   onFailure(error) {
     errorMessage.value = error.userMessage
@@ -234,25 +235,27 @@ async function updatePlan(): Promise<void> {
 </script>
 
 <template>
-  <div v-if="plan"> <!-- 取得後の Response data を直接編集するため、取得前は Form を表示しない -->
+  <div>
     <Loading v-if="isLoading" />
 
-    <header>
-      <h1>{{ plan.name }}</h1>
-      <span>{{ plan.status }}</span>
-    </header>
+    <div v-if="plan"> <!-- 取得後の Response data を直接編集するため、取得前は Form を表示しない -->
+      <header>
+        <h1>{{ plan.name }}</h1>
+        <span>{{ plan.status }}</span>
+      </header>
 
-    <input v-model="plan.name">
-    <input
-      v-model.number="plan.budget"
-      type="number"
-    >
-    <button
-      :disabled="isSaving"
-      @click="updatePlan"
-    >
-      更新
-    </button>
+      <input v-model="plan.name">
+      <input
+        v-model.number="plan.budget"
+        type="number"
+      >
+      <button
+        :disabled="isSaving"
+        @click="updatePlan"
+      >
+        更新
+      </button>
+    </div>
 
     <p v-if="errorMessage">
       {{ errorMessage }}
@@ -333,7 +336,7 @@ Query / Command をそれぞれの実行特性に適した Execution へ接続�
 /* ===== Command / Query Executions ===== */
 
 const planFindQuery = createQueryExecution(
-  `travel-plan:detail:${planId}`,
+  `travel-plan:detail:${planId}`, // State sharing の意図を明示するため key は暗黙生成しない
   planFindUseCase,
   () => ({ id: planId }), // UseCase へ渡す引数を実行時に生成
   { initial: 'server' }, // Server で初回実行
