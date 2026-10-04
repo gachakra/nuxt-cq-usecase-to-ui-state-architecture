@@ -56,7 +56,8 @@ app/framework/cq-execution/
 │  ├─ createCommandExecution.ts
 │  └─ watchCommandExecution.ts
 └─ shared/
-   └─ ExecutionStatus.ts
+   ├─ ExecutionStatus.ts
+   └─ ExecutionLogger.ts
 ```
 
 Execution は UI-side adapter だが concrete UI に属さない。
@@ -148,6 +149,19 @@ sequenceDiagram
 Command 成功後に Query state を再同期する必要がある場合は、`watchCommandExecution(...).onSuccess` から関連 QueryExecution の `refresh()` を呼ぶことを基本形とする。直接 cache update が必要な場合は Query lifecycle の explicit API として別途設計し、CommandExecution 自体に Query cache ownership を持たせない。
 
 UseCase boundary で Query / Command が分かれているため、将来的に read model / write model の responsibility が分岐した場合にも、それぞれの downstream mechanism を独立して発展させられる。ただし、その将来可能性だけを理由に Domain / Repository / Infrastructure を先行分離しない。
+
+#### Execution logging
+
+`shared/ExecutionLogger` は CQ 固有の failure / watcher dispatch vocabulary と初回の level policy を所有する。sink、runtime enablement、汎用 Error formatting は `support/Logging/Loggers` が所有する。
+
+- Repository / UseCase は Error semantics 変換と cause preservation に専念し、原則 log しない。Execution または direct caller の terminal boundary で failure を観測する。
+- Query は `createExecutionError()` で wrapper を生成し、その wrapper を log して同じ instance を throw する。Command は state / completion へ保持する Error instance を log する。
+- public Logger operation は best-effort / no-throw。logging failure は original Error、pending、completion、watcher callback を変更しない。
+- server（development / production）/ development client は error / debug とも既定で console 出力を有効にする。production SSR の watcher reaction も debug event として記録する。production client はこの Logger の console 出力を formatting 前に無効にする。application 全体の `console.*` を抑止しない。
+- 初回は terminal failure を `error`、watcher callback 呼び出し直前の dispatch を `debug` とする。Expected failure の generic severity classifier は先行導入しない。
+- watcher は full trace、Input / Output を再出力しない。Query の hydration 同期も dispatch として記録されるが、再通信や callback の成功完了を意味しない。
+- Command の invocation ID は各 Execution 内の連番で、`clear()` で再利用しない。public completion / callback / execute return には追加せず、ordering / invalidation に使わない。watcher との厳密な相関も初回の contract に含めない。
+- full trace は一つの payload / 一回の sink call とし、non-Error cause、stack 不在、循環、過大な chain を扱う。cause の打ち切りは出力へ明記する。
 
 ### 3.2 error
 

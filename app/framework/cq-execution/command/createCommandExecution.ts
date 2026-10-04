@@ -3,6 +3,7 @@ import { computed, shallowRef } from 'vue'
 import { CommandExecutionCompletionType } from '~/framework/cq-execution/command/CommandExecution'
 import type { CommandExecution, CommandExecutionCompletion } from '~/framework/cq-execution/command/CommandExecution'
 import { ExecutionStatus } from '~/framework/cq-execution/shared/ExecutionStatus'
+import { ExecutionLogger } from '~/framework/cq-execution/shared/ExecutionLogger'
 import type { CommandUseCase } from '~/framework/cq-execution/usecases/CommandUseCase'
 
 /**
@@ -55,6 +56,9 @@ export function createCommandExecution<Inputs extends unknown[], Output>(
   // 1件でも残る間は、途中の成功・失敗後も共有statusをpendingに保つ。
   let inFlightCount = 0
 
+  // correlation only。Execution instance 内の連番を clear() で再利用しない。
+  let invocationSequence = 0
+
   const completion = computed(() => completionEvent.value)
   const data = computed(() => state.value.data)
   const error = computed(() => state.value.error)
@@ -76,6 +80,9 @@ export function createCommandExecution<Inputs extends unknown[], Output>(
    * @returns この呼び出しの成功結果。failure時もundefinedなので、戻り値だけでは成否を判定できない。
    */
   async function execute(...inputs: Inputs): Promise<Output | undefined> {
+
+    // pending snapshot の同期 watcher が再入する前に、この呼び出しの ID を確定する。
+    const invocationId = ++invocationSequence
 
     // まずこの呼び出しを未完了に加え、前回のdata / errorは次の完了まで保持する。
     inFlightCount += 1
@@ -101,6 +108,11 @@ export function createCommandExecution<Inputs extends unknown[], Output>(
             { cause: thrown },
           )
 
+      ExecutionLogger.commandFailed(
+        errorObject,
+        commandUseCase,
+        invocationId,
+      )
       settle({ type: CommandExecutionCompletionType.Failure, error: errorObject })
       return undefined
     }

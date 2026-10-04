@@ -276,6 +276,8 @@ rename(planId: TravelPlanId, title: TravelPlanTitle): Promise<TravelPlan>
 
 単一 operation の引数を包むだけの `XxxInputs` 型 alias や object Input を機械的に作らない。同じ UseCase の実装・取得関数・test でその型を参照するだけでは、独立した再利用とはみなさない。複数の独立した contract で共有する場合、入力自体に固有の意味・不変条件がある場合、または引数や optional 項目が多く位置引数では読みにくい場合に named Input を検討する。
 
+function / method / constructor の parameter、または呼び出しの argument が3つ以上ある場合は、括弧内を改行し、各 parameter / argument を別の行から記述する。2つ以下でも、式の長さや scanability に応じて改行してよい。
+
 ## 6. File responsibility
 
 Rule は `one export per file` ではない。

@@ -433,6 +433,8 @@ Architecture Framework を先に大量実装せず、実際の Vertical Slice �
 
 ## GitHub development operations
 
+commit / push は、ユーザーが対象の変更について明示的に指示した場合のみ行う。実装・修正の依頼だけでは commit / push せず、編集・検証・差分提示まで進める。既に明示的な許可がある場合はその範囲内で実行し、別の変更へ許可を拡大しない。
+
 GitHub への書き込みに使う Bot は、チャット開始時にユーザーが指定した役割に合わせ、そのチャット内で一貫させる。
 
 - dev / 実装者のチャットでは、commit / push、Pull Request 作成、通常の Pull Request コメントを `gachakra-cdx-dev[bot]` で行う。
@@ -462,6 +464,29 @@ Pull Request の通常コメントは `scripts/cdx-dev-comment.sh` から `.gith
 - workflow が `main` に未反映の場合は `--ref <BRANCH_NAME>` で検証対象のbranchを指定する。
 - helper / workflow が失敗した場合、個人 identity で通常コメントを投稿して迂回しない。失敗理由を報告する。
 - Pull Request review は通常コメントと区別し、後述のreview bot workflowを使用する。
+
+## GitHub development task pull request lifecycle
+
+現在の development task に紐づく PR の lifecycle は `scripts/cdx-dev-pr.sh` から `.github/workflows/cdx-dev.yml` を dispatch し、`gachakra-cdx-dev[bot]` として管理する。
+
+```text
+Development task → branch / commits → task-associated PR
+→ gachakra-cdx-dev[bot] による lifecycle 管理 → Ready for review
+→ gachakra-cdx-review[bot] による review
+```
+
+- named operation は `create` / `update-title` / `update-body` / `ready-for-review` / `convert-to-draft` / `close` / `reopen` のみ。create は `--draft` による draft PR 作成に対応する。commit / push と同時に PR を作成する既存の `scripts/cdx-dev.sh --pr-title ...` 経路も維持する。
+- PR author は操作条件にしない。ユーザーが GitHub UI から作成し、同じ development task で実装を継続する PR も対象に含める。
+- 対象 PR は操作前にこの chat の task と紐づくことを確認する。helper は current branch / HEAD を expected head ref / SHA として既定で渡す。別 ref の関連 PR を扱う場合は、task 内で根拠を確認して `--expected-head-ref` / `--expected-head-sha` を明示する。
+- Workflow は current repository のみを対象にし、既存 PR では明示された PR number、head / base repository、および渡された expected ref / SHA を検証する。task association の anchor として ref / SHA の少なくとも一方を要求し、helper は原則として双方を渡す。author の一致で task association を代替しない。
+- `create --title "<TITLE>" --body-file <FILE> [--draft] [--base <BRANCH>]`、`update-title <PR_NUMBER> --title "<TITLE>"`、`update-body <PR_NUMBER> --body-file <FILE>`、`<ready-for-review|convert-to-draft|close|reopen> <PR_NUMBER>` を使用する。body 更新は stdin からも渡してよい。
+- `--ref <BRANCH_NAME>` は workflow の実行 revision を選ぶ。task の expected head ref とは別概念であり、未 merge の Workflow の検証にも利用できる。
+- `ready-for-review` は実装・検証が完了し、review を実際に受けられる場合のみ使用する。追加作業や blocking issue により review-ready でなくなった場合は `convert-to-draft` を使用できる。
+- `close` / `reopen` はユーザーの明示的な依頼、または task lifecycle 上明確な要求がある場合のみ使用し、推測で行わない。PR / branch の削除は行わず、merged PR の state 変更は拒否する。
+- token 発行前に operation / non-secret input を検証する。installation token と private key は Actions 内だけで扱う。通常の管理 token は既存 App permission 内の `Pull requests: write` のみを要求する。Ready / Draft は GitHub の repository write 要件により、既存の `Contents: write` もその2 operation の token に限って要求する。App permission 自体は追加しない。
+- create 前の branch SHA 参照に必要な `Contents: read` は、checkout 用の Actions job token をその GET に限って使用する。PR mutation は常に App token で行い、read のために App permission を追加しない。
+- merge、approve、request-changes、既存 PR の base 変更、generic mutation payload、arbitrary `gh api` は追加しない。review は既存 review Bot 経路が所有する。
+- task association mismatch、dispatch / Workflow 失敗を個人 identity / 別 token で迂回しない。
 
 ## GitHub review operations
 

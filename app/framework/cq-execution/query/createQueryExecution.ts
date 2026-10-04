@@ -5,6 +5,7 @@ import type { Ref } from 'vue'
 
 import type { QueryExecution } from '~/framework/cq-execution/query/QueryExecution'
 import { ExecutionStatus } from '~/framework/cq-execution/shared/ExecutionStatus'
+import { ExecutionLogger } from '~/framework/cq-execution/shared/ExecutionLogger'
 import type { QueryUseCase } from '~/framework/cq-execution/usecases/QueryUseCase'
 import { UseCaseError } from '~/framework/error/UseCaseError'
 import { UseCaseErrorPayload } from '~/framework/error/UseCaseErrorPayload'
@@ -87,7 +88,14 @@ export function createQueryExecution<Query, Output>(
         return await queryUseCase.execute(queryBuilder())
       }
       catch (error) {
-        throw createExecutionError(error)
+        // wrapper を先に生成し、log と AsyncData が同じ actual cause chain を観測する。
+        const executionError = createExecutionError(error)
+        ExecutionLogger.queryFailed(
+          executionError,
+          queryUseCase,
+          key,
+        )
+        throw executionError
       }
     },
     {
