@@ -463,6 +463,19 @@ Pull Request の通常コメントは `scripts/cdx-dev-comment.sh` から `.gith
 - helper / workflow が失敗した場合、個人 identity で通常コメントを投稿して迂回しない。失敗理由を報告する。
 - Pull Request review は通常コメントと区別し、後述のreview bot workflowを使用する。
 
+## GitHub bot-owned pull request management
+
+dev Bot が作成した Pull Request の管理は `scripts/cdx-dev-pr.sh` から `.github/workflows/cdx-dev.yml` を dispatch する。
+
+- 許可する operation は `update-title` / `close` / `reopen` のみとする。PR 作成は既存の `scripts/cdx-dev.sh --pr-title ...` を使用する。
+- 実更新の直前に対象 PR の author が `gachakra-cdx-dev[bot]` であることを確認する。dev Bot が後から commit / push しただけの human-owned PR は対象に含めない。
+- `bash scripts/cdx-dev-pr.sh update-title <PR_NUMBER> "<TITLE>"`、`close <PR_NUMBER>`、`reopen <PR_NUMBER>` を使用する。タイトルは stdin からも渡してよい。
+- 未 merge の Workflow を検証する場合は `<PR_NUMBER>` の直後に `--ref <BRANCH_NAME>` を指定する。
+- Workflow は token 発行前に operation / input を検証し、管理専用 token は既存 App permission の範囲内で `Pull requests: write` だけを要求する。
+- `close` / `reopen` は `state` の更新であり、PR や branch の削除を行わない。merged PR の state 変更は拒否する。
+- merge、既存 PR の base branch / body 変更、review 操作、arbitrary `gh api` / PATCH field はこの管理経路へ追加しない。
+- ownership mismatch や Workflow 失敗を個人 identity / 別 Bot で迂回しない。
+
 ## GitHub review operations
 
 Pull request review を GitHub へ投稿・編集する場合は、Repository の `.github/workflows/cdx-review.yml` を使用し、`gachakra-cdx-review[bot]` identity から操作する。

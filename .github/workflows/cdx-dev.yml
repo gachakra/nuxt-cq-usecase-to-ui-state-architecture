@@ -9,13 +9,16 @@ on:
   workflow_dispatch:
     inputs:
       operation:
-        description: Development commit or pull request comment
+        description: Development, comment, or bot-owned pull request management
         required: true
         default: development
         type: choice
         options:
           - development
           - comment
+          - update-title
+          - close
+          - reopen
       branch_name:
         description: Branch that receives the development commit
         required: false
@@ -43,7 +46,7 @@ on:
         default: false
         type: boolean
       pull_request_title:
-        description: Pull request title when create_pull_request is true
+        description: Pull request title for creation or update-title
         required: false
         type: string
       pull_request_body:
@@ -56,6 +59,10 @@ on:
         type: string
       comment_body:
         description: Pull request conversation comment when operation is comment
+        required: false
+        type: string
+      pull_request_number:
+        description: Bot-owned pull request for update-title, close, or reopen
         required: false
         type: string
 
@@ -114,6 +121,11 @@ jobs:
         run: |
           bash -n scripts/cdx-dev.sh
           bash -n scripts/cdx-dev-comment.sh
+          bash -n scripts/cdx-dev-pr.sh
+          bash -n scripts/cdx-dev-pr-apply.sh
+
+      - name: Verify pull request management policy
+        run: python3 -B -m unittest discover -s tests/scripts -p 'test_*.py'
 
       - name: Verify helper dispatch arguments
         shell: bash
@@ -461,6 +473,55 @@ jobs:
               echo "- Pull request: $PR_URL"
             fi
           } >> "$GITHUB_STEP_SUMMARY"
+
+  manage-pull-request:
+    # 未知の operation もこの job へ送り、token 発行前の validation で拒否する。
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      inputs.operation != 'development' && inputs.operation != 'comment'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    env:
+      GH_REPO: ${{ github.repository }}
+      PR_OPERATION: ${{ inputs.operation }}
+      PR_NUMBER: ${{ inputs.pull_request_number }}
+      PR_TITLE: ${{ inputs.pull_request_title }}
+      BRANCH_NAME: ${{ inputs.branch_name }}
+      BASE_BRANCH: ${{ inputs.base_branch }}
+      SOURCE_SHA: ${{ inputs.source_sha }}
+      COMMIT_MESSAGE: ${{ inputs.commit_message }}
+      PATCH_GZIP_BASE64: ${{ inputs.patch_gzip_base64 }}
+      CREATE_PULL_REQUEST: ${{ inputs.create_pull_request }}
+      PR_BODY: ${{ inputs.pull_request_body }}
+      COMMENT_PR_NUMBER: ${{ inputs.comment_pull_request_number }}
+      COMMENT_BODY: ${{ inputs.comment_body }}
+
+    steps:
+      - name: Check out workflow implementation
+        uses: actions/checkout@v6
+        with:
+          # 対象 PR の head code ではなく、dispatch した workflow と同じ revision を実行する。
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+
+      - name: Validate management inputs before issuing credentials
+        run: bash scripts/cdx-dev-pr-apply.sh --validate-only
+
+      - name: Create dev GitHub App token for pull request management
+        id: dev-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.CDX_DEV_CLIENT_ID }}
+          private-key: ${{ secrets.CDX_DEV_PRIVATE_KEY }}
+          permission-pull-requests: write
+
+      - name: Apply bot-owned pull request operation
+        env:
+          APP_SLUG: ${{ steps.dev-token.outputs.app-slug }}
+          GH_TOKEN: ${{ steps.dev-token.outputs.token }}
+        run: bash scripts/cdx-dev-pr-apply.sh
 
   post-pr-comment:
     if: github.event_name == 'workflow_dispatch' && inputs.operation == 'comment'
