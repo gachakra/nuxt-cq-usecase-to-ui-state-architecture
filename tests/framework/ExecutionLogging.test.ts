@@ -178,8 +178,13 @@ describe('Execution failure logging', () => {
     const useCase = Object.create(null)
     Object.defineProperty(useCase, 'constructor', { get: () => { throw new Error('getter failed') } })
 
-    expect(() => ExecutionLogger.commandFailed({ useCase, invocationId: 1, error: new Error('original') }))
-      .not.toThrow()
+    expect(() => {
+      ExecutionLogger.commandFailed(
+        new Error('original'),
+        useCase,
+        1,
+      )
+    }).not.toThrow()
     expect(console.error).toHaveBeenCalledOnce()
     expect(vi.mocked(console.error).mock.calls[0]?.[0]).toContain('useCase: AnonymousUseCase')
   })

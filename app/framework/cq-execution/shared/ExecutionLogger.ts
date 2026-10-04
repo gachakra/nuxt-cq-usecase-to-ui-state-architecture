@@ -1,20 +1,5 @@
 import { Loggers } from '~/support/Logging/Loggers'
 
-interface ExecutionFailure {
-
-  readonly error: Error
-
-  readonly useCase: object
-}
-
-interface QueryFailure extends ExecutionFailure {
-  readonly key: string
-}
-
-interface CommandFailure extends ExecutionFailure {
-  readonly invocationId: number
-}
-
 /**
  * CQ Execution の terminal failure と watcher reaction の logging vocabulary。
  *
@@ -28,14 +13,18 @@ export const ExecutionLogger = {
   /**
    * createExecutionError() が生成した wrapper を、そのまま terminal failure として観測する。
    */
-  queryFailed(failure: QueryFailure): void {
+  queryFailed(
+    error: Error,
+    useCase: object,
+    key: string,
+  ): void {
     try {
-      Loggers.error(failure.error, {
+      Loggers.error(error, {
         title: 'Query execution failed',
         metadata: {
           boundary: 'QueryExecution',
-          useCase: useCaseName(failure.useCase),
-          key: failure.key,
+          useCase: useCaseName(useCase),
+          key,
         },
       })
     }
@@ -48,14 +37,18 @@ export const ExecutionLogger = {
    * 一つの invocation の failure を観測する。ID は各 Execution 内だけの連番であり、
    * result ordering / invalidation / public completion の識別には使用しない。
    */
-  commandFailed(failure: CommandFailure): void {
+  commandFailed(
+    error: Error,
+    useCase: object,
+    invocationId: number,
+  ): void {
     try {
-      Loggers.error(failure.error, {
+      Loggers.error(error, {
         title: 'Command execution failed',
         metadata: {
           boundary: 'CommandExecution',
-          useCase: useCaseName(failure.useCase),
-          invocationId: failure.invocationId,
+          useCase: useCaseName(useCase),
+          invocationId,
         },
       })
     }

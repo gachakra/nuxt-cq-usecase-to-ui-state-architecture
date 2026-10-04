@@ -90,7 +90,11 @@ export function createQueryExecution<Query, Output>(
       catch (error) {
         // wrapper を先に生成し、log と AsyncData が同じ actual cause chain を観測する。
         const executionError = createExecutionError(error)
-        ExecutionLogger.queryFailed({ key, useCase: queryUseCase, error: executionError })
+        ExecutionLogger.queryFailed(
+          executionError,
+          queryUseCase,
+          key,
+        )
         throw executionError
       }
     },

@@ -108,7 +108,11 @@ export function createCommandExecution<Inputs extends unknown[], Output>(
             { cause: thrown },
           )
 
-      ExecutionLogger.commandFailed({ useCase: commandUseCase, invocationId, error: errorObject })
+      ExecutionLogger.commandFailed(
+        errorObject,
+        commandUseCase,
+        invocationId,
+      )
       settle({ type: CommandExecutionCompletionType.Failure, error: errorObject })
       return undefined
     }

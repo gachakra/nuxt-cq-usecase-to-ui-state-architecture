@@ -494,20 +494,20 @@ support/Loggers
 → Error / stack / cause chain の formatting
 ```
 
-`createQueryExecution` / `createCommandExecution` が generic な `Loggers.error(...)` の message / metadata policy を直接組み立てるのではなく、例えば次のような concept-owned API を検討する。
+`createQueryExecution` / `createCommandExecution` が generic な `Loggers.error(...)` の message / metadata policy を直接組み立てるのではなく、次の concept-owned API を利用する。初回は少数の必須入力を位置引数で受け取り、logging の引数を包むだけの named failure interface は導入しない。
 
 ```ts
-ExecutionLogger.queryFailed({
-  key,
-  useCase,
+ExecutionLogger.queryFailed(
   error,
-})
+  useCase,
+  key,
+)
 
-ExecutionLogger.commandFailed({
+ExecutionLogger.commandFailed(
+  error,
   useCase,
   invocationId,
-  error,
-})
+)
 ```
 
 `ExecutionLogger` の public operation は **best-effort / no-throw** とする。Logging failure によって original Error が置き換わったり、Command completion / pending semantics が壊れたりしてはならない。
