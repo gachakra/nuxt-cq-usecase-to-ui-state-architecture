@@ -1,6 +1,6 @@
 # Transport and API Boundary（通信とAPI境界）
 
-通信 / Transport の詳細を UI / UseCase から分離し、Domain / Application representation と HTTP DTO を同一視しない。
+通信 / Transport の詳細を UI / ユースケース から分離し、Domain / Application representation と HTTP DTO を同一視しない。
 
 ```text
 UI
@@ -177,7 +177,7 @@ const backendApiClient = useBackendApiClient()
 
 ## SSR credential forwarding（SSRでの認証情報引き継ぎ）
 
-現在の request の credential を module-スコープ shared client に保持しない。
+現在の request の credential を モジュール-スコープ shared client に保持しない。
 
 ```text
 Nuxt / request-aware composition
@@ -198,11 +198,11 @@ Nitro server の request 受信 / response 送信 schema は サーバー境界 
 server/api/**
 ```
 
-endpoint 固有 で小さい schema は endpoint に co-locate してよい。Server 内で再利用される場合は サーバー側の用途に基づく schema module へ分離する。
+endpoint 固有 で小さい schema は endpoint に co-locate してよい。Server 内で再利用される場合は サーバー側の用途に基づく schema モジュール へ分離する。
 
 Client Context の `infrastructure/schemas/` を Nitro server から直接 import して schema sharing しない。
 
-クライアント / サーバー の両方が同一 schema module に依存する必要が実証された場合のみ、実行環境に依存しない通信契約 として別途 Architecture Decision を行う。
+クライアント / サーバー の両方が同一 schema モジュール に依存する必要が実証された場合のみ、実行環境に依存しない通信契約 として別途 Architecture Decision を行う。
 
 ## Technical API errors（API境界の技術的エラー）
 
@@ -234,7 +234,7 @@ ApiResponseSchemaContractError
 
 `undefined` / `null` / 省略 / 空値 の 意味規則と、Zod 上の薄い Schema DSL はまだ策定中。
 
-- [API Value Semantics](planned/api-value-semantics.md)
+- [API Value Semantics](planned/api-value-セマンティクス.md)
 - [API Schema DSL](planned/api-schema-dsl.md)
 
 この2つを 現在の仕様 として先取りしない。

@@ -121,7 +121,7 @@ OrderFindUseCase
 
 汎用的な取得処理 では `Get` より `Find` を優先する。`Search` / `List` / `Exists` / `Resolve` 等の方が意味に合う場合はそちらを使う。
 
-具体的な UseCase 名へ機械的に `Query` / `Command` を追加しない。
+具体的な ユースケース 名へ機械的に `Query` / `Command` を追加しない。
 
 ローカル変数 も同じ Domain-first keyword を保つ。
 
@@ -160,9 +160,9 @@ Rule は `one export per file` ではない。
 
 QueryUseCase / QueryExecution、CommandUseCase / CommandExecution は別 責務 なので別 file。
 
-一方、具体的な UseCase の 公開取得関数と module 内限定の class 実装 は「Application Operation の取得・構成・実行」という一つの責務として同一 module に置いてよい。
+一方、具体的な ユースケース の 公開取得関数と モジュール 内限定の class 実装 は「Application Operation の取得・構成・実行」という一つの責務として同一 モジュール に置いてよい。
 
-Repository Provider の construction / InjectionKey / register / accessor も「Repository の構成 / DI binding」という 一貫した責務 として同一 module に置いてよい。
+Repository Provider の construction / InjectionKey / register / accessor も「Repository の構成 / DI binding」という 一貫した責務 として同一 モジュール に置いてよい。
 
 ## Comments / JSDoc / TSDoc（コメント / JSDoc / TSDoc）
 

@@ -77,7 +77,7 @@ Error / stack / cause-chain formatting
 best-effort / 例外を投げない
 ```
 
-UseCase の直接呼び出し元 や サーバー側の終端境界 も同じ 汎用的な trace formatter を再利用できる。
+ユースケース の直接呼び出し元 や サーバー側の終端境界 も同じ 汎用的な trace formatter を再利用できる。
 
 ## Terminal failure logging（終端失敗のログ出力）
 
@@ -134,7 +134,7 @@ Callback が登録されていない 反応 は log しない。
 
 ## Direct UseCase caller（ユースケースの直接呼び出し元）
 
-Execution を通さず UseCase を直接呼び、その caller が Error を catch して 伝播 を終える場合、呼び出し元が終端境界。
+Execution を通さず ユースケース を直接呼び、その caller が Error を catch して 伝播 を終える場合、呼び出し元が終端境界。
 
 ```ts
 try {
@@ -252,7 +252,7 @@ Browser console へ debugging 用 完全な trace / debug イベント を出力
 
 Nuxt / third-party / application 全体の `console.*` を抑止する意味ではない。
 
-Production client では trace / metadata の整形 より前に return し、非公開 stack / message / Query key 等を inspection しない。
+Production client では trace / metadata の整形 より前に return し、非公開 stack / message / クエリ key 等を inspection しない。
 
 ## Disclosure policy（情報開示方針）
 
@@ -285,7 +285,7 @@ Observability Context
 → Sentry / OpenTelemetry 等の service へどう接続するか
 ```
 
-Domain / Application UseCase から 監視サービス を直接呼ぶことを基本形にしない。
+Domain / Application ユースケース から 監視サービス を直接呼ぶことを基本形にしない。
 
 既存の境界 を 観測点 として利用する。
 
