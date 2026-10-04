@@ -593,7 +593,7 @@ Error block の display name は debugging 用途として `error.constructor.na
 
 production client 向けの Error ごとの diagnostic summary として `safeMessage` 相当を共通 Error contract へ追加する案は、初回実装では見送る。具体的な consumer が現れた時点で、値の ownership、安全性保証、`UiError.userMessage` との差を含めて改めて設計する。
 
-想定 format:
+想定 format（development client の full trace 例）:
 
 ```text
 Command execution failed
@@ -662,24 +662,30 @@ full trace の formatting と、どの runtime / sink にどこまで開示す�
 
 ```text
 server
-→ trusted sink
-→ full trace を出力可能
+→ 初回から既定で有効
+→ trusted server console / sink
+→ full trace を出力する
 
 development client
+→ 初回から既定で有効
 → browser console
-→ debugging 用 full trace を出力可能
+→ debugging 用 full trace を出力する
 
 production client
-→ browser console logging は無効
+→ この設計の Logger による browser console logging は初回から無効
 ```
 
-production build でも client の `console.*` は自動的に安全化されるとは限らず、browser console に出力した内容は利用者の DevTools から参照できる。したがって初回実装では production client logging を無効とする。
+初回実装では、この enablement を切り替える generic configuration mechanism は先行して追加しない。必要性が確認された場合に sink / environment ごとの configuration を導入する。
+
+production build でも client の `console.*` は自動的に安全化されるとは限らず、browser console に出力した内容は利用者の DevTools から参照できる。したがって production client では、**この設計で導入する Logger による browser console 出力**を無効とする。Nuxt や third-party code を含む application 全体の `console.*` を抑止する意味ではない。
 
 `safe metadata` は **production client / external sink へ出力する場合の disclosure upper bound** を意味し、production client で常に出力する情報を意味しない。
 
 Execution identity や Error metadata も、存在するだけで browser-safe とはみなさない。raw Query key は任意の ID 等を含み得るため、native `message` / `cause` / `stack` と同様に無条件で production sink へ渡さない。
 
 将来 production client observability が concrete requirement になった場合は、browser console へ直接出力するのではなく、Sentry 等の dedicated telemetry / Observability integration を別 Vertical Slice として設計する。その sink に送る metadata は explicit whitelist とする。
+
+その telemetry を導入するまでは、production client のみで発生して server boundary へ到達しない failure は運用側へ自動収集されない。この制約は初回実装の scope として受け入れる。
 
 ### Execution Identity / Watcher Logging
 
