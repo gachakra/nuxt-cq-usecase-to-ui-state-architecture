@@ -2,6 +2,7 @@ import { watch } from 'vue'
 import type { WatchStopHandle } from 'vue'
 
 import type { QueryExecution } from '~/framework/cq-execution/query/QueryExecution'
+import { ExecutionLogger } from '~/framework/cq-execution/shared/ExecutionLogger'
 import { UiError } from '~/framework/error/UiError'
 
 /**
@@ -68,6 +69,7 @@ export function watchQueryExecution<Data>(
             return
           }
 
+          ExecutionLogger.queryReaction(execution.key, 'dataUpdated')
           onDataUpdated(data)
         },
         {
@@ -90,7 +92,9 @@ export function watchQueryExecution<Data>(
             return
           }
 
-          onFailure(UiError.from(error))
+          const uiError = UiError.from(error)
+          ExecutionLogger.queryReaction(execution.key, 'failure')
+          onFailure(uiError)
         },
         {
           flush: 'sync',
