@@ -1,4 +1,4 @@
-"""Dev Bot の credential-free dispatch と Workflow 内の更新制限を検証する。"""
+"""Task-associated PR lifecycle の dispatch / credential boundary / mutation 制限。"""
 
 import json
 import os
@@ -7,29 +7,40 @@ import subprocess
 import tempfile
 import unittest
 
-
 REPOSITORY = Path(__file__).resolve().parents[2]
 HELPER = REPOSITORY / "scripts/cdx-dev-pr.sh"
 APPLY = REPOSITORY / "scripts/cdx-dev-pr-apply.sh"
-BOT = "gachakra-cdx-dev[bot]"
-
+OPERATIONS = ("create", "update-title", "update-body", "ready-for-review", "convert-to-draft", "close", "reopen")
+SHA = "a" * 40
+SUMMARY = "{url: .html_url, title: .title, state: .state, draft: .draft, author: .user.login}"
 FAKE_GH = '''#!/usr/bin/env python3
 import json
 import os
 from pathlib import Path
 import sys
-
 args = sys.argv[1:]
 with open(os.environ["TEST_CALLS"], "a") as output:
     output.write(json.dumps(args) + "\\n")
-if args == ["auth", "status"] or args[:3] == ["workflow", "run", "cdx-dev.yml"]:
+if args == ["auth", "status"]:
+    sys.exit(int(os.environ.get("TEST_AUTH_STATUS", "0")))
+if args[:3] == ["workflow", "run", "cdx-dev.yml"]:
+    sys.exit(int(os.environ.get("TEST_DISPATCH_STATUS", "0")))
+path = Path(os.environ["TEST_SNAPSHOT"])
+snapshot = json.loads(path.read_text())
+if args[:2] == ["pr", "ready"]:
+    snapshot["draft"] = "--undo" in args
+    path.write_text(json.dumps(snapshot))
     sys.exit(0)
-if args[:3] not in (["api", "--method", "GET"], ["api", "--method", "PATCH"]):
+if args[:3] not in (["api", "--method", "GET"], ["api", "--method", "PATCH"], ["api", "--method", "POST"]):
     sys.exit("Unexpected gh invocation")
-snapshot = json.loads(Path(os.environ["TEST_SNAPSHOT"]).read_text())
-if args[2] == "PATCH":
+if "/branches/" in args[3]:
+    assert os.environ.get("GH_TOKEN") == "fixture-read-token"
+    print(snapshot["head"]["sha"])
+    sys.exit(0)
+if args[2] in ("PATCH", "POST"):
+    assert os.environ.get("GH_TOKEN") == "fixture-app-token"
     for index, value in enumerate(args):
-        if value == "--raw-field":
+        if value in ("--raw-field", "--field"):
             key, content = args[index + 1].split("=", 1)
             snapshot[key] = content
 print(json.dumps(snapshot))
@@ -42,160 +53,230 @@ class DevPullRequestOperationsTest(unittest.TestCase):
         self.temporary = tempfile.TemporaryDirectory(prefix="cdx-dev-pr-tests-")
         self.addCleanup(self.temporary.cleanup)
         self.directory = Path(self.temporary.name)
+        # Actions の PR checkout は detached HEAD になるため、helper の既定値は
+        # 独立した task branch の fixture で検証する。実 repository の Git state は触らない。
+        self.task_repository = self.directory / "task"
+        subprocess.run(["git", "init", "--quiet", "--initial-branch=feature/task", str(self.task_repository)], check=True)
+        subprocess.run(
+            ["git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+             "commit", "--quiet", "--allow-empty", "-m", "Task fixture"],
+            cwd=self.task_repository, check=True,
+        )
         self.calls_file = self.directory / "calls.jsonl"
         self.snapshot_file = self.directory / "snapshot.json"
+        self.body_file = self.directory / "body.md"
+        self.body_file.write_text('Unicode 日本語 "body"\n`literal` $(unchanged)\n\n')
         fake_gh = self.directory / "gh"
         fake_gh.write_text(FAKE_GH)
         fake_gh.chmod(0o755)
         self.snapshot = {
-            "user": {"login": BOT},
-            "merged": False,
-            "state": "open",
-            "title": "original",
+            "user": {"login": "gachakra"}, "merged": False, "state": "open", "draft": True,
+            "title": "original", "base": {"repo": {"full_name": "acme/demo"}},
+            "head": {"ref": "feature/task", "sha": SHA, "repo": {"full_name": "acme/demo"}},
             "html_url": "https://github.com/acme/demo/pull/20",
         }
         self.environment = os.environ.copy()
         for name in (
-            "PR_OPERATION", "PR_NUMBER", "PR_TITLE", "APP_SLUG", "BRANCH_NAME", "BASE_BRANCH",
-            "SOURCE_SHA", "COMMIT_MESSAGE", "PATCH_GZIP_BASE64", "CREATE_PULL_REQUEST", "PR_BODY",
-            "COMMENT_PR_NUMBER", "COMMENT_BODY", "GH_TOKEN", "GITHUB_TOKEN",
+            "PR_OPERATION", "PR_NUMBER", "PR_TITLE", "PR_BODY", "PR_DRAFT", "APP_SLUG", "BRANCH_NAME",
+            "BASE_BRANCH", "SOURCE_SHA", "COMMIT_MESSAGE", "PATCH_GZIP_BASE64", "CREATE_PULL_REQUEST",
+            "COMMENT_PR_NUMBER", "COMMENT_BODY", "EXPECTED_HEAD_REF", "EXPECTED_HEAD_SHA", "GH_TOKEN", "GITHUB_TOKEN",
+            "BRANCH_READ_TOKEN", "TEST_AUTH_STATUS", "TEST_DISPATCH_STATUS",
         ):
             self.environment.pop(name, None)
         self.environment.update({
             "PATH": str(self.directory) + os.pathsep + self.environment["PATH"],
-            "TEST_CALLS": str(self.calls_file),
-            "TEST_SNAPSHOT": str(self.snapshot_file),
-            "GH_REPO": "acme/demo",
-            "APP_SLUG": "gachakra-cdx-dev",
-            "PR_NUMBER": "20",
-            "PR_TITLE": "",
+            "TEST_CALLS": str(self.calls_file), "TEST_SNAPSHOT": str(self.snapshot_file),
+            "GH_REPO": "acme/demo", "APP_SLUG": "gachakra-cdx-dev", "PR_NUMBER": "20",
+            "EXPECTED_HEAD_REF": "feature/task", "EXPECTED_HEAD_SHA": SHA,
+            "GH_TOKEN": "fixture-app-token", "BRANCH_READ_TOKEN": "fixture-read-token",
         })
 
     def invoke(self, script, *args, env=None, stdin=""):
         self.snapshot_file.write_text(json.dumps(self.snapshot))
         self.calls_file.unlink(missing_ok=True)
         return subprocess.run(
-            ["bash", str(script), *args],
-            cwd=REPOSITORY,
-            env={**self.environment, **(env or {})},
-            input=stdin,
-            text=True,
-            capture_output=True,
+            ["bash", str(script), *args], cwd=self.task_repository,
+            env={**self.environment, **(env or {})}, input=stdin, text=True, capture_output=True,
         )
 
     def calls(self):
-        if not self.calls_file.exists():
-            return []
-        return [json.loads(line) for line in self.calls_file.read_text().splitlines()]
+        return [json.loads(line) for line in self.calls_file.read_text().splitlines()] if self.calls_file.exists() else []
 
-    def test_helper_dispatches_only_expected_fields(self):
-        title = 'literal "quotes" `backticks` $(unchanged)'
-        for operation in ("update-title", "close", "reopen"):
+    def test_each_named_operation_dispatches_only_its_explicit_fields(self):
+        for operation in OPERATIONS:
             with self.subTest(operation=operation):
-                args = [operation, "20", "--ref", "docs/execution-logging-design"]
-                if operation == "update-title":
-                    args.append(title)
+                args = [operation] + ([] if operation == "create" else ["20"])
+                args += ["--ref", "docs/execution-logging-design", "--expected-head-ref", "feature/task", "--expected-head-sha", SHA]
+                fields = ["operation=" + operation, "expected_head_ref=feature/task", "expected_head_sha=" + SHA]
+                if operation == "create":
+                    args += ["--draft", "--base", "develop"]
+                    fields += ["base_branch=develop", "pull_request_draft=true"]
+                else:
+                    fields += ["pull_request_number=20"]
+                if operation in ("create", "update-title"):
+                    args += ["--title", 'literal "title" $(unchanged)']
+                    fields += ['pull_request_title=literal "title" $(unchanged)']
+                if operation in ("create", "update-body"):
+                    args += ["--body-file", str(self.body_file)]
+                    fields += ["pull_request_body=" + self.body_file.read_text()]
                 result = self.invoke(HELPER, *args)
                 self.assertEqual(result.returncode, 0, result.stderr)
-                expected = [
-                    "workflow", "run", "cdx-dev.yml", "--ref", "docs/execution-logging-design",
-                    "-f", "operation=" + operation, "-f", "pull_request_number=20",
-                ]
-                if operation == "update-title":
-                    expected += ["-f", "pull_request_title=" + title]
+                expected = ["workflow", "run", "cdx-dev.yml", "--ref", "docs/execution-logging-design"]
+                for field in fields:
+                    expected += ["-f", field]
                 self.assertEqual(self.calls(), [["auth", "status"], expected])
 
-    def test_helper_preserves_stdin_title(self):
-        result = self.invoke(HELPER, "update-title", "20", stdin='Unicode 日本語 "title"\n')
+    def test_helper_defaults_task_selectors_to_current_branch_and_commit(self):
+        result = self.invoke(HELPER, "close", "20")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(self.calls()[-1][-1], 'pull_request_title=Unicode 日本語 "title"')
+        ref = subprocess.check_output(["git", "symbolic-ref", "--short", "HEAD"], cwd=self.task_repository, text=True).strip()
+        sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=self.task_repository, text=True).strip()
+        self.assertIn("expected_head_ref=" + ref, self.calls()[-1])
+        self.assertIn("expected_head_sha=" + sha, self.calls()[-1])
 
-    def test_helper_rejects_extra_options_and_invalid_inputs_without_dispatch(self):
-        for args in (
-            ["close", "20", "--base", "main"], ["close", "20", "extra-title"],
-            ["update-title", "20", "   "], ["close", "0"], ["close", "20/merge"],
-            ["close", "20", "--ref"], ["close", "20", "--ref", "invalid..ref"],
-        ):
-            with self.subTest(args=args):
-                result = self.invoke(HELPER, *args)
+    def test_body_stdin_preserves_newlines_and_allows_explicit_empty_body(self):
+        for body in ("line 1\nline 2\n\n", ""):
+            with self.subTest(body=body):
+                result = self.invoke(HELPER, "update-body", "20", stdin=body)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(self.calls()[-1][-1], "pull_request_body=" + body)
+
+    def test_authentication_and_dispatch_failures_never_fall_back_to_api_writes(self):
+        for env, expected_calls in (({"TEST_AUTH_STATUS": "1"}, 1), ({"TEST_DISPATCH_STATUS": "1"}, 2)):
+            with self.subTest(env=env):
+                result = self.invoke(HELPER, "close", "20", env=env)
                 self.assertNotEqual(result.returncode, 0)
-                self.assertEqual(self.calls(), [])
+                self.assertEqual(len(self.calls()), expected_calls)
+                self.assertTrue(all(call[0] in ("auth", "workflow") for call in self.calls()))
 
-    def test_unsupported_operations_are_rejected_in_helper_and_workflow(self):
-        for operation in ("merge", "update-base", "update-body", "review", "api", ""):
+    def test_invalid_operations_and_numbers_never_dispatch_or_access_api(self):
+        for operation in ("merge", "approve", "request-changes", "update-base", "review", "api", ""):
             with self.subTest(operation=operation):
-                for script, args, env in (
-                    (HELPER, [operation, "20"], {}),
-                    (APPLY, [], {"PR_OPERATION": operation}),
-                ):
+                for script, args, env in ((HELPER, [operation, "20"], {}), (APPLY, [], {"PR_OPERATION": operation})):
                     result = self.invoke(script, *args, env=env)
                     self.assertEqual(result.returncode, 64, result.stderr)
                     self.assertEqual(self.calls(), [])
-
-    def test_bot_owned_operations_read_author_before_one_fixed_patch(self):
-        title = 'literal $(unchanged) "title"'
-        for operation, field in (
-            ("update-title", "title=" + title), ("close", "state=closed"), ("reopen", "state=open"),
-        ):
-            with self.subTest(operation=operation):
-                result = self.invoke(APPLY, env={
-                    "PR_OPERATION": operation,
-                    "PR_TITLE": title if operation == "update-title" else "",
-                })
-                self.assertEqual(result.returncode, 0, result.stderr)
-                calls = self.calls()
-                self.assertEqual(calls[0], ["api", "--method", "GET", "repos/acme/demo/pulls/20"])
-                self.assertEqual(calls[1], [
-                    "api", "--method", "PATCH", "repos/acme/demo/pulls/20", "--raw-field", field,
-                    "--jq", "{url: .html_url, title: .title, state: .state, author: .user.login}",
-                ])
-                self.assertEqual(len(calls), 2)
-
-    def test_human_or_other_bot_owned_prs_cannot_be_changed(self):
-        for author in ("gachakra", "gachakra-cdx-review[bot]", "gachakra-cdx-dev", None):
-            for operation in ("update-title", "close", "reopen"):
-                with self.subTest(author=author, operation=operation):
-                    self.snapshot["user"]["login"] = author
-                    result = self.invoke(APPLY, env={
-                        "PR_OPERATION": operation,
-                        "PR_TITLE": "new title" if operation == "update-title" else "",
-                    })
-                    self.assertEqual(result.returncode, 65, result.stderr)
-                    self.assertEqual(len(self.calls()), 1)
-                    self.assertIn("Refusing to manage", result.stderr)
-
-    def test_reopen_and_close_cannot_change_merged_prs(self):
-        self.snapshot["merged"] = True
-        for operation in ("close", "reopen"):
-            with self.subTest(operation=operation):
-                result = self.invoke(APPLY, env={"PR_OPERATION": operation})
-                self.assertEqual(result.returncode, 65, result.stderr)
-                self.assertEqual(len(self.calls()), 1)
-
-    def test_unexpected_app_identity_is_rejected_before_reading_the_pr(self):
-        result = self.invoke(APPLY, env={"PR_OPERATION": "close", "APP_SLUG": "gachakra-cdx-review"})
-        self.assertEqual(result.returncode, 65, result.stderr)
-        self.assertEqual(self.calls(), [])
-
-    def test_workflow_rejects_unrelated_fields_and_missing_inputs_before_api_access(self):
-        for env in (
-            {"PR_BODY": "body"}, {"BASE_BRANCH": "feature/other"}, {"CREATE_PULL_REQUEST": "true"},
-            {"BRANCH_NAME": "feature/other"}, {"SOURCE_SHA": "sha"}, {"COMMIT_MESSAGE": "message"},
-            {"PATCH_GZIP_BASE64": "patch"}, {"COMMENT_PR_NUMBER": "19"}, {"COMMENT_BODY": "comment"},
-            {"PR_TITLE": "title"}, {"PR_NUMBER": "20/merge"}, {"GH_REPO": "acme/demo/extra"},
-        ):
-            with self.subTest(env=env):
-                result = self.invoke(APPLY, env={"PR_OPERATION": "close", **env})
-                self.assertEqual(result.returncode, 64, result.stderr)
+        for number in ("", "0", "-1", "20/merge", "abc"):
+            with self.subTest(number=number):
+                self.assertEqual(self.invoke(HELPER, "close", number).returncode, 64)
+                self.assertEqual(self.calls(), [])
+                self.assertEqual(self.invoke(APPLY, env={"PR_OPERATION": "close", "PR_NUMBER": number}).returncode, 64)
                 self.assertEqual(self.calls(), [])
 
-        result = self.invoke(APPLY, env={"PR_OPERATION": "update-title", "PR_TITLE": ""})
-        self.assertEqual(result.returncode, 64)
-        self.assertEqual(self.calls(), [])
+    def test_helper_rejects_arbitrary_fields_and_wrong_operation_options(self):
+        for args in (
+            ["close", "20", "--api", "anything"], ["close", "20", "--base", "develop"],
+            ["close", "20", "--base", "main"], ["close", "20", "--draft"], ["close", "20", "--body-file", str(self.body_file)],
+            ["close", "20", "--title", "title"], ["close", "20", "--expected-head-sha", "bad"],
+            ["update-title", "20", "--title", "   "], ["close", "20", "--ref"],
+        ):
+            with self.subTest(args=args):
+                self.assertNotEqual(self.invoke(HELPER, *args).returncode, 0)
+                self.assertEqual(self.calls(), [])
 
-    def test_validate_only_needs_no_app_credentials_and_makes_no_api_calls(self):
+    def test_human_and_bot_authors_can_be_managed_with_fixed_patch_fields(self):
+        for author in ("gachakra", "gachakra-cdx-dev[bot]"):
+            self.snapshot["user"]["login"] = author
+            for operation, field in (("update-title", "title=new"), ("update-body", "body=new"), ("close", "state=closed"), ("reopen", "state=open")):
+                with self.subTest(author=author, operation=operation):
+                    result = self.invoke(APPLY, env={
+                        "PR_OPERATION": operation, "PR_TITLE": "new" if operation == "update-title" else "",
+                        "PR_BODY": "new" if operation == "update-body" else "",
+                    })
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(self.calls(), [
+                        ["api", "--method", "GET", "repos/acme/demo/pulls/20"],
+                        ["api", "--method", "PATCH", "repos/acme/demo/pulls/20", "--raw-field", field, "--jq", SUMMARY],
+                    ])
+
+    def test_ready_and_draft_use_only_the_fixed_cli_for_the_verified_pr(self):
+        for operation, initial_draft, undo in (("ready-for-review", True, []), ("convert-to-draft", False, ["--undo"])):
+            with self.subTest(operation=operation):
+                self.snapshot["draft"] = initial_draft
+                result = self.invoke(APPLY, env={"PR_OPERATION": operation})
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(self.calls(), [
+                    ["api", "--method", "GET", "repos/acme/demo/pulls/20"],
+                    ["pr", "ready", "20", "--repo", "acme/demo"] + undo,
+                    ["api", "--method", "GET", "repos/acme/demo/pulls/20", "--jq", SUMMARY],
+                ])
+
+    def test_create_checks_same_repository_branch_before_draft_post(self):
+        result = self.invoke(APPLY, env={"PR_OPERATION": "create", "PR_NUMBER": "", "PR_TITLE": "new", "PR_BODY": "body", "PR_DRAFT": "true"})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.calls(), [
+            ["api", "--method", "GET", "repos/acme/demo/branches/feature%2Ftask", "--jq", ".commit.sha"],
+            ["api", "--method", "POST", "repos/acme/demo/pulls", "--raw-field", "head=feature/task", "--raw-field", "base=main",
+             "--raw-field", "title=new", "--raw-field", "body=body", "--field", "draft=true", "--jq", SUMMARY],
+        ])
+
+    def test_all_existing_operations_reject_ref_sha_and_repository_mismatches(self):
+        for operation in OPERATIONS[1:]:
+            for mismatch in ("ref", "sha", "head-repo", "base-repo"):
+                with self.subTest(operation=operation, mismatch=mismatch):
+                    self.snapshot["head"] = {"ref": "feature/task", "sha": SHA, "repo": {"full_name": "acme/demo"}}
+                    self.snapshot["base"]["repo"]["full_name"] = "acme/demo"
+                    if mismatch == "ref": self.snapshot["head"]["ref"] = "feature/other"
+                    if mismatch == "sha": self.snapshot["head"]["sha"] = "b" * 40
+                    if mismatch == "head-repo": self.snapshot["head"]["repo"]["full_name"] = "fork/demo"
+                    if mismatch == "base-repo": self.snapshot["base"]["repo"]["full_name"] = "other/demo"
+                    result = self.invoke(APPLY, env={"PR_OPERATION": operation, "PR_TITLE": "new" if operation == "update-title" else ""})
+                    self.assertEqual(result.returncode, 65, result.stderr)
+                    self.assertEqual(len(self.calls()), 1)
+
+    def test_create_sha_mismatch_stops_before_post(self):
+        self.snapshot["head"]["sha"] = "b" * 40
+        result = self.invoke(APPLY, env={"PR_OPERATION": "create", "PR_NUMBER": "", "PR_TITLE": "new"})
+        self.assertEqual(result.returncode, 65, result.stderr)
+        self.assertEqual(len(self.calls()), 1)
+
+    def test_single_expected_selector_is_sufficient_but_is_checked(self):
+        for selectors in ({"EXPECTED_HEAD_REF": ""}, {"EXPECTED_HEAD_SHA": ""}):
+            with self.subTest(selectors=selectors):
+                result = self.invoke(APPLY, env={"PR_OPERATION": "close", **selectors})
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(self.calls()[1][2], "PATCH")
+
+    def test_ready_and_draft_are_idempotent_for_the_requested_state(self):
+        for operation, draft in (("ready-for-review", False), ("convert-to-draft", True)):
+            with self.subTest(operation=operation):
+                self.snapshot["draft"] = draft
+                result = self.invoke(APPLY, env={"PR_OPERATION": operation})
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(len(self.calls()), 2)
+                self.assertTrue(all(call[:3] == ["api", "--method", "GET"] for call in self.calls()))
+
+    def test_state_changes_reject_merged_and_ready_draft_reject_closed(self):
+        self.snapshot["merged"] = True
+        for operation in ("ready-for-review", "convert-to-draft", "close", "reopen"):
+            with self.subTest(operation=operation):
+                self.assertEqual(self.invoke(APPLY, env={"PR_OPERATION": operation}).returncode, 65)
+                self.assertEqual(len(self.calls()), 1)
+        self.snapshot["merged"] = False
+        self.snapshot["state"] = "closed"
+        for operation in ("ready-for-review", "convert-to-draft"):
+            self.assertEqual(self.invoke(APPLY, env={"PR_OPERATION": operation}).returncode, 65)
+            self.assertEqual(len(self.calls()), 1)
+
+    def test_workflow_validation_refuses_generic_payloads_and_unanchored_tasks(self):
+        for env in (
+            {"BRANCH_NAME": "other"}, {"SOURCE_SHA": "sha"}, {"COMMIT_MESSAGE": "message"},
+            {"PATCH_GZIP_BASE64": "patch"}, {"COMMENT_PR_NUMBER": "19"}, {"COMMENT_BODY": "comment"},
+            {"CREATE_PULL_REQUEST": "true"}, {"PR_TITLE": "title"}, {"PR_BODY": "body"},
+            {"BASE_BRANCH": "develop"}, {"PR_DRAFT": "true"}, {"GH_REPO": "acme/demo/extra"},
+            {"EXPECTED_HEAD_SHA": "bad"}, {"EXPECTED_HEAD_REF": "", "EXPECTED_HEAD_SHA": ""},
+        ):
+            with self.subTest(env=env):
+                self.assertEqual(self.invoke(APPLY, env={"PR_OPERATION": "close", **env}).returncode, 64)
+                self.assertEqual(self.calls(), [])
         result = self.invoke(APPLY, "--validate-only", env={"PR_OPERATION": "close", "APP_SLUG": ""})
         self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.calls(), [])
+        result = self.invoke(APPLY, env={"PR_OPERATION": "close", "APP_SLUG": "other-app"})
+        self.assertEqual(result.returncode, 65)
+        self.assertEqual(self.calls(), [])
+        result = self.invoke(APPLY, env={"PR_OPERATION": "close", "GH_TOKEN": ""})
+        self.assertNotEqual(result.returncode, 0)
         self.assertEqual(self.calls(), [])
 
 

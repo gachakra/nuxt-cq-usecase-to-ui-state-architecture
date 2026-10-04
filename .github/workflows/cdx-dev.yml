@@ -9,14 +9,18 @@ on:
   workflow_dispatch:
     inputs:
       operation:
-        description: Development, comment, or bot-owned pull request management
+        description: Development, comment, or task-associated pull request lifecycle
         required: true
         default: development
         type: choice
         options:
           - development
           - comment
+          - create
           - update-title
+          - update-body
+          - ready-for-review
+          - convert-to-draft
           - close
           - reopen
       branch_name:
@@ -50,7 +54,7 @@ on:
         required: false
         type: string
       pull_request_body:
-        description: Pull request body when create_pull_request is true
+        description: Pull request body for creation or update-body
         required: false
         type: string
       comment_pull_request_number:
@@ -62,9 +66,22 @@ on:
         required: false
         type: string
       pull_request_number:
-        description: Bot-owned pull request for update-title, close, or reopen
+        description: Explicit task-associated pull request for lifecycle operations
         required: false
         type: string
+      expected_head_ref:
+        description: Expected task branch; required for named create
+        required: false
+        type: string
+      expected_head_sha:
+        description: Expected full task head commit SHA
+        required: false
+        type: string
+      pull_request_draft:
+        description: Create the pull request as draft for the named create operation
+        required: false
+        default: false
+        type: boolean
 
 permissions: {}
 
@@ -488,6 +505,9 @@ jobs:
       PR_OPERATION: ${{ inputs.operation }}
       PR_NUMBER: ${{ inputs.pull_request_number }}
       PR_TITLE: ${{ inputs.pull_request_title }}
+      EXPECTED_HEAD_REF: ${{ inputs.expected_head_ref }}
+      EXPECTED_HEAD_SHA: ${{ inputs.expected_head_sha }}
+      PR_DRAFT: ${{ inputs.pull_request_draft }}
       BRANCH_NAME: ${{ inputs.branch_name }}
       BASE_BRANCH: ${{ inputs.base_branch }}
       SOURCE_SHA: ${{ inputs.source_sha }}
@@ -517,10 +537,13 @@ jobs:
           private-key: ${{ secrets.CDX_DEV_PRIVATE_KEY }}
           permission-pull-requests: write
 
-      - name: Apply bot-owned pull request operation
+      - name: Apply task-associated pull request operation
         env:
           APP_SLUG: ${{ steps.dev-token.outputs.app-slug }}
           GH_TOKEN: ${{ steps.dev-token.outputs.token }}
+          # create の branch SHA 検証だけに job の既存 Contents read を使う。
+          # PR mutation は上記の App token に限定し、App permission は増やさない。
+          BRANCH_READ_TOKEN: ${{ github.token }}
         run: bash scripts/cdx-dev-pr-apply.sh
 
   post-pr-comment:
