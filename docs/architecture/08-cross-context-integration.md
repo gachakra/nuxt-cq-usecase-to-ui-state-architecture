@@ -88,7 +88,7 @@ Frontend の 表示可否 / 検証 は UX 改善 であり、server authorizatio
 
 ## Observability integration（可観測性連携）
 
-Logging / tracing / metrics 等は Domain / Application UseCase から 外部サービス SDK を直接呼ぶ形を基本にしない。
+Logging / tracing / metrics 等は Domain / Application ユースケース から 外部サービス SDK を直接呼ぶ形を基本にしない。
 
 ```text
 既存の技術境界 / ライフサイクル境界
@@ -123,7 +123,7 @@ Observability
 ├─ Tracing
 ├─ Performance Monitoring
 ├─ Metrics
-└─ セッション Replay
+└─ Session Replay
 ```
 
 Sentry だけに Concept を固定せず、必要なら OpenTelemetry 等へ適応できる 意味上の境界 とする。

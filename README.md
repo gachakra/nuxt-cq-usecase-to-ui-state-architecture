@@ -1,12 +1,12 @@
 # Nuxt 4 CQ-Separated UseCases to UI-Oriented State Architecture
 
-**命令的な UseCase をシームレスに UI へ接続し、宣言的に扱うための Nuxt 4 / Vue 3 / TypeScript Architecture Starter です。**
+**命令的な ユースケース をシームレスに UI へ接続し、宣言的に扱うための Nuxt 4 / Vue 3 / TypeScript Architecture Starter です。**
 
-UseCase は Query と Command に分かれますが、どちらも Reactive State へ適応され、UI からは一貫した語彙で扱えます。また、小さく始めながら、機能・Domain・コード量が増えても責務と依存関係を追いやすい構造を想定しています。
+ユースケース は クエリ と コマンド に分かれますが、どちらも Reactive State へ適応され、UI からは一貫した語彙で扱えます。また、小さく始めながら、機能・Domain・コード量が増えても責務と依存関係を追いやすい構造を想定しています。
 
 ## Core idea（中心となる考え方）
 
-Query と Command では、求められる キャッシュ / 再利用 / 実行特性 が異なります。それぞれに適した実行方式を維持しながら、`data` / `error` / `status` / `pending` を持つ Reactive State として UI へ接続します。
+クエリ と コマンド では、求められる キャッシュ / 再利用 / 実行特性 が異なります。それぞれに適した実行方式を維持しながら、`data` / `error` / `status` / `pending` を持つ Reactive State として UI へ接続します。
 
 ```text
 Communication / Transport / DTO Schemas
@@ -26,11 +26,11 @@ Declarative UI
 
 全体として、**然るべき場所で然るべきことを行い、各責務を UI まで淀みなくつなぐ**ことを設計の目的としています。
 
-例えば、Communication / Transport は原則として UseCase の背後で扱われ、**UI は通信や送受信スキーマの都合に振り回されません。**
+例えば、Communication / Transport は原則として ユースケース の背後で扱われ、**UI は通信や送受信スキーマの都合に振り回されません。**
 
-## What this looks like in UI（UI ではどう見えるか）
+## What this looks like in UI（UI でどう見えるか）
 
-取得・編集・更新を行う Page は、Nuxt AsyncData や Command 用の状態管理 の実装詳細を直接管理せず、Query / Command の Execution State と UI 操作 の接続に集中します。
+取得・編集・更新を行う Page は、Nuxt AsyncData や コマンド 用の状態管理 の実装詳細を直接管理せず、クエリ / コマンド の Execution State と UI 操作 の接続に集中します。
 
 ```vue
 <script setup lang="ts">
@@ -133,11 +133,11 @@ async function updatePlan(): Promise<void> {
 </template>
 ```
 
-Query は Nuxt AsyncData-backed、Command は custom CommandExecution として別々に実装します。UseCase 自身は Vue / Nuxt の Reactive API を知りません。
+クエリ は Nuxt AsyncData-backed、コマンド は custom CommandExecution として別々に実装します。ユースケース 自身は Vue / Nuxt の Reactive API を知りません。
 
-取得結果や loading は Execution State から `computed` で導出し、編集用 State は ViewModel として分離します。Query の `onDataUpdated` は 現在の data を Presentation へ同期し、Command の 成功 / 失敗 などに対する imperative UI 操作 は 反応 として接続します。
+取得結果や loading は Execution State から `computed` で導出し、編集用 State は ViewModel として分離します。クエリ の `onDataUpdated` は 現在の data を Presentation へ同期し、コマンド の 成功 / 失敗 などに対する imperative UI 操作 は 反応 として接続します。
 
-表示上の判定や編集用 State は ViewModel / Derived State へ寄せ、業務上の状態判定・変更はその意味に応じて UseCase / Domain 側で扱います。
+表示上の判定や編集用 State は ViewModel / Derived State へ寄せ、業務上の状態判定・変更はその意味に応じて ユースケース / Domain 側で扱います。
 
 ## What this replaces（何を置き換えるのか）
 
@@ -149,7 +149,7 @@ Query は Nuxt AsyncData-backed、Command は custom CommandExecution として�
 <sub>コードを表示</sub>
 </summary>
 
-Nuxt の `useFetch` を使えば Query の取得結果や loading / error は Reactive State として扱えます。一方、それだけでは Communication / Transport、Application Operation、Form、Command の実行状態までが分離されるわけではありません。
+Nuxt の `useFetch` を使えば クエリ の取得結果や loading / error は Reactive State として扱えます。一方、それだけでは Communication / Transport、Application Operation、Form、コマンド の実行状態までが分離されるわけではありません。
 
 ```vue
 // 例1:
@@ -264,7 +264,7 @@ async function updatePlan(): Promise<void> {
 </template>
 ```
 
-小さいうちは扱いやすくても、Page が endpoint、Request / Response shape、HTTP error、Form state、Command ライフサイクル、Query synchronization まで知るようになると、機能追加とともに責務も積み上がっていきます。
+小さいうちは扱いやすくても、Page が endpoint、Request / Response shape、HTTP error、Form state、コマンド ライフサイクル、クエリ synchronization まで知るようになると、機能追加とともに責務も積み上がっていきます。
 
 </details>
 
@@ -272,11 +272,11 @@ async function updatePlan(): Promise<void> {
 
 <details>
 <summary>
-<strong>2. UseCase を導入しても Command State を Page で管理する</strong><br>
+<strong>2. ユースケース を導入しても コマンド State を Page で管理する</strong><br>
 <sub>コードを表示</sub>
 </summary>
 
-Communication / Transport を UseCase の背後へ分離しても、Command を Execution State へ適応しなければ、Query と Command の UI 扱い方 はまだ非対称です。
+Communication / Transport を ユースケース の背後へ分離しても、コマンド を Execution State へ適応しなければ、クエリ と コマンド の UI 扱い方 はまだ非対称です。
 
 ```ts
 // 例2: Command 部分のみ抜粋
@@ -312,9 +312,9 @@ async function updatePlan(): Promise<void> {
 }
 ```
 
-Transport の詳細は Page から消えても、Command ごとの `try/catch`、loading / error 用の `ref`、成功 / 失敗 ライフサイクル の管理は Page に残ります。
+Transport の詳細は Page から消えても、コマンド ごとの `try/catch`、loading / error 用の `ref`、成功 / 失敗 ライフサイクル の管理は Page に残ります。
 
-Query は Reactive State として扱えても Command だけ命令的な 状態管理 に戻るため、UI から見た扱い方が揃いません。
+クエリ は Reactive State として扱えても コマンド だけ命令的な 状態管理 に戻るため、UI から見た扱い方が揃いません。
 
 </details>
 
@@ -322,11 +322,11 @@ Query は Reactive State として扱えても Command だけ命令的な 状態
 
 <details>
 <summary>
-<strong>3. Query / Command を Execution State へ適応する</strong><br>
+<strong>3. クエリ / コマンド を Execution State へ適応する</strong><br>
 <sub>コードを表示</sub>
 </summary>
 
-Query / Command をそれぞれの実行特性に適した Execution へ接続すると、[冒頭の canonical sample](#what-this-looks-like-in-ui) の形になります。
+クエリ / コマンド をそれぞれの実行特性に適した Execution へ接続すると、[冒頭の canonical sample](#what-this-looks-like-in-ui) の形になります。
 
 ```ts
 // 例3: 冒頭のサンプルとほとんど同じコード template は省略
@@ -390,13 +390,13 @@ async function updatePlan(): Promise<void> {
 }
 ```
 
-1. Query / Command の実行状態は Execution が所有する
+1. クエリ / コマンド の実行状態は Execution が所有する
 2. UI は Execution State から data / loading を宣言的に導出する
-3. 取得した Query data と、ユーザーが編集中の Form State を分離する
-4. Query data の Form への同期や、成功 / 失敗 後の処理は 反応 として明示的に接続する
-5. Command の実行は UI event から明示的に開始する
+3. 取得した クエリ data と、ユーザーが編集中の Form State を分離する
+4. クエリ data の Form への同期や、成功 / 失敗 後の処理は 反応 として明示的に接続する
+5. コマンド の実行は UI event から明示的に開始する
 
-これにより、Query / Command 固有の実行特性 を保ちながら、UI からは一貫した語彙で扱えます。
+これにより、クエリ / コマンド 固有の実行特性 を保ちながら、UI からは一貫した語彙で扱えます。
 
 </details>
 
@@ -432,7 +432,7 @@ async function updatePlan(): Promise<void> {
 
 このリポジトリでは DDD / Clean Architecture の考え方をベースに責務と依存関係を整理していますが、特定の Layer 構成をそのまま再現することを目的としているわけではありません。
 
-UseCase の背後には必要な責務だけを持たせることができ、実際の Domain や機能の複雑さに応じて、各部分の抽象化の粒度を柔軟に選択できます。小さな機能へ不要な Layer や抽象 を機械的に要求する必要はありません。
+ユースケース の背後には必要な責務だけを持たせることができ、実際の Domain や機能の複雑さに応じて、各部分の抽象化の粒度を柔軟に選択できます。小さな機能へ不要な Layer や抽象 を機械的に要求する必要はありません。
 
 ただし、**不要な Layer を増やさないことと、構造を持たないことは別です。**
 
@@ -472,7 +472,7 @@ AI が必要なコードを特定しやすくなり、不要な探索や Context
 
 ## Error Architecture（エラー設計）
 
-一貫した Execution / watcher 機構と併せて Error Architecture を提供することで、Query / Command の エラー処理 も同じ語彙 で記述でき、Page ごとの実装をシンプルに保てます。
+一貫した Execution / watcher 機構と併せて Error Architecture を提供することで、クエリ / コマンド の エラー処理 も同じ語彙 で記述でき、Page ごとの実装をシンプルに保てます。
 
 `UseCaseError` / `UiError` / `traceId` などによって Error の意味と責務を保ちながら変換し、original cause / stack trace を辿れる traceability を可能な限り維持します。
 

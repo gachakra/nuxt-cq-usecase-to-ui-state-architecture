@@ -36,7 +36,7 @@ Domain Object
 
 Plain object を 既定 としてよい。Entity / ValueObject / Aggregate / DomainService 等を 汎用的な DDD フレームワーク として先回りで作らない。
 
-Query UseCase の意味と Domain Object が一致するなら、その Domain Object をそのまま Output にしてよい。Query 固有の投影 / 集約 / 意味 が必要な場合のみ Application Output を別途導入する。
+クエリ ユースケース の意味と Domain Object が一致するなら、その Domain Object をそのまま Output にしてよい。クエリ 固有の投影 / 集約 / 意味 が必要な場合のみ Application Output を別途導入する。
 
 Frontend で サーバー側の最終的なルール と同じ条件を使って操作抑制や 検証を行う場合、それは UX / Presentation 責務 として扱う。サーバー側の最終チェック は残す。
 
@@ -44,16 +44,16 @@ Frontend で サーバー側の最終的なルール と同じ条件を使って
 
 命令的な Application Operation を所有する。
 
-Query / Command は UseCase レベル で分離する。
+クエリ / コマンド は ユースケース レベル で分離する。
 
 ```text
 Query   = read
 Command = state change request
 ```
 
-具体的な UseCase class 実装 は Vue / Nuxt Reactive API を知らない。
+具体的な ユースケース class 実装 は Vue / Nuxt Reactive API を知らない。
 
-UseCase の取得・構成は `useXxxUseCase()` のような Context が所有する取得関数 が担当できる。Vue DI を扱う処理は 取得境界 に閉じ込め、具体的な UseCase 実装 は Plain TypeScript に保つ。
+ユースケース の取得・構成は `useXxxUseCase()` のような Context が所有する取得関数 が担当できる。Vue DI を扱う処理は 取得境界 に閉じ込め、具体的な ユースケース 実装 は Plain TypeScript に保つ。
 
 ### `providers/`（依存関係の提供）
 
@@ -71,7 +71,7 @@ providers/<xxxRepository>.ts
 
 Repository ごとに1ファイル とし、汎用的な `provider.ts` / `repositories.ts` へ複数 binding を集約しない。
 
-UseCase instance 自体は provide しない。UseCase は状態を持たない Application Operation とし、`useXxxUseCase()` が必要な依存関係を取得して都度 compose する。
+ユースケース instance 自体は provide しない。ユースケース は状態を持たない Application Operation とし、`useXxxUseCase()` が必要な依存関係を取得して都度 compose する。
 
 ```text
 repository-dependencies Nuxt plugin
@@ -103,7 +103,7 @@ Presenter / ViewModel / Form / Converter / Presentation State 等の詳細は [P
 
 Repository は Architecture core の必須 抽象 ではない。
 
-導入する主な意義は、UseCase / Domain の語彙と Infrastructure / 通信の語彙の境界 を 利用側から明示すること。
+導入する主な意義は、ユースケース / Domain の語彙と Infrastructure / 通信の語彙の境界 を 利用側から明示すること。
 
 ```text
 UseCase / Domain
@@ -132,7 +132,7 @@ SomeError.from(...)
 
 目的は 概念上の名前空間、IDE での発見しやすさ、可読性、意味的な凝集性。
 
-Domain Behavior と UseCase orchestration は混同しない。
+Domain Behavior と ユースケース orchestration は混同しない。
 
 ## Named constant sets（名前付き定数集合）
 

@@ -43,7 +43,7 @@ FetchError
 
 Repository / Context Infrastructure は 技術的な仕組みに固有の failure を Context / Repository 上の意味 へ変換する。
 
-UseCase は 下位の Error を必ず catch し、Application Operation として意味のある 具体的な UseCaseError へ変換する。
+ユースケース は 下位の Error を必ず catch し、Application Operation として意味のある 具体的な UseCaseError へ変換する。
 
 汎用的な `toUseCaseError(error)` 一箇所に Application 上の意味規則 を集約しない。
 
@@ -53,7 +53,7 @@ UseCase は 下位の Error を必ず catch し、Application Operation とし�
 TravelPlanUpdateUseCaseError.from(error)
 ```
 
-UseCase Error は原則として `usecases/errors/` に置く。同じ Application 上の意味 を複数 UseCase が共有する場合は 共有 Error にしてよい。
+ユースケース Error は原則として `usecases/errors/` に置く。同じ Application 上の意味 を複数 ユースケース が共有する場合は 共有 Error にしてよい。
 
 ## Cause preservation（原因の保持）
 
@@ -70,9 +70,9 @@ UseCaseError
 
 Error を意味変換するときに message だけを copy して original Error の同一性 / cause の連鎖 を失わない。
 
-## CommandExecution Error semantics（コマンド実行状態のエラー規則）
+## CommandExecution Error semantics（コマンド実行状態のエラーセマンティクス）
 
-CommandExecution は UseCase が throw した `Error` instance を Presentation 変換 せず保持する。
+CommandExecution は ユースケース が throw した `Error` instance を Presentation 変換 せず保持する。
 
 ```text
 CommandUseCase throws Error
@@ -87,13 +87,13 @@ non-Error throw
 → new Error(..., { cause: thrownValue })
 ```
 
-## QueryExecution Error semantics（クエリ実行状態のエラー規則）
+## QueryExecution Error semantics（クエリ実行状態のエラーセマンティクス）
 
 QueryExecution は Nuxt AsyncData を利用するため、handler rejection が Nuxt / H3 正規化境界 を通る。
 
 具体的な UseCaseError class の同一性 が `QueryExecution.error` にそのまま保持されることを 公開契約 にしない。
 
-Query boundary では 同一実行環境での診断情報 と SSR / hydration 境界 を分離する。
+クエリ boundary では 同一実行環境での診断情報 と SSR / hydration 境界 を分離する。
 
 ```text
 same runtime diagnostics
@@ -105,7 +105,7 @@ SSR / hydration 境界
 → normalized Error.data
 ```
 
-Query failure は wrapper を先に生成し、same wrapper を logging と throw の両方に使う。
+クエリ failure は wrapper を先に生成し、same wrapper を logging と throw の両方に使う。
 
 ```text
 original Error
@@ -136,7 +136,7 @@ internal / diagnostics
 - stack
 ```
 
-Query の `error.data` へは Browser に公開可能な subset だけを serialize 可能な payload として格納する。
+クエリ の `error.data` へは Browser に公開可能な subset だけを serialize 可能な payload として格納する。
 
 予期しない Error の 内部 message / stack / cause / 任意 metadata を browser payload へ入れない。
 
@@ -182,7 +182,7 @@ HTTP boundary を跨ぐ場合は 内部構造を持たない `traceId` / `errorI
 
 ## Logging responsibility is separate（ログ出力の責務は分離する）
 
-Repository / UseCase の `catch` は Error 意味変換点 であり、原則として ログ出力点 ではない。
+Repository / ユースケース の `catch` は Error 意味変換点 であり、原則として ログ出力点 ではない。
 
 同じ failure を各 layer で繰り返し出力せず、cause の連鎖 を維持したまま 終端境界 で観測する。
 

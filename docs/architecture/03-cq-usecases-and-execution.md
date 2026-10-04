@@ -1,6 +1,6 @@
 # CQ UseCases and Execution（CQユースケースと実行状態）
 
-この Architecture の中心は、命令的な Query / Command UseCase を Vue / Nuxt の Reactive State へ適応し、UI が 宣言的に利用できる形へ接続することにある。
+この Architecture の中心は、命令的な クエリ / コマンド ユースケース を Vue / Nuxt の Reactive State へ適応し、UI が 宣言的に利用できる形へ接続することにある。
 
 ```text
 Imperative CQ UseCases
@@ -12,16 +12,16 @@ Declarative UI
 
 ## UseCase boundary（ユースケース境界）
 
-Query と Command は UseCase レベル で意味を分離する。
+クエリ と コマンド は ユースケース レベル で意味を分離する。
 
 ```text
 Query   = read
 Command = state change request
 ```
 
-UseCase は Vue / Nuxt Reactive API を知らない。
+ユースケース は Vue / Nuxt Reactive API を知らない。
 
-UseCase 実装内で使用しない例:
+ユースケース 実装内で使用しない例:
 
 ```text
 ref
@@ -34,9 +34,9 @@ navigateTo
 useRouter
 ```
 
-Router / toast / modal / focus 等の UI 操作 を UseCase が所有しない。
+Router / toast / modal / focus 等の UI 操作 を ユースケース が所有しない。
 
-具体的な UseCase は Context が所有し、Architecture 共通の `QueryUseCase` / `CommandUseCase` 契約 は `app/framework/cq-execution/` が所有する。
+具体的な ユースケース は Context が所有し、Architecture 共通の `QueryUseCase` / `CommandUseCase` 契約 は `app/framework/cq-execution/` が所有する。
 
 ## QueryExecution（クエリの実行状態）
 
@@ -47,7 +47,7 @@ QueryUseCase
 → Reactive Execution State
 ```
 
-Query は 読み取り向け ライフサイクル を持ち、次と自然に結びつく。
+クエリ は 読み取り向け ライフサイクル を持ち、次と自然に結びつく。
 
 ```text
 Keyed Data Reuse
@@ -66,9 +66,9 @@ queryBuilder
 options
 ```
 
-`queryBuilder` は初回だけでなく `execute()` / `refresh()` のたびに 現在の状態 から Query Input を組み立て直す。
+`queryBuilder` は初回だけでなく `execute()` / `refresh()` のたびに 現在の状態 から クエリ Input を組み立て直す。
 
-### Public vocabulary（公開語彙）
+### Public vocabulary（公開ボキャブラリ）
 
 ```text
 data
@@ -111,11 +111,11 @@ deep: false
 
 `deep` は取得 object のネストした property を同じ identity を保ったまま変更し、その変更を リアクティブに観測する必要がある場合だけ `true` にする。既定は shallow な `false`。
 
-`initial: 'server'` の Query Output は Nuxt payload を通って browser へ渡り得るため、serialize 可能かつ browser へ公開してよい Domain / Application representation でなければならない。Execution は payload 化のために Presentation representation へ変換しない。
+`initial: 'server'` の クエリ Output は Nuxt payload を通って browser へ渡り得るため、serialize 可能かつ browser へ公開してよい Domain / Application representation でなければならない。Execution は payload 化のために Presentation representation へ変換しない。
 
 ## Query identity（クエリの同一性）
 
-QueryExecution の `key` は Query State の同一性。
+QueryExecution の `key` は クエリ State の同一性。
 
 ```text
 same key
@@ -124,9 +124,9 @@ same key
 → 状態共有 の意図を持つ
 ```
 
-同じ key を共有する 呼び出し側 は、Query の意味、返す data 契約、execution function、`deep` 等の 共有 State に影響する設定を整合させる。
+同じ key を共有する 呼び出し側 は、クエリ の意味、返す data 契約、execution function、`deep` 等の 共有 State に影響する設定を整合させる。
 
-UseCase + input から key を暗黙生成しない。
+ユースケース + input から key を暗黙生成しない。
 
 ```text
 UseCase
@@ -136,7 +136,7 @@ createQueryExecution 呼び出し側
 → 論理 Query 契約 / 状態共有 の意図を key として明示
 ```
 
-同じ UseCase / input でも、UI スコープ が異なり state sharing を意図しないなら別 key でよい。
+同じ ユースケース / input でも、UI スコープ が異なり state sharing を意図しないなら別 key でよい。
 
 ## CommandExecution（コマンドの実行状態）
 
@@ -147,7 +147,7 @@ CommandUseCase
 → Reactive Execution State
 ```
 
-Command は 呼び出し自体に意味がある 操作単位の ライフサイクル を持つ。過去 result の存在を理由に新しい state change request を省略してはならないため、AsyncData を流用しない。
+コマンド は 呼び出し自体に意味がある 操作単位の ライフサイクル を持つ。過去 result の存在を理由に新しい state change request を省略してはならないため、AsyncData を流用しない。
 
 ### Public vocabulary（公開語彙）
 
@@ -162,9 +162,9 @@ execute
 clear
 ```
 
-Query 固有の `refresh` / キャッシュ規則 を対称性のためだけに持ち込まない。
+クエリ 固有の `refresh` / キャッシュ規則 を対称性のためだけに持ち込まない。
 
-## Command concurrency semantics（コマンドの並行実行規則）
+## Command concurrency semantics（コマンドの並行実行セマンティクス）
 
 各 `execute()` 呼び出しは独立した Application Operation として扱う。
 
@@ -218,7 +218,7 @@ clear()
 
 ### Invocation identity（呼び出しの識別）
 
-CommandExecution に Query key と同じ意味の State の同一性 は導入しない。
+CommandExecution に クエリ key と同じ意味の State の同一性 は導入しない。
 
 内部 correlation が必要な場合は per-Execution の monotonic `invocationId` / `invocationSequence` を利用する。
 
@@ -322,7 +322,7 @@ DOM operation
 
 ## Command → Query synchronization（コマンド → クエリの同期）
 
-Command 成功によって Query result が stale になる場合、`watchCommandExecution(...).onSuccess` を 同期点 として関連 Query の `refresh()` を行うことを 既定 とする。
+コマンド 成功によって クエリ result が stale になる場合、`watchCommandExecution(...).onSuccess` を 同期点 として関連 クエリ の `refresh()` を行うことを 既定 とする。
 
 ```text
 Command 変更 success
@@ -331,7 +331,7 @@ Command 変更 success
 → 正となるデータ源 から再取得
 ```
 
-Command result を `query.data` へ 場当たり的に直接代入することを 既定 にしない。Query State ライフサイクル の 責務の所在 が曖昧になるため。
+コマンド result を `query.data` へ 場当たり的に直接代入することを 既定 にしない。クエリ State ライフサイクル の 責務の所在 が曖昧になるため。
 
 楽観的更新 や キャッシュの直接同期 が 具体的な要件 になった場合のみ、QueryExecution-owned 明示的な API を Vertical Slice で設計する。
 
