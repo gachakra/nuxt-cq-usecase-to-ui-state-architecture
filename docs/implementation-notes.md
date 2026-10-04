@@ -661,10 +661,10 @@ full trace の formatting と、どの runtime / sink にどこまで開示す�
 初回実装の enablement policy は次とする。
 
 ```text
-server
-→ 初回から既定で有効
+server（development / production）
+→ error / debug とも初回から既定で有効
 → trusted server console / sink
-→ full trace を出力する
+→ terminal failure は full trace、watcher reaction は debug event を出力する
 
 development client
 → 初回から既定で有効
@@ -675,13 +675,15 @@ production client
 → この設計の Logger による browser console logging は初回から無効
 ```
 
+server の既定有効には、production SSR で発火する `query.watch.dataUpdated` / `query.watch.failure` 等の watcher reaction も含む。初回は `Loggers.error()` / `Loggers.debug()` に同じ runtime enablement policy を適用し、production server の debug だけを無効にする level 別 policy は導入しない。watcher reaction は event / metadata のみであり、Error trace を再出力しない。
+
 初回実装では、この enablement を切り替える generic configuration mechanism は先行して追加しない。必要性が確認された場合に sink / environment ごとの configuration を導入する。
 
 production build でも client の `console.*` は自動的に安全化されるとは限らず、browser console に出力した内容は利用者の DevTools から参照できる。したがって production client では、**この設計で導入する Logger による browser console 出力**を無効とする。Nuxt や third-party code を含む application 全体の `console.*` を抑止する意味ではない。
 
 `safe metadata` は **production client / external sink へ出力する場合の disclosure upper bound** を意味し、production client で常に出力する情報を意味しない。
 
-Execution identity や Error metadata も、存在するだけで browser-safe とはみなさない。raw Query key は任意の ID 等を含み得るため、native `message` / `cause` / `stack` と同様に無条件で production sink へ渡さない。
+Execution identity や Error metadata も、存在するだけで browser-safe とはみなさない。raw Query key は任意の ID 等を含み得るため、native `message` / `cause` / `stack` と同様に無条件で production client / external sink へ渡さない。
 
 将来 production client observability が concrete requirement になった場合は、browser console へ直接出力するのではなく、Sentry 等の dedicated telemetry / Observability integration を別 Vertical Slice として設計する。その sink に送る metadata は explicit whitelist とする。
 
@@ -752,7 +754,7 @@ Input / Output / HTTP body 等は credential や personal data を含む可能�
 
 terminal failure は `error`、watcher callback 呼び出し直前の dispatch は `debug` とする。Expected failure の分類は追加せず、callback dispatch log は callback の成功完了を保証しない。Command watcher は event と boundary だけを記録し、individual invocation との厳密な相関情報は加えない。内部 invocation 連番は `clear()` でも reset しない。
 
-server と development client は既定で有効、production client は formatting 前に終了する。Nuxt の compile-time runtime / development flags を優先し、plain runtime では browser の存在で判断する。client の development 判定ができない場合は出力を無効にする。generic configuration / Logger DI は導入しない。
+server（development / production）と development client は error / debug とも既定で有効、production client は formatting 前に終了する。production SSR の watcher reaction も debug event として記録する。Nuxt の compile-time runtime / development flags を優先し、plain runtime では browser の存在で判断する。client の development 判定ができない場合は出力を無効にする。generic configuration / Logger DI は導入しない。
 
 cause chain は再帰せずに辿り、循環を検出する。64 entries を超える場合は打ち切りを明記する。non-Error cause、stack 不在、取得できない diagnostic property は fallback で扱う。Error block 間は1行空け、標準的な stack header の name / message 重複を除去する。
 
