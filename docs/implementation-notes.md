@@ -432,7 +432,7 @@ invocation identity
 
 ## Execution Logging / Error Trace Design
 
-> Draft: architecture discussion 用の設計案。実装前に responsibility / vocabulary / output format をレビューする。
+> Draft: architecture discussion を通して現時点の初回実装方針を整理したもの。実装を通して必要性が確認できた場合のみ追加の public contract / mechanism を導入する。
 
 Logging は Error semantics の変換とは分離し、**Error をその場で別の State / Response / result へ受け止める terminal boundary** を主な Error observation point とする。
 
@@ -449,18 +449,20 @@ UseCase catch
 
 CQ Execution
 → UseCase failure を Reactive Execution State へ受け止める
-→ terminal boundary として Error log
+→ terminal boundary として Error を観測する
 
 UseCase direct caller
 → caller 自身が try / catch
-→ caller が Error を処理して伝播を終える場合は terminal boundary として Error log
+→ caller が Error を処理して伝播を終える場合は terminal boundary として Error を観測する
 
 watchQueryExecution / watchCommandExecution
 → imperative UI reaction の発火を debug log
 → Error trace 自体は重複出力しない
 ```
 
-Repository / UseCase の catch は Logging point ではなく Error meaning conversion point として扱う。同じ failure を layer ごとに繰り返し出力せず、cause chain を保持したまま terminal boundary で一度観測できる形を優先する。
+Repository / UseCase の catch は Logging point ではなく Error meaning conversion point として扱う。同じ failure を layer ごとに繰り返し出力せず、cause chain を保持したまま terminal boundary で観測できる形を優先する。
+
+terminal boundary は **どこが observation ownership を持つか**を表し、必ず `error` level / full trace で出力することを意味しない。Expected failure と Contract violation / Unexpected failure では severity / trace detail を分ける余地がある。現時点では generic な Error severity classifier を先行実装しない。
 
 ### ExecutionLogger
 
@@ -483,12 +485,12 @@ support/Loggers
 ExecutionLogger
 → Query / Command Execution の何を logging event とするか
 → debug / error 等の level
-→ key / invocationId / UseCase 等の Execution identity
+→ key / internal invocationId / UseCase 等の Execution identity
 → event title / metadata vocabulary
 
 support/Loggers
 → 実際の出力 mechanism
-→ server / client の出力
+→ server / client ごとの sink / enablement
 → Error / stack / cause chain の formatting
 ```
 
@@ -508,26 +510,49 @@ ExecutionLogger.commandFailed({
 })
 ```
 
+`ExecutionLogger` の public operation は **best-effort / no-throw** とする。Logging failure によって original Error が置き換わったり、Command completion / pending semantics が壊れたりしてはならない。
+
+```text
+Logging failure
+× original Error replacement
+× completion suppression
+× pending lifecycle change
+× Query / Command result change
+```
+
 現時点では Logger interface / DI mechanism を先に一般化しない。まず concrete な Execution logging vocabulary を Vertical Slice で検証する。
 
 ### Terminal Boundary
 
 CQ Execution を利用する場合、UseCase が throw した Error を Execution State へ吸収する地点を terminal boundary とみなす。
 
-```text
-QueryUseCase throws
-→ createQueryExecution catches
-→ Error log
-→ same Error を Nuxt AsyncData へ伝える
-→ AsyncData.error
+Query と Command では Error identity の扱いが異なる。
 
-CommandUseCase throws
+```text
+QueryUseCase throws original Error
+→ createQueryExecution catches
+→ createExecutionError(original Error)
+→ Nuxt / H3 Execution Error を生成
+   cause → original Error
+→ 生成した wrapper Error を log
+→ 同じ wrapper Error を throw
+→ Nuxt AsyncData.error
+
+CommandUseCase throws Error
 → createCommandExecution catches
-→ Error log
-→ same Error instance を CommandExecution failure completion / error snapshot へ保持
+→ Error instance を log
+→ 同じ Error instance を failure completion / error snapshot へ保持
+
+CommandUseCase throws non-Error
+→ native Error で wrap
+   cause → original thrown value
+→ wrapper Error を log
+→ 同じ wrapper Error を failure completion / error snapshot へ保持
 ```
 
-Query は SSR で実行される場合もあるため、Execution failure logging は client-only にしない。runtime-specific な出力先や `runtime: server | client` 等の共通 metadata は、可能な限り低レベル Logging mechanism 側で扱う。
+Query の trusted full trace に Nuxt / H3 wrapper も含めるため、original Error を先に log せず、`createExecutionError(error)` で wrapper を生成してから、その wrapper を log して同じ instance を throw する。
+
+Query は SSR で実行される場合もあるため、Execution failure logging は client-only にしない。runtime-specific な sink / enablement や `runtime: server | client` 等の共通 metadata は、可能な限り低レベル Logging mechanism 側で扱う。
 
 UseCase は Execution を経由せず直接呼び出してもよい。その場合は caller が `try / catch` を所有し、そこで Error を別の result / response / UI reaction へ受け止めて伝播を終えるなら、その caller が terminal boundary となる。
 
@@ -547,19 +572,26 @@ try {
 Error は message / stack を抽出した別 object に変換せず、**Error instance 自体を Logger へ渡す**。
 
 ```text
-UseCaseError
-  cause → RepositoryError
-    cause → ApiError
-      cause → native / transport Error
+Nuxt / H3 Execution Error
+  cause → UseCaseError
+    cause → RepositoryError
+      cause → ApiError
+        cause → native / transport Error
 ```
 
-`support/Loggers` は Error の `cause` chain を辿り、各 Error を人間が追いやすい形式で出力する。
+trusted full trace では wrapper を含む実際の cause chain を最後まで追えることを優先する。Application Error だけへ整形して Execution boundary を隠さない。
+
+`support/Loggers` は Error の `cause` chain を辿り、各 Error を人間が追いやすい形式で出力する。非 Error の cause、stack 不在、深すぎる chain、循環参照等を安全に扱う必要がある。
+
+1 failure の trace は1つの formatted text / payload にまとめ、**1 sink call** で出力する。concurrent execution 中に複数 Error block が別 failure と混ざらないようにする。
 
 現時点では専用の `ErrorTraceFormatter` abstraction は作らず、formatting が独立 responsibility として十分に育った場合に抽出を検討する。
 
-Error block の title は debugging 用途として `error.constructor.name` を利用する案とする。これは永続的な machine-readable Error identity としては扱わず、将来 stable Error code 等が必要になった場合は別 concept として検討する。
+Error block の display name は debugging 用途として `error.constructor.name` / `Error.name` を利用する。取得できない場合は generic な fallback display name を使用する。これは永続的な machine-readable Error identity としては扱わず、将来 stable Error code 等が必要になった場合は別 concept として検討する。
 
-`Error.message` は developer / logging 向けの Error summary として利用する。現時点では `title` / `debugMessage` 等の追加 field は導入しない。User-facing message は Presentation で `UiError` へ変換する責務と分離する。
+`Error.message` は trusted diagnostic / logging 向けの Error summary として利用する。User-facing message は Presentation で `UiError` へ変換する責務と分離する。
+
+production client 向けの Error ごとの diagnostic summary として `safeMessage` 相当を共通 Error contract へ追加する案は、初回実装では見送る。具体的な consumer が現れた時点で、値の ownership、安全性保証、`UiError.userMessage` との差を含めて改めて設計する。
 
 想定 format:
 
@@ -588,7 +620,7 @@ PATCH /api/travel-plans/123 failed with status 409
 
 各 Error block 内では message と最初の stack frame の間に空行を入れず、Error block 同士を1行空ける。native `error.stack` に含まれる先頭の `ErrorName: message` と title / message が重複する場合は、stack frame 部分だけを利用する等の整形を検討する。
 
-Query の例:
+Query の trusted full trace では Nuxt / H3 wrapper も表示対象に含める。
 
 ```text
 Query execution failed
@@ -596,6 +628,11 @@ boundary: QueryExecution
 useCase: TravelPlanFindUseCase
 key: travel-plan:detail:123
 runtime: server
+
+[H3Error]
+Query execution failed
+    at createExecutionError (...)
+    at executeQuery (...)
 
 [TravelPlanFindUseCaseError]
 Failed to find travel plan
@@ -617,13 +654,51 @@ Failed to update travel plan
     at async SomeServerHandler (...)
 ```
 
+### Disclosure / Sink Policy
+
+full trace の formatting と、どの runtime / sink にどこまで開示するかは別 responsibility とする。
+
+初回実装の enablement policy は次とする。
+
+```text
+server
+→ trusted sink
+→ full trace を出力可能
+
+development client
+→ browser console
+→ debugging 用 full trace を出力可能
+
+production client
+→ browser console logging は無効
+```
+
+production build でも client の `console.*` は自動的に安全化されるとは限らず、browser console に出力した内容は利用者の DevTools から参照できる。したがって初回実装では production client logging を無効とする。
+
+`safe metadata` は **production client / external sink へ出力する場合の disclosure upper bound** を意味し、production client で常に出力する情報を意味しない。
+
+Execution identity や Error metadata も、存在するだけで browser-safe とはみなさない。raw Query key は任意の ID 等を含み得るため、native `message` / `cause` / `stack` と同様に無条件で production sink へ渡さない。
+
+将来 production client observability が concrete requirement になった場合は、browser console へ直接出力するのではなく、Sentry 等の dedicated telemetry / Observability integration を別 Vertical Slice として設計する。その sink に送る metadata は explicit whitelist とする。
+
 ### Execution Identity / Watcher Logging
 
-Query failure では `QueryExecution.key` を識別情報として利用する。
+Query failure では `QueryExecution.key` を debugging / correlation の識別情報として利用できる。ただし Query key 自体の disclosure safety は保証しない。
 
-Command では Query のような State-sharing key は導入せず、concurrent invocation の correlation が必要な logging point では内部の monotonic な `invocationId` / `invocationSequence` を利用する。
+Command では Query のような State-sharing key は導入せず、concurrent invocation の correlation が必要な internal logging point では monotonic な `invocationId` / `invocationSequence` を利用する。
 
-`invocationId` だけでは何の Command か判別できないため、UseCase の識別名も併記する。debugging 用途では `commandUseCase.constructor.name` 等から `TravelPlanUpdateUseCase` を取得する案を検討する。
+```text
+Query key
+→ Query State / cache / sharing identity
+
+Command invocationId
+→ one invocation の internal correlation identity
+→ latest-only control ではない
+```
+
+初回実装では `invocationId` を public CommandExecution contract へ追加しない。public completion / watcher callback / `execute()` return に露出させるのは、UI / caller が個別 invocation identity を直接必要とする concrete requirement が出た時点で、scope / uniqueness / delivery path と合わせて再設計する。
+
+per-Execution の連番である場合、異なる CommandExecution instance 間では同じ `invocationId` が存在し得る。system-wide unique identity とは扱わない。
 
 Watcher logging は Error observation point ではなく、Presentation reaction が実際に発火したことを確認する debug event とする。
 
@@ -635,7 +710,7 @@ command.watch.success
 command.watch.failure
 ```
 
-Watcher で同じ full stack trace を再出力せず、Query key、Command invocation identity、callback kind 等を使って Execution failure log と correlation できる形を目指す。
+Watcher では同じ full stack trace を再出力しない。初回実装では public completion contract を logging のために広げず、Command watcher と individual invocation の厳密な correlation は concrete requirement が出るまで要求しない。
 
 ### Additional Candidates
 
@@ -649,22 +724,21 @@ HTTP request / response / failure
 traceId / errorId correlation
 
 structured logging
+production client telemetry
 Observability provider integration
 ```
 
 Input / Output / HTTP body 等は credential や personal data を含む可能性があるため、debug convenience のために無条件で logging metadata へ載せない。
 
-### Open Questions
+### Remaining Questions
 
-この Draft PR では特に次を協議する。
+初回実装を通して次を確認する。
 
-1. terminal boundary という logging ownership の定義でよいか。
-2. Architecture-owned abstraction 名は `ExecutionLogger` が適切か。
-3. terminal boundary の metadata 名は `boundary` が適切か。値は `CommandExecution` / `QueryExecution` / direct caller 名でよいか。
-4. Application Operation の識別 metadata は `useCase` が適切か、それともより generic な `operation` がよいか。
-5. `constructor.name` を debugging 用 display identity として利用してよいか。
-6. terminal failure log では full cause trace を常に出すか、development / debug configuration によって表示量を切り替えるか。
-7. watcher debug log に Command `invocationId` をどこまで露出させるか。public API を増やさず internal logging metadata として扱えるか。
+1. Application Operation の識別 metadata は `useCase` が適切か、それともより generic な `operation` がよいか。
+2. terminal boundary の metadata 名は `boundary` が適切か。値は `CommandExecution` / `QueryExecution` / direct caller 名で十分か。
+3. Expected failure / Unexpected failure の severity policy を Named Concept として抽出する必要があるか。
+4. Error ごとの disclosure-safe diagnostic summary が具体的に必要になった場合、`safeMessage` 相当をどの Error hierarchy が所有するか。
+5. UI / caller が individual Command invocation identity を直接必要とする場合、`invocationId` の scope / uniqueness / public delivery path をどう設計するか。
 
 ## Support
 
