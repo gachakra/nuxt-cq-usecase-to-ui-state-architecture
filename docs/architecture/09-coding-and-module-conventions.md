@@ -73,6 +73,22 @@ header            → ヘッダー
 クエリパラメータ / パスパラメータ / ヘッダー
 ```
 
+同じ英単語に対応する表現でも、Architecture Named Concept と一般語では表記が変わり得る。
+
+```text
+Query
+→ CQ Architecture 上の Query
+
+クエリパラメータ
+→ HTTP / URL の一般技術用語
+
+Repository
+→ Architecture 上の Repository abstraction
+
+リポジトリ
+→ Git repository 等の一般語
+```
+
 ### Identifiers and labels
 
 API 名、class 名、type 名、file 名、directory 名、identifier は実装上の名前をそのまま使う。
