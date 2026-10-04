@@ -746,6 +746,27 @@ Input / Output / HTTP body 等は credential や personal data を含む可能�
 4. Error ごとの disclosure-safe diagnostic summary が具体的に必要になった場合、`safeMessage` 相当をどの Error hierarchy が所有するか。
 5. UI / caller が individual Command invocation identity を直接必要とする場合、`invocationId` の scope / uniqueness / public delivery path をどう設計するか。
 
+### Initial Implementation
+
+初回実装では `app/framework/cq-execution/shared/ExecutionLogger.ts` が CQ vocabulary、既存の `app/support/Logging/Loggers.ts` が出力と汎用 formatting を所有する。
+
+terminal failure は `error`、watcher callback 呼び出し直前の dispatch は `debug` とする。Expected failure の分類は追加せず、callback dispatch log は callback の成功完了を保証しない。Command watcher は event と boundary だけを記録し、individual invocation との厳密な相関情報は加えない。内部 invocation 連番は `clear()` でも reset しない。
+
+server と development client は既定で有効、production client は formatting 前に終了する。Nuxt の compile-time runtime / development flags を優先し、plain runtime では browser の存在で判断する。client の development 判定ができない場合は出力を無効にする。generic configuration / Logger DI は導入しない。
+
+cause chain は再帰せずに辿り、循環を検出する。64 entries を超える場合は打ち切りを明記する。non-Error cause、stack 不在、取得できない diagnostic property は fallback で扱う。Error block 間は1行空け、標準的な stack header の name / message 重複を除去する。
+
+direct caller は CQ Logger を介さず、同じ Error trace format を利用できる。
+
+```ts
+Loggers.error(error, {
+  title: 'UseCase execution failed',
+  metadata: { boundary: 'SomeServerHandler', useCase: 'TravelPlanRenameUseCase' },
+})
+```
+
+既存の `Loggers.error(error)` 呼び出しも対応し、server terminal log は同じ format で出力する。Query では log と throw に同じ wrapper を使用し、Command では Error identity、non-Error cause preservation、重複実行の各 completion を保持する。
+
 ## Support
 
 `app/support/` の technical utility を、具体的な利用箇所が増えたものから充実させる。

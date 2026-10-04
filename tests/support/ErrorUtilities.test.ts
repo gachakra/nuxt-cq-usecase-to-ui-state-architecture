@@ -85,8 +85,9 @@ describe('support utilities', () => {
 
     expect(consoleError).toHaveBeenCalledOnce()
     expect(consoleError).toHaveBeenCalledWith(
-      'Error: outer\n    at outer.ts:1:1\n'
-      + 'Caused by:\nError: root\n    at root.ts:1:1',
+      'Operation failed\nruntime: server\n\n'
+      + '[Error]\nouter\n    at outer.ts:1:1\n\n'
+      + '[Error]\nroot\n    at root.ts:1:1',
     )
 
     consoleError.mockRestore()
