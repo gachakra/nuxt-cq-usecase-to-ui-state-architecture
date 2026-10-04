@@ -536,6 +536,9 @@ jobs:
           client-id: ${{ vars.CDX_DEV_CLIENT_ID }}
           private-key: ${{ secrets.CDX_DEV_PRIVATE_KEY }}
           permission-pull-requests: write
+          # 他 author の PR の stage 変更は GitHub が repository write を要求する。
+          # 既存 App permission 内で、Ready / Draft の token にだけ付与する。
+          permission-contents: ${{ (inputs.operation == 'ready-for-review' || inputs.operation == 'convert-to-draft') && 'write' || '' }}
 
       - name: Apply task-associated pull request operation
         env:

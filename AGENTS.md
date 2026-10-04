@@ -481,7 +481,7 @@ Development task → branch / commits → task-associated PR
 - `--ref <BRANCH_NAME>` は workflow の実行 revision を選ぶ。task の expected head ref とは別概念であり、未 merge の Workflow の検証にも利用できる。
 - `ready-for-review` は実装・検証が完了し、review を実際に受けられる場合のみ使用する。追加作業や blocking issue により review-ready でなくなった場合は `convert-to-draft` を使用できる。
 - `close` / `reopen` はユーザーの明示的な依頼、または task lifecycle 上明確な要求がある場合のみ使用し、推測で行わない。PR / branch の削除は行わず、merged PR の state 変更は拒否する。
-- token 発行前に operation / non-secret input を検証する。installation token と private key は Actions 内だけで扱い、管理 token は既存 App permission 内の `Pull requests: write` のみを要求する。
+- token 発行前に operation / non-secret input を検証する。installation token と private key は Actions 内だけで扱う。通常の管理 token は既存 App permission 内の `Pull requests: write` のみを要求する。Ready / Draft は GitHub の repository write 要件により、既存の `Contents: write` もその2 operation の token に限って要求する。App permission 自体は追加しない。
 - create 前の branch SHA 参照に必要な `Contents: read` は、checkout 用の Actions job token をその GET に限って使用する。PR mutation は常に App token で行い、read のために App permission を追加しない。
 - merge、approve、request-changes、既存 PR の base 変更、generic mutation payload、arbitrary `gh api` は追加しない。review は既存 review Bot 経路が所有する。
 - task association mismatch、dispatch / Workflow 失敗を個人 identity / 別 token で迂回しない。
