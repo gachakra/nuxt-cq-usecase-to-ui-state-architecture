@@ -1,0 +1,113 @@
+# Architecture（アーキテクチャ）
+
+このディレクトリは、この Repository の **人間向けの現在の Architecture Specification** を領域ごとに整理した入口である。
+
+設計の背景・動機は [`../architecture-motivation.md`](../architecture-motivation.md) を参照する。実装時に Coding Agent が従う運用ルール は `AGENTS.md` と `docs/agent/` が所有する。
+
+```text
+Architecture Motivation
+→ なぜこの設計を採るか
+
+Architecture Specification（このディレクトリ）
+→ 現在の Architecture は何か
+
+AGENTS.md / docs/agent/
+→ 実装時に何を守るか
+
+implementation-notes.md
+→ 検討履歴・未確定事項・将来候補
+```
+
+## Core flow（中心となる流れ）
+
+この Architecture の中心は、Communication / Application Operation と UI を、Query / Command ごとの正しい実行ライフサイクル を保ったまま Reactive State で接続することにある。
+
+```text
+Communication / Transport
+        ↓
+Imperative Query / Command UseCases
+        ↓
+Reactive Execution State
+├─ template / computed → Declarative UI
+└─ Execution watcher   → Imperative UI reaction
+```
+
+Query と Command は 内部実装の仕組み を無理に共通化しない。
+
+```text
+QueryUseCase
+→ QueryExecution
+→ Nuxt AsyncData
+→ Reactive State
+
+CommandUseCase
+→ CommandExecution
+→ Custom Reactive State
+```
+
+一方、UI から見た語彙 は、意味を歪めない範囲で揃える。
+
+```text
+data
+error
+status
+hasFailed
+hasSucceeded
+pending
+execute
+clear
+refresh  # Query only
+```
+
+## Reading order（読み進める順序）
+
+1. [Structure and Ownership](01-structure-and-ownership.md)
+   - 最上位ディレクトリ、Context / Framework / Support / Store、依存方向
+2. [Contexts and Domain](02-contexts-and-domain.md)
+   - Kernel / Capability、Domain、Repository、Provider、UseCase の構成
+3. [CQ UseCases and Execution](03-cq-usecases-and-execution.md)
+   - Query / Command、Execution の実行特性、watcher、SSR / hydration、同一性
+4. [Presentation and UI](04-presentation-and-ui.md)
+   - Presenter、ViewModel / Form、Converter、Presentation State、PageModel、Widget
+5. [Transport and API Boundary](05-transport-and-api-boundary.md)
+   - HTTP、Zod schema、DTO、HttpApiClient、Nitro、SSR での認証情報引き継ぎ
+6. [Errors and Traceability](06-errors-and-traceability.md)
+   - AppError、UseCaseError、UiError、cause、traceId / errorId
+7. [Logging and Observability](07-logging-and-observability.md)
+   - 終端境界、ExecutionLogger、Loggers、実行環境 / 出力先方針
+8. [Cross-Context Integration](08-cross-context-integration.md)
+   - Context 間の組み合わせ、Port / Adapter、Event、Auth、Observability
+9. [Coding and Module Conventions](09-coding-and-module-conventions.md)
+   - 明示 import、composables 非採用、命名、ファイル責務、ドキュメント
+
+## Planned specifications（策定予定の仕様）
+
+次は重要な設計テーマだが、まだ 現在の仕様 として確定していない。
+
+- [API Value Semantics](planned/api-value-semantics.md)
+  - `undefined` / `null` / プロパティなし / `[]` / `''` / `false` 等の 契約上の意味
+- [API Schema DSL](planned/api-schema-dsl.md)
+  - Zod 上の薄い契約語彙。Value Semantics の確定後に Vertical Slice から抽出する
+
+策定予定の文書に書かれた候補を、確定済み Architecture Rule として扱わない。
+
+## Design principles（設計原則）
+
+全領域で次を優先する。
+
+```text
+Semantic consistency
+Responsibility separation
+Explicit dependency
+Appropriate structural baseline
+Local flexibility
+IDE discoverability
+Human readability
+Vertical Slice validation
+```
+
+大枠の 境界 / 責務の所在 は、開発時の迷いを減らせる程度に最初から構造化してよい。その大枠の中では、個々の抽象 を機能ごとの必要性・読みやすさ・責務の明確さに応じて柔軟に選択する。
+
+ミニマルな構成と、責務を細かく分離した構成は別 Architecture ではない。同じ分類体系の中で 責務 の粒度が異なるだけであり、規模が増えても同じ 責務配置 / 依存規則 を使って構造を拡張できることを目指す。
+
+Architecture Framework を先回りで大量実装することは避けるが、最小構成そのものを目的にはしない。Vertical Slice は構造や抽象の選択を実際の Application の処理の流れで検証・調整するために利用し、常に最初の設計手順として強制しない。

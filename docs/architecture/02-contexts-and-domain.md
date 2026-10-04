@@ -1,0 +1,171 @@
+# Contexts and Domain（コンテキストとドメイン）
+
+Context は、同じ意味・概念を共有する業務や機能をひとつの領域としてまとめる最上位 Domain 境界 である。
+
+```text
+Context
+├─ kernel/
+│  └─ <kernel>/
+│     ├─ providers/
+│     ├─ usecases/
+│     ├─ domain/
+│     ├─ infrastructure/
+│     └─ presentation/
+├─ capabilities/
+└─ shared/
+```
+
+この構造を固定の雛形として要求しない。責務が発生したディレクトリだけを作る。
+
+## Responsibility roles inside a Context（コンテキスト内の責務）
+
+### `domain/`（ドメイン）
+
+その機能の concept の標準表現 / 意味仕様を所有する。
+
+Frontend Domain Object は サーバー側 DDD Entity の写像や、最終的な業務ルール強制 の主体であることを前提にしない。
+
+```text
+Domain Object
+= Context 内で共有する concept meaning の canonical representation
+
+≠ HTTP DTO
+≠ Raw API Response
+≠ Page-specific ViewModel
+```
+
+Plain object を 既定 としてよい。Entity / ValueObject / Aggregate / DomainService 等を 汎用的な DDD フレームワーク として先回りで作らない。
+
+Query UseCase の意味と Domain Object が一致するなら、その Domain Object をそのまま Output にしてよい。Query 固有の投影 / 集約 / 意味 が必要な場合のみ Application Output を別途導入する。
+
+Frontend で サーバー側の最終的なルール と同じ条件を使って操作抑制や 検証を行う場合、それは UX / Presentation 責務 として扱う。サーバー側の最終チェック は残す。
+
+### `usecases/`（ユースケース）
+
+命令的な Application Operation を所有する。
+
+Query / Command は UseCase レベル で分離する。
+
+```text
+Query   = read
+Command = state change request
+```
+
+具体的な UseCase class 実装 は Vue / Nuxt Reactive API を知らない。
+
+UseCase の取得・構成は `useXxxUseCase()` のような Context が所有する取得関数 が担当できる。Vue DI を扱う処理は 取得境界 に閉じ込め、具体的な UseCase 実装 は Plain TypeScript に保つ。
+
+### `providers/`（依存関係の提供）
+
+Repository 等の provider-スコープd shared 依存関係 の 具体的な構成 と DI の binding を所有する。
+
+代表形:
+
+```text
+providers/<xxxRepository>.ts
+├─ concrete implementation selection / construction
+├─ private InjectionKey
+├─ registerXxxRepository()
+└─ useXxxRepository()
+```
+
+Repository ごとに1ファイル とし、汎用的な `provider.ts` / `repositories.ts` へ複数 binding を集約しない。
+
+UseCase instance 自体は provide しない。UseCase は状態を持たない Application Operation とし、`useXxxUseCase()` が必要な依存関係を取得して都度 compose する。
+
+```text
+repository-dependencies Nuxt plugin
+→ registerXxxRepository(nuxtApp.vueApp, publicConfig)
+
+UI / PageModel
+→ useXxxUseCase()
+→ useXxxRepository()
+→ new module-private XxxUseCase(repository)
+```
+
+Provider が現在の設定に対応する 具体的な Repository を選択・生成し、Vue app ごとに binding する。SSR request 間で 可変な依存 instance を共有しない。
+
+### `infrastructure/`（外部接続）
+
+HTTP / 永続化 / 外部サービス との接続を所有する。
+
+Infrastructure は Promise ベースの I/O を使用し、`useFetch` / `useAsyncData` を持ち込まない。
+
+Repository 実装、通信スキーマ、通信 Mapper、Context 固有の API 等を必要に応じてここに置く。
+
+### `presentation/`（UI 向け表現・適応）
+
+Context 固有の UI 表現 / 適応 / 編集上の意味 を所有する。
+
+Presenter / ViewModel / Form / Converter / Presentation State 等の詳細は [Presentation and UI](04-presentation-and-ui.md) を参照する。
+
+## Repository boundary（リポジトリ境界）
+
+Repository は Architecture core の必須 抽象 ではない。
+
+導入する主な意義は、UseCase / Domain の語彙と Infrastructure / 通信の語彙の境界 を 利用側から明示すること。
+
+```text
+UseCase / Domain
+→ Repository contract
+→ Infrastructure implementation
+→ Transport
+```
+
+複数実装や test double のためだけに Repository を作る、という理解に限定しない。一方、Repository が単に method の委譲 を増やすだけで 意味上の境界 を作らないなら導入しない選択もある。
+
+具体的な Repository 契約 は Context / Domain がその責務を持つ。
+
+汎用的な `Repository<Entity, Id>` 等へ Domain の意味規則 を押し込めない。
+
+## Domain-owned operations（ドメインが所有する操作）
+
+操作が自然に Named Concept に属する場合は `Concept.operation()` を優先する。
+
+```text
+TravelPlan.new(...)
+TravelPlan.copy(...)
+UserId.from(...)
+UserId.parse(...)
+SomeError.from(...)
+```
+
+目的は 概念上の名前空間、IDE での発見しやすさ、可読性、意味的な凝集性。
+
+Domain Behavior と UseCase orchestration は混同しない。
+
+## Named constant sets（名前付き定数集合）
+
+意味を持つ constant set は原則として `as const` Object + 同名 Literal Union Type を使用する。
+
+```ts
+export const TravelPlanStatus = {
+  Draft: 'draft',
+  Confirmed: 'confirmed',
+} as const
+
+export type TravelPlanStatus =
+  typeof TravelPlanStatus[keyof typeof TravelPlanStatus]
+```
+
+Magic String や Anonymous Literal Union を必要以上に散在させない。
+
+## Persisted work-in-progress Draft（永続化される作業途中データ）
+
+サーバー側に永続化され、resume / autosave / 責務の所在 / expiration / cleanup 等の独立 ライフサイクル を持つ作業途中データは、成立済み Entity の単なる `Draft` status として扱わず、目的を持つ作業途中の concept としてモデリング する。
+
+```text
+UserCreationDraft --register--> User
+UserCreationDraftId           UserId
+
+User + UserEditDraft --apply--> updated User
+```
+
+規則:
+
+- 裸の `Draft` を避け、`XxxCreationDraft` / `XxxEditDraft` のように目的を名前へ含める。
+- Presentation 内だけの未保存入力は Domain Draft にせず `XxxForm` とする。
+- `XxxCreationDraftId` と成立後の `XxxId` は別の識別子。
+- `register` / `apply` は単なる CRUD `update` に意味を潰さず、業務遷移として明示する。
+- Storage のマッピングを先に決めず、Domain の識別 / ライフサイクル / 不変条件 / トランザクション境界 を先に決める。
+- `Draft<T>` のような 汎用的な抽象 を先回りで作らない。

@@ -2,11 +2,11 @@
 
 **命令的な UseCase をシームレスに UI へ接続し、宣言的に扱うための Nuxt 4 / Vue 3 / TypeScript Architecture Starter です。**
 
-UseCase は Query と Command に分かれますが、どちらも Reactive State へ適応され、UI からは一貫した vocabulary で扱えます。また、小さく始めながら、機能・Domain・コード量が増えても責務と依存関係を追いやすい構造を想定しています。
+UseCase は Query と Command に分かれますが、どちらも Reactive State へ適応され、UI からは一貫した語彙で扱えます。また、小さく始めながら、機能・Domain・コード量が増えても責務と依存関係を追いやすい構造を想定しています。
 
-## Core idea (中心となる考え方)
+## Core idea（中心となる考え方）
 
-Query と Command では、求められる cache / reuse / execution semantics が異なります。それぞれに適した実行方式を維持しながら、`data` / `error` / `status` / `pending` を持つ Reactive State として UI へ接続します。
+Query と Command では、求められる キャッシュ / 再利用 / 実行特性 が異なります。それぞれに適した実行方式を維持しながら、`data` / `error` / `status` / `pending` を持つ Reactive State として UI へ接続します。
 
 ```text
 Communication / Transport / DTO Schemas
@@ -28,9 +28,9 @@ Declarative UI
 
 例えば、Communication / Transport は原則として UseCase の背後で扱われ、**UI は通信や送受信スキーマの都合に振り回されません。**
 
-## What this looks like in UI (UI でどう見えるか)
+## What this looks like in UI（UI ではどう見えるか）
 
-取得・編集・更新を行う Page は、Nuxt AsyncData や Command 用 state management の実装詳細を直接管理せず、Query / Command の Execution State と UI operation の接続に集中します。
+取得・編集・更新を行う Page は、Nuxt AsyncData や Command 用の状態管理 の実装詳細を直接管理せず、Query / Command の Execution State と UI 操作 の接続に集中します。
 
 ```vue
 <script setup lang="ts">
@@ -135,11 +135,11 @@ async function updatePlan(): Promise<void> {
 
 Query は Nuxt AsyncData-backed、Command は custom CommandExecution として別々に実装します。UseCase 自身は Vue / Nuxt の Reactive API を知りません。
 
-取得結果や loading は Execution State から `computed` で導出し、編集用 State は ViewModel として分離します。Query の `onDataUpdated` は current data を Presentation へ同期し、Command の success / failure などに対する imperative UI operation は reaction として接続します。
+取得結果や loading は Execution State から `computed` で導出し、編集用 State は ViewModel として分離します。Query の `onDataUpdated` は 現在の data を Presentation へ同期し、Command の 成功 / 失敗 などに対する imperative UI 操作 は 反応 として接続します。
 
 表示上の判定や編集用 State は ViewModel / Derived State へ寄せ、業務上の状態判定・変更はその意味に応じて UseCase / Domain 側で扱います。
 
-## What this replaces (何を置き換えるのか)
+## What this replaces（何を置き換えるのか）
 
 この Architecture が何を置き換えるのかを、Page 直書きから Execution 導入までの3段階で比較します。
 
@@ -264,7 +264,7 @@ async function updatePlan(): Promise<void> {
 </template>
 ```
 
-小さいうちは扱いやすくても、Page が endpoint、Request / Response shape、HTTP error、Form state、Command lifecycle、Query synchronization まで知るようになると、機能追加とともに責務も積み上がっていきます。
+小さいうちは扱いやすくても、Page が endpoint、Request / Response shape、HTTP error、Form state、Command ライフサイクル、Query synchronization まで知るようになると、機能追加とともに責務も積み上がっていきます。
 
 </details>
 
@@ -276,7 +276,7 @@ async function updatePlan(): Promise<void> {
 <sub>コードを表示</sub>
 </summary>
 
-Communication / Transport を UseCase の背後へ分離しても、Command を Execution State へ適応しなければ、Query と Command の UI programming model はまだ非対称です。
+Communication / Transport を UseCase の背後へ分離しても、Command を Execution State へ適応しなければ、Query と Command の UI 扱い方 はまだ非対称です。
 
 ```ts
 // 例2: Command 部分のみ抜粋
@@ -312,9 +312,9 @@ async function updatePlan(): Promise<void> {
 }
 ```
 
-Transport の詳細は Page から消えても、Command ごとの `try/catch`、loading / error 用の `ref`、success / failure lifecycle の管理は Page に残ります。
+Transport の詳細は Page から消えても、Command ごとの `try/catch`、loading / error 用の `ref`、成功 / 失敗 ライフサイクル の管理は Page に残ります。
 
-Query は Reactive State として扱えても Command だけ命令的な state management に戻るため、UI から見た扱い方が揃いません。
+Query は Reactive State として扱えても Command だけ命令的な 状態管理 に戻るため、UI から見た扱い方が揃いません。
 
 </details>
 
@@ -393,14 +393,14 @@ async function updatePlan(): Promise<void> {
 1. Query / Command の実行状態は Execution が所有する
 2. UI は Execution State から data / loading を宣言的に導出する
 3. 取得した Query data と、ユーザーが編集中の Form State を分離する
-4. Query data の Form への同期や、success / failure 後の処理は reaction として明示的に接続する
+4. Query data の Form への同期や、成功 / 失敗 後の処理は 反応 として明示的に接続する
 5. Command の実行は UI event から明示的に開始する
 
-これにより、Query / Command 固有の semantics を保ちながら、UI からは一貫した vocabulary で扱えます。
+これにより、Query / Command 固有の実行特性 を保ちながら、UI からは一貫した語彙で扱えます。
 
 </details>
 
-## Why this architecture exists (なぜこの設計が必要なのか)
+## Why this architecture exists（なぜこの設計が必要なのか）
 
 この Architecture は、小さな機能に必要以上の構造を持ち込まずに始められる一方で、**機能・Domain・コード量・開発者が増えた場合にも、責務と依存関係を追い続けられる構造**を想定しています。
 
@@ -427,52 +427,58 @@ async function updatePlan(): Promise<void> {
    (UI から見た一貫した扱い方)
 
    → 実行方式は違っても Reactive Execution State として UI へ公開する
-   → loading / data / error / status を同じ vocabulary で扱う
+   → loading / data / error / status を同じ語彙 で扱う
 ```
 
 このリポジトリでは DDD / Clean Architecture の考え方をベースに責務と依存関係を整理していますが、特定の Layer 構成をそのまま再現することを目的としているわけではありません。
 
-UseCase の背後には必要な責務だけを持たせることができ、実際の Domain や Vertical Slice に応じて柔軟に構造を組み立てられます。小さな機能に不要な Layer や Abstraction を先回りして追加することも避けられます。
+UseCase の背後には必要な責務だけを持たせることができ、実際の Domain や機能の複雑さに応じて、各部分の抽象化の粒度を柔軟に選択できます。小さな機能へ不要な Layer や抽象 を機械的に要求する必要はありません。
 
 ただし、**不要な Layer を増やさないことと、構造を持たないことは別です。**
 
+Context / Framework / Support / UI といった大枠の 境界や代表的な責務配置を最初からある程度構造化しておけば、機能ごとに配置をゼロから考える負担を減らし、一貫性と発見しやすさを保ちやすくなります。その大枠が適切に分かれていれば、各機能で Repository / Presenter / ViewModel / PageModel 等を使うかどうかは、必要性や読みやすさに応じて柔軟に選べます。
+
+このため、ミニマルな機能では `Page → Execution → UseCase` のような小さい構成を選べます。一方、Domain やチーム、外部接続、UI の連携処理が増えた場合は、同じ 境界 / 責務の所在の考え方を保ったまま Repository / Infrastructure / Presenter / ViewModel / PageModel 等へ責務を分けていけます。**規模ごとに別の Architecture へ切り替えるのではなく、同じ分類体系の中で必要な粒度を選べること**を狙います。
+
+Vertical Slice は、その構造や選択が実際の Application の処理の流れとして自然かを確認し、必要に応じて調整するための有力な方法として利用します。Vertical Slice 自体を常に最初の設計手順として強制することが目的ではありません。
+
 どのような Architecture でも、適切な Model の抽出と、一貫した責務・配置のルールがなければ、機能の成長とともにプロジェクトは次第に混沌へ向かいます。
 
-このリポジトリでは、フロントエンド固有の役割についてもできる限り責務を分け、それぞれの ownership を明確にする試みをしています。
+このリポジトリでは、フロントエンド固有の役割についてもできる限り責務を分け、それぞれの責務の所在を明確にする試みをしています。
 
 完璧な分類はありませんが、責務をどう分け、どこへ配置し、いかに UI までつなぐかについて一定のルールを持つことで迷いを減らし、Architecture を考えるうえでの整理につながればと考えています。
 
-## Human Readable / AI Friendly (人にも AI にも読みやすい構造)
+## Human Readable / AI Friendly（人にも AI にも読みやすい構造）
 
 もしプロジェクト構築の初期段階から、ある程度決まった方法で責務・境界・依存関係を明示的に構造化できれば、それは Human Readable であるだけでなく、AI Friendly な Architecture にもつながります。
 
 AI が必要なコードを特定しやすくなり、不要な探索や Context 消費を抑えやすくなることが期待できます。
 
-## Naming and coding style (命名とコードの書き味)
+## Naming and coding style（命名とコードの書き味）
 
-このリポジトリの Naming、Object structure、File placement、Import style には、一般的な Frontend の慣習とは少し異なる部分があります。そのため、最初はコードの書き味に違和感を覚える箇所があるかもしれません。
+このリポジトリの 命名、Object 構造、File 配置、Import style には、一般的な Frontend の慣習とは少し異なる部分があります。そのため、最初はコードの書き味に違和感を覚える箇所があるかもしれません。
 
-ここでは既存の Convention をそのまま出発点とするのではなく、**何が人にとって読みやすいか、Concept の意味や ownership を追いやすいか、関連するコードを発見しやすいか**を改めて考え、それぞれのルールを決めています。
+ここでは既存の Convention をそのまま出発点とするのではなく、**何が人にとって読みやすいか、Concept の意味や責務の所在 を追いやすいか、関連するコードを発見しやすいか**を改めて考え、それぞれのルールを決めています。
 
-例えば、Domain-first naming、Concept に属する operation の配置、明示的な dependency、責務ごとの File organization なども、その考え方に基づいています。
+例えば、Domain-first の命名、Concept に属する操作 の配置、明示的な依存関係、責務ごとの ファイル構成 なども、その考え方に基づいています。
 
 特にこの Architecture は、小規模な画面だけで完結する構成ではなく、機能・Domain・開発者が増えた場合にも、コードの意味と配置を追い続けられる構造を想定しています。
 
-そのため、短いコードでの簡潔さや一般的な Frontend convention への適合だけではなく、規模が大きくなったときの Semantic consistency、Responsibility separation、Explicit dependency、IDE discoverability を重視しています。
+そのため、短いコードでの簡潔さや一般的な Frontend の慣習 への適合だけではなく、規模が大きくなったときの 意味の一貫性、責務分離、明示的な依存関係、IDE での発見しやすさ を重視しています。
 
-同じ理由から、small internal Domain / Application API では、micro-level な tree-shaking を常に最優先にはしていません。例えば Concept に自然に属する operation は、細かな bundle optimization のためだけに standalone function へ分解せず、`TravelPlan.new()` や `UserId.parse()` のように Conceptual Namespace、Readability、IDE Discoverability、Semantic Cohesion を優先します。
+同じ理由から、小規模な内部 Domain / Application API では、細粒度の tree-shaking を常に最優先にはしていません。例えば Concept に自然に属する操作 は、細かなバンドル最適化 のためだけに 独立した関数 へ分解せず、`TravelPlan.new()` や `UserId.parse()` のように 概念上の名前空間、可読性、IDE での発見しやすさ、意味的な凝集性を優先します。
 
-一方で、large optional dependency や実際に bundle size へ影響する境界では、module boundary、ESM、dynamic import、code splitting、side effects、実測した bundle size を重視します。
+一方で、大きな任意依存 や実際に バンドルサイズ へ影響する境界では、モジュール境界、ESM、動的 import、コード分割、副作用、実測した バンドルサイズ を重視します。
 
-## Error Architecture (エラーの設計)
+## Error Architecture（エラー設計）
 
-一貫した Execution / watcher 機構と併せて Error Architecture を提供することで、Query / Command の error handling も同じ vocabulary で記述でき、Page ごとの実装をシンプルに保てます。
+一貫した Execution / watcher 機構と併せて Error Architecture を提供することで、Query / Command の エラー処理 も同じ語彙 で記述でき、Page ごとの実装をシンプルに保てます。
 
 `UseCaseError` / `UiError` / `traceId` などによって Error の意味と責務を保ちながら変換し、original cause / stack trace を辿れる traceability を可能な限り維持します。
 
 また、**Error の変換だけでなく、ユーザーへ表示する message をどの責務で生成・決定するかも追える構造**とし、lower-level Error や HTTP response から Page が直接 message を組み立てないようにします。
 
-## First vertical slice (最初の縦断実装)
+## First vertical slice（最初の縦断実装）
 
 旅行プラン領域を仮題材に、1つの機能を UI から通信まで縦に通す最初の Vertical Slice を実装しています。
 
@@ -505,19 +511,19 @@ app/ui/pages/index.vue
 
 現在の旅行プラン領域は仮実装です。Context / Kernel の境界を保ったまま、実際のプロダクト定義に応じて Kernel や Capability を追加します。
 
-## Documentation (ドキュメント)
+## Documentation（ドキュメント）
 
 - [Architecture Motivation](docs/architecture-motivation.md) — なぜこの Architecture が必要なのか
-- [Architecture Specification](docs/architecture-specification.md) — Context / Domain / CQ Execution / Presentation などの設計概要
-- [AGENTS.md](AGENTS.md) / [docs/agent/](docs/agent/) — 実装時の operational rules
+- [Architecture Specification](docs/architecture/README.md) — 構造 / Context / CQ Execution / Presentation / Transport / Error / Logging などの 現在の仕様
+- [AGENTS.md](AGENTS.md) / [docs/agent/](docs/agent/) — 実装時の 実装時の運用ルール
 
-## Repository structure (リポジトリ構成)
+## Repository structure（リポジトリ構成）
 
 このリポジトリでは、例えば次のように責務を配置しています。
 
 Pending.
 
-## Setup (セットアップ)
+## Setup（セットアップ）
 
 Node.js 22 以上を使用します。
 
@@ -528,7 +534,7 @@ npm run dev
 
 開発サーバーは通常 `http://localhost:3000` で起動します。
 
-## Verification (検証)
+## Verification（検証）
 
 ```bash
 npm run typecheck

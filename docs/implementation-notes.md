@@ -1,3 +1,7 @@
+> **Document role:** この文書は Architecture の検討履歴・将来候補・未確定事項を保持するための Design Notes です。確定済みの current specification は `docs/architecture/` を参照してください。内容が `docs/architecture/` と重複する場合、current specification 側を人間向けの基準とします。Coding Agent の implementation rule は `AGENTS.md` / `docs/agent/` が Source of Truth です。
+>
+> 再編期間中は、確定済みの記述も migration safety のため一時的に残る場合があります。移行完了後、履歴として必要な部分と planned topic だけへ縮小します。
+
 # Implementation Notes
 
 この文書は実装済み contract と今後の実装候補を残すための作業メモである。

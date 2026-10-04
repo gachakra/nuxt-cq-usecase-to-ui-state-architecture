@@ -1,0 +1,252 @@
+# Coding and Module Conventions（コーディング / モジュール規約）
+
+この Repository ではコードスタイルを単なる見た目ではなく、依存関係グラフ / 意味に基づく責務配置 / IDE での発見しやすさを読みやすくする Architecture ドキュメントの一部として扱う。
+
+## Documentation language（ドキュメントの言語）
+
+人間向け Architecture docs の説明文は日本語を既定とする。
+
+UseCase / Query / Command / Execution / Context / Kernel / Capability / Presenter / ViewModel 等、この Repository で Named Concept として定着している語や、識別子 / API 名は本文中で無理に日本語化しない。
+
+見出しは英語を主見出しとし、日本語訳を全角括弧で併記する。括弧内では、API 名・class 名・file 名・識別子など英語のまま保持する必要があるものを除き、日本語または一般的なカタカナ表記を優先する。
+
+```text
+Architecture（アーキテクチャ）
+Query identity（クエリの同一性）
+Error trace format（エラー追跡情報の形式）
+```
+
+本文まで英語主体にしない。英語は concept / 識別子の追跡性を保つために使い、説明・理由・注意点は日本語で読むことを基本とする。
+
+## Explicit imports（明示インポート）
+
+Nuxt Auto Import に依存しない。
+
+Vue / Nuxt / Component / Project Module / Store / Presenter 等を明示的に import する。
+
+```ts
+import { computed } from 'vue'
+import type { Ref } from 'vue'
+```
+
+`defineProps` / `defineEmits` / `defineExpose` / `withDefaults` 等の `<script setup>` compiler macro は import しない。
+
+型だけの依存関係は `import type` を使う。
+
+Import 数を減らすために 依存関係 origin を隠さない。
+
+## Do not use `app/composables/`（`app/composables/` を汎用置き場にしない）
+
+Vue composable 自体を禁止するのではない。
+
+`composable` は 実装形式 であり architectural 責務 ではないため、汎用的な `app/composables/` 分類 を使わない。
+
+```text
+Context 固有の reactive Form への適応
+→ contexts/.../presentation/presenters/useAsXxxForm.ts
+
+独立した Context Presentation State
+→ contexts/.../presentation/states/useXxxState.ts
+
+application 全体の共有状態
+→ app/stores/useXxxStore.ts
+
+CQ reactive adaptation
+→ app/framework/cq-execution/
+
+Architecture-independent helper
+→ app/support/
+```
+
+`ref` / `reactive` を使うこと、`useXxx` prefix を持つこと自体は 配置 rule ではない。
+
+## Barrel files（バレルファイル）
+
+巨大な Barrel File で依存元を隠さない。
+
+小さく意図された公開境界 として必要な場合だけ使用する。
+
+## Filename（ファイル名）
+
+Primary Export の kind / name を filename に反映する。
+
+### Named concept / class / interface / type / companion object（名前付き概念 / クラス / インターフェース / 型 / 同名オブジェクト）
+
+PascalCase + Primary Export と一致。
+
+```text
+UserRepository.ts
+UserId.ts
+UiError.ts
+QueryExecution.ts
+TravelPlanEditForm.ts
+```
+
+### Function-primary module（関数が主役のモジュール）
+
+lower camel case + primary function と一致。
+
+```text
+createQueryExecution.ts
+watchCommandExecution.ts
+useAsTravelPlanEditForm.ts
+useUserFindUseCase.ts
+useUserEditPageModel.ts
+```
+
+Nuxt / Vue filesystem 規約が意味を持つ filename は framework convention を優先する。
+
+## UseCase naming（ユースケースの命名）
+
+Domain-first の命名。
+
+```text
+Subject + Operation + UseCase
+```
+
+```text
+UserFindUseCase
+UserSearchUseCase
+UserCreateUseCase
+UserUpdateUseCase
+OrderFindUseCase
+```
+
+汎用的な取得処理 では `Get` より `Find` を優先する。`Search` / `List` / `Exists` / `Resolve` 等の方が意味に合う場合はそちらを使う。
+
+具体的な UseCase 名へ機械的に `Query` / `Command` を追加しない。
+
+ローカル変数 も同じ Domain-first keyword を保つ。
+
+```text
+PlanFindUseCase → planFindUseCase → planFindQuery
+PlaceListUseCase → placeListUseCase → placeListQuery
+PlanUpdateUseCase → planUpdateUseCase → planUpdateCommand
+```
+
+Class name を完全再現する必要はない。IDE search で関連 declaration を発見しやすいことを優先する。
+
+## Positional arguments / named input（位置引数と名前付き入力）
+
+少数の必須入力は操作の位置引数として直接表現してよい。
+
+```ts
+rename(planId: TravelPlanId, title: TravelPlanTitle)
+```
+
+単一操作の引数を包むだけの `XxxInputs` を機械的に作らない。
+
+名前付き入力 を検討する条件:
+
+```text
+multiple 独立した契約 share the type
+input itself has invariant / concept 上の意味
+多数の任意 field
+位置引数 become hard to read
+```
+
+## File responsibility（ファイルの責務）
+
+Rule は `one export per file` ではない。
+
+> **one coherent architectural 責務 per file**
+
+QueryUseCase / QueryExecution、CommandUseCase / CommandExecution は別 責務 なので別 file。
+
+一方、具体的な UseCase の 公開取得関数と module 内限定の class 実装 は「Application Operation の取得・構成・実行」という一つの責務として同一 module に置いてよい。
+
+Repository Provider の construction / InjectionKey / register / accessor も「Repository の構成 / DI binding」という 一貫した責務 として同一 module に置いてよい。
+
+## Comments / JSDoc / TSDoc（コメント / JSDoc / TSDoc）
+
+比較的厚めに記述する。説明文は日本語 既定。
+
+特に次の exported 抽象 では、型シグネチャ だけでは分からない 意図 / 境界 / 不変条件 を残す。
+
+```text
+Domain Object / Value Object
+UseCase
+Repository
+Provider
+Execution / Execution Watcher
+Presenter
+ViewModel / Form
+Converter / Mapper
+Error
+Factory Method
+important exported type
+自明でない support utility
+```
+
+必要に応じて説明するもの:
+
+```text
+何を表すか
+なぜ存在するか
+ownership / boundary
+who creates / consumes it
+invariant / normalization
+副作用
+Error semantics / cause preservation
+SSR / Client behavior
+状態の同一性 / スコープ / ライフサイクル
+並行実行規則
+禁止される依存関係
+一般 convention と異なる理由
+```
+
+Code を日本語で逐語的に言い換えるだけの comment は避ける。
+
+## Named constant sets（名前付き定数集合）
+
+Named Constant Set は原則として `as const` Object + 同名の Literal Union Type。
+
+```ts
+export const TravelPlanStatus = {
+  Draft: 'draft',
+  Confirmed: 'confirmed',
+} as const
+
+export type TravelPlanStatus =
+  typeof TravelPlanStatus[keyof typeof TravelPlanStatus]
+```
+
+`const enum` は 技術的理由 がある場合のみ。
+
+## Concept-owned operations（概念が所有する操作）
+
+操作が自然に Named Concept に属するなら `Concept.operation()` を優先する。
+
+```text
+TravelPlan.new(...)
+UserId.parse(...)
+SomeError.from(...)
+```
+
+Standalone function 化自体を目的にしない。巨大 Utility Namespace も作らない。
+
+## Tree-shaking（ツリーシェイキングとモジュール設計）
+
+小規模な内部 Domain / Application API では 細粒度の tree-shaking より次を優先する。
+
+```text
+正しい意味規則
+依存境界
+責務分離
+Readability
+IDE での発見しやすさ
+Maintainability
+Measured bundle impact
+```
+
+大きな任意依存 では 限定的な ESM import / 動的 import / コード分割 / 遅延読み込み / 実測したバンドル計測 を重視する。
+
+## Vertical whitespace（縦方向の余白）
+
+> 縦方向の余白 で 概念上の境界 を可視化する。
+
+Blank line を 無駄な空白 と扱わない。一方、機械的に増やさない。
+
+Opening brace 直後の空行も fixed line count ではなく 読み取りやすさ / 処理段階 で判断する。
+
+人間にとっての読みやすさ を 最小行数 より優先する。

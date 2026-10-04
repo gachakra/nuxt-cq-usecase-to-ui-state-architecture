@@ -1,0 +1,309 @@
+# Presentation and UI（プレゼンテーションとUI）
+
+Presentation は UseCase より UI 側に位置し、Context 固有の UI 表現 / 適応 / 編集上の意味 を所有する。
+
+具体的な描画 / route 構成 は `app/ui/` が所有する。
+
+```text
+Context Presentation
+→ UI-purpose representation / adaptation
+
+app/ui/
+→ Page / Widget / Component composition / rendering
+```
+
+## Presentation ownership（プレゼンテーションの責務）
+
+責務が実際に存在する場合、次の 用途に基づくディレクトリ を使用できる。
+
+```text
+contexts/.../presentation/
+├─ presenters/
+├─ view-models/
+├─ converters/       # optional
+├─ states/           # optional
+├─ options/          # optional
+└─ validations/      # optional
+```
+
+Preset 雛形 にはしない。
+
+## Presenter（UI への適応）
+
+Application / Domain 側の data / 状態 を、UI が扱いやすい ViewModel や リアクティブな Presentation 状態 へ適応する。
+
+Presenter は 純粋関数 に限定しない。
+
+```text
+Query / Domain Data
+→ Presenter / useAsXxxForm
+→ reactive XxxForm
+```
+
+例えば `useAsXxxForm` は reactive adaptation / editing ライフサイクル を所有する Presenter。
+
+```text
+presentation/presenters/useAsTravelPlanEditForm.ts
+```
+
+`useAsXxxForm` に QueryExecution object 全体を渡すことを 既定 にせず、原則として `query.data` 等の リアクティブな source / value を入力にする。Presentation が Execution 仕組み 自体へ不必要に結合しないため。
+
+Query 再取得 時に編集中 Form を 置き換えるか、初期化だけに使うか、編集中の変更 を維持するかは 外部から観測できるライフサイクル上の意味 なので Presenter / Vertical Slice ごとに明示する。
+
+## ViewModel / Form（UI用データモデル / フォーム）
+
+ViewModel は Entity-oriented ではなく UI 用途に基づく に命名する。
+
+```text
+UserEditForm
+UserEditOverview
+UserListItem
+UserSearchResult
+TravelPlanStatusOption
+```
+
+`XxxForm` は ViewModel の一種であり `presentation/view-models/` を 標準配置 とする。Form 専用の 包括的な `forms/` ディレクトリ を作らない。
+
+Presentation 内だけに存在する未保存入力は Domain Draft ではなく Form として扱う。
+
+```text
+UserEditForm
+= current UI editing representation
+
+UserEditDraft
+= server-side persisted WIP with 独立した同一性 / ライフサイクル
+```
+
+## Concept-owned Presentation conversion（プレゼンテーション概念が所有する変換）
+
+ViewModel / Form にとって 標準的かつ一意な 純粋な変換 は 同名の companion object が所有してよい。
+
+```text
+TravelPlanEditForm.fromTravelPlan(...)
+TravelPlanEditForm.toUpdateInput(...)
+```
+
+Pure conversion が独立 責務 になった場合だけ `presentation/converters/` へ分離する。
+
+導入候補:
+
+```text
+複数の変換元 / 変換先表現
+複数の変換方針
+大きな変換ロジック
+外部依存
+独立した再利用
+```
+
+用語を分ける。
+
+```text
+Presenter
+= Application / Domain data / state
+  → UI ViewModel / リアクティブな Presentation 状態 への adaptation
+
+Converter
+= Presentation model
+  ↔ Application / Domain representation の independent 純粋な変換
+
+Mapper
+= transport / persistence representation
+  ↔ Domain / Application value の mapping
+= Infrastructure ownership
+```
+
+Pure conversion だけを担当する object を Presenter と呼ばない。
+
+## Presentation State（プレゼンテーション状態）
+
+`presentation/states/` は **リアクティブなものの置き場ではない**。
+
+Presenter / ViewModel / PageModel / component 内のローカル状態 / app-wide Store のどれにも自然に所有されず、Context Presentation に属する 独立した状態概念 が成立する場合だけ導入する。
+
+導入条件の例:
+
+```text
+独立した同一性 / ライフサイクル
+multiple Presentation consumers share same state identity
+reset / replace / dispose owner can be explained
+外部から観測できるスコープ / ライフサイクル can be explained
+Context Presentation に reusable meaning がある
+```
+
+候補:
+
+```text
+Context-specific Navigation Selection
+Comparison State
+Reusable Interaction Mode
+```
+
+置かないもの:
+
+```text
+component 内のローカル状態
+page 固有の連携処理
+Execution data / error / status / pending の mirror
+Application / Domain → UI adaptation mechanism
+application 全体の共有状態
+Repository / HTTP
+UseCase orchestration
+```
+
+## Selectable options（選択肢表現）
+
+選択 UI 表現 自体は ViewModel。
+
+```ts
+export type TravelPlanStatusOption = {
+  label: string
+  value: TravelPlanStatus
+}
+```
+
+単純かつ標準的な 選択肢生成 は 同名の companion を第一選択にできる。
+
+`presentation/options/` は ordering / availability / disabled reason / context-dependent filtering / localization 等の independent option-set 方針 が成立した場合のみ導入する。
+
+## Presentation validation（プレゼンテーションの検証）
+
+`presentation/validations/` は 編集 UX のための 任意の検証方針 を置く。
+
+```text
+Frontend Presentation の検証
+= UX feedback / operation suppression
+
+サーバー側の最終検証
+= latest authoritative state に対する business rule enforcement
+```
+
+Frontend の状態は stale になり得るため、Presentation の検証 を サーバー側の最終検証 の代替にしない。
+
+Form 固有で一意な 純粋な検証 は Form companion が所有してよい。
+
+```text
+TravelPlanEditForm.validate(...)
+```
+
+Rule 数や 方針 が増え、独立 責務 になった場合だけ `validations/` へ分離する。
+
+## Execution State and Presentation State（実行状態とプレゼンテーション状態）
+
+Execution が所有する state を同じ意味の Presentation state として mirror しない。
+
+```text
+Execution
+- data
+- error
+- status
+- pending
+```
+
+一方、別の UI 上の意味への投影 は許可する。
+
+```text
+Execution Error
+→ UiError
+→ feedback message / alert state
+
+Query Data
+→ Presenter
+→ Form / selection / UI-purpose ViewModel
+```
+
+Feedback message、Form、selection は Execution State の重複 ではなく purpose-specific state。
+
+## PageModel（ページ単位の処理調整）
+
+PageModel は 具体的な Page に増えた page 固有の処理調整 を分離する 切り出し境界。
+
+必須 抽象 ではない。
+
+Page Component が Execution / Context Presentation API を直接組み合わせ して十分読みやすいなら作らない。
+
+導入候補:
+
+```text
+multiple QueryExecution / CommandExecution
+Form
+refresh
+navigation
+notification
+focus / scroll
+page-specific derived state
+```
+
+PageModel は Domain / Infrastructure を bypass せず、UseCase / Execution / Presentation API を組み合わせ する。
+
+### Placement（配置）
+
+専用 `page-models/` ディレクトリ に集約せず、対応 Page の近くへ 同じ場所に配置する。
+
+```text
+app/ui/pages/users/[id]/edit.vue
+app/ui/pages/users/[id]/useUserEditPageModel.ts
+```
+
+### Naming（命名）
+
+Route / information architecture と UI purpose を反映する。
+
+```text
+users/index.vue
+→ useUserIndexPageModel
+
+users/new.vue
+→ useUserNewPageModel
+
+users/[id]/index.vue
+→ useUserDetailPageModel
+
+users/[id]/edit.vue
+→ useUserEditPageModel
+```
+
+Dynamic parameter を機械的に `Id` として名前へ含めず、意味上の目的 へ normalize してよい。
+
+## Widget（再利用可能な機能UI）
+
+Widget は複数の UI 部品を組み合わせた 再利用可能な functional UI unit。
+
+```text
+app/ui/widgets/
+```
+
+単なる 視覚的な基本部品 は Component。Route-specific orchestration は Page / PageModel。Context 固有の representation / adaptation は Context Presentation が owner。
+
+Widget を Domain / Application logic の新しい逃げ場にしない。UseCase / Execution / Presentation API を利用して UI 構成 を行う。
+
+## App-wide stores（アプリ全体の共有ストア）
+
+`app/stores/` は特定 Context に自然に所有されない application 全体の 共有 Reactive State のみ。
+
+候補:
+
+```text
+application navigation
+sidebar / drawer
+command palette
+global overlay / modal host
+app-wide UI preference
+```
+
+Store から Repository / HTTP を直接呼び UseCase 境界 を bypass しない。
+
+## `useXxx` / `useAsXxx`（命名上の意味）
+
+接頭辞自体は Architecture concept ではない。
+
+```text
+useXxx
+→ 先に定義された Xxx capability / state / dependency を
+   current Vue / Nuxt context で利用可能にする accessor / adapter
+
+useAsXxx
+→ 別 representation / reactive source を
+   Xxx として UI から扱えるよう適応する
+```
+
+`useXxx` しか存在せず、対応する Named Concept の意味を説明できない状態を避ける。

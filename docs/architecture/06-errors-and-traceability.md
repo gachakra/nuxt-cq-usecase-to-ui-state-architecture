@@ -1,0 +1,189 @@
+# Errors and Traceability（エラーと追跡可能性）
+
+Error は 境界ごとに意味を変換してよいが、UiError 直前までは 元の failure まで辿れる 追跡可能性 を失わない。
+
+## Architecture-level Error vocabulary（アーキテクチャ共通のエラー語彙）
+
+Architecture 全体の契約 は `app/framework/error/` が所有する。
+
+```text
+Error
+└─ AppError
+   ├─ UseCaseError
+   ├─ UiError
+   └─ Concrete Application-defined Error
+```
+
+`AppError` は native `Error` を直接継承し、native `message` / `cause` / `stack` の意味規則 と、Application Error に共通する 任意の `code` / `traceId` 形式 を持つ。
+
+Application-defined Error は `AppError` を継承し、`instanceof AppError` で識別可能にする。
+
+## Application Error vs technical Error（アプリケーションエラーと技術的エラー）
+
+`AppError` hierarchy の対象は Domain / Application / Context Infrastructure 等で **Application 上の意味** を持つ Error。
+
+一方、`support/` の domain-agnostic 技術的な failure は native `Error` を直接継承してよい。
+
+```text
+support/Http/ApiError
+support technical Error
+```
+
+技術的 Error を Context の Error へ変換するときに 元の failure を `cause` に保持する。
+
+```text
+FetchError
+→ HttpApiError
+→ TravelPlanRepositoryError
+→ TravelPlanUpdateUseCaseError
+→ UiError
+```
+
+## Meaning conversion ownership（意味変換の責務）
+
+Repository / Context Infrastructure は 技術的な仕組みに固有の failure を Context / Repository 上の意味 へ変換する。
+
+UseCase は 下位の Error を必ず catch し、Application Operation として意味のある 具体的な UseCaseError へ変換する。
+
+汎用的な `toUseCaseError(error)` 一箇所に Application 上の意味規則 を集約しない。
+
+具体的な Error が 下位の Error を解釈し、必要なら concept が所有する Factory を持つ。
+
+```ts
+TravelPlanUpdateUseCaseError.from(error)
+```
+
+UseCase Error は原則として `usecases/errors/` に置く。同じ Application 上の意味 を複数 UseCase が共有する場合は 共有 Error にしてよい。
+
+## Cause preservation（原因の保持）
+
+UiError へ変換する直前までは 元の failure へ辿れることを基本とする。
+
+```text
+UseCaseError
+  cause → RepositoryError
+    cause → ApiError
+      cause → native / transport Error
+```
+
+同一 process 内では `cause` chain / stack を利用する。
+
+Error を意味変換するときに message だけを copy して original Error の同一性 / cause の連鎖 を失わない。
+
+## CommandExecution Error semantics（コマンド実行状態のエラー規則）
+
+CommandExecution は UseCase が throw した `Error` instance を Presentation 変換 せず保持する。
+
+```text
+CommandUseCase throws Error
+→ same Error instance
+→ CommandExecution.error / failure completion
+```
+
+JavaScript は Error 以外の値 も throw できるため、その場合だけ native Error で wrap して 元の throw 値 を `cause` に保持する。
+
+```text
+non-Error throw
+→ new Error(..., { cause: thrownValue })
+```
+
+## QueryExecution Error semantics（クエリ実行状態のエラー規則）
+
+QueryExecution は Nuxt AsyncData を利用するため、handler rejection が Nuxt / H3 正規化境界 を通る。
+
+具体的な UseCaseError class の同一性 が `QueryExecution.error` にそのまま保持されることを 公開契約 にしない。
+
+Query boundary では 同一実行環境での診断情報 と SSR / hydration 境界 を分離する。
+
+```text
+same runtime diagnostics
+original UseCaseError / Error
+→ normalized Error.cause
+
+SSR / hydration 境界
+ブラウザへ公開可能な UseCaseError の一部
+→ normalized Error.data
+```
+
+Query failure は wrapper を先に生成し、same wrapper を logging と throw の両方に使う。
+
+```text
+original Error
+→ createExecutionError(original)
+→ Nuxt / H3 wrapper
+   cause → original Error
+→ log wrapper
+→ throw same wrapper
+→ AsyncData.error
+```
+
+## Browser-safe UseCaseError payload（ブラウザ公開可能なユースケースエラーデータ）
+
+`AppError` 全体を Browser に公開可能な とみなさない。
+
+`UseCaseError` は UI / ブラウザ境界 へ公開され得る Application Error として、次の 一部をブラウザ公開可能であることを不変条件 とする。
+
+```text
+browser-safe
+- code
+- userMessage
+- traceId
+
+internal / diagnostics
+- native message
+- cause
+- metadata
+- stack
+```
+
+Query の `error.data` へは Browser に公開可能な subset だけを serialize 可能な payload として格納する。
+
+予期しない Error の 内部 message / stack / cause / 任意 metadata を browser payload へ入れない。
+
+## UiError（UI向けエラー）
+
+Presentation 境界 では `UiError.from(error)` を 標準 Factory とする。
+
+```text
+直接渡された UseCaseError
+→ browser-safe userMessage / code / traceId
+
+Nuxt/H3-normalized Query Error
+→ 検証済みの `error.data` payload
+→ UiError
+
+other Error / unknown
+→ 汎用的な安全メッセージ
+```
+
+UI 表示には `UiError.userMessage` を使用する。
+
+`UiError.from()` は Context 固有の Error code を巨大な Framework の switch で再解釈しない。Application 上の意味の解釈は 具体的な UseCaseError 生成時点で完了させ、UiError は UI 向けの安全な表現 への 最終的な正規化を担う。
+
+Toast / inline rendering / logging / telemetry を Factory 内で実行しない。
+
+## `traceId` and `errorId`（トレースIDとエラーID）
+
+`traceId` は Error 専用 ID ではない。
+
+```text
+traceId
+= request / Application Operation / distributed trace の相関
+
+errorId
+= individual Error イベント の識別
+```
+
+正常系でも同一 trace に `traceId` は存在し得る。
+
+HTTP boundary を跨ぐ場合は 内部構造を持たない `traceId` / `errorId` 等で ブラウザ側の failure とサーバー側の cause の連鎖 を接続できる。
+
+内部 stack / cause を Browser へ公開しない。
+
+## Logging responsibility is separate（ログ出力の責務は分離する）
+
+Repository / UseCase の `catch` は Error 意味変換点 であり、原則として ログ出力点 ではない。
+
+同じ failure を各 layer で繰り返し出力せず、cause の連鎖 を維持したまま 終端境界 で観測する。
+
+Logging の詳細は [Logging and Observability](07-logging-and-observability.md) を参照。

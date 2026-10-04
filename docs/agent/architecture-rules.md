@@ -133,7 +133,7 @@ CommandExecution は単なる Promise helper ではなく、Command の pending 
 
 Command は開始した各 invocation の完了を通知し、未完了の invocation が1件以上なら aggregate な `status = pending` / `pending = true` を保つ。`data` / `error` は実行中でも直近に完了した結果を表し、新しい実行の開始だけでは消さない。したがって pending 中に data または error が存在しても、`hasSucceeded` / `hasFailed` は false となる。`clear()` は表示用 state を reset するが、実行や通知を取り消さない。各 completion に対する navigation、focus、feedback、related Query refresh 等の imperative reaction / Presentation projection が必要な場合に `watchCommandExecution` を使用する。
 
-### 1.7 Minimal core and optional expansion
+### 1.7 Structural baseline and optional expansion
 
 Architecture の最小構成は次で成立してよい。
 
@@ -143,7 +143,13 @@ UI (画面)
 → QueryUseCase / CommandUseCase (取得 / 状態変更のアプリケーション処理)
 ```
 
-Domain Object、Repository、Mapper、Presenter、Converter、ViewModel、Presentation State、PageModel、Widget、Capability は必須 scaffold ではない。Vertical Slice で concrete responsibility が生じた場合のみ導入する。
+ただし、最小構成そのものを目的にはしない。
+
+Context / Framework / Support / UI といった大枠の Boundary / Ownership や、代表的な responsibility placement は、プロジェクト開始時からある程度構造化してよい。適切な初期構造により、各機能で placement をゼロから判断する負担を減らし、一貫性・discoverability を高められる。
+
+Domain Object、Repository、Mapper、Presenter、Converter、ViewModel、Presentation State、PageModel、Widget、Capability は全機能へ一律に要求する mandatory scaffold ではない。大枠が適切に分割されていれば、その内側で各 abstraction を使うかどうかは responsibility、読みやすさ、共有範囲、lifecycle 等に応じて柔軟に選択する。
+
+Concrete responsibility が明確になってから導入してもよいし、role / ownership が十分に明確で初期構造として用意することが有益なら、複雑化するまで待つ必要もない。
 
 ## 2. Top-level ownership
 
@@ -735,11 +741,15 @@ Architecture docs は target layout を定義するが、既存 code には lega
 - Migration を開始したら、同一 mechanism の files / imports を同じ change でまとめて移す。
 - `cq-execution` は Query / Command / shared / UseCase contracts を含む module 全体を migration unit とする。
 
-## 17. Vertical slice policy
+## 17. Structural flexibility and vertical slice validation
 
-Architecture Framework を先に大量実装しない。
+Architecture Framework を speculative に大量実装しない。一方、すべてを concrete Vertical Slice が現れるまで未構造化にしておくことも要求しない。
 
-最初に通すべき core flow は、UI と Communication / Application Operation の接続である。
+大枠の Boundary / Ownership は先に定めてよい。その内側で、Repository / Domain / Mapper / Presenter 等をどこまで導入するかは、各機能の responsibility と readability に応じて柔軟に選択する。
+
+Vertical Slice は、この構造や abstraction の選択が実際の Application flow で自然かを検証・調整する有力な方法である。常に最初に実施する mandatory process や、Architecture Decision の第一優先事項とはしない。
+
+Core flow を検証する場合の代表例:
 
 ```text
 QueryUseCase
@@ -752,7 +762,7 @@ UI
 → CommandUseCase
 ```
 
-Repository / Domain / Mapper / Presenter 等は、その Vertical Slice で concrete responsibility がある場合のみ追加する。
+Vertical Slice を通した結果、責務の不足・過剰な abstraction・不自然な dependency が見えた場合は、その局所構造を調整する。既に ownership / role が十分に安定している部分については、同じ構造を初期状態から適用してよい。
 
 Communication を伴う代表的な Query flow:
 

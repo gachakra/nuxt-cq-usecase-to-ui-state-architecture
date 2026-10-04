@@ -1,0 +1,260 @@
+# Structure and Ownership（構造と責務配置）
+
+この Architecture は 汎用的な layer-first の構造を最上位に置かず、**意味に基づく責務配置** を先に表現する。
+
+目的は ディレクトリ数を増やすことではない。ファイル構造と import graph から「何のためのコードか」「どこへ依存しているか」「変更の影響範囲はどこか」を追える状態を作る。
+
+## Top-level ownership（最上位の責務配置）
+
+```text
+app/
+├─ contexts/
+├─ framework/
+├─ support/
+├─ stores/
+└─ ui/
+```
+
+### `contexts/`（コンテキストの配置）
+
+具体的な Domain / Application / Infrastructure / Presentation の意味 を所有する。
+
+```text
+contexts/
+→ TravelPlan
+→ Auth
+→ Analytics
+→ ...
+```
+
+複数箇所から利用されること自体は `framework/` へ移す理由にならない。具体的な意味を持つなら Context がその責務を持ち続ける。
+
+### `framework/`（アーキテクチャ機構）
+
+この Repository が意図的に定義する 再利用可能な Architecture 契約 / 仕組み を所有する。
+
+現在の代表例:
+
+```text
+app/framework/cq-execution/
+app/framework/error/
+```
+
+Framework は 具体的な Context を知らない。
+
+```text
+framework -X→ contexts
+```
+
+Context / UI は Framework を利用できる。
+
+```text
+contexts → framework
+ui       → framework
+ui       → contexts
+```
+
+単なる共通化、将来使いそうという予測、重複排除だけを理由に Framework の抽象を作らない。
+
+### `support/`（技術支援）
+
+Architecture を知らなくても意味が成立する Domain に依存しない技術 utility を所有する。
+
+候補:
+
+```text
+String utilities
+Date / Time utilities
+Object utilities
+generic Zod helpers
+generic Error guards
+HTTP technical mechanism
+Logging technical mechanism
+```
+
+次の問いで判断する。
+
+> この utility は、この Architecture を知らなくても意味が成立するか？
+
+Architecture 語彙や Context の意味 を `support/` へ逃がさない。
+
+### `stores/`（アプリ全体の共有状態）
+
+特定 Context に自然に所有されない **application 全体で共有する Reactive State** を所有する。
+
+Store は Pinia / `useState` 等の 実装方式 の名前ではない。application 全体で共有される同一性 / ライフサイクルという意味上の役割 を表す。
+
+SSR サーバー では request / Nuxt app instance ごとに隔離し、クライアント hydration 後は 現在の app instance の lifetime で共有する。process 全体で共有される mutable singleton にはしない。
+
+### `ui/`（UI）
+
+具体的な UI 構成 / 描画 を所有する。
+
+```text
+app/ui/
+├─ pages/
+├─ layouts/
+├─ components/
+└─ widgets/
+```
+
+Context 固有の Presentation 表現 は `contexts/.../presentation/` が所有し、具体的な Page / Widget / Component 構成 は `app/ui/` が所有する。
+
+## Context boundary（コンテキスト境界）
+
+最上位の Domain 境界は Context。
+
+```text
+Context
+├─ kernel/
+├─ capabilities/
+└─ shared/
+```
+
+### Kernel（中核ドメイン）
+
+Context 内で、それ以上意味のある Domain 単位へ分けにくい それ以上分割しにくい中核 Domain。
+
+Domain / Repository / UseCase 等の 責務 が単一 Kernel の 語彙 だけで自然に説明できるなら Kernel に置く。
+
+### Capability（複数カーネルを組み合わせる機能）
+
+同一 Context 内の複数 Kernel の Domain concept を組み合わせないと成立しない能力がある場合のみ導入する。
+
+```text
+Capability → Kernel
+Kernel -X→ Capability
+```
+
+技術 utility の再利用や import の都合だけを理由に Capability を作らない。
+
+### Kernel / Capability are not layers（カーネル / ケイパビリティはレイヤーではない）
+
+Kernel / Capability は Clean Architecture Layer ではない。
+
+必要に応じてそれぞれが次を持てる。
+
+```text
+providers/
+usecases/
+domain/
+infrastructure/
+presentation/
+```
+
+これらを Context より上位へ取り出し、汎用的な最上位 `domain/ application/ infrastructure/ presentation/` へ変更しない。
+
+## Optional abstractions（任意の抽象）
+
+次は Architecture 全体で常に必須となる雛形 ではない。
+
+```text
+Domain Object
+Repository
+Mapper
+Presenter
+ViewModel / Form
+Converter
+Presentation State
+PageModel
+Widget
+Capability
+```
+
+ただし、**必須ではないことと、最初から構造化してはいけないことは別である。**
+
+Context / Framework / Support / UI といった大枠の Boundary や、責務を置く代表的な場所が十分に整理できているなら、プロジェクト開始時からある程度の構造を用意してよい。毎回配置をゼロから判断せずに済み、一貫性や発見しやすさを保ちやすくなる。
+
+その大枠の中で、個々の機能に Domain Object / Repository / Presenter / ViewModel / PageModel 等をどこまで導入するかは柔軟に選択する。すべての機能へ同じ抽象の組み合わせ を機械的に要求しない。
+
+例えば 読み取り専用 UI が QueryExecution の data を template / computed から直接利用して十分なら、Presenter / ViewModel を追加しなくてよい。一方、責務や配置が十分に明確で、初期構造として用意することが開発上の迷いを減らすなら、実装が複雑化するまで ディレクトリや Named Concept の導入を待つ必要もない。
+
+## Scaling within the same structure（同じ構造の中でのスケール）
+
+規模に応じて Architecture 自体を切り替えるのではなく、同じ 境界 / 責務の所在 の中で 責務 の粒度を変える。
+
+ミニマルな機能では、例えば次で十分な場合がある。
+
+```text
+Page
+→ QueryExecution / CommandExecution
+→ QueryUseCase / CommandUseCase
+```
+
+責務が増えれば、同じ分類体系の中で必要な責務の所有者 を追加する。
+
+```text
+Page / PageModel
+→ Execution
+→ UseCase
+→ Repository
+→ Infrastructure
+→ Transport
+
+Application / Domain Data
+→ Presenter
+→ ViewModel / Form
+→ UI
+```
+
+ここで重要なのは、上段を「未完成な構成」、下段を「完成形」とみなさないこと。どちらも同じ Architecture の有効な選択であり、必要な責務 の数が異なるだけである。
+
+大枠の分類と依存方向が安定していれば、機能やチームの規模が増えても 配置 の判断基準を変えずに 責務 を分割できる。逆に、小さい機能へ大きな機能と同じファイル / 抽象の組み合わせ を要求する必要もない。
+
+## Structural flexibility and Vertical Slice validation（構造の柔軟性と縦断実装による検証）
+
+Vertical Slice は Architecture を実装で検証する有力な方法だが、常に最初に行うべき唯一の設計手順とはしない。
+
+まず大枠の 境界 / 責務の所在 を明確にし、その中で個々の抽象 の粒度を選択する。Vertical Slice は、その選択が実際の Application の処理の流れで自然か、過剰または不足していないかを確認し、必要に応じて調整するために利用する。
+
+新しい 抽象 を検討するときは、例えば次を確認する。
+
+1. 大枠の 境界 / 責務の所在 は明確か。
+2. その責務の自然な責務の所在 はどこか。
+3. Named Concept にすることで意味・発見性・一貫性が改善するか。
+4. 直接的な実装のままで十分か、分離する価値があるか。
+5. Framework 全体の不変条件なのか、Context 固有の意味なのか。
+6. 汎用的な utility なら `support/` ではないか。
+7. 単なる ファイル数削減 / 重複削減 が目的になっていないか。
+8. 必要に応じて Vertical Slice で実際の 依存関係 / ライフサイクルに通して検証できるか。
+
+基本の考え方は次。
+
+```text
+Appropriate 境界 / 責務の所在 Structure
+→ Local Abstraction Choice
+→ Vertical Slice Validation（必要に応じて）
+→ Adjustment
+→ Repeated / Stable Rule
+→ Architecture Specification
+```
+
+この順序を 固定的な手順 として強制せず、既に十分に確立した構造・責務については初期状態から適用してよい。
+
+## State mechanism and observable scope（状態管理の仕組みと観測可能なスコープ）
+
+`ref` / `reactive` / Pinia / `useState` / provide-inject 等の具体的な仕組み は 実装詳細 として隠蔽してよい。
+
+一方、次は 外部から観測できる意味規則 なので 契約 / ドキュメント で必要に応じて明示する。
+
+```text
+local per invocation
+provider-scoped
+request-scoped
+application-wide shared
+```
+
+同じ accessor を複数回呼んだときに同じ状態 identity を返すか、reset / dispose の責務を誰が持つか、SSR request 間で共有されるかは API 契約の一部である。
+
+Module-スコープ の mutable reactive singleton は SSR request 間の 状態漏洩 を起こし得るため作らない。
+
+## Legacy migration（既存構成からの移行）
+
+Architecture docs は 目標構成 を定義するが、既存コード には legacy layout が残り得る。
+
+同一 仕組み の 旧 / 新 path を 並行実装 として並行運用しない。
+
+- 小さな fix で migration が スコープ 外なら legacy path 内で完結してよい。
+- 新しい Architecture 要素 を追加する場合は、可能なら coherent 仕組み 全体を 目標構成 へ移してから追加する。
+- Migration を開始したら、同一 仕組み の ファイル / import を同じ 変更 でまとめて移す。
+- CQ Execution は Query / Command / shared / UseCase 契約を含む module 全体を移行単位 とする。
