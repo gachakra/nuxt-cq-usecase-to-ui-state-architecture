@@ -159,7 +159,7 @@ additive response fields
 - 空文字列の正規化 を 共通 helper にする条件は何か。
 - Empty collection / nullable collection の意味をどう定めるか。
 - Boolean / ternary boolean の canonical representation をどうするか。
-- クエリパラメータ / path parameter / header へ同じ意味規則 を適用するか。
+- クエリパラメータ / パスパラメータ / ヘッダー へ同じ意味規則 を適用するか。
 
 ## Design order（設計順序）
 

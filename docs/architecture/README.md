@@ -20,7 +20,7 @@ implementation-notes.md
 
 ## Core flow（中心となる流れ）
 
-この Architecture の中心は、Communication / Application Operation と UI を、クエリ / コマンド ごとの正しい実行ライフサイクル を保ったまま Reactive State で接続することにある。
+この Architecture の中心は、Communication / Application Operation と UI を、Query / Command ごとの正しい実行ライフサイクル を保ったまま Reactive State で接続することにある。
 
 ```text
 Communication / Transport
@@ -32,7 +32,7 @@ Reactive Execution State
 └─ Execution watcher   → Imperative UI reaction
 ```
 
-クエリ と コマンド は 内部実装の仕組み を無理に共通化しない。
+Query と Command は 内部実装の仕組み を無理に共通化しない。
 
 ```text
 QueryUseCase
@@ -64,9 +64,9 @@ refresh  # Query only
 1. [Structure and Ownership](01-structure-and-ownership.md)
    - 最上位ディレクトリ、Context / Framework / Support / Store、依存方向
 2. [Contexts and Domain](02-contexts-and-domain.md)
-   - Kernel / Capability、Domain、Repository、Provider、ユースケース の構成
+   - Kernel / Capability、Domain、Repository、Provider、UseCase の構成
 3. [CQ UseCases and Execution](03-cq-usecases-and-execution.md)
-   - クエリ / コマンド、Execution の実行特性、watcher、SSR / hydration、同一性
+   - Query / Command、Execution の実行特性、watcher、SSR / hydration、同一性
 4. [Presentation and UI](04-presentation-and-ui.md)
    - Presenter、ViewModel / Form、Converter、Presentation State、PageModel、Widget
 5. [Transport and API Boundary](05-transport-and-api-boundary.md)
@@ -84,7 +84,7 @@ refresh  # Query only
 
 次は重要な設計テーマだが、まだ 現在の仕様 として確定していない。
 
-- [API Value Semantics](planned/api-value-セマンティクス.md)
+- [API Value Semantics](planned/api-value-semantics.md)
   - `undefined` / `null` / プロパティなし / `[]` / `''` / `false` 等の 契約上の意味
 - [API Schema DSL](planned/api-schema-dsl.md)
   - Zod 上の薄い契約語彙。Value Semantics の確定後に Vertical Slice から抽出する

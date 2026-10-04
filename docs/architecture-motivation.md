@@ -59,7 +59,7 @@ UI (画面)
 → Communication / Transport (通信 / 外部とのデータのやり取り)
 ```
 
-UI は endpoint や HTTP response shape ではなく、ユースケース と UI に必要な representation を中心に扱う。
+UI は endpoint や HTTP response shape ではなく、UseCase と UI に必要な representation を中心に扱う。
 
 ### Semantic ownership（意味に基づく責務配置）
 
@@ -148,9 +148,9 @@ Context Presentation (機能領域ごとの UI 向け表現)
 
 ## 2. Query / Command Execution Semantics（クエリ / コマンドの実行特性）
 
-第二の動機は、クエリ (データ取得) と コマンド (作成・更新・削除などの状態変更) では、非同期処理の ライフサイクル上の意味 が異なることである。
+第二の動機は、Query (データ取得) と Command (作成・更新・削除などの状態変更) では、非同期処理の ライフサイクル上の意味 が異なることである。
 
-クエリ は現在の取得結果を UI から再利用する処理であり、次の特性 と自然に結びつく。
+Query は現在の取得結果を UI から再利用する処理であり、次の特性 と自然に結びつく。
 
 ```text
 Keyed Data Reuse (キーによる取得結果の再利用)
@@ -169,7 +169,7 @@ QueryUseCase (データ取得の UseCase)
 → Reactive Execution State (取得データ・通信や処理のエラー・実行状態)
 ```
 
-一方 コマンド は状態変更を要求する処理であり、過去の結果の存在より invocation 自体に意味がある。
+一方 Command は状態変更を要求する処理であり、過去の結果の存在より invocation 自体に意味がある。
 
 ```text
 Command Invocation (状態変更処理の呼び出し)
@@ -178,9 +178,9 @@ Command Invocation (状態変更処理の呼び出し)
 → Success / Failure (成功 / 失敗)
 ```
 
-過去に同じ結果が存在することを理由に、新しい コマンド invocation が省略されてはならない。
+過去に同じ結果が存在することを理由に、新しい Command invocation が省略されてはならない。
 
-そのため コマンド へ クエリ 用の キャッシュ / payload 再利用 / 再取得の特性 を持ち込まず、AsyncData を流用しない。
+そのため Command へ Query 用の キャッシュ / payload 再利用 / 再取得の特性 を持ち込まず、AsyncData を流用しない。
 
 ```text
 Query (データ取得)
@@ -192,13 +192,13 @@ Command (作成・更新・削除などの状態変更)
 
 これは完全な CQRS-style read model / write model separation を要求するものではない。
 
-同じ Domain Object / Repository を クエリ / コマンド が利用して自然な場合は共有してよい。ユースケース 境界 で CQ を分けることで、将来本当に read / write の責務が分岐した場合に独立して発展させやすくなるが、それは副次的な拡張性とする。
+同じ Domain Object / Repository を Query / Command が利用して自然な場合は共有してよい。UseCase 境界 で CQ を分けることで、将来本当に read / write の責務が分岐した場合に独立して発展させやすくなるが、それは副次的な拡張性とする。
 
 ## 3. Consistent UI Programming Model（UI から見た一貫したプログラミングモデル）
 
-第三の動機は、クエリ / コマンド の execution ライフサイクル が異なっても、UI が非同期 ユースケース を扱う 扱い方 まで不必要に分断しないことである。
+第三の動機は、Query / Command の execution ライフサイクル が異なっても、UI が非同期 UseCase を扱う 扱い方 まで不必要に分断しないことである。
 
-クエリ では AsyncData により取得データ、通信や処理のエラー、実行状態を Reactive State として扱えるのに、コマンド になった途端に Page / Component ごとに `try/catch`、loading flag、error ref を再実装する構造は避ける。
+Query では AsyncData により取得データ、通信や処理のエラー、実行状態を Reactive State として扱えるのに、Command になった途端に Page / Component ごとに `try/catch`、loading flag、error ref を再実装する構造は避ける。
 
 ```text
 Avoid (避ける構造):
@@ -229,7 +229,7 @@ CommandUseCase (状態変更の UseCase)
 → 宣言的 UI (状態に応じて表示を決める UI)
 ```
 
-クエリ / コマンド は backing 仕組み を無理に共通化しない。その代わり、UI へ公開する 語彙 を可能な範囲で揃える。
+Query / Command は backing 仕組み を無理に共通化しない。その代わり、UI へ公開する 語彙 を可能な範囲で揃える。
 
 ```text
 data     # Result Data (取得データ / 処理結果)
@@ -249,7 +249,7 @@ Execution State (取得データ・通信や処理のエラー・実行状態)
 → 宣言的 UI (状態に応じて表示を決める UI)
 ```
 
-一方、クエリ state の変化や コマンド の呼び出し完了に対して 命令的な操作 が必要な場合だけ `watchQueryExecution` / `watchCommandExecution` を使う。
+一方、Query state の変化や Command の呼び出し完了に対して 命令的な操作 が必要な場合だけ `watchQueryExecution` / `watchCommandExecution` を使う。
 
 ```text
 Navigation (画面遷移)
@@ -263,7 +263,7 @@ Form Synchronization (フォームへのデータ同期)
 
 つまり、
 
-> **クエリ / コマンド の 実行特性 は正しく分ける。しかし、UI が ユースケース を扱う 語彙 は一貫させる。**
+> **Query / Command の 実行特性 は正しく分ける。しかし、UI が UseCase を扱う 語彙 は一貫させる。**
 
 という方針を取る。
 
@@ -271,7 +271,7 @@ Form Synchronization (フォームへのデータ同期)
 
 Presentation では「リアクティブかどうか」を ファイル配置 の第一基準にしない。
 
-例えば `useAsXxxForm` は、Application / Domain / クエリ 側のデータを reactive な `XxxForm` へ適応する Presenter として扱える。
+例えば `useAsXxxForm` は、Application / Domain / Query 側のデータを reactive な `XxxForm` へ適応する Presenter として扱える。
 
 ```text
 Query / Domain Data (取得した業務データ)
@@ -326,6 +326,6 @@ Server Data (サーバーから取得するメニュー・選択肢データ)
 
 3つの動機をまとめると、この Architecture が目指すのは、
 
-> **通信 / Transport とその型定義を UI から分離し、意味と責務に応じた 責務の所在 / 境界 を作り、ユースケース を適切な クエリ / コマンド のライフサイクル で実行し、Reactive Execution State を介して 宣言的 UI へ淀みなく接続すること。**
+> **通信 / Transport とその型定義を UI から分離し、意味と責務に応じた 責務の所在 / 境界 を作り、UseCase を適切な Query / Command のライフサイクル で実行し、Reactive Execution State を介して 宣言的 UI へ淀みなく接続すること。**
 
 である。

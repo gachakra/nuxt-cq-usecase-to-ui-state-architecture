@@ -19,7 +19,7 @@ app/
 
 アプリケーション固有の業務・機能上の意味を、**同じボキャブラリと変更理由を共有するまとまり**として配置する最上位の単位。
 
-ここで `Context` という名前を使うのは、単なる機能フォルダや画面単位ではなく、「この範囲では同じ言葉・ルール・ユースケースが一貫した意味を持つ」という境界を表したいためである。DDD の Bounded Context と近い考え方を持つが、この Repository ではフロントエンド上の最上位 Domain Boundary を表す名称として `Context` を使う。
+ここで `Context` という名前を使うのは、単なる機能フォルダや画面単位ではなく、「この範囲では同じ言葉・ルール・UseCaseが一貫した意味を持つ」という境界を表したいためである。DDD の Bounded Context と近い考え方を持つが、この Repository ではフロントエンド上の最上位 Domain Boundary を表す名称として `Context` を使う。
 
 ```text
 contexts/
@@ -31,11 +31,11 @@ contexts/
 
 分割単位はページ数、API endpoint、DB table、技術レイヤーではなく、**業務・機能上の意味のまとまり**を基準にする。
 
-同じ名詞やルール、ユースケース、Repository 契約を同じ意味で説明でき、変更理由も強く関連するなら同じコンテキストに置く。一方、使うボキャブラリやルール、ライフサイクル、外部依存、変更理由が独立して発展するなら、別コンテキストとして分ける候補になる。
+同じ名詞やルール、UseCase、Repository 契約を同じ意味で説明でき、変更理由も強く関連するなら同じContextに置く。一方、使うボキャブラリやルール、ライフサイクル、外部依存、変更理由が独立して発展するなら、別Contextとして分ける候補になる。
 
-コンテキスト内でさらに意味のあるドメイン単位へ分割できる場合は `kernel/`、複数 Kernel の組み合わせが必要な場合は `capabilities/` を使う。したがって、`contexts/` は細かな機能分類ではなく、その内側の Kernel / Capability を束ねる最上位の意味境界である。
+Context内でさらに意味のあるDomain単位へ分割できる場合は `kernel/`、複数 Kernel の組み合わせが必要な場合は `capabilities/` を使う。したがって、`contexts/` は細かな機能分類ではなく、その内側の Kernel / Capability を束ねる最上位の意味境界である。
 
-複数箇所から利用されること自体は `framework/` へ移す理由にならない。アプリケーション固有の意味を持つなら、コンテキストがその責務を持ち続ける。
+複数箇所から利用されること自体は `framework/` へ移す理由にならない。アプリケーション固有の意味を持つなら、Contextがその責務を持ち続ける。
 
 ### `framework/`（アーキテクチャ機構）
 
@@ -123,7 +123,7 @@ Context
 
 Context 内で、それ以上意味のある Domain 単位へ分けにくい それ以上分割しにくい中核 Domain。
 
-Domain / Repository / ユースケース 等の 責務 が単一 Kernel の 語彙 だけで自然に説明できるなら Kernel に置く。
+Domain / Repository / UseCase 等の 責務 が単一 Kernel の 語彙 だけで自然に説明できるなら Kernel に置く。
 
 ### Capability（複数カーネルを組み合わせる機能）
 
@@ -265,4 +265,4 @@ Architecture docs は 目標構成 を定義するが、既存コード には l
 - 小さな fix で migration が スコープ 外なら legacy path 内で完結してよい。
 - 新しい Architecture 要素 を追加する場合は、可能なら coherent 仕組み 全体を 目標構成 へ移してから追加する。
 - Migration を開始したら、同一 仕組み の ファイル / import を同じ 変更 でまとめて移す。
-- CQ Execution は クエリ / コマンド / shared / ユースケース 契約を含む モジュール 全体を移行単位 とする。
+- CQ Execution は Query / Command / shared / UseCase 契約を含む モジュール 全体を移行単位 とする。

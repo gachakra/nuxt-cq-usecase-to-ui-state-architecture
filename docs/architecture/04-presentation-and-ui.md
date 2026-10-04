@@ -1,6 +1,6 @@
 # Presentation and UI（プレゼンテーションとUI）
 
-Presentation は ユースケース より UI 側に位置し、Context 固有の UI 表現 / 適応 / 編集上の意味 を所有する。
+Presentation は UseCase より UI 側に位置し、Context 固有の UI 表現 / 適応 / 編集上の意味 を所有する。
 
 具体的な描画 / route 構成 は `app/ui/` が所有する。
 
@@ -48,7 +48,7 @@ presentation/presenters/useAsTravelPlanEditForm.ts
 
 `useAsXxxForm` に QueryExecution object 全体を渡すことを 既定 にせず、原則として `query.data` 等の リアクティブな source / value を入力にする。Presentation が Execution 仕組み 自体へ不必要に結合しないため。
 
-クエリ 再取得 時に編集中 Form を 置き換えるか、初期化だけに使うか、編集中の変更 を維持するかは 外部から観測できるライフサイクル上の意味 なので Presenter / Vertical Slice ごとに明示する。
+Query 再取得 時に編集中 Form を 置き換えるか、初期化だけに使うか、編集中の変更 を維持するかは 外部から観測できるライフサイクル上の意味 なので Presenter / Vertical Slice ごとに明示する。
 
 ## ViewModel / Form（UI用データモデル / フォーム）
 
@@ -233,7 +233,7 @@ focus / scroll
 page-specific derived state
 ```
 
-PageModel は Domain / Infrastructure を bypass せず、ユースケース / Execution / Presentation API を組み合わせ する。
+PageModel は Domain / Infrastructure を bypass せず、UseCase / Execution / Presentation API を組み合わせ する。
 
 ### Placement（配置）
 
@@ -274,7 +274,7 @@ app/ui/widgets/
 
 単なる 視覚的な基本部品 は Component。Route-specific orchestration は Page / PageModel。Context 固有の representation / adaptation は Context Presentation が owner。
 
-Widget を Domain / Application logic の新しい逃げ場にしない。ユースケース / Execution / Presentation API を利用して UI 構成 を行う。
+Widget を Domain / Application logic の新しい逃げ場にしない。UseCase / Execution / Presentation API を利用して UI 構成 を行う。
 
 ## App-wide stores（アプリ全体の共有ストア）
 
@@ -290,7 +290,7 @@ global overlay / modal host
 app-wide UI preference
 ```
 
-Store から Repository / HTTP を直接呼び ユースケース 境界 を bypass しない。
+Store から Repository / HTTP を直接呼び UseCase 境界 を bypass しない。
 
 ## `useXxx` / `useAsXxx`（命名上の意味）
 

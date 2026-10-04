@@ -6,24 +6,98 @@
 
 人間向け Architecture docs の説明文は日本語を既定とする。
 
-英語を機械的に日本語へ直すのではなく、**文章として読む語は日本語・カタカナ、コードや概念ラベルとして追跡する語は英語**を基本にする。
+表記は単語ごとに機械的に日本語化するのではなく、**Architecture 上の名前として使っているか、一般的な技術用語として文章中で使っているか**で判断する。
 
-本文では、ユースケース / クエリ / コマンド / コンテキスト / ドメイン / モジュール / レイヤー / セマンティクス / ボキャブラリ / プログラミングモデル等、一般的に日本語の技術文書で読める外来語はカタカナ表記を使ってよい。一方、`QueryUseCase` / `CommandExecution` / `Context` directory tree / API 名 / class 名 / file 名 / identifier 等、実装上の名前を指している場合は元の英語を保持する。
+### Architecture Named Concept
 
-用語一覧・構造図・protocol label のように「名前そのもの」を示す箇所では、本文中ならカタカナにできる語でも英語を維持してよい。
-
-見出しは英語を主見出しとし、日本語訳を全角括弧で併記する。括弧内では、英語のまま保持する必要があるものを除き、日本語または一般的なカタカナ表記を優先する。
+この Repository で Architecture 上の単位・概念として定義している語は、本文中でも原則として英語表記を維持する。
 
 ```text
-Architecture（アーキテクチャ）
-Query identity（クエリの同一性）
+Context
+Kernel
+Capability
+Domain
+Application
+Infrastructure
+Presentation
+Repository
+UseCase
+Query
+Command
+Execution
+Presenter
+ViewModel
+PageModel
+Provider
+Store
+Framework
+Support
+```
+
+例えば次のように書く。
+
+```text
+Query UseCase を QueryExecution へ適応する。
+Query と Command は UseCase レベルで分離する。
+UseCase は Repository を介して Infrastructure と接続する。
+Presentation は UseCase より UI 側に置く。
+```
+
+同じ Architecture Concept の並列・対比で、一方だけカタカナにしない。
+
+```text
+Repository / UseCase
+Query / Command
+Domain / Infrastructure
+Presenter / ViewModel
+```
+
+### General technical vocabulary
+
+Architecture の固有単位ではない一般的な技術用語は、日本語または一般的なカタカナ表記を優先する。
+
+```text
+module            → モジュール
+layer             → レイヤー
+semantics         → セマンティクス
+vocabulary        → ボキャブラリ
+programming model → プログラミングモデル
+query parameter   → クエリパラメータ
+path parameter    → パスパラメータ
+header            → ヘッダー
+```
+
+文章内の列挙・対比では、特別な理由がない限り表記モードを揃える。
+
+```text
+クエリパラメータ / パスパラメータ / ヘッダー
+```
+
+### Identifiers and labels
+
+API 名、class 名、type 名、file 名、directory 名、identifier は実装上の名前をそのまま使う。
+
+用語一覧・構造図・protocol label のように「名前そのもの」を示す箇所も英語を維持してよい。
+
+```text
+Observability
+├─ Error Reporting
+├─ Tracing
+├─ Performance Monitoring
+├─ Metrics
+└─ Session Replay
+```
+
+見出しは英語を主見出しとし、日本語訳を全角括弧で併記する。括弧内では、識別子そのものを示す場合を除き、日本語または一般的なカタカナ表記を優先する。
+
+```text
+Context boundary（コンテキスト境界）
+UseCase naming（ユースケースの命名）
 Command concurrency semantics（コマンドの並行実行セマンティクス）
 Error trace format（エラー追跡情報の形式）
 ```
 
 `Concrete` のように文脈で訳が変わる語は一律置換しない。抽象との対比なら「具象」、単に特定の実装や値を指すなら「具体的な」など、文意に合わせる。
-
-本文まで英語主体にしない。英語は概念ラベルや識別子の追跡性を保つために使い、説明・理由・注意点は日本語で読むことを基本とする。
 
 ## Explicit imports（明示インポート）
 
@@ -121,7 +195,7 @@ OrderFindUseCase
 
 汎用的な取得処理 では `Get` より `Find` を優先する。`Search` / `List` / `Exists` / `Resolve` 等の方が意味に合う場合はそちらを使う。
 
-具体的な ユースケース 名へ機械的に `Query` / `Command` を追加しない。
+具体的な UseCase 名へ機械的に `Query` / `Command` を追加しない。
 
 ローカル変数 も同じ Domain-first keyword を保つ。
 
@@ -160,7 +234,7 @@ Rule は `one export per file` ではない。
 
 QueryUseCase / QueryExecution、CommandUseCase / CommandExecution は別 責務 なので別 file。
 
-一方、具体的な ユースケース の 公開取得関数と モジュール 内限定の class 実装 は「Application Operation の取得・構成・実行」という一つの責務として同一 モジュール に置いてよい。
+一方、具体的な UseCase の 公開取得関数と モジュール 内限定の class 実装 は「Application Operation の取得・構成・実行」という一つの責務として同一 モジュール に置いてよい。
 
 Repository Provider の construction / InjectionKey / register / accessor も「Repository の構成 / DI binding」という 一貫した責務 として同一 モジュール に置いてよい。
 

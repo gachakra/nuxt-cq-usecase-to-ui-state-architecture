@@ -1,6 +1,6 @@
 # Transport and API Boundary（通信とAPI境界）
 
-通信 / Transport の詳細を UI / ユースケース から分離し、Domain / Application representation と HTTP DTO を同一視しない。
+通信 / Transport の詳細を UI / UseCase から分離し、Domain / Application representation と HTTP DTO を同一視しない。
 
 ```text
 UI
@@ -234,7 +234,7 @@ ApiResponseSchemaContractError
 
 `undefined` / `null` / 省略 / 空値 の 意味規則と、Zod 上の薄い Schema DSL はまだ策定中。
 
-- [API Value Semantics](planned/api-value-セマンティクス.md)
+- [API Value Semantics](planned/api-value-semantics.md)
 - [API Schema DSL](planned/api-schema-dsl.md)
 
 この2つを 現在の仕様 として先取りしない。
