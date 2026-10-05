@@ -173,11 +173,11 @@ NuxtServerApiClient
 const backendApiClient = useBackendApiClient()
 ```
 
-`useXxx()` は 同一の instance を返すことを意味しない。現在の実行環境 / provider / request スコープ に適応する 操作であることを表す。
+`useXxx()` は同一の instance を返すことを意味しない。現在の実行環境 / provider / request スコープに適応する操作であることを表す。
 
 ## SSR credential forwarding（SSRでの認証情報引き継ぎ）
 
-現在の request の credential を モジュール-スコープ shared client に保持しない。
+現在のリクエストの認証情報を、モジュールスコープで共有されるクライアントに保持しない。
 
 ```text
 Nuxt / request-aware composition

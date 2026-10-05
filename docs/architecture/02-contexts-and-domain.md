@@ -57,13 +57,13 @@ Query   = read
 Command = state change request
 ```
 
-具体的な UseCase class 実装 は Vue / Nuxt Reactive API を知らない。
+具体的な UseCase class 実装は Vue / Nuxt Reactive API を知らない。
 
-UseCase の取得・構成は `useXxxUseCase()` のような Context が所有する取得関数 が担当できる。Vue DI を扱う処理は 取得境界 に閉じ込め、具体的な UseCase 実装 は Plain TypeScript に保つ。
+UseCase の取得・構成は `useXxxUseCase()` のような Context が所有する取得関数が担当できる。Vue DI を扱う処理は取得境界に閉じ込め、具体的な UseCase 実装は Plain TypeScript に保つ。
 
 ### `providers/`（依存関係の提供）
 
-Repository 等の provider-スコープd shared 依存関係 の 具体的な構成 と DI の binding を所有する。
+Repository 等の provider スコープで共有する依存関係について、具体実装の構成と DI binding を所有する。
 
 代表形:
 

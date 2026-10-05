@@ -258,11 +258,11 @@ Module-スコープ の mutable reactive singleton は SSR request 間の 状態
 
 ## Legacy migration（既存構成からの移行）
 
-Architecture docs は 目標構成 を定義するが、既存コード には legacy layout が残り得る。
+Architecture docs は目標構成を定義するが、既存コードにはレガシー構成が残り得る。
 
-同一 仕組み の 旧 / 新 path を 並行実装 として並行運用しない。
+同一の仕組みについて、旧 / 新 path を並行実装として併存させない。
 
-- 小さな fix で migration が スコープ 外なら legacy path 内で完結してよい。
-- 新しい Architecture 要素 を追加する場合は、可能なら coherent 仕組み 全体を 目標構成 へ移してから追加する。
-- Migration を開始したら、同一 仕組み の ファイル / import を同じ 変更 でまとめて移す。
-- CQ Execution は Query / Command / shared / UseCase 契約を含む モジュール 全体を移行単位 とする。
+- 小さな修正で移行が対象外なら、既存 path 内で完結してよい。
+- 新しい Architecture 要素を追加する場合は、可能なら一貫した仕組み全体を目標構成へ移してから追加する。
+- 移行を開始したら、同一の仕組みのファイル / import を同じ変更でまとめて移す。
+- CQ Execution は Query / Command / `shared` / UseCase 契約を含むモジュール全体を1つの移行単位とする。
