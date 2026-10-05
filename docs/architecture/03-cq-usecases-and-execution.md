@@ -53,7 +53,7 @@ Query は 読み取り向け ライフサイクル を持ち、次と自然に�
 Keyed Data Reuse
 SSR Execution
 Payload Hydration
-De二重管理
+Deduplication
 Refresh / Revalidation
 ```
 

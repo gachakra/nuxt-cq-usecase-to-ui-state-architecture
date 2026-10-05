@@ -158,7 +158,7 @@ Magic String や Anonymous Literal Union を必要以上に散在させない。
 
 ## Persisted work-in-progress Draft（永続化される作業途中データ）
 
-サーバー側に永続化され、resume / autosave / 責務の所在 / expiration / cleanup 等の独立 ライフサイクル を持つ作業途中データは、成立済み Entity の単なる `Draft` status として扱わず、目的を持つ作業途中の concept としてモデリング する。
+サーバー側に永続化され、再開 / 自動保存 / 所有関係 / 有効期限 / クリーンアップ等の独立したライフサイクルを持つ作業途中データは、成立済み Entity の単なる `Draft` status として扱わず、目的を持つ作業途中の concept としてモデリングする。
 
 ```text
 UserCreationDraft --register--> User
