@@ -1,4 +1,4 @@
-# CQ UseCases and Execution（CQユースケースと実行状態）
+# CQ UseCases and Execution（コマンド / クエリのユースケースと実行状態）
 
 この Architecture の中心は、命令的な Query / Command UseCase を Vue / Nuxt の Reactive State へ適応し、UI が 宣言的に利用できる形へ接続することにある。
 
