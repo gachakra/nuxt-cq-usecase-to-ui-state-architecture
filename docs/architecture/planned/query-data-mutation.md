@@ -139,6 +139,50 @@ Nested property / array item を同じ identity のまま直接変更し、そ�
 
 `QueryDataMutation` が `deep` を自動判定して clone / replace へ切り替える仕組みは導入しない。
 
+### Watcher notification semantics（Watcher通知との関係）
+
+QueryExecution の `deep: true` と、`watchQueryExecution(...).onDataUpdated` の通知範囲は別の意味を持つ。
+
+現在の `watchQueryExecution` は `execution.data` の参照変更を監視し、Vue `watch` 自体には `deep: true` を指定していない。
+
+そのため、QueryExecution を `deep: true` として nested property / array item を同じ root identity のまま in-place mutation した場合、直接その data を参照する UI は Reactive に追従できる一方、`onDataUpdated` はその mutation だけでは発火しない。
+
+```text
+deep: true + in-place nested mutation
+→ direct UI observation can update
+→ root data identity is unchanged
+→ onDataUpdated is not notified by that mutation
+
+root data replacement
+→ root data identity changes
+→ onDataUpdated can be notified
+```
+
+したがって、`onDataUpdated` から Form / ViewModel 等の別 Presentation representation を生成・同期している場合、Query data だけを in-place mutation すると、直接表示している値と Presentation 側の投影結果が一致しなくなる可能性がある。
+
+`QueryDataMutation` が watcher の `deep` 設定を自動変更することはしない。Presentation への再同期が必要な場合に、root replacement を選ぶか、明示的な同期を行うか、別の notification mechanism を設けるかは未確定事項として扱う。
+
+## Refresh overlap（再取得との競合）
+
+Query data の局所更新と `execute()` / `refresh()` による再取得は独立して発生し得る。
+
+Nuxt AsyncData の取得完了時には `data.value` が取得結果へ置き換わるため、例えば再取得開始後に Command の成功結果を Query data へ局所反映しても、その後に再取得が古い snapshot で完了すると局所更新が上書きされ得る。
+
+```text
+refresh starts
+→ Command succeeds
+→ QueryDataMutation applies local result
+→ earlier refresh completes with stale snapshot
+→ fetched result replaces data
+→ local mutation can be lost
+```
+
+これは optimistic rollback に限らず、成功済み Command の結果を単純に client-side synchronization する場合にも起こり得る。
+
+`QueryExecution.data` の reactive source だけを受け取る helper は、`pending` や進行中の request、取得結果の freshness を判断できない。そのため、再取得結果を常に優先するか、再取得中の局所更新を避けるか、取得完了後に局所更新を再適用するか等の競合方針を `QueryDataMutation` が暗黙に決めない。
+
+この競合判断を Query lifecycle 側が所有するか、利用側が明示的に所有するかも未確定とする。汎用的な ordering / revision / conflict-control mechanism を先行実装しない。
+
 ## Candidate usage（利用イメージ）
 
 API は未確定だが、利用イメージは次のような形を候補とする。
@@ -183,6 +227,10 @@ Optimistic update が必要になった場合でも、server rollback / failure 
 - index-based operation 以外に predicate / key-based operation を共通 API として持つか。
 - nested property update の API をどこまで提供するか。
 - immutable replacement と in-place mutation をどう使い分けるか。
+- in-place mutation で `onDataUpdated` が発火しない場合、Presentation の同期を caller が明示するか、root replacement を選ぶか、別 notification mechanism を設けるか。
+- `refresh()` / `execute()` と局所更新が重なった場合、取得結果と局所更新のどちらを優先するか。
+- 再取得中の局所更新を許可するか、避けるか、取得完了後に再適用するか。
+- 再取得との競合判断を Query lifecycle 側と利用側のどちらが所有するか。
 - logging / debug hook を持たせる具体的な必要性があるか。
 - Optimistic update と単純な client-side synchronization の境界をどう定義するか。
 
