@@ -12,6 +12,12 @@ Context
 │     ├─ infrastructure/
 │     └─ presentation/
 ├─ capabilities/
+│  └─ <capability>/
+│     ├─ providers/
+│     ├─ usecases/
+│     ├─ domain/
+│     ├─ infrastructure/
+│     └─ presentation/
 └─ shared/
 ```
 
