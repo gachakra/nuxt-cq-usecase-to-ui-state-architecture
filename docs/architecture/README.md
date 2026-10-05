@@ -77,7 +77,7 @@ refresh  # Query only
    - 終端境界、ExecutionLogger、Loggers、実行環境 / 出力先方針
 8. [Cross-Context Integration](08-cross-context-integration.md)
    - Context 間の組み合わせ、Port / Adapter、Event、Auth、Observability
-9. [Coding and Module Conventions](09-coding-and-モジュール-conventions.md)
+9. [Coding and Module Conventions](09-coding-and-module-conventions.md)
    - 明示 import、composables 非採用、命名、ファイル責務、ドキュメント
 
 ## Planned specifications（策定予定の仕様）

@@ -143,7 +143,7 @@ PageModel (ページ単位の処理をまとめるオーケストレーション
 Capability (複数 Kernel を組み合わせて成立する能力)
 ```
 
-これらは Vertical Slice で具体的 responsibility が生じた場合のみ導入する。
+これらは全機能へ一律に要求する mandatory scaffold ではない。具体的 responsibility が明確になってから Vertical Slice を通して導入してもよいし、role / ownership が十分に明確で初期構造として用意することが有益なら、複雑化するまで待つ必要もない。重要なのは導入時期そのものではなく、その abstraction が担う responsibility / ownership / boundary を説明できることである。
 
 Architecture の目的は abstraction を積み上げることではなく、responsibility が存在するときに正しい ownership / boundary を与え、それらを Reactive Execution State を介して UI へ一貫して接続することにある。
 
