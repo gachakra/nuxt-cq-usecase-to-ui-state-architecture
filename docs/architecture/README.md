@@ -88,6 +88,8 @@ refresh  # Query only
   - `undefined` / `null` / プロパティなし / `[]` / `''` / `false` 等の 契約上の意味
 - [API Schema DSL](planned/api-schema-dsl.md)
   - Zod 上の薄い契約語彙。Value Semantics の確定後に Vertical Slice から抽出する
+- [Query Data Mutation](planned/query-data-mutation.md)
+  - `QueryExecution.data` の client-side 局所更新を、安全な mutation vocabulary と共通 guard で扱う mechanism 候補
 
 策定予定の文書に書かれた候補を、確定済み Architecture Rule として扱わない。
 

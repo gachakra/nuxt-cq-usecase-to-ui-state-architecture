@@ -333,7 +333,9 @@ Command 変更 success
 
 Command result を `query.data` へ 場当たり的に直接代入することを 既定 にしない。Query State ライフサイクル の 責務の所在 が曖昧になるため。
 
-楽観的更新 や キャッシュの直接同期 が 具体的な要件 になった場合のみ、QueryExecution-owned 明示的な API を Vertical Slice で設計する。
+楽観的更新や取得済み Query data の直接同期が具体的な要件になった場合のみ、QueryExecution-owned な明示的 mechanism を Vertical Slice で設計する。
+
+`QueryExecution.data` 専用の client-side mutation mechanism は [Query Data Mutation](planned/query-data-mutation.md) で Planned specification として検討する。現在の Architecture Rule として確定した API ではない。
 
 ## Server-side concurrency（サーバー側の並行制御）
 
