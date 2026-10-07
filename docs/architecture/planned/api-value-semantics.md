@@ -4,9 +4,9 @@
 >
 > この文書は API 契約における値の意味規則の策定予定を整理する。ここにある方針は現在の有力な設計方向であり、現在の Architecture Rule として扱わない。
 
-通信境界では、値が存在しないこと、明示的に値が無いこと、空の値を持つことを同一視しない。
+通信境界では、プロパティ自体が存在しないこと、プロパティは存在するが値が無いこと、空の値を持つことを同一視しない。
 
-この設計では、まず値そのものの意味を定め、その値を POST / PATCH 等の操作へ適用した結果を分けて考える。
+この設計では、値そのものの意味と、その値を POST / PATCH 等の操作へ適用した結果を分けて考える。
 
 ```text
 Value Semantics
@@ -20,11 +20,17 @@ Operation Semantics
 
 UI / Presentation / Application / Domain では、`null` を原則として値表現に使用しない。
 
-```text
-UI / Presentation / Application / Domain
+内部では、プロパティの存在とその値を別の意味として扱う。
 
-undefined / optional
-→ value absence
+```text
+property なし
+→ その Object / Operation にその項目が存在しない
+
+property あり + undefined
+→ 項目は存在するが value が無い
+
+property あり + value
+→ 項目が存在し value がある
 
 null
 → 原則使用しない
@@ -32,18 +38,70 @@ null
 
 HTTP Transport では、JavaScript / TypeScript 内部表現をそのまま契約へ流さず、Request / Response Schema と Mapper を通して Transport 上の表現へ変換する。
 
-Transport でも `null` を汎用的な absence / clear 記号にはしない。現在の方向性では、明示的な「値なし」を契約として必要とする単一値のプロパティ、または三値を持つ値に限定して許可する。
+`undefined` は JSON value として表現できないため、内部の `present + undefined` を Transport へ渡す場合は、その API Contract が定める explicit no value representation へ変換する。現在の基本候補は `null`。
+
+```text
+UI / Presentation / Application / Domain
+property あり + undefined
+        ↓ Request Mapper
+HTTP Transport
+property あり + null
+```
+
+## Property presence and value（プロパティの存在と値）
+
+この設計では、property absence と `undefined` を同一視しない。
+
+```text
+{}
+→ property なし
+
+{ value: undefined }
+→ property あり + no value
+```
+
+この違いは Application Operation でも意味を持つ。
+
+```text
+property なし
+→ その Operation の対象外
+
+property あり + undefined
+→ その Operation の対象で、適用する value は no value
+
+property あり + concrete value
+→ その Operation の対象で、具体的な value を適用
+```
+
+TypeScript でも、この違いを表現する必要がある場合は次を区別する。
+
+```ts
+type OptionalValue = {
+  value?: string
+}
+
+type PresentButMaybeNoValue = {
+  value: string | undefined
+}
+```
+
+`exactOptionalPropertyTypes` を利用する場合、この差をより明示的に型へ反映できる。
+
+JSON serialization が `undefined` property を省略することを理由に、内部の意味まで property absence と同一化しない。Transport へ渡す前に Request Mapper が意味を保ったまま変換する。
 
 ## Core value semantics（基本値の意味）
 
 現在の基本候補は次のとおり。
 
 ```text
-property なし / undefined
-→ unspecified
+property なし
+→ property absence
+
+undefined
+→ internal no value
 
 null
-→ explicit no value
+→ transport explicit no value
 
 []
 → explicit empty collection
@@ -57,26 +115,11 @@ false
 
 `''` は API 全体の共通 Value Semantics として特別扱いしない。主に UI / Form input の表現として扱う。
 
-重要なのは、`undefined` / `null` / 空値を機械的に相互変換せず、契約上の意味を先に決めてから Validation / Normalization を選ぶこと。
-
-## Undefined and absent property（undefined とプロパティ省略）
-
-API 契約上、`undefined` とプロパティ自体が存在しないことを別の意味として扱わない。
-
-```text
-{}
-{ value: undefined }
-
-→ Transport 上はいずれも unspecified
-```
-
-JSON は `undefined` を値として表現しないため、Request serialization では通常プロパティ自体が省略される。
-
-したがって、`Object.hasOwn(...)` 等を利用して「プロパティあり + undefined」と「プロパティなし」に別の Application 意味を与えることを共通規則にはしない。
+重要なのは、`undefined` / `null` / 空値を機械的に同一視せず、Boundary ごとの意味を先に決めてから Validation / Normalization を選ぶこと。
 
 ## Null（明示的な値なし）
 
-`null` の基本意味は、HTTP method に依存せず次で統一する。
+Transport における `null` の基本意味は、HTTP method に依存せず次で統一する。
 
 ```text
 null
@@ -85,7 +128,7 @@ null
 
 `null = clear command` と定義しない。
 
-PATCH で既存値へ `null` を適用した場合、結果としてその値が解除されるため、操作上は clear に見える。
+PATCH で既存値へ `null` を適用した場合、結果としてその値が無くなるため、操作上は clear に見える。
 
 ```text
 Value Semantics
@@ -98,59 +141,88 @@ existing value + null
 → 結果として clear
 ```
 
-Transport で `null` を許可するのは、そのプロパティに「明示的な値なし」が契約上必要な場合に限定する。
+Transport で `null` を許可するのは、その value に「明示的な値なし」が契約上必要な場合に限定する。
 
 現在の方向性では主に次を対象とする。
 
 ```text
-single value property
+single value
 → string / number / ID / enum 等
-→ nested object 内の property を含む
+→ nested Object 内の property を含む
 
 ternary value
 → 例: true / false / null
 ```
 
-required / non-nullable な値に `null` を送ることは Validation Error とする。
+required / non-nullable な value に `null` を送ることは Validation Error とする。
 
 ## PATCH / partial update（PATCH / 部分更新）
 
-PATCH の共通 Operation Semantics は、値の種類ごとに特殊な command を増やすのではなく、次の組み合わせとして考える。
+PATCH では property presence が更新対象を表す。
+
+内部表現では次のように考える。
 
 ```text
-property なし / undefined
-→ unspecified
-→ 更新しない
-
-property あり
-→ supplied value を適用する
-```
-
-このため、
-
-```text
-name property なし
+property なし
+→ 更新対象外
 → unchanged
 
-name: "Alice"
-→ "Alice" を適用
+property あり + undefined
+→ no value へ更新
 
-name: null
+property あり + value
+→ value へ更新
+```
+
+Transport では `undefined` を JSON value として送れないため、Request Mapper で explicit no value に変換する。
+
+```text
+Application
+{ description: undefined }
+
+↓ Request Mapper
+
+HTTP Request
+{ description: null }
+```
+
+一方、
+
+```text
+Application
+{}
+
+↓ Request Mapper
+
+HTTP Request
+{}
+```
+
+なら `description` は更新対象外となる。
+
+Transport 上では次のように見える。
+
+```text
+description property なし
+→ unchanged
+
+description: "hello"
+→ "hello" を適用
+
+description: null
 → explicit no value を適用
 → 結果として既存値を解除
 ```
 
-となる。
-
-`null` 自体の意味は POST と PATCH で変えない。
+`null` 自体の Value Semantics は POST と PATCH で変えない。
 
 ## POST / create（POST / 作成）
 
 POST でも Value Semantics は同じ。
 
 ```text
-property なし / undefined
-→ unspecified
+property なし
+→ property absence
 
 null
 → explicit no value
@@ -159,17 +231,123 @@ value
 → explicit value
 ```
 
-unspecified な項目を Server default とするか、Validation Error とするか、別の初期値を採用するかは endpoint 契約で決める。
+property absence を Server default とするか、Validation Error とするか、別の初期値を採用するかは endpoint 契約で決める。
 
 POST だけ `null` に別の意味を与えない。
+
+## Response（レスポンス）
+
+Response でも property absence / explicit no value / concrete value の基本的な Value Semantics は変えない。
+
+Transport Response に property が無ければ、内部 Object でもその property が存在しない形へ変換できる。
+
+```text
+HTTP Response
+{}
+
+↓ Response Mapper
+
+Domain / Application Object
+{}
+```
+
+UI がその property に対応する入力項目を必要とするかどうかは別の Presentation concern。
+
+例えば Response / Domain Object に `description` が存在しなくても、編集 Form がその入力項目を必要とするなら、Presentation で UI 用の field を構築できる。
+
+```text
+Domain / Application
+description property なし
+
+↓ Presentation
+
+EditForm
+description: ''
+```
+
+または UI の目的に応じて `undefined` を使うこともできる。
+
+逆に、Response が多数の property を持っていても、Rename Form が `name` だけを扱うなら、その Form から生成される Application Input / Request には他の property を含めない。
+
+```text
+Full Response
+name
+description
+address
+...
+
+↓ Rename Form
+
+name
+
+↓ PATCH Request
+
+name のみ
+```
+
+Response の完全な shape を、そのまま Form や PATCH Request の shape としない。
+
+## Form empty string（Form の空文字列）
+
+`''` は主に UI input representation として扱う。
+
+```text
+''
+→ input が空であることを表す UI representation
+```
+
+`''` を常に trim したり、常に同じ Domain value へ変換したりしない。
+
+例えば、
+
+```text
+'   '
+'  文章  '
+```
+
+は空文字列ではなく、whitespace 自体に意味がある可能性がある。共通処理で `trim()` しない。
+
+現在の基本方向では、空入力が「値なし」を意味する field については Presentation で `''` を内部の `undefined` へ変換し、その後 Request Mapper で Transport の `null` へ変換する。
+
+```text
+Form
+description: ''
+
+↓ Presentation conversion
+
+Application / Domain
+description: undefined
+
+↓ Request Mapper
+
+HTTP Transport
+description: null
+```
+
+ただし `''` 自体が valid value である field では、この変換を行わない。
+
+したがって `'' → undefined` は global string normalization ではなく、具体的な Form / field の意味に基づく Presentation conversion とする。
+
+現時点では、`''` を型レベルで一律に禁止するための `NonEmptyString` のような共通 branded type は導入しない。
+
+```text
+Boundary validation / conversion で十分
+→ 共通型を追加しない
+
+複数箇所で共有する invariant として具体的必要性が生じる
+→ その時点で NonEmptyString 等を検討
+
+特定 Domain Concept の invariant
+→ PlanTitle 等、その Concept 自身が所有することを優先
+```
 
 ## Collection（コレクション）
 
 Collection 自体は原則 non-nullable とする。
 
 ```text
-property なし / undefined
-→ unspecified
+property なし
+→ property absence
 
 []
 → explicit empty collection
@@ -178,7 +356,7 @@ property なし / undefined
 → explicit collection value
 
 null
-→ 原則 invalid
+→ Collection 自体の値としては原則 invalid
 ```
 
 PATCH で `[]` を適用すると Collection が空になるため、操作上は clear に見える。しかし `[]` の Value Semantics はあくまで「明示的な空 Collection」であり、clear command ではない。
@@ -193,6 +371,22 @@ tags: []
 tags: ['a', 'b']
 → collection value を適用
 ```
+
+Collection の要素はそれぞれ独立した value として Schema を持つ。
+
+したがって、Collection 自体を nullable にしないことと、Collection element に `null` を許可することは別問題。
+
+```text
+Array<string>
+→ null element は invalid
+
+Array<string | null>
+→ null element を Contract が許可
+```
+
+element の `null` が何を意味するかは、その element の API Contract で決める。
+
+UI / Presentation / Application / Domain へ変換するときは、Transport の `null` をそのまま漏らさず、内部の no value representation または適切な Named Concept へ変換する。
 
 ## Object（オブジェクト）
 
@@ -214,7 +408,7 @@ type Address = {
 → invalid
 ```
 
-一方、例えばすべてのプロパティが optional で空 Object を正当な値として許可する契約なら、
+一方、例えばすべての property が optional で空 Object を正当な値として許可する契約なら、
 
 ```text
 {}
@@ -223,28 +417,11 @@ type Address = {
 
 となる。
 
-Object 内の個々のプロパティには、それぞれの Schema に応じて通常の Value Semantics を適用する。Nested Object のプロパティが explicit no value を許可するなら、そのプロパティでは `null` を使用できる。
+Object 内の個々の property はそれぞれ独立した value として通常の Value Semantics を持つ。Nested Object 内の単一値が explicit no value を許可するなら、その Transport property では `null` を使用できる。
 
 Object 全体を whole replacement とするか、nested partial update とするかは Value Semantics とは別の endpoint 契約として決める。共通規則として `{}` や nested `null` へ暗黙の部分更新 semantics を与えない。
 
-## Empty string（空文字列）
-
-`''` は API 全体の共通 Value Semantics として特別扱いしない。
-
-空文字列は主に UI / Form input で発生するため、その入力を、
-
-```text
-valid string
-invalid input
-undefined へ変換
-別の Domain value へ変換
-```
-
-のどれとして扱うかは UI / Presentation 側の具体的な入力契約で決める。
-
-Transport Boundary へ到達した `''` は、Schema が許可するなら通常の string value、許可しないなら Validation Error とする。
-
-`''` を共通 helper で自動的に `undefined` / `null` へ変換しない。
+required property を持つ Object 全体の removal が必要になった場合も、Persistence 方式だけを理由に事前の共通規則を追加しない。具体的な Domain / Application Operation が必要になった時点で、その API Contract を決める。
 
 ## Boolean and ternary state（真偽値と三値状態）
 
@@ -255,46 +432,43 @@ boolean
 → true / false
 
 ternary boolean
-→ true / false / null
+→ true / false / no value
 ```
+
+Transport で三値を表現する場合、no value の canonical representation として `null` を利用できる。
 
 三値にするのは「明示的な値なし」に Application / API 上の意味がある場合だけとする。
 
 必要なら `booleanValue` / `ternaryBoolean` 等の語彙を Schema DSL で検討するが、Value Semantics の方を先に決める。
 
-## Optional is not Nullable（省略可能と null 許容は別概念）
+## Optional is not No Value（項目省略と値なしは別概念）
 
-次を同義にしない。
-
-```text
-optional
-nullable
-optional + nullable
-```
-
-現在の方向性では、
+property absence と property value の no value を同義にしない。
 
 ```text
-optional
-→ unspecified を許可する
+property なし
+→ 項目自体が存在しない
 
-nullable
-→ explicit no value を許可する
+property あり + undefined
+→ 内部で explicit no value
+
+property あり + null
+→ Transport で explicit no value
 ```
-
-と意味を分ける。
 
 特に PATCH では、
 
 ```text
-optional
-→ 更新しないことを表現できる
+property なし
+→ 更新対象外
 
-nullable
-→ no value を明示的に適用できる
+property あり + no value
+→ no value を更新対象へ適用
 ```
 
 という違いが現れる。
+
+TypeScript の optional property と `T | undefined` は、この意味差を表すため必要に応じて使い分ける。
 
 ## Validation vs normalization（検証と正規化）
 
@@ -304,11 +478,11 @@ nullable
 Validation
 → この value を契約として受け入れるか
 
-Normalization
-→ accepted / candidate value を canonical representation へどう変換するか
+Normalization / Conversion
+→ Boundary を越えるときに value representation をどう変換するか
 ```
 
-Zod transform / preprocess で両方を実装する場合でも、責務の意味は混同しない。
+Zod transform / preprocess や Mapper で実装する場合でも、責務の意味は混同しない。
 
 特に `null` / `undefined` / `''` を「便利だから」という理由で一律に相互変換しない。
 
@@ -322,7 +496,7 @@ Role-specific helper を Schema DSL に先行追加しない。
 
 ## Compatibility / evolution（互換性と API 進化）
 
-既知フィールドの意味規則を厳密にすることと、API の進化に対する許容方針を分けて考える。
+既知 field の意味規則を厳密にすることと、API の進化に対する許容方針を分けて考える。
 
 例:
 
@@ -338,18 +512,17 @@ additive response fields
 
 現在の議論で基本的な Value Semantics はかなり絞られた。残る主な論点は次。
 
-- Response で optional field の省略をどこまで許可し、canonical response representation をどうするか。
-- Collection の要素自体に `null` を許可する契約を認めるか。認める場合も Collection 自体の nullable とは分ける。
-- クエリパラメータ / パスパラメータ / ヘッダーでは JSON の `null` 表現をそのまま利用できないため、同じ Value Semantics をどこまで適用するか。
-- required property を持つ Object 全体の removal が具体的に必要になった場合、`null` / `{}` を汎用化せず、どの明示的な API 契約で表現するか。
+- クエリパラメータ / パスパラメータ / ヘッダーでは JSON の `null` 表現をそのまま利用できないため、Body と同じ Value Semantics をどこまで適用するか。
 - Object の whole replacement / nested partial update を具体的な endpoint でどう使い分けるか。これは Value Semantics ではなく更新契約として Vertical Slice で検証する。
+- required property を持つ Object 全体の removal が具体的な Domain Operation として必要になった場合、どの API Contract で表現するか。
+- `'' → undefined` の Presentation conversion に繰り返しパターンが現れた場合、どこまで共通 helper 化するか。共通型や大きな DSL は具体的必要性が出るまで追加しない。
 
 ## Design order（設計順序）
 
 ```text
 Concrete API Contract
 → Value Semantics
-→ Validation / Normalization rule
+→ Boundary Conversion / Validation rule
 → repeated pattern
 → Schema DSL vocabulary
 ```
