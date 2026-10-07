@@ -275,14 +275,23 @@ Page は local な Form を持ち、SSR / hydration を含む初期表示では 
 置き換える。編集中の自動再取得は導入しない。Command 成功時に「保存しました」を表示して
 `refreshPlan()` から Query を refresh し、Query watcher が受け取った data から Form を
 構築し直す。保存から再取得が終わるまで入力を disable し、再取得失敗時は Form を保持する。
-次の再取得成功時に保存内容を反映する。「取得済みの内容に戻す」は現在の Query data から
-構築する明示的な操作とする。
+次の再取得成功時に保存内容を反映する。「編集内容を破棄する」は現在の Query data から
+Form を復元する明示的な操作とする。復元元の data がない間はボタンを disable し、handler
+も何も変更せず終了する。Form だけが残る再取得失敗時に、failure feedback / 再取得導線を
+破棄操作で消さない。保存開始時に前回の error / success feedback、再取得開始時に前回の
+error feedback を解除する。
 pure conversion は Form companion が所有し、この slice に reactive Presenter は追加しない。
+
+overview は `travel-plan:overview:<id>`、edit は `travel-plan:edit:<id>` を Query key とする。
+同じ resource を取得しても、overview の failure / pending 等を edit の Form 初期化へ
+持ち込まない。edit のページ入場時には独立した取得 lifecycle で現在値を読み込む。
 
 共有 `PATCH /api/travel-plans/:id` の Server Schema は title 必須、他項目 optional として
 既存 `{ plan_title }` only request を受理する。省略項目は保存値を維持し、description の null
 と highlights の [] は own property の存在を見て適用する。Server Schema は Client Schema
 を import しない。保存先は従来の in-memory store で、process restart によりリセットされる。
+ingress validation failure は endpoint 全体の `INVALID_TRAVEL_PLAN_PATCH_REQUEST` を返す。
+title-only Rename 以外の不正な destination / dates / description / highlights も同じ契約で扱う。
 この slice は Planned Value Semantics の検証であり、Schema DSL を共通規約として確定しない。
 
 実行可能な検証:
@@ -298,7 +307,14 @@ npm run build
 serialization を使い、Response absence、description の維持 / 値なし / whitespace を含む文字列、
 空 highlights、既存 Rename、保存後の再取得まで検証する。Nuxt AsyncData 部分だけは test double
 とし、Execution / Form / watcher / UseCase / Repository / Mapper / HttpApiClient と実際の
-Server handler を接続する。production build の browser では別途、保存・Query refresh・
+Server handler を接続する。422 の response error code と、拒否後の保存値維持も確認する。
+`tests/ui/TravelPlanPages.test.ts` は Vue Test Utils と happy-dom で実際の overview / edit page
+および AppButton を操作する。Nuxt AsyncData の test double は key ごとに state を保持し、
+same key では data / error / status を共有する。保存成功後の再取得失敗 → Form 保持・破棄無効・
+failure feedback / 再取得導線の維持 → 再取得 attempt 開始時の feedback 解除 → Form 置換・
+破棄の再利用を検証する。overview failure の分離と、Rename 後の edit 入場時の取得も確認する。
+Repository は test double とし、HTTP 自体は上記 HTTP Vertical Slice test が検証する。
+production build の browser では別途、保存・Query refresh・
 ページ遷移・SSR / hydration 後の入力・既存 Rename を確認する。
 
 ### HTTP Errors

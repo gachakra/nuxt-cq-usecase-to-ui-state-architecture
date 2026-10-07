@@ -122,6 +122,10 @@ present + concrete value
 
 Shape が同じという理由だけで汎用 helper を作らない。
 
+TravelPlan の基本情報編集では、この Value Semantics を通常の Zod Schema、Request / Response Mapper、
+Server apply によって実装検証した。Schema DSL 自体は導入していない。
+検証範囲は [API Value Semantics](api-value-semantics.md#implementation-verification実装による検証範囲) を参照する。
+
 ## Request / Response composition（リクエスト / レスポンスのスキーマ合成）
 
 Request / Response がほぼ同じ shape で一部 field だけ異なる場合、まず 標準の Zod 合成 を使えるか確認する。

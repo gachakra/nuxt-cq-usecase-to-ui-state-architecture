@@ -52,6 +52,7 @@ const successMessage = ref<string>()
 const isFetching = computed(() => findQuery.pending.value)
 const isSaving = computed(() => updateCommand.pending.value)
 const isBusy = computed(() => isFetching.value || isSaving.value)
+const canDiscard = computed(() => findQuery.data.value !== undefined)
 
 
 /* ===== Synchronization / Reactions ===== */
@@ -104,10 +105,12 @@ async function refreshPlan(): Promise<void> {
 function discardChanges(): void {
 
   const data = findQuery.data.value
-  if (data !== undefined) {
-    form.value = TravelPlanEditForm.fromTravelPlan(data)
+  // 再取得失敗時は Form だけが残る。復元できない操作で failure feedback を消さない。
+  if (data === undefined) {
+    return
   }
 
+  form.value = TravelPlanEditForm.fromTravelPlan(data)
   errorMessage.value = undefined
   successMessage.value = undefined
 }
@@ -182,7 +185,7 @@ function discardChanges(): void {
 
           <div class="edit-form__actions">
             <AppButton type="submit" :busy="isBusy">{{ isSaving ? '保存中' : '保存する' }}</AppButton>
-            <AppButton :variant="AppButtonVariant.Secondary" @click="discardChanges">
+            <AppButton :variant="AppButtonVariant.Secondary" :disabled="!canDiscard" @click="discardChanges">
               編集内容を破棄する
             </AppButton>
           </div>

@@ -16,6 +16,24 @@ Operation Semantics
 → その値を操作へ適用したとき何が起こるか
 ```
 
+## Implementation verification（実装による検証範囲）
+
+TravelPlan の基本情報編集で、次を concrete Vertical Slice として実装・検証した。
+
+- Response の description absence を Domain の own property absence として保持する。
+- description の Application Input absence は更新対象外、present + undefined は Request Mapper で present + null に変換する。
+- Form の description の空入力を present + undefined に変換し、Server 適用・再取得まで値なしを保持する。
+- whitespace を含む description と、highlights の [] をそのまま保存・再取得する。
+- 同じ PATCH endpoint の title-only Rename を維持し、ingress validation failure は endpoint 全体の Error vocabulary で表す。
+- 保存後の再取得失敗では Form と復旧導線を保持し、再取得成功時に Form を最新データへ置換する。
+
+実装と検証経路は [Implementation Notes](../../implementation-notes.md#travelplan-基本情報編集による-value-semantics-の検証) を参照する。
+HTTP / JSON / Server apply は `tests/contexts/TravelPlanUpdateFlow.test.ts`、画面の復旧操作と Query identity は
+`tests/ui/TravelPlanPages.test.ts` で確認する。
+
+この検証は上記の具体的な契約を対象とする。nested Object update、ternary boolean、JSON Body 以外の
+Transport 表現、Schema DSL の抽出は引き続き未検証であり、この文書全体を current Architecture Rule へ昇格しない。
+
 ## Boundary policy（境界方針）
 
 UI / Presentation / Application / Domain では、`null` を原則として値表現に使用しない。

@@ -27,7 +27,7 @@ export default defineEventHandler(async (event) => {
   catch (error) {
     if (error instanceof z.ZodError) {
       throw createTracedHttpError(event, {
-        code: TravelPlanHttpErrorCode.InvalidRenameRequest,
+        code: TravelPlanHttpErrorCode.InvalidPatchRequest,
         error,
         publicMessage: 'The request body is invalid.',
         statusCode: 422,

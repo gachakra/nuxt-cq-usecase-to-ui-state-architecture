@@ -285,7 +285,29 @@ describe('TravelPlan 基本情報編集の HTTP Vertical Slice', () => {
       baseURL,
       body: { plan_title: before.title, highlights: null },
       method: 'PATCH',
-    })).rejects.toMatchObject({ statusCode: 422 })
+    })).rejects.toMatchObject({
+      statusCode: 422,
+      data: { data: { code: 'INVALID_TRAVEL_PLAN_PATCH_REQUEST' } },
+    })
+    expect(await repository.findById(planId)).toEqual(before)
+  })
+
+  it.each([
+    { destination: '' },
+    { end_date: 'not-a-date' },
+    { description: 123 },
+    { plan_title: '' },
+  ])('不正 PATCH body %j に endpoint 全体の検証エラーコードを返す', async (invalidFields) => {
+    const before = await repository.findById(planId)
+
+    await expect($fetch('/api/travel-plans/demo', {
+      baseURL,
+      body: { plan_title: before.title, ...invalidFields },
+      method: 'PATCH',
+    })).rejects.toMatchObject({
+      statusCode: 422,
+      data: { data: { code: 'INVALID_TRAVEL_PLAN_PATCH_REQUEST' } },
+    })
     expect(await repository.findById(planId)).toEqual(before)
   })
 
