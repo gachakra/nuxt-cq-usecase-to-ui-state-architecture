@@ -183,7 +183,7 @@ function discardChanges(): void {
           <div class="edit-form__actions">
             <AppButton type="submit" :busy="isBusy">{{ isSaving ? '保存中' : '保存する' }}</AppButton>
             <AppButton :variant="AppButtonVariant.Secondary" @click="discardChanges">
-              取得済みの内容に戻す
+              編集内容を破棄する
             </AppButton>
           </div>
         </fieldset>
