@@ -154,7 +154,31 @@ ternary value
 → 例: true / false / null
 ```
 
-required / non-nullable な value に `null` を送ることは Validation Error とする。
+property requiredness と nullability は独立した制約として扱う。
+
+```text
+required property
+→ property absence を許可しない
+
+optional property
+→ property absence を許可する
+
+nullable value
+→ null を許可する
+
+non-nullable value
+→ null を許可しない
+```
+
+したがって required でありながら nullable な property も成立する。
+
+```ts
+const schema = z.object({
+  approved: z.boolean().nullable(),
+})
+```
+
+この場合は `{ approved: null }` が valid で、`{}` は invalid。property が required であることだけを理由に `null` を拒否しない。
 
 ## PATCH / partial update（PATCH / 部分更新）
 

@@ -178,23 +178,28 @@ headers / query を渡す必要が生じた場合は `HttpApiRequestOptions` に
 
 Zod の上に API Contract 用の薄い DSL / vocabulary を設けることを検討する。独自 Validation Framework や Zod の置き換えを目的にせず、Transport Boundary で繰り返す contract semantics に名前を与える。
 
-特に次の境界を曖昧にしない。
+初期検討では `undefined = property absent / unspecified` も候補にしていたが、現在の Planned Value Semantics では property presence と value を別の軸として扱う。
 
 ```text
-undefined
-→ property absent / unspecified
+property absence
+→ 項目自体が存在しない
 
-null
-→ explicit no value
+present + undefined
+→ UI / Presentation / Application / Domain 内部の explicit no value
+
+present + null
+→ Transport の explicit no value
 
 []
 → explicit empty collection
 
 ''
-→ explicit empty string
+→ 主に UI Form input の空入力 representation
 ```
 
-`undefined` / `null` / empty value を同一視するか、異なる意味として保持するかは Contract ごとに明示する。必要な場合のみ Zod transform / preprocess による normalization を行い、validation と normalization の responsibility は概念上分ける。
+JSON が `undefined` を値として表現できないことを理由に、内部の `present + undefined` と property absence を同一視しない。Request Mapper が presence を保ったまま `present + null` 等の Transport representation へ変換する。
+
+`undefined` / `null` / empty value の変換は Boundary と Contract の意味に基づいて行い、validation と normalization / conversion の responsibility は概念上分ける。
 
 候補となる vocabulary:
 
@@ -220,7 +225,9 @@ Normalization
 └─ empty string → null
 ```
 
-`nullableValue` / `optionalNullableValue`、non-empty collection、PATCH / Update semantics 等は concrete API Contract が必要になった時点で追加を検討する。同じ Type shape でも `undefined = unchanged`, `null = clear` のように semantic が異なる場合は別 Concept として扱う。
+`nullableValue` / `optionalNullableValue`、non-empty collection、PATCH / Update semantics 等は concrete API Contract が必要になった時点で追加を検討する。
+
+PATCH / Update では現在、`property absence = unchanged`、内部の `present + undefined = no value を適用する意図`、Transport の `present + null = explicit no value` と整理している。`null` 自体を clear command と定義せず、既存値へ explicit no value を適用した結果として clear になると考える。
 
 Request / Response がほぼ同じ shape で Response にだけ field が追加される場合の `response-only`、Request にだけ存在する `request-only` も検討対象とする。ただしこれは value presence ではなく Contract Role なので、Zod の `.extend()` 等の composition で十分かを先に確認する。
 

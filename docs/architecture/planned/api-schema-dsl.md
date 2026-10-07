@@ -100,9 +100,27 @@ normalizeEmptyStringToUndefined(...)
 
 ## PATCH semantics（PATCHの意味規則）
 
-`undefined = unchanged`, `null = clear`, value = replace のような意味規則 が複数 endpoint で安定して成立した場合は、`patchValue` 等の Named Concept を検討できる。
+PATCH の候補 semantics は [API Value Semantics](api-value-semantics.md) に従い、property presence と value を分けて扱う。
 
-Shape が同じという理由だけで 汎用 helper を作らない。
+```text
+property absence
+→ unchanged
+
+internal present + undefined
+→ no value を適用する意図
+→ Request Mapper で Transport の present + null へ変換
+
+Transport present + null
+→ explicit no value を適用
+→ 既存値がある場合は結果として clear
+
+present + concrete value
+→ concrete value を適用
+```
+
+この意味規則が複数 endpoint で安定して繰り返される場合に限り、`patchValue` 等の Named Concept を検討できる。
+
+Shape が同じという理由だけで汎用 helper を作らない。
 
 ## Request / Response composition（リクエスト / レスポンスのスキーマ合成）
 
