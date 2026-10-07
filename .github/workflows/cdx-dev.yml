@@ -17,6 +17,7 @@ on:
           - development
           - comment
           - update-comment
+          - delete-comment
           - create
           - update-title
           - update-body
@@ -59,11 +60,11 @@ on:
         required: false
         type: string
       comment_pull_request_number:
-        description: Pull request number when operation is comment or update-comment
+        description: Pull request number for conversation comment operations
         required: false
         type: string
       comment_id:
-        description: Existing dev Bot comment ID when operation is update-comment
+        description: Existing dev Bot comment ID when updating or deleting
         required: false
         type: string
       comment_body:
@@ -502,7 +503,8 @@ jobs:
       github.event_name == 'workflow_dispatch' &&
       inputs.operation != 'development' &&
       inputs.operation != 'comment' &&
-      inputs.operation != 'update-comment'
+      inputs.operation != 'update-comment' &&
+      inputs.operation != 'delete-comment'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -559,7 +561,9 @@ jobs:
   post-pr-comment:
     if: >-
       github.event_name == 'workflow_dispatch' &&
-      (inputs.operation == 'comment' || inputs.operation == 'update-comment')
+      (inputs.operation == 'comment' ||
+       inputs.operation == 'update-comment' ||
+       inputs.operation == 'delete-comment')
     runs-on: ubuntu-latest
     timeout-minutes: 5
 
@@ -595,21 +599,34 @@ jobs:
             exit 64
           fi
 
-          if [[ -z "${COMMENT_BODY//[[:space:]]/}" ]]; then
-            echo "comment_body must not be empty." >&2
-            exit 64
-          fi
-
           case "$COMMENT_OPERATION" in
             comment)
               if [[ -n "$COMMENT_ID" ]]; then
                 echo "comment_id must be empty when creating a comment." >&2
                 exit 64
               fi
+              if [[ -z "${COMMENT_BODY//[[:space:]]/}" ]]; then
+                echo "comment_body must not be empty when creating a comment." >&2
+                exit 64
+              fi
               ;;
             update-comment)
               if [[ ! "$COMMENT_ID" =~ ^[1-9][0-9]*$ ]]; then
                 echo "comment_id must be a positive integer when updating a comment." >&2
+                exit 64
+              fi
+              if [[ -z "${COMMENT_BODY//[[:space:]]/}" ]]; then
+                echo "comment_body must not be empty when updating a comment." >&2
+                exit 64
+              fi
+              ;;
+            delete-comment)
+              if [[ ! "$COMMENT_ID" =~ ^[1-9][0-9]*$ ]]; then
+                echo "comment_id must be a positive integer when deleting a comment." >&2
+                exit 64
+              fi
+              if [[ -n "$COMMENT_BODY" ]]; then
+                echo "comment_body must be empty when deleting a comment." >&2
                 exit 64
               fi
               ;;
@@ -622,30 +639,7 @@ jobs:
           gh api "repos/${GH_REPO}/pulls/${PR_NUMBER}" --silent
           echo "Verified target pull request #${PR_NUMBER}."
 
-          if [[ "$COMMENT_OPERATION" == 'update-comment' ]]; then
-            comment_json="$(gh api "repos/${GH_REPO}/issues/comments/${COMMENT_ID}")"
-            comment_owner="$(jq -r '.user.login' <<< "$comment_json")"
-            comment_issue_url="$(jq -r '.issue_url' <<< "$comment_json")"
-
-            if [[ "$comment_owner" != 'gachakra-cdx-dev[bot]' ]]; then
-              echo "Refusing to update comment #${COMMENT_ID}: owned by ${comment_owner}." >&2
-              exit 65
-            fi
-
-            if [[ "$comment_issue_url" != */repos/${GH_REPO}/issues/${PR_NUMBER} ]]; then
-              echo "Refusing to update comment #${COMMENT_ID}: pull request mismatch." >&2
-              exit 65
-            fi
-
-            comment_url="$(
-              gh api \
-                --method PATCH \
-                "repos/${GH_REPO}/issues/comments/${COMMENT_ID}" \
-                --raw-field body="$COMMENT_BODY" \
-                --jq .html_url
-            )"
-            echo "Updated dev bot comment: $comment_url"
-          else
+          if [[ "$COMMENT_OPERATION" == 'comment' ]]; then
             comment_url="$(
               gh api \
                 --method POST \
@@ -654,6 +648,38 @@ jobs:
                 --jq .html_url
             )"
             echo "Posted dev bot comment: $comment_url"
+          else
+            comment_json="$(gh api "repos/${GH_REPO}/issues/comments/${COMMENT_ID}")"
+            comment_owner="$(jq -r '.user.login' <<< "$comment_json")"
+            comment_issue_url="$(jq -r '.issue_url' <<< "$comment_json")"
+            comment_url="$(jq -r '.html_url' <<< "$comment_json")"
+
+            if [[ "$comment_owner" != 'gachakra-cdx-dev[bot]' ]]; then
+              echo "Refusing to modify comment #${COMMENT_ID}: owned by ${comment_owner}." >&2
+              exit 65
+            fi
+
+            if [[ "$comment_issue_url" != */repos/${GH_REPO}/issues/${PR_NUMBER} ]]; then
+              echo "Refusing to modify comment #${COMMENT_ID}: pull request mismatch." >&2
+              exit 65
+            fi
+
+            if [[ "$COMMENT_OPERATION" == 'update-comment' ]]; then
+              comment_url="$(
+                gh api \
+                  --method PATCH \
+                  "repos/${GH_REPO}/issues/comments/${COMMENT_ID}" \
+                  --raw-field body="$COMMENT_BODY" \
+                  --jq .html_url
+              )"
+              echo "Updated dev bot comment: $comment_url"
+            else
+              gh api \
+                --method DELETE \
+                "repos/${GH_REPO}/issues/comments/${COMMENT_ID}" \
+                --silent
+              echo "Deleted dev bot comment: $comment_url"
+            fi
           fi
 
           echo "- Pull request comment: $comment_url" >> "$GITHUB_STEP_SUMMARY"
