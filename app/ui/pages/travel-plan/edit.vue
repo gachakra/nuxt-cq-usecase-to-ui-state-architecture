@@ -45,8 +45,10 @@ const updateCommand = createCommandExecution(updateUseCase)
 /* ===== View Model / Derived State ===== */
 
 // ページ内だけの未保存入力。取得前から blank Form を表示し、SSR / hydration を含む
-// 取得 data の反映は Query watcher が行う。Form の存在を取得成功の判定には使わない。
-const form = ref(TravelPlanEditForm.new())
+// 取得 data の反映は Query watcher が行う。Form の存在は取得成功や保存可否を意味しない。
+// 初回取得失敗後・再取得失敗中の保存可否は、未確定の検討課題として
+// docs/architecture/planned/form-editing-lifecycle.md に残している。
+const form = ref(TravelPlanEditForm.fromTravelPlan(findQuery.data.value))
 const errorMessage = ref<string>()
 const successMessage = ref<string>()
 

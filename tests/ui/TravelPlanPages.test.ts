@@ -10,6 +10,7 @@ import { TravelPlanStatus } from '~/contexts/Travel/kernel/TravelPlan/domain/enu
 import { TravelPlanId } from '~/contexts/Travel/kernel/TravelPlan/domain/ids/TravelPlanId'
 import type { TravelPlanRepository } from '~/contexts/Travel/kernel/TravelPlan/domain/repositories/TravelPlanRepository'
 import { TravelPlanTitle } from '~/contexts/Travel/kernel/TravelPlan/domain/value-objects/TravelPlanTitle'
+import { TravelPlanEditForm } from '~/contexts/Travel/kernel/TravelPlan/presentation/view-models/TravelPlanEditForm'
 import { registerTravelPlanRepository } from '~/contexts/Travel/kernel/TravelPlan/providers/travelPlanRepository'
 import { Loggers } from '~/support/Logging/Loggers'
 import OverviewPage from '~/ui/pages/index.vue'
@@ -162,13 +163,15 @@ function findButton(page: VueWrapper, label: string) {
 }
 
 describe('TravelPlan の実ページにおける取得・編集 lifecycle', () => {
-  it('初回取得前から blank Form を表示し、取得中も表示を保って取得 data から置換する', async () => {
+  it('初期 Query data の undefined を blank Form に正規化し、取得 data から置換する', async () => {
     const initial = Promise.withResolvers<TravelPlan>()
     vi.mocked(repository.findById).mockImplementationOnce(() => initial.promise)
+    const fromTravelPlan = vi.spyOn(TravelPlanEditForm, 'fromTravelPlan')
     const page = mountPage(EditPage)
 
     // automatic execution の開始前から、Query data に依存しない入力欄が存在する。
     expect(queries.get('travel-plan:edit:demo')!.data.value).toBeUndefined()
+    expect(fromTravelPlan).toHaveBeenCalledWith(undefined)
     for (const selector of [
       '#edit-plan-title',
       '#edit-destination',

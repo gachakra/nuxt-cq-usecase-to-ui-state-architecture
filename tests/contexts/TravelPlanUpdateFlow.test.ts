@@ -150,6 +150,20 @@ describe('TravelPlanEditForm の blank 生成', () => {
     first.highlights.push('別の画面の未保存入力')
     expect(second.highlights).toEqual([])
   })
+
+  it('undefined の source を blank Form に正規化し、呼び出し間で未保存入力を共有しない', () => {
+    const first = TravelPlanEditForm.fromTravelPlan(undefined)
+    const second = TravelPlanEditForm.fromTravelPlan(undefined)
+
+    expect(first).toEqual(TravelPlanEditForm.new())
+    expect(second).not.toBe(first)
+    expect(second.highlights).not.toBe(first.highlights)
+
+    first.title = '取得前の未保存入力'
+    first.highlights.push('取得前のハイライト')
+    expect(second.title).toBe('')
+    expect(second.highlights).toEqual([])
+  })
 })
 
 describe('TravelPlan 基本情報編集の HTTP Vertical Slice', () => {
@@ -162,7 +176,7 @@ describe('TravelPlan 基本情報編集の HTTP Vertical Slice', () => {
         () => ({ planId }),
         { initial: 'manual' },
       )
-      const form = ref(TravelPlanEditForm.new())
+      const form = ref(TravelPlanEditForm.fromTravelPlan(query.data.value))
       const command = createCommandExecution(useCases.update)
       let refreshed: Promise<void> | undefined
 

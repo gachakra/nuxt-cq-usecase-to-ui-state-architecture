@@ -42,9 +42,17 @@ export const TravelPlanEditForm = {
   },
 
   /**
-   * Query の Domain value を独立した編集用入力へ写す。Collection の参照を共有しない。
+   * optional な Domain source を、常に存在する編集用 Form representation へ正規化する。
+   * source が undefined の場合は new() に委譲する。blank Form の生成は authoritative
+   * source の取得成功や Save availability を意味しない。取得値がある場合も Collection の
+   * 参照は共有せず、独立した未保存入力へ写す。
    */
-  fromTravelPlan(plan: TravelPlan): TravelPlanEditForm {
+  fromTravelPlan(plan: TravelPlan | undefined): TravelPlanEditForm {
+
+    if (plan === undefined) {
+      return TravelPlanEditForm.new()
+    }
+
     return {
       description: plan.description ?? '',
       destination: plan.destination,

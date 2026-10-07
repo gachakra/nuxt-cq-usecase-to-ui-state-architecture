@@ -270,10 +270,13 @@ FindUseCase → QueryExecution.data → watchQueryExecution.onDataUpdated(data)
 → watchCommandExecution.onSuccess → findQuery.refresh()
 ```
 
-Page は `ref(TravelPlanEditForm.new())` で local な blank Form を生成し、初回取得前から
-常時表示する。Form の存在は編集元 data の取得成功を意味しない。SSR / hydration を含む
-取得 data の反映は `onDataUpdated(data)` で行う。`fromTravelPlan(plan: TravelPlan)` は取得値を
-必須とし、optional source は受け取らない。このページでの再取得は保存後とボタン操作に限り、
+Page は `ref(TravelPlanEditForm.fromTravelPlan(findQuery.data.value))` で local な Form を生成し、
+初回取得前から常時表示する。Form の存在は編集元 data の取得成功を意味しない。SSR / hydration を含む
+取得 data の反映は `onDataUpdated(data)` で行う。`fromTravelPlan(plan: TravelPlan | undefined)` は
+optional source を Form representation へ正規化し、`undefined` なら `new()` に委譲して blank Form を
+返す。blank Form の生成は編集元 data の取得成功や Save availability を意味しない。
+取得失敗時に保持中の Form を blank へ戻す用途には使わない。
+このページでの再取得は保存後とボタン操作に限り、
 取得データで毎回 Form を置き換える。編集中の自動再取得は導入しない。
 Command 成功時に「保存しました」を表示して
 `refreshPlan()` から Query を refresh し、Query watcher が受け取った data から Form を
@@ -315,9 +318,12 @@ serialization を使い、Response absence、description の維持 / 値なし /
 Server handler を接続する。422 の response error code と、拒否後の保存値維持も確認する。
 `tests/ui/TravelPlanPages.test.ts` は Vue Test Utils と happy-dom で実際の overview / edit page
 および AppButton を操作する。Nuxt AsyncData の test double は key ごとに state を保持し、
-same key では data / error / status を共有する。保存成功後の再取得失敗 → Form 保持・破棄無効・
-failure feedback / 再取得導線の維持 → 再取得 attempt 開始時の feedback 解除 → Form 置換・
-破棄の再利用を検証する。overview failure の分離と、Rename 後の edit 入場時の取得も確認する。
+same key では data / error / status を共有する。初期 Query data の undefined から blank Form を
+構築・表示し、取得中の表示と入力の disable、成功 data による Form 置換を検証する。
+初回取得失敗でも Form と復旧導線を保持し、再取得成功で Form を置き換えることを確認する。
+保存成功後の再取得失敗 → Form 保持・failure feedback / 再取得導線の維持 → 再取得 attempt
+開始時の feedback 解除 → Form 置換も検証する。専用の破棄ボタンが存在しないこと、
+overview failure の分離、Rename 後の edit 入場時の取得も確認する。
 Repository は test double とし、HTTP 自体は上記 HTTP Vertical Slice test が検証する。
 production build の browser では別途、保存・Query refresh・
 ページ遷移・SSR / hydration 後の入力・既存 Rename を確認する。
