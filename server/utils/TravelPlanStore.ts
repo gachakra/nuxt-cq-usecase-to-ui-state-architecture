@@ -1,5 +1,6 @@
 import type { StoredTravelPlan } from './StoredTravelPlan'
 import { StoredTravelPlanStatus } from './StoredTravelPlanStatus'
+import type { TravelPlanPatchServerRequest } from '../schemas/TravelPlanPatchServerRequestSchema'
 
 const plans = new Map<string, StoredTravelPlan>([
   ['demo', {
@@ -14,21 +15,31 @@ const plans = new Map<string, StoredTravelPlan>([
 ])
 
 /**
- * In-memory persistence namespace used only by the current prototype API.
- *
- * Returned objects are cloned so route handlers cannot mutate stored state by
- * retaining a reference.
+ * 現在の Prototype API 専用の in-memory persistence。process restart で保存値は失われる。
+ * defensive copy を返し、Client の Reactive State / SSR request state とは区別する。
  */
 export const TravelPlanStore = {
-  /** Retrieves a defensive copy of one stored plan. */
+  /**
+   * 保存済みプランの defensive copy を取得する。
+   */
   findById(id: string): StoredTravelPlan | undefined {
 
     const plan = plans.get(id)
     return plan === undefined ? undefined : structuredClone(plan)
   },
 
-  /** Replaces a plan title and returns a defensive copy of the result. */
+  /**
+   * 既存の title-only Rename。基本情報や description の presence を変更しない。
+   */
   rename(id: string, title: string): StoredTravelPlan | undefined {
+    return TravelPlanStore.update(id, { plan_title: title })
+  },
+
+  /**
+   * JSON ingress 検証済みの PATCH を適用する。own property だけを保存値へ反映し、
+   * description の null と highlights の [] を明示的な値として保持する。
+   */
+  update(id: string, request: TravelPlanPatchServerRequest): StoredTravelPlan | undefined {
 
     const plan = plans.get(id)
 
@@ -38,7 +49,12 @@ export const TravelPlanStore = {
 
     const updatedPlan: StoredTravelPlan = {
       ...plan,
-      title,
+      ...(Object.hasOwn(request, 'description') ? { description: request.description! } : {}),
+      ...(Object.hasOwn(request, 'destination') ? { destination: request.destination! } : {}),
+      ...(Object.hasOwn(request, 'end_date') ? { end_date: request.end_date! } : {}),
+      ...(Object.hasOwn(request, 'highlights') ? { highlights: [...request.highlights!] } : {}),
+      ...(Object.hasOwn(request, 'start_date') ? { start_date: request.start_date! } : {}),
+      title: request.plan_title,
     }
     plans.set(id, updatedPlan)
 

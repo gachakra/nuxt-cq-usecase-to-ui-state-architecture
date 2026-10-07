@@ -2,9 +2,12 @@ import type { TravelPlanTitle } from '~/contexts/Travel/kernel/TravelPlan/domain
 import type { TravelPlanStatus } from '~/contexts/Travel/kernel/TravelPlan/domain/enums/TravelPlanStatus'
 
 /**
- * Mutable fields accepted when deriving an immutable TravelPlan copy.
+ * immutable な Domain copy に適用する値。Application の更新 Input / HTTP DTO とは別契約。
+ * description の省略は維持、present + undefined は値なしを適用する。
  */
 export interface TravelPlanPatch {
+
+  readonly description?: string | undefined
 
   readonly destination?: string
 

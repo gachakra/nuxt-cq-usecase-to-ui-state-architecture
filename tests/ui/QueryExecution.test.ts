@@ -62,6 +62,39 @@ describe('watchQueryExecution', () => {
     stop()
   })
 
+  it('synchronizes data before status becomes success without requiring hasSucceeded', () => {
+    const data = ref<string>()
+    const status = ref<ExecutionStatus>(ExecutionStatus.Pending)
+    const execution: QueryExecution<string> = {
+      clear: () => undefined,
+      data,
+      error: ref(),
+      execute: async () => undefined,
+      hasFailed: computed(() => status.value === ExecutionStatus.Error),
+      hasSucceeded: computed(() => status.value === ExecutionStatus.Success),
+      key: 'travel-plan:data-before-status',
+      pending: computed(() => status.value === ExecutionStatus.Pending),
+      refresh: async () => undefined,
+      status,
+    }
+    const form = ref<string>()
+    const onDataUpdated = vi.fn((source: string) => {
+      expect(execution.pending.value).toBe(true)
+      expect(execution.hasSucceeded.value).toBe(false)
+      form.value = source
+    })
+    const stop = watchQueryExecution(execution, { onDataUpdated })
+
+    // Nuxt AsyncData と同じく data を先に更新し、status は後から確定する。
+    data.value = 'saved plan'
+    expect(form.value).toBe('saved plan')
+
+    status.value = ExecutionStatus.Success
+    expect(execution.hasSucceeded.value).toBe(true)
+    expect(onDataUpdated).toHaveBeenCalledExactlyOnceWith('saved plan')
+    stop()
+  })
+
   it('reports an already present Query error when the watcher is registered', () => {
     const error = ref<Error | undefined>(
       createNormalizedQueryError(new TestQueryUseCaseError()),

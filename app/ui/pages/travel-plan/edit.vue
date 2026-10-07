@@ -1,0 +1,295 @@
+<script setup lang="ts">
+import { useHead } from '#imports'
+import { computed, ref } from 'vue'
+import { RouterLink } from 'vue-router'
+
+import { TravelPlanId } from '~/contexts/Travel/kernel/TravelPlan/domain/ids/TravelPlanId'
+import { TravelPlanEditForm } from '~/contexts/Travel/kernel/TravelPlan/presentation/view-models/TravelPlanEditForm'
+import { useTravelPlanFindUseCase } from '~/contexts/Travel/kernel/TravelPlan/usecases/useTravelPlanFindUseCase'
+import { useTravelPlanUpdateUseCase } from '~/contexts/Travel/kernel/TravelPlan/usecases/useTravelPlanUpdateUseCase'
+import { createCommandExecution } from '~/framework/cq-execution/command/createCommandExecution'
+import { watchCommandExecution } from '~/framework/cq-execution/command/watchCommandExecution'
+import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
+import { watchQueryExecution } from '~/framework/cq-execution/query/watchQueryExecution'
+import AppButton from '~/ui/components/AppButton.vue'
+import { AppButtonVariant } from '~/ui/components/AppButtonVariant'
+
+
+/* ===== Meta ===== */
+
+useHead({ title: '旅行プランを編集 — Michi' })
+
+
+/* ===== Inputs ===== */
+
+const planId = TravelPlanId.parse('demo')
+
+
+/* ===== Dependencies ===== */
+
+const findUseCase = useTravelPlanFindUseCase()
+const updateUseCase = useTravelPlanUpdateUseCase()
+
+
+/* ===== Command / Query Executions ===== */
+
+const findQuery = createQueryExecution(
+  `travel-plan:${planId}`,
+  findUseCase,
+  () => ({ planId }),
+  { initial: 'server' },
+)
+const updateCommand = createCommandExecution(updateUseCase)
+
+
+/* ===== View Model / Derived State ===== */
+
+// ページ内だけの未保存入力。SSR / hydration を含む初期化は Query watcher が行う。
+const form = ref<TravelPlanEditForm>()
+const errorMessage = ref<string>()
+const successMessage = ref<string>()
+
+const isFetching = computed(() => findQuery.pending.value)
+const isSaving = computed(() => updateCommand.pending.value)
+const isBusy = computed(() => isFetching.value || isSaving.value)
+
+
+/* ===== Synchronization / Reactions ===== */
+
+watchQueryExecution(findQuery, {
+  onDataUpdated(data) {
+    // 初期取得・保存後・ボタン操作による再取得の data で Form を置き換える。
+    form.value = TravelPlanEditForm.fromTravelPlan(data)
+  },
+  onFailure(error) {
+    errorMessage.value = error.userMessage
+  },
+})
+
+watchCommandExecution(updateCommand, {
+  onSuccess() {
+    // 保存から再取得の間は isBusy で入力を disable する。Form 更新は Query watcher に集約する。
+    successMessage.value = '保存しました。'
+    void refreshPlan()
+  },
+  onFailure(error) {
+    errorMessage.value = error.userMessage
+  },
+})
+
+
+/* ===== Actions ===== */
+
+async function savePlan(): Promise<void> {
+
+  if (!form.value || isBusy.value) {
+    return
+  }
+
+  errorMessage.value = undefined
+  successMessage.value = undefined
+
+  await updateCommand.execute(
+    planId,
+    TravelPlanEditForm.toUpdateInput(form.value),
+  )
+}
+
+async function refreshPlan(): Promise<void> {
+
+  errorMessage.value = undefined
+  await findQuery.refresh()
+}
+
+function discardChanges(): void {
+
+  const data = findQuery.data.value
+  if (data !== undefined) {
+    form.value = TravelPlanEditForm.fromTravelPlan(data)
+  }
+
+  errorMessage.value = undefined
+  successMessage.value = undefined
+}
+</script>
+
+<template>
+  <div class="page edit-page">
+    <RouterLink class="text-button" to="/">← 旅行プランへ戻る</RouterLink>
+
+    <section class="workspace" aria-labelledby="edit-title" :aria-busy="isBusy">
+      <div class="section-heading">
+        <div>
+          <p class="kicker">PLAN YOUR JOURNEY</p>
+          <h1 id="edit-title">旅行プランを編集</h1>
+        </div>
+      </div>
+
+      <div v-if="errorMessage" class="message message--error" role="alert">
+        <span>{{ errorMessage }}</span>
+        <AppButton v-if="findQuery.hasFailed.value" :busy="isBusy" @click="refreshPlan">
+          もう一度読み込む
+        </AppButton>
+      </div>
+      <p v-if="successMessage" class="message message--success" role="status">
+        {{ successMessage }}
+      </p>
+      <p v-if="isFetching" role="status">旅行プランを読み込んでいます…</p>
+
+      <form v-if="form" class="edit-form" @submit.prevent="savePlan" @input="successMessage = undefined">
+        <fieldset :disabled="isBusy">
+          <legend class="visually-hidden">編集可能な基本情報</legend>
+
+          <label for="edit-plan-title">プラン名</label>
+          <input id="edit-plan-title" v-model="form.title" required maxlength="80">
+
+          <label for="edit-destination">行き先</label>
+          <input id="edit-destination" v-model="form.destination" required>
+
+          <div class="edit-form__dates">
+            <div>
+              <label for="edit-start-date">出発日</label>
+              <input id="edit-start-date" v-model="form.startDate" type="date" required>
+            </div>
+            <div>
+              <label for="edit-end-date">帰着日</label>
+              <input id="edit-end-date" v-model="form.endDate" type="date" required>
+            </div>
+          </div>
+
+          <label for="edit-description">旅程の補足説明</label>
+          <textarea id="edit-description" v-model="form.description" rows="4" aria-describedby="description-help" />
+          <p id="description-help" class="edit-form__help">空欄で保存すると、補足説明を解除します。</p>
+
+          <fieldset class="edit-form__highlights">
+            <legend>旅のハイライト</legend>
+            <p v-if="form.highlights.length === 0" class="edit-form__help">ハイライトはありません。</p>
+            <div v-for="(_, index) in form.highlights" :key="index" class="edit-form__highlight">
+              <label :for="`edit-highlight-${index}`" class="visually-hidden">ハイライト {{ index + 1 }}</label>
+              <input :id="`edit-highlight-${index}`" v-model="form.highlights[index]" required>
+              <AppButton
+                :variant="AppButtonVariant.Secondary"
+                :aria-label="`ハイライト ${index + 1} を削除`"
+                @click="form.highlights.splice(index, 1)"
+              >
+                削除
+              </AppButton>
+            </div>
+            <AppButton :variant="AppButtonVariant.Secondary" @click="form.highlights.push('')">
+              ハイライトを追加
+            </AppButton>
+          </fieldset>
+
+          <div class="edit-form__actions">
+            <AppButton type="submit" :busy="isBusy">{{ isSaving ? '保存中' : '保存する' }}</AppButton>
+            <AppButton :variant="AppButtonVariant.Secondary" @click="discardChanges">
+              取得済みの内容に戻す
+            </AppButton>
+          </div>
+        </fieldset>
+      </form>
+    </section>
+  </div>
+</template>
+
+<style scoped>
+.edit-page {
+  max-width: 900px;
+  padding: 32px 0 64px;
+}
+
+.edit-page > a {
+  display: inline-block;
+  margin-bottom: 24px;
+}
+
+h1 {
+  font-family: 'Noto Serif JP', serif;
+  font-size: clamp(1.8rem, 4vw, 2.7rem);
+  font-weight: 500;
+  margin: 0;
+}
+
+.edit-form fieldset {
+  border: 0;
+  margin: 0;
+  min-width: 0;
+  padding: 0;
+}
+
+.edit-form label,
+.edit-form legend {
+  display: block;
+  font-weight: 600;
+  margin: 18px 0 8px;
+}
+
+.edit-form input,
+.edit-form textarea {
+  background: var(--cream);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--ink);
+  font: inherit;
+  min-width: 0;
+  padding: 12px 14px;
+  width: 100%;
+}
+
+.edit-form textarea {
+  resize: vertical;
+}
+
+.edit-form input:focus-visible,
+.edit-form textarea:focus-visible {
+  outline: 2px solid var(--moss);
+  outline-offset: 2px;
+}
+
+.edit-form__dates {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.edit-form__help {
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+  line-height: 1.6;
+  margin: 8px 0 16px;
+}
+
+.edit-form__highlight,
+.edit-form__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 12px 0;
+}
+
+.edit-form__highlight input {
+  flex: 1;
+}
+
+.edit-form__actions {
+  border-top: 1px solid var(--line);
+  margin-top: 28px;
+  padding-top: 24px;
+}
+
+.visually-hidden {
+  clip-path: inset(50%);
+  height: 1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}
+
+@media (max-width: 560px) {
+  .edit-form__dates {
+    gap: 0;
+    grid-template-columns: 1fr;
+  }
+}
+</style>

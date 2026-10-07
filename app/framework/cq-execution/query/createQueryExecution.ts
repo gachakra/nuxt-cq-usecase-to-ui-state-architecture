@@ -112,10 +112,14 @@ export function createQueryExecution<Query, Output>(
   const pending = asyncData.pending
   const status = asyncData.status as Ref<ExecutionStatus>
 
+  // error 更新時の同期 watcher ではまだ false の場合があるため、
+  // error の存在ではなく status による lifecycle の判定として公開する。
   const hasFailed = computed(
     () => status.value === ExecutionStatus.Error,
   )
 
+  // AsyncData は data と status を別々に更新する。data 更新時の同期 watcher では
+  // まだ false の場合があるため、data の利用可否ではなく lifecycle の判定として公開する。
   const hasSucceeded = computed(
     () => status.value === ExecutionStatus.Success,
   )

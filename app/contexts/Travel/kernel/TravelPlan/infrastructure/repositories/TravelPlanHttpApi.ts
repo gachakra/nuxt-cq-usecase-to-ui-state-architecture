@@ -1,4 +1,5 @@
 import type { TravelPlan } from '~/contexts/Travel/kernel/TravelPlan/domain/entities/TravelPlan'
+import type { TravelPlanBasicInformation } from '~/contexts/Travel/kernel/TravelPlan/domain/entities/TravelPlanBasicInformation'
 import type { TravelPlanId } from '~/contexts/Travel/kernel/TravelPlan/domain/ids/TravelPlanId'
 import type { TravelPlanRepository } from '~/contexts/Travel/kernel/TravelPlan/domain/repositories/TravelPlanRepository'
 import type { TravelPlanTitle } from '~/contexts/Travel/kernel/TravelPlan/domain/value-objects/TravelPlanTitle'
@@ -6,6 +7,7 @@ import { TravelPlanRepositoryError } from '~/contexts/Travel/kernel/TravelPlan/i
 import { TravelPlanMapper } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/mappers/TravelPlanMapper'
 import { TravelPlanRenameRequestSchema } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/schemas/TravelPlanRenameRequestSchema'
 import { TravelPlanResponseSchema } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/schemas/TravelPlanResponseSchema'
+import { TravelPlanUpdateRequestSchema } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/schemas/TravelPlanUpdateRequestSchema'
 import { HttpApiClient } from '~/support/Http/HttpApiClient'
 import { HttpMethod } from '~/support/Http/HttpMethod'
 
@@ -25,7 +27,8 @@ export class TravelPlanHttpApi implements TravelPlanRepository {
    */
   public async findById(id: TravelPlanId): Promise<TravelPlan> {
     try {
-      const response = await this.httpClient.request(`/api/travel-plans/${id}`, {
+      const response = await this.httpClient.request(
+          `/api/travel-plans/${id}`, {
         method: HttpMethod.Get,
         responseSchema: TravelPlanResponseSchema,
       })
@@ -43,10 +46,38 @@ export class TravelPlanHttpApi implements TravelPlanRepository {
   public async rename(id: TravelPlanId, title: TravelPlanTitle): Promise<TravelPlan> {
     try {
       const request = TravelPlanMapper.toRenameRequest(title)
-      const response = await this.httpClient.request(`/api/travel-plans/${id}`, {
+
+      const response = await this.httpClient.request(
+          `/api/travel-plans/${id}`, {
         body: request,
         method: HttpMethod.Patch,
         requestSchema: TravelPlanRenameRequestSchema,
+        responseSchema: TravelPlanResponseSchema,
+      })
+
+      return TravelPlanMapper.toDomain(response)
+    }
+    catch (error) {
+      throw TravelPlanRepositoryError.from(error)
+    }
+  }
+
+  /**
+   * 編集可能な基本情報を保存する。Rename と同じ endpoint でも Operation ごとの Schema を選ぶ。
+   * description の presence / no value は Mapper、parse timing は HttpApiClient が所有する。
+   */
+  public async update(id: TravelPlanId,
+                      information: TravelPlanBasicInformation)
+      : Promise<TravelPlan> {
+
+    try {
+      const request = TravelPlanMapper.toUpdateRequest(information)
+
+      const response = await this.httpClient.request(
+          `/api/travel-plans/${id}`, {
+        body: request,
+        method: HttpMethod.Patch,
+        requestSchema: TravelPlanUpdateRequestSchema,
         responseSchema: TravelPlanResponseSchema,
       })
 

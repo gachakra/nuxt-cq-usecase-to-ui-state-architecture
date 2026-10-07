@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useHead } from '#imports'
 import { computed, nextTick, ref } from 'vue'
+import { RouterLink } from 'vue-router'
 
 import { TravelPlanId } from '~/contexts/Travel/kernel/TravelPlan/domain/ids/TravelPlanId'
 import { TravelPlanRenameForm } from '~/contexts/Travel/kernel/TravelPlan/presentation/view-models/TravelPlanRenameForm'
@@ -183,6 +184,10 @@ function focusAlert(): void {
         @update:form="renameForm = $event"
         @save="saveTitle"
       />
+
+      <RouterLink v-if="plan" class="text-button" to="/travel-plan/edit">
+        旅行プランの基本情報を編集 ↗
+      </RouterLink>
     </section>
 
     <section class="flow-strip" aria-label="Architecture flow">

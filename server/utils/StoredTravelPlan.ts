@@ -1,12 +1,12 @@
 import type { StoredTravelPlanStatus } from './StoredTravelPlanStatus'
 
 /**
- * Persistence representation returned by the prototype server API.
- *
- * Its snake_case shape is deliberately independent from the client Domain
- * entity and is validated again at the client transport boundary.
+ * Prototype Server の保存・Response 表現。Client Domain とは独立した snake_case shape。
+ * description は未提供なら own property を持たず、explicit no value は null として保存する。
  */
 export interface StoredTravelPlan {
+
+  readonly description?: string | null
 
   readonly destination: string
   readonly end_date: string

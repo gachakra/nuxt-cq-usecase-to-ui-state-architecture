@@ -146,6 +146,7 @@ function repositoryStub(
   return {
     findById: async () => plan,
     rename: async (_id, title) => TravelPlan.copy(plan, { title }),
+    update: async (_id, information) => TravelPlan.copy(plan, information),
     ...overrides,
   }
 }
