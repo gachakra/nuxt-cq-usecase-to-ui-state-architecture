@@ -48,7 +48,6 @@ export const TravelPlanEditForm = {
    * 参照は共有せず、独立した未保存入力へ写す。
    */
   fromTravelPlan(plan: TravelPlan | undefined): TravelPlanEditForm {
-
     if (plan === undefined) {
       return TravelPlanEditForm.new()
     }
