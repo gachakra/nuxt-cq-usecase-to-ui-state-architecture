@@ -8,6 +8,14 @@ on:
       - reopened
   workflow_dispatch:
     inputs:
+      surface:
+        description: Review or pull request conversation comment
+        required: true
+        default: review
+        type: choice
+        options:
+          - review
+          - comment
       review_operation:
         description: Create or update a review
         required: true
@@ -26,7 +34,23 @@ on:
         type: string
       review_body:
         description: Review body to post
-        required: true
+        required: false
+        type: string
+      comment_operation:
+        description: Create or update a pull request conversation comment
+        required: false
+        default: create
+        type: choice
+        options:
+          - create
+          - update
+      comment_id:
+        description: Existing review Bot conversation comment ID to update
+        required: false
+        type: string
+      comment_body:
+        description: Pull request conversation comment body
+        required: false
         type: string
 
 permissions: {}
@@ -70,7 +94,9 @@ jobs:
         uses: actions/checkout@v6
 
       - name: Verify helper syntax
-        run: bash -n scripts/cdx-review.sh
+        run: |
+          bash -n scripts/cdx-review.sh
+          bash -n scripts/cdx-review-comment.sh
 
       - name: Verify helper create and update arguments
         shell: bash
@@ -170,7 +196,7 @@ jobs:
             bash scripts/cdx-review.sh 44 --review-id 9001 $'updated line 1\nupdated line 2'
 
   post-review:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && inputs.surface == 'review'
     runs-on: ubuntu-latest
     timeout-minutes: 5
 
@@ -185,9 +211,15 @@ jobs:
 
       - name: Validate review operation
         env:
+          REVIEW_BODY: ${{ inputs.review_body }}
           REVIEW_OPERATION: ${{ inputs.review_operation }}
           REVIEW_ID: ${{ inputs.review_id }}
         run: |
+          if [[ -z "${REVIEW_BODY//[[:space:]]/}" ]]; then
+            echo "review_body must not be empty for review operations." >&2
+            exit 64
+          fi
+
           case "$REVIEW_OPERATION" in
             create)
               if [[ -n "$REVIEW_ID" ]]; then
@@ -254,3 +286,102 @@ jobs:
             --method PUT \
             "repos/${GH_REPO}/pulls/${PR_NUMBER}/reviews/${REVIEW_ID}" \
             --raw-field body="$REVIEW_BODY"
+
+
+  manage-pr-comment:
+    if: github.event_name == 'workflow_dispatch' && inputs.surface == 'comment'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Create review GitHub App token
+        id: review-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.CDX_REVIEW_CLIENT_ID }}
+          private-key: ${{ secrets.CDX_REVIEW_PRIVATE_KEY }}
+          permission-pull-requests: write
+
+      - name: Create or update review Bot conversation comment
+        env:
+          APP_SLUG: ${{ steps.review-token.outputs.app-slug }}
+          COMMENT_BODY: ${{ inputs.comment_body }}
+          COMMENT_ID: ${{ inputs.comment_id }}
+          COMMENT_OPERATION: ${{ inputs.comment_operation }}
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ steps.review-token.outputs.token }}
+          PR_NUMBER: ${{ inputs.pull_request_number }}
+        run: |
+          set -euo pipefail
+
+          if [[ "$APP_SLUG" != 'gachakra-cdx-review' ]]; then
+            echo "Unexpected GitHub App slug: $APP_SLUG" >&2
+            exit 65
+          fi
+
+          if [[ ! "$PR_NUMBER" =~ ^[1-9][0-9]*$ ]]; then
+            echo "pull_request_number must be a positive integer." >&2
+            exit 64
+          fi
+
+          if [[ -z "${COMMENT_BODY//[[:space:]]/}" ]]; then
+            echo "comment_body must not be empty." >&2
+            exit 64
+          fi
+
+          case "$COMMENT_OPERATION" in
+            create)
+              if [[ -n "$COMMENT_ID" ]]; then
+                echo "comment_id must be empty when creating a comment." >&2
+                exit 64
+              fi
+              ;;
+            update)
+              if [[ ! "$COMMENT_ID" =~ ^[1-9][0-9]*$ ]]; then
+                echo "comment_id must be a positive integer when updating a comment." >&2
+                exit 64
+              fi
+              ;;
+            *)
+              echo "Unsupported comment operation: $COMMENT_OPERATION" >&2
+              exit 64
+              ;;
+          esac
+
+          gh api "repos/${GH_REPO}/pulls/${PR_NUMBER}" --silent
+
+          if [[ "$COMMENT_OPERATION" == 'update' ]]; then
+            comment_json="$(gh api "repos/${GH_REPO}/issues/comments/${COMMENT_ID}")"
+            comment_owner="$(jq -r '.user.login' <<< "$comment_json")"
+            comment_issue_url="$(jq -r '.issue_url' <<< "$comment_json")"
+
+            if [[ "$comment_owner" != 'gachakra-cdx-review[bot]' ]]; then
+              echo "Refusing to update comment #${COMMENT_ID}: owned by ${comment_owner}." >&2
+              exit 65
+            fi
+
+            if [[ "$comment_issue_url" != */repos/${GH_REPO}/issues/${PR_NUMBER} ]]; then
+              echo "Refusing to update comment #${COMMENT_ID}: pull request mismatch." >&2
+              exit 65
+            fi
+
+            comment_url="$(
+              gh api \
+                --method PATCH \
+                "repos/${GH_REPO}/issues/comments/${COMMENT_ID}" \
+                --raw-field body="$COMMENT_BODY" \
+                --jq .html_url
+            )"
+            echo "Updated review bot comment: $comment_url"
+          else
+            comment_url="$(
+              gh api \
+                --method POST \
+                "repos/${GH_REPO}/issues/${PR_NUMBER}/comments" \
+                --raw-field body="$COMMENT_BODY" \
+                --jq .html_url
+            )"
+            echo "Posted review bot comment: $comment_url"
+          fi
+
+          echo "- Pull request comment: $comment_url" >> "$GITHUB_STEP_SUMMARY"

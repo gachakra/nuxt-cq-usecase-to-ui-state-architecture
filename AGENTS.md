@@ -458,12 +458,28 @@ Code / documentation / configuration の変更を commit / push し、必要に�
 
 ## GitHub pull request conversation comments
 
-Pull Request の通常コメントは `scripts/cdx-dev-comment.sh` から `.github/workflows/cdx-dev.yml` を dispatch し、`gachakra-cdx-dev[bot]` として投稿する。
+Pull Request の通常コメントは、現在のチャットで指定された bot role と同じ identity から投稿・編集する。
 
-- 投稿は `bash scripts/cdx-dev-comment.sh <PR_NUMBER> "<COMMENT_BODY>"` を使用する。複数行の本文は stdin から渡してよい。
-- workflow が `main` に未反映の場合は `--ref <BRANCH_NAME>` で検証対象のbranchを指定する。
-- helper / workflow が失敗した場合、個人 identity で通常コメントを投稿して迂回しない。失敗理由を報告する。
-- Pull Request review は通常コメントと区別し、後述のreview bot workflowを使用する。
+dev role では `scripts/cdx-dev-comment.sh` から `.github/workflows/cdx-dev.yml` を dispatch し、`gachakra-cdx-dev[bot]` を使用する。
+
+- 新規投稿は `bash scripts/cdx-dev-comment.sh <PR_NUMBER> "<COMMENT_BODY>"` を使用する。
+- 既存コメントの編集は `bash scripts/cdx-dev-comment.sh <PR_NUMBER> --comment-id <COMMENT_ID> "<COMMENT_BODY>"` を使用する。
+- 編集できるのは `gachakra-cdx-dev[bot]` 自身が投稿し、かつ指定 PR に属する conversation comment のみ。workflow は更新前に owner と PR association を検証する。
+
+reviewer role で通常コメントが必要な場合は `scripts/cdx-review-comment.sh` から `.github/workflows/cdx-review.yml` を dispatch し、`gachakra-cdx-review[bot]` を使用する。
+
+- 新規投稿は `bash scripts/cdx-review-comment.sh <PR_NUMBER> "<COMMENT_BODY>"` を使用する。
+- 既存コメントの編集は `bash scripts/cdx-review-comment.sh <PR_NUMBER> --comment-id <COMMENT_ID> "<COMMENT_BODY>"` を使用する。
+- 編集できるのは `gachakra-cdx-review[bot]` 自身が投稿し、かつ指定 PR に属する conversation comment のみ。review submission 自体の作成・編集は後述の `scripts/cdx-review.sh` を引き続き使用する。
+
+共通方針:
+
+- 複数行の本文は stdin から渡してよい。
+- workflow が `main` に未反映の場合は `--ref <BRANCH_NAME>` で検証対象の branch を指定できる。
+- GitHub App private key は workflow 内だけで扱い、helper から直接利用しない。
+- helper / workflow が失敗した場合、別 identity で投稿・編集して迂回しない。失敗理由を報告する。
+- 他 identity の comment ID を指定しても編集しない。
+- Pull Request review と通常の conversation comment は別 operation として扱う。
 
 ## GitHub development task pull request lifecycle
 
