@@ -131,6 +131,27 @@ afterAll(async () => {
   }
 })
 
+describe('TravelPlanEditForm の blank 生成', () => {
+  it('Query data に依存せず空の入力を構築し、別 Form と Collection を共有しない', () => {
+    const first = TravelPlanEditForm.new()
+    const second = TravelPlanEditForm.new()
+
+    expect(first).toEqual({
+      description: '',
+      destination: '',
+      endDate: '',
+      highlights: [],
+      startDate: '',
+      title: '',
+    })
+    expect(second).not.toBe(first)
+    expect(second.highlights).not.toBe(first.highlights)
+
+    first.highlights.push('別の画面の未保存入力')
+    expect(second.highlights).toEqual([])
+  })
+})
+
 describe('TravelPlan 基本情報編集の HTTP Vertical Slice', () => {
   it('presence / no value / concrete string / [] を保存・再取得し、Rename と Query refresh も維持する', async () => {
     const scope = effectScope()
@@ -141,7 +162,7 @@ describe('TravelPlan 基本情報編集の HTTP Vertical Slice', () => {
         () => ({ planId }),
         { initial: 'manual' },
       )
-      const form = ref<TravelPlanEditForm>()
+      const form = ref(TravelPlanEditForm.new())
       const command = createCommandExecution(useCases.update)
       let refreshed: Promise<void> | undefined
 
@@ -164,7 +185,7 @@ describe('TravelPlan 基本情報編集の HTTP Vertical Slice', () => {
       await flow.query.execute()
       expect(flow.query.hasSucceeded.value).toBe(true)
       expect(Object.hasOwn(flow.query.data.value!, 'description')).toBe(false)
-      expect(flow.form.value!.description).toBe('')
+      expect(flow.form.value.description).toBe('')
       const initial = flow.query.data.value!
 
       const save = async (input: TravelPlanUpdateInput) => {
@@ -179,35 +200,35 @@ describe('TravelPlan 基本情報編集の HTTP Vertical Slice', () => {
 
       // whitespace は description 固有の空入力変換以外では変更しない。
       for (const description of ['  文章  ', '   ']) {
-        flow.form.value!.description = description
-        const input = TravelPlanEditForm.toUpdateInput(flow.form.value!)
+        flow.form.value.description = description
+        const input = TravelPlanEditForm.toUpdateInput(flow.form.value)
         const body = await save(input)
 
         expect(body.description).toBe(description)
         expect(flow.query.data.value!.description).toBe(description)
-        expect(flow.form.value!.description).toBe(description)
+        expect(flow.form.value.description).toBe(description)
       }
 
       // 明示的な再取得では保存値から Form を構築し直す。
-      flow.form.value!.description = '未保存の入力'
+      flow.form.value.description = '未保存の入力'
       await flow.query.refresh()
-      expect(flow.form.value!.description).toBe('   ')
+      expect(flow.form.value.description).toBe('   ')
 
-      const { description: _description, ...withoutDescription } = TravelPlanEditForm.toUpdateInput(flow.form.value!)
+      const { description: _description, ...withoutDescription } = TravelPlanEditForm.toUpdateInput(flow.form.value)
       expect(Object.hasOwn(withoutDescription, 'description')).toBe(false)
       const omittedBody = await save(withoutDescription)
       expect(Object.hasOwn(omittedBody, 'description')).toBe(false)
       expect(Object.hasOwn(requests[0]!.body as object, 'description')).toBe(false)
       expect(flow.query.data.value!.description).toBe('   ')
-      expect(flow.form.value!.description).toBe('   ')
+      expect(flow.form.value.description).toBe('   ')
 
-      flow.form.value!.description = ''
-      flow.form.value!.highlights = []
-      flow.form.value!.title = '基本情報を保存した旅'
-      flow.form.value!.destination = '  新しい行き先  '
-      flow.form.value!.startDate = '2026-11-01'
-      flow.form.value!.endDate = '2026-11-03'
-      const noValueInput = TravelPlanEditForm.toUpdateInput(flow.form.value!)
+      flow.form.value.description = ''
+      flow.form.value.highlights = []
+      flow.form.value.title = '基本情報を保存した旅'
+      flow.form.value.destination = '  新しい行き先  '
+      flow.form.value.startDate = '2026-11-01'
+      flow.form.value.endDate = '2026-11-03'
+      const noValueInput = TravelPlanEditForm.toUpdateInput(flow.form.value)
       expect(Object.hasOwn(noValueInput, 'description')).toBe(true)
       expect(noValueInput.description).toBeUndefined()
 
@@ -222,13 +243,13 @@ describe('TravelPlan 基本情報編集の HTTP Vertical Slice', () => {
       expect(flow.query.data.value!.endDate).toBe('2026-11-03')
       expect(flow.query.data.value!.id).toBe(initial.id)
       expect(flow.query.data.value!.status).toBe(initial.status)
-      expect(flow.form.value!.description).toBe('')
+      expect(flow.form.value.description).toBe('')
 
       // 保存自体が成功しても再取得が失敗したら入力を保持し、再試行の data で同期する。
       const failedFind = vi.spyOn(repository, 'findById').mockRejectedValueOnce(new Error('一時的な取得失敗'))
       const formBeforeFailedRefresh = flow.form.value
       await flow.command.execute(planId, {
-        ...TravelPlanEditForm.toUpdateInput(flow.form.value!),
+        ...TravelPlanEditForm.toUpdateInput(flow.form.value),
         destination: '再取得で反映される行き先',
       })
       await flow.afterRefresh()
@@ -241,7 +262,7 @@ describe('TravelPlan 基本情報編集の HTTP Vertical Slice', () => {
 
       await flow.query.refresh()
       expect(flow.query.hasSucceeded.value).toBe(true)
-      expect(flow.form.value!.destination).toBe('再取得で反映される行き先')
+      expect(flow.form.value.destination).toBe('再取得で反映される行き先')
       expect(flow.form.value).not.toBe(formBeforeFailedRefresh)
 
       const stored = await $fetch<Record<string, unknown>>('/api/travel-plans/demo', { baseURL })

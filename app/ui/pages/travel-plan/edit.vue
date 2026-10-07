@@ -44,15 +44,15 @@ const updateCommand = createCommandExecution(updateUseCase)
 
 /* ===== View Model / Derived State ===== */
 
-// ページ内だけの未保存入力。SSR / hydration を含む初期化は Query watcher が行う。
-const form = ref<TravelPlanEditForm>()
+// ページ内だけの未保存入力。取得前から blank Form を表示し、SSR / hydration を含む
+// 取得 data の反映は Query watcher が行う。Form の存在を取得成功の判定には使わない。
+const form = ref(TravelPlanEditForm.new())
 const errorMessage = ref<string>()
 const successMessage = ref<string>()
 
 const isFetching = computed(() => findQuery.pending.value)
 const isSaving = computed(() => updateCommand.pending.value)
 const isBusy = computed(() => isFetching.value || isSaving.value)
-const canDiscard = computed(() => findQuery.data.value !== undefined)
 
 
 /* ===== Synchronization / Reactions ===== */
@@ -83,7 +83,7 @@ watchCommandExecution(updateCommand, {
 
 async function savePlan(): Promise<void> {
 
-  if (!form.value || isBusy.value) {
+  if (isBusy.value) {
     return
   }
 
@@ -100,19 +100,6 @@ async function refreshPlan(): Promise<void> {
 
   errorMessage.value = undefined
   await findQuery.refresh()
-}
-
-function discardChanges(): void {
-
-  const data = findQuery.data.value
-  // 再取得失敗時は Form だけが残る。復元できない操作で failure feedback を消さない。
-  if (data === undefined) {
-    return
-  }
-
-  form.value = TravelPlanEditForm.fromTravelPlan(data)
-  errorMessage.value = undefined
-  successMessage.value = undefined
 }
 </script>
 
@@ -139,7 +126,7 @@ function discardChanges(): void {
       </p>
       <p v-if="isFetching" role="status">旅行プランを読み込んでいます…</p>
 
-      <form v-if="form" class="edit-form" @submit.prevent="savePlan" @input="successMessage = undefined">
+      <form class="edit-form" @submit.prevent="savePlan" @input="successMessage = undefined">
         <fieldset :disabled="isBusy">
           <legend class="visually-hidden">編集可能な基本情報</legend>
 
@@ -185,9 +172,6 @@ function discardChanges(): void {
 
           <div class="edit-form__actions">
             <AppButton type="submit" :busy="isBusy">{{ isSaving ? '保存中' : '保存する' }}</AppButton>
-            <AppButton :variant="AppButtonVariant.Secondary" :disabled="!canDiscard" @click="discardChanges">
-              編集内容を破棄する
-            </AppButton>
           </div>
         </fieldset>
       </form>

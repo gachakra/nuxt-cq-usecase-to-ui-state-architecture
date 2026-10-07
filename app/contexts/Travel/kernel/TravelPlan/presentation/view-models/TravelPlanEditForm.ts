@@ -22,9 +22,25 @@ export interface TravelPlanEditForm {
 }
 
 /**
- * 基本情報編集 Form の標準的かつ一意な pure conversion を所有する。
+ * 基本情報編集 Form の blank 生成と、標準的かつ一意な pure conversion を所有する。
  */
 export const TravelPlanEditForm = {
+  /**
+   * 取得前から入力 UI を表示できる blank Form を生成する。
+   * Form の存在は編集元 data の取得成功を意味しない。Collection は呼び出しごとに生成し、
+   * 別の編集画面や SSR request と未保存入力を共有しない。
+   */
+  new(): TravelPlanEditForm {
+    return {
+      description: '',
+      destination: '',
+      endDate: '',
+      highlights: [],
+      startDate: '',
+      title: '',
+    }
+  },
+
   /**
    * Query の Domain value を独立した編集用入力へ写す。Collection の参照を共有しない。
    */

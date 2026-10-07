@@ -270,16 +270,21 @@ FindUseCase → QueryExecution.data → watchQueryExecution.onDataUpdated(data)
 → watchCommandExecution.onSuccess → findQuery.refresh()
 ```
 
-Page は local な Form を持ち、SSR / hydration を含む初期表示では `onDataUpdated(data)`
-で構築する。このページでの再取得は保存後とボタン操作に限り、取得データで毎回 Form を
-置き換える。編集中の自動再取得は導入しない。Command 成功時に「保存しました」を表示して
+Page は `ref(TravelPlanEditForm.new())` で local な blank Form を生成し、初回取得前から
+常時表示する。Form の存在は編集元 data の取得成功を意味しない。SSR / hydration を含む
+取得 data の反映は `onDataUpdated(data)` で行う。`fromTravelPlan(plan: TravelPlan)` は取得値を
+必須とし、optional source は受け取らない。このページでの再取得は保存後とボタン操作に限り、
+取得データで毎回 Form を置き換える。編集中の自動再取得は導入しない。
+Command 成功時に「保存しました」を表示して
 `refreshPlan()` から Query を refresh し、Query watcher が受け取った data から Form を
 構築し直す。保存から再取得が終わるまで入力を disable し、再取得失敗時は Form を保持する。
-次の再取得成功時に保存内容を反映する。「編集内容を破棄する」は現在の Query data から
-Form を復元する明示的な操作とする。復元元の data がない間はボタンを disable し、handler
-も何も変更せず終了する。Form だけが残る再取得失敗時に、failure feedback / 再取得導線を
-破棄操作で消さない。保存開始時に前回の error / success feedback、再取得開始時に前回の
-error feedback を解除する。
+初回取得失敗時も blank Form を表示したまま failure feedback / 再取得導線を維持し、
+次の再取得成功時に取得 data で Form を置き換える。専用の破棄操作と `canDiscard` は設けず、
+ページ離脱で local Form の lifecycle を終える。保存開始時に前回の error / success feedback、
+再取得開始時に前回の error feedback を解除する。
+今回の変更は Form existence を Query data existence から分離する範囲に限る。
+初回取得失敗後の Save availability、Form provenance、validity は次の設計・実装段階で扱い、
+現在の保存 handler は `isBusy` のみで実行中の操作を抑止する。
 pure conversion は Form companion が所有し、この slice に reactive Presenter は追加しない。
 
 overview は `travel-plan:overview:<id>`、edit は `travel-plan:edit:<id>` を Query key とする。
