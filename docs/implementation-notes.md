@@ -178,23 +178,28 @@ headers / query を渡す必要が生じた場合は `HttpApiRequestOptions` に
 
 Zod の上に API Contract 用の薄い DSL / vocabulary を設けることを検討する。独自 Validation Framework や Zod の置き換えを目的にせず、Transport Boundary で繰り返す contract semantics に名前を与える。
 
-特に次の境界を曖昧にしない。
+初期検討では `undefined = property absent / unspecified` も候補にしていたが、現在の Planned Value Semantics では property presence と value を別の軸として扱う。
 
 ```text
-undefined
-→ property absent / unspecified
+property absence
+→ 項目自体が存在しない
 
-null
-→ explicit no value
+present + undefined
+→ UI / Presentation / Application / Domain 内部の explicit no value
+
+present + null
+→ Transport の explicit no value
 
 []
 → explicit empty collection
 
 ''
-→ explicit empty string
+→ 主に UI Form input の空入力 representation
 ```
 
-`undefined` / `null` / empty value を同一視するか、異なる意味として保持するかは Contract ごとに明示する。必要な場合のみ Zod transform / preprocess による normalization を行い、validation と normalization の responsibility は概念上分ける。
+JSON が `undefined` を値として表現できないことを理由に、内部の `present + undefined` と property absence を同一視しない。Request Mapper が presence を保ったまま `present + null` 等の Transport representation へ変換する。
+
+`undefined` / `null` / empty value の変換は Boundary と Contract の意味に基づいて行い、validation と normalization / conversion の responsibility は概念上分ける。
 
 候補となる vocabulary:
 
@@ -220,7 +225,9 @@ Normalization
 └─ empty string → null
 ```
 
-`nullableValue` / `optionalNullableValue`、non-empty collection、PATCH / Update semantics 等は concrete API Contract が必要になった時点で追加を検討する。同じ Type shape でも `undefined = unchanged`, `null = clear` のように semantic が異なる場合は別 Concept として扱う。
+`nullableValue` / `optionalNullableValue`、non-empty collection、PATCH / Update semantics 等は concrete API Contract が必要になった時点で追加を検討する。
+
+PATCH / Update では現在、`property absence = unchanged`、内部の `present + undefined = no value を適用する意図`、Transport の `present + null = explicit no value` と整理している。`null` 自体を clear command と定義せず、既存値へ explicit no value を適用した結果として clear になると考える。
 
 Request / Response がほぼ同じ shape で Response にだけ field が追加される場合の `response-only`、Request にだけ存在する `request-only` も検討対象とする。ただしこれは value presence ではなく Contract Role なので、Zod の `.extend()` 等の composition で十分かを先に確認する。
 
@@ -236,6 +243,90 @@ Concrete Transport Schema
 の順で、TravelPlan を含む実際の Vertical Slice から抽出する。
 
 大規模な Client / Server evolution も考慮し、Contract の意味を厳密にすることと、Contract の進化に対して許容範囲を持たせることを分けて設計する。たとえば known field の semantics は厳密に保ちつつ、Response への additive field をどこまで許容するかは compatibility policy として別途策定する。
+
+### TravelPlan 基本情報編集による Value Semantics の検証
+
+`/travel-plan/edit` は既存 `/` の Rename とは別の編集ページ。`TravelPlanUpdateUseCase` は
+「編集可能な基本情報を保存する」操作として title / destination / startDate / endDate /
+highlights を必須とし、id は対象指定として別に受け取り、status は編集しない。
+`TravelPlanUpdateInput`、Domain の `TravelPlanBasicInformation`、`TravelPlanEditForm`、
+Transport Schema はそれぞれの boundary が所有する。title は既存 `TravelPlanTitle`
+invariant に従うが、description / destination / highlights へ共通 trim は行わない。
+
+description は「旅程の補足説明」。Application / Domain は `description?: string | undefined`
+として、absence / present + undefined / concrete string を区別する。Mapper は own property
+が存在する場合だけ description を作り、Request の undefined を null に、Response の
+null を undefined に変換する。Response absence は Domain でも absence のまま保持する。
+Form はどちらの未入力状態でも `description: ''` を構築する。画面の保存は全編集項目を
+対象にするため、空入力は必ず present + undefined に写す。highlights の全削除は [] を保存する。
+
+```text
+FindUseCase → QueryExecution.data → watchQueryExecution.onDataUpdated(data)
+→ TravelPlanEditForm.fromPlan(data) → reactive Form
+→ TravelPlanEditForm.toUpdateInput → CommandExecution → UpdateUseCase
+→ Repository.update → Request Mapper → HttpApiClient（Request Schema parse）
+→ JSON / HTTP → Server ingress Schema → property presence に基づく保存
+→ Response Schema parse → Response Mapper
+→ watchCommandExecution.onSuccess → findQuery.refresh()
+```
+
+Page は `ref(TravelPlanEditForm.fromPlan(findQuery.data.value))` で local な Form を生成し、
+初回取得前から常時表示する。Form の存在は編集元 data の取得成功を意味しない。SSR / hydration を含む
+取得 data の反映は `onDataUpdated(data)` で行う。`fromPlan(plan: TravelPlan | undefined)` は
+optional source を Form representation へ正規化し、`undefined` なら `new()` に委譲して blank Form を
+返す。blank Form の生成は編集元 data の取得成功や Save availability を意味しない。
+取得失敗時に保持中の Form を blank へ戻す用途には使わない。
+このページでの再取得は保存後とボタン操作に限り、
+取得データで毎回 Form を置き換える。編集中の自動再取得は導入しない。
+Command 成功時に「保存しました」を表示して
+`refreshPlan()` から Query を refresh し、Query watcher が受け取った data から Form を
+構築し直す。保存から再取得が終わるまで入力を disable し、再取得失敗時は Form を保持する。
+初回取得失敗時も blank Form を表示したまま failure feedback / 再取得導線を維持し、
+次の再取得成功時に取得 data で Form を置き換える。専用の破棄操作と `canDiscard` は設けず、
+ページ離脱で local Form の lifecycle を終える。保存開始時に前回の error / success feedback、
+再取得開始時に前回の error feedback を解除する。
+今回の変更は Form existence を Query data existence から分離する範囲に限る。
+初回取得失敗後の Save availability、Form provenance、validity は次の設計・実装段階で扱い、
+現在の保存 handler は `isBusy` のみで実行中の操作を抑止する。
+pure conversion は Form companion が所有し、この slice に reactive Presenter は追加しない。
+
+overview は `travel-plan:overview:<id>`、edit は `travel-plan:edit:<id>` を Query key とする。
+同じ resource を取得しても、overview の failure / pending 等を edit の Form 初期化へ
+持ち込まない。edit のページ入場時には独立した取得 lifecycle で現在値を読み込む。
+
+共有 `PATCH /api/travel-plans/:id` の Server Schema は title 必須、他項目 optional として
+既存 `{ plan_title }` only request を受理する。省略項目は保存値を維持し、description の null
+と highlights の [] は own property の存在を見て適用する。Server Schema は Client Schema
+を import しない。保存先は従来の in-memory store で、process restart によりリセットされる。
+ingress validation failure は endpoint 全体の `INVALID_TRAVEL_PLAN_PATCH_REQUEST` を返す。
+title-only Rename 以外の不正な destination / dates / description / highlights も同じ契約で扱う。
+この slice は Planned Value Semantics の検証であり、Schema DSL を共通規約として確定しない。
+
+実行可能な検証:
+
+```bash
+npm test
+npm run typecheck
+npm run build
+./node_modules/.bin/tsc --ignoreConfig --strict --exactOptionalPropertyTypes --noEmit --skipLibCheck tests/types/TravelPlanUpdateInput.typecheck.ts
+```
+
+`tests/contexts/TravelPlanUpdateFlow.test.ts` は localhost の一時 H3 HTTP server と実際の JSON
+serialization を使い、Response absence、description の維持 / 値なし / whitespace を含む文字列、
+空 highlights、既存 Rename、保存後の再取得まで検証する。Nuxt AsyncData 部分だけは test double
+とし、Execution / Form / watcher / UseCase / Repository / Mapper / HttpApiClient と実際の
+Server handler を接続する。422 の response error code と、拒否後の保存値維持も確認する。
+`tests/ui/TravelPlanPages.test.ts` は Vue Test Utils と happy-dom で実際の overview / edit page
+および AppButton を操作する。Nuxt AsyncData の test double は key ごとに state を保持し、
+same key では data / error / status を共有する。初期 Query data の undefined から blank Form を
+構築・表示し、取得中の表示と入力の disable、成功 data による Form 置換を検証する。
+初回取得失敗でも Form と復旧導線を保持し、再取得成功で Form を置き換えることを確認する。
+保存成功後の再取得失敗 → Form 保持・failure feedback / 再取得導線の維持 → 再取得 attempt
+開始時の feedback 解除 → Form 置換も検証する。専用の破棄ボタンが存在しないこと、
+overview failure の分離、Rename 後の edit 入場時の取得も確認する。
+Repository は test double とし、HTTP 自体は上記 HTTP Vertical Slice test が検証する。
+production build の browser では別途、保存・Query refresh・
+ページ遷移・SSR / hydration 後の入力・既存 Rename を確認する。
 
 ### HTTP Errors
 
@@ -280,7 +371,10 @@ ApiResponseSchemaContractError
 → TravelPlanRepositoryError.InvalidResponse
 
 ApiRequestSchemaContractError
-→ TravelPlanRepositoryError.Unexpected
+→ TravelPlanRepositoryError.InvalidRequest
+
+HttpApiError(status = HttpStatus.UnprocessableEntity)
+→ TravelPlanRepositoryError.InvalidRequest
 ```
 
 全体は既存 Error Architecture に従う。

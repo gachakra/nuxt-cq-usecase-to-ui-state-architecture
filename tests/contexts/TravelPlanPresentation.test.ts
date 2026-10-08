@@ -18,7 +18,7 @@ const travelPlan = TravelPlan.new({
 
 describe('TravelPlan presentation models', () => {
   it('creates and copies an immutable rename form', () => {
-    const initial = TravelPlanRenameForm.fromTravelPlan(travelPlan)
+    const initial = TravelPlanRenameForm.fromPlan(travelPlan)
     const edited = TravelPlanRenameForm.copy(initial, {
       title: '瀬戸内の旅',
     })

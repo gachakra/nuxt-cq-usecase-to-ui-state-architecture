@@ -66,11 +66,23 @@ export interface QueryExecution<Data> {
 
   /**
    * 最新のQuery lifecycleがerrorかをstatusから導出したReactive State。
+   *
+   * error の存在を表す判定ではない。再取得中は前回の error があっても false となる。
+   * Nuxt AsyncData は error 更新後に status を error にするため、`flush: 'sync'` の
+   * `watchQueryExecution.onFailure` 内では、新しい error を受け取っていてもまだ
+   * false の場合がある。failure reaction は callback の error を根拠とし、
+   * hasFailed を追加条件にしない。
    */
   readonly hasFailed: ComputedRef<boolean>
 
   /**
    * 最新のQuery lifecycleがsuccessかをstatusから導出したReactive State。
+   *
+   * data の利用可否を表す判定ではない。再取得中は既存 data があっても false となる。
+   * Nuxt AsyncData は data 更新後に status を success にするため、`flush: 'sync'` の
+   * `watchQueryExecution.onDataUpdated` 内では、新しい data を受け取っていてもまだ
+   * false の場合がある。Form / ViewModel の同期は callback の data を根拠とし、
+   * hasSucceeded を追加条件にしない。
    */
   readonly hasSucceeded: ComputedRef<boolean>
 

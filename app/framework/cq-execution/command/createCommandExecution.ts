@@ -65,6 +65,7 @@ export function createCommandExecution<Inputs extends unknown[], Output>(
   const status = computed(() => state.value.status)
 
   // 結果がdata / errorに残っていても、実行中の成功・失敗flagは立てない。
+  // 個別の完了callbackは他の実行が残っていても呼ばれるため、flagを追加条件にしない。
   const pending = computed(() => status.value === ExecutionStatus.Pending)
   const hasFailed = computed(() => status.value === ExecutionStatus.Error)
   const hasSucceeded = computed(() => status.value === ExecutionStatus.Success)

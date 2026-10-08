@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { defineEventHandler, getRouterParam, readBody } from 'h3'
 
-import { TravelPlanRenameServerRequestSchema } from '../../schemas/TravelPlanRenameServerRequestSchema'
+import { TravelPlanPatchServerRequestSchema } from '../../schemas/TravelPlanPatchServerRequestSchema'
 import { TravelPlanHttpErrorCode } from '../../utils/TravelPlanHttpErrorCode'
 import { TravelPlanStore } from '../../utils/TravelPlanStore'
 import { createTracedHttpError } from '../../utils/createTracedHttpError'
@@ -9,8 +9,8 @@ import { createTracedHttpError } from '../../utils/createTracedHttpError'
 export default defineEventHandler(async (event) => {
   try {
     const id = getRouterParam(event, 'id') ?? ''
-    const request = TravelPlanRenameServerRequestSchema.parse(await readBody(event))
-    const plan = TravelPlanStore.rename(id, request.plan_title)
+    const request = TravelPlanPatchServerRequestSchema.parse(await readBody(event))
+    const plan = TravelPlanStore.update(id, request)
 
     if (plan === undefined) {
       throw createTracedHttpError(event, {
@@ -27,7 +27,7 @@ export default defineEventHandler(async (event) => {
   catch (error) {
     if (error instanceof z.ZodError) {
       throw createTracedHttpError(event, {
-        code: TravelPlanHttpErrorCode.InvalidRenameRequest,
+        code: TravelPlanHttpErrorCode.InvalidPatchRequest,
         error,
         publicMessage: 'The request body is invalid.',
         statusCode: 422,

@@ -1,8 +1,10 @@
 import { TravelPlanTitle } from '~/contexts/Travel/kernel/TravelPlan/domain/value-objects/TravelPlanTitle'
 import { TravelPlan } from '~/contexts/Travel/kernel/TravelPlan/domain/entities/TravelPlan'
+import type { TravelPlanBasicInformation } from '~/contexts/Travel/kernel/TravelPlan/domain/entities/TravelPlanBasicInformation'
 import { TravelPlanId } from '~/contexts/Travel/kernel/TravelPlan/domain/ids/TravelPlanId'
 import type { TravelPlanRenameRequest } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/schemas/TravelPlanRenameRequestSchema'
 import type { TravelPlanResponse } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/schemas/TravelPlanResponseSchema'
+import type { TravelPlanUpdateRequest } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/schemas/TravelPlanUpdateRequestSchema'
 
 /**
  * 検証済み transport DTO と TravelPlan Domain value の相互 mapping を所有する。
@@ -14,9 +16,13 @@ export const TravelPlanMapper = {
 
   /**
    * 検証済み response から TravelPlan を構成する。
+   * description の own property があるときだけ生成し、null は内部の undefined に写す。
    */
   toDomain(response: TravelPlanResponse): TravelPlan {
     return TravelPlan.new({
+      ...(Object.hasOwn(response, 'description')
+        ? { description: response.description ?? undefined }
+        : {}),
       destination: response.destination,
       endDate: response.end_date,
       highlights: response.highlights,
@@ -33,6 +39,23 @@ export const TravelPlanMapper = {
   toRenameRequest(title: TravelPlanTitle): TravelPlanRenameRequest {
     return {
       plan_title: title,
+    }
+  },
+
+  /**
+   * 更新対象の presence を保持した request 候補を作る。
+   * present + undefined を null に写し、JSON serialization で対象項目が消えるのを防ぐ。
+   */
+  toUpdateRequest(information: TravelPlanBasicInformation): TravelPlanUpdateRequest {
+    return {
+      ...(Object.hasOwn(information, 'description')
+        ? { description: information.description ?? null }
+        : {}),
+      destination: information.destination,
+      end_date: information.endDate,
+      highlights: [...information.highlights],
+      plan_title: information.title,
+      start_date: information.startDate,
     }
   },
 } as const

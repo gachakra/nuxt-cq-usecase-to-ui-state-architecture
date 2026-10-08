@@ -70,7 +70,8 @@ describe('TravelPlanHttpApi', () => {
     [new HttpApiError(new Error('conflict'), HttpStatus.Conflict), TravelPlanRepositoryErrorCode.Conflict],
     [new HttpApiError(new Error('server failure'), 503), TravelPlanRepositoryErrorCode.Unavailable],
     [new ApiResponseSchemaContractError(z.number().safeParse('bad').error!), TravelPlanRepositoryErrorCode.InvalidResponse],
-    [new ApiRequestSchemaContractError(z.number().safeParse('bad').error!), TravelPlanRepositoryErrorCode.Unexpected],
+    [new ApiRequestSchemaContractError(z.number().safeParse('bad').error!), TravelPlanRepositoryErrorCode.InvalidRequest],
+    [new HttpApiError(new Error('invalid information'), HttpStatus.UnprocessableEntity), TravelPlanRepositoryErrorCode.InvalidRequest],
   ])('technical failure を Repository Error %s に変換し cause を保持する', async (technicalError, expectedCode) => {
     const client = new HttpApiClient(async () => response)
     vi.spyOn(client, 'request').mockRejectedValue(technicalError)

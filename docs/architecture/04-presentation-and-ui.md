@@ -79,7 +79,7 @@ UserEditDraft
 ViewModel / Form にとって 標準的かつ一意な 純粋な変換 は 同名の companion object が所有してよい。
 
 ```text
-TravelPlanEditForm.fromTravelPlan(...)
+TravelPlanEditForm.fromPlan(...)
 TravelPlanEditForm.toUpdateInput(...)
 ```
 

@@ -26,7 +26,7 @@ export const TravelPlanRenameForm = {
   /**
    * 現在の TravelPlan read state から form を生成する。
    */
-  fromTravelPlan(plan: TravelPlan): TravelPlanRenameForm {
+  fromPlan(plan: TravelPlan): TravelPlanRenameForm {
     return {
       title: plan.title,
     }

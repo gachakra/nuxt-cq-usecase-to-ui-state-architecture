@@ -5,9 +5,14 @@ import type { TravelPlanStatus } from '~/contexts/Travel/kernel/TravelPlan/domai
 import type { TravelPlanId } from '~/contexts/Travel/kernel/TravelPlan/domain/ids/TravelPlanId'
 
 /**
- * Core travel plan domain value used by application UseCases.
+ * Context 内で共有する旅行プランの canonical representation。
+ *
+ * description の absence と present + undefined を区別する。Transport の null は
+ * Mapper が undefined へ変換し、この Domain value へ持ち込まない。
  */
 export interface TravelPlan {
+
+  readonly description?: string | undefined
 
   readonly destination: string
 

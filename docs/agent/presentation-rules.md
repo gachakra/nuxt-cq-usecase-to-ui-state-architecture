@@ -78,7 +78,7 @@ Presenter は ViewModel の pure conversion rule を所有するためだけに�
 standard / unique / pure conversion がその ViewModel に自然に属する場合は same-name companion object を使用する。
 
 ```text
-TravelPlanEditForm.fromTravelPlan(...)
+TravelPlanEditForm.fromPlan(...)
 TravelPlanEditForm.toUpdateInput(...)
 ```
 

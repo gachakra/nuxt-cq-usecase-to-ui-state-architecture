@@ -124,6 +124,38 @@ same key
 → 状態共有 の意図を持つ
 ```
 
+同じ key が共有するのは `data` だけではない。現在の QueryExecution は Nuxt AsyncData を backing mechanism とするため、`error` / `status` / `pending` を含む Query lifecycle も同じ State identity として共有する。
+
+したがって、同じ Domain resource / UseCase / input を読むことだけでは same key の十分条件にならない。
+
+```text
+same resource
++ same UseCase
++ same input
+≠ 必ず same key
+```
+
+same key は、独立した複数 consumer が **同じ取得 lifecycle を意図的に共有したい** 場合に使用する。
+
+例えば、Header の通知 badge と Notification drawer が別々に同じ通知 Query を構成し、片方の refresh / failure / pending ももう片方から同じ状態として観測したい場合は same key が自然。
+
+```text
+Header Notification Badge
+        ↘
+         same Notification Query State
+        ↗
+Notification Drawer
+
+refresh / pending / error / data
+→ 両 consumer で共有
+```
+
+ただし、共通の親が一度 Query を構成して子へ props で data / state を渡せる単純な構成では、same key を使って暗黙に共有するよりその方が明示的でよい。same key は prop passing の代替として機械的に使わない。
+
+一方、ページ / route ごとに freshness expectation、error / retry、loading、Form 初期化等の lifecycle が異なるなら別 key とする。別ページへ入った時点で最新の authoritative state を取得し直したい場合も、前ページの Query State を共有しない。
+
+例えば TravelPlan の overview page と edit page は同じ TravelPlan を読むが、edit page は現在値から Form を構築し直す必要があり、overview page の failure / pending を引き継ぐ理由もない。この場合は UI scope ごとに別 key を使う。
+
 同じ key を共有する 呼び出し側 は、Query の意味、返す data 契約、execution function、`deep` 等の 共有 State に影響する設定を整合させる。
 
 UseCase + input から key を暗黙生成しない。
@@ -136,7 +168,7 @@ createQueryExecution 呼び出し側
 → 論理 Query 契約 / 状態共有 の意図を key として明示
 ```
 
-同じ UseCase / input でも、UI スコープ が異なり state sharing を意図しないなら別 key でよい。
+同じ UseCase / input でも、UI スコープ が異なり state sharing を意図しないなら別 key を使う。
 
 ## CommandExecution（コマンドの実行状態）
 

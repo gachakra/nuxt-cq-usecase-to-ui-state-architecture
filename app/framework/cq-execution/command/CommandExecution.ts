@@ -87,6 +87,8 @@ export interface CommandExecution<Data, Inputs extends unknown[]> {
    * 未完了の実行がなく、直近に完了したCommandがfailureかを表す。
    *
    * errorが残っていても実行中はfalseになる。
+   * 他の invocation が未完了なら `watchCommandExecution.onFailure` 内でも false となる。
+   * 個別の failure reaction は callback の error を根拠とし、hasFailed を追加条件にしない。
    */
   readonly hasFailed: ComputedRef<boolean>
 
@@ -94,6 +96,8 @@ export interface CommandExecution<Data, Inputs extends unknown[]> {
    * 未完了の実行がなく、直近に完了したCommandがsuccessかを表す。
    *
    * dataが残っていても実行中はfalseになる。
+   * 他の invocation が未完了なら `watchCommandExecution.onSuccess` 内でも false となる。
+   * 個別の success reaction は callback の data を根拠とし、hasSucceeded を追加条件にしない。
    */
   readonly hasSucceeded: ComputedRef<boolean>
 

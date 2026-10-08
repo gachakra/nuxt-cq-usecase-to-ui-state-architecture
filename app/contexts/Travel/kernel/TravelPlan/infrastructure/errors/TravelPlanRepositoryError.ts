@@ -11,6 +11,7 @@ import { HttpApiError } from '~/support/Http/errors/HttpApiError'
 export const TravelPlanRepositoryErrorCode = {
 
   Conflict: 'TRAVEL_PLAN_CONFLICT',
+  InvalidRequest: 'INVALID_TRAVEL_PLAN_REQUEST',
   InvalidResponse: 'INVALID_TRAVEL_PLAN_RESPONSE',
   NotFound: 'TRAVEL_PLAN_NOT_FOUND',
   Unavailable: 'TRAVEL_PLAN_UNAVAILABLE',
@@ -25,10 +26,8 @@ export type TravelPlanRepositoryErrorCode = typeof TravelPlanRepositoryErrorCode
 ]
 
 /**
- * Infrastructure-level failure raised by a TravelPlanRepository adapter.
- *
- * HTTP and schema details are normalized here before a concrete UseCase gives
- * the failure its application-specific meaning.
+ * TravelPlanRepository adapter の failure。HTTP / Schema の詳細をここで閉じ込め、
+ * Concrete UseCase が Repository vocabulary に Application meaning を与える。
  */
 export class TravelPlanRepositoryError extends AppError {
 
@@ -94,8 +93,16 @@ export class TravelPlanRepositoryError extends AppError {
 
     if (error instanceof ApiRequestSchemaContractError) {
       return new TravelPlanRepositoryError(
-        TravelPlanRepositoryErrorCode.Unexpected,
+        TravelPlanRepositoryErrorCode.InvalidRequest,
         'The travel plan request did not match the transport contract.',
+        error,
+      )
+    }
+
+    if (error instanceof HttpApiError && error.status === HttpStatus.UnprocessableEntity) {
+      return new TravelPlanRepositoryError(
+        TravelPlanRepositoryErrorCode.InvalidRequest,
+        'The travel plan service rejected the requested information.',
         error,
       )
     }
