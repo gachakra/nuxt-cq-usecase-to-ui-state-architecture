@@ -64,7 +64,7 @@ const planUpdateCommand = createCommandExecution(planUpdateUseCase)
 /* ===== View Model / Derived State ===== */
 
 const form = ref<TravelPlanEditForm>(TravelPlanEditForm.new())
-const errorMessage = ref<string | null>(null)
+const errorMessage = ref<string>()
 
 const plan = computed(() => planFindQuery.data.value)
 
@@ -99,7 +99,7 @@ watchCommandExecution(planUpdateCommand, {
 /* ===== Actions ===== */
 
 async function updatePlan(): Promise<void> {
-  errorMessage.value = null
+  errorMessage.value = undefined
 
   await planUpdateCommand.execute(
     TravelPlanEditForm.toUpdateInput(form.value),
@@ -350,7 +350,7 @@ const planUpdateCommand = createCommandExecution(planUpdateUseCase)
 /* ===== View Model / Derived State ===== */
 
 const form = ref<TravelPlanEditForm>(TravelPlanEditForm.new())
-const errorMessage = ref<string | null>(null)
+const errorMessage = ref<string>()
 
 const plan = computed(() => planFindQuery.data.value)
 
@@ -384,7 +384,7 @@ watchCommandExecution(planUpdateCommand, {
 /* ===== Actions ===== */
 
 async function updatePlan(): Promise<void> {
-  errorMessage.value = null
+  errorMessage.value = undefined
 
   await planUpdateCommand.execute(
     TravelPlanEditForm.toUpdateInput(form.value),
