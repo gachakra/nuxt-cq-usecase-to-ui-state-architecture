@@ -48,7 +48,7 @@ const updateCommand = createCommandExecution(updateUseCase)
 // 取得 data の反映は Query watcher が行う。Form の存在は取得成功や保存可否を意味しない。
 // 初回取得失敗後・再取得失敗中の保存可否は、未確定の検討課題として
 // docs/architecture/planned/form-editing-lifecycle.md に残している。
-const form = ref(TravelPlanEditForm.fromTravelPlan(findQuery.data.value))
+const form = ref(TravelPlanEditForm.fromPlan(findQuery.data.value))
 const errorMessage = ref<string>()
 const successMessage = ref<string>()
 
@@ -62,7 +62,7 @@ const isBusy = computed(() => isFetching.value || isSaving.value)
 watchQueryExecution(findQuery, {
   onDataUpdated(data) {
     // 初期取得・保存後・ボタン操作による再取得の data で Form を置き換える。
-    form.value = TravelPlanEditForm.fromTravelPlan(data)
+    form.value = TravelPlanEditForm.fromPlan(data)
   },
   onFailure(error) {
     errorMessage.value = error.userMessage

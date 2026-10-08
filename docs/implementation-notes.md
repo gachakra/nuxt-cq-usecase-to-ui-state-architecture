@@ -262,7 +262,7 @@ Form はどちらの未入力状態でも `description: ''` を構築する。�
 
 ```text
 FindUseCase → QueryExecution.data → watchQueryExecution.onDataUpdated(data)
-→ TravelPlanEditForm.fromTravelPlan(data) → reactive Form
+→ TravelPlanEditForm.fromPlan(data) → reactive Form
 → TravelPlanEditForm.toUpdateInput → CommandExecution → UpdateUseCase
 → Repository.update → Request Mapper → HttpApiClient（Request Schema parse）
 → JSON / HTTP → Server ingress Schema → property presence に基づく保存
@@ -270,9 +270,9 @@ FindUseCase → QueryExecution.data → watchQueryExecution.onDataUpdated(data)
 → watchCommandExecution.onSuccess → findQuery.refresh()
 ```
 
-Page は `ref(TravelPlanEditForm.fromTravelPlan(findQuery.data.value))` で local な Form を生成し、
+Page は `ref(TravelPlanEditForm.fromPlan(findQuery.data.value))` で local な Form を生成し、
 初回取得前から常時表示する。Form の存在は編集元 data の取得成功を意味しない。SSR / hydration を含む
-取得 data の反映は `onDataUpdated(data)` で行う。`fromTravelPlan(plan: TravelPlan | undefined)` は
+取得 data の反映は `onDataUpdated(data)` で行う。`fromPlan(plan: TravelPlan | undefined)` は
 optional source を Form representation へ正規化し、`undefined` なら `new()` に委譲して blank Form を
 返す。blank Form の生成は編集元 data の取得成功や Save availability を意味しない。
 取得失敗時に保持中の Form を blank へ戻す用途には使わない。

@@ -166,12 +166,12 @@ describe('TravelPlan の実ページにおける取得・編集 lifecycle', () =
   it('初期 Query data の undefined を blank Form に正規化し、取得 data から置換する', async () => {
     const initial = Promise.withResolvers<TravelPlan>()
     vi.mocked(repository.findById).mockImplementationOnce(() => initial.promise)
-    const fromTravelPlan = vi.spyOn(TravelPlanEditForm, 'fromTravelPlan')
+    const fromPlan = vi.spyOn(TravelPlanEditForm, 'fromPlan')
     const page = mountPage(EditPage)
 
     // automatic execution の開始前から、Query data に依存しない入力欄が存在する。
     expect(queries.get('travel-plan:edit:demo')!.data.value).toBeUndefined()
-    expect(fromTravelPlan).toHaveBeenCalledWith(undefined)
+    expect(fromPlan).toHaveBeenCalledWith(undefined)
     for (const selector of [
       '#edit-plan-title',
       '#edit-destination',

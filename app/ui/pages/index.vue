@@ -70,7 +70,7 @@ const canRetry = computed(() => findQuery.hasFailed.value)
 
 watchQueryExecution(findQuery, {
   onDataUpdated(output) {
-    renameForm.value = TravelPlanRenameForm.fromTravelPlan(output)
+    renameForm.value = TravelPlanRenameForm.fromPlan(output)
   },
   onFailure(error) {
     errorMessage.value = error.userMessage

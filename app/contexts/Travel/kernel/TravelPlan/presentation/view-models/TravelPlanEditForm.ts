@@ -47,7 +47,7 @@ export const TravelPlanEditForm = {
    * source の取得成功や Save availability を意味しない。取得値がある場合も Collection の
    * 参照は共有せず、独立した未保存入力へ写す。
    */
-  fromTravelPlan(plan: TravelPlan | undefined): TravelPlanEditForm {
+  fromPlan(plan: TravelPlan | undefined): TravelPlanEditForm {
     if (plan === undefined) {
       return TravelPlanEditForm.new()
     }

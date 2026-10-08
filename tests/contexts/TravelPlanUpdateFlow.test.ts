@@ -152,8 +152,8 @@ describe('TravelPlanEditForm の blank 生成', () => {
   })
 
   it('undefined の source を blank Form に正規化し、呼び出し間で未保存入力を共有しない', () => {
-    const first = TravelPlanEditForm.fromTravelPlan(undefined)
-    const second = TravelPlanEditForm.fromTravelPlan(undefined)
+    const first = TravelPlanEditForm.fromPlan(undefined)
+    const second = TravelPlanEditForm.fromPlan(undefined)
 
     expect(first).toEqual(TravelPlanEditForm.new())
     expect(second).not.toBe(first)
@@ -176,13 +176,13 @@ describe('TravelPlan 基本情報編集の HTTP Vertical Slice', () => {
         () => ({ planId }),
         { initial: 'manual' },
       )
-      const form = ref(TravelPlanEditForm.fromTravelPlan(query.data.value))
+      const form = ref(TravelPlanEditForm.fromPlan(query.data.value))
       const command = createCommandExecution(useCases.update)
       let refreshed: Promise<void> | undefined
 
       watchQueryExecution(query, {
         onDataUpdated(data) {
-          form.value = TravelPlanEditForm.fromTravelPlan(data)
+          form.value = TravelPlanEditForm.fromPlan(data)
         },
       })
 
@@ -348,7 +348,7 @@ describe('TravelPlan 基本情報編集の HTTP Vertical Slice', () => {
 
   it('不正な基本情報を安全な Application Error に変換し、HTTP を送らない', async () => {
     const source = await repository.findById(planId)
-    const input = TravelPlanEditForm.toUpdateInput(TravelPlanEditForm.fromTravelPlan(source))
+    const input = TravelPlanEditForm.toUpdateInput(TravelPlanEditForm.fromPlan(source))
     requests.length = 0
 
     const failure = await useCases.update.execute(planId, {

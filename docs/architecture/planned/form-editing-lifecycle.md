@@ -89,21 +89,21 @@ Form にとって標準的かつ一意な生成は、Named Concept 自身が所�
 
 ```ts
 TravelPlanEditForm.new()
-TravelPlanEditForm.fromTravelPlan(plan)
+TravelPlanEditForm.fromPlan(plan)
 ```
 
 `new()` は blank Form の明示的生成を表す。
 
-`fromTravelPlan(...)` は TravelPlan source を Form representation へ変換する operation を表す。
+`fromPlan(...)` は TravelPlan source を Form representation へ変換する operation を表す。
 
 ### Optional source の扱い
 
-`fromTravelPlan` が optional source を受けるかは、現時点では未確定とする。
+`fromPlan` が optional source を受けるかは、現時点では未確定とする。
 
 候補 A:
 
 ```ts
-TravelPlanEditForm.fromTravelPlan(
+TravelPlanEditForm.fromPlan(
   plan: TravelPlan,
 )
 ```
@@ -111,7 +111,7 @@ TravelPlanEditForm.fromTravelPlan(
 候補 B:
 
 ```ts
-TravelPlanEditForm.fromTravelPlan(
+TravelPlanEditForm.fromPlan(
   plan: TravelPlan | undefined,
 )
 ```
@@ -145,13 +145,13 @@ concrete caller の意味が成立した時点で選ぶ。
 どちらを採る場合も次を invariant とする。
 
 ```text
-fromTravelPlan(undefined) が blank Form を返せる
+fromPlan(undefined) が blank Form を返せる
 ≠ authoritative source acquisition
 ≠ Query success
 ≠ Update operation availability
 ```
 
-また、取得失敗時に保持している既存 Form を `fromTravelPlan(undefined)` で blank Form へ戻す、
+また、取得失敗時に保持している既存 Form を `fromPlan(undefined)` で blank Form へ戻す、
 という挙動を暗黙には導入しない。
 
 ## Authoritative source and provenance（編集元と由来）
@@ -329,7 +329,7 @@ Query data の更新を Form へ反映することは Presentation projection。
 
 ```text
 Query Data
-→ TravelPlanEditForm.fromTravelPlan(...)
+→ TravelPlanEditForm.fromPlan(...)
 → current Form
 ```
 
@@ -562,7 +562,7 @@ common Widget を先行追加しない。
 
 ## Questions to decide（今後決めること）
 
-- `fromTravelPlan` は required source と optional source のどちらを canonical API とするか。
+- `fromPlan` は required source と optional source のどちらを canonical API とするか。
 - TravelPlan Edit で Form provenance を明示的に保持する必要があるか。必要なら最小の Page-local representation は何か。
 - initial Query failure 後の blank Form は editable-but-not-saveable とするか、入力自体も disabled にするか。
 - 一度 Form を authoritative source から初期化した後の refresh failure 中に Save を許可するか。
