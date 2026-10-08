@@ -1,10 +1,10 @@
 # Nuxt 4 CQ-Separated UseCases to UI-Oriented State Architecture
 
-**命令的な UseCase をシームレスに UI へ接続し、宣言的に扱うための Nuxt 4 / Vue 3 / TypeScript Architecture Starter です。**
+**命令的な UseCase をシームレスに UI へ接続し、宣言的に扱うための Nuxt 4 / Vue 3 / TypeScript Architecture の Reference Implementation です。**
 
 UseCase は Query と Command に分かれますが、どちらも Reactive State へ適応され、UI からは一貫した語彙で扱えます。また、小さく始めながら、機能・Domain・コード量が増えても責務と依存関係を追いやすい構造を想定しています。
 
-また、このリポジトリは Starter であると同時に、多様なフロントエンドの責務をどのように分類するか、拡張に対しても整合性を損なわず、破綻を招かない一貫したルールをアプリケーション全体でいかに確立できるか、実際の実装と検証を通して探求する試みでもあります。
+このリポジトリは、多様なフロントエンドの責務をどのように分類するか、拡張に対しても整合性を損なわず、破綻を招かない一貫したルールをアプリケーション全体でいかに確立できるか、実際の実装と検証を通して探求する試みでもあります。
 
 ## Core idea（中心となる考え方）
 
@@ -559,3 +559,9 @@ npm run typecheck
 npm test
 npm run build
 ```
+
+## License and reuse（ライセンスと再利用）
+
+このリポジトリは、フロントエンド Architecture の設計・実装・検証を公開する Reference Implementation であり、コードの再利用を目的としたライセンスは付与していません。
+
+将来的には、汎用的な Framework / Support の一部を独立した Repository として切り出し、再利用可能なライブラリとして公開することを検討しています。
