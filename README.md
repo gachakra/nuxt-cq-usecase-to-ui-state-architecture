@@ -4,6 +4,8 @@
 
 UseCase は Query と Command に分かれますが、どちらも Reactive State へ適応され、UI からは一貫した語彙で扱えます。また、小さく始めながら、機能・Domain・コード量が増えても責務と依存関係を追いやすい構造を想定しています。
 
+また、このリポジトリは Starter であると同時に、多様なフロントエンドの責務をどのように分類するか、拡張に対しても整合性を損なわず、破綻を招かない一貫したルールをアプリケーション全体でいかに確立できるかを、実際の実装と検証を通して探求する試みでもあります。
+
 ## Core idea（中心となる考え方）
 
 Query と Command では、求められる キャッシュ / 再利用 / 実行特性 が異なります。それぞれに適した実行方式を維持しながら、`data` / `error` / `status` / `pending` を持つ Reactive State として UI へ接続します。
@@ -440,7 +442,7 @@ Context / Framework / Support / UI といった大枠の 境界や代表的な�
 
 このため、ミニマルな機能では `Page → Execution → UseCase` のような小さい構成を選べます。一方、Domain やチーム、外部接続、UI の連携処理が増えた場合は、同じ 境界 / 責務の所在の考え方を保ったまま Repository / Infrastructure / Presenter / ViewModel / PageModel 等へ責務を分けていけます。**規模ごとに別の Architecture へ切り替えるのではなく、同じ分類体系の中で必要な粒度を選べること**を狙います。
 
-Vertical Slice は、その構造や選択が実際の Application の処理の流れとして自然かを確認し、必要に応じて調整するための有力な方法として利用します。Vertical Slice 自体を常に最初の設計手順として強制することが目的ではありません。
+Vertical Slice は、その構造や選択が実際のアプリケーションの処理の流れとして自然かを確認し、必要に応じて調整するための有力な方法として利用します。Vertical Slice 自体を常に最初の設計手順として強制することが目的ではありません。
 
 どのような Architecture でも、適切な Model の抽出と、一貫した責務・配置のルールがなければ、機能の成長とともにプロジェクトは次第に混沌へ向かいます。
 
@@ -477,6 +479,22 @@ AI が必要なコードを特定しやすくなり、不要な探索や Context
 `UseCaseError` / `UiError` / `traceId` などによって Error の意味と責務を保ちながら変換し、original cause / stack trace を辿れる traceability を可能な限り維持します。
 
 また、**Error の変換だけでなく、ユーザーへ表示する message をどの責務で生成・決定するかも追える構造**とし、lower-level Error や HTTP response から Page が直接 message を組み立てないようにします。
+
+## Consistent Value Semantics（値の意味の一貫性）
+
+この Architecture では、`undefined` / `null` / `''` / `[]` / Property Absence などを安易に同一視せず、UI から Application、HTTP Transport、Server まで、値の意味が一貫して保たれることを重視しています。
+
+Form / Domain を含むアプリケーション内部では、原則として `null` を許容せず、値なしは `undefined` で表現します。これにより、同じ意味を複数の値で表すことによる曖昧さや、値の意味が各所でばらつくことを防ぎます。
+
+例えば、部分更新では Property が存在しない場合は「更新対象外」、`undefined` が明示されている場合は「値なしを適用する」と区別します。HTTP / JSON では、後者を必要に応じて `null` に変換してその意味を維持します。この変換は Infrastructure が責務を持ち、Transport 固有の表現をアプリケーション内部へ持ち込みません。
+
+また、Form の `''` は入力表現、`[]` は明示的な空 Collection として扱い、必要な変換は各 Field や Boundary の責務に応じて行います。
+
+**値の意味と変換責務を明確にすることで、Boundary を越える際の意図しない情報の欠落や、更新処理の不整合を防ぎます。**
+
+一方、Response では API の拡張や表現の差異に対して、互換性を損なわない範囲で柔軟に受け入れることも検討します。その際も、必要な検証と変換を Infrastructure が担い、アプリケーション内部では値の意味と表現の一貫性を維持します。
+
+この方針の一部は TravelPlan の編集機能で実装・検証しており、詳細と未検証の事項は [API Value Semantics](docs/architecture/planned/api-value-semantics.md) に整理しています。
 
 ## First vertical slice（最初の縦断実装）
 
