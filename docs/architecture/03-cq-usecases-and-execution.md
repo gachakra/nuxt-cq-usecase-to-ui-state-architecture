@@ -74,6 +74,7 @@ options
 data
 error
 status
+hasData
 hasFailed
 hasSucceeded
 pending
@@ -82,6 +83,25 @@ execute
 clear
 refresh
 ```
+
+`hasData` は `ComputedRef<boolean>` として、current data snapshot が `undefined` 以外かだけを
+`computed(() => data.value !== undefined)` から導出する。Output 型に含まれる `null` / `false` /
+`0` / 空文字も値ありとし、truthiness で判定しない。
+
+`hasSucceeded` は最新 Query lifecycle の success 判定であり、data の存在とは別の意味を持つ。
+現在の factory は AsyncData の default 値を指定しないため、状態の関係は次のようになる。
+
+| 状態 | current data | hasData | hasSucceeded |
+| --- | --- | --- | --- |
+| cache がない初回未取得・取得中 | `undefined` | false | false |
+| success で Output がある | Output（falsy 値も含む） | true | true |
+| refresh pending で前回 data を保持 | retained Output | true | false |
+| failure で default 値へ戻った後 | `undefined` | false | false |
+| `clear()` 後 | `undefined` | false | false |
+
+`hasData` は freshness、Form の取得元履歴・validity、編集・Save permission を保証しない。
+AsyncData の handler / payload reuse policy を変更する API でもなく、CommandExecution には追加しない。
+具体的な操作可否は Page が Execution lifecycle と Form validity 等を組み合わせて判断する。
 
 ### Initial execution policy（初回実行方針）
 
@@ -330,6 +350,12 @@ Command
 `immediate: true` の意味規則 により、SSR 中に取得した data、hydration 時点ですでに利用可能な data も 現在の実行環境での初回観測 として通知され得る。
 
 Form / ViewModel への synchronization はここで行ってよい。
+
+`onDataUpdated` は `undefined` を通知しない。同期 watcher は AsyncData の data 更新時、
+status が success になる前に呼ばれ得るため、callback の data を根拠に反映し、
+`hasSucceeded` を追加 guard にしない。data の存在と操作可否の判定は別に導出する。
+同様に `onFailure` は error 更新時、status が error になる前に呼ばれ得るため、
+callback の error を利用し、`hasFailed` を追加 guard にしない。
 
 ### Command watcher（コマンドの監視）
 

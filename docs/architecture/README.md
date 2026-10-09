@@ -53,6 +53,7 @@ error
 status
 hasFailed
 hasSucceeded
+hasData  # Query only: current data snapshot の存在
 pending
 execute
 clear
@@ -90,6 +91,8 @@ refresh  # Query only
   - Zod 上の薄い契約語彙。Value Semantics の確定後に Vertical Slice から抽出する
 - [Query Data Mutation](planned/query-data-mutation.md)
   - `QueryExecution.data` の client-side 局所更新を、安全な mutation vocabulary と共通 guard で扱う mechanism 候補
+- [Form Editing Lifecycle](planned/form-editing-lifecycle.md)
+  - Form / source / validity / operation availability の整理。TravelPlan Edit の検証済み例と、dirty / baseline 等の将来候補を区別する
 
 策定予定の文書に書かれた候補を、確定済み Architecture Rule として扱わない。
 

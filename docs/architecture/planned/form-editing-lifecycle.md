@@ -1,13 +1,15 @@
 # Form Editing Lifecycle（Form 編集ライフサイクル）
 
-> Status: Planned
+> Status: Planned — TravelPlan Edit の具体例は実装・検証済み
 >
 > この文書は Form の初期化、編集元 data、入力妥当性、保存可否、dirty state 等の関係について、
-> concrete Vertical Slice を通して検証する設計方向を整理する。
-> ここにある方針は current Architecture Rule ではない。
+> concrete Vertical Slice を通して検証する設計方向と、検証済みの具体例を整理する。
+> [Current TravelPlan verified example](#current-travelplan-verified-example検証済みの実装例)は
+> 現在の TravelPlan Edit 固有の policy を記録する。それ以外の一般化候補・将来機能を、
+> current Architecture Rule として扱わない。
 >
 > current rule は [Presentation and UI](../04-presentation-and-ui.md) を Source of Truth とし、
-> この文書はその具体化候補として扱う。
+> この文書の検証済み例から、他の Form に共通する規則を自動的に導出しない。
 
 Form は UI-purpose representation であり、Query の取得状態そのものではない。
 
@@ -85,7 +87,7 @@ Form を表示するためだけに Query の「初回取得済み」状態を�
 
 Form にとって標準的かつ一意な生成は、Named Concept 自身が所有してよい。
 
-候補:
+現在の TravelPlan Edit が公開する API:
 
 ```ts
 TravelPlanEditForm.new()
@@ -98,25 +100,14 @@ TravelPlanEditForm.fromPlan(plan)
 
 ### Optional source の扱い
 
-`fromPlan` が optional source を受けるかは、現時点では未確定とする。
-
-候補 A:
-
-```ts
-TravelPlanEditForm.fromPlan(
-  plan: TravelPlan,
-)
-```
-
-候補 B:
+現在の `TravelPlanEditForm.fromPlan(plan: TravelPlan | undefined)` は optional source を受け取り、
+常に Form を返す。Page の初期化は次の実装を利用する。
 
 ```ts
-TravelPlanEditForm.fromPlan(
-  plan: TravelPlan | undefined,
-)
+const form = ref(TravelPlanEditForm.fromPlan(findQuery.data.value))
 ```
 
-候補 B では次の contract を持てる。
+contract は次のとおり。
 
 ```text
 TravelPlan
@@ -134,15 +125,12 @@ optional source
 → always-existing Form representation
 ```
 
-という Presentation conversion としては成立する。
+という現在の Presentation conversion を表す。`new()` は毎回独立した collection を生成し、
+取得 source がある場合も `fromPlan` は collection の内容を新しい配列へコピーして未保存入力と分離する。
 
-一方、current TravelPlan Edit の `onDataUpdated` のように「data が存在する場合だけ呼ばれる caller」では
-optional source を吸収する必要性がない場合もある。
-
-したがって、型の扱いやすさだけを理由に候補 B を Architecture Rule として固定せず、
-concrete caller の意味が成立した時点で選ぶ。
-
-どちらを採る場合も次を invariant とする。
+`onDataUpdated` は `undefined` を通知しないため、取得失敗時に既存 Form を blank へ戻さない。
+optional source を受ける API はこの具体 caller に合わせた選択であり、すべての Form Factory に
+同じ signature を要求しない。次の区別も維持する。
 
 ```text
 fromPlan(undefined) が blank Form を返せる
@@ -312,13 +300,15 @@ A. retained Form から Save を許可
 → 最後に取得した authoritative source を起点とする編集を継続
 
 B. Query recovery まで Save を停止
-→ 最新 authoritative state を確認できない間の更新を抑止
+→ 最新 Query lifecycle が success の間だけ UI から Save を許可
 ```
 
 Server-side version check / optimistic concurrency / idempotency / serialization 等の contract があるかによっても
 自然な選択は変わる。
 
-current TravelPlan Edit の concrete requirement と Server contract に基づいて決める。
+current TravelPlan Edit は **B** を採用し、初回 failure と refresh failure の両方で意図的に
+Edit / Save を停止する。これは最新 Query lifecycle が success の間だけ操作を許す UX policy。
+Query success と Save の間にも server state は変化し得るため、lost update / 競合防止を保証しない。
 
 単に `query.data !== undefined` や current `status` だけを使い、
 初回 failure と「一度初期化した後の refresh failure」を無意識に同一化しない。
@@ -526,49 +516,117 @@ Edit
 将来 `TravelPlanBasicInformationForm` のような名前が自然になる可能性はあるが、
 anticipated reuse だけで先に rename しない。
 
-## Current TravelPlan verification candidate（現在の検証候補）
+## Current TravelPlan verified example（検証済みの実装例）
 
-TravelPlan Edit の次の変更は、この Planned direction を検証する concrete candidate。
+[PR #25 の実装レビュー](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/25#pullrequestreview-5468068117)で
+確認した、`app/ui/pages/travel-plan/edit.vue` の現在の実装例。以下は TravelPlan Edit の具体 policy であり、
+Planned Document 全体や他の Form の設計候補を共通規則へ昇格させるものではない。
 
-```text
-blank Form
-→ initial rendering から存在
+### Page-local operation availability
 
-Query success
-→ TravelPlan から Form を構築
-→ Form replacement
+既存の `findQuery` / `updateCommand` に対し、Page は次の computed を構成する。
 
-initial Query failure
-→ blank Form を保持
-→ failure / retry を表示
-→ Update は成立させない
-
-refresh
-→ current Form を保持しながら取得 lifecycle を表示
-
-refresh success
-→ current policy に従って Form replacement
-
-refresh failure
-→ retained Form を保持
-→ failure / retry を表示
-→ Save 可否は concrete policy として決定
+```ts
+const isSaving = computed(() => updateCommand.pending.value)
+const formDataReady = computed(() => (
+  findQuery.hasSucceeded.value && findQuery.hasData.value
+))
+const canEdit = computed(() => formDataReady.value && !isSaving.value)
+const canSave = computed(() => canEdit.value && TravelPlanEditForm.isValid(form.value))
 ```
 
-current dedicated discard button は Product requirement ではないため、削除候補とする。
+`formDataReady` は最新 Query の success と current data の存在を組み合わせる。
+過去に一度 Form へ反映した履歴ではなく、refresh pending / failure では false になる。
+retained Form の存在とは別に判断し、provenance / baseline 用の別 `ref` は持たない。
 
-この検証のために generic Form framework / generic validation framework / Create operation /
-common Widget を先行追加しない。
+| 状態 | Form | canEdit | canSave |
+| --- | --- | --- | --- |
+| 初回 Query 未取得・pending | blank Form を表示 | false | false |
+| 初回 Query failure | blank Form を保持 | false | false |
+| Query success、invalid Form、Command は実行中でない | 取得値または現在の入力を表示 | true | false |
+| Query success、valid Form、Command は実行中でない | 取得値または現在の入力を表示 | true | true |
+| refresh pending | 現在の Form を保持 | false | false |
+| refresh failure | 現在の Form を保持 | false | false |
+| Update Command pending | 現在の Form を保持 | false | false |
+| Update Command failure、Query は success | 入力を保持して再編集可能 | true | Form validity に応じる |
+
+fieldset は `!canEdit`、保存ボタンは `!canSave` で disable する。invalid Form でも入力を修正できるよう、
+fieldset の条件に `canSave` を使わない。`savePlan()` の入口も同じ `canSave` で guard し、
+直接 submit された場合や Command pending 中の二重送信も抑止する。dirty は保存条件に含めない。
+
+### Data synchronization / refresh / recovery
+
+Form は初回取得前から常時表示する。SSR / hydration を含む取得 data の観測時は
+`watchQueryExecution(...).onDataUpdated(data)` から `fromPlan(data)` で置換する。
+同期 callback は data 更新後、status が success になる前に呼ばれ得るため、
+callback 内に `hasSucceeded` / `canSave` の guard を加えない。
+
+再取得は保存成功後と取得失敗時のボタン操作で行い、編集中の自動 refresh は導入していない。
+`refreshPlan()` は Query / Command が実行中の間だけ抑止し、`canEdit` / `canSave` や Form validity を
+再取得の前提にしない。failure でも Form と error feedback / 再取得導線を保持し、
+recovery の data で Form を置換して、最新の lifecycle と validity から操作可否を導出する。
+
+Update success は「保存しました。」を表示し、関連 Query を refresh する synchronization point とする。
+その後の GET failure でも保存成功 feedback と Form を保持し、取得失敗の feedback と
+再取得ボタンを表示する。復旧のために Update を再送せず、Query だけを refresh する。
+保存開始時は前回の error / success feedback、再取得開始時は前回の error feedback を解除する。
+
+専用の破棄・復元ボタンと `canDiscard` は現在の UI に設けず、ページ離脱で local Form の lifetime を終える。
+
+### Content validity / date adjustment
+
+公開 API は `TravelPlanEditForm.isValid(form)`。検証の実体は
+`presentation/validations/TravelPlanEditFormValidation.ts` に委譲する pure / non-mutating な boolean 判定。
+Validation は Form を `import type` だけで参照し、runtime cycle を作らない。
+
+| 項目 | 現在の Presentation-level 条件 |
+| --- | --- |
+| title | trim 後の長さが 1〜80。判定で Form の値は変更しない |
+| destination | 長さ 1 以上。whitespace-only を新たに禁止しない |
+| startDate / endDate | 固定幅 `YYYY-MM-DD` の実在する日付、かつ `startDate <= endDate`。同日も許可 |
+| highlights | `[]` を許可。存在する各要素は長さ 1 以上で、共通 trim はしない |
+| description | 空文字・whitespace も許可。空入力の present + undefined への保存変換は既存どおり維持 |
+
+単体の日付の実在性は domain-agnostic な `DateTimes.isValidYmd` が所有する。
+default の `YmdFormat.Hyphen` は `YYYY-MM-DD`、第2引数では `YmdFormat.Slash`（`YYYY/MM/DD`）と
+`YmdFormat.Compact`（`YYYYMMDD`）も指定できる。年 0001〜9999・月日各 2 桁の Gregorian calendar を
+timezone や JavaScript Date の繰り上がりに依存せず検査し、日付間の順序は扱わない。
+
+`TravelPlanEditForm.orderDates(form)` は両日付がそれぞれ有効で逆順のときだけ、交換した新しい Form を返す。
+元の Form を mutate せず、他 field の値・参照を保持する。空欄・不正日付・同日・昇順では元の参照を返し、
+Form 全体の validity は前提にしない。編集用の入力表現を調整する Form-owned operation とする。
+
+実行 timing は Page が所有し、両 date input の `change` で通常の `v-model` の `input` 更新後に適用する。
+`fromPlan` / `isValid` / `toUpdateInput` には暗黙の swap を入れない。
+取得した日付が逆転していた場合も元の値を表示し、Query success 後は `canEdit=true` / `canSave=false`。
+ユーザーが日付の変更を確定したときだけ調整し、確定前の逆順入力からの submit は validity guard で止める。
+
+### Verification and remaining scope
+
+- `tests/ui/createQueryExecution.test.ts`: 実 factory と AsyncData test double による snapshot presence、
+  hydration 相当の初期値、retained refresh / failure / recovery / clear、falsy Output。
+- `tests/contexts/TravelPlanPresentation.test.ts` / `tests/support/DateTimes.test.ts`: content validity、
+  pure な日付交換、実在性・format・閏年・月末等の境界条件。
+- `tests/ui/TravelPlanPages.test.ts`: 実 Page / AppButton と DOM event による操作抑止、直接 submit、
+  invalid Form の修正、Query recovery、二重送信抑止、Update success と GET failure の区別、両日付の input → change。
+- `tests/contexts/TravelPlanUpdateFlow.test.ts`: HTTP / JSON を含む既存 Update・Value Semantics・Rename の回帰。
+
+これらは Nuxt AsyncData を test double で代替する unit / page / HTTP flow test。
+実 Nuxt browser E2E による SSR / hydration / focus の確認を実施済みとはしない。
+dirty / baseline、編集中の自動 refresh による未保存入力の保護、server-side version check、
+generic Form / validation framework、Create operation、PageModel / Presenter の追加は今回の scope 外。
 
 ## Questions to decide（今後決めること）
 
-- `fromPlan` は required source と optional source のどちらを canonical API とするか。
-- TravelPlan Edit で Form provenance を明示的に保持する必要があるか。必要なら最小の Page-local representation は何か。
-- initial Query failure 後の blank Form は editable-but-not-saveable とするか、入力自体も disabled にするか。
-- 一度 Form を authoritative source から初期化した後の refresh failure 中に Save を許可するか。
-- Form validation の具体 requirement が出た時点で `isValid` / `validate` のどちらが自然か。
+TravelPlan Edit の optional source、入力・保存 policy、boolean `isValid` は上の検証済み例で確定した。
+次は将来の requirement が成立した時点で検討する事項。
+
+- retained Form のまま Save を続ける別 policy が必要になった場合、provenance をどう保持するか。
+- field-level feedback が必要になった場合、`validate` と error representation をどう設計するか。
+- 自動 refresh / 任意の再読込を導入する場合、未保存入力の置換・保持・確認をどう扱うか。
 - dirty / baseline が必要になった時点で Page-local composition を維持できるか、`useAsXxxForm` に昇格すべきか。
 - Create Vertical Slice が成立した際、Edit と同じ Form concept / UI component を共有することが本当に自然か。
+- server-side version check や実 Nuxt browser E2E を導入する際、server contract と検証範囲をどう拡張するか。
 
 ## Design order（設計順序）
 
