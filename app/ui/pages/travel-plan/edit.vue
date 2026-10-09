@@ -36,7 +36,7 @@ const updateUseCase = useTravelPlanUpdateUseCase()
 const findQuery = createQueryExecution(
   `travel-plan:edit:${planId}`,
   findUseCase,
-  () => ({ planId }),
+  () => planId,
   { initial: 'server' },
 )
 const updateCommand = createCommandExecution(updateUseCase)

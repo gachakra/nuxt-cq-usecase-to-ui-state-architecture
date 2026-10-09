@@ -1,14 +1,15 @@
 import type { TravelPlan } from '~/contexts/Travel/kernel/TravelPlan/domain/entities/TravelPlan'
+import type { TravelPlanId } from '~/contexts/Travel/kernel/TravelPlan/domain/ids/TravelPlanId'
 import type { TravelPlanRepository } from '~/contexts/Travel/kernel/TravelPlan/domain/repositories/TravelPlanRepository'
 import { useTravelPlanRepository } from '~/contexts/Travel/kernel/TravelPlan/providers/travelPlanRepository'
-import type { TravelPlanFindQuery } from '~/contexts/Travel/kernel/TravelPlan/usecases/dto/TravelPlanFindQuery'
 import { TravelPlanFindUseCaseError } from '~/contexts/Travel/kernel/TravelPlan/usecases/errors/TravelPlanFindUseCaseError'
 import type { QueryUseCase } from '~/framework/cq-execution/usecases/QueryUseCase'
 
 /**
  * TravelPlan の取得を実行する framework-independent Application Operation。
+ * 検索対象は単一の ID だけなので、入力を包む Query DTO は設けず直接受け取る。
  */
-class TravelPlanFindUseCase implements QueryUseCase<TravelPlanFindQuery, TravelPlan> {
+class TravelPlanFindUseCase implements QueryUseCase<TravelPlanId, TravelPlan> {
 
   public constructor(
     private readonly repository: TravelPlanRepository,
@@ -19,9 +20,9 @@ class TravelPlanFindUseCase implements QueryUseCase<TravelPlanFindQuery, TravelP
    *
    * @throws TravelPlanFindUseCaseError TravelPlan を取得できない場合。
    */
-  public async execute(query: TravelPlanFindQuery): Promise<TravelPlan> {
+  public async execute(id: TravelPlanId): Promise<TravelPlan> {
     try {
-      return await this.repository.findById(query.planId)
+      return await this.repository.findById(id)
     }
     catch (error) {
       throw TravelPlanFindUseCaseError.from(error)
@@ -34,7 +35,7 @@ class TravelPlanFindUseCase implements QueryUseCase<TravelPlanFindQuery, TravelP
  *
  * 呼び出すたびに新しい UseCase instance を返す。instance identity / lifetime は共有しない。
  */
-export function useTravelPlanFindUseCase(): QueryUseCase<TravelPlanFindQuery, TravelPlan> {
+export function useTravelPlanFindUseCase(): QueryUseCase<TravelPlanId, TravelPlan> {
 
   const repository = useTravelPlanRepository()
   return new TravelPlanFindUseCase(repository)

@@ -173,7 +173,7 @@ describe('TravelPlan 基本情報編集の HTTP Vertical Slice', () => {
       const query = createQueryExecution(
         'travel-plan:demo',
         useCases.find,
-        () => ({ planId }),
+        () => planId,
         { initial: 'manual' },
       )
       const form = ref(TravelPlanEditForm.fromPlan(query.data.value))
