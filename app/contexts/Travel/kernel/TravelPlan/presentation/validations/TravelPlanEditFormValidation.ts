@@ -1,4 +1,5 @@
 import type { TravelPlanEditForm } from '~/contexts/Travel/kernel/TravelPlan/presentation/view-models/TravelPlanEditForm'
+import { DateTimes } from '~/support/DateTime/DateTimes'
 
 /**
  * TravelPlan 編集の複数項目にまたがる Presentation-level validity policy。
@@ -21,32 +22,9 @@ export const TravelPlanEditFormValidation = {
     return titleLength >= 1
       && titleLength <= 80
       && form.destination.length >= 1
-      && TravelPlanEditFormValidation.isValidDate(form.startDate)
-      && TravelPlanEditFormValidation.isValidDate(form.endDate)
+      && DateTimes.isValidYmd(form.startDate)
+      && DateTimes.isValidYmd(form.endDate)
       && form.startDate <= form.endDate
       && form.highlights.every(highlight => highlight.length >= 1)
-  },
-
-  /**
-   * date input の固定幅 YYYY-MM-DD（年は 0001〜9999）として実在する日付かを判定する。
-   *
-   * Form 全体の validity と独立し、日付の順序調整も同じ単体 policy を利用する。
-   * Gregorian calendar の月日・閏年を数値で判定し、Date の繰り上がり、0〜99 年の補正、
-   * timezone に依存しない。空欄・形式だけ合う不正日付は false とする。
-   */
-  isValidDate(value: string): boolean {
-
-    if (value.length !== 10 || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-      return false
-    }
-
-    const year = Number(value.slice(0, 4))
-    const month = Number(value.slice(5, 7))
-    const day = Number(value.slice(8, 10))
-    const isLeapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0)
-    const daysInMonth = [31, isLeapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
-    const lastDay = daysInMonth[month - 1] ?? 0
-
-    return year >= 1 && day >= 1 && day <= lastDay
   },
 } as const

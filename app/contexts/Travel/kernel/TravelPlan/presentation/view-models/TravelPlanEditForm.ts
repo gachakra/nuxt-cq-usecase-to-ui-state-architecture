@@ -1,6 +1,7 @@
 import type { TravelPlan } from '~/contexts/Travel/kernel/TravelPlan/domain/entities/TravelPlan'
 import { TravelPlanEditFormValidation } from '~/contexts/Travel/kernel/TravelPlan/presentation/validations/TravelPlanEditFormValidation'
 import type { TravelPlanUpdateInput } from '~/contexts/Travel/kernel/TravelPlan/usecases/dto/TravelPlanUpdateInput'
+import { DateTimes } from '~/support/DateTime/DateTimes'
 import { Strings } from '~/support/String/Strings'
 
 /**
@@ -78,13 +79,15 @@ export const TravelPlanEditForm = {
    *
    * 元の Form を mutate せず、他の field の値・参照は保持する。変更不要なら元の参照を返す。
    * 空欄・不正日付・同日・昇順では交換しない。他 field の validity は前提にしない。
+   * 編集用の入力表現を整える操作として Form が所有し、日付の実在性は DateTimes、
+   * 入力確定時に実行する timing は Page が所有する。
    * Page は両 date input の change で、v-model 更新後の Form に明示的に適用する。
    * fromPlan / isValid / toUpdateInput から暗黙には呼ばない。
    */
   orderDates(form: TravelPlanEditForm): TravelPlanEditForm {
 
-    if (!TravelPlanEditFormValidation.isValidDate(form.startDate)
-      || !TravelPlanEditFormValidation.isValidDate(form.endDate)
+    if (!DateTimes.isValidYmd(form.startDate)
+      || !DateTimes.isValidYmd(form.endDate)
       || form.startDate <= form.endDate) {
       return form
     }
