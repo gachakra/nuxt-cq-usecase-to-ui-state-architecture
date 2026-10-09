@@ -46,8 +46,6 @@ const updateCommand = createCommandExecution(updateUseCase)
 
 // ページ内だけの未保存入力。取得前から blank Form を表示し、SSR / hydration を含む
 // 取得 data の反映は Query watcher が行う。Form の存在は取得成功や保存可否を意味しない。
-// 初回取得失敗後・再取得失敗中の保存可否は、未確定の検討課題として
-// docs/architecture/planned/form-editing-lifecycle.md に残している。
 const form = ref(TravelPlanEditForm.fromPlan(findQuery.data.value))
 const errorMessage = ref<string>()
 const successMessage = ref<string>()
@@ -55,6 +53,13 @@ const successMessage = ref<string>()
 const isFetching = computed(() => findQuery.pending.value)
 const isSaving = computed(() => updateCommand.pending.value)
 const isBusy = computed(() => isFetching.value || isSaving.value)
+
+// 最新 Query が成功し current source が存在する間だけ編集・保存を許す、この画面の UX policy。
+// retained Form / data があっても refresh pending / failure では操作を止める。
+// source の freshness や server-side lost update の防止は保証しない。
+const sourceReady = computed(() => findQuery.hasSucceeded.value && findQuery.hasData.value)
+const canEdit = computed(() => sourceReady.value && !isSaving.value)
+const canSave = computed(() => canEdit.value && TravelPlanEditForm.isValid(form.value))
 
 
 /* ===== Synchronization / Reactions ===== */
@@ -71,7 +76,8 @@ watchQueryExecution(findQuery, {
 
 watchCommandExecution(updateCommand, {
   onSuccess() {
-    // 保存から再取得の間は isBusy で入力を disable する。Form 更新は Query watcher に集約する。
+    // Update の成功は refresh failure でも保持する。復旧は Query の再取得で行う。
+    // Form 更新は Query watcher に集約し、refresh 中・失敗中の入力は canEdit で停止する。
     successMessage.value = '保存しました。'
     void refreshPlan()
   },
@@ -84,8 +90,7 @@ watchCommandExecution(updateCommand, {
 /* ===== Actions ===== */
 
 async function savePlan(): Promise<void> {
-
-  if (isBusy.value) {
+  if (!canSave.value) {
     return
   }
 
@@ -99,9 +104,17 @@ async function savePlan(): Promise<void> {
 }
 
 async function refreshPlan(): Promise<void> {
+  if (isBusy.value) {
+    return
+  }
 
   errorMessage.value = undefined
   await findQuery.refresh()
+}
+
+function orderDates(): void {
+  // 通常の v-model は input で同期され、その後の change で最新の Form を調整する。
+  form.value = TravelPlanEditForm.orderDates(form.value)
 }
 </script>
 
@@ -129,7 +142,7 @@ async function refreshPlan(): Promise<void> {
       <p v-if="isFetching" role="status">旅行プランを読み込んでいます…</p>
 
       <form class="edit-form" @submit.prevent="savePlan" @input="successMessage = undefined">
-        <fieldset :disabled="isBusy">
+        <fieldset :disabled="!canEdit">
           <legend class="visually-hidden">編集可能な基本情報</legend>
 
           <label for="edit-plan-title">プラン名</label>
@@ -141,11 +154,11 @@ async function refreshPlan(): Promise<void> {
           <div class="edit-form__dates">
             <div>
               <label for="edit-start-date">出発日</label>
-              <input id="edit-start-date" v-model="form.startDate" type="date" required>
+              <input id="edit-start-date" v-model="form.startDate" type="date" required @change="orderDates">
             </div>
             <div>
               <label for="edit-end-date">帰着日</label>
-              <input id="edit-end-date" v-model="form.endDate" type="date" required>
+              <input id="edit-end-date" v-model="form.endDate" type="date" required @change="orderDates">
             </div>
           </div>
 
@@ -173,7 +186,7 @@ async function refreshPlan(): Promise<void> {
           </fieldset>
 
           <div class="edit-form__actions">
-            <AppButton type="submit" :busy="isBusy">{{ isSaving ? '保存中' : '保存する' }}</AppButton>
+            <AppButton type="submit" :busy="isBusy" :disabled="!canSave">{{ isSaving ? '保存中' : '保存する' }}</AppButton>
           </div>
         </fieldset>
       </form>

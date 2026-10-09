@@ -65,6 +65,17 @@ export interface QueryExecution<Data> {
   readonly key: string
 
   /**
+   * 現在の data snapshot が undefined 以外かを表す Reactive State。
+   *
+   * Data 型に含まれる null / false / 0 / 空文字も存在する値として扱う。
+   * retained data がある再取得中は true、failure / clear で data が undefined になれば false。
+   * hasSucceeded は最新 lifecycle の判定であり、この値とは独立する。data 更新時の同期
+   * watcher では true と hasSucceeded = false が両立する。
+   * freshness、Form の取得元履歴・妥当性、編集・保存の許可は保証しない。
+   */
+  readonly hasData: ComputedRef<boolean>
+
+  /**
    * 最新のQuery lifecycleがerrorかをstatusから導出したReactive State。
    *
    * error の存在を表す判定ではない。再取得中は前回の error があっても false となる。

@@ -4,6 +4,7 @@ import { TravelPlan } from '~/contexts/Travel/kernel/TravelPlan/domain/entities/
 import { TravelPlanStatus } from '~/contexts/Travel/kernel/TravelPlan/domain/enums/TravelPlanStatus'
 import { TravelPlanId } from '~/contexts/Travel/kernel/TravelPlan/domain/ids/TravelPlanId'
 import { TravelPlanTitle } from '~/contexts/Travel/kernel/TravelPlan/domain/value-objects/TravelPlanTitle'
+import { TravelPlanEditForm } from '~/contexts/Travel/kernel/TravelPlan/presentation/view-models/TravelPlanEditForm'
 import { TravelPlanRenameForm } from '~/contexts/Travel/kernel/TravelPlan/presentation/view-models/TravelPlanRenameForm'
 
 const travelPlan = TravelPlan.new({
@@ -14,6 +15,149 @@ const travelPlan = TravelPlan.new({
   startDate: '2026-10-11',
   status: TravelPlanStatus.Draft,
   title: TravelPlanTitle.parse('秋の旅'),
+})
+
+describe('TravelPlanEditForm の content validity', () => {
+  it.each([
+    { title: '', valid: false },
+    { title: ' \t\n ', valid: false },
+    { title: '  旅  ', valid: true },
+    { title: '旅'.repeat(80), valid: true },
+    { title: `  ${'旅'.repeat(80)}  `, valid: true },
+    { title: '旅'.repeat(81), valid: false },
+  ])('title %j の trim 後の長さを判定し、入力は保持する', ({ title, valid }) => {
+    const form = Object.freeze({ ...TravelPlanEditForm.fromPlan(travelPlan), title })
+    expect(TravelPlanEditForm.isValid(form)).toBe(valid)
+    expect(form.title).toBe(title)
+  })
+
+  it.each([
+    { destination: '', valid: false },
+    { destination: '京都', valid: true },
+    { destination: ' \t ', valid: true },
+  ])('destination %j の長さを判定し、whitespace も保持する', ({ destination, valid }) => {
+    const form = { ...TravelPlanEditForm.fromPlan(travelPlan), destination }
+    expect(TravelPlanEditForm.isValid(form)).toBe(valid)
+    expect(TravelPlanEditForm.toUpdateInput(form).destination).toBe(destination)
+  })
+
+  it.each([
+    '',
+    '2026-2-03',
+    '2026-02-3',
+    '2026/02/03',
+    '2026-02-03T00:00:00Z',
+    '2026-02-03\n',
+    ' 2026-02-03',
+    '0000-01-01',
+    '10000-01-01',
+    '2026-00-01',
+    '2026-13-01',
+    '2026-01-00',
+    '2026-01-32',
+    '2026-04-31',
+    '2026-02-30',
+    '2026-02-29',
+    '1900-02-29',
+    '2100-02-29',
+  ])('形式・実在性が不正な日付 %j を開始側・終了側とも拒否する', (date) => {
+    const form = TravelPlanEditForm.fromPlan(travelPlan)
+    expect(TravelPlanEditForm.isValid({ ...form, startDate: date })).toBe(false)
+    expect(TravelPlanEditForm.isValid({ ...form, endDate: date })).toBe(false)
+  })
+
+  it.each([
+    '0001-01-01',
+    '0096-02-29',
+    '1900-02-28',
+    '2000-02-29',
+    '2024-02-29',
+    '2026-04-30',
+    '9999-12-31',
+  ])('実在する日付 %j の同日指定を許可する', (date) => {
+    const form = { ...TravelPlanEditForm.fromPlan(travelPlan), startDate: date, endDate: date }
+    expect(TravelPlanEditForm.isValid(form)).toBe(true)
+  })
+
+  it('開始日 <= 終了日を保存条件とし、判定で逆転した日付を交換しない', () => {
+    const form = Object.freeze({
+      ...TravelPlanEditForm.fromPlan(travelPlan),
+      startDate: '2026-10-14',
+      endDate: '2026-10-11',
+    })
+    expect(TravelPlanEditForm.isValid(form)).toBe(false)
+    expect(form.startDate).toBe('2026-10-14')
+    expect(form.endDate).toBe('2026-10-11')
+    expect(TravelPlanEditForm.toUpdateInput(form)).toMatchObject({
+      startDate: '2026-10-14',
+      endDate: '2026-10-11',
+    })
+  })
+
+  it.each([
+    { highlights: [], valid: true },
+    { highlights: ['美術館'], valid: true },
+    { highlights: [' '], valid: true },
+    { highlights: ['美術館', ''], valid: false },
+  ])('highlights %j は空配列を許可し、空要素だけを拒否する', ({ highlights, valid }) => {
+    const form = { ...TravelPlanEditForm.fromPlan(travelPlan), highlights }
+    Object.freeze(highlights)
+    expect(TravelPlanEditForm.isValid(form)).toBe(valid)
+    expect(form.highlights).toBe(highlights)
+  })
+
+  it.each(['', ' \t\n ', '補足説明'])('description %j と既存の値なし変換を維持する', (description) => {
+    const form = { ...TravelPlanEditForm.fromPlan(travelPlan), description }
+    expect(TravelPlanEditForm.isValid(form)).toBe(true)
+    const input = TravelPlanEditForm.toUpdateInput(form)
+    expect(Object.hasOwn(input, 'description')).toBe(true)
+    expect(input.description).toBe(description === '' ? undefined : description)
+    expect(form.description).toBe(description)
+  })
+})
+
+describe('TravelPlanEditForm の明示的な日付調整', () => {
+  it('他項目が invalid でも有効な逆順日付を交換し、元 Form と他 field を変更しない', () => {
+    const form = {
+      ...TravelPlanEditForm.fromPlan(travelPlan),
+      startDate: '2026-10-14',
+      endDate: '2026-10-11',
+      title: '',
+      destination: '',
+      description: '  補足  ',
+      highlights: [''],
+    }
+    Object.freeze(form.highlights)
+    Object.freeze(form)
+    const original = structuredClone(form)
+    const ordered = TravelPlanEditForm.orderDates(form)
+
+    expect(ordered).not.toBe(form)
+    expect(ordered).toEqual({ ...original, startDate: '2026-10-11', endDate: '2026-10-14' })
+    expect(ordered.highlights).toBe(form.highlights)
+    expect(form).toEqual(original)
+    expect(TravelPlanEditForm.isValid(ordered)).toBe(false)
+  })
+
+  it.each([
+    { startDate: '', endDate: '2026-10-11' },
+    { startDate: '2026-10-14', endDate: '' },
+    { startDate: '2026-02-30', endDate: '2026-02-01' },
+    { startDate: '2026-03-01', endDate: '2026-02-30' },
+    { startDate: '2026-10-11', endDate: '2026-10-11' },
+    { startDate: '2026-10-11', endDate: '2026-10-14' },
+  ])('空欄・不正・同日・昇順 %j では元の値・参照を返す', (dates) => {
+    const form = Object.freeze({ ...TravelPlanEditForm.fromPlan(travelPlan), ...dates })
+    expect(TravelPlanEditForm.orderDates(form)).toBe(form)
+  })
+
+  it('取得時の逆転した日付は fromPlan で保持する', () => {
+    const plan = TravelPlan.copy(travelPlan, { startDate: '2026-10-14', endDate: '2026-10-11' })
+    const form = TravelPlanEditForm.fromPlan(plan)
+    expect(form.startDate).toBe(plan.startDate)
+    expect(form.endDate).toBe(plan.endDate)
+    expect(TravelPlanEditForm.isValid(form)).toBe(false)
+  })
 })
 
 describe('TravelPlan presentation models', () => {
