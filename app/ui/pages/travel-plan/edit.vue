@@ -54,11 +54,13 @@ const isFetching = computed(() => findQuery.pending.value)
 const isSaving = computed(() => updateCommand.pending.value)
 const isBusy = computed(() => isFetching.value || isSaving.value)
 
-// 最新 Query が成功し current source が存在する間だけ編集・保存を許す、この画面の UX policy。
+// 取得 Query が成功し、編集元のプランを利用できる間だけ編集・保存を許す、この画面の UX policy。
 // retained Form / data があっても refresh pending / failure では操作を止める。
-// source の freshness や server-side lost update の防止は保証しない。
-const sourceReady = computed(() => findQuery.hasSucceeded.value && findQuery.hasData.value)
-const canEdit = computed(() => sourceReady.value && !isSaving.value)
+// 取得したプランの freshness や server-side lost update の防止は保証しない。
+const formDataReady = computed(() => (
+  findQuery.hasSucceeded.value && findQuery.hasData.value
+))
+const canEdit = computed(() => formDataReady.value && !isSaving.value)
 const canSave = computed(() => canEdit.value && TravelPlanEditForm.isValid(form.value))
 
 
