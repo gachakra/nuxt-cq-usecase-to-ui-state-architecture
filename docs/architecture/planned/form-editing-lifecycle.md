@@ -620,44 +620,44 @@ dirty/baseline、Server-side version check、QueryExecution の共通 API を先
 
 ### Candidate responsibility and expression（責務と判定）
 
-- \`TravelPlanEditForm.isValid(form)\` などの Form 固有の pure operation は、
+- `TravelPlanEditForm.isValid(form)` などの Form 固有の pure operation は、
   **実際に必要な Presentation-level input validation** だけを所有する候補。
   Server-side business validation や transport schema validation の代替にはしない。
-- \`QueryExecution.hasSucceeded\` は latest Query lifecycle の success 判定。
-  \`QueryExecution.data.value !== undefined\` は usable Output の存在判定。
+- `QueryExecution.hasSucceeded` は latest Query lifecycle の success 判定。
+  `QueryExecution.data.value !== undefined` は usable Output の存在判定。
   両者は別 semantics であり、refresh 中は data が残っていても latest lifecycle は pending になり得る。
-- \`CommandExecution.pending\` は未完了の Update invocation の存在を表す。
-- \`canSave\` は具体 Page の operation availability。Execution state を別 \`ref\` に mirror せず、
-  \`computed\` で条件を合成する。UI の disabled と save handler の guard は同じ \`canSave\` を使う。
+- `CommandExecution.pending` は未完了の Update invocation の存在を表す。
+- `canSave` は具体 Page の operation availability。Execution state を別 `ref` に mirror せず、
+  `computed` で条件を合成する。UI の disabled と save handler の guard は同じ `canSave` を使う。
 
 概念上の候補（確定コードではない）:
 
-\`\`\`ts
+```ts
 const canSave = computed(() => (
   findQuery.hasSucceeded.value
   && findQuery.data.value !== undefined
   && TravelPlanEditForm.isValid(form.value)
   && !updateCommand.pending.value
 ))
-\`\`\`
+```
 
-\`hasSucceeded\` を条件とすることで、refresh 中・refresh failure 後は Save 不可となる。
-\`data !== undefined\` は contract に反した undefined Output や clear を含めて guard する意図。
+`hasSucceeded` を条件とすることで、refresh 中・refresh failure 後は Save 不可となる。
+`data !== undefined` は contract に反した undefined Output や clear を含めて guard する意図。
 Form が現在値を保持していても Query data は失われ得るため、Form と Query data を同一視しない。
 
 ### Query data presence vocabulary（API 追加の判断）
 
-新しい \`dataNotUndefined\` / \`dataUndefined\` は、機械的な値比較を
+新しい `dataNotUndefined` / `dataUndefined` は、機械的な値比較を
 QueryExecution の公開 API に増やす理由としては弱い。
 
-共通 vocabulary が必要になった場合は、\`hasData\` の方が
+共通 vocabulary が必要になった場合は、`hasData` の方が
 「現在利用可能な Output がある」という semantics を表しやすい候補となる。
 
-\`\`\`ts
+```ts
 const hasData = computed(() => data.value !== undefined)
-\`\`\`
+```
 
-ただし \`hasData\` は \`hasSucceeded\` と同義ではない。
+ただし `hasData` は `hasSucceeded` と同義ではない。
 使用箇所が Savability の1か所だけなら Page-local な判定を優先し、
 繰り返し利用や明確な読みやすさの改善が確認できた時点で共通 API 化を検討する。
 valid Output として undefined を扱わない current QueryExecution contract は維持する。
@@ -666,18 +666,18 @@ valid Output として undefined を扱わない current QueryExecution contract
 
 1. **Save policy:** 初回 failure と refresh failure の両方を Save 不可とする方針は、
    current Query / Server contract と整合するか。retained Form を維持しても provenance の
-   別 \`ref\` が不要と言えるか。
+   別 `ref` が不要と言えるか。
 2. **Input availability:** Source 未取得・再取得失敗時に Form を表示しつつ
    input も disable すべきか。編集を許すなら retry success による Form replacement が
    未保存入力を破棄することをどう扱うか。
-3. **Validation scope:** 今回 \`TravelPlanEditForm.isValid\` を導入する具体的根拠と
+3. **Validation scope:** 今回 `TravelPlanEditForm.isValid` を導入する具体的根拠と
    最小のルールは何か。Browser HTML constraint / Domain invariant / Server validation を
    混同していないか。
-4. **API vocabulary:** \`hasData\` の共通化に実際の必要性があるか。
-   \`dataNotUndefined\` / \`dataUndefined\` より読みやすくても、今は
-   \`query.data.value !== undefined\` を維持する方が自然か。
-5. **Abstraction boundary:** Page-local \`computed canSave\` と handler guard に留め、
-   PageModel / \`useAsTravelPlanEditForm\` / generic state を導入しない判断は適切か。
+4. **API vocabulary:** `hasData` の共通化に実際の必要性があるか。
+   `dataNotUndefined` / `dataUndefined` より読みやすくても、今は
+   `query.data.value !== undefined` を維持する方が自然か。
+5. **Abstraction boundary:** Page-local `computed canSave` と handler guard に留め、
+   PageModel / `useAsTravelPlanEditForm` / generic state を導入しない判断は適切か。
 6. **Tests:** first pending/failure/retry、refresh pending/failure/recovery、
    retained Form、valid/invalid Form、in-flight Update 中の多重送信抑止を
    実ページテストでどこまで検証すべきか。
