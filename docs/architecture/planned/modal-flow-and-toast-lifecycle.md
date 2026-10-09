@@ -99,6 +99,13 @@ Modal submits Command
 Client が completion を観測できなかった場合は **outcome unknown** であって、
 成功とも失敗とも推定しない。古い Modal pending や「保存成功」Toast を無条件で復元しない。
 
+**リロード後の一度の Query 再取得は、旧 invocation の terminal outcome の証明ではない。**
+新 runtime の Query が取得した時点では旧 Command が server でまだ処理中であり、
+その Query response の後に旧 Command が commit する順序もあり得る。
+Query はその取得時点の server state の観測であり、過去の Command の成否確定とは区別する。
+結果が変わっていないことだけを根拠に旧送信の失敗を断定したり、
+非冪等な操作を自動再送したりしない。
+
 重複実行が問題になる operation なら server-side idempotency key、version check、
 operation ID / status endpoint 等を **具体的な Server contract** として検討する。
 client-side の `clear()`、Abort、画面遷移制御、Toast 永続化は server-side rollback や
@@ -126,6 +133,36 @@ revision gate や「古い invocation の完了を無効化する」仕組みを
 `watchCommandExecution` は close、toast、navigation、Query refresh 等の
 imperative reaction を扱い、Command output を declarative 表示用の別 `ref` へ mirror しない。
 Modal を開いている間に出す data / error は Execution State から必要な形へ導出する。
+
+### Reopened flow and old result snapshot（再 open と旧結果の混入）
+
+close reaction だけを current flow identity で guard しても、**表示用 result の分離は保証されない**。
+`CommandExecution.data / error` は current flow の結果ではなく、同じ Execution の
+**最後に完了した invocation の snapshot** である。
+
+```text
+flow A: Command pending → Modal close
+flow B: new Modal open, same CommandExecution を参照
+flow A: failure completion
+→ shared error snapshot に A の失敗が反映
+→ B が error をそのまま表示すると A の結果が混入
+```
+
+`clear()` は表示 snapshot の reset であり、A の request / completion を無効化しない。
+B の open 時に `clear()` しても、後で A が完了すれば shared snapshot は再更新される。
+
+**具体的な候補**は、独立した Modal flow ごとに Execution instance を分け、
+flow B の declarative UI は B が所有する Execution State だけを表示する方法。
+ただし、flow A を閉じた後も A の完了を Toast / Query refresh 等へ接続するなら、
+その Execution / completion reaction の owner は A の表示 lifetime より長く生存する必要がある。
+分離しただけで Page 破棄後の通知を保証するわけではない。
+
+同じ Execution を複数 flow で共有する requirement がある場合は、invocation と
+flow の対応付けを明示的に検討する。現行 `CommandExecution.completion` /
+`watchCommandExecution` は **公開 invocation ID を持たない**ため、
+既存 API だけで各 snapshot を flow identity に安全に分類できるとは想定しない。
+この問題を理由に旧 invocation の completion を捨てたり、Execution に
+client-side revision gate を先行追加したりしない。
 
 ### Page transition during submission（送信中の画面遷移）
 
@@ -180,23 +217,29 @@ generic Modal framework の設計根拠にしない。
 
 1. Modal の分岐・back・cancel・再 open で古い step / form が意図せず残らない。
 2. pending / error / data は CommandExecution の state を参照し、Modal 固有の mirror を作らない。
-3. Modal close 中または別 flow を open 中に旧 invocation が完了しても、誤った close / 状態上書きを起こさない。
-4. App-wide Toast が同一 SPA runtime の navigation 前後で意図どおり表示される。
-5. Page の unmount 後の completion notification が、採用した owner scope の contract と一致する。
-6. Browser reload で古い Modal / Toast を不適切に復元せず、server の最新状態を Query で再照会する。
-7. リロード直前の送信結果不明時に、根拠なく success / failure を表示したり危険な再送を行わない。
-8. 実ブラウザーで keyboard / focus / overlay / SSR hydration と遷移・reload を確認する。
+3. flow A の pending 中に close → flow B を open → A が完了した場合、B の close / step だけでなく、
+   B の表示用 `data / error` に A の結果が混入しない。B open 時の `clear()` だけでは防げないことも検証する。
+4. flow ごとに Execution を分ける場合も、A の完了を通知する reaction の寿命と責務を明示する。
+5. App-wide Toast が同一 SPA runtime の navigation 前後で意図どおり表示される。
+6. Page の unmount 後の completion notification が、採用した owner scope の contract と一致する。
+7. Browser reload で古い Modal / Toast を不適切に復元せず、新しい Query が観測した状態を表示する。
+8. 旧 Command が未完了の間にリロード後の Query が先に成功し、その後旧 Command が commit
+   する順序を検証する。単発 Query から terminal outcome を誤認して再送しない。
+9. 実ブラウザーで keyboard / focus / overlay / SSR hydration と遷移・reload を確認する。
 
 ## Open decisions（実装前に決めること）
 
 - 送信中の close / Escape / backdrop click / SPA navigation を許すか。閉じられるときでも
   Command は独立継続とするか、UI に確認を挟むか。
 - Modal 再 open を新規 flow とするか、未完了入力を resume させるか。
+- 旧 flow の completion が新 flow の表示用 `data / error` に混入しないよう、
+  flow ごとに Execution を分離するか。共有する必要があるならどの operation-level contract で対応付けるか。
 - Modal を閉じた後の success / failure をどこへ通知するか（toast、inline UI、両方）。
 - 送信中に Page を離れた後も completion を通知する保証が必要か。
   必要な場合、その Execution / reaction を誰が、どの scope で所有するか。
 - Toast の queue / duplicate / expiration / accessibility と reload 時の初期化方針。
-- 結果不明の操作で再照会・冪等性・server-side operation tracking が必要になる具体要件。
+- 結果不明の操作で、単発 Query による現在状態の観測で十分か、server-side idempotency /
+  operation status による旧 invocation の結果確定まで必要な具体要件があるか。
 - 一般化が必要になるだけの複数 Modal / Operation が成立するか。
 
 ## Implementation policy（実装上の留意点）
