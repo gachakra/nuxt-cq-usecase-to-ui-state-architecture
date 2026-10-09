@@ -182,10 +182,35 @@ Frontend の状態は stale になり得るため、Presentation の検証 を �
 Form 固有で一意な 純粋な検証 は Form companion が所有してよい。
 
 ```text
-TravelPlanEditForm.validate(...)
+TravelPlanEditForm.isValid(form)
 ```
 
 Rule 数や 方針 が増え、独立 責務 になった場合だけ `validations/` へ分離する。
+
+現在の TravelPlan Edit は、複数 field にまたがる独立した validation policy の具体例。
+Page が利用する concept-owned API は Form companion に残し、検証の実体へ薄く委譲する。
+
+```text
+Page
+→ TravelPlanEditForm.isValid(form)
+  → presentation/validations/TravelPlanEditFormValidation.isValid(form)
+    → support/DateTime/DateTimes.isValidYmd(date)
+```
+
+Validation は Form を `import type` だけで参照する。runtime dependency は Form → Validation とし、
+Validation から Form companion を呼び戻す cycle を作らない。これは独立 policy が成立したときの
+配置例であり、すべての Form に専用 Validation file を要求するものではない。
+
+| Owner | TravelPlan Edit で所有する責務 |
+| --- | --- |
+| Support の `DateTimes.isValidYmd` | 指定形式の年月日の実在性。default は `YYYY-MM-DD`、対応形式は `YmdFormat` が列挙し、日付間の順序や Form の規則は知らない |
+| `TravelPlanEditFormValidation` | 日付の実在性を利用し、`startDate <= endDate` と他 field の Form content validity を判定する。入力は変更しない |
+| `TravelPlanEditForm.orderDates` | 両日付が有効で逆順のときだけ、新しい Form を返す pure / non-mutating な入力表現の調整 |
+| Page | 両 date input の `change` 後に調整を実行する timing と、Execution lifecycle を含む `canEdit` / `canSave` |
+
+`orderDates` は Form 全体の validity を前提にせず、`fromPlan` / `isValid` / `toUpdateInput` から
+暗黙には呼ばない。具体的な入力・保存 policy と検証範囲は
+[TravelPlan Edit の検証済み例](planned/form-editing-lifecycle.md#current-travelplan-verified-example検証済みの実装例)を参照する。
 
 ## Execution State and Presentation State（実行状態とプレゼンテーション状態）
 

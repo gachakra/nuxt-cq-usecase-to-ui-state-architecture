@@ -45,7 +45,7 @@ const renameUseCase = useTravelPlanRenameUseCase()
 const findQuery = createQueryExecution(
   `travel-plan:overview:${planId}`,
   findUseCase,
-  () => ({ planId }),
+  () => planId,
   { initial: 'server' },
 )
 

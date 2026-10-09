@@ -71,6 +71,8 @@ export type QueryBuilder<Query> = () => Query
  *
  * `initial: server` の Output は Nuxt payload を経由できる serialize-safe / browser-safe な
  * representation であることを caller 側の contract とする。
+ * `hasData` は current snapshot の存在だけを data !== undefined で導出する。
+ * AsyncData の handler output / payload reuse policy や最新 lifecycle の判定は変更しない。
  */
 export function createQueryExecution<Query, Output>(
   key: string,
@@ -112,6 +114,8 @@ export function createQueryExecution<Query, Output>(
   const pending = asyncData.pending
   const status = asyncData.status as Ref<ExecutionStatus>
 
+  const hasData = computed(() => data.value !== undefined)
+
   // error 更新時の同期 watcher ではまだ false の場合があるため、
   // error の存在ではなく status による lifecycle の判定として公開する。
   const hasFailed = computed(
@@ -138,6 +142,7 @@ export function createQueryExecution<Query, Output>(
     error,
     execute,
     key,
+    hasData,
     hasFailed,
     hasSucceeded,
     pending,

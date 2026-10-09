@@ -273,6 +273,7 @@ QueryExecution は可能な限り次の vocabulary を維持する。
 data
 error
 status
+hasData
 hasFailed
 hasSucceeded
 pending
@@ -281,6 +282,22 @@ execute
 clear
 refresh
 ```
+
+`hasData: ComputedRef<boolean>` は `computed(() => data.value !== undefined)` による
+current snapshot の存在判定とする。Output 型に含まれる `null` / `false` / `0` / 空文字も true とし、
+truthiness に置き換えない。`hasSucceeded` は最新 Query lifecycle の success 判定であり、非同義とする。
+
+現在の factory は AsyncData の default 値を指定しない。cache がない初回未取得・取得中は false、
+retained data がある refresh pending では true、failure / `clear()` によって data が
+`undefined` へ戻ると false となる。refresh 開始だけを理由に既存 data を消さない。
+
+`hasData` に freshness、Form provenance / validity、Edit / Save permission を含めない。
+操作可否は具体 Page が computed で合成する。CommandExecution へ機械的に同じ API を追加しない。
+AsyncData の handler output / payload reuse policy も変更しない。
+
+Query の同期 watcher では data / error が status より先に更新される場合がある。
+`onDataUpdated` 内で `hasSucceeded`、`onFailure` 内で `hasFailed` を追加 guard にせず、
+受け取った data / error を reaction / Presentation projection の根拠にする。
 
 ### 4.3 Command
 

@@ -422,7 +422,7 @@ Presentation validation は server-authoritative business rule の代替にし�
 単純かつ Form 固有で一意な pure validation は same-name companion object に置いてよい。
 
 ```text
-TravelPlanEditForm.validate(form)
+TravelPlanEditForm.isValid(form)
 ```
 
 rule 数が増える、複数 policy がある、複数 UI で再利用する、message construction が独立する等の場合のみ `validations/` へ分離する。
@@ -430,6 +430,27 @@ rule 数が増える、複数 policy がある、複数 UI で再利用する、
 ```text
 validations/TravelPlanEditFormValidation.ts
 ```
+
+現在の TravelPlan Edit は、複数 field にまたがる独立 policy が成立した具体例とする。
+Page の公開 API は `TravelPlanEditForm.isValid(form)` に残し、Form companion は
+`TravelPlanEditFormValidation.isValid(form)` へ薄く委譲する。常に専用 Validation file を分離する
+強制ルールにはしない。判定は pure / non-mutating とし、Execution lifecycle や Save permission を含めない。
+
+Validation は `TravelPlanEditForm` を `import type` のみで参照する。runtime dependency は
+Form → Validation の一方向とし、Validation → Form companion の呼び戻しで cycle を作らない。
+
+この例では responsibility を次のように分ける。
+
+- `support/DateTime/DateTimes.isValidYmd`: 固定幅の実在する年月日を検査する汎用 utility。
+  default は `YYYY-MM-DD`、対応形式は `YmdFormat` が所有し、Form や日付間の順序を知らない。
+- `TravelPlanEditFormValidation`: 日付の実在性と `startDate <= endDate`、他 field の content validity。
+  HTTP Request Schema を参照せず、server-authoritative business rule の代替にしない。
+- `TravelPlanEditForm.orderDates`: 両日付が有効で逆順のときだけ交換した新しい Form を返す。
+  元の Form と他 field を変更せず、不要なら元の参照を返す。Form 全体の validity は前提にしない。
+- Page: 両 date input の `change` で、通常の `v-model` 更新後の Form に調整を明示適用する。
+  `fromPlan` / `isValid` / `toUpdateInput` や Form 全体の watch に暗黙の swap を入れない。
+
+この input adjustment と Save policy は TravelPlan Edit の具体要件であり、他の Form へ一律適用しない。
 
 Validation は「何が invalid か」を判定する。
 

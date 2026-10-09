@@ -277,7 +277,7 @@ optional source を Form representation へ正規化し、`undefined` なら `ne
 返す。blank Form の生成は編集元 data の取得成功や Save availability を意味しない。
 取得失敗時に保持中の Form を blank へ戻す用途には使わない。
 このページでの再取得は保存後とボタン操作に限り、
-取得データで毎回 Form を置き換える。編集中の自動再取得は導入しない。
+取得 data の更新を観測して Form を置き換える。編集中の自動再取得は導入しない。
 Command 成功時に「保存しました」を表示して
 `refreshPlan()` から Query を refresh し、Query watcher が受け取った data から Form を
 構築し直す。保存から再取得が終わるまで入力を disable し、再取得失敗時は Form を保持する。
@@ -285,10 +285,32 @@ Command 成功時に「保存しました」を表示して
 次の再取得成功時に取得 data で Form を置き換える。専用の破棄操作と `canDiscard` は設けず、
 ページ離脱で local Form の lifecycle を終える。保存開始時に前回の error / success feedback、
 再取得開始時に前回の error feedback を解除する。
-今回の変更は Form existence を Query data existence から分離する範囲に限る。
-初回取得失敗後の Save availability、Form provenance、validity は次の設計・実装段階で扱い、
-現在の保存 handler は `isBusy` のみで実行中の操作を抑止する。
-pure conversion は Form companion が所有し、この slice に reactive Presenter は追加しない。
+
+PR #25 では、初回取得前・取得失敗中・refresh pending / failure 中の入力と保存も停止する
+TravelPlan Edit 固有の UX policy を実装した。`QueryExecution.hasData` は `data !== undefined` による
+current snapshot の存在であり、`hasSucceeded`（最新 lifecycle の success）とは別の意味を持つ。
+retained data がある refresh pending では `hasData=true` / `hasSucceeded=false`、failure / clear により
+data が undefined になれば `hasData=false`。null / false / 0 / 空文字も存在する Output として扱う。
+
+Page は `formDataReady = hasSucceeded && hasData`、`canEdit = formDataReady && !isSaving`、
+`canSave = canEdit && TravelPlanEditForm.isValid(form)` を computed で導出する。
+fieldset は `!canEdit`、保存ボタンと handler の入口は同じ `canSave` を使い、
+invalid Form は取得成功後に修正できる。再取得は `isBusy` だけで抑止し、Form validity に連動させない。
+Update success 後の GET failure では保存成功 feedback と retained Form を保持し、
+取得失敗の feedback / 再取得導線で Query だけを復旧する。これは lost update / 競合防止の保証ではない。
+
+content validity の公開 API は `TravelPlanEditForm.isValid(form)`、複数 field の検証の実体は
+`TravelPlanEditFormValidation` に薄く委譲する。Validation の Form 参照は type-only とし、
+runtime cycle を作らない。実在する年月日の検査は `DateTimes.isValidYmd`、日付順序と他 field の規則は
+Presentation Validation、non-mutating な日付交換は `TravelPlanEditForm.orderDates`、
+両 date input の `change` で適用する timing は Page が所有する。
+取得・判定・保存変換には暗黙の swap を入れず、逆転した取得値もそのまま表示する。
+
+Query watcher は data が success status より先に更新される場合があるため、
+`onDataUpdated` の Form 反映に `hasSucceeded` / `canSave` guard を加えない。
+pure conversion / input adjustment は Form companion が所有し、この slice に reactive Presenter は追加しない。
+dirty / baseline / provenance の別 state、未保存入力の自動 refresh 保護、server-side version check も追加しない。
+具体条件と今後の設計候補は [Form Editing Lifecycle](architecture/planned/form-editing-lifecycle.md) に整理する。
 
 overview は `travel-plan:overview:<id>`、edit は `travel-plan:edit:<id>` を Query key とする。
 同じ resource を取得しても、overview の failure / pending 等を edit の Form 初期化へ
@@ -325,8 +347,13 @@ same key では data / error / status を共有する。初期 Query data の un
 開始時の feedback 解除 → Form 置換も検証する。専用の破棄ボタンが存在しないこと、
 overview failure の分離、Rename 後の edit 入場時の取得も確認する。
 Repository は test double とし、HTTP 自体は上記 HTTP Vertical Slice test が検証する。
-production build の browser では別途、保存・Query refresh・
-ページ遷移・SSR / hydration 後の入力・既存 Rename を確認する。
+PR #25 では、初回 idle / pending / failure と refresh pending / failure の入力・保存停止、
+直接 submit の guard、invalid Form の修正、Command pending 中の二重送信抑止、Command failure 後の再保存、
+保存成功と GET failure の区別、両日付の input → change による pure swap も検証した。
+`tests/ui/createQueryExecution.test.ts` は実 factory と AsyncData test double で `hasData` の状態遷移と
+hydration 相当の初期 snapshot / falsy Output を確認し、Form / DateTimes の境界条件は
+`tests/contexts/TravelPlanPresentation.test.ts` / `tests/support/DateTimes.test.ts` が検証する。
+実 Nuxt browser E2E による SSR / hydration / focus の検証は未実施で、これらの自動テストとは区別する。
 
 ### HTTP Errors
 

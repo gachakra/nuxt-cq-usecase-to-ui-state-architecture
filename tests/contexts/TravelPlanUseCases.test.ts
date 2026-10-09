@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   createSSRApp,
   defineComponent,
@@ -15,7 +15,6 @@ import {
   TravelPlanRepositoryErrorCode,
 } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/errors/TravelPlanRepositoryError'
 import { registerTravelPlanRepository } from '~/contexts/Travel/kernel/TravelPlan/providers/travelPlanRepository'
-import type { TravelPlanFindQuery } from '~/contexts/Travel/kernel/TravelPlan/usecases/dto/TravelPlanFindQuery'
 import {
   TravelPlanFindUseCaseError,
   TravelPlanFindUseCaseErrorCode,
@@ -43,9 +42,11 @@ const plan = TravelPlan.new({
 describe('TravelPlan UseCases', () => {
   it('returns a plan through the query UseCase', async () => {
     const repository = repositoryStub()
+    const findById = vi.spyOn(repository, 'findById')
     const { findUseCase } = await resolveUseCases(repository)
 
-    await expect(findUseCase.execute({ planId: plan.id })).resolves.toBe(plan)
+    await expect(findUseCase.execute(plan.id)).resolves.toBe(plan)
+    expect(findById).toHaveBeenCalledExactlyOnceWith(plan.id)
   })
 
   it('keeps the repository failure as the cause of a query failure', async () => {
@@ -63,7 +64,7 @@ describe('TravelPlan UseCases', () => {
     })
     const { findUseCase } = await resolveUseCases(repository)
 
-    const failure = await findUseCase.execute({ planId: plan.id }).catch(error => error)
+    const failure = await findUseCase.execute(plan.id).catch(error => error)
 
     expect(failure).toBeInstanceOf(TravelPlanFindUseCaseError)
     expect(failure).toBeInstanceOf(AppError)
@@ -95,11 +96,11 @@ describe('TravelPlan UseCases', () => {
 
 interface ResolvedUseCases {
 
-  readonly findUseCase: QueryUseCase<TravelPlanFindQuery, TravelPlan>
+  readonly findUseCase: QueryUseCase<TravelPlanId, TravelPlan>
 
   readonly renameUseCase: ReturnType<typeof useTravelPlanRenameUseCase>
 
-  readonly secondFindUseCase: QueryUseCase<TravelPlanFindQuery, TravelPlan>
+  readonly secondFindUseCase: QueryUseCase<TravelPlanId, TravelPlan>
 
   readonly secondRenameUseCase: ReturnType<typeof useTravelPlanRenameUseCase>
 }

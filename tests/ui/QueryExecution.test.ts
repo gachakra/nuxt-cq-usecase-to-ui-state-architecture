@@ -43,6 +43,7 @@ describe('watchQueryExecution', () => {
       data,
       error: ref(),
       execute: async () => undefined,
+      hasData: computed(() => data.value !== undefined),
       hasFailed: computed(() => false),
       hasSucceeded: computed(() => true),
       key: 'travel-plan:hydrated',
@@ -70,6 +71,7 @@ describe('watchQueryExecution', () => {
       data,
       error: ref(),
       execute: async () => undefined,
+      hasData: computed(() => data.value !== undefined),
       hasFailed: computed(() => status.value === ExecutionStatus.Error),
       hasSucceeded: computed(() => status.value === ExecutionStatus.Success),
       key: 'travel-plan:data-before-status',
@@ -80,6 +82,7 @@ describe('watchQueryExecution', () => {
     const form = ref<string>()
     const onDataUpdated = vi.fn((source: string) => {
       expect(execution.pending.value).toBe(true)
+      expect(execution.hasData.value).toBe(true)
       expect(execution.hasSucceeded.value).toBe(false)
       form.value = source
     })
@@ -105,6 +108,7 @@ describe('watchQueryExecution', () => {
       data: ref(),
       error,
       execute: async () => undefined,
+      hasData: computed(() => false),
       hasFailed: computed(() => true),
       hasSucceeded: computed(() => false),
       key: 'travel-plan:hydrated-failure',
@@ -132,6 +136,7 @@ describe('watchQueryExecution', () => {
       data,
       error: ref(),
       execute: async () => undefined,
+      hasData: computed(() => data.value !== undefined),
       hasFailed: computed(() => false),
       hasSucceeded: computed(() => true),
       key: 'travel-plan:updated',
@@ -191,6 +196,7 @@ describe('watchQueryExecution', () => {
       data: ref(),
       error,
       execute: async () => undefined,
+      hasData: computed(() => false),
       hasFailed: computed(() => true),
       hasSucceeded: computed(() => false),
       key: 'travel-plan:failure',
@@ -225,6 +231,7 @@ describe('watchQueryExecution', () => {
       data: ref(),
       error,
       execute: async () => undefined,
+      hasData: computed(() => false),
       hasFailed: computed(() => true),
       hasSucceeded: computed(() => false),
       key: 'travel-plan:repeated-failure',
@@ -253,6 +260,7 @@ describe('watchQueryExecution', () => {
       data: ref(),
       error,
       execute: async () => undefined,
+      hasData: computed(() => false),
       hasFailed: computed(() => true),
       hasSucceeded: computed(() => false),
       key: 'travel-plan:unexpected-failure',
