@@ -685,3 +685,40 @@ Query Data
 Query の `onDataUpdated` は current runtime の data synchronization / Presentation adaptation に利用できる。Command の `onSuccess` と両 watcher の `onFailure` は imperative reaction / Presentation projection に利用できる。browser-only operation は callback 側で runtime guard を行う。
 
 Execution State から template / computed で直接導出できるだけの loading / status 等を watcher で別 state に複製しない。
+
+## 13. UI feedback
+
+共通の visual Component は `app/ui/components/` が所有し、すべての名前への `App` prefix を
+必須にしない。現在の button は `Button.vue` / `ButtonVariant.ts`、CSS は `.ui-button` とする。
+
+Loading は `QueryExecution.pending` / `CommandExecution.pending` から declarative に導出し、
+`LoadingOverlay.active` へ渡す。Component は Execution の具体型、UseCase、cancellation、
+request ordering、多重実行 policy を知らない。範囲は Query / Command の分類ではなく、
+処理中に操作を止める必要がある UI 範囲で決める。初回取得は Inline / Skeleton、
+領域の再取得は Local、Form 保存は Full-screen を積極的に検討してよい。
+
+`LoadingOverlay` の default slot が対象領域。Local は slot を `inert` にして pointer / keyboard /
+focus を抑止し、領域外は操作できる。Full-screen は native `dialog.showModal()` の top layer と
+document の inert semantics を利用する。Tab / Escape で解除せず、CSS で document scroll を止める。
+inactive / unmount で dialog を終了する。`canEdit` / `canSave`、直接 submit の guard、Button の
+`busy` は Overlay と独立して保持する。独立 spinner の利用要件がなければ分離しない。
+
+Toast は Page / PageModel が `watchCommandExecution(...).onSuccess` 等から追加する imperative
+UI reaction。Application / Infrastructure / Execution / Context Presenter 内で直接操作しない。
+Error 通知は `UiError.userMessage` を使い、Query failure の持続的な Error / Retry UI を残す。
+Command success と後続 Query refresh failure は別の outcome とする。
+
+Global Toast は app-wide の表示 lifetime を意味し、自前 Store を要求しない。
+現在は `app/ui/feedback/ToastNotifications` の薄い UI adapter を通して `vue-toastflow` を利用し、
+library が identity / FIFO queue / timer / rendering を所有する。`support/` / `framework/` に置かず、
+独自 reactive state と library state を二重管理しない。
+`.client` Nuxt plugin が app ごとに library を初期化し、root の `ClientOnly` 内に library の
+`ToastContainer` を置く。SSR は stateless no-op、client は app instance の lifetime とし、
+app unmount で library の timer / queue を終了する。Page unmount では終了しない。
+
+標準は Close Button による明示終了、自動消去なし、本文 click で閉じない。
+通知ごとの時間指定は最低 15 秒、Hover で残り時間を停止する。同時表示は 3 件、超過分は
+library の FIFO queue で待機し、未読の同じ type / message は library が coalesce する。
+SPA navigation では維持し、full reload では復元しない。
+Page 破棄後に Command が完了した場合の通知保証、Modal identity、reload 後の outcome recovery
+は今回の保証対象にせず、PR #27 の Planned な論点を確定仕様へ昇格させない。

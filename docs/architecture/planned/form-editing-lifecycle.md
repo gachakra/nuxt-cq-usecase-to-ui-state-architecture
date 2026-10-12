@@ -566,10 +566,13 @@ callback 内に `hasSucceeded` / `canSave` の guard を加えない。
 再取得の前提にしない。failure でも Form と error feedback / 再取得導線を保持し、
 recovery の data で Form を置換して、最新の lifecycle と validity から操作可否を導出する。
 
-Update success は「保存しました。」を表示し、関連 Query を refresh する synchronization point とする。
+Update success は Global Toast で「保存しました。」を表示し、関連 Query を refresh する synchronization point とする。
 その後の GET failure でも保存成功 feedback と Form を保持し、取得失敗の feedback と
 再取得ボタンを表示する。復旧のために Update を再送せず、Query だけを refresh する。
-保存開始時は前回の error / success feedback、再取得開始時は前回の error feedback を解除する。
+保存開始時と再取得開始時に前回の Page-local error feedback を解除する。
+成功 Toast は利用者が閉じるまで SPA navigation を含めて保持する。保存中は `isSaving` から導出した
+Full-screen Loading Overlay、retained Query data の再取得中は Local Overlay を表示する。
+Overlay は既存の `canEdit` / `canSave` / 直接 submit guard を置き換えない。
 
 専用の破棄・復元ボタンと `canDiscard` は現在の UI に設けず、ページ離脱で local Form の lifetime を終える。
 
@@ -607,12 +610,15 @@ Form 全体の validity は前提にしない。編集用の入力表現を調�
   hydration 相当の初期値、retained refresh / failure / recovery / clear、falsy Output。
 - `tests/contexts/TravelPlanPresentation.test.ts` / `tests/support/DateTimes.test.ts`: content validity、
   pure な日付交換、実在性・format・閏年・月末等の境界条件。
-- `tests/ui/TravelPlanPages.test.ts`: 実 Page / AppButton と DOM event による操作抑止、直接 submit、
+- `tests/ui/TravelPlanPages.test.ts`: 実 Page / Button と DOM event による操作抑止、直接 submit、
   invalid Form の修正、Query recovery、二重送信抑止、Update success と GET failure の区別、両日付の input → change。
 - `tests/contexts/TravelPlanUpdateFlow.test.ts`: HTTP / JSON を含む既存 Update・Value Semantics・Rename の回帰。
 
 これらは Nuxt AsyncData を test double で代替する unit / page / HTTP flow test。
 実 Nuxt browser E2E による SSR / hydration / focus の確認を実施済みとはしない。
+UI Feedback の変更では production build を Chrome で手動確認している。
+自動 E2E suite の追加とは区別し、具体的な検証範囲は
+[UI Feedback の検証](../../implementation-notes.md#ui-feedback-loading--global-toast)を参照する。
 dirty / baseline、編集中の自動 refresh による未保存入力の保護、server-side version check、
 generic Form / validation framework、Create operation、PageModel / Presenter の追加は今回の scope 外。
 

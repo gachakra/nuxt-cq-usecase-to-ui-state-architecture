@@ -4,7 +4,7 @@ import { computed } from 'vue'
 import type { TravelPlan } from '~/contexts/Travel/kernel/TravelPlan/domain/entities/TravelPlan'
 import { TravelPlanStatus } from '~/contexts/Travel/kernel/TravelPlan/domain/enums/TravelPlanStatus'
 import { TravelPlanRenameForm } from '~/contexts/Travel/kernel/TravelPlan/presentation/view-models/TravelPlanRenameForm'
-import AppButton from '~/ui/components/AppButton.vue'
+import Button from '~/ui/components/Button.vue'
 
 const props = defineProps<{
   form: TravelPlanRenameForm
@@ -95,13 +95,13 @@ function submit(): void {
             autocomplete="off"
             @input="updateTitle"
           >
-          <AppButton
+          <Button
             type="submit"
             :busy="isSaving"
             :disabled="form.title.trim().length === 0"
           >
             {{ isSaving ? '保存中' : '保存する' }}
-          </AppButton>
+          </Button>
         </div>
       </form>
     </div>

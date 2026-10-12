@@ -20,5 +20,5 @@ export default defineNuxtConfig({
     dirs: [],
   },
 
-  css: ['~/ui/assets/styles/main.css'],
+  css: ['vue-toastflow/styles.css', '~/ui/assets/styles/main.css'],
 })

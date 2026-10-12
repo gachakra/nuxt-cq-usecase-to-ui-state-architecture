@@ -11,8 +11,10 @@ import { createCommandExecution } from '~/framework/cq-execution/command/createC
 import { watchCommandExecution } from '~/framework/cq-execution/command/watchCommandExecution'
 import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
 import { watchQueryExecution } from '~/framework/cq-execution/query/watchQueryExecution'
-import AppButton from '~/ui/components/AppButton.vue'
-import { AppButtonVariant } from '~/ui/components/AppButtonVariant'
+import Button from '~/ui/components/Button.vue'
+import { ButtonVariant } from '~/ui/components/ButtonVariant'
+import LoadingOverlay from '~/ui/components/LoadingOverlay.vue'
+import { ToastNotifications } from '~/ui/feedback/ToastNotifications'
 
 
 /* ===== Meta ===== */
@@ -29,6 +31,7 @@ const planId = TravelPlanId.parse('demo')
 
 const findUseCase = useTravelPlanFindUseCase()
 const updateUseCase = useTravelPlanUpdateUseCase()
+const notifications = ToastNotifications.use()
 
 
 /* ===== Command / Query Executions ===== */
@@ -48,7 +51,6 @@ const updateCommand = createCommandExecution(updateUseCase)
 // 取得 data の反映は Query watcher が行う。Form の存在は取得成功や保存可否を意味しない。
 const form = ref(TravelPlanEditForm.fromPlan(findQuery.data.value))
 const errorMessage = ref<string>()
-const successMessage = ref<string>()
 
 const isFetching = computed(() => findQuery.pending.value)
 const isSaving = computed(() => updateCommand.pending.value)
@@ -80,7 +82,7 @@ watchCommandExecution(updateCommand, {
   onSuccess() {
     // Update の成功は refresh failure でも保持する。復旧は Query の再取得で行う。
     // Form 更新は Query watcher に集約し、refresh 中・失敗中の入力は canEdit で停止する。
-    successMessage.value = '保存しました。'
+    notifications.success('保存しました。')
     void refreshPlan()
   },
   onFailure(error) {
@@ -97,7 +99,6 @@ async function savePlan(): Promise<void> {
   }
 
   errorMessage.value = undefined
-  successMessage.value = undefined
 
   await updateCommand.execute(
     planId,
@@ -121,79 +122,80 @@ function orderDates(): void {
 </script>
 
 <template>
-  <div class="page edit-page">
-    <RouterLink class="text-button" to="/">← 旅行プランへ戻る</RouterLink>
+  <LoadingOverlay :active="isSaving" full-screen label="旅行プランを保存しています…">
+    <div class="page edit-page">
+      <RouterLink class="text-button" to="/">← 旅行プランへ戻る</RouterLink>
 
-    <section class="workspace" aria-labelledby="edit-title" :aria-busy="isBusy">
-      <div class="section-heading">
-        <div>
-          <p class="kicker">PLAN YOUR JOURNEY</p>
-          <h1 id="edit-title">旅行プランを編集</h1>
+      <section class="workspace" aria-labelledby="edit-title" :aria-busy="isBusy">
+        <div class="section-heading">
+          <div>
+            <p class="kicker">PLAN YOUR JOURNEY</p>
+            <h1 id="edit-title">旅行プランを編集</h1>
+          </div>
         </div>
-      </div>
 
-      <div v-if="errorMessage" class="message message--error" role="alert">
-        <span>{{ errorMessage }}</span>
-        <AppButton v-if="findQuery.hasFailed.value" :busy="isBusy" @click="refreshPlan">
-          もう一度読み込む
-        </AppButton>
-      </div>
-      <p v-if="successMessage" class="message message--success" role="status">
-        {{ successMessage }}
-      </p>
-      <p v-if="isFetching" role="status">旅行プランを読み込んでいます…</p>
+        <div v-if="errorMessage" class="message message--error" role="alert">
+          <span>{{ errorMessage }}</span>
+          <Button v-if="findQuery.hasFailed.value" :busy="isBusy" @click="refreshPlan">
+            もう一度読み込む
+          </Button>
+        </div>
+        <p v-if="isFetching" role="status">旅行プランを読み込んでいます…</p>
 
-      <form class="edit-form" @submit.prevent="savePlan" @input="successMessage = undefined">
-        <fieldset :disabled="!canEdit">
-          <legend class="visually-hidden">編集可能な基本情報</legend>
+        <LoadingOverlay :active="isFetching && findQuery.hasData.value" label="旅行プランを読み込んでいます…">
+          <form class="edit-form" @submit.prevent="savePlan">
+            <fieldset :disabled="!canEdit">
+              <legend class="visually-hidden">編集可能な基本情報</legend>
 
-          <label for="edit-plan-title">プラン名</label>
-          <input id="edit-plan-title" v-model="form.title" required maxlength="80">
+              <label for="edit-plan-title">プラン名</label>
+              <input id="edit-plan-title" v-model="form.title" required maxlength="80">
 
-          <label for="edit-destination">行き先</label>
-          <input id="edit-destination" v-model="form.destination" required>
+              <label for="edit-destination">行き先</label>
+              <input id="edit-destination" v-model="form.destination" required>
 
-          <div class="edit-form__dates">
-            <div>
-              <label for="edit-start-date">出発日</label>
-              <input id="edit-start-date" v-model="form.startDate" type="date" required @change="orderDates">
-            </div>
-            <div>
-              <label for="edit-end-date">帰着日</label>
-              <input id="edit-end-date" v-model="form.endDate" type="date" required @change="orderDates">
-            </div>
-          </div>
+              <div class="edit-form__dates">
+                <div>
+                  <label for="edit-start-date">出発日</label>
+                  <input id="edit-start-date" v-model="form.startDate" type="date" required @change="orderDates">
+                </div>
+                <div>
+                  <label for="edit-end-date">帰着日</label>
+                  <input id="edit-end-date" v-model="form.endDate" type="date" required @change="orderDates">
+                </div>
+              </div>
 
-          <label for="edit-description">旅程の補足説明</label>
-          <textarea id="edit-description" v-model="form.description" rows="4" aria-describedby="description-help" />
-          <p id="description-help" class="edit-form__help">空欄で保存すると、補足説明を解除します。</p>
+              <label for="edit-description">旅程の補足説明</label>
+              <textarea id="edit-description" v-model="form.description" rows="4" aria-describedby="description-help" />
+              <p id="description-help" class="edit-form__help">空欄で保存すると、補足説明を解除します。</p>
 
-          <fieldset class="edit-form__highlights">
-            <legend>旅のハイライト</legend>
-            <p v-if="form.highlights.length === 0" class="edit-form__help">ハイライトはありません。</p>
-            <div v-for="(_, index) in form.highlights" :key="index" class="edit-form__highlight">
-              <label :for="`edit-highlight-${index}`" class="visually-hidden">ハイライト {{ index + 1 }}</label>
-              <input :id="`edit-highlight-${index}`" v-model="form.highlights[index]" required>
-              <AppButton
-                :variant="AppButtonVariant.Secondary"
-                :aria-label="`ハイライト ${index + 1} を削除`"
-                @click="form.highlights.splice(index, 1)"
-              >
-                削除
-              </AppButton>
-            </div>
-            <AppButton :variant="AppButtonVariant.Secondary" @click="form.highlights.push('')">
-              ハイライトを追加
-            </AppButton>
-          </fieldset>
+              <fieldset class="edit-form__highlights">
+                <legend>旅のハイライト</legend>
+                <p v-if="form.highlights.length === 0" class="edit-form__help">ハイライトはありません。</p>
+                <div v-for="(_, index) in form.highlights" :key="index" class="edit-form__highlight">
+                  <label :for="`edit-highlight-${index}`" class="visually-hidden">ハイライト {{ index + 1 }}</label>
+                  <input :id="`edit-highlight-${index}`" v-model="form.highlights[index]" required>
+                  <Button
+                    :variant="ButtonVariant.Secondary"
+                    :aria-label="`ハイライト ${index + 1} を削除`"
+                    @click="form.highlights.splice(index, 1)"
+                  >
+                    削除
+                  </Button>
+                </div>
+                <Button :variant="ButtonVariant.Secondary" @click="form.highlights.push('')">
+                  ハイライトを追加
+                </Button>
+              </fieldset>
 
-          <div class="edit-form__actions">
-            <AppButton type="submit" :busy="isBusy" :disabled="!canSave">{{ isSaving ? '保存中' : '保存する' }}</AppButton>
-          </div>
-        </fieldset>
-      </form>
-    </section>
-  </div>
+              <div class="edit-form__actions">
+                <Button type="submit" :busy="isBusy" :disabled="!canSave">{{ isSaving ? '保存中' : '保存する' }}</Button>
+              </div>
+            </fieldset>
+          </form>
+        </LoadingOverlay>
+      </section>
+    </div>
+  </LoadingOverlay>
 </template>
 
 <style scoped>
