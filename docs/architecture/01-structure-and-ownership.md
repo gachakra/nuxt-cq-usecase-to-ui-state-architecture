@@ -86,6 +86,38 @@ Logging technical mechanism
 
 Architecture 語彙や Context の意味 を `support/` へ逃がさない。
 
+#### Support extraction criteria（Support への抽出基準）
+
+`support/` への配置は、**利用回数ではなく operation の意味と ownership** で判断する。
+次が満たされれば、最初の concrete usage が1か所だけでも抽出してよい。
+
+- Domain / Context / UI purpose / この Architecture の固有 vocabulary を知らなくても、技術的・値レベルの semantics を説明できる。
+- 操作と戻り値の contract が小さく明確で、Named Operation にすることで caller の読みやすさ・discoverability が改善する。
+- 同じ意味での再利用が自然に見込め、抽象化・依存追加のコストが小さい。
+
+**Support は値の変換・検査など「どう処理するか」を所有する。
+その operation をどの入力に適用するか、結果を何と解釈するかは caller が所有する。**
+
+```text
+Strings.toUndefinedIfEmpty(value)
+→ '' のみを undefined にする string-level operation
+
+TravelPlanEditForm.toUpdateInput(form)
+→ description の '' を「値なし」と扱う Presentation policy
+→ 必要な箇所で上記 Support operation を呼ぶ
+
+DateTimes.isValidYmd(date)
+→ 単体の年月日の実在性を検査する technical operation
+
+TravelPlanEditFormValidation.isValid(form)
+→ 日付の順序を含む Form content validity を判定する Presentation policy
+```
+
+**Support 化を複数箇所での利用まで待つ必要はないが、初回から必ず抽出する義務もない。**
+単なる重複削減や予測だけで巨大な Utility Namespace / generic framework を先行構築せず、
+特定 field / Context / UI の意味判断を technical utility に吸収しない。
+Small Named Operation の抽出と architecture-level mechanism の導入は別の判断とする。
+
 ### `stores/`（アプリ全体の共有状態）
 
 特定 Context に自然に所有されない **application 全体で共有する Reactive State** を所有する。

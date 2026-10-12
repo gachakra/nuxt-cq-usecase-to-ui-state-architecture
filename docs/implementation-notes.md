@@ -896,20 +896,34 @@ Loggers.error(error, {
 
 ## Support
 
-`app/support/` の technical utility を、具体的な利用箇所が増えたものから充実させる。
+`app/support/` は Domain / Context / UI purpose / Architecture 固有の意味に依存しない
+技術的・値レベルの operation を所有する。
+**複数の concrete usage が成立してから抽出する、という条件は設けない。**
+semantics が明確で、命名により caller の可読性・discoverability が高まり、
+自然に再利用可能で abstraction cost が小さければ初回から抽出してよい。
+一方、初回からの抽出を義務とはせず、巨大な generic utility collection の先行実装を目的にしない。
 
-候補:
+具体例:
 
 ```text
-ZodUtil / Zod utilities
-Forms
-Numbers
-DateTimes
+Strings.toUndefinedIfEmpty(value)
+→ 空文字を undefined に変換するだけ。空白は保持する。
+TravelPlanEditForm.toUpdateInput(form)
+→ description の空文字を「値なし」と解釈し、この操作を選択する。
+
+DateTimes.isValidYmd(date)
+→ 年月日の実在性を検査する。
+TravelPlanEditFormValidation.isValid(form)
+→ Form 入力条件と日付の順序を判断する。
 ```
 
-generic utility collection を増やすこと自体を目的にしない。
+Support は「どう処理するか」、caller は「どこに使いどう意味付けるか」を所有する。
+単に使い回せそうという理由で特定 Form / Context の policy を `support/` に逃がさない。
+generic な String / Object / Number / DateTime / Zod helper 等が候補になり得るが、
+`Forms` のような巨大 Utility Namespace を先行作成する理由にはならない。
 
-Domain / Application / Architecture Meaning を持つ処理を `support/` に逃がさず、複数の concrete usage が成立したものから抽出する。
+確定基準は [Structure and Ownership](architecture/01-structure-and-ownership.md) と
+[Agent Architecture Rules](agent/architecture-rules.md) を参照する。
 
 ## Context Integration
 

@@ -722,11 +722,29 @@ Context-owned Presentation State の default placement は Context の `presenta
 
 Store から Repository / HTTP を直接呼び UseCase Boundary を bypass しない。
 
-`app/support/` は technical support code のために使用する。
+`app/support/` は、Domain / Context / UI purpose / Architecture-specific concept を知らずに
+意味が成立する、技術的・値レベルの operation を所有する。
 
-Domain / Application Meaning を generic utility として `support/` へ逃がさない。
+**Support への抽出に複数の利用箇所は必要ない。** 最初の concrete usage でも、
+semantic が小さく明確、Named Operation により caller が読みやすい、
+同じ意味での再利用が自然、abstraction cost が小さい場合は抽出してよい。
+反対に、最初からの抽出は義務ではなく、予想される利用回数だけで判断しない。
 
-Architecture-specific concept を generic utility として `support/` へ逃がさない。
+Support は技術的な処理・変換・検査を所有し、それを使うべきかという
+Domain / Application / Presentation policy は caller が所有する。
+
+```text
+Strings.toUndefinedIfEmpty(value) → '' のみを undefined に変換
+TravelPlanEditForm.toUpdateInput(form) → description に適用するかを決定
+
+DateTimes.isValidYmd(date) → 年月日の実在性を検査
+TravelPlanEditFormValidation.isValid(form) → 日付の順序など Form の条件を決定
+```
+
+Domain / Application Meaning、特定 field の UI policy、Architecture-specific concept を
+generic utility として `support/` へ逃がさない。
+「便利そう」という理由だけで巨大 Utility / generic framework を先行導入しない。
+詳細は [Structure and Ownership](../architecture/01-structure-and-ownership.md) を参照する。
 
 ## 15. Framework dependency direction
 
