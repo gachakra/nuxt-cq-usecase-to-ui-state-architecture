@@ -1,0 +1,410 @@
+# CQ UseCases and Execution（コマンド / クエリのユースケースと実行状態）
+
+この Architecture の中心は、命令的な Query / Command UseCase を Vue / Nuxt の Reactive State へ適応し、UI が 宣言的に利用できる形へ接続することにある。
+
+```text
+Imperative CQ UseCases
+        ↓
+Reactive Execution State
+        ↓
+Declarative UI
+```
+
+## UseCase boundary（ユースケース境界）
+
+Query と Command は UseCase レベル で意味を分離する。
+
+```text
+Query   = read
+Command = state change request
+```
+
+UseCase は Vue / Nuxt Reactive API を知らない。
+
+UseCase 実装内で使用しない例:
+
+```text
+ref
+reactive
+computed
+watch
+useAsyncData
+useFetch
+navigateTo
+useRouter
+```
+
+Router / toast / modal / focus 等の UI 操作 を UseCase が所有しない。
+
+具体的な UseCase は Context が所有し、Architecture 共通の `QueryUseCase` / `CommandUseCase` 契約 は `app/framework/cq-execution/` が所有する。
+
+## QueryExecution（クエリの実行状態）
+
+```text
+QueryUseCase
+→ createQueryExecution
+→ Nuxt AsyncData
+→ Reactive Execution State
+```
+
+Query は 読み取り向け ライフサイクル を持ち、次と自然に結びつく。
+
+```text
+Keyed Data Reuse
+SSR Execution
+Payload Hydration
+Deduplication
+Refresh / Revalidation
+```
+
+`createQueryExecution` は現在、次の順で 依存関係 / 方針 を受け取る。
+
+```text
+key
+useCase
+queryBuilder
+options
+```
+
+`queryBuilder` は初回だけでなく `execute()` / `refresh()` のたびに 現在の状態 から Query Input を組み立て直す。
+
+### Public vocabulary（公開ボキャブラリ）
+
+```text
+data
+error
+status
+hasData
+hasFailed
+hasSucceeded
+pending
+key
+execute
+clear
+refresh
+```
+
+`hasData` は `ComputedRef<boolean>` として、current data snapshot が `undefined` 以外かだけを
+`computed(() => data.value !== undefined)` から導出する。Output 型に含まれる `null` / `false` /
+`0` / 空文字も値ありとし、truthiness で判定しない。
+
+`hasSucceeded` は最新 Query lifecycle の success 判定であり、data の存在とは別の意味を持つ。
+現在の factory は AsyncData の default 値を指定しないため、状態の関係は次のようになる。
+
+| 状態 | current data | hasData | hasSucceeded |
+| --- | --- | --- | --- |
+| cache がない初回未取得・取得中 | `undefined` | false | false |
+| success で Output がある | Output（falsy 値も含む） | true | true |
+| refresh pending で前回 data を保持 | retained Output | true | false |
+| failure で default 値へ戻った後 | `undefined` | false | false |
+| `clear()` 後 | `undefined` | false | false |
+
+`hasData` は freshness、Form の取得元履歴・validity、編集・Save permission を保証しない。
+AsyncData の handler / payload reuse policy を変更する API でもなく、CommandExecution には追加しない。
+具体的な操作可否は Page が Execution lifecycle と Form validity 等を組み合わせて判断する。
+
+### Initial execution policy（初回実行方針）
+
+```text
+initial: 'server'
+→ SSR で自動実行
+→ client-side navigation でも必要に応じて自動実行
+
+initial: 'client'
+→ SSR では実行しない
+→ browser の準備後に自動実行
+
+initial: 'manual'
+→ server / client とも自動実行しない
+→ execute() / refresh() の 呼び出し側 が timing を決める
+```
+
+既定値:
+
+```text
+initial: 'server'
+lazy: false
+deep: false
+```
+
+`lazy` は automatic execution の navigation blocking 方針。
+
+`deep` は取得 object のネストした property を同じ identity を保ったまま変更し、その変更を リアクティブに観測する必要がある場合だけ `true` にする。既定は shallow な `false`。
+
+`initial: 'server'` の Query Output は Nuxt payload を通って browser へ渡り得るため、serialize 可能かつ browser へ公開してよい Domain / Application representation でなければならない。Execution は payload 化のために Presentation representation へ変換しない。
+
+## Query identity（クエリの同一性）
+
+QueryExecution の `key` は Query State の同一性。
+
+```text
+same key
+→ same 論理 Query 契約
+→ same Query State / cache identity
+→ 状態共有 の意図を持つ
+```
+
+同じ key が共有するのは `data` だけではない。現在の QueryExecution は Nuxt AsyncData を backing mechanism とするため、`error` / `status` / `pending` を含む Query lifecycle も同じ State identity として共有する。
+
+したがって、同じ Domain resource / UseCase / input を読むことだけでは same key の十分条件にならない。
+
+```text
+same resource
++ same UseCase
++ same input
+≠ 必ず same key
+```
+
+same key は、独立した複数 consumer が **同じ取得 lifecycle を意図的に共有したい** 場合に使用する。
+
+例えば、Header の通知 badge と Notification drawer が別々に同じ通知 Query を構成し、片方の refresh / failure / pending ももう片方から同じ状態として観測したい場合は same key が自然。
+
+```text
+Header Notification Badge
+        ↘
+         same Notification Query State
+        ↗
+Notification Drawer
+
+refresh / pending / error / data
+→ 両 consumer で共有
+```
+
+ただし、共通の親が一度 Query を構成して子へ props で data / state を渡せる単純な構成では、same key を使って暗黙に共有するよりその方が明示的でよい。same key は prop passing の代替として機械的に使わない。
+
+一方、ページ / route ごとに freshness expectation、error / retry、loading、Form 初期化等の lifecycle が異なるなら別 key とする。別ページへ入った時点で最新の authoritative state を取得し直したい場合も、前ページの Query State を共有しない。
+
+例えば TravelPlan の overview page と edit page は同じ TravelPlan を読むが、edit page は現在値から Form を構築し直す必要があり、overview page の failure / pending を引き継ぐ理由もない。この場合は UI scope ごとに別 key を使う。
+
+同じ key を共有する 呼び出し側 は、Query の意味、返す data 契約、execution function、`deep` 等の 共有 State に影響する設定を整合させる。
+
+UseCase + input から key を暗黙生成しない。
+
+```text
+UseCase
+→ Query key を知らない
+
+createQueryExecution 呼び出し側
+→ 論理 Query 契約 / 状態共有 の意図を key として明示
+```
+
+同じ UseCase / input でも、UI スコープ が異なり state sharing を意図しないなら別 key を使う。
+
+## CommandExecution（コマンドの実行状態）
+
+```text
+CommandUseCase
+→ createCommandExecution
+→ Custom CommandExecution
+→ Reactive Execution State
+```
+
+Command は 呼び出し自体に意味がある 操作単位の ライフサイクル を持つ。過去 result の存在を理由に新しい state change request を省略してはならないため、AsyncData を流用しない。
+
+### Public vocabulary（公開ボキャブラリ）
+
+```text
+data
+error
+status
+hasFailed
+hasSucceeded
+pending
+execute
+clear
+```
+
+Query 固有の `refresh` / キャッシュ規則 を対称性のためだけに持ち込まない。
+
+## Command concurrency semantics（コマンドの並行実行セマンティクス）
+
+各 `execute()` 呼び出しは独立した Application Operation として扱う。
+
+```text
+completion       → invocation-specific event
+data / error     → latest completed 結果スナップショット
+status / pending → 実行全体のライフサイクル
+```
+
+### Invariants（不変条件）
+
+- 各 invocation は success / failure completion を1回通知する。
+- 後発 invocation が先に完了しても、先発 completion を クライアント側 revision 等で無効化しない。
+- 未完了 invocation が1件以上あれば `status = pending`。
+- `pending === (status === Pending)` を維持する。
+- `data / error` は最後に完了した invocation の 結果スナップショット。
+- 新しい execution 開始時に既存 `data / error` を自動 clear しない。
+
+```text
+Success
+→ data = result
+→ error = undefined
+
+Failure
+→ data = undefined
+→ error = failure
+```
+
+したがって次は正当な state。
+
+```text
+pending = true
+data != undefined
+```
+
+新しい invocation が実行中でも、直前に完了した 結果スナップショット を表示し続けられる。
+
+### `clear()`（表示用状態のクリア）
+
+`clear()` は表示用 Reactive State と直近 completion snapshot の reset。
+
+```text
+clear()
+≠ request cancellation
+≠ Command cancellation
+≠ sent invocation invalidation
+≠ completion suppression
+```
+
+実行中 invocation は継続し、その completion は後から通常どおり反映される。
+
+### Invocation identity（呼び出しの識別）
+
+CommandExecution に Query key と同じ意味の State の同一性 は導入しない。
+
+内部 correlation が必要な場合は per-Execution の monotonic `invocationId` / `invocationSequence` を利用する。
+
+```text
+CommandExecution A
+├─ invocationId 1
+├─ invocationId 2
+└─ invocationId 3
+```
+
+これは デバッグ / ログ相関のための識別子。
+
+```text
+× latest-only control
+× older completion invalidation
+× cancellation
+× system-wide unique ID
+```
+
+`clear()` で sequence を再利用しない。異なる Execution instance 間では同じ numeric ID が存在し得る。
+
+具体的な UI 要件 がない限り 公開 completion / watcher / execute return へ露出させない。
+
+## State-driven UI（状態駆動UI）
+
+Execution State を UI State の 主要な情報源 とする。
+
+```ts
+const plan = computed(() => planFindQuery.data.value)
+const isFetching = computed(() => planFindQuery.pending.value)
+const isSaving = computed(() => planUpdateCommand.pending.value)
+const isLoading = computed(() => isFetching.value || isSaving.value)
+```
+
+UI 上の意味を持つ `computed` は Execution State の 二重管理 ではない。
+
+避ける形:
+
+```text
+Execution.pending
+→ watcher
+→ another ref isLoading
+```
+
+Execution が既に所有する `data / error / status / pending` を同じ意味の別 `ref` に mirror しない。
+
+## Execution watchers（実行状態の監視）
+
+`watchQueryExecution` / `watchCommandExecution` は Vue `watch` を CQ 語彙 へ構造化する 仕組み。
+
+```text
+Execution State / Completion
+        ↓
+Watcher
+        ↓
+Imperative UI reaction / Presentation projection
+```
+
+最小契約:
+
+```text
+Query
+- onDataUpdated
+- onFailure
+
+Command
+- onSuccess
+- onFailure
+```
+
+`pending` / `status` / `hasFailed` / `hasSucceeded` は 宣言的に利用するため、`onStarted` / `onSettled` は 具体的な必要性 が出るまで追加しない。
+
+### Query watcher（クエリの監視）
+
+`onDataUpdated` は data 同期 / Presentation への適応 hook。
+
+`immediate: true` の意味規則 により、SSR 中に取得した data、hydration 時点ですでに利用可能な data も 現在の実行環境での初回観測 として通知され得る。
+
+Form / ViewModel への synchronization はここで行ってよい。
+
+`onDataUpdated` は `undefined` を通知しない。同期 watcher は AsyncData の data 更新時、
+status が success になる前に呼ばれ得るため、callback の data を根拠に反映し、
+`hasSucceeded` を追加 guard にしない。data の存在と操作可否の判定は別に導出する。
+同様に `onFailure` は error 更新時、status が error になる前に呼ばれ得るため、
+callback の error を利用し、`hasFailed` を追加 guard にしない。
+
+### Command watcher（コマンドの監視）
+
+各 invocation の completion event を観測する。
+
+同じ Output value、同じ Error instance、`undefined` Output でも invocation ごとの completion を失わない。
+
+### Browser-only operations（ブラウザ専用操作）
+
+Watcher 自体は SSR / client を隠蔽しない。
+
+```text
+navigation
+toast
+modal close
+focus
+scroll
+DOM operation
+```
+
+を行う場合は callback 利用側が `import.meta.client` 等で 実行環境 を guard する。
+
+## Command → Query synchronization（コマンド → クエリの同期）
+
+Command 成功によって Query result が stale になる場合、`watchCommandExecution(...).onSuccess` を 同期点 として関連 Query の `refresh()` を行うことを 既定 とする。
+
+```text
+Command 変更 success
+→ watchCommandExecution.onSuccess
+→ related QueryExecution.refresh()
+→ 正となるデータ源 から再取得
+```
+
+Command result を `query.data` へ 場当たり的に直接代入することを 既定 にしない。Query State ライフサイクル の 責務の所在 が曖昧になるため。
+
+楽観的更新や取得済み Query data の直接同期が具体的な要件になった場合のみ、QueryExecution-owned な明示的 mechanism を Vertical Slice で設計する。
+
+`QueryExecution.data` 専用の client-side mutation mechanism は [Query Data Mutation](planned/query-data-mutation.md) で Planned specification として検討する。現在の Architecture Rule として確定した API ではない。
+
+## Server-side concurrency（サーバー側の並行制御）
+
+CommandExecution は サーバー側の順序 / 並行制御 を所有しない。
+
+必要なら サーバー契約 として次を使う。
+
+```text
+version check
+optimistic concurrency
+idempotency
+serialization
+transaction
+```

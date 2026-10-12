@@ -49,16 +49,15 @@ app/framework/cq-execution/
 │  └─ CommandUseCase.ts
 ├─ query/
 │  ├─ QueryExecution.ts
-│  ├─ QueryExecutionOptions.ts
 │  ├─ createQueryExecution.ts
-│  ├─ createQueryExecutionError.ts
 │  └─ watchQueryExecution.ts
 ├─ command/
 │  ├─ CommandExecution.ts
 │  ├─ createCommandExecution.ts
 │  └─ watchCommandExecution.ts
 └─ shared/
-   └─ ExecutionStatus.ts
+   ├─ ExecutionStatus.ts
+   └─ ExecutionLogger.ts
 ```
 
 Execution は UI-side adapter だが concrete UI に属さない。
@@ -81,11 +80,88 @@ CommandExecution
 → invocation ごとに CommandUseCase を実行
 ```
 
+QueryExecution の `key`、query input generation、initial execution runtime、lazy / deep policy は `createQueryExecution` が所有する。QueryUseCase は query を受け取る imperative operation に留め、Nuxt execution policy を知らない。
+
+#### QueryExecution watcher の SSR / hydration
+
+`watchQueryExecution` は `flush: 'sync'` の Vue `watch` を SSR と browser それぞれで登録する。同じ watcher が server から browser へ移動するわけではない。`immediate: true` は監視対象が変化する前でも、登録直後に現在値で **watch callback** を一度呼ぶ。現在値が `undefined` なら callback 内の guard で終了するため、`onDataUpdated` / `onFailure` は呼ばれない。`immediate: false` は登録時の callback 呼び出しを省くだけで、その後の値の変化は引き続き監視する。Query の自動実行を止める `initial: 'manual'` とは別の設定である。
+
+初回 Query が成功した場合、server では `useAsyncData` の Query 完了後、SSR HTML の描画前に `data` が更新され、`onDataUpdated(output)` が server 側の Form 等を初期化する。browser では hydration 中の page `setup` で別の Execution / watcher を作り、Nuxt payload から復元した `data` を `immediate: true` で観測して、browser 側の Form 等を初期化する。つまり同じ論理的な output について callback は server と browser の各 runtime で呼ばれ得るが、両者は別の reactive state を更新する。これは Query の client-side 再実行を意味しない。「hydration 時」は hydration **中**の `setup` を指し、hydration 完了後とは区別する。
+
+`index.vue` の `renameForm` はその具体例である。server 側の Form は `TravelPlanCard` の入力欄を `<input value="...">` として SSR HTML に描画する。HTML の値は browser に届き、JavaScript の読み込み前から表示できる。一方、server 側の `renameForm` という `ref` 自体は browser へ移らない。browser は Nuxt payload の Query data から自分の `renameForm` を作り直し、以後の編集・保存で参照する。HTML 上の値だけに頼ると、見えている入力値と browser 側の Form state が食い違い得る。Form 自体を payload に重複保存する必要はない。
+
+SSR で初回 Query が失敗した場合、この Repository では次の経路を想定する。
+
+```text
+server: Query failure → error 更新 → onFailure → errorMessage 更新 → alert を SSR HTML に描画
+        focusAlert() は import.meta.client の guard で DOM 操作を行わない
+
+browser: Nuxt payload の Error から新しい Execution / watcher を構成
+         immediate: true で現在の Error を観測 → onFailure → errorMessage 更新
+         focusAlert() は nextTick 後に alert を focus する
+```
+
+この `onFailure` は server と browser でそれぞれ呼ばれ得るが、hydration のために Query を再通信することを意味しない。`nextTick` が待つのは Vue の DOM 更新であり、Nuxt アプリ全体の hydration 完了ではない。`onNuxtReady` は初期化完了の通知であって、各 Query failure に伴う DOM 更新を待つためのものではない。
+
+将来の検証課題: SSR 初回 Query failure を発生させる browser E2E test を追加し、SSR HTML の alert、hydration 後の安全な message と focus、hydration mismatch の有無、および不要な client-side 再取得がないことを確認する。現時点の unit test は Error payload の復元と watcher の通知を検証しているが、hydration 中の focus までは検証していない。
+
 CommandExecution に AsyncData を流用しない主な理由は、Query 向け cache / payload reuse semantics を mutation lifecycle へ持ち込まないためである。
+
+一方、UI から見た programming model は Query / Command で不必要に分断しない。Query が AsyncData により Reactive State を得るのに対し、Command だけを raw Promise として扱い、各 Page / Component が `try/catch`、pending flag、error ref 等を個別に組み立てる形は避ける。
+
+`CommandExecution` は CommandUseCase の imperative execution を `data` / `error` / `status` / `pending` を持つ Reactive State へ適応する。これにより backing mechanism は Query と異なっても、UI はどちらも Execution State から declarative に描画できる。
+
+#### Query / Command watcher の初期観測
+
+両 watcher は `flush: 'sync'` で state の変化をその場で観測するが、`immediate` は意図的に異なる。Query の `onDataUpdated` / `onFailure` は **現在ある state の同期**であり、SSR Query 完了後の更新に加え、hydration 中に payload から復元済みの data / error も処理する必要がある。このため `watchQueryExecution` は `immediate: true` とする。
+
+Command の `onSuccess` / `onFailure` は **各 invocation の完了への反応**である。`watchCommandExecution` は watcher 登録時の過去の結果を再通知せず、登録後に発行される completion event を観測するため、`immediate` を指定しない。`flush: 'sync'` により、重複実行中の各完了も batching せずにその場で観測できる。Query は現在値の同期が必要であり、Command は新しい完了 event のみを扱う、という差である。
+
+#### CommandExecution の重複実行と同期 watcher
+
+同じ CommandExecution の `execute()` が重なっても、開始した各 invocation は必ず UseCase を実行し、成功・失敗の完了をそれぞれ1回通知する。後から開始した実行が先に終わっても、先の実行の結果をクライアント側だけで消さない。`status` / `pending` は aggregate lifecycle を表し、未完了件数が1件以上なら `pending = true` / `status = pending` を保つ。一方、共有 `data` / `error` は**直近に完了した** invocation の結果を実行中でも公開する。success は `data` を更新して `error` を消し、failure は `error` を更新して `data` を消す。新しい実行の開始だけでは前回の `data` / `error` を消さない。
+
+このため `pending = true` と `data` または `error` の存在は両立する。`hasSucceeded` / `hasFailed` は直近結果の履歴ではなく aggregate な `status` から導出するため、pending 中はどちらも false となる。途中で完了した結果への imperative reaction は `watchCommandExecution` の completion event で扱う。completion は read-only な低レベルの観測口であり、通常の UI reaction は watcher を使用する。外部から event を偽造できないようにするが、完全隠蔽のためだけの registry は設けない。
+
+`clear()` は表示用 snapshot の reset であり、実行中の UseCase を cancel せず、後の完了通知も抑止しない。未完了件数が残る間は `clear()` 後も `pending` を保つが、各 invocation の完了時には途中でも `data` / `error` を直近の結果へ更新する。全件完了後には最後に完了した結果が残る。実際の request 中断が必要なら別の明示的な cancellation contract を設計する。
+
+```mermaid
+sequenceDiagram
+    participant A as execute(1)
+    participant B as execute(2)
+    participant S as 共有 snapshot
+    participant W as watchCommandExecution
+
+    A->>S: 開始 (未完了 1件 / pending)
+    B->>S: 開始 (未完了 2件 / pending)
+    B->>S: 成功 (未完了 1件 / data=2, pending維持)
+    B->>W: onSuccess(2)
+    A->>S: 成功 (未完了 0件 / data=1, success)
+    A->>W: onSuccess(1)
+```
+
+共有 state は単一 snapshot の代入で更新する。公開された `execution.data` 等を `watch(..., { flush: 'sync' })` した callback や `onSuccess` / `onFailure` が次の `execute()` / `clear()` を呼んでも、元の完了処理はその後に古い snapshot を再代入しない。完了処理は未完了件数の減算、直近結果と aggregate status の snapshot 更新、個別 event の発行の順で行う。これにより callback は更新済みの state を観測できる。
+
+同一対象に対する保存順序を最終的にどう扱うかは server-side contract であり、必要なら version check、optimistic concurrency、idempotency、serialization 等で保証する。CommandExecution の共有 snapshot は server の永続状態を保証しない。
+
+`watchCommandExecution` はこの state を置き換えるものではなく、各成功・失敗の completion に伴う navigation、focus、feedback、related Query refresh 等の imperative reaction を構造化するために使用する。
 
 Command 成功後に Query state を再同期する必要がある場合は、`watchCommandExecution(...).onSuccess` から関連 QueryExecution の `refresh()` を呼ぶことを基本形とする。直接 cache update が必要な場合は Query lifecycle の explicit API として別途設計し、CommandExecution 自体に Query cache ownership を持たせない。
 
 UseCase boundary で Query / Command が分かれているため、将来的に read model / write model の responsibility が分岐した場合にも、それぞれの downstream mechanism を独立して発展させられる。ただし、その将来可能性だけを理由に Domain / Repository / Infrastructure を先行分離しない。
+
+#### Execution logging
+
+`shared/ExecutionLogger` は CQ 固有の failure / watcher dispatch vocabulary と初回の level policy を所有する。sink、runtime enablement、汎用 Error formatting は `support/Logging/Loggers` が所有する。
+
+- Repository / UseCase は Error semantics 変換と cause preservation に専念し、原則 log しない。Execution または direct caller の terminal boundary で failure を観測する。
+- Query は `createExecutionError()` で wrapper を生成し、その wrapper を log して同じ instance を throw する。Command は state / completion へ保持する Error instance を log する。
+- public Logger operation は best-effort / no-throw。logging failure は original Error、pending、completion、watcher callback を変更しない。
+- server（development / production）/ development client は error / debug とも既定で console 出力を有効にする。production SSR の watcher reaction も debug event として記録する。production client はこの Logger の console 出力を formatting 前に無効にする。application 全体の `console.*` を抑止しない。
+- 初回は terminal failure を `error`、watcher callback 呼び出し直前の dispatch を `debug` とする。Expected failure の generic severity classifier は先行導入しない。
+- watcher は full trace、Input / Output を再出力しない。Query の hydration 同期も dispatch として記録されるが、再通信や callback の成功完了を意味しない。
+- Command の invocation ID は各 Execution 内の連番で、`clear()` で再利用しない。public completion / callback / execute return には追加せず、ordering / invalidation に使わない。watcher との厳密な相関も初回の contract に含めない。
+- full trace は一つの payload / 一回の sink call とし、non-Error cause、stack 不在、循環、過大な chain を扱う。cause の打ち切りは出力へ明記する。
 
 ### 3.2 error
 
@@ -97,7 +173,9 @@ app/framework/error/
 └─ UiError.ts
 ```
 
-Architecture-wide Error Boundary / Translation vocabulary を所有する。UseCaseError の `code` / `userMessage` / `traceId` は browser-safe Application Error metadata であることを base contract の invariant とし、native `message` / `cause` / `metadata` は internal / diagnostics として browser-safe を前提にしない。`UseCaseErrorPayload` は Nuxt SSR / hydration 等で original Error identity を保持できない boundary を越えるため、この safe subset だけを serializable representation として持つ。`UiError.from()` は direct UseCaseError と、この payload を持つ Nuxt/H3-normalized Error の両方を吸収し、未知の Error / unknown は generic safe message へ normalization する。Context-specific code semantics を framework 側の generic converter へ集約しない。
+Architecture-wide Error Boundary / Translation vocabulary を所有する。`AppError` は native `Error` を直接継承する abstract class であり、Application-defined Error を `instanceof AppError` で識別可能にする。native `message` / `cause` と optional な `code` / `traceId` を共通構造として持つが、AppError 全体を browser-safe とは定義せず、`userMessage` も持たせない。
+
+UseCaseError の `code` / `userMessage` / `traceId` は browser-safe Application Error metadata であることを UseCaseError contract の invariant とし、native `message` / `cause` / `metadata` は internal / diagnostics として browser-safe を前提にしない。`UseCaseErrorPayload` は Nuxt SSR / hydration 等で original Error identity を保持できない boundary を越えるため、この safe subset だけを serializable representation として持つ。`UiError.from()` は direct UseCaseError と、この payload を持つ Nuxt/H3-normalized Error の両方を吸収し、未知の Error / unknown は generic safe message へ normalization する。Context-specific code semantics を framework 側の generic converter へ集約しない。
 
 Concrete Error は Context 側へ置く。
 
@@ -112,11 +190,9 @@ TravelPlanRepository
 TravelPlanFindUseCase
 TravelPlanNotFoundUseCaseError
 TravelPlanRepositoryError
-HttpTravelPlanRepository
+TravelPlanHttpApi
 TravelPlanMapper
 TravelPlanResponseSchema
-TravelPlanPresenter
-TravelPlanOverview
 ```
 
 Generic abstraction を作ること自体を目的にしない。
@@ -221,11 +297,24 @@ Concrete Mapper は Context Infrastructure が所有する。
 
 Concrete Presenter / ViewModel は Context が所有する。
 
-Architecture-level `UiError` contract は framework が所有できる。
+Architecture-level `UiError` contract は framework が所有し、UI 表示用の browser-safe な
+`userMessage` を公開する。
 
 Generic `Presenter<Input, Output>` は actual shared invariant / lifecycle が生じるまで作らない。
 
-Context-specific dependency composition を行う Provider は Context が所有する。
+Context-specific Provider は、Repository 等の provider-scoped shared dependency の concrete composition と DI binding を所有する。
+
+```text
+providers/<xxxRepository>.ts
+├─ concrete implementation selection / construction
+├─ private InjectionKey
+├─ registerXxxRepository()
+└─ useXxxRepository()
+```
+
+Repository ごとに一 file とし、Nuxt plugin へ concrete Repository class や constructor dependency を公開しない。`repository-dependencies` Plugin は `nuxtApp.vueApp` と `useRuntimeConfig().public` を各 Provider の registration operation へ渡し、全 Repository registration だけを列挙する。UseCase instance の生成・登録や複数 dependency を束ねる Provider object は所有しない。
+
+UseCase composition は Context の `usecases/useXxxUseCase.ts` が所有する。`useXxxUseCase()` が Repository accessor から dependency を取得して都度 compose し、concrete UseCase class は同 module 内の private implementation とする。
 
 Generic Provider framework を先に作らない。
 

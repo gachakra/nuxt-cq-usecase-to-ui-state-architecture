@@ -1,20 +1,48 @@
 <script setup lang="ts">
-import type { UiError } from '~/framework/error/UiError'
-import type { TravelPlanOverview } from '~/contexts/Travel/kernel/TravelPlan/presentation/view-models/TravelPlanOverview'
+import { computed } from 'vue'
+
+import type { TravelPlan } from '~/contexts/Travel/kernel/TravelPlan/domain/entities/TravelPlan'
+import { TravelPlanStatus } from '~/contexts/Travel/kernel/TravelPlan/domain/enums/TravelPlanStatus'
 import { TravelPlanRenameForm } from '~/contexts/Travel/kernel/TravelPlan/presentation/view-models/TravelPlanRenameForm'
 import AppButton from '~/ui/components/AppButton.vue'
 
 const props = defineProps<{
-  commandError?: UiError
   form: TravelPlanRenameForm
   isSaving: boolean
-  plan: TravelPlanOverview
+  plan: TravelPlan
 }>()
 
 const emit = defineEmits<{
   save: []
   'update:form': [form: TravelPlanRenameForm]
 }>()
+
+const millisecondsPerDay = 86_400_000
+const dateFormatter = new Intl.DateTimeFormat('ja-JP', {
+  day: 'numeric',
+  month: 'short',
+  timeZone: 'UTC',
+})
+
+const schedule = computed(() => {
+
+  const start = new Date(`${props.plan.startDate}T00:00:00Z`)
+  const end = new Date(`${props.plan.endDate}T00:00:00Z`)
+  const days = Math.round(
+    (end.getTime() - start.getTime()) / millisecondsPerDay,
+  ) + 1
+
+  return {
+    dateRange: `${dateFormatter.format(start)} — ${dateFormatter.format(end)}`,
+    durationLabel: `${days}日間`,
+  }
+})
+
+const statusLabel = computed(() => (
+  props.plan.status === TravelPlanStatus.Ready
+    ? '準備完了'
+    : '下書き'
+))
 
 function updateTitle(event: Event): void {
 
@@ -45,11 +73,11 @@ function submit(): void {
     <div class="plan-card__content">
       <div class="eyebrow-row">
         <span class="eyebrow">Current plan</span>
-        <span class="status-pill">{{ plan.statusLabel }}</span>
+        <span class="status-pill">{{ statusLabel }}</span>
       </div>
 
       <h2>{{ plan.title }}</h2>
-      <p class="date-range">{{ plan.dateRange }} · {{ plan.durationLabel }}</p>
+      <p class="date-range">{{ schedule.dateRange }} · {{ schedule.durationLabel }}</p>
 
       <ul class="highlight-list" aria-label="旅のハイライト">
         <li v-for="highlight in plan.highlights" :key="highlight">
@@ -76,16 +104,6 @@ function submit(): void {
           </AppButton>
         </div>
       </form>
-
-      <p
-        v-if="commandError"
-        class="alert alert--error"
-        data-command-error
-        role="alert"
-        tabindex="-1"
-      >
-        {{ commandError.message }}
-      </p>
     </div>
   </article>
 </template>

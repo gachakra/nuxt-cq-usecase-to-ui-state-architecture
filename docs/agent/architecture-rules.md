@@ -6,46 +6,46 @@ Framework ownership の詳細は `docs/agent/framework-rules.md`、Presentation 
 
 ## 1. Core model
 
-この Architecture の中心課題は、**UI と非同期の Communication / Application Operation を一貫した形で接続すること**である。
+人間向けの設計動機と用語説明は `docs/architecture-motivation.md` を参照する。
+
+この Architecture は、次の順序で責務を整理する。
 
 ```text
-Communication / Application Operation
-↕
-Imperative CQ UseCases
-↕
-Reactive Execution State
-↕
-Declarative UI
+1. Meaningful Structure / Ownership (意味と責務に沿った整理)
+   → 通信、送受信データの型、業務処理、UI 用データや UI の処理を
+     semantic ownership に沿って配置する
+
+2. Query / Command Execution Semantics (取得 / 状態変更ごとの実行特性)
+   → Query と Command の lifecycle semantics を分ける
+
+3. Consistent UI Programming Model (UI から見た一貫した扱い方)
+   → 異なる lifecycle を Reactive Execution State へ適応し、
+     UI から一貫した vocabulary で利用する
 ```
 
-実装上の backbone:
+### 1.1 Semantic separation / ownership
+
+Communication / Transport、Request / Response 型、Application Operation、Domain meaning、Presentation concern を Page / Component 周辺へ無秩序に混在させない。
 
 ```text
-Imperative CQ UseCases
-→ createQueryExecution / createCommandExecution
-→ Reactive Execution State
-├─ template / computed
-└─ watchQueryExecution / watchCommandExecution
-   └─ imperative UI reaction
+UI (画面)
+→ Application Operation (取得・更新などのアプリケーション処理)
+→ Domain / Repository Boundary (業務上の意味と通信・保存処理の境界)
+→ Infrastructure (HTTP 通信や外部サービスとの接続処理)
+→ Communication / Transport (通信 / 外部とのデータのやり取り)
 ```
 
-Architecture の最小構成は次で成立してよい。
+Context は同じ意味・概念を共有する業務や機能を、ひとつの領域としてまとめる boundary である。Context / Kernel / Capability により semantic ownership を先に表し、その中で必要に応じて UseCase / Domain / Infrastructure / Presentation 等の responsibility を置く。
 
-```text
-UI
-→ createQueryExecution / createCommandExecution
-→ QueryUseCase / CommandUseCase
-```
+目的は layer 数や file 数を増やすことではない。responsibility が存在するときに、その意味を最も自然に説明できる owner / boundary を与え、人間が file tree と import graph から dependency と変更影響範囲を追えるようにする。
 
-Domain Object、Repository、Mapper、Presenter、Converter、Presentation State、PageModel、Capability は必須 scaffold ではない。Vertical Slice で concrete responsibility が生じた場合のみ導入する。
-
-### 1.1 UseCase
+### 1.2 UseCase
 
 UseCase は Communication / Application Operation を UI framework から独立した imperative Plain TypeScript API として表す。
 
 Vue / Nuxt の Reactive State を知らない。
 
-### 1.2 Execution
+### 1.3 Execution
 
 Execution は UseCase と Vue / Nuxt UI の間を Reactive State で接続する mechanism である。
 
@@ -53,28 +53,30 @@ Execution は UI-side adapter だが Component / Page そのものではない�
 
 Reusable Architecture Mechanism として `app/framework/cq-execution/` が所有する。
 
-Query / Command は implementation を同一化するのではなく、`data` / `error` / `status` / `pending` / `execute` / `clear` 等の UI vocabulary を可能な範囲で対称に保つ。
+Query / Command は implementation を同一化するのではなく、`data` / `error` / `status` / `hasFailed` / `hasSucceeded` / `pending` / `execute` / `clear` 等の UI vocabulary を可能な範囲で対称に保つ。
 
-### 1.3 UI
+### 1.4 UI
 
 UI は Execution が公開する state を declarative に利用する。
 
-loading / data / error 等を Component 側で二重管理しない。
+Execution が所有する loading / data / error / status を、同じ意味の別 state として Component 側で二重管理しない。
 
-`watchQueryExecution` / `watchCommandExecution` は通常の Vue `watch` を CQ 向け callback vocabulary へ構造化する。Query の `onDataUpdated` は Form / ViewModel 等への data synchronization に利用でき、SSR / hydration を含む watcher 登録 runtime で発火し得る。toast、navigation、modal close、focus、scroll 等の browser-only operation は callback 利用側で `import.meta.client` 等を用いて guard する。
+一方、Form、feedback message、selection 等の purpose-specific Presentation state へ projection することは、独立した UI meaning がある場合に許可する。
 
-### 1.4 Why Query / Command are separated
+`watchQueryExecution` / `watchCommandExecution` は通常の Vue `watch` を CQ 向け callback vocabulary へ構造化する。Query の `onDataUpdated` は Form / ViewModel 等への data synchronization / Presentation adaptation に利用でき、SSR / hydration を含む watcher 登録 runtime で発火し得る。toast、navigation、modal close、focus、scroll 等の browser-only operation は callback 利用側で `import.meta.client` 等を用いて guard する。
+
+### 1.5 Query / Command execution semantics
 
 Query / Command separation の主要な実務上の理由は、**read と mutation で Execution lifecycle、特に cache / reuse semantics が異なるため**である。
 
 Query は現在の read result を UI が再利用する operation であり、次の semantics と自然に結びつく。
 
 ```text
-keyed data reuse
-SSR execution
-payload hydration
-dedupe
-refresh / revalidation
+Keyed Data Reuse (キーによる取得結果の再利用)
+SSR Execution (サーバー側での初期取得)
+Payload Hydration (取得済みデータのクライアント引き継ぎ)
+Deduplication (同じ取得処理の重複抑制)
+Refresh / Revalidation (再取得 / 再検証)
 ```
 
 このため QueryExecution は Nuxt AsyncData を backing mechanism として利用する。
@@ -82,17 +84,72 @@ refresh / revalidation
 一方 Command は state change を要求する operation であり、invocation 自体に意味がある。過去の result が存在することを理由に新しい invocation が省略されてはならない。
 
 ```text
-Command invocation
-→ pending
-→ CommandUseCase を実行
-→ success / error
+Command Invocation (状態変更処理の呼び出し)
+→ Pending (実行中)
+→ CommandUseCase Execution (状態変更 UseCase の実行)
+→ Success / Failure (成功 / 失敗)
 ```
 
 したがって CommandExecution には Query 向けの cache / payload reuse / refresh semantics を持ち込まず、AsyncData を流用しない custom execution state を使用する。
 
 この separation は cache semantics のためだけに Domain model を二重化することを意味しない。現時点では同じ Domain Object / Repository を Query / Command が利用してよい。
 
-一方、UseCase boundary で Query / Command が既に分かれているため、将来 read model / write model の責務が大きく異なった場合には、Query / Command それぞれの Application Output、Domain representation、Repository contract、Infrastructure implementation を独立して発展させやすい。これは副次的な extensibility であり、必要性がない段階で完全な CQRS-style model separation を導入する理由にはしない。
+一方、UseCase boundary で Query / Command が既に分かれているため、将来 read model / write model の責務が大きく異なった場合には、それぞれの Application Output、Domain representation、Repository contract、Infrastructure implementation を独立して発展させやすい。これは副次的な extensibility であり、必要性がない段階で完全な CQRS-style model separation を導入する理由にはしない。
+
+### 1.6 Consistent UI programming model
+
+backing mechanism を分けることは、UI の programming model まで分断することを意味しない。この Architecture では Query / Command のどちらも UI から見れば非同期 Application Operation であり、Reactive Execution State を通して一貫した vocabulary で扱う。
+
+避ける形:
+
+```text
+QueryUseCase (データ取得の UseCase)
+→ AsyncData
+→ Reactive State (取得データ・通信や処理のエラー・実行状態)
+→ Declarative UI (状態に応じて表示を決める UI)
+
+CommandUseCase (状態変更の UseCase)
+→ Promise
+→ Page / Component の try/catch
+→ Ad-hoc Refs (その場ごとの実行中・エラー用 ref)
+→ Imperative State Management (画面ごとの命令的な状態管理)
+```
+
+基本形:
+
+```text
+QueryUseCase (データ取得の UseCase)
+→ QueryExecution (取得処理の実行状態)
+→ Reactive Execution State (取得データ・通信や処理のエラー・実行状態)
+
+CommandUseCase (状態変更の UseCase)
+→ CommandExecution (状態変更処理の実行状態)
+→ Reactive Execution State (処理結果・通信や処理のエラー・実行状態)
+
+→ Declarative UI (状態に応じて表示を決める UI)
+```
+
+CommandExecution は単なる Promise helper ではなく、Command の pending / data / error / status lifecycle を UI-side Reactive State へ適応する mechanism とする。Page / Component は Command execution lifecycle を `try/catch` と独自 state で再実装しない。
+
+Command は開始した各 invocation の完了を通知し、未完了の invocation が1件以上なら aggregate な `status = pending` / `pending = true` を保つ。`data` / `error` は実行中でも直近に完了した結果を表し、新しい実行の開始だけでは消さない。したがって pending 中に data または error が存在しても、`hasSucceeded` / `hasFailed` は false となる。`clear()` は表示用 state を reset するが、実行や通知を取り消さない。各 completion に対する navigation、focus、feedback、related Query refresh 等の imperative reaction / Presentation projection が必要な場合に `watchCommandExecution` を使用する。
+
+### 1.7 Structural baseline and optional expansion
+
+Architecture の最小構成は次で成立してよい。
+
+```text
+UI (画面)
+→ createQueryExecution / createCommandExecution
+→ QueryUseCase / CommandUseCase (取得 / 状態変更のアプリケーション処理)
+```
+
+ただし、最小構成そのものを目的にはしない。
+
+Context / Framework / Support / UI といった大枠の Boundary / Ownership や、代表的な responsibility placement は、プロジェクト開始時からある程度構造化してよい。適切な初期構造により、各機能で placement をゼロから判断する負担を減らし、一貫性・discoverability を高められる。
+
+Domain Object、Repository、Mapper、Presenter、Converter、ViewModel、Presentation State、PageModel、Widget、Capability は全機能へ一律に要求する mandatory scaffold ではない。大枠が適切に分割されていれば、その内側で各 abstraction を使うかどうかは responsibility、読みやすさ、共有範囲、lifecycle 等に応じて柔軟に選択する。
+
+Concrete responsibility が明確になってから導入してもよいし、role / ownership が十分に明確で初期構造として用意することが有益なら、複雑化するまで待つ必要もない。
 
 ## 2. Top-level ownership
 
@@ -150,7 +207,43 @@ Query と Command は UseCase level で意味を分離する。
 
 Concrete UseCase は Context 側が所有する。
 
-### 4.1 Query
+### 4.1 UseCase composition / Repository DI
+
+DI 管理する対象は、Repository 等の provider scope で共有する infrastructure-backed dependency に限定する。
+
+```text
+repository-dependencies Nuxt plugin
+→ registerXxxRepository(nuxtApp.vueApp, publicConfig)
+
+providers/<xxxRepository>.ts
+→ public runtime config から concrete Repository を選択・生成
+→ vueApp.provide() で application-level DI scope へ binding
+
+UI / PageModel
+→ useXxxUseCase()
+→ useXxxRepository()
+→ new module-private XxxUseCase(repository)
+```
+
+UseCase は stateless な Application Operation とし、UseCase instance 自体を provide しない。`useXxxUseCase()` は呼び出しごとに dependency を取得し、新しい UseCase instance を compose する。
+
+UseCase module は `useXxxUseCase.ts` を public module とし、public acquisition function と module-private な concrete UseCase class を同居させてよい。Vue DI-aware な処理は acquisition function だけに限定し、concrete class implementation は Vue / Nuxt API を使用しない。
+
+Repository の具象 composition と Vue DI binding は Context Provider が所有する。
+
+```text
+providers/<xxxRepository>.ts
+├─ concrete implementation selection / construction
+├─ private InjectionKey
+├─ registerXxxRepository()
+└─ useXxxRepository()
+```
+
+Repository ごとに一 file とし、generic な `provider.ts` / `repositories.ts` へ複数 binding を集約しない。`repository-dependencies` Nuxt plugin は各 `registerXxxRepository(nuxtApp.vueApp, publicConfig)` を列挙する全 Repository registration の composition root とするが、具象 class や constructor dependency を知らない。各 Provider が current configuration に対応する具象を選択・生成し、Vue app ごとに binding するため、SSR request 間で instance を共有しない。`app.vue` に Context dependency registration を列挙しない。
+
+UI / PageModel は Repository や Provider object を直接参照せず、`useXxxUseCase()` から Application Operation を取得する。Repository accessor は UseCase / Capability composition から利用し、UI が UseCase boundary を bypass する標準経路にはしない。
+
+### 4.2 Query
 
 ```text
 QueryUseCase
@@ -161,19 +254,52 @@ QueryUseCase
 
 QueryExecution は read-oriented lifecycle を所有する。AsyncData の key / payload hydration / dedupe / refresh 等を Query 側だけへ閉じ込め、これらを QueryUseCase へ漏らさない。
 
+`createQueryExecution` は次の順で dependency と policy を受け取る。
+
+```text
+key
+useCase
+queryBuilder
+options
+```
+
+`queryBuilder` は QueryUseCase へ渡す query を execution ごとに生成する。初回実行だけでなく、`execute()` / `refresh()` による再実行でも current state から query を組み立て直す。
+
+QueryExecution は渡された `key` を public contract として保持する。AsyncData identity の確認や watcher callback 内の log context 等に同じ key を利用できる。
+
 QueryExecution は可能な限り次の vocabulary を維持する。
 
 ```text
 data
 error
 status
+hasData
+hasFailed
+hasSucceeded
 pending
+key
 execute
 clear
 refresh
 ```
 
-### 4.2 Command
+`hasData: ComputedRef<boolean>` は `computed(() => data.value !== undefined)` による
+current snapshot の存在判定とする。Output 型に含まれる `null` / `false` / `0` / 空文字も true とし、
+truthiness に置き換えない。`hasSucceeded` は最新 Query lifecycle の success 判定であり、非同義とする。
+
+現在の factory は AsyncData の default 値を指定しない。cache がない初回未取得・取得中は false、
+retained data がある refresh pending では true、failure / `clear()` によって data が
+`undefined` へ戻ると false となる。refresh 開始だけを理由に既存 data を消さない。
+
+`hasData` に freshness、Form provenance / validity、Edit / Save permission を含めない。
+操作可否は具体 Page が computed で合成する。CommandExecution へ機械的に同じ API を追加しない。
+AsyncData の handler output / payload reuse policy も変更しない。
+
+Query の同期 watcher では data / error が status より先に更新される場合がある。
+`onDataUpdated` 内で `hasSucceeded`、`onFailure` 内で `hasFailed` を追加 guard にせず、
+受け取った data / error を reaction / Presentation projection の根拠にする。
+
+### 4.3 Command
 
 ```text
 CommandUseCase
@@ -190,6 +316,8 @@ CommandExecution に AsyncData を流用しない。Command は invocation ご�
 data
 error
 status
+hasFailed
+hasSucceeded
 pending
 execute
 clear
@@ -199,7 +327,9 @@ Query 固有 API を Command へ無理に持ち込まない。
 
 ## 5. UseCase boundary
 
-UseCase は Vue / Nuxt API を知らない。
+Concrete UseCase class implementation は Vue / Nuxt API を知らない。
+
+同じ module の `useXxxUseCase()` は public acquisition / composition boundary であり、Repository accessor を通して Vue DI を利用してよい。この Vue-aware composition と、framework-independent な concrete class implementation を分離する。
 
 UseCase 内で使用しない例:
 
@@ -218,35 +348,59 @@ UseCase が toast / modal / router 等を操作してはならない。
 
 ## 6. QueryExecution options
 
-Nuxt と同じ vocabulary を使用する。
+QueryExecution は次の option だけを公開する。
+
+```text
+initial
+lazy
+deep
+```
+
+`initial` は `QueryExecutionInitial` のliteral unionで型付けし、利用側では文字列literalを使用する。
 
 ```text
 server
-lazy
+→ SSR で自動実行する
+→ client-side navigation でも必要になれば自動実行する
+
+client
+→ SSR では実行しない
+→ browser の準備が整った時点で自動実行する
+
+manual
+→ server / client のどちらでも自動実行しない
+→ execute() / refresh() の呼び出し側が timing を決める
 ```
 
-独自の `ssr` option 名を作らない。
-
-`server` / `lazy` は Execution concern であり UseCase に漏らさない。
-
-特別な理由がない限り Nuxt と同じ既定値を使う。
+default:
 
 ```ts
-server: true
+initial: 'server'
 lazy: false
+deep: false
 ```
 
-`server: true` の Query Output は Nuxt payload を経由して browser へ渡り得るため、serialize 可能かつ browser へ公開してよい Domain / Application representation でなければならない。CQ Execution は payload 化のために Presentation representation へ変換しない。
+`lazy` は automatic execution の navigation blocking policy とする。`initial: 'manual'` では automatic execution 自体を行わないため、明示的に `execute()` / `refresh()` が呼ばれるまで実行しない。
+
+`deep` は取得した object の nested property を同じ identity のまま mutation し、その変更を reactive に観測する必要がある場合だけ `true` にする。default は shallow な `false` とする。
+
+`initial: 'server'` の Query Output は Nuxt payload を経由して browser へ渡り得るため、serialize 可能かつ browser へ公開してよい Domain / Application representation でなければならない。CQ Execution は payload 化のために Presentation representation へ変換しない。
 
 ## 7. State driven UI
 
 Execution State を UI State の primary source とする。
 
+UI templateではExecutionのreactive member chainを直接参照せず、UI上の意味を持つ名前のcomputed stateとして公開する。
+
 ```ts
-const isLoading = computed(() => query.pending.value)
+const plan = computed(() => findQuery.data.value)
+const isFetching = computed(() => findQuery.pending.value)
+const isSaving = computed(() => renameCommand.pending.value)
+const isLoading = computed(() => isFetching.value || isSaving.value)
+const canRetry = computed(() => findQuery.hasFailed.value)
 ```
 
-Execution が持つ state を別 `ref` へ mirror しない。
+computedによる命名はExecution Stateの複製ではない。Executionが持つstateを別の`ref`へmirrorしない。
 
 ## 8. Execution watchers
 
@@ -264,13 +418,15 @@ Command
 - onFailure
 ```
 
-`pending` / `status` は Execution State を template / computed から declarative に利用する。`onStarted` / `onSettled` は具体的な必要性が生じるまで追加しない。
+`pending` / `hasFailed` / `hasSucceeded` / `status` は Execution State を template / computed から declarative に利用する。`onStarted` / `onSettled` は具体的な必要性が生じるまで追加しない。
 
 Query の `onDataUpdated` は data synchronization hook とする。`immediate: true` の Vue watch semantics により、SSR 中に取得した data や hydration 時に既に利用可能な data も current runtime の initial observation として扱える。Form / ViewModel への imperative adaptation はここで行ってよい。
 
+`hasFailed` / `hasSucceeded` は履歴を保持するflagではなく、現在の `status` がそれぞれ `error` / `success` かを表す computed state とする。これらはmessage lifetimeを所有しない。`errorMessage`等の独立したPresentation stateを表示・clearするtimingは、UI interaction policyとして明示する。
+
 Watcher は SSR / client runtime を隠蔽しない。DOM、focus、toast、navigation、scroll 等の browser-only operation を callback 内で行う場合は、利用側が `import.meta.client` 等で明示的に guard する。
 
-Command の success / failure は data identity だけでは表せないため execution completion transition を観測する。同じ値や `undefined` を返す Command でも各 execution の完了を独立して扱う。
+Command の success / failure は data identity や aggregate status の遷移だけでは表せないため、invocation ごとの completion event を観測する。同じ値や `undefined` を返す Command でも各 execution の完了を独立して扱う。
 
 ### 8.1 Command → Query synchronization
 
@@ -323,12 +479,16 @@ presentation/
 
 この tree を preset scaffold として要求しない。Vertical Slice で実際に責務が生じた directory だけを作る。
 
-- Presenter は read-only display ViewModel への pure transformation を基本とする。
+- Presenter は Application / Domain 側の data / state を UI が扱いやすい ViewModel や reactive Presentation state へ適応し、必要に応じて UI-side lifecycle を所有する。pure function に限定しないが、stateless な pure conversion だけで responsibility が完結する場合は ViewModel companion / Converter を owner とする。
+- `useAsXxxForm` のような reactive adapter は Presenter として `presentation/presenters/` に置く。reactive であることだけを理由に `states/` へ移動しない。
 - ViewModel / Form は UI purpose-oriented naming を使い、`XxxForm` は ViewModel の一種として `view-models/` を canonical placement とする。
 - Form 専用の `forms/` umbrella directory は作らない。
-- `states/` は Context Presentation が所有する reactive lifecycle mechanism の optional directory とし、`useAsXxxForm` のような Form lifecycle adapter と、独立 identity / lifecycle を持つ named Presentation State の両方を置ける。Form adapter のために独立 `XxxState` concept を作らない。
+- ViewModel / Form の standard / unique / pure conversion は `XxxForm.fromXxx(...)` / `XxxForm.toXxxInput(...)` のように ViewModel 自身が所有してよい。独立 conversion responsibility が成立する場合のみ `presentation/converters/` へ分離する。
+- `states/` は禁止しないが、reactive なものを置く directory ではない。Presenter / ViewModel / PageModel / component-local state / app-wide Store のどれにも自然に所有されず、独立 identity / lifecycle / sharing semantics を持つ Context Presentation state concept が成立する場合のみ導入する。
+- Context 固有の navigation selection、複数 UI で共有する comparison state / interaction mode 等は `states/` の候補になり得る。一方、application-wide navigation / sidebar / drawer 等は `app/stores/` の ownership を検討する。
+- server から取得する menu / selectable options 等は、取得 lifecycle を QueryExecution が所有する。UI purpose の representation が必要なら ViewModel、そこへの adaptation が必要なら Presenter を検討し、server data であること自体を Presentation State の導入理由にしない。
 - `options/` / `validations/` は、単純な companion operation では足りない独立 policy が成立した場合のみ導入する。
-- Presentation boundary の複雑な representation conversion は `Converter`、Infrastructure の transport / persistence mapping は `Mapper` と呼び分ける。generic `Converter<S, D>` / `Mapper<S, D>` abstraction は先回りで作らない。
+- Presentation boundary の独立した pure representation conversion は `Converter`、Infrastructure の transport / persistence mapping は `Mapper` と呼び分ける。generic `Converter<S, D>` / `Mapper<S, D>` abstraction は先回りで作らない。
 - `useXxx` は既存の `Xxx` concept への accessor / reactive adapter として扱う。
 - state-management mechanism は隠蔽してよいが、scope / identity / lifetime は API contract とする。
 - PageModel は必須 abstraction ではない。Page が Execution / Presentation API を直接 declarative に composition して十分明瞭な場合は作らない。複数 Execution、Form、navigation、notification 等の page-specific orchestration が実際に生じ、Page Component から responsibility を分離する必要が出た時点で導入する。導入時は configured Nuxt pages directory（この Repository では `app/ui/pages/`）内の対応 page file と同じ route directory に colocateし、独立した `page-models/` directory へ集約しない。将来の複雑化を予測して先回りで作らない。
@@ -448,7 +608,21 @@ Client / Server の両方が同一 schema module に依存する必要が実証�
 
 Architecture-level Error vocabulary は `app/framework/error/` が所有する。
 
-Application-defined Error の最上位 abstraction は `AppError`。
+Application-defined Error は Domain / Application / Context Infrastructure 等で Application Meaning を持つ Error を指す。その最上位 abstraction は、native `Error` を直接継承する abstract class `AppError`。
+
+```text
+Error
+└─ AppError
+   ├─ UseCaseError
+   ├─ UiError
+   └─ Concrete Application-defined Error
+```
+
+`AppError` は native `message` / `cause` / `stack` semantics と、Application Error に共通する optional な `code` / `traceId` shape を持つ。Application-defined Error は `AppError` を継承し、`instanceof AppError` で識別可能にする。
+
+`support/` の domain-agnostic technical Error は Architecture / Domain Meaning を持たず、native `Error` を直接継承してよい。例えば `support/Http/` の `ApiError` hierarchy は `AppError` の対象外とする。technical Error を Context-defined Error へ意味変換する際は、original failure を `cause` に保持する。
+
+`AppError` 自体は browser-safe boundary ではない。`code` / `traceId` が存在しても、その値が browser へ公開可能であることを AppError 全体の invariant にはしない。`userMessage` は AppError へ持たせない。
 
 `UseCaseError` / `UiError` も architecture-level contract は framework が所有する。
 
@@ -485,7 +659,7 @@ errorId = 個別 Error Event の識別
 
 Server Stack / internal cause は Browser に公開しない。
 
-CommandExecution は UseCase が投げた Error を Presentation 変換せず raw `error` として保持する。
+CommandExecution は UseCase が投げた Error を Presentation 変換せず同じinstanceのまま `error` として保持する。Error以外のthrowだけはnative Errorで包み、元の値をcauseに残す。
 
 QueryExecution は Nuxt AsyncData を利用するため、handler rejection が Nuxt/H3 `createError()` normalization boundary を通る。このため QueryExecution.error で concrete UseCaseError の class identity を保持することを contract にしない。
 
@@ -524,6 +698,7 @@ Query の `error.data` には、この browser-safe subset だけを `UseCaseErr
 
 UI boundary では `UiError.from(error)` を標準 Factory として使用する。
 
+- UI 表示には browser-safe な `UiError.userMessage` を使用する。
 - direct UseCaseError は concrete Error が保証する UI-safe `userMessage` を利用する。
 - Nuxt/H3-normalized Error は `data` の validated UseCaseError payload から `userMessage` / `code` / `traceId` を復元する。
 - その他の Error / unknown は内部 message を露出しない generic safe message へ fallback する。
@@ -547,11 +722,29 @@ Context-owned Presentation State の default placement は Context の `presenta
 
 Store から Repository / HTTP を直接呼び UseCase Boundary を bypass しない。
 
-`app/support/` は technical support code のために使用する。
+`app/support/` は、Domain / Context / UI purpose / Architecture-specific concept を知らずに
+意味が成立する、技術的・値レベルの operation を所有する。
 
-Domain / Application Meaning を generic utility として `support/` へ逃がさない。
+**Support への抽出に複数の利用箇所は必要ない。** 最初の concrete usage でも、
+semantic が小さく明確、Named Operation により caller が読みやすい、
+同じ意味での再利用が自然、abstraction cost が小さい場合は抽出してよい。
+反対に、最初からの抽出は義務ではなく、予想される利用回数だけで判断しない。
 
-Architecture-specific concept を generic utility として `support/` へ逃がさない。
+Support は技術的な処理・変換・検査を所有し、それを使うべきかという
+Domain / Application / Presentation policy は caller が所有する。
+
+```text
+Strings.toUndefinedIfEmpty(value) → '' のみを undefined に変換
+TravelPlanEditForm.toUpdateInput(form) → description に適用するかを決定
+
+DateTimes.isValidYmd(date) → 年月日の実在性を検査
+TravelPlanEditFormValidation.isValid(form) → 日付の順序など Form の条件を決定
+```
+
+Domain / Application Meaning、特定 field の UI policy、Architecture-specific concept を
+generic utility として `support/` へ逃がさない。
+「便利そう」という理由だけで巨大 Utility / generic framework を先行導入しない。
+詳細は [Structure and Ownership](../architecture/01-structure-and-ownership.md) を参照する。
 
 ## 15. Framework dependency direction
 
@@ -583,11 +776,15 @@ Architecture docs は target layout を定義するが、既存 code には lega
 - Migration を開始したら、同一 mechanism の files / imports を同じ change でまとめて移す。
 - `cq-execution` は Query / Command / shared / UseCase contracts を含む module 全体を migration unit とする。
 
-## 17. Vertical slice policy
+## 17. Structural flexibility and vertical slice validation
 
-Architecture Framework を先に大量実装しない。
+Architecture Framework を speculative に大量実装しない。一方、すべてを concrete Vertical Slice が現れるまで未構造化にしておくことも要求しない。
 
-最初に通すべき core flow は、UI と Communication / Application Operation の接続である。
+大枠の Boundary / Ownership は先に定めてよい。その内側で、Repository / Domain / Mapper / Presenter 等をどこまで導入するかは、各機能の responsibility と readability に応じて柔軟に選択する。
+
+Vertical Slice は、この構造や abstraction の選択が実際の Application flow で自然かを検証・調整する有力な方法である。常に最初に実施する mandatory process や、Architecture Decision の第一優先事項とはしない。
+
+Core flow を検証する場合の代表例:
 
 ```text
 QueryUseCase
@@ -600,7 +797,7 @@ UI
 → CommandUseCase
 ```
 
-Repository / Domain / Mapper / Presenter 等は、その Vertical Slice で concrete responsibility がある場合のみ追加する。
+Vertical Slice を通した結果、責務の不足・過剰な abstraction・不自然な dependency が見えた場合は、その局所構造を調整する。既に ownership / role が十分に安定している部分については、同じ構造を初期状態から適用してよい。
 
 Communication を伴う代表的な Query flow:
 
@@ -620,7 +817,7 @@ Editing を伴う代表的な CQ flow:
 QueryExecution.data
 → useAsXxxForm
 → reactive XxxForm
-→ XxxForm.toXxxInput(...)
+→ 必要な位置引数（独立した変換が必要なら Form companion 等）
 → CommandExecution
 → CommandUseCase
 → Repository / Infrastructure

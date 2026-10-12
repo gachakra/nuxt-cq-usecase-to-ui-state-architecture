@@ -396,40 +396,34 @@ a {
   width: 13px;
 }
 
-.alert {
+.message {
+  align-items: center;
   border-radius: 10px;
+  display: flex;
   font-size: 0.84rem;
+  gap: 8px;
   line-height: 1.6;
+  margin: 0 4px 16px;
   padding: 12px 14px;
 }
 
-.alert--error {
+.message--error {
+  align-items: flex-start;
   background: rgba(216, 115, 86, 0.1);
   color: #8d3f2b;
-}
-
-.alert--standalone {
-  align-items: start;
-  display: flex;
   flex-direction: column;
-  gap: 8px;
-  min-height: 180px;
-  justify-content: center;
 }
 
-.success-note {
+.message--success {
   color: var(--moss-dark);
-  font-size: 0.84rem;
-  margin: 16px 4px 0;
 }
 
-.success-note span {
+.message__icon {
   background: var(--moss);
   border-radius: 50%;
   color: white;
   display: inline-grid;
   height: 20px;
-  margin-right: 8px;
   place-items: center;
   width: 20px;
 }

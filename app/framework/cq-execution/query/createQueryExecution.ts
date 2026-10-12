@@ -1,12 +1,61 @@
 import { useAsyncData } from '#imports'
+import { createError } from 'h3'
+import { computed } from 'vue'
 import type { Ref } from 'vue'
 
-import { createQueryExecutionError } from '~/framework/cq-execution/query/createQueryExecutionError'
 import type { QueryExecution } from '~/framework/cq-execution/query/QueryExecution'
-import type { QueryExecutionOptions } from '~/framework/cq-execution/query/QueryExecutionOptions'
-import type { ExecutionStatus } from '~/framework/cq-execution/shared/ExecutionStatus'
+import { ExecutionStatus } from '~/framework/cq-execution/shared/ExecutionStatus'
+import { ExecutionLogger } from '~/framework/cq-execution/shared/ExecutionLogger'
 import type { QueryUseCase } from '~/framework/cq-execution/usecases/QueryUseCase'
-import type { UseCaseErrorPayload } from '~/framework/error/UseCaseErrorPayload'
+import { UseCaseError } from '~/framework/error/UseCaseError'
+import { UseCaseErrorPayload } from '~/framework/error/UseCaseErrorPayload'
+
+/**
+ * QueryUseCase を Nuxt AsyncData へ適応するときの execution policy。
+ *
+ * `initial` は自動実行する runtime を表す。`server` は SSR、`client` は browser、
+ * `manual` は自動実行なしであり、`execute()` / `refresh()` の呼び出し側が timing を決める。
+ * `lazy` は automatic execution の navigation blocking policy、`deep` は Query Output を
+ * deep reactive に保持する必要がある場合だけ有効にする。
+ *
+ * `initial: server` の Query Output は Nuxt payload を通って browser へ渡り得るため、
+ * serialize 可能であり、かつ browser へ公開してよい Domain / Application representation
+ * でなければならない。CQ Execution はその representation を Presentation 用に変換しない。
+ */
+export interface QueryExecutionOptions {
+
+  /**
+   * Queryを自動実行するruntime。defaultは`server`。
+   */
+  readonly initial?: QueryExecutionInitial
+
+  /**
+   * automatic executionでnavigation完了をblockしないか。defaultは`false`。
+   */
+  readonly lazy?: boolean
+
+  /**
+   * Query Outputをdeep reactiveに保持するか。defaultは`false`。
+   */
+  readonly deep?: boolean
+}
+
+/**
+ * QueryExecutionのinitial execution policy。
+ *
+ * - `server`: SSRで自動実行し、client-side navigationでも必要に応じて自動実行する
+ * - `client`: SSRでは実行せず、browserの準備後に自動実行する
+ * - `manual`: server / clientのどちらでも自動実行しない
+ */
+export type QueryExecutionInitial =
+  | 'server'
+  | 'client'
+  | 'manual'
+
+/**
+ * QueryUseCase へ渡す query を execution ごとに生成する。
+ */
+export type QueryBuilder<Query> = () => Query
 
 /**
  * imperative な QueryUseCase を Nuxt AsyncData-backed な Reactive State へ適応する。
@@ -16,32 +65,46 @@ import type { UseCaseErrorPayload } from '~/framework/error/UseCaseErrorPayload'
  * CQ Execution 内へ取り込まない。
  *
  * Error だけは Nuxt AsyncData 自身が createError() normalization を行うため、
- * Query boundary で `createQueryExecutionError()` を通してから throw する。
+ * Query boundary で `createExecutionError()` を通してから throw する。
  * 同一 runtime の original Error は cause に保持し、SSR hydration を越えて必要な
  * browser-safe UseCaseError 情報だけを error.data に格納する。
  *
- * `server: true` の Output は Nuxt payload を経由できる serialize-safe / browser-safe な
+ * `initial: server` の Output は Nuxt payload を経由できる serialize-safe / browser-safe な
  * representation であることを caller 側の contract とする。
+ * `hasData` は current snapshot の存在だけを data !== undefined で導出する。
+ * AsyncData の handler output / payload reuse policy や最新 lifecycle の判定は変更しない。
  */
-export function createQueryExecution<Output>(
-  queryUseCase: QueryUseCase<Output>,
+export function createQueryExecution<Query, Output>(
+  key: string,
+  queryUseCase: QueryUseCase<Query, Output>,
+  queryBuilder: QueryBuilder<Query>,
   options: QueryExecutionOptions = {},
 ): QueryExecution<Output> {
 
+  const initial = options.initial ?? 'server'
+
   const asyncData = useAsyncData<Output, UseCaseErrorPayload | undefined>(
-    options.key ?? defaultKeyFor(queryUseCase),
+    key,
     async () => {
       try {
-        return await queryUseCase.execute()
+        return await queryUseCase.execute(queryBuilder())
       }
       catch (error) {
-        throw createQueryExecutionError(error)
+        // wrapper を先に生成し、log と AsyncData が同じ actual cause chain を観測する。
+        const executionError = createExecutionError(error)
+        ExecutionLogger.queryFailed(
+          executionError,
+          queryUseCase,
+          key,
+        )
+        throw executionError
       }
     },
     {
-      deep: false,
+      deep: options.deep ?? false,
       lazy: options.lazy ?? false,
-      server: options.server ?? true,
+      immediate: initial !== 'manual',
+      server: initial === 'server',
     },
   )
 
@@ -50,6 +113,20 @@ export function createQueryExecution<Output>(
   const error = asyncData.error as Ref<Error | undefined>
   const pending = asyncData.pending
   const status = asyncData.status as Ref<ExecutionStatus>
+
+  const hasData = computed(() => data.value !== undefined)
+
+  // error 更新時の同期 watcher ではまだ false の場合があるため、
+  // error の存在ではなく status による lifecycle の判定として公開する。
+  const hasFailed = computed(
+    () => status.value === ExecutionStatus.Error,
+  )
+
+  // AsyncData は data と status を別々に更新する。data 更新時の同期 watcher では
+  // まだ false の場合があるため、data の利用可否ではなく lifecycle の判定として公開する。
+  const hasSucceeded = computed(
+    () => status.value === ExecutionStatus.Success,
+  )
 
   const execute = async (): Promise<void> => {
     await asyncData.execute()
@@ -64,14 +141,35 @@ export function createQueryExecution<Output>(
     data,
     error,
     execute,
+    key,
+    hasData,
+    hasFailed,
+    hasSucceeded,
     pending,
     refresh,
     status,
   }
 }
 
-function defaultKeyFor(queryUseCase: QueryUseCase<unknown>): string {
+const executionErrorMessage = 'QueryUseCase execution failed.'
 
-  const name = queryUseCase.constructor.name || 'anonymous'
-  return `query:${name}`
+/**
+ * QueryUseCase Error を Nuxt AsyncData が安全に保持できる Error へ正規化する。
+ */
+function createExecutionError(
+  error: unknown,
+): ReturnType<typeof createError> {
+
+  if (error instanceof UseCaseError) {
+    return createError({
+      cause: error,
+      data: UseCaseErrorPayload.from(error),
+      message: executionErrorMessage,
+    })
+  }
+
+  return createError({
+    cause: error,
+    message: executionErrorMessage,
+  })
 }

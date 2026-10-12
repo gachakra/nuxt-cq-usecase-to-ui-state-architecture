@@ -1,18 +1,35 @@
-import { ZodError } from 'zod'
-
-import { InvalidTravelPlanIdError } from '~/contexts/Travel/kernel/TravelPlan/domain/errors/InvalidTravelPlanIdError'
-import { InvalidTravelPlanTitleError } from '~/contexts/Travel/kernel/TravelPlan/domain/errors/InvalidTravelPlanTitleError'
-import { TravelPlanRepositoryErrorCode } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/errors/TravelPlanRepositoryErrorCode'
-import { BaseAppError } from '~/framework/error/BaseAppError'
-import { TraceId } from '~/support/Error/TraceId'
+import { AppError } from '~/framework/error/AppError'
+import { Errors } from '~/support/Error/Errors'
+import { HttpStatus } from '~/support/Http/HttpStatus'
+import { ApiRequestSchemaContractError } from '~/support/Http/errors/ApiRequestSchemaContractError'
+import { ApiResponseSchemaContractError } from '~/support/Http/errors/ApiResponseSchemaContractError'
+import { HttpApiError } from '~/support/Http/errors/HttpApiError'
 
 /**
- * Infrastructure-level failure raised by a TravelPlanRepository adapter.
- *
- * HTTP and schema details are normalized here before a concrete UseCase gives
- * the failure its application-specific meaning.
+ * TravelPlanRepository adapter が通知する infrastructure failure category。
  */
-export class TravelPlanRepositoryError extends BaseAppError {
+export const TravelPlanRepositoryErrorCode = {
+
+  Conflict: 'TRAVEL_PLAN_CONFLICT',
+  InvalidRequest: 'INVALID_TRAVEL_PLAN_REQUEST',
+  InvalidResponse: 'INVALID_TRAVEL_PLAN_RESPONSE',
+  NotFound: 'TRAVEL_PLAN_NOT_FOUND',
+  Unavailable: 'TRAVEL_PLAN_UNAVAILABLE',
+  Unexpected: 'TRAVEL_PLAN_REPOSITORY_UNEXPECTED',
+} as const
+
+/**
+ * TravelPlanRepositoryErrorCode が取り得る値。
+ */
+export type TravelPlanRepositoryErrorCode = typeof TravelPlanRepositoryErrorCode[
+  keyof typeof TravelPlanRepositoryErrorCode
+]
+
+/**
+ * TravelPlanRepository adapter の failure。HTTP / Schema の詳細をここで閉じ込め、
+ * Concrete UseCase が Repository vocabulary に Application meaning を与える。
+ */
+export class TravelPlanRepositoryError extends AppError {
 
   public readonly code: TravelPlanRepositoryErrorCode
 
@@ -25,13 +42,16 @@ export class TravelPlanRepositoryError extends BaseAppError {
     super({
       cause,
       message,
-      traceId: TraceId.extract(cause),
+      traceId: Errors.extractTraceId(cause),
     })
     this.code = code
   }
 
   /**
-   * Normalizes validation and HTTP-like failures into repository categories.
+   * technical ApiError を TravelPlan Repository の意味へ変換する。
+   *
+   * 既に変換済みなら同じ instance を返す。その他は全て original failure を cause に
+   * 保持し、HttpApiError の status と schema violation の方向を区別する。
    */
   public static from(error: unknown): TravelPlanRepositoryError {
 
@@ -39,11 +59,7 @@ export class TravelPlanRepositoryError extends BaseAppError {
       return error
     }
 
-    if (
-      error instanceof ZodError
-      || error instanceof InvalidTravelPlanIdError
-      || error instanceof InvalidTravelPlanTitleError
-    ) {
+    if (error instanceof ApiResponseSchemaContractError || error instanceof RangeError) {
       return new TravelPlanRepositoryError(
         TravelPlanRepositoryErrorCode.InvalidResponse,
         'The travel plan response did not match the transport contract.',
@@ -51,9 +67,7 @@ export class TravelPlanRepositoryError extends BaseAppError {
       )
     }
 
-    const status = extractStatus(error)
-
-    if (status === 404) {
+    if (error instanceof HttpApiError && error.status === HttpStatus.NotFound) {
       return new TravelPlanRepositoryError(
         TravelPlanRepositoryErrorCode.NotFound,
         'The requested travel plan was not found.',
@@ -61,7 +75,7 @@ export class TravelPlanRepositoryError extends BaseAppError {
       )
     }
 
-    if (status === 409) {
+    if (error instanceof HttpApiError && error.status === HttpStatus.Conflict) {
       return new TravelPlanRepositoryError(
         TravelPlanRepositoryErrorCode.Conflict,
         'The travel plan was changed by another operation.',
@@ -69,10 +83,26 @@ export class TravelPlanRepositoryError extends BaseAppError {
       )
     }
 
-    if (status !== undefined && status >= 500) {
+    if (error instanceof HttpApiError && error.status !== undefined && error.status >= 500) {
       return new TravelPlanRepositoryError(
         TravelPlanRepositoryErrorCode.Unavailable,
         'The travel plan service is unavailable.',
+        error,
+      )
+    }
+
+    if (error instanceof ApiRequestSchemaContractError) {
+      return new TravelPlanRepositoryError(
+        TravelPlanRepositoryErrorCode.InvalidRequest,
+        'The travel plan request did not match the transport contract.',
+        error,
+      )
+    }
+
+    if (error instanceof HttpApiError && error.status === HttpStatus.UnprocessableEntity) {
+      return new TravelPlanRepositoryError(
+        TravelPlanRepositoryErrorCode.InvalidRequest,
+        'The travel plan service rejected the requested information.',
         error,
       )
     }
@@ -83,21 +113,4 @@ export class TravelPlanRepositoryError extends BaseAppError {
       error,
     )
   }
-}
-
-function extractStatus(error: unknown): number | undefined {
-
-  if (!isRecord(error)) {
-    return undefined
-  }
-
-  if (typeof error.statusCode === 'number') {
-    return error.statusCode
-  }
-
-  return typeof error.status === 'number' ? error.status : undefined
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null
 }

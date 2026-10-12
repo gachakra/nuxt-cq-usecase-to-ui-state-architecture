@@ -1,11 +1,14 @@
-import type { TravelPlanTitle } from '~/contexts/Travel/kernel/TravelPlan/domain/constraints/TravelPlanTitle'
+import type { TravelPlanTitle } from '~/contexts/Travel/kernel/TravelPlan/domain/value-objects/TravelPlanTitle'
 import type { TravelPlanStatus } from '~/contexts/Travel/kernel/TravelPlan/domain/enums/TravelPlanStatus'
 import type { TravelPlanId } from '~/contexts/Travel/kernel/TravelPlan/domain/ids/TravelPlanId'
 
 /**
- * Validated values required to construct a new TravelPlan domain object.
+ * Boundary で検証済みの TravelPlan 構築値。
+ * description は省略と明示的な値なしを保持したまま構築する。
  */
 export interface TravelPlanNewInput {
+
+  readonly description?: string | undefined
 
   readonly destination: string
 

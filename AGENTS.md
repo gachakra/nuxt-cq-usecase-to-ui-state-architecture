@@ -13,59 +13,67 @@
 
 ## Documentation priority
 
-現在の `docs/architecture.md` は初期 Vertical Slice 時点の設計書であり、今後人間向けに再構成予定である。
+人間向けの設計背景・動機は `docs/architecture-motivation.md`、現在の Architecture Specification は `docs/architecture-specification.md` を参照する。
 
-それまでの間、`AGENTS.md` と `docs/agent/` は最新の operational rule として扱う。
+実装時の operational rule は `AGENTS.md` と `docs/agent/` を Source of Truth とする。
 
-既存 `docs/architecture.md` と `docs/agent/` が明示的に衝突する場合、`docs/agent/` に記載された対象については `docs/agent/` を優先する。
+`docs/architecture-specification.md` と `docs/agent/` が明示的に衝突する場合、実装判断については `AGENTS.md` / `docs/agent/` を優先する。Specification 側の記述も後続変更で整合させる。
 
 既存コードには旧命名・旧ファイル配置・旧 formatting が残っている可能性がある。既存コードを新規コードの前例として扱わず、本資料を優先する。ただし、依頼されていない一括リファクタリングは行わない。
 
 ## Core architecture
 
-この Architecture の中心課題は、**UI と非同期の Communication / Application Operation を一貫した形で接続すること**である。
+人間向けの設計動機と用語説明は `docs/architecture-motivation.md` を参照する。
+
+この Architecture は、次の3つを中核の動機とする。
 
 ```text
-Communication / Application Operation
-↕
-Imperative CQ UseCases
-↕
-Reactive Execution State
-↕
-Declarative UI
+1. Meaningful Structure / Ownership (意味と責務に沿った整理)
+   → 通信、送受信データの型、業務処理、UI 用データや UI の処理を
+     semantic ownership に沿って配置する
+
+2. Query / Command Execution Semantics (取得 / 状態変更ごとの実行特性)
+   → Query は read-oriented、Command は operation-oriented な lifecycle として分ける
+
+3. Consistent UI Programming Model (UI から見た一貫した扱い方)
+   → backing mechanism は分けても、どちらも Reactive Execution State を介して UI へ接続する
 ```
 
 実装上の backbone は次とする。
 
 ```text
-Imperative CQ UseCases
-→ createQueryExecution / createCommandExecution
-→ Reactive Execution State
+Communication / Transport (通信 / 外部とのデータのやり取り)
+→ Imperative Query / Command UseCases (取得・状態変更を行う命令的な UseCase)
+→ Reactive Execution State (取得データ・通信や処理のエラー・実行状態)
 ├─ template / computed による declarative consumption
 └─ watchQueryExecution / watchCommandExecution
-   └─ state transition に対する imperative UI reaction
+   └─ Query state transition / Command completion に対する imperative UI reaction
+→ Declarative UI (状態に応じて表示を決める UI)
 ```
 
+- Communication / Transport と Request / Response 型を UI へ散在させず、必要な boundary の背後へ閉じ込める。
+- Context / Kernel / Capability は code を Domain meaning / ownership に沿って整理するための boundary とする。
 - UseCase は imperative な Application Operation。
 - Execution は UseCase と Vue / Nuxt UI の間を Reactive State で接続する UI-side mechanism。
 - UI は loading / data / error / status 等を Execution State から declarative に利用する。
-- `watchQueryExecution` / `watchCommandExecution` は通常の Vue `watch` を CQ 向け callback vocabulary へ構造化する mechanism とする。Query の `onDataUpdated` は SSR / hydration を含む current runtime の data synchronization に利用できる。browser-only operation は callback 利用側で `import.meta.client` 等を用いて guard する。
-- Watcher の最小 callback は Query が `onDataUpdated` / `onFailure`、Command が `onSuccess` / `onFailure`。`pending` / `status` は Execution State から declarative に利用し、`onStarted` / `onSettled` は先回りで追加しない。
-- Execution State を別 `ref` へ複製して二重管理しない。
+- `watchQueryExecution` / `watchCommandExecution` は通常の Vue `watch` を CQ 向け callback vocabulary へ構造化する mechanism とする。Query の `onDataUpdated` は SSR / hydration を含む current runtime の data synchronization / Presentation adaptation に利用できる。browser-only operation は callback 利用側で `import.meta.client` 等を用いて guard する。
+- Watcher の最小 callback は Query が `onDataUpdated` / `onFailure`、Command が `onSuccess` / `onFailure`。Execution State から declarative に導出できる loading / status 等を watcher callback で二重管理しない。
+- Command は開始した各 invocation の完了を通知する。`status` / `pending` は未完了の invocation が1件以上ある間 pending を表し、`data` / `error` は実行中でも直近に完了した結果を保持する。新しい実行の開始だけでは前回結果を消さない。`hasSucceeded` / `hasFailed` は pending 中は false とする。`clear()` は表示用 state を reset するが、実行中の operation やその通知を取り消さない。
+- Execution State の Error object 等を意味なく別 `ref` へ mirror しない。一方、Error message、Form、feedback 等の purpose-specific Presentation state / projection は、独立した UI meaning がある場合に watcher から更新してよい。
 - Query / Command は内部実装を同一化するのではなく、`data` / `error` / `status` / `pending` / `execute` / `clear` 等の UI vocabulary を可能な範囲で対称に保つ。
 
-### Why Query / Command are separated
+### Query / Command execution semantics
 
 Query / Command separation の主要な実務上の理由は、read と mutation で Execution lifecycle、特に cache / reuse semantics が異なることにある。
 
 ```text
-Query
-→ read-oriented lifecycle
+Query (データ取得)
+→ Read-oriented Lifecycle (取得結果の再利用を前提とするライフサイクル)
 → keyed data reuse / SSR payload hydration / dedupe / refresh
 → Nuxt AsyncData
 
-Command
-→ operation-oriented lifecycle
+Command (作成・更新・削除などの状態変更)
+→ Operation-oriented Lifecycle (呼び出し自体に意味があるライフサイクル)
 → invocation ごとに UseCase を実行
 → Query 向け cache semantics を持ち込まない
 → custom CommandExecution
@@ -77,32 +85,67 @@ UseCase boundary ですでに Query / Command を分けておくことは、将�
 
 Command 成功によって Query が stale になった場合は、`watchCommandExecution(...).onSuccess` を synchronization point として関連 Query の `refresh()` を行うことを default とする。Command result を `query.data` へ直接代入することは default にせず、直接 cache synchronization が必要になった場合のみ Query lifecycle を所有する explicit API を設計する。
 
+### Consistent UI programming model
+
+Query / Command で backing lifecycle を分けても、UI から見た非同期 Application Operation の programming model は可能な範囲で揃える。
+
+```text
+Avoid (避ける構造):
+
+QueryUseCase (データ取得の UseCase)
+→ AsyncData
+→ Reactive State (取得データ・通信や処理のエラー・実行状態)
+→ Declarative UI (状態に応じて表示を決める UI)
+
+CommandUseCase (状態変更の UseCase)
+→ Promise
+→ page-level try/catch
+→ Ad-hoc Refs (その場ごとの実行中・エラー用 ref)
+→ Imperative State Management (画面ごとの命令的な状態管理)
+```
+
+```text
+Preferred (基本形):
+
+QueryUseCase (データ取得の UseCase)
+→ QueryExecution (取得処理の実行状態)
+→ Reactive Execution State (取得データ・通信や処理のエラー・実行状態)
+
+CommandUseCase (状態変更の UseCase)
+→ CommandExecution (状態変更処理の実行状態)
+→ Reactive Execution State (処理結果・通信や処理のエラー・実行状態)
+
+→ Declarative UI (状態に応じて表示を決める UI)
+```
+
+Command の pending / success / error lifecycle を Page ごとに `try/catch` と ad-hoc state で再実装しない。loading / data / error / status は Execution State から declarative に利用し、success / failure に伴う navigation、focus、feedback、related Query refresh 等の imperative reaction / Presentation projection だけを watcher へ接続する。
+
 ### Minimal core and optional expansion
 
 Architecture を成立させる最小構成は次でよい。
 
 ```text
-UI
+UI (画面)
 → createQueryExecution / createCommandExecution
-→ QueryUseCase / CommandUseCase
+→ QueryUseCase / CommandUseCase (取得 / 状態変更のアプリケーション処理)
 ```
 
 次は必須 scaffold ではない。
 
 ```text
-Domain Object
-Repository
-Mapper
-Presenter
-Converter
-Presentation State
-PageModel
-Capability
+Domain Object (業務上の意味を持つデータや概念)
+Repository (通信や保存方法を隠す窓口)
+Mapper (通信形式と内部データの変換)
+Presenter (UI 用データ・状態への適応)
+Converter (独立した純粋変換)
+Presentation State (独立した UI 状態概念)
+PageModel (ページ単位の処理をまとめるオーケストレーション)
+Capability (複数 Kernel を組み合わせて成立する能力)
 ```
 
-これらは Vertical Slice で具体的 responsibility が生じた場合のみ導入する。
+これらは全機能へ一律に要求する mandatory scaffold ではない。具体的 responsibility が明確になってから Vertical Slice を通して導入してもよいし、role / ownership が十分に明確で初期構造として用意することが有益なら、複雑化するまで待つ必要もない。重要なのは導入時期そのものではなく、その abstraction が担う responsibility / ownership / boundary を説明できることである。
 
-Architecture の目的は abstraction を積み上げることではなく、Communication / Application Operation の結果を Reactive State として UI へ接続し、その consumption と state-transition reaction を一貫した vocabulary で扱うことにある。
+Architecture の目的は abstraction を積み上げることではなく、responsibility が存在するときに正しい ownership / boundary を与え、それらを Reactive Execution State を介して UI へ一貫して接続することにある。
 
 ## Top-level ownership
 
@@ -129,20 +172,22 @@ app/
 
 Context-specific Presentation の詳細は `docs/agent/presentation-rules.md` を参照する。
 
-- Presenter は UseCase Output / Domain Object から read-only な表示用 ViewModel への pure transformation を基本とする。
+- Presentation は UI で必要な ViewModel と、それらへ適応する Presenter 等を所有する。
+- Presenter は Application / Domain 側の data / state を UI が扱いやすい ViewModel や reactive Presentation state へ適応し、必要に応じて UI-side lifecycle を所有する。pure function に限定しないが、stateless な pure conversion だけで責務が完結する場合は ViewModel companion / Converter を owner とする。
 - `XxxForm` は UI-purpose ViewModel の一種であり、canonical placement は `presentation/view-models/` とする。Form 専用の `forms/` umbrella directory は作らない。
-- 標準的な編集 flow は `QueryExecution.data → useAsXxxForm → reactive XxxForm → XxxForm.toXxxInput → CommandExecution` とする。
-- Form の標準的かつ一意な pure conversion は `XxxForm.fromXxx(...)` / `XxxForm.toXxxInput(...)` のように same-name companion object が所有してよい。
-- `useAsXxxForm` は別 representation を reactive `XxxForm` へ適応する API として使用できる。内部で `XxxForm.fromXxx(...)` を呼んでよいが、conversion rule 自体の owner は Form に残す。
-- `XxxForm.toXxxInput(...)` が返す UseCase Input は Presentation が知ってよい Application contract だが、Form から HTTP Request DTO / transport schema を参照してはならない。
-- 通常の Form editing lifecycle は Form 用 reactive adapter が所有し、その adapter は `presentation/states/useAsXxxForm.ts` に置ける。Form とは別の named reactive identity / lifecycle が本当に成立する場合のみ独立 `XxxState` を導入する。
+- 標準的な編集 flow は `QueryExecution.data → useAsXxxForm → reactive XxxForm → CommandExecution` とする。Command UseCase の少数の必須入力は位置引数で直接渡してよい。独立した変換が必要な場合のみ Form の companion operation 等を使う。
+- `useAsXxxForm` のような reactive adapter は Presenter として `presentation/presenters/` に置く。reactive であることだけを理由に `states/` へ移動しない。
+- Form / ViewModel の標準的かつ一意な pure conversion は `XxxForm.fromXxx(...)` / `XxxForm.toXxxInput(...)` のように same-name companion object が所有してよい。独立 conversion responsibility が成立する場合のみ `presentation/converters/` へ分離する。
+- UseCase Input object を導入する場合、その型は Presentation が知ってよい Application contract だが、Form から HTTP Request DTO / transport schema を参照してはならない。
+- `presentation/states/` は禁止しない。ただし、独立 identity / lifecycle / sharing semantics を持つ named Presentation State が本当に成立する場合のみ導入する。単に `ref` / `reactive` を使うこと、Form が reactive であること、server data を UI で利用することは導入理由にしない。
+- server から取得する menu / selectable option 等は、取得 lifecycle を QueryExecution が所有する。UI representation が必要なら ViewModel、そこへの adaptation が必要なら Presenter を検討する。
 - `options/` / `validations/` / `converters/` は独立した policy / conversion responsibility が生じた場合のみ導入し、単純かつ一意な operation は ViewModel / Form の same-name companion object を優先する。
 - `useXxx` / `useAsXxx` は、それ自体を concept にせず、先に意味が定義された `Xxx` への Vue/Nuxt accessor / reactive adapter として扱う。
-- PageModel は Nuxt Page ごとの必須 abstraction ではない。Page が Execution / Context Presentation API を直接 declarative に composition して十分読みやすい場合は作らない。複数 Execution、Form、refresh、navigation、notification 等の page-specific orchestration が実際に生じ、Page から分離する意味が出た時点で導入する。導入時は configured Nuxt pages directory（この Repository では `app/ui/pages/`）内の対応 page file の近くへ colocate し、専用の `page-models/` 集約 directory は作らない。将来必要になりそうという理由だけで先回りして作らない。
-- Context 内で完結する state は Context Presentation に残し、Application-wide shared state のみ `app/stores/` の候補とする。
+- PageModel は Nuxt Page ごとの必須 abstraction ではない。Page が Execution / Context Presentation API を直接 declarative に composition して十分読みやすい場合は作らない。複数 Execution、Form、refresh、navigation、notification 等の page-specific orchestration が実際に生じ、Page から分離する意味が出た時点で導入する。導入時は configured Nuxt pages directory（この Repository では `app/ui/pages/`）内の対応 page file の近くへ colocate し、専用の `page-models/` 集約 directory は作らない。
+- Context 内で独立した Presentation State concept が成立する場合は Context Presentation に置ける。Application-wide navigation / sidebar / global overlay 等の shared state は `app/stores/` の ownership を検討する。
 - `ref` / `reactive` / `useState` / Pinia / provide-inject 等の mechanism は隠蔽してよいが、local / provider / request / application-wide という scope / lifetime は observable contract として明示する。
 - SSR で request 間共有され得る module-scope mutable reactive state を作らない。
-- Execution が既に所有する `data` / `error` / `status` / `pending` 等は Presentation state として複製しない。
+- Execution が既に所有する `data` / `error` / `status` / `pending` 等を、そのまま同じ意味の Presentation state として複製しない。ただし Form、feedback message、selection 等の purpose-specific UI state への projection は別 responsibility として持てる。
 
 ## Framework
 
@@ -205,7 +250,11 @@ Frontend Domain Object は server-side DDD Entity の複製や business rule enf
 - Query は `createQueryExecution` で Nuxt AsyncData-backed state へ接続する。
 - Command は custom `createCommandExecution` を使用する。
 - CommandExecution に AsyncData を流用しない。
-- UseCase 内で Vue / Nuxt Reactive API を使用しない。
+- DI 管理する対象は Repository 等の provider scope で共有する infrastructure-backed dependency とする。UseCase instance 自体は provide しない。
+- Repository Provider は Context の `providers/<xxxRepository>.ts` が public runtime config に基づく concrete implementation の選択・生成、`InjectionKey`、Vue app への `registerXxxRepository()`、`useXxxRepository()` を一つの coherent responsibility として所有する。`repository-dependencies` Nuxt plugin は `nuxtApp.vueApp` と `useRuntimeConfig().public` を渡し、全 Repository の application-level DI registration を列挙する。
+- UseCase の public acquisition API は `useXxxUseCase()` とし、provider-scoped dependency を取得して呼び出しごとに stateless な UseCase instance を compose する。
+- Concrete UseCase class は `useXxxUseCase.ts` 内の module-private implementation detail とし、Vue / Nuxt API を使用しない。Vue dependency は public composition function に限定する。
+- UseCase instance に mutable Application state や long-lived lifecycle を持たせない。instance identity / lifetime が必要な concrete requirement が生じるまで DI 対象にしない。
 
 ## Infrastructure
 
@@ -252,7 +301,7 @@ Vue composable 自体を禁止するわけではない。`useXxx()` のような
 例:
 
 ```text
-contexts/.../presentation/states/useAsTravelPlanEditForm.ts
+contexts/.../presentation/presenters/useAsTravelPlanEditForm.ts
 app/stores/useAppShellStore.ts
 app/framework/cq-execution/...
 app/support/...
@@ -276,15 +325,19 @@ app/support/...
 
 ## Errors
 
-- Application-defined Error の最上位 abstraction は `AppError`。
+- Application-defined Error は Domain / Application / Context Infrastructure 等で Application Meaning を持つ Error を指す。その最上位 abstraction は、native `Error` を直接継承する abstract class `AppError`。
 - `AppError` / `UseCaseError` / `UiError` の architecture-level contract は `app/framework/error/` が所有する。
+- Application-defined Error は `AppError` を継承し、`instanceof AppError` で識別可能にする。共通の native `message` / `cause` と optional な `code` / `traceId` は `AppError` が保持する。
+- `support/` の domain-agnostic technical Error は Architecture / Domain Meaning を持たず、native `Error` を直接継承してよい。`ApiError` 等は `AppError` hierarchy の対象外とする。
+- technical Error を Context-defined Error へ意味変換する際は、original failure を `cause` に保持し、traceability を失わない。
+- `AppError` の `code` / `traceId` は、それだけでは browser-safe を保証しない。`userMessage` は `AppError` に持たせない。
 - Concrete Domain / Infrastructure / UseCase / Presentation Error は意味を所有する Context 側へ置く。
 - UseCase は lower-level Error を catch し、Application Meaning を持つ Concrete UseCaseError へ変換する。
 - semantics を generic な `toUseCaseError()` 一箇所へ集約しない。
-- CommandExecution は UseCase Error を raw `error` として保持する。QueryExecution は Nuxt AsyncData の `createError()` normalization boundary を通るため、original Error identity を public contract にしない。
+- CommandExecution は UseCase が投げた Error を同じinstanceのまま `error` に保持する。Error以外のthrowだけはnative Errorで包み、元の値をcauseに残す。QueryExecution は Nuxt AsyncData の `createError()` normalization boundary を通るため、original Error identity を public contract にしない。
 - Query boundary では同一 runtime 用の original Error を `cause` に保持し、SSR hydration を越えて必要な browser-safe UseCaseError 情報を serializable `error.data` に格納する。予期しない Error の internal message / stack は `data` へ公開しない。
-- UseCaseError の `code` / `userMessage` / `traceId` は browser-safe な Application Error metadata であることを base contract の invariant とする。native `message` / `cause` / `metadata` は browser-safe を前提にしない。
-- UI boundary では `UiError.from(error)` を標準 Factory とする。direct UseCaseError と Nuxt/H3-normalized Error の安全な payload の両方を吸収し、それ以外は generic safe message へ fallback する。
+- UseCaseError の `code` / `userMessage` / `traceId` は browser-safe な Application Error metadata であることを UseCaseError contract の invariant とする。native `message` / `cause` / `metadata` は browser-safe を前提にしない。
+- UI boundary では `UiError.from(error)` を標準 Factory とする。direct UseCaseError と Nuxt/H3-normalized Error の安全な payload の両方を吸収し、それ以外は generic safe message へ fallback する。UI 表示には `UiError.userMessage` を使用する。
 - `UiError.from()` は Context-specific Application semantics を generic switch へ集約しない。
 - `traceId` は Error 専用ではなく request / operation / distributed trace 全体を相関付ける identifier として扱う。
 - Error 発生時は、その Error が属する trace の `traceId` を Error metadata / response に含めてもよい。
@@ -351,6 +404,7 @@ Target layout と legacy layout を同一 mechanism 内で混在させない。
 - semantic に異なる declaration / processing step の間には空行を入れる。
 - named class / interface declaration が複数 member を持つなど compact でなくなる場合は、opening brace と最初の member の間に空行を入れる。単一 member の very small declaration では省略してよい。
 - function declaration / method / constructor が複数 statement / declaration / processing phase を持つなど compact でなくなる場合は、opening brace と最初の statement の間に空行を入れる。単一 statement の very small body では省略してよい。
+- opening brace 直後の空行は、その body の直下の処理構造で判断する。`try/catch` が関数本体の唯一の top-level processing unit なら、内側の長さだけを理由に `try` 前へ空行を入れない。
 - opening spacing は固定の line count threshold ではなく scanability を基準に判断する。
 - Architecture Contract の member は視覚的に分離する。
 - simple な return object の property 間には機械的な空行を入れない。
@@ -377,6 +431,81 @@ Target layout と legacy layout を同一 mechanism 内で混在させない。
 
 Architecture Framework を先に大量実装せず、実際の Vertical Slice を通して設計を検証する。
 
+## GitHub development operations
+
+commit / push は、ユーザーが対象の変更について明示的に指示した場合のみ行う。実装・修正の依頼だけでは commit / push せず、編集・検証・差分提示まで進める。既に明示的な許可がある場合はその範囲内で実行し、別の変更へ許可を拡大しない。
+
+GitHub への書き込みに使う Bot は、チャット開始時にユーザーが指定した役割に合わせ、そのチャット内で一貫させる。
+
+- dev / 実装者のチャットでは、commit / push、Pull Request 作成、通常の Pull Request コメントを `gachakra-cdx-dev[bot]` で行う。
+- reviewer / レビュアーのチャットでは、Pull Request review を `gachakra-cdx-review[bot]` で行う。通常の Pull Request コメントが必要な場合も dev Bot へ切り替えず、review Bot 用の投稿経路がなければその旨を報告する。
+- 役割が明示されていないチャットで GitHub へ書き込む必要がある場合は、先に役割を確認する。操作の種類だけを理由に、チャット中に Bot identity を切り替えない。
+
+Code / documentation / configuration の変更を commit / push し、必要に応じて Pull Request を作成する場合は、Repository の `.github/workflows/cdx-dev.yml` を使用し、`gachakra-cdx-dev[bot]` identity から操作する。
+
+- Coding Agent / Codex は `CDX_DEV_PRIVATE_KEY` を直接扱わない。
+- GitHub App private key を prompt、comment、log、artifact、repository file に出力しない。
+- Development operation は `scripts/cdx-dev.sh` から workflow_dispatch する。
+- `main` / `master` へ直接 commit / push しない。
+- branch name は Repository の Branch naming rule に従う。
+- Commit / push のみ行う場合は `bash scripts/cdx-dev.sh <BRANCH_NAME> "<COMMIT_MESSAGE>"` を使用する。
+- Pull Request まで作成する場合は `bash scripts/cdx-dev.sh <BRANCH_NAME> "<COMMIT_MESSAGE>" --pr-title "<PR_TITLE>" --pr-body "<PR_BODY>"` を使用する。
+- Pull Request の base が `main` 以外の場合は `--base <BASE_BRANCH>` を明示する。
+- helper は current working tree の変更を temporary Git index から patch 化して dispatch する。通常の staging area を development operation の credential handoff に利用しない。
+- workflow は patch 生成元の commit SHA と target branch の current head を照合し、branch が移動している場合は stale patch を適用しない。
+- helper / workflow が失敗した場合、別 identity で直接 commit / push / Pull Request 作成して迂回しない。失敗理由を報告する。
+- Pull Request review の投稿・編集は development operation に含めず、後述の `gachakra-cdx-review[bot]` workflow を使用する。
+
+## GitHub pull request conversation comments
+
+Pull Request の通常コメントは、現在のチャットで指定された bot role と同じ identity から投稿・編集・削除する。
+
+dev role では `scripts/cdx-dev-comment.sh` から `.github/workflows/cdx-dev.yml` を dispatch し、`gachakra-cdx-dev[bot]` を使用する。
+
+- 新規投稿は `bash scripts/cdx-dev-comment.sh <PR_NUMBER> "<COMMENT_BODY>"` を使用する。
+- 既存コメントの編集は `bash scripts/cdx-dev-comment.sh <PR_NUMBER> --comment-id <COMMENT_ID> "<COMMENT_BODY>"` を使用する。
+- 既存コメントの削除は `bash scripts/cdx-dev-comment.sh <PR_NUMBER> --delete-comment-id <COMMENT_ID>` を使用する。
+- 編集・削除できるのは `gachakra-cdx-dev[bot]` 自身が投稿し、かつ指定 PR に属する conversation comment のみ。workflow は mutation 前に owner と PR association を検証する。
+
+reviewer role で通常コメントが必要な場合は `scripts/cdx-review-comment.sh` から `.github/workflows/cdx-review.yml` を dispatch し、`gachakra-cdx-review[bot]` を使用する。
+
+- 新規投稿は `bash scripts/cdx-review-comment.sh <PR_NUMBER> "<COMMENT_BODY>"` を使用する。
+- 既存コメントの編集は `bash scripts/cdx-review-comment.sh <PR_NUMBER> --comment-id <COMMENT_ID> "<COMMENT_BODY>"` を使用する。
+- 既存コメントの削除は `bash scripts/cdx-review-comment.sh <PR_NUMBER> --delete-comment-id <COMMENT_ID>` を使用する。
+- 編集・削除できるのは `gachakra-cdx-review[bot]` 自身が投稿し、かつ指定 PR に属する conversation comment のみ。review submission 自体の作成・編集は後述の `scripts/cdx-review.sh` を引き続き使用する。
+
+共通方針:
+
+- 複数行の本文は stdin から渡してよい。
+- workflow が `main` に未反映の場合は `--ref <BRANCH_NAME>` で検証対象の branch を指定できる。
+- GitHub App private key は workflow 内だけで扱い、helper から直接利用しない。
+- helper / workflow が失敗した場合、別 identity で投稿・編集・削除して迂回しない。失敗理由を報告する。
+- 他 identity の comment ID を指定しても編集・削除しない。
+- Pull Request review と通常の conversation comment は別 operation として扱う。
+
+## GitHub development task pull request lifecycle
+
+現在の development task に紐づく PR の lifecycle は `scripts/cdx-dev-pr.sh` から `.github/workflows/cdx-dev.yml` を dispatch し、`gachakra-cdx-dev[bot]` として管理する。
+
+```text
+Development task → branch / commits → task-associated PR
+→ gachakra-cdx-dev[bot] による lifecycle 管理 → Ready for review
+→ gachakra-cdx-review[bot] による review
+```
+
+- named operation は `create` / `update-title` / `update-body` / `ready-for-review` / `convert-to-draft` / `close` / `reopen` のみ。create は `--draft` による draft PR 作成に対応する。commit / push と同時に PR を作成する既存の `scripts/cdx-dev.sh --pr-title ...` 経路も維持する。
+- PR author は操作条件にしない。ユーザーが GitHub UI から作成し、同じ development task で実装を継続する PR も対象に含める。
+- 対象 PR は操作前にこの chat の task と紐づくことを確認する。helper は current branch / HEAD を expected head ref / SHA として既定で渡す。別 ref の関連 PR を扱う場合は、task 内で根拠を確認して `--expected-head-ref` / `--expected-head-sha` を明示する。
+- Workflow は current repository のみを対象にし、既存 PR では明示された PR number、head / base repository、および渡された expected ref / SHA を検証する。task association の anchor として ref / SHA の少なくとも一方を要求し、helper は原則として双方を渡す。author の一致で task association を代替しない。
+- `create --title "<TITLE>" --body-file <FILE> [--draft] [--base <BRANCH>]`、`update-title <PR_NUMBER> --title "<TITLE>"`、`update-body <PR_NUMBER> --body-file <FILE>`、`<ready-for-review|convert-to-draft|close|reopen> <PR_NUMBER>` を使用する。body 更新は stdin からも渡してよい。
+- `--ref <BRANCH_NAME>` は workflow の実行 revision を選ぶ。task の expected head ref とは別概念であり、未 merge の Workflow の検証にも利用できる。
+- `ready-for-review` は実装・検証が完了し、review を実際に受けられる場合のみ使用する。追加作業や blocking issue により review-ready でなくなった場合は `convert-to-draft` を使用できる。
+- `close` / `reopen` はユーザーの明示的な依頼、または task lifecycle 上明確な要求がある場合のみ使用し、推測で行わない。PR / branch の削除は行わず、merged PR の state 変更は拒否する。
+- token 発行前に operation / non-secret input を検証する。installation token と private key は Actions 内だけで扱う。通常の管理 token は既存 App permission 内の `Pull requests: write` のみを要求する。Ready / Draft は GitHub の repository write 要件により、既存の `Contents: write` もその2 operation の token に限って要求する。App permission 自体は追加しない。
+- create 前の branch SHA 参照に必要な `Contents: read` は、checkout 用の Actions job token をその GET に限って使用する。PR mutation は常に App token で行い、read のために App permission を追加しない。
+- merge、approve、request-changes、既存 PR の base 変更、generic mutation payload、arbitrary `gh api` は追加しない。review は既存 review Bot 経路が所有する。
+- task association mismatch、dispatch / Workflow 失敗を個人 identity / 別 token で迂回しない。
+
 ## GitHub review operations
 
 Pull request review を GitHub へ投稿・編集する場合は、Repository の `.github/workflows/cdx-review.yml` を使用し、`gachakra-cdx-review[bot]` identity から操作する。
@@ -391,4 +520,3 @@ Pull request review を GitHub へ投稿・編集する場合は、Repository �
 - helper が GitHub CLI の未認証・権限不足等で dispatch できない場合、別 identity で直接 review を投稿・編集して迂回しない。失敗理由を報告する。
 - 現在の review workflow は `COMMENT` review の作成と本文編集のみを許可する。
 - `APPROVE` / `REQUEST_CHANGES` を自動化する場合は、別途明示的な設計判断と workflow 変更を行う。
-

@@ -1,27 +1,28 @@
-import { TravelPlanTitle } from '~/contexts/Travel/kernel/TravelPlan/domain/constraints/TravelPlanTitle'
+import { TravelPlanTitle } from '~/contexts/Travel/kernel/TravelPlan/domain/value-objects/TravelPlanTitle'
 import { TravelPlan } from '~/contexts/Travel/kernel/TravelPlan/domain/entities/TravelPlan'
+import type { TravelPlanBasicInformation } from '~/contexts/Travel/kernel/TravelPlan/domain/entities/TravelPlanBasicInformation'
 import { TravelPlanId } from '~/contexts/Travel/kernel/TravelPlan/domain/ids/TravelPlanId'
-import {
-  TravelPlanRenameRequestSchema,
-  type TravelPlanRenameRequest,
-} from '~/contexts/Travel/kernel/TravelPlan/infrastructure/schemas/TravelPlanRenameRequestSchema'
-import { TravelPlanResponseSchema } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/schemas/TravelPlanResponseSchema'
+import type { TravelPlanRenameRequest } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/schemas/TravelPlanRenameRequestSchema'
+import type { TravelPlanResponse } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/schemas/TravelPlanResponseSchema'
+import type { TravelPlanUpdateRequest } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/schemas/TravelPlanUpdateRequestSchema'
 
 /**
- * Converts between external transport data and TravelPlan domain values.
+ * 検証済み transport DTO と TravelPlan Domain value の相互 mapping を所有する。
  *
- * Both directions validate at the boundary; transport shapes are never reused
- * as domain entities or presentation models.
+ * Zod parse は HttpApiClient が通信 boundary で実行する。Domain 再構成時の
+ * Value Object invariant は Domain 側の parse に委ねる。
  */
 export const TravelPlanMapper = {
+
   /**
-   * Validates an unknown response and constructs a TravelPlan domain value.
+   * 検証済み response から TravelPlan を構成する。
+   * description の own property があるときだけ生成し、null は内部の undefined に写す。
    */
-  toDomain(input: unknown): TravelPlan {
-
-    const response = TravelPlanResponseSchema.parse(input)
-
+  toDomain(response: TravelPlanResponse): TravelPlan {
     return TravelPlan.new({
+      ...(Object.hasOwn(response, 'description')
+        ? { description: response.description ?? undefined }
+        : {}),
       destination: response.destination,
       endDate: response.end_date,
       highlights: response.highlights,
@@ -33,11 +34,28 @@ export const TravelPlanMapper = {
   },
 
   /**
-   * Maps a validated Domain title to the API request contract.
+   * Domain title を request DTO 候補へ写す。実際の送信前に Client が parse する。
    */
   toRenameRequest(title: TravelPlanTitle): TravelPlanRenameRequest {
-    return TravelPlanRenameRequestSchema.parse({
+    return {
       plan_title: title,
-    })
+    }
+  },
+
+  /**
+   * 更新対象の presence を保持した request 候補を作る。
+   * present + undefined を null に写し、JSON serialization で対象項目が消えるのを防ぐ。
+   */
+  toUpdateRequest(information: TravelPlanBasicInformation): TravelPlanUpdateRequest {
+    return {
+      ...(Object.hasOwn(information, 'description')
+        ? { description: information.description ?? null }
+        : {}),
+      destination: information.destination,
+      end_date: information.endDate,
+      highlights: [...information.highlights],
+      plan_title: information.title,
+      start_date: information.startDate,
+    }
   },
 } as const
