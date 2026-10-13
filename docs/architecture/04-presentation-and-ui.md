@@ -256,28 +256,28 @@ Full-screen は browser の native modal dialog で pointer / keyboard / focus �
 inactive / unmount で UI blocking を解除する。Operation の cancel / ordering / 多重実行は所有せず、
 既存の handler guard / `canSave` / Button `busy` を維持する。
 
-Global Toast の state owner はライブラリでよい。現在は `vue-toastflow` 1.3.0 を採用し、
+Global Toast の state owner はライブラリでよい。現在は `vue3-toastify` 0.2.9 を採用し、
 `app/ui/feedback/ToastNotifications` が UI 用の薄い API / DI boundary を提供する。
-独自 ToastStore / ToastHost / Toast component は追加しない。`.client` Nuxt plugin が app ごとに
-初期化し、root `app.vue` の `ClientOnly` に library の `ToastContainer` を置く。
-SSR 通知は stateless no-op、client adapter は取得した library instance を保持する。
-app unmount で library を destroy し、新しい app は空の state で始める。
+独自 ToastStore / ToastHost / Toast component は追加しない。`.client` Nuxt plugin が browser で
+初期化し、library 自身が body に rendering container を作る。`app.vue` に ToastContainer は置かない。
+SSR 通知は stateless no-op とし、server runtime では library を初期化しない。
+新しい browser app の初期化と app unmount で library の通知を終了し、空の state で始める。
 
 | 設定 | 現在の方針 / library option |
 | --- | --- |
 | Close | `closeButton: true`、本文 click では閉じない (`closeOnClick: false`) |
-| 標準の時間 | `duration: Infinity`、明示的に閉じる |
-| 通知ごとの時間 | adapter の `autoClose` を `duration` へ適応、最低 15 秒 |
-| Hover | `pauseOnHover: true` / `pauseStrategy: 'resume'` |
-| 表示上限 | `maxVisible: 3` / `queue: true`、超過分は FIFO で待つ |
-| 蓄積 | `preventDuplicates: true`、表示中 / 待機中の同じ type / message を coalesce |
-| 内容 | `supportHtml: false`、Error は `UiError.userMessage` だけを渡す |
-| Lifetime | SPA navigation をまたぐ。full browser reload で復元しない |
+| 標準の時間 | `autoClose: false`、明示的に閉じる |
+| 通知ごとの時間 | adapter の `autoClose` に最低 15 秒を指定可能 |
+| Hover | `pauseOnHover: true`、CSS timer を停止する |
+| 件数 | `multiple: true`、`limit` を指定しない。全件を表示対象とし、件数による待機・押し出しは行わない |
+| 並び順 | `newestOnTop: true`、新しい通知を上へ追加する |
+| 通知単位 | 文言由来の固定 `toastId` や独自の重複排除を使わず、library が発生ごとの identity を生成する |
+| 内容 | `dangerouslyHTMLString: false`、Error は `UiError.userMessage` だけを渡す |
+| Lifetime | `clearOnUrlChange: false`、SPA navigation をまたぐ。full browser reload で復元しない |
 
-上限到達時に既存通知を evict せず、Close 等で空きが出た順に待機通知を表示する。
-表示・待機を含む distinct message の総数には hard cap を設けていない。現在の TravelPlan は
-固定された成功 message の coalescing で反復通知を抑える。高頻度で異なる情報を通知する機能を
-導入する場合は、重要情報を失わない集約 / 通知履歴 policy を別途設計する。
+同じ成功 message でも、2 回送信して成功したら 2 件通知する。原則、利用者が × を押すまで残す。
+表示件数の制限、独自の重複排除・件数管理・通知の押し出し処理は設けない。
+画面を占有しすぎる等の UX 問題が実際に生じた時点で再検討する。
 
 TravelPlan Rename / Update の成功は watcher から Toast に通知し、同じ内容の Page-local success
 message は重複表示しない。Update success 後の Query refresh failure は保存の取り消しを意味せず、

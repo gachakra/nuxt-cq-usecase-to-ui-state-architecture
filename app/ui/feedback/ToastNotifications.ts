@@ -12,7 +12,7 @@ export interface ToastNotificationOptions {
 
 /**
  * Page / watcher が利用する UI feedback API。
- * 通知 state、identity、queue、rendering は client library が所有する。
+ * 通知 state、identity、timer、rendering は client library が所有する。
  * SSR は stateless no-op とし、request 間に通知を共有しない。
  */
 export interface ToastNotifications {

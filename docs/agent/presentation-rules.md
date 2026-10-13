@@ -709,16 +709,19 @@ Error 通知は `UiError.userMessage` を使い、Query failure の持続的な 
 Command success と後続 Query refresh failure は別の outcome とする。
 
 Global Toast は app-wide の表示 lifetime を意味し、自前 Store を要求しない。
-現在は `app/ui/feedback/ToastNotifications` の薄い UI adapter を通して `vue-toastflow` を利用し、
-library が identity / FIFO queue / timer / rendering を所有する。`support/` / `framework/` に置かず、
+現在は `app/ui/feedback/ToastNotifications` の薄い UI adapter を通して `vue3-toastify` を利用し、
+library が identity / timer / rendering を所有する。`support/` / `framework/` に置かず、
 独自 reactive state と library state を二重管理しない。
-`.client` Nuxt plugin が app ごとに library を初期化し、root の `ClientOnly` 内に library の
-`ToastContainer` を置く。SSR は stateless no-op、client は app instance の lifetime とし、
-app unmount で library の timer / queue を終了する。Page unmount では終了しない。
+`.client` Nuxt plugin が current browser app の library を初期化し、library 自身が body に
+通知を描画する。自前 Host や root の ToastContainer は追加しない。SSR は stateless no-op とし、
+新しい browser app の初期化と app unmount で以前の通知を終了する。Page unmount では終了しない。
 
 標準は Close Button による明示終了、自動消去なし、本文 click で閉じない。
-通知ごとの時間指定は最低 15 秒、Hover で残り時間を停止する。同時表示は 3 件、超過分は
-library の FIFO queue で待機し、未読の同じ type / message は library が coalesce する。
+通知ごとの時間指定は最低 15 秒、Hover で timer を停止する。表示件数の制限を設けず、
+`limit` は指定しない。件数による Queue 待機や押し出しは行わず、新しい通知を上へ追加する。
+同じ type / message でも呼び出しごとに独立した通知を追加し、
+2 回の Command completion を文言の一致だけで 1 件へまとめない。
+独自の重複排除・件数管理は追加しない。画面の占有等の UX 問題が実際に生じた時点で再検討する。
 SPA navigation では維持し、full reload では復元しない。
 Page 破棄後に Command が完了した場合の通知保証、Modal identity、reload 後の outcome recovery
 は今回の保証対象にせず、PR #27 の Planned な論点を確定仕様へ昇格させない。

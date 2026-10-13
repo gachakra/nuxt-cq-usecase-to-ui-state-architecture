@@ -1,35 +1,34 @@
-import { createToastflow, getToastStore } from 'vue-toastflow'
+import Vue3Toastify, { clearContainers, toast } from 'vue3-toastify'
+import type { ToastContainerOptions } from 'vue3-toastify'
 import type { App } from 'vue'
 
 import type { ToastNotificationOptions, ToastNotifications } from '~/ui/feedback/ToastNotifications'
 
 /**
- * Browser app の開始時だけ呼ぶ library adapter。
- * Library が app ごとの Store / timer / FIFO queue / rendering を所有し、
- * 独自の reactive state は追加しない。取得した instance を closure に保持するため、
- * library の global accessor が別 app を指してもこの app の通知へ影響しない。
- * SSR の composition root から呼ばず、.client plugin が初期化する。
+ * Browser runtime の開始時だけ呼ぶ UI adapter。Nuxt の .client plugin が初期化する。
+ * Library が current browser app の通知 identity / timer / rendering を所有する。
+ * 新しい app の初期化と app unmount で library の通知を終了し、Page unmount では残す。
+ * SSR から初期化せず、独自の通知 state / 重複排除 / 件数管理を追加しない。
  */
 export function createToastNotifications(app: App): ToastNotifications {
 
-  app.use(createToastflow({
+  clearContainers(false)
+
+  const options: ToastContainerOptions = {
+    autoClose: false,
+    clearOnUrlChange: false,
     closeButton: true,
     closeOnClick: false,
-    duration: Infinity,
-    maxVisible: 3,
-    order: 'oldest',
-    overflowScroll: true,
+    dangerouslyHTMLString: false,
+    multiple: true,
+    newestOnTop: true,
+    pauseOnFocusLoss: true,
     pauseOnHover: true,
-    pauseStrategy: 'resume',
     position: 'top-right',
-    preventDuplicates: true,
-    queue: true,
-    supportHtml: false,
-    swipeToDismiss: false,
-  }, { css: false }))
-
-  const store = getToastStore()
-  app.onUnmount(() => store.destroy())
+    theme: 'light',
+  }
+  app.use(Vue3Toastify, options)
+  app.onUnmount(() => clearContainers(false))
 
   function notify(
     type: 'success' | 'error',
@@ -38,13 +37,13 @@ export function createToastNotifications(app: App): ToastNotifications {
   ): void {
 
     const requestedDuration = notificationOptions?.autoClose
-    const duration = typeof requestedDuration === 'number' && Number.isFinite(requestedDuration)
+    const autoClose = typeof requestedDuration === 'number' && Number.isFinite(requestedDuration)
       ? Math.max(15_000, requestedDuration)
-      : Infinity
+      : false
 
-    // Library が表示中 / 待機中の同じ type / message を coalesce する。
-    // 表示枠が空くまで待機し、既存の重要通知を黙って evict しない。
-    store.show({ title: message, type, duration })
+    // 文言から toastId を作らず、発生ごとの identity を library に生成させる。
+    // limit を設定しないため、件数による待機や既存通知の押し出しは行わない。
+    toast[type](message, { autoClose, role: type === 'error' ? 'alert' : 'status' })
   }
 
   return {

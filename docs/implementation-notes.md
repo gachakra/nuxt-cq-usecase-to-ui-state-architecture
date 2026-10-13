@@ -912,46 +912,39 @@ Loggers.error(error, {
   Overview は初回 Skeleton、取得済みカードの refresh 中は Local Overlay とする。
 - `app/ui/feedback/ToastNotifications.ts` / `createToastNotifications.ts` と
   `app/plugins/toast-notifications.client.ts`: UI feedback の薄い API と browser composition root。
-  `app.vue` の `ClientOnly` に library の `ToastContainer` を置き、Page をまたぐ rendering lifetime を持つ。
-  Library 自身の app-scoped Store が identity / FIFO queue / timer を所有し、自前の ToastStore / Host /
-  reactive notification state は作らない。SSR は stateless no-op、app unmount で library を destroy する。
+  Library 自身が browser の body に通知を描画し、Page をまたぐ rendering lifetime を持つ。
+  Library が identity / timer / rendering を所有し、自前の ToastStore / Host / reactive notification state は
+  作らない。SSR は stateless no-op、新しい browser app の初期化と app unmount で以前の通知を終了する。
 - Rename / Update の `watchCommandExecution.onSuccess` から固定の成功 message を通知する。
   Update 後の refresh failure でも成功 Toast を保持し、Query の Error / Retry UI は継続する。
   Error API は `UiError.userMessage` だけを受け渡し、internal Error detail を表示しない。
 
-### Library evaluation (2026-10-12)
+### Library evaluation and current policy (2026-10-13)
 
-第一候補の `vue3-toastify` 0.2.9 を実 package / 型 / 公式ドキュメントで評価した。
-Vue peer dependency は `>=3.2.0`、Nuxt plugin の案内があり、`clearOnUrlChange: false`、
-`autoClose: false`、`closeOnClick: false`、Hover pause、manual Close、FIFO queue に対応する。
-Client-only plugin と SSR no-op boundary で初期化を隔離でき、独自 Store も不要だった。
-ただし表示上限には、同じ tick で 5 件追加すると `limit: 3` を超えて 5 件表示される不具合があった。
-実 library のテストで `expected length 3, received 5` を再現したため、今回の上限要件に不適合と判断した。
-内部への patch や独自 queue の二重管理は採用しない。
+現在は第一候補の `vue3-toastify` 0.2.9 を採用する。Vue peer dependency は `>=3.2.0` で、
+Nuxt plugin の案内がある。MIT、追加の runtime dependency はなく、`.client` plugin で初期化する。
+`clearOnUrlChange: false` / `autoClose: false` / `closeOnClick: false` / `multiple: true` /
+`newestOnTop: true` / `closeButton: true` / `pauseOnHover: true` / `pauseOnFocusLoss: true` /
+`dangerouslyHTMLString: false` を設定する。`limit` は指定しない。
 
-代替の `vue-toastflow` 1.3.0 を採用した。Vue peer dependency は `^3.4.0` で現行 Vue 3.5.42 に適合する。
-MIT、runtime dependency は `toastflow-core` のみ。採用した版の core は lockfile で 1.3.0 に固定される。
-Library の Store 更新と queue 判定は同期的で、同一 tick の連続追加でも 3 件上限と FIFO を維持する。
-表示中 / 待機中の重複抑制、app ごとの初期化 / destroy、manual Close、実 timer の Hover pause、
-`status` / `alert` と `aria-live`、keyboard で操作できる Close Button を検証した。
-`createToastflow` の Nuxt module / auto-import には依存せず、明示 import と `.client` plugin で利用する。
-新しいライブラリなので採用版を exact dependency とし、library の実体を使う回帰テストを残す。
+表示件数の制限を設けず、全通知を表示対象として新しい通知を上へ追加する。
+件数制限による Queue 待機、既存通知の押し出し、独自の重複排除・件数管理は導入しない。
+文言から固定の toastId を作らず、発生ごとの identity を library に生成させる。
+2 回送信して成功したら同じ文言でも 2 件通知し、それぞれ個別に閉じられる。
+標準は × を押すまで表示する。通知ごとの finite な `autoClose` 指定は最低 15 秒とし、
+Hover で CSS timer を停止する。画面を占有しすぎる等の UX 問題が実際に生じた時点で再検討する。
+
+初期評価では、`vue3-toastify` 0.2.9 に同じ tick で 5 件追加すると `limit: 3` を超えて 5 件表示される
+不具合を再現した。その時点では件数上限を要件としていたため、`vue-toastflow` 1.3.0 を採用した。
+また初期実装では未読通知の蓄積を抑えるため重複抑制を有効にしたが、操作ごとの完了が分からなくなる
+ため無効へ変更した。現在の方針は件数制限自体を設けないため、limit の不具合は採用判断の制約にならない。
+当初の第一候補へ戻し、`vue-toastflow` / `toastflow-core` と root の ToastContainer は削除した。
 
 確認した一次資料:
 
 - [vue3-toastify Container Props](https://vue3-toastify.js-bridge.com/api/container.html)
 - [vue3-toastify Nuxt](https://vue3-toastify.js-bridge.com/usage/nuxt.html)
-- [vue3-toastify limit / queue](https://vue3-toastify.js-bridge.com/usage/limit.html)
-- [Toastflow upstream](https://github.com/adrianjanocko/toastflow)
-- npm 公開 package の `vue-toastflow@1.3.0` / `toastflow-core@1.3.0` source と型
-
-設定は `closeButton: true` / `closeOnClick: false` / `duration: Infinity` /
-`pauseOnHover: true` / `pauseStrategy: 'resume'` / `maxVisible: 3` / `queue: true` /
-`preventDuplicates: true` / `order: 'oldest'` / `supportHtml: false` とする。
-Adapter の `autoClose` は false / 省略なら Infinity、finite number なら最低 15 秒の duration へ適応する。
-超過通知は枠が空くまで待ち、既存通知を黙って evict しない。固定 message の繰り返しは coalesce する。
-異なる message の queue 総数には hard cap を設けていない。高頻度で異なる情報を発生させる機能では、
-重要情報を失わない集約 / 通知履歴を別途設計する。
+- npm 公開 package `vue3-toastify@0.2.9` の source / 型と、library の実体を使うテスト
 
 ### Verification boundary
 
@@ -959,13 +952,16 @@ Adapter の `autoClose` は false / 省略なら Infinity、finite number なら
 - `tests/ui/LoadingOverlay.test.ts`: Local / Full-screen / active、inert、focus 移動と復元、
   領域外の focus 維持、ARIA / label、Tab / cancel 抑止、範囲変更 / unmount の解除。
 - `tests/ui/ToastNotifications.test.ts`: 実 library の Success / safe Error / manual Close /
-  標準の無期限表示 / 最低 15 秒 / Hover pause / 同一 tick の上限 / FIFO / coalescing /
-  Vue Router の SPA navigation / app isolation / app unmount。独自 timer を test double にしない。
+  標準の無期限表示 / 最低 15 秒の CSS timer / Hover pause / 同一 tick の 10 件全件表示 / 新しい順 /
+  同じ Success / Error を 2 回通知した場合の独立 identity / 個別 Close / 同文言の 5 件全件表示 /
+  2 回の Command execution → watcher → 2 件の Toast /
+  Vue Router の SPA navigation / 新しい browser app の初期化 / app unmount。
+  happy-dom は CSS animation を実行しないため、timer 設定・play state と animation 終了 event の接続を検証する。
 - `tests/ui/ToastNotificationsSsr.test.ts`: DOM のない複数 SSR app で no-op と safe Overlay rendering。
 - `tests/ui/TravelPlanPages.test.ts`: 実 Page / Component と Execution / watcher の接続、
   保存中 Overlay、直接 submit guard、成功通知と Query refresh failure / recovery の区別。
   Nuxt AsyncData と Repository は test double。既存の HTTP integration test と区別する。
-- Production build を Chrome で manual verification。localhost proxy だけで API 応答を遅らせ、
+- 初期実装の Production build を Chrome で manual verification。localhost proxy だけで API 応答を遅らせ、
   保存中の native modal、Tab / Escape 抑止、document scroll lock、背面 hit-testing を確認した。
   SSR HTML には Toast container がなく、hydration 後の input / 保存操作が機能することも確認した。
   保存成功後の GET を自動 Retry 分も含めて 503 にした場合、成功 Toast と Query Error / Retry が
@@ -973,6 +969,12 @@ Adapter の `autoClose` は false / 省略なら Infinity、finite number なら
   Retry 成功による Save 復旧、Edit → Overview の SPA navigation 後の成功 Toast 継続表示、
   Close Button での終了、Overview の Local Overlay 中のカード inert / 領域外の操作可能性も確認した。
   Repository の Server handler には検証用 delay を追加しない。
+  この初期確認は `vue-toastflow` 採用時のものであり、現在の library への切り替え後の browser 検証とは区別する。
+- 現在の `vue3-toastify` 採用版の Production build も Chrome で手動確認した。
+  Edit の 5 回の保存に対して同じ文言の通知が 5 件残り、DOM の identity がすべて独立し、
+  最新の通知から順に並ぶことを確認した。SPA navigation 後も 5 件を保持し、Close Button の
+  退場アニメーション後に通知が消えること、full reload で通知が復元されないことも確認した。
+  SSR / hydration 後の保存操作が機能し、確認した画面で console warning / error は発生していない。
 
 自動の Nuxt browser E2E suite、screen reader による読み上げ、Safari / Firefox / mobile browser は未検証。
 Page 破棄後の Command completion 通知保証、Modal flow / invocation identity、送信中の reload / outcome

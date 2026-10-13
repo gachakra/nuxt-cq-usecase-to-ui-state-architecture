@@ -3,11 +3,12 @@ import { mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick } from 'vue'
-import { getToastStore, ToastContainer } from 'vue-toastflow'
-import type { ToastStore } from 'vue-toastflow'
+import { clearContainers, getAllToast, queue } from 'vue3-toastify'
 import { createRouter, createWebHistory, RouterView } from 'vue-router'
 
 import { UiError } from '~/framework/error/UiError'
+import { createCommandExecution } from '~/framework/cq-execution/command/createCommandExecution'
+import { watchCommandExecution } from '~/framework/cq-execution/command/watchCommandExecution'
 import { createToastNotifications } from '~/ui/feedback/createToastNotifications'
 import type { ToastNotifications } from '~/ui/feedback/ToastNotifications'
 
@@ -15,6 +16,7 @@ const apps: VueWrapper[] = []
 beforeEach(() => { vi.useFakeTimers() })
 afterEach(() => {
   for (const app of apps.splice(0)) app.unmount()
+  clearContainers(false)
   document.body.innerHTML = ''
   vi.clearAllTimers()
   vi.useRealTimers()
@@ -23,7 +25,6 @@ afterEach(() => {
 function mountFeedbackApp() {
 
   let notifications!: ToastNotifications
-  let store!: ToastStore
   const router = createRouter({
     history: createWebHistory(),
     routes: [
@@ -32,29 +33,24 @@ function mountFeedbackApp() {
     ],
   })
   const wrapper = mount(defineComponent({
-    components: { RouterView, ToastContainer },
-    template: '<RouterView /><ToastContainer />',
+    components: { RouterView },
+    template: '<RouterView />',
   }), {
     attachTo: document.body,
     global: {
       plugins: [router, {
         install(app) {
           notifications = createToastNotifications(app)
-          store = getToastStore()
         },
       }],
     },
   })
   apps.push(wrapper)
-  return { wrapper, notifications, store, router }
-}
-
-function visible(store: ToastStore) {
-  return store.getState().toasts.filter(item => item.phase !== 'leaving' && item.phase !== 'clear-all')
+  return { wrapper, notifications, router }
 }
 
 function toastElement(message: string): HTMLElement {
-  return Array.from(document.querySelectorAll<HTMLElement>('.tf-toast'))
+  return Array.from(document.querySelectorAll<HTMLElement>('.Toastify__toast'))
     .find(element => element.textContent?.includes(message))!
 }
 
@@ -64,69 +60,137 @@ async function settle(): Promise<void> {
   await nextTick()
 }
 
-describe('ToastNotifications / vue-toastflow 実 library', () => {
+async function closeToast(element: HTMLElement): Promise<void> {
+  // happy-dom は CSS animation を実行しないので、入場 / 退場の終了 event を送る。
+  element.dispatchEvent(new Event('animationend'))
+  element.querySelector<HTMLButtonElement>('button')!.click()
+  await settle()
+  element.dispatchEvent(new Event('animationend'))
+  await vi.advanceTimersByTimeAsync(500)
+  await nextTick()
+}
+
+describe('ToastNotifications / vue3-toastify 実 library', () => {
   it('Success / UI-safe Error と Close を表示し、本文 click や時間経過で消さない', async () => {
-    const { notifications, store } = mountFeedbackApp()
+    const { notifications } = mountFeedbackApp()
     notifications.success('保存成功')
     notifications.error(UiError.from(new Error('秘密の内部詳細')))
     await settle()
     const success = toastElement('保存成功')
-    expect(success.parentElement?.getAttribute('role')).toBe('status')
-    expect(document.querySelector('.tf-toast-wrapper[role="alert"]')).not.toBeNull()
+    expect(success.querySelector('[role="status"]')).not.toBeNull()
+    expect(document.querySelector('.Toastify__toast [role="alert"]')).not.toBeNull()
     expect(document.body.textContent).not.toContain('秘密の内部詳細')
-    expect(success.querySelector('button')?.getAttribute('aria-label')).toBe('Close notification')
+    expect(success.querySelector('button')?.getAttribute('aria-label')).toBe('close')
     success.click()
     await vi.advanceTimersByTimeAsync(60_000)
-    expect(visible(store)).toHaveLength(2)
-    expect(visible(store).every(item => item.duration === Infinity)).toBe(true)
-    success.querySelector<HTMLButtonElement>('button')!.click()
-    await settle()
-    expect(visible(store)).toHaveLength(1)
+    expect(getAllToast()).toHaveLength(2)
+    expect(getAllToast().every(item => item.autoClose === false)).toBe(true)
+    await closeToast(success)
+    expect(getAllToast()).toHaveLength(1)
   })
 
-  it('時間指定を最低 15 秒にし、Hover 中は実 timer を停止、解除後は残り時間を使う', async () => {
-    const { notifications, store } = mountFeedbackApp()
+  it('時間指定は最低 15 秒、Hover 中は library の CSS timer を停止する', async () => {
+    const { notifications } = mountFeedbackApp()
     notifications.success('時間指定', { autoClose: 1000 })
     await settle()
     const element = toastElement('時間指定')
-    expect(visible(store)[0]?.duration).toBe(15_000)
-    await vi.advanceTimersByTimeAsync(5000)
+    expect(getAllToast()[0]?.autoClose).toBe(15_000)
+    const progress = element.querySelector<HTMLElement>('[role="progressbar"]')!
+    element.dispatchEvent(new Event('animationend'))
+    window.dispatchEvent(new Event('focus'))
+    await nextTick()
+    expect(progress.style.animationDuration).toBe('15000ms')
+    expect(progress.style.animationPlayState).toBe('running')
     element.dispatchEvent(new Event('mouseenter'))
-    await vi.advanceTimersByTimeAsync(30_000)
-    expect(visible(store)).toHaveLength(1)
+    await nextTick()
+    expect(progress.style.animationPlayState).toBe('paused')
     element.dispatchEvent(new Event('mouseleave'))
-    await vi.advanceTimersByTimeAsync(9998)
-    expect(visible(store)).toHaveLength(1)
-    await vi.advanceTimersByTimeAsync(10)
-    expect(visible(store)).toHaveLength(0)
-  })
-
-  it('同じ tick の追加も表示 3 件まで、超過は FIFO、未読通知は queue でも coalesce する', async () => {
-    const { notifications, store } = mountFeedbackApp()
-    for (const message of ['1件目', '2件目', '3件目', '4件目', '5件目']) {
-      notifications.success(message)
-    }
-    expect(visible(store)).toHaveLength(3)
-    expect(store.getState().queue).toHaveLength(2)
-    notifications.success('1件目')
-    notifications.success('4件目')
+    await nextTick()
+    expect(progress.style.animationPlayState).toBe('running')
+    progress.dispatchEvent(new Event('animationend'))
     await settle()
-    expect(visible(store)).toHaveLength(3)
-    expect(store.getState().queue).toHaveLength(2)
-    toastElement('1件目').querySelector<HTMLButtonElement>('button')!.click()
+    element.dispatchEvent(new Event('animationend'))
     await vi.advanceTimersByTimeAsync(500)
     await nextTick()
-    expect(visible(store)).toHaveLength(3)
-    expect(toastElement('4件目')).toBeDefined()
-    expect(toastElement('5件目')).toBeUndefined()
-    expect(store.getState().queue).toHaveLength(1)
+    expect(getAllToast()).toHaveLength(0)
   })
 
-  it('SPA route の Page 破棄後も root の表示と queue を維持する', async () => {
-    const { notifications, store, router, wrapper } = mountFeedbackApp()
+  it('同じ tick で 10 件追加してもすべて表示し、新しい通知が上、Queue 待機はない', async () => {
+    const { notifications } = mountFeedbackApp()
+    const messages = Array.from({ length: 10 }, (_, index) => `通知${index}`)
+    for (const message of messages) notifications.success(message)
+    await settle()
+    expect(getAllToast()).toHaveLength(10)
+    expect(document.querySelectorAll('.Toastify__toast')).toHaveLength(10)
+    expect(queue.items).toHaveLength(0)
+    expect(getAllToast().map(item => item.content)).toEqual([...messages].reverse())
+    expect(Array.from(document.querySelectorAll('.Toastify__toast [data-testid="toast-content"]'))
+      .map(element => element.textContent)).toEqual([...messages].reverse())
+  })
+
+  it.each(['success', 'error'] as const)('同じ文言の %s も 2 回通知し、それぞれ独立して閉じられる', async (type) => {
+    const { notifications } = mountFeedbackApp()
+    const error = UiError.from(new Error('内部の失敗内容'))
+    const message = type === 'success' ? '保存しました。' : error.userMessage
+    const notify = () => {
+      if (type === 'success') notifications.success(message)
+      else notifications.error(error)
+    }
+    notify()
+    await settle()
+    notify()
+    await settle()
+
+    const items = getAllToast()
+    expect(items).toHaveLength(2)
+    expect(items.map(item => item.content)).toEqual([message, message])
+    expect(items[0]!.toastId).not.toBe(items[1]!.toastId)
+    expect(document.querySelectorAll('.Toastify__toast')).toHaveLength(2)
+    await closeToast(toastElement(message))
+    expect(getAllToast().map(item => item.toastId)).toEqual([items[1]!.toastId])
+    expect(document.querySelectorAll('.Toastify__toast')).toHaveLength(1)
+  })
+
+  it('同じ成功文言も 5 回分すべて表示し、押し出し・件数制限・待機を行わない', async () => {
+    const { notifications } = mountFeedbackApp()
+    for (let index = 0; index < 5; index += 1) notifications.success('保存しました。')
+    await settle()
+    expect(getAllToast()).toHaveLength(5)
+    expect(new Set(getAllToast().map(item => item.toastId)).size).toBe(5)
+    expect(document.querySelectorAll('.Toastify__toast')).toHaveLength(5)
+    expect(queue.items).toHaveLength(0)
+    await closeToast(toastElement('保存しました。'))
+    expect(getAllToast()).toHaveLength(4)
+    expect(queue.items).toHaveLength(0)
+  })
+
+  it('2 回の Command 実行の成功を watcher から 2 件の Toast へ接続する', async () => {
+    const { notifications } = mountFeedbackApp()
+    const execute = vi.fn(async () => undefined)
+    const command = createCommandExecution({ execute })
+    const stop = watchCommandExecution(command, {
+      onSuccess() {
+        notifications.success('保存しました。')
+      },
+    })
+
+    try {
+      await command.execute()
+      await command.execute()
+      await settle()
+      expect(execute).toHaveBeenCalledTimes(2)
+      expect(getAllToast().map(item => item.content)).toEqual(['保存しました。', '保存しました。'])
+      expect(document.querySelectorAll('.Toastify__toast')).toHaveLength(2)
+    }
+    finally {
+      stop()
+    }
+  })
+
+  it('SPA route の Page 破棄後も全件の表示を維持する', async () => {
+    const { notifications, router, wrapper } = mountFeedbackApp()
     await router.push('/')
-    notifications.success('保存')
-    for (const message of ['通知2', '通知3', '待機']) notifications.success(message)
+    for (const message of ['保存', '通知2', '通知3', '通知4', '通知5']) notifications.success(message)
     await settle()
     const original = toastElement('保存')
     await router.push('/travel-plan/edit')
@@ -134,35 +198,28 @@ describe('ToastNotifications / vue-toastflow 実 library', () => {
     expect(wrapper.text()).toContain('Edit')
     expect(wrapper.text()).not.toContain('Overview')
     expect(toastElement('保存')).toBe(original)
-    expect(visible(store)).toHaveLength(3)
-    expect(store.getState().queue).toHaveLength(1)
+    expect(getAllToast()).toHaveLength(5)
+    expect(queue.items).toHaveLength(0)
   })
 
-  it('app instance を隔離し、新しい runtime は空で開始、古い adapter は元の app を参照する', async () => {
+  it('新しい browser app runtime の初期化で以前の通知を終了し、空の状態で始める', async () => {
     const first = mountFeedbackApp()
     first.notifications.success('前の app')
     await settle()
-    const second = mountFeedbackApp()
-    expect(visible(second.store)).toHaveLength(0)
-    expect(second.store.getState().queue).toHaveLength(0)
-    first.notifications.success('元の app に追加')
-    await settle()
-    expect(visible(first.store)).toHaveLength(2)
-    expect(visible(second.store)).toHaveLength(0)
-    first.wrapper.unmount()
-    apps.splice(apps.indexOf(first.wrapper), 1)
-    expect(first.store.getState().toasts).toHaveLength(0)
+    mountFeedbackApp()
+    expect(getAllToast()).toHaveLength(0)
+    expect(queue.items).toHaveLength(0)
+    expect(document.querySelector('.Toastify__toast')).toBeNull()
   })
 
-  it('app unmount で通知 / queue / timer を終了する', async () => {
-    const { wrapper, notifications, store } = mountFeedbackApp()
-    for (let index = 0; index < 4; index += 1) notifications.success(`終了${index}`, { autoClose: 15_000 })
+  it('app unmount で通知を終了する', async () => {
+    const { wrapper, notifications } = mountFeedbackApp()
+    for (let index = 0; index < 4; index += 1) notifications.success(`終了${index}`)
     await settle()
     wrapper.unmount()
     apps.splice(apps.indexOf(wrapper), 1)
-    expect(store.getState().toasts).toHaveLength(0)
-    expect(store.getState().queue).toHaveLength(0)
-    await vi.advanceTimersByTimeAsync(20_000)
-    expect(store.getState().toasts).toHaveLength(0)
+    expect(getAllToast()).toHaveLength(0)
+    expect(queue.items).toHaveLength(0)
+    expect(document.querySelector('.Toastify__toast')).toBeNull()
   })
 })
