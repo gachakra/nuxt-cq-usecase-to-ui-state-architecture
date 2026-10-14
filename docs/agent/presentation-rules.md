@@ -721,6 +721,7 @@ library が identity / timer / rendering を所有する。`support/` / `framewo
 `limit` は指定しない。件数による Queue 待機や押し出しは行わず、新しい通知を上へ追加する。
 同じ type / message でも呼び出しごとに独立した通知を追加し、
 2 回の Command completion を文言の一致だけで 1 件へまとめない。
+通知領域の高さは viewport 内に収め、縦スクロールで古い通知も直接閲覧・個別 Close できるようにする。
 独自の重複排除・件数管理は追加しない。画面の占有等の UX 問題が実際に生じた時点で再検討する。
 SPA navigation では維持し、full reload では復元しない。
 Page 破棄後に Command が完了した場合の通知保証、Modal identity、reload 後の outcome recovery

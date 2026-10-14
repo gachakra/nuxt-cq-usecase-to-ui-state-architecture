@@ -271,6 +271,7 @@ SSR 通知は stateless no-op とし、server runtime では library を初期�
 | Hover | `pauseOnHover: true`、CSS timer を停止する |
 | 件数 | `multiple: true`、`limit` を指定しない。全件を表示対象とし、件数による待機・押し出しは行わない |
 | 並び順 | `newestOnTop: true`、新しい通知を上へ追加する |
+| 表示領域 | viewport 内に収まる高さと縦スクロール。古い通知も直接閲覧・個別 Close できる |
 | 通知単位 | 文言由来の固定 `toastId` や独自の重複排除を使わず、library が発生ごとの identity を生成する |
 | 内容 | `dangerouslyHTMLString: false`、Error は `UiError.userMessage` だけを渡す |
 | Lifetime | `clearOnUrlChange: false`、SPA navigation をまたぐ。full browser reload で復元しない |

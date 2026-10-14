@@ -25,6 +25,13 @@ export function createToastNotifications(app: App): ToastNotifications {
     pauseOnFocusLoss: true,
     pauseOnHover: true,
     position: 'top-right',
+    // 全件を残したまま、画面外へ積み上がる古い通知にも直接到達できるようにする。
+    // Library の上端位置（1em）と下端の余白を確保し、通知領域だけを縦スクロールする。
+    style: {
+      maxHeight: 'calc(100dvh - 2em)',
+      overflowY: 'auto',
+      overscrollBehavior: 'contain',
+    },
     theme: 'light',
   }
   app.use(Vue3Toastify, options)

@@ -934,6 +934,11 @@ Nuxt plugin の案内がある。MIT、追加の runtime dependency はなく、
 標準は × を押すまで表示する。通知ごとの finite な `autoClose` 指定は最低 15 秒とし、
 Hover で CSS timer を停止する。画面を占有しすぎる等の UX 問題が実際に生じた時点で再検討する。
 
+通知が viewport を超えて積み上がる場合も古い通知へ直接到達できるよう、library の `style` に
+`maxHeight: calc(100dvh - 2em)` / `overflowY: auto` / `overscrollBehavior: contain` を設定する。
+高さだけを viewport 内に収め、通知領域の縦スクロールで全件の閲覧・個別 Close を可能にする。
+通知件数・identity・新しい順の並びは library が引き続き所有する。
+
 初期評価では、`vue3-toastify` 0.2.9 に同じ tick で 5 件追加すると `limit: 3` を超えて 5 件表示される
 不具合を再現した。その時点では件数上限を要件としていたため、`vue-toastflow` 1.3.0 を採用した。
 また初期実装では未読通知の蓄積を抑えるため重複抑制を有効にしたが、操作ごとの完了が分からなくなる
@@ -975,6 +980,13 @@ Hover で CSS timer を停止する。画面を占有しすぎる等の UX 問�
   最新の通知から順に並ぶことを確認した。SPA navigation 後も 5 件を保持し、Close Button の
   退場アニメーション後に通知が消えること、full reload で通知が復元されないことも確認した。
   SSR / hydration 後の保存操作が機能し、確認した画面で console warning / error は発生していない。
+- PR #29 の review で指摘された画面外の通知への到達性を修正し、2026-10-15 に Production build を
+  Chrome で手動確認した。1280×720 の viewport で実際に 12 回保存し、12 件すべてを保持したまま
+  通知領域の高さが 688px（内容の高さは 968px）に収まることを確認した。通知領域をスクロールすると
+  scrollTop が 280px になり、最古の Close Button が viewport 内へ入る。その Button をクリックすると
+  最古の 1 件だけが消え、残り 11 件の identity を維持した。390×640 の viewport でも領域の高さは
+  608px となり、全件を縦スクロールできる範囲に保持した。console warning / error は発生していない。
+  これらの layout / hit-testing / 実スクロールの検証は happy-dom の DOM 存在確認とは区別する。
 
 自動の Nuxt browser E2E suite、screen reader による読み上げ、Safari / Firefox / mobile browser は未検証。
 Page 破棄後の Command completion 通知保証、Modal flow / invocation identity、送信中の reload / outcome
