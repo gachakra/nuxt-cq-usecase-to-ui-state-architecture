@@ -93,6 +93,8 @@ refresh  # Query only
   - `QueryExecution.data` の client-side 局所更新を、安全な mutation vocabulary と共通 guard で扱う mechanism 候補
 - [Form Editing Lifecycle](planned/form-editing-lifecycle.md)
   - Form / source / validity / operation availability の整理。TravelPlan Edit の検証済み例と、dirty / baseline 等の将来候補を区別する
+- [CQ Execution Public API（協議案）](planned/execution-public-api.md)
+  - Query / Command の `watch(callbacks)`、Command `pendingCount`、Status Boolean の `is` 付き / なし命名の比較（未決定）
 
 策定予定の文書に書かれた候補を、確定済み Architecture Rule として扱わない。
 
