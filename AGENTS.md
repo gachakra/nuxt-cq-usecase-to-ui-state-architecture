@@ -189,6 +189,16 @@ Context-specific Presentation の詳細は `docs/agent/presentation-rules.md` �
 - SSR で request 間共有され得る module-scope mutable reactive state を作らない。
 - Execution が既に所有する `data` / `error` / `status` / `pending` 等を、そのまま同じ意味の Presentation state として複製しない。ただし Form、feedback message、selection 等の purpose-specific UI state への projection は別 responsibility として持てる。
 
+## UI feedback
+
+- 共通 Component への `App` prefix は必須ではない。`Button` / `ButtonVariant` のように role で命名する。
+- Loading は Execution の `pending` から template / computed で導出し、同じ意味の `ref` を追加しない。
+- Overlay の範囲は操作禁止にする UI 範囲で決める。Full-screen は pointer / keyboard / focus / scroll を実際に抑止し、handler guard / Form の `canSave` も維持する。
+- Toast は Page / PageModel の completion reaction から UI adapter を利用する。UseCase / Repository / Execution 内で通知しない。Error は `UiError.userMessage` を使用する。
+- Global Toast の identity / queue / lifecycle / rendering を library が所有できる場合、自前 Store / Host / Toast state を重ねない。Browser 初期化は client boundary に限定し、SSR request 間で通知 state を共有しない。
+- SPA navigation 後の表示継続と、Page 破棄後の Command completion 通知保証を区別する。後者を保証するためだけに Execution / watcher を app-wide 化しない。
+- 詳細と現在の設定は `docs/agent/presentation-rules.md` / `docs/architecture/04-presentation-and-ui.md` を参照する。
+
 ## Framework
 
 現時点で framework が所有する中心概念:

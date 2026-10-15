@@ -278,13 +278,13 @@ optional source を Form representation へ正規化し、`undefined` なら `ne
 取得失敗時に保持中の Form を blank へ戻す用途には使わない。
 このページでの再取得は保存後とボタン操作に限り、
 取得 data の更新を観測して Form を置き換える。編集中の自動再取得は導入しない。
-Command 成功時に「保存しました」を表示して
+Command 成功時に Global Toast で「保存しました。」を表示して
 `refreshPlan()` から Query を refresh し、Query watcher が受け取った data から Form を
 構築し直す。保存から再取得が終わるまで入力を disable し、再取得失敗時は Form を保持する。
 初回取得失敗時も blank Form を表示したまま failure feedback / 再取得導線を維持し、
 次の再取得成功時に取得 data で Form を置き換える。専用の破棄操作と `canDiscard` は設けず、
-ページ離脱で local Form の lifecycle を終える。保存開始時に前回の error / success feedback、
-再取得開始時に前回の error feedback を解除する。
+ページ離脱で local Form の lifecycle を終える。保存開始時と再取得開始時に前回の Page-local
+error feedback を解除する。成功 Toast は利用者が閉じるまで SPA navigation を含めて保持する。
 
 PR #25 では、初回取得前・取得失敗中・refresh pending / failure 中の入力と保存も停止する
 TravelPlan Edit 固有の UX policy を実装した。`QueryExecution.hasData` は `data !== undefined` による
@@ -339,7 +339,7 @@ serialization を使い、Response absence、description の維持 / 値なし /
 とし、Execution / Form / watcher / UseCase / Repository / Mapper / HttpApiClient と実際の
 Server handler を接続する。422 の response error code と、拒否後の保存値維持も確認する。
 `tests/ui/TravelPlanPages.test.ts` は Vue Test Utils と happy-dom で実際の overview / edit page
-および AppButton を操作する。Nuxt AsyncData の test double は key ごとに state を保持し、
+および Button を操作する。Nuxt AsyncData の test double は key ごとに state を保持し、
 same key では data / error / status を共有する。初期 Query data の undefined から blank Form を
 構築・表示し、取得中の表示と入力の disable、成功 data による Form 置換を検証する。
 初回取得失敗でも Form と復旧導線を保持し、再取得成功で Form を置き換えることを確認する。
@@ -893,6 +893,104 @@ Loggers.error(error, {
 ```
 
 既存の `Loggers.error(error)` 呼び出しも対応し、server terminal log は同じ format で出力する。Query では log と throw に同じ wrapper を使用し、Command では Error identity、non-Error cause preservation、重複実行の各 completion を保持する。
+
+## UI Feedback (Loading / Global Toast)
+
+### Implementation and ownership
+
+- `app/ui/components/Button.vue` / `ButtonVariant.ts`: `App` prefix を外した共通 button。
+  既存の type / busy / disabled / variant / slot / click / submit と visual style を維持し、
+  Pages / TravelPlanCard / CSS / 文書の参照を更新する。無関係な Component は rename しない。
+- `app/ui/components/LoadingOverlay.vue`: `active` / `fullScreen` / `label` と default slot。
+  active は Execution.pending から導出する。Local は slot を inert にし、必要な場合だけ focus を
+  status へ移動して解除時に復元する。領域外へ移った利用者の focus は奪わない。
+  Full-screen は native modal dialog / top layer により pointer / keyboard / focus を止め、
+  Tab / Escape を抑止し、CSS `:has(dialog[open])` で document scroll を止める。
+  画面全体の独自 Store / manager は追加しない。inactive / unmount で UI blocking を解除する。
+- TravelPlan Edit: 保存中は Full-screen、retained data の再取得中は Form の Local Overlay。
+  初回取得は Inline 表示、既存の `canEdit` / `canSave` / disabled fieldset / 直接 submit guard を維持する。
+  Overview は初回 Skeleton、取得済みカードの refresh 中は Local Overlay とする。
+- `app/ui/feedback/ToastNotifications.ts` / `createToastNotifications.ts` と
+  `app/plugins/toast-notifications.client.ts`: UI feedback の薄い API と browser composition root。
+  Library 自身が browser の body に通知を描画し、Page をまたぐ rendering lifetime を持つ。
+  Library が identity / timer / rendering を所有し、自前の ToastStore / Host / reactive notification state は
+  作らない。SSR は stateless no-op、新しい browser app の初期化と app unmount で以前の通知を終了する。
+- Rename / Update の `watchCommandExecution.onSuccess` から固定の成功 message を通知する。
+  Update 後の refresh failure でも成功 Toast を保持し、Query の Error / Retry UI は継続する。
+  Error API は `UiError.userMessage` だけを受け渡し、internal Error detail を表示しない。
+
+### Library evaluation and current policy (2026-10-13)
+
+現在は第一候補の `vue3-toastify` 0.2.9 を採用する。Vue peer dependency は `>=3.2.0` で、
+Nuxt plugin の案内がある。MIT、追加の runtime dependency はなく、`.client` plugin で初期化する。
+`clearOnUrlChange: false` / `autoClose: false` / `closeOnClick: false` / `multiple: true` /
+`newestOnTop: true` / `closeButton: true` / `pauseOnHover: true` / `pauseOnFocusLoss: true` /
+`dangerouslyHTMLString: false` を設定する。`limit` は指定しない。
+
+表示件数の制限を設けず、全通知を表示対象として新しい通知を上へ追加する。
+件数制限による Queue 待機、既存通知の押し出し、独自の重複排除・件数管理は導入しない。
+文言から固定の toastId を作らず、発生ごとの identity を library に生成させる。
+2 回送信して成功したら同じ文言でも 2 件通知し、それぞれ個別に閉じられる。
+標準は × を押すまで表示する。通知ごとの finite な `autoClose` 指定は最低 15 秒とし、
+Hover で CSS timer を停止する。画面を占有しすぎる等の UX 問題が実際に生じた時点で再検討する。
+
+通知が viewport を超えて積み上がる場合も古い通知へ直接到達できるよう、library の `style` に
+`maxHeight: calc(100dvh - 2em)` / `overflowY: auto` / `overscrollBehavior: contain` を設定する。
+高さだけを viewport 内に収め、通知領域の縦スクロールで全件の閲覧・個別 Close を可能にする。
+通知件数・identity・新しい順の並びは library が引き続き所有する。
+
+初期評価では、`vue3-toastify` 0.2.9 に同じ tick で 5 件追加すると `limit: 3` を超えて 5 件表示される
+不具合を再現した。その時点では件数上限を要件としていたため、`vue-toastflow` 1.3.0 を採用した。
+また初期実装では未読通知の蓄積を抑えるため重複抑制を有効にしたが、操作ごとの完了が分からなくなる
+ため無効へ変更した。現在の方針は件数制限自体を設けないため、limit の不具合は採用判断の制約にならない。
+当初の第一候補へ戻し、`vue-toastflow` / `toastflow-core` と root の ToastContainer は削除した。
+
+確認した一次資料:
+
+- [vue3-toastify Container Props](https://vue3-toastify.js-bridge.com/api/container.html)
+- [vue3-toastify Nuxt](https://vue3-toastify.js-bridge.com/usage/nuxt.html)
+- npm 公開 package `vue3-toastify@0.2.9` の source / 型と、library の実体を使うテスト
+
+### Verification boundary
+
+- `tests/ui/Button.test.ts`: variants / CSS class、busy / disabled、native click / submit、busy 解除。
+- `tests/ui/LoadingOverlay.test.ts`: Local / Full-screen / active、inert、focus 移動と復元、
+  領域外の focus 維持、ARIA / label、Tab / cancel 抑止、範囲変更 / unmount の解除。
+- `tests/ui/ToastNotifications.test.ts`: 実 library の Success / safe Error / manual Close /
+  標準の無期限表示 / 最低 15 秒の CSS timer / Hover pause / 同一 tick の 10 件全件表示 / 新しい順 /
+  同じ Success / Error を 2 回通知した場合の独立 identity / 個別 Close / 同文言の 5 件全件表示 /
+  2 回の Command execution → watcher → 2 件の Toast /
+  Vue Router の SPA navigation / 新しい browser app の初期化 / app unmount。
+  happy-dom は CSS animation を実行しないため、timer 設定・play state と animation 終了 event の接続を検証する。
+- `tests/ui/ToastNotificationsSsr.test.ts`: DOM のない複数 SSR app で no-op と safe Overlay rendering。
+- `tests/ui/TravelPlanPages.test.ts`: 実 Page / Component と Execution / watcher の接続、
+  保存中 Overlay、直接 submit guard、成功通知と Query refresh failure / recovery の区別。
+  Nuxt AsyncData と Repository は test double。既存の HTTP integration test と区別する。
+- 初期実装の Production build を Chrome で manual verification。localhost proxy だけで API 応答を遅らせ、
+  保存中の native modal、Tab / Escape 抑止、document scroll lock、背面 hit-testing を確認した。
+  SSR HTML には Toast container がなく、hydration 後の input / 保存操作が機能することも確認した。
+  保存成功後の GET を自動 Retry 分も含めて 503 にした場合、成功 Toast と Query Error / Retry が
+  共存し、Save が停止することを確認した。
+  Retry 成功による Save 復旧、Edit → Overview の SPA navigation 後の成功 Toast 継続表示、
+  Close Button での終了、Overview の Local Overlay 中のカード inert / 領域外の操作可能性も確認した。
+  Repository の Server handler には検証用 delay を追加しない。
+  この初期確認は `vue-toastflow` 採用時のものであり、現在の library への切り替え後の browser 検証とは区別する。
+- 現在の `vue3-toastify` 採用版の Production build も Chrome で手動確認した。
+  Edit の 5 回の保存に対して同じ文言の通知が 5 件残り、DOM の identity がすべて独立し、
+  最新の通知から順に並ぶことを確認した。SPA navigation 後も 5 件を保持し、Close Button の
+  退場アニメーション後に通知が消えること、full reload で通知が復元されないことも確認した。
+  SSR / hydration 後の保存操作が機能し、確認した画面で console warning / error は発生していない。
+- PR #29 の review で指摘された画面外の通知への到達性を修正し、2026-10-15 に Production build を
+  Chrome で手動確認した。1280×720 の viewport で実際に 12 回保存し、12 件すべてを保持したまま
+  通知領域の高さが 688px（内容の高さは 968px）に収まることを確認した。通知領域をスクロールすると
+  scrollTop が 280px になり、最古の Close Button が viewport 内へ入る。その Button をクリックすると
+  最古の 1 件だけが消え、残り 11 件の identity を維持した。390×640 の viewport でも領域の高さは
+  608px となり、全件を縦スクロールできる範囲に保持した。console warning / error は発生していない。
+  これらの layout / hit-testing / 実スクロールの検証は happy-dom の DOM 存在確認とは区別する。
+
+自動の Nuxt browser E2E suite、screen reader による読み上げ、Safari / Firefox / mobile browser は未検証。
+Page 破棄後の Command completion 通知保証、Modal flow / invocation identity、送信中の reload / outcome
+recovery は PR #27 の Planned な論点として残し、Execution semantics / watcher lifetime は変更しない。
 
 ## Support
 

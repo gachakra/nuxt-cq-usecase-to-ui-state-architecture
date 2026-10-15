@@ -1,0 +1,60 @@
+import Vue3Toastify, { clearContainers, toast } from 'vue3-toastify'
+import type { ToastContainerOptions } from 'vue3-toastify'
+import type { App } from 'vue'
+
+import type { ToastNotificationOptions, ToastNotifications } from '~/ui/feedback/ToastNotifications'
+
+/**
+ * Browser runtime の開始時だけ呼ぶ UI adapter。Nuxt の .client plugin が初期化する。
+ * Library が current browser app の通知 identity / timer / rendering を所有する。
+ * 新しい app の初期化と app unmount で library の通知を終了し、Page unmount では残す。
+ * SSR から初期化せず、独自の通知 state / 重複排除 / 件数管理を追加しない。
+ */
+export function createToastNotifications(app: App): ToastNotifications {
+
+  clearContainers(false)
+
+  const options: ToastContainerOptions = {
+    autoClose: false,
+    clearOnUrlChange: false,
+    closeButton: true,
+    closeOnClick: false,
+    dangerouslyHTMLString: false,
+    multiple: true,
+    newestOnTop: true,
+    pauseOnFocusLoss: true,
+    pauseOnHover: true,
+    position: 'top-right',
+    // 全件を残したまま、画面外へ積み上がる古い通知にも直接到達できるようにする。
+    // Library の上端位置（1em）と下端の余白を確保し、通知領域だけを縦スクロールする。
+    style: {
+      maxHeight: 'calc(100dvh - 2em)',
+      overflowY: 'auto',
+      overscrollBehavior: 'contain',
+    },
+    theme: 'light',
+  }
+  app.use(Vue3Toastify, options)
+  app.onUnmount(() => clearContainers(false))
+
+  function notify(
+    type: 'success' | 'error',
+    message: string,
+    notificationOptions?: ToastNotificationOptions,
+  ): void {
+
+    const requestedDuration = notificationOptions?.autoClose
+    const autoClose = typeof requestedDuration === 'number' && Number.isFinite(requestedDuration)
+      ? Math.max(15_000, requestedDuration)
+      : false
+
+    // 文言から toastId を作らず、発生ごとの identity を library に生成させる。
+    // limit を設定しないため、件数による待機や既存通知の押し出しは行わない。
+    toast[type](message, { autoClose, role: type === 'error' ? 'alert' : 'status' })
+  }
+
+  return {
+    success: (message, notificationOptions) => notify('success', message, notificationOptions),
+    error: (error, notificationOptions) => notify('error', error.userMessage, notificationOptions),
+  }
+}

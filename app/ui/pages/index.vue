@@ -11,8 +11,10 @@ import { createCommandExecution } from '~/framework/cq-execution/command/createC
 import { watchCommandExecution } from '~/framework/cq-execution/command/watchCommandExecution'
 import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
 import { watchQueryExecution } from '~/framework/cq-execution/query/watchQueryExecution'
-import AppButton from '~/ui/components/AppButton.vue'
-import { AppButtonVariant } from '~/ui/components/AppButtonVariant'
+import Button from '~/ui/components/Button.vue'
+import { ButtonVariant } from '~/ui/components/ButtonVariant'
+import LoadingOverlay from '~/ui/components/LoadingOverlay.vue'
+import { ToastNotifications } from '~/ui/feedback/ToastNotifications'
 import TravelPlanCard from '~/ui/widgets/TravelPlanCard.vue'
 
 
@@ -38,6 +40,7 @@ const planId = TravelPlanId.parse('demo')
 
 const findUseCase = useTravelPlanFindUseCase()
 const renameUseCase = useTravelPlanRenameUseCase()
+const notifications = ToastNotifications.use()
 
 
 /* ===== Command / Query Executions ===== */
@@ -80,6 +83,7 @@ watchQueryExecution(findQuery, {
 
 watchCommandExecution(renameCommand, {
   onSuccess() {
+    notifications.success('プラン名を保存しました。')
     void refreshPlan()
   },
   onFailure(error) {
@@ -92,12 +96,20 @@ watchCommandExecution(renameCommand, {
 /* ===== Actions ===== */
 
 async function refreshPlan(): Promise<void> {
+  if (isLoading.value) {
+    return
+  }
+
   errorMessage.value = null
 
   await findQuery.refresh()
 }
 
 async function saveTitle(): Promise<void> {
+  if (isLoading.value) {
+    return
+  }
+
   errorMessage.value = null
 
   await renameCommand.execute(
@@ -145,7 +157,7 @@ function focusAlert(): void {
           <p class="kicker">YOUR NEXT JOURNEY</p>
           <h2 id="workspace-title">次の旅</h2>
         </div>
-        <button class="text-button" type="button" @click="refreshPlan">
+        <button class="text-button" type="button" :disabled="isLoading" @click="refreshPlan">
           最新の状態を読む
           <span aria-hidden="true">↗</span>
         </button>
@@ -159,31 +171,32 @@ function focusAlert(): void {
         tabindex="-1"
       >
         <span>{{ errorMessage }}</span>
-        <AppButton
+        <Button
           v-if="canRetry"
-          :variant="AppButtonVariant.Secondary"
+          :variant="ButtonVariant.Secondary"
           @click="refreshPlan"
         >
           もう一度試す
-        </AppButton>
+        </Button>
       </div>
 
       <div
-        v-if="isFetching"
+        v-if="isFetching && !plan"
         class="plan-skeleton"
         aria-live="polite"
       >
         <span>旅程を読み込んでいます…</span>
       </div>
 
-      <TravelPlanCard
-        v-else-if="plan"
-        :plan="plan"
-        :form="renameForm"
-        :is-saving="isSaving"
-        @update:form="renameForm = $event"
-        @save="saveTitle"
-      />
+      <LoadingOverlay v-if="plan" :active="isFetching" label="旅行プランを読み込んでいます…">
+        <TravelPlanCard
+          :plan="plan"
+          :form="renameForm"
+          :is-saving="isSaving"
+          @update:form="renameForm = $event"
+          @save="saveTitle"
+        />
+      </LoadingOverlay>
 
       <RouterLink v-if="plan" class="text-button" to="/travel-plan/edit">
         旅行プランの基本情報を編集 ↗

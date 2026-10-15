@@ -234,6 +234,10 @@ app/framework/cq-execution/
 
 ## 5. Naming
 
+共通のカスタム Component へ `App` prefix を一律要求しない。Component の role を名前に表し、
+明示 import で HTML element と区別する。現在の button は `Button.vue` / `ButtonVariant.ts`、
+CSS class は `.ui-button` とする。既存 Component の無関係な一括 rename は行わない。
+
 ### UseCase naming
 
 UseCase は `Subject + Operation + UseCase`。

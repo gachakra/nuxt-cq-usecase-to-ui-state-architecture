@@ -15,6 +15,7 @@ import { registerTravelPlanRepository } from '~/contexts/Travel/kernel/TravelPla
 import { Loggers } from '~/support/Logging/Loggers'
 import OverviewPage from '~/ui/pages/index.vue'
 import EditPage from '~/ui/pages/travel-plan/edit.vue'
+import { ToastNotifications } from '~/ui/feedback/ToastNotifications'
 
 interface TestAsyncDataState {
 
@@ -99,6 +100,7 @@ vi.mock('#imports', async () => {
 let stored: TravelPlan
 let repository: TravelPlanRepository
 const pages: VueWrapper[] = []
+const notifications: ToastNotifications = { success: vi.fn(), error: vi.fn() }
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -141,6 +143,7 @@ function mountPage(page: Component): VueWrapper {
     global: {
       plugins: [{
         install(app: App) {
+          ToastNotifications.register(app, notifications)
           registerTravelPlanRepository(
             app,
             {},
@@ -275,12 +278,12 @@ describe('TravelPlan の実ページにおける取得・編集 lifecycle', () =
     expect(query.status.value).toBe('pending')
     expect(query.data.value).toBeDefined()
     expect(page.get<HTMLInputElement>('#edit-plan-title').element.value).toBe('保存したプラン')
-    expect(page.get('.message--success').text()).toBe('保存しました。')
+    expect(notifications.success).toHaveBeenCalledExactlyOnceWith('保存しました。')
     expect(page.get('form.edit-form > fieldset').attributes('disabled')).toBeDefined()
     expect(findButton(page, '保存する').element.disabled).toBe(true)
     await page.get('form.edit-form').trigger('submit')
     expect(repository.update).toHaveBeenCalledOnce()
-    expect(page.get('.message--success').text()).toBe('保存しました。')
+    expect(notifications.success).toHaveBeenCalledExactlyOnceWith('保存しました。')
 
     refresh.reject(new Error('一時的な取得失敗'))
     await flushPromises()
@@ -289,7 +292,7 @@ describe('TravelPlan の実ページにおける取得・編集 lifecycle', () =
     expect(page.get<HTMLInputElement>('#edit-plan-title').element.value).toBe('保存したプラン')
     const failureMessage = page.get('[role="alert"]').text()
     expect(failureMessage).toContain('旅行プランの読み込みに失敗しました。')
-    expect(page.get('.message--success').text()).toBe('保存しました。')
+    expect(notifications.success).toHaveBeenCalledExactlyOnceWith('保存しました。')
     expect(findButton(page, 'もう一度読み込む').element.disabled).toBe(false)
     expect(page.get('form.edit-form > fieldset').attributes('disabled')).toBeDefined()
     expect(findButton(page, '保存する').element.disabled).toBe(true)
@@ -297,7 +300,7 @@ describe('TravelPlan の実ページにおける取得・編集 lifecycle', () =
     await page.get('form.edit-form').trigger('submit')
     expect(page.get<HTMLInputElement>('#edit-plan-title').element.value).toBe('保存したプラン')
     expect(page.get('[role="alert"]').text()).toBe(failureMessage)
-    expect(page.get('.message--success').text()).toBe('保存しました。')
+    expect(notifications.success).toHaveBeenCalledExactlyOnceWith('保存しました。')
     expect(findButton(page, 'もう一度読み込む').exists()).toBe(true)
     expect(repository.findById).toHaveBeenCalledTimes(2)
 
@@ -309,7 +312,7 @@ describe('TravelPlan の実ページにおける取得・編集 lifecycle', () =
     expect(page.get<HTMLInputElement>('#edit-plan-title').element.value).toBe('保存したプラン')
     expect(page.get('form.edit-form > fieldset').attributes('disabled')).toBeDefined()
     expect(findButton(page, '保存する').element.disabled).toBe(true)
-    expect(page.get('.message--success').text()).toBe('保存しました。')
+    expect(notifications.success).toHaveBeenCalledExactlyOnceWith('保存しました。')
     await page.get('form.edit-form').trigger('submit')
     expect(repository.update).toHaveBeenCalledOnce()
 
@@ -357,6 +360,8 @@ describe('TravelPlan の実ページにおける取得・編集 lifecycle', () =
     await page.get('form.edit-form').trigger('submit')
 
     expect(findButton(page, '保存中').element.disabled).toBe(true)
+    expect(page.findAll('dialog').some(dialog => dialog.element.open)).toBe(true)
+    expect(page.get('.loading-overlay__content').attributes('inert')).toBeDefined()
     expect(page.get('form.edit-form > fieldset').attributes('disabled')).toBeDefined()
     await page.get('form.edit-form').trigger('submit')
     expect(repository.update).toHaveBeenCalledOnce()
@@ -366,7 +371,8 @@ describe('TravelPlan の実ページにおける取得・編集 lifecycle', () =
     await flushPromises()
     expect(page.get<HTMLInputElement>('#edit-plan-title').element.value).toBe('保存したいプラン')
     expect(page.get('[role="alert"]').text()).toContain('旅行プランの保存に失敗しました。')
-    expect(page.find('.message--success').exists()).toBe(false)
+    expect(page.findAll('dialog').some(dialog => dialog.element.open)).toBe(false)
+    expect(notifications.success).not.toHaveBeenCalled()
     expect(page.get('form.edit-form > fieldset').attributes('disabled')).toBeUndefined()
     expect(findButton(page, '保存する').element.disabled).toBe(false)
     expect(page.findAll('button').some(button => button.text() === 'もう一度読み込む')).toBe(false)
@@ -384,7 +390,7 @@ describe('TravelPlan の実ページにおける取得・編集 lifecycle', () =
     expect(repository.update).toHaveBeenCalledTimes(2)
     expect(repository.findById).toHaveBeenCalledTimes(2)
     expect(page.find('[role="alert"]').exists()).toBe(false)
-    expect(page.get('.message--success').text()).toBe('保存しました。')
+    expect(notifications.success).toHaveBeenCalledExactlyOnceWith('保存しました。')
   })
 
   it.each([
@@ -532,6 +538,7 @@ describe('TravelPlan の実ページにおける取得・編集 lifecycle', () =
     await overview.get('form.rename-form').trigger('submit')
     await flushPromises()
     expect(repository.rename).toHaveBeenCalledOnce()
+    expect(notifications.success).toHaveBeenCalledExactlyOnceWith('プラン名を保存しました。')
     expect(repository.findById).toHaveBeenCalledTimes(2)
 
     const edit = mountPage(EditPage)

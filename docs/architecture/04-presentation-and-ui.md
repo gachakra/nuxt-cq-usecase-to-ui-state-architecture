@@ -238,6 +238,57 @@ Query Data
 
 Feedback message、Form、selection は Execution State の重複 ではなく purpose-specific state。
 
+## UI feedback（Loading / Toast）
+
+共通 Component は role で命名し、`App` prefix は必須にしない。`Button.vue` / `ButtonVariant.ts` は
+native button の type / click / submit / disabled / busy / slot を保ち、CSS は `.ui-button` とする。
+
+```text
+Execution.pending → computed / template → LoadingOverlay.active
+Command completion → watchCommandExecution → ToastNotifications → library
+```
+
+Loading の別 state を作らず、操作禁止にする UI 範囲に応じて表示範囲を選ぶ。
+初回 Query は Inline / Skeleton、領域の再取得は Local、Form 保存は Full-screen を積極的に使ってよい。
+`LoadingOverlay.vue` は default slot の対象領域を `inert` にする。Local は領域外を操作可能に保ち、
+Full-screen は browser の native modal dialog で pointer / keyboard / focus を全体で抑止する。
+`role="status"` と label を提供し、Tab / Escape を抑止、document scroll を CSS で lock する。
+inactive / unmount で UI blocking を解除する。Operation の cancel / ordering / 多重実行は所有せず、
+既存の handler guard / `canSave` / Button `busy` を維持する。
+
+Global Toast の state owner はライブラリでよい。現在は `vue3-toastify` 0.2.9 を採用し、
+`app/ui/feedback/ToastNotifications` が UI 用の薄い API / DI boundary を提供する。
+独自 ToastStore / ToastHost / Toast component は追加しない。`.client` Nuxt plugin が browser で
+初期化し、library 自身が body に rendering container を作る。`app.vue` に ToastContainer は置かない。
+SSR 通知は stateless no-op とし、server runtime では library を初期化しない。
+新しい browser app の初期化と app unmount で library の通知を終了し、空の state で始める。
+
+| 設定 | 現在の方針 / library option |
+| --- | --- |
+| Close | `closeButton: true`、本文 click では閉じない (`closeOnClick: false`) |
+| 標準の時間 | `autoClose: false`、明示的に閉じる |
+| 通知ごとの時間 | adapter の `autoClose` に最低 15 秒を指定可能 |
+| Hover | `pauseOnHover: true`、CSS timer を停止する |
+| 件数 | `multiple: true`、`limit` を指定しない。全件を表示対象とし、件数による待機・押し出しは行わない |
+| 並び順 | `newestOnTop: true`、新しい通知を上へ追加する |
+| 表示領域 | viewport 内に収まる高さと縦スクロール。古い通知も直接閲覧・個別 Close できる |
+| 通知単位 | 文言由来の固定 `toastId` や独自の重複排除を使わず、library が発生ごとの identity を生成する |
+| 内容 | `dangerouslyHTMLString: false`、Error は `UiError.userMessage` だけを渡す |
+| Lifetime | `clearOnUrlChange: false`、SPA navigation をまたぐ。full browser reload で復元しない |
+
+同じ成功 message でも、2 回送信して成功したら 2 件通知する。原則、利用者が × を押すまで残す。
+表示件数の制限、独自の重複排除・件数管理・通知の押し出し処理は設けない。
+画面を占有しすぎる等の UX 問題が実際に生じた時点で再検討する。
+
+TravelPlan Rename / Update の成功は watcher から Toast に通知し、同じ内容の Page-local success
+message は重複表示しない。Update success 後の Query refresh failure は保存の取り消しを意味せず、
+成功 Toast を保持して既存の Query Error / Retry UI で復旧する。
+UseCase / Repository / Infrastructure / Execution は Toast API を知らない。
+
+保証対象は「Command completion で表示済みの Toast が SPA navigation 後も残る」まで。
+Page 破棄後の completion 通知保証、Modal flow / invocation identity、reload 後の outcome recovery は
+PR #27 の別論点として残す。採用評価と検証範囲は [Implementation Notes](../implementation-notes.md#ui-feedback-loading--global-toast) を参照する。
+
 ## PageModel（ページ単位の処理調整）
 
 PageModel は 具体的な Page に増えた page 固有の処理調整 を分離する 切り出し境界。

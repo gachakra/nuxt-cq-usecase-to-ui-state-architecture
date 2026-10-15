@@ -685,3 +685,44 @@ Query Data
 Query の `onDataUpdated` は current runtime の data synchronization / Presentation adaptation に利用できる。Command の `onSuccess` と両 watcher の `onFailure` は imperative reaction / Presentation projection に利用できる。browser-only operation は callback 側で runtime guard を行う。
 
 Execution State から template / computed で直接導出できるだけの loading / status 等を watcher で別 state に複製しない。
+
+## 13. UI feedback
+
+共通の visual Component は `app/ui/components/` が所有し、すべての名前への `App` prefix を
+必須にしない。現在の button は `Button.vue` / `ButtonVariant.ts`、CSS は `.ui-button` とする。
+
+Loading は `QueryExecution.pending` / `CommandExecution.pending` から declarative に導出し、
+`LoadingOverlay.active` へ渡す。Component は Execution の具体型、UseCase、cancellation、
+request ordering、多重実行 policy を知らない。範囲は Query / Command の分類ではなく、
+処理中に操作を止める必要がある UI 範囲で決める。初回取得は Inline / Skeleton、
+領域の再取得は Local、Form 保存は Full-screen を積極的に検討してよい。
+
+`LoadingOverlay` の default slot が対象領域。Local は slot を `inert` にして pointer / keyboard /
+focus を抑止し、領域外は操作できる。Full-screen は native `dialog.showModal()` の top layer と
+document の inert semantics を利用する。Tab / Escape で解除せず、CSS で document scroll を止める。
+inactive / unmount で dialog を終了する。`canEdit` / `canSave`、直接 submit の guard、Button の
+`busy` は Overlay と独立して保持する。独立 spinner の利用要件がなければ分離しない。
+
+Toast は Page / PageModel が `watchCommandExecution(...).onSuccess` 等から追加する imperative
+UI reaction。Application / Infrastructure / Execution / Context Presenter 内で直接操作しない。
+Error 通知は `UiError.userMessage` を使い、Query failure の持続的な Error / Retry UI を残す。
+Command success と後続 Query refresh failure は別の outcome とする。
+
+Global Toast は app-wide の表示 lifetime を意味し、自前 Store を要求しない。
+現在は `app/ui/feedback/ToastNotifications` の薄い UI adapter を通して `vue3-toastify` を利用し、
+library が identity / timer / rendering を所有する。`support/` / `framework/` に置かず、
+独自 reactive state と library state を二重管理しない。
+`.client` Nuxt plugin が current browser app の library を初期化し、library 自身が body に
+通知を描画する。自前 Host や root の ToastContainer は追加しない。SSR は stateless no-op とし、
+新しい browser app の初期化と app unmount で以前の通知を終了する。Page unmount では終了しない。
+
+標準は Close Button による明示終了、自動消去なし、本文 click で閉じない。
+通知ごとの時間指定は最低 15 秒、Hover で timer を停止する。表示件数の制限を設けず、
+`limit` は指定しない。件数による Queue 待機や押し出しは行わず、新しい通知を上へ追加する。
+同じ type / message でも呼び出しごとに独立した通知を追加し、
+2 回の Command completion を文言の一致だけで 1 件へまとめない。
+通知領域の高さは viewport 内に収め、縦スクロールで古い通知も直接閲覧・個別 Close できるようにする。
+独自の重複排除・件数管理は追加しない。画面の占有等の UX 問題が実際に生じた時点で再検討する。
+SPA navigation では維持し、full reload では復元しない。
+Page 破棄後に Command が完了した場合の通知保証、Modal identity、reload 後の outcome recovery
+は今回の保証対象にせず、PR #27 の Planned な論点を確定仕様へ昇格させない。
