@@ -51,13 +51,16 @@ CommandUseCase
 data
 error
 status
-hasFailed
-hasSucceeded
+isIdle
+isError
+isSuccess
 hasData  # Query only: current data snapshot の存在
-pending
+isPending
+pendingCount  # Command only: 未完了 invocation 件数
 execute
 clear
 refresh  # Query only
+watch
 ```
 
 ## Reading order（読み進める順序）
@@ -81,6 +84,9 @@ refresh  # Query only
 9. [Coding and Module Conventions](09-coding-and-module-conventions.md)
    - 明示 import、composables 非採用、命名、ファイル責務、ドキュメント
 
+採用済み API の検討経緯は [CQ Execution Public API](planned/execution-public-api.md) に残す。
+現在の契約は [CQ UseCases and Execution](03-cq-usecases-and-execution.md) を参照する。
+
 ## Planned specifications（策定予定の仕様）
 
 次は重要な設計テーマだが、まだ 現在の仕様 として確定していない。
@@ -93,8 +99,6 @@ refresh  # Query only
   - `QueryExecution.data` の client-side 局所更新を、安全な mutation vocabulary と共通 guard で扱う mechanism 候補
 - [Form Editing Lifecycle](planned/form-editing-lifecycle.md)
   - Form / source / validity / operation availability の整理。TravelPlan Edit の検証済み例と、dirty / baseline 等の将来候補を区別する
-- [CQ Execution Public API（協議案）](planned/execution-public-api.md)
-  - Query / Command の `watch(callbacks)`、Command `pendingCount`、Status Boolean の `is` 付き / なし命名の比較（未決定）
 
 策定予定の文書に書かれた候補を、確定済み Architecture Rule として扱わない。
 

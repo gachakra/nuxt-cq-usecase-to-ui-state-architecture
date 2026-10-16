@@ -8,6 +8,24 @@
 
 Architecture Specification へ昇格していない項目を含む。実際の Vertical Slice を通して責務と必要性を確認し、確定したものだけを Architecture Rules / Specification へ反映する。
 
+## CQ Execution Public API（PR #35）
+
+architect の合意に基づき、Execution の `.watch(callbacks)`、Command の `pendingCount`、
+`isIdle` / `isPending` / `isSuccess` / `isError` を実装した。検討経緯と不採用案Bは
+[CQ Execution Public API](architecture/planned/execution-public-api.md)、現在の契約は
+[CQ UseCases and Execution](architecture/03-cq-usecases-and-execution.md) を参照する。
+
+Method は Standalone Watcher への同期委譲とし、UiError / Logger / flush policy を共有する。
+Command の件数は data / error / status と単一 snapshot で所有し、旧件数変数は廃止した。
+Query の実行中判定は AsyncData.pending をそのまま公開し、更新順序や SSR policy を変えない。
+
+既存を含む250テストで、両入口の通知・stop・scope dispose、SSR Form 同期と hydration 相当の
+初期観測、異順・混在 completion、count watcher からの再入を確認した。型専用テストも
+`npm run typecheck` から実行し、旧API、Query件数、引数なしwatch、件数の外部書換えを拒否する。
+production build の実ブラウザでは、Form validation、保存中の modal Overlay と Tab / Escape
+抑止、保存成功後の再取得失敗からの Retry、同文Toastの独立表示とSPA遷移後の維持を確認した。
+実際の SSR HTML に Form 入力値が含まれることも確認した。
+
 ## HTTP Communication
 
 Infrastructure から Nuxt / ofetch 固有の `$fetch` を直接扱わなくてよいように、HTTP Communication Boundary を用意する。
@@ -288,11 +306,11 @@ error feedback を解除する。成功 Toast は利用者が閉じるまで SPA
 
 PR #25 では、初回取得前・取得失敗中・refresh pending / failure 中の入力と保存も停止する
 TravelPlan Edit 固有の UX policy を実装した。`QueryExecution.hasData` は `data !== undefined` による
-current snapshot の存在であり、`hasSucceeded`（最新 lifecycle の success）とは別の意味を持つ。
-retained data がある refresh pending では `hasData=true` / `hasSucceeded=false`、failure / clear により
+current snapshot の存在であり、`isSuccess`（最新 lifecycle の success）とは別の意味を持つ。
+retained data がある refresh pending では `hasData=true` / `isSuccess=false`、failure / clear により
 data が undefined になれば `hasData=false`。null / false / 0 / 空文字も存在する Output として扱う。
 
-Page は `formDataReady = hasSucceeded && hasData`、`canEdit = formDataReady && !isSaving`、
+Page は `formDataReady = isSuccess && hasData`、`canEdit = formDataReady && !isSaving`、
 `canSave = canEdit && TravelPlanEditForm.isValid(form)` を computed で導出する。
 fieldset は `!canEdit`、保存ボタンと handler の入口は同じ `canSave` を使い、
 invalid Form は取得成功後に修正できる。再取得は `isBusy` だけで抑止し、Form validity に連動させない。
@@ -307,7 +325,7 @@ Presentation Validation、non-mutating な日付交換は `TravelPlanEditForm.or
 取得・判定・保存変換には暗黙の swap を入れず、逆転した取得値もそのまま表示する。
 
 Query watcher は data が success status より先に更新される場合があるため、
-`onDataUpdated` の Form 反映に `hasSucceeded` / `canSave` guard を加えない。
+`onDataUpdated` の Form 反映に `isSuccess` / `canSave` guard を加えない。
 pure conversion / input adjustment は Form companion が所有し、この slice に reactive Presenter は追加しない。
 dirty / baseline / provenance の別 state、未保存入力の自動 refresh 保護、server-side version check も追加しない。
 具体条件と今後の設計候補は [Form Editing Lifecycle](architecture/planned/form-editing-lifecycle.md) に整理する。
@@ -902,7 +920,7 @@ Loggers.error(error, {
   既存の type / busy / disabled / variant / slot / click / submit と visual style を維持し、
   Pages / TravelPlanCard / CSS / 文書の参照を更新する。無関係な Component は rename しない。
 - `app/ui/components/LoadingOverlay.vue`: `active` / `fullScreen` / `label` と default slot。
-  active は Execution.pending から導出する。Local は slot を inert にし、必要な場合だけ focus を
+  active は Execution.isPending から導出する。Local は slot を inert にし、必要な場合だけ focus を
   status へ移動して解除時に復元する。領域外へ移った利用者の focus は奪わない。
   Full-screen は native modal dialog / top layer により pointer / keyboard / focus を止め、
   Tab / Escape を抑止し、CSS `:has(dialog[open])` で document scroll を止める。

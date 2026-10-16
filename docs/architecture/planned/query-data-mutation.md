@@ -23,13 +23,13 @@ QueryExecution
 ├─ data       ← QueryDataMutation の対象
 ├─ error
 ├─ status
-├─ pending
+├─ isPending
 ├─ execute
 ├─ refresh
 └─ clear
 ```
 
-`error` / `status` / `pending` 等の Execution State 全体を変更する仕組みにはしない。そのため、候補名は `QueryStateMutation` ではなく `QueryDataMutation` とする。
+`error` / `status` / `isPending` 等の Execution State 全体を変更する仕組みにはしない。そのため、候補名は `QueryStateMutation` ではなく `QueryDataMutation` とする。
 
 ## Command との境界
 
@@ -179,7 +179,7 @@ refresh starts
 
 これは optimistic rollback に限らず、成功済み Command の結果を単純に client-side synchronization する場合にも起こり得る。
 
-`QueryExecution.data` の reactive source だけを受け取る helper は、`pending` や進行中の request、取得結果の freshness を判断できない。そのため、再取得結果を常に優先するか、再取得中の局所更新を避けるか、取得完了後に局所更新を再適用するか等の競合方針を `QueryDataMutation` が暗黙に決めない。
+`QueryExecution.data` の reactive source だけを受け取る helper は、`isPending` や進行中の request、取得結果の freshness を判断できない。そのため、再取得結果を常に優先するか、再取得中の局所更新を避けるか、取得完了後に局所更新を再適用するか等の競合方針を `QueryDataMutation` が暗黙に決めない。
 
 この競合判断を Query lifecycle 側が所有するか、利用側が明示的に所有するかも未確定とする。汎用的な ordering / revision / conflict-control mechanism を先行実装しない。
 
@@ -211,7 +211,7 @@ Context 固有の lookup rule、Domain-specific merge rule、ID comparison、App
 × server-side state change
 × optimistic concurrency control
 × automatic cache invalidation framework
-× QueryExecution の error / status / pending mutation
+× QueryExecution の error / status / isPending mutation
 × deep setting の自動検知・補正
 × Domain-specific merge semantics の共通化
 × all possible collection operations の先行実装

@@ -143,7 +143,7 @@ Reusable Interaction Mode
 ```text
 component 内のローカル状態
 page 固有の連携処理
-Execution data / error / status / pending の mirror
+Execution data / error / status / isPending の mirror
 Application / Domain → UI adaptation mechanism
 application 全体の共有状態
 Repository / HTTP
@@ -221,7 +221,7 @@ Execution
 - data
 - error
 - status
-- pending
+- isPending
 ```
 
 一方、別の UI 上の意味への投影 は許可する。
@@ -244,7 +244,7 @@ Feedback message、Form、selection は Execution State の重複 ではなく p
 native button の type / click / submit / disabled / busy / slot を保ち、CSS は `.ui-button` とする。
 
 ```text
-Execution.pending → computed / template → LoadingOverlay.active
+Execution.isPending → computed / template → LoadingOverlay.active
 Command completion → watchCommandExecution → ToastNotifications → library
 ```
 
