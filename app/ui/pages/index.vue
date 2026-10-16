@@ -8,9 +8,7 @@ import { TravelPlanRenameForm } from '~/contexts/Travel/kernel/TravelPlan/presen
 import { useTravelPlanFindUseCase } from '~/contexts/Travel/kernel/TravelPlan/usecases/useTravelPlanFindUseCase'
 import { useTravelPlanRenameUseCase } from '~/contexts/Travel/kernel/TravelPlan/usecases/useTravelPlanRenameUseCase'
 import { createCommandExecution } from '~/framework/cq-execution/command/createCommandExecution'
-import { watchCommandExecution } from '~/framework/cq-execution/command/watchCommandExecution'
 import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
-import { watchQueryExecution } from '~/framework/cq-execution/query/watchQueryExecution'
 import Button from '~/ui/components/Button.vue'
 import { ButtonVariant } from '~/ui/components/ButtonVariant'
 import LoadingOverlay from '~/ui/components/LoadingOverlay.vue'
@@ -62,16 +60,16 @@ const errorMessage = ref<string | null>(null)
 
 const plan = computed(() => findQuery.data.value)
 
-const isFetching = computed(() => findQuery.pending.value)
-const isSaving = computed(() => renameCommand.pending.value)
+const isFetching = computed(() => findQuery.isPending.value)
+const isSaving = computed(() => renameCommand.isPending.value)
 const isLoading = computed(() => isFetching.value || isSaving.value)
 
-const canRetry = computed(() => findQuery.hasFailed.value)
+const canRetry = computed(() => findQuery.isError.value)
 
 
 /* ===== Synchronization / Reactions ===== */
 
-watchQueryExecution(findQuery, {
+findQuery.watch({
   onDataUpdated(output) {
     renameForm.value = TravelPlanRenameForm.fromPlan(output)
   },
@@ -81,7 +79,7 @@ watchQueryExecution(findQuery, {
   },
 })
 
-watchCommandExecution(renameCommand, {
+renameCommand.watch({
   onSuccess() {
     notifications.success('プラン名を保存しました。')
     void refreshPlan()
@@ -99,7 +97,6 @@ async function refreshPlan(): Promise<void> {
   if (isLoading.value) {
     return
   }
-
   errorMessage.value = null
 
   await findQuery.refresh()

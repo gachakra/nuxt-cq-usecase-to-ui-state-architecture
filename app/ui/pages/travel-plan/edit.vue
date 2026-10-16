@@ -8,9 +8,7 @@ import { TravelPlanEditForm } from '~/contexts/Travel/kernel/TravelPlan/presenta
 import { useTravelPlanFindUseCase } from '~/contexts/Travel/kernel/TravelPlan/usecases/useTravelPlanFindUseCase'
 import { useTravelPlanUpdateUseCase } from '~/contexts/Travel/kernel/TravelPlan/usecases/useTravelPlanUpdateUseCase'
 import { createCommandExecution } from '~/framework/cq-execution/command/createCommandExecution'
-import { watchCommandExecution } from '~/framework/cq-execution/command/watchCommandExecution'
 import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
-import { watchQueryExecution } from '~/framework/cq-execution/query/watchQueryExecution'
 import Button from '~/ui/components/Button.vue'
 import { ButtonVariant } from '~/ui/components/ButtonVariant'
 import LoadingOverlay from '~/ui/components/LoadingOverlay.vue'
@@ -52,15 +50,15 @@ const updateCommand = createCommandExecution(updateUseCase)
 const form = ref(TravelPlanEditForm.fromPlan(findQuery.data.value))
 const errorMessage = ref<string>()
 
-const isFetching = computed(() => findQuery.pending.value)
-const isSaving = computed(() => updateCommand.pending.value)
+const isFetching = computed(() => findQuery.isPending.value)
+const isSaving = computed(() => updateCommand.isPending.value)
 const isBusy = computed(() => isFetching.value || isSaving.value)
 
 // 取得 Query が成功し、編集元のプランを利用できる間だけ編集・保存を許す、この画面の UX policy。
 // retained Form / data があっても refresh pending / failure では操作を止める。
 // 取得したプランの freshness や server-side lost update の防止は保証しない。
 const formDataReady = computed(() => (
-  findQuery.hasSucceeded.value && findQuery.hasData.value
+  findQuery.isSuccess.value && findQuery.hasData.value
 ))
 const canEdit = computed(() => formDataReady.value && !isSaving.value)
 const canSave = computed(() => canEdit.value && TravelPlanEditForm.isValid(form.value))
@@ -68,7 +66,7 @@ const canSave = computed(() => canEdit.value && TravelPlanEditForm.isValid(form.
 
 /* ===== Synchronization / Reactions ===== */
 
-watchQueryExecution(findQuery, {
+findQuery.watch({
   onDataUpdated(data) {
     // 初期取得・保存後・ボタン操作による再取得の data で Form を置き換える。
     form.value = TravelPlanEditForm.fromPlan(data)
@@ -78,7 +76,7 @@ watchQueryExecution(findQuery, {
   },
 })
 
-watchCommandExecution(updateCommand, {
+updateCommand.watch({
   onSuccess() {
     // Update の成功は refresh failure でも保持する。復旧は Query の再取得で行う。
     // Form 更新は Query watcher に集約し、refresh 中・失敗中の入力は canEdit で停止する。
@@ -136,7 +134,7 @@ function orderDates(): void {
 
         <div v-if="errorMessage" class="message message--error" role="alert">
           <span>{{ errorMessage }}</span>
-          <Button v-if="findQuery.hasFailed.value" :busy="isBusy" @click="refreshPlan">
+          <Button v-if="findQuery.isError.value" :busy="isBusy" @click="refreshPlan">
             もう一度読み込む
           </Button>
         </div>

@@ -2,7 +2,7 @@
 import { onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 
 /**
- * active は呼び出し側が Execution.pending 等から導出する。
+ * active は呼び出し側が Execution.isPending 等から導出する。
  * default slot の領域を inert にし、fullScreen では native modal dialog の
  * top layer によってアプリ全体の pointer / keyboard / focus を抑止する。
  * Execution、cancellation、多重実行制御は所有しない。
