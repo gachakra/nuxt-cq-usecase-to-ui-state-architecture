@@ -232,13 +232,13 @@ CommandUseCase (状態変更の UseCase)
 Query / Command は backing 仕組み を無理に共通化しない。その代わり、UI へ公開する 語彙 を可能な範囲で揃える。
 
 ```text
-data     # Result Data (取得データ / 処理結果)
-error    # Communication / Application Error (通信・処理エラー)
-status   # Execution Status (実行状態)
-pending  # In Progress (実行中かどうか)
-execute  # Execute (実行)
-clear    # Clear (実行状態のクリア)
-refresh  # Refresh (再取得。Query 固有)
+data       # Result Data (取得データ / 処理結果)
+error      # Communication / Application Error (通信・処理エラー)
+status     # Execution Status (実行状態)
+isPending  # In Progress (実行中かどうか)
+execute    # Execute (実行)
+clear      # Clear (実行状態のクリア)
+refresh    # Refresh (再取得。Query 固有)
 ```
 
 UI はこれらを Execution State から declarative に利用する。

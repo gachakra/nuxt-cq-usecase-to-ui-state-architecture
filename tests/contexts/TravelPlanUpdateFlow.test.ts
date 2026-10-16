@@ -197,7 +197,7 @@ describe('TravelPlan 基本情報編集の HTTP Vertical Slice', () => {
 
     try {
       await flow.query.execute()
-      expect(flow.query.hasSucceeded.value).toBe(true)
+      expect(flow.query.isSuccess.value).toBe(true)
       expect(Object.hasOwn(flow.query.data.value!, 'description')).toBe(false)
       expect(flow.form.value.description).toBe('')
       const initial = flow.query.data.value!
@@ -206,8 +206,8 @@ describe('TravelPlan 基本情報編集の HTTP Vertical Slice', () => {
         requests.length = 0
         await flow.command.execute(planId, input)
         await flow.afterRefresh()
-        expect(flow.command.hasSucceeded.value).toBe(true)
-        expect(flow.query.hasSucceeded.value).toBe(true)
+        expect(flow.command.isSuccess.value).toBe(true)
+        expect(flow.query.isSuccess.value).toBe(true)
         expect(requests.map(request => request.method)).toEqual(['PATCH', 'GET'])
         return JSON.parse(requests[0]!.json!)
       }
@@ -269,13 +269,13 @@ describe('TravelPlan 基本情報編集の HTTP Vertical Slice', () => {
       await flow.afterRefresh()
       failedFind.mockRestore()
 
-      expect(flow.command.hasSucceeded.value).toBe(true)
-      expect(flow.query.hasFailed.value).toBe(true)
+      expect(flow.command.isSuccess.value).toBe(true)
+      expect(flow.query.isError.value).toBe(true)
       expect(flow.query.data.value).toBeUndefined()
       expect(flow.form.value).toBe(formBeforeFailedRefresh)
 
       await flow.query.refresh()
-      expect(flow.query.hasSucceeded.value).toBe(true)
+      expect(flow.query.isSuccess.value).toBe(true)
       expect(flow.form.value.destination).toBe('再取得で反映される行き先')
       expect(flow.form.value).not.toBe(formBeforeFailedRefresh)
 

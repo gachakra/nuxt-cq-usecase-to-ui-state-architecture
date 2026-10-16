@@ -320,7 +320,7 @@ component-local state
 application-wide navigation / sidebar / drawer
 → app/stores/
 
-Execution data / error / status / pending
+Execution data / error / status / isPending
 → Execution
 
 Query / Domain data → reactive Form adaptation
@@ -347,7 +347,7 @@ named Presentation State が別途必要かどうかは、その menu data と�
 ```text
 component-local な小さな state
 page-specific coordination
-Execution data / error / status / pending の mirror
+Execution data / error / status / isPending の mirror
 Application / Domain → UI の adaptation mechanism
 application-wide shared state
 Repository / HTTP
@@ -663,7 +663,7 @@ Execution が所有する state を、同じ意味の Presentation state とし�
 data
 error
 status
-pending
+isPending
 ```
 
 例えば `execution.error` の Error object 自体を別 `ref` へ複製して source of truth を二重化しない。
@@ -691,7 +691,7 @@ Execution State から template / computed で直接導出できるだけの loa
 共通の visual Component は `app/ui/components/` が所有し、すべての名前への `App` prefix を
 必須にしない。現在の button は `Button.vue` / `ButtonVariant.ts`、CSS は `.ui-button` とする。
 
-Loading は `QueryExecution.pending` / `CommandExecution.pending` から declarative に導出し、
+Loading は `QueryExecution.isPending` / `CommandExecution.isPending` から declarative に導出し、
 `LoadingOverlay.active` へ渡す。Component は Execution の具体型、UseCase、cancellation、
 request ordering、多重実行 policy を知らない。範囲は Query / Command の分類ではなく、
 処理中に操作を止める必要がある UI 範囲で決める。初回取得は Inline / Skeleton、

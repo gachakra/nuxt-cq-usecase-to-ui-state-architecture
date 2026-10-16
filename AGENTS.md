@@ -58,9 +58,12 @@ Communication / Transport (通信 / 外部とのデータのやり取り)
 - UI は loading / data / error / status 等を Execution State から declarative に利用する。
 - `watchQueryExecution` / `watchCommandExecution` は通常の Vue `watch` を CQ 向け callback vocabulary へ構造化する mechanism とする。Query の `onDataUpdated` は SSR / hydration を含む current runtime の data synchronization / Presentation adaptation に利用できる。browser-only operation は callback 利用側で `import.meta.client` 等を用いて guard する。
 - Watcher の最小 callback は Query が `onDataUpdated` / `onFailure`、Command が `onSuccess` / `onFailure`。Execution State から declarative に導出できる loading / status 等を watcher callback で二重管理しない。
-- Command は開始した各 invocation の完了を通知する。`status` / `pending` は未完了の invocation が1件以上ある間 pending を表し、`data` / `error` は実行中でも直近に完了した結果を保持する。新しい実行の開始だけでは前回結果を消さない。`hasSucceeded` / `hasFailed` は pending 中は false とする。`clear()` は表示用 state を reset するが、実行中の operation やその通知を取り消さない。
+- `query.watch(callbacks)` / `command.watch(callbacks)` は既存 Standalone Watcher へ同期的に委譲する。購読は呼び出し時の active effect scope に属し、scope 外では返された stop handle による解除を caller が所有する。各登録は独立し、独自 registry / lifecycle や引数なし overload は追加しない。
+- 共通の Status Boolean は `isIdle` / `isPending` / `isSuccess` / `isError` とする。`isIdle` は clear 後も含む現在の status 判定であり未実行履歴ではない。Query の `isPending` は Nuxt AsyncData の実行中 Ref をそのまま公開し、data / error / status の更新順序を変更しない。旧名の恒久 alias は公開しない。
+- Command の未完了件数は `pendingCount: ComputedRef<number>` として公開する。件数 / data / error / status は単一 reactive snapshot が所有し、通常変数と二重管理しない。件数は常に0以上で、`pendingCount > 0` と `isPending` / `status === Pending` は一致する。`clear()` は件数を変更せず、Query には追加しない。
+- Command は開始した各 invocation の完了を通知する。`status` / `isPending` は未完了の invocation が1件以上ある間 pending を表し、`data` / `error` は実行中でも直近に完了した結果を保持する。新しい実行の開始だけでは前回結果を消さない。`isSuccess` / `isError` は pending 中は false とする。`clear()` は表示用 state を reset するが、実行中の operation やその通知を取り消さない。
 - Execution State の Error object 等を意味なく別 `ref` へ mirror しない。一方、Error message、Form、feedback 等の purpose-specific Presentation state / projection は、独立した UI meaning がある場合に watcher から更新してよい。
-- Query / Command は内部実装を同一化するのではなく、`data` / `error` / `status` / `pending` / `execute` / `clear` 等の UI vocabulary を可能な範囲で対称に保つ。
+- Query / Command は内部実装を同一化するのではなく、`data` / `error` / `status` / `isPending` / `execute` / `clear` 等の UI vocabulary を可能な範囲で対称に保つ。
 
 ### Query / Command execution semantics
 
@@ -187,12 +190,12 @@ Context-specific Presentation の詳細は `docs/agent/presentation-rules.md` �
 - Context 内で独立した Presentation State concept が成立する場合は Context Presentation に置ける。Application-wide navigation / sidebar / global overlay 等の shared state は `app/stores/` の ownership を検討する。
 - `ref` / `reactive` / `useState` / Pinia / provide-inject 等の mechanism は隠蔽してよいが、local / provider / request / application-wide という scope / lifetime は observable contract として明示する。
 - SSR で request 間共有され得る module-scope mutable reactive state を作らない。
-- Execution が既に所有する `data` / `error` / `status` / `pending` 等を、そのまま同じ意味の Presentation state として複製しない。ただし Form、feedback message、selection 等の purpose-specific UI state への projection は別 responsibility として持てる。
+- Execution が既に所有する `data` / `error` / `status` / `isPending` 等を、そのまま同じ意味の Presentation state として複製しない。ただし Form、feedback message、selection 等の purpose-specific UI state への projection は別 responsibility として持てる。
 
 ## UI feedback
 
 - 共通 Component への `App` prefix は必須ではない。`Button` / `ButtonVariant` のように role で命名する。
-- Loading は Execution の `pending` から template / computed で導出し、同じ意味の `ref` を追加しない。
+- Loading は Execution の `isPending` から template / computed で導出し、同じ意味の `ref` を追加しない。
 - Overlay の範囲は操作禁止にする UI 範囲で決める。Full-screen は pointer / keyboard / focus / scroll を実際に抑止し、handler guard / Form の `canSave` も維持する。
 - Toast は Page / PageModel の completion reaction から UI adapter を利用する。UseCase / Repository / Execution 内で通知しない。Error は `UiError.userMessage` を使用する。
 - Global Toast の identity / queue / lifecycle / rendering を library が所有できる場合、自前 Store / Host / Toast state を重ねない。Browser 初期化は client boundary に限定し、SSR request 間で通知 state を共有しない。

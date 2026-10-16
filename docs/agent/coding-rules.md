@@ -339,7 +339,7 @@ export interface QueryExecution<Data> {
 
   execute(): Promise<void>
 
-  readonly pending: Ref<boolean>
+  readonly isPending: Ref<boolean>
 
   refresh(): Promise<void>
 
@@ -519,7 +519,7 @@ return {
   data,
   error,
   execute,
-  pending,
+  isPending,
   refresh,
   status,
 }

@@ -53,7 +53,7 @@ Execution は UI-side adapter だが Component / Page そのものではない�
 
 Reusable Architecture Mechanism として `app/framework/cq-execution/` が所有する。
 
-Query / Command は implementation を同一化するのではなく、`data` / `error` / `status` / `hasFailed` / `hasSucceeded` / `pending` / `execute` / `clear` 等の UI vocabulary を可能な範囲で対称に保つ。
+Query / Command は implementation を同一化するのではなく、`data` / `error` / `status` / `isError` / `isSuccess` / `isPending` / `execute` / `clear` 等の UI vocabulary を可能な範囲で対称に保つ。
 
 ### 1.4 UI
 
@@ -131,7 +131,7 @@ CommandUseCase (状態変更の UseCase)
 
 CommandExecution は単なる Promise helper ではなく、Command の pending / data / error / status lifecycle を UI-side Reactive State へ適応する mechanism とする。Page / Component は Command execution lifecycle を `try/catch` と独自 state で再実装しない。
 
-Command は開始した各 invocation の完了を通知し、未完了の invocation が1件以上なら aggregate な `status = pending` / `pending = true` を保つ。`data` / `error` は実行中でも直近に完了した結果を表し、新しい実行の開始だけでは消さない。したがって pending 中に data または error が存在しても、`hasSucceeded` / `hasFailed` は false となる。`clear()` は表示用 state を reset するが、実行や通知を取り消さない。各 completion に対する navigation、focus、feedback、related Query refresh 等の imperative reaction / Presentation projection が必要な場合に `watchCommandExecution` を使用する。
+Command は開始した各 invocation の完了を通知し、未完了の invocation が1件以上なら aggregate な `status = pending` / `isPending = true` を保つ。`data` / `error` は実行中でも直近に完了した結果を表し、新しい実行の開始だけでは消さない。したがって pending 中に data または error が存在しても、`isSuccess` / `isError` は false となる。`clear()` は表示用 state を reset するが、実行や通知を取り消さない。各 completion に対する navigation、focus、feedback、related Query refresh 等の imperative reaction / Presentation projection が必要な場合に `watchCommandExecution` を使用する。
 
 ### 1.7 Structural baseline and optional expansion
 
@@ -274,18 +274,20 @@ data
 error
 status
 hasData
-hasFailed
-hasSucceeded
-pending
+isIdle
+isError
+isSuccess
+isPending
 key
 execute
 clear
 refresh
+watch
 ```
 
 `hasData: ComputedRef<boolean>` は `computed(() => data.value !== undefined)` による
 current snapshot の存在判定とする。Output 型に含まれる `null` / `false` / `0` / 空文字も true とし、
-truthiness に置き換えない。`hasSucceeded` は最新 Query lifecycle の success 判定であり、非同義とする。
+truthiness に置き換えない。`isSuccess` は最新 Query lifecycle の success 判定であり、非同義とする。
 
 現在の factory は AsyncData の default 値を指定しない。cache がない初回未取得・取得中は false、
 retained data がある refresh pending では true、failure / `clear()` によって data が
@@ -296,7 +298,7 @@ retained data がある refresh pending では true、failure / `clear()` によ
 AsyncData の handler output / payload reuse policy も変更しない。
 
 Query の同期 watcher では data / error が status より先に更新される場合がある。
-`onDataUpdated` 内で `hasSucceeded`、`onFailure` 内で `hasFailed` を追加 guard にせず、
+`onDataUpdated` 内で `isSuccess`、`onFailure` 内で `isError` を追加 guard にせず、
 受け取った data / error を reaction / Presentation projection の根拠にする。
 
 ### 4.3 Command
@@ -316,14 +318,23 @@ CommandExecution に AsyncData を流用しない。Command は invocation ご�
 data
 error
 status
-hasFailed
-hasSucceeded
-pending
+isIdle
+isError
+isSuccess
+isPending
+pendingCount
 execute
 clear
+watch
 ```
 
 Query 固有 API を Command へ無理に持ち込まない。
+
+`pendingCount: ComputedRef<number>` は未完了 invocation 件数とする。件数 / data / error /
+status は単一 reactive snapshot が所有し、件数の通常変数や別 Ref と二重管理しない。
+件数は常に0以上で、`pendingCount > 0` と `isPending` / `status === Pending` が一致する。
+`clear()` は件数を減らさず、開始した invocation の completion も抑制しない。
+同期 watcher から `execute()` / `clear()` へ再入しても古い snapshot を再代入しない。
 
 ## 5. UseCase boundary
 
@@ -394,10 +405,10 @@ UI templateではExecutionのreactive member chainを直接参照せず、UI上�
 
 ```ts
 const plan = computed(() => findQuery.data.value)
-const isFetching = computed(() => findQuery.pending.value)
-const isSaving = computed(() => renameCommand.pending.value)
+const isFetching = computed(() => findQuery.isPending.value)
+const isSaving = computed(() => renameCommand.isPending.value)
 const isLoading = computed(() => isFetching.value || isSaving.value)
-const canRetry = computed(() => findQuery.hasFailed.value)
+const canRetry = computed(() => findQuery.isError.value)
 ```
 
 computedによる命名はExecution Stateの複製ではない。Executionが持つstateを別の`ref`へmirrorしない。
@@ -405,6 +416,12 @@ computedによる命名はExecution Stateの複製ではない。Executionが持
 ## 8. Execution watchers
 
 `watchQueryExecution` / `watchCommandExecution` は通常の Vue `watch` を CQ Execution 向けの callback vocabulary へ構造化する mechanism とする。
+
+`QueryExecution.watch(callbacks)` / `CommandExecution.watch(callbacks)` はそれぞれの
+Standalone Watcher へ同期的に委譲する入口とする。callback、UiError 変換、Logger、
+flush policy を重複実装しない。各呼び出しは独立した購読で、呼び出した時点の active effect
+scope に属する。scope 外では返された stop handle による解除を caller が所有する。
+引数なし `.watch()` overload、Factory callback option、独自 registry / lifecycle は追加しない。
 
 最小 contract:
 
@@ -418,11 +435,16 @@ Command
 - onFailure
 ```
 
-`pending` / `hasFailed` / `hasSucceeded` / `status` は Execution State を template / computed から declarative に利用する。`onStarted` / `onSettled` は具体的な必要性が生じるまで追加しない。
+`isPending` / `isError` / `isSuccess` / `status` は Execution State を template / computed から declarative に利用する。`onStarted` / `onSettled` は具体的な必要性が生じるまで追加しない。
 
 Query の `onDataUpdated` は data synchronization hook とする。`immediate: true` の Vue watch semantics により、SSR 中に取得した data や hydration 時に既に利用可能な data も current runtime の initial observation として扱える。Form / ViewModel への imperative adaptation はここで行ってよい。
 
-`hasFailed` / `hasSucceeded` は履歴を保持するflagではなく、現在の `status` がそれぞれ `error` / `success` かを表す computed state とする。これらはmessage lifetimeを所有しない。`errorMessage`等の独立したPresentation stateを表示・clearするtimingは、UI interaction policyとして明示する。
+`isError` / `isSuccess` は履歴を保持するflagではなく、現在の `status` がそれぞれ `error` / `success` かを表す computed state とする。これらはmessage lifetimeを所有しない。`errorMessage`等の独立したPresentation stateを表示・clearするtimingは、UI interaction policyとして明示する。
+
+`isIdle` も `status === Idle` の predicate とし、clear 後も true になり得る。
+Query の `isPending` は AsyncData の既存 pending Ref をそのまま公開し、Nuxt が所有する
+data / error / status / pending の更新順序を変更しない。旧 Status Boolean の alias や
+`hasError` は追加せず、Query の `hasData` は snapshot presence として維持する。
 
 Watcher は SSR / client runtime を隠蔽しない。DOM、focus、toast、navigation、scroll 等の browser-only operation を callback 内で行う場合は、利用側が `import.meta.client` 等で明示的に guard する。
 

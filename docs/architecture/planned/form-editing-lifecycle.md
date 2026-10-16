@@ -167,7 +167,7 @@ Query success
 となる。
 
 この由来を Page-local state として保持する必要が生じても、それは current Query の
-`data / error / status / pending` を別 ref へ mirror することとは意味が異なる。
+`data / error / status / isPending` を別 ref へ mirror することとは意味が異なる。
 
 ```text
 Query data
@@ -527,9 +527,9 @@ Planned Document 全体や他の Form の設計候補を共通規則へ昇格さ
 既存の `findQuery` / `updateCommand` に対し、Page は次の computed を構成する。
 
 ```ts
-const isSaving = computed(() => updateCommand.pending.value)
+const isSaving = computed(() => updateCommand.isPending.value)
 const formDataReady = computed(() => (
-  findQuery.hasSucceeded.value && findQuery.hasData.value
+  findQuery.isSuccess.value && findQuery.hasData.value
 ))
 const canEdit = computed(() => formDataReady.value && !isSaving.value)
 const canSave = computed(() => canEdit.value && TravelPlanEditForm.isValid(form.value))
@@ -559,7 +559,7 @@ fieldset の条件に `canSave` を使わない。`savePlan()` の入口も同�
 Form は初回取得前から常時表示する。SSR / hydration を含む取得 data の観測時は
 `watchQueryExecution(...).onDataUpdated(data)` から `fromPlan(data)` で置換する。
 同期 callback は data 更新後、status が success になる前に呼ばれ得るため、
-callback 内に `hasSucceeded` / `canSave` の guard を加えない。
+callback 内に `isSuccess` / `canSave` の guard を加えない。
 
 再取得は保存成功後と取得失敗時のボタン操作で行い、編集中の自動 refresh は導入していない。
 `refreshPlan()` は Query / Command が実行中の間だけ抑止し、`canEdit` / `canSave` や Form validity を

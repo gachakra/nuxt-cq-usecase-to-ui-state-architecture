@@ -8,7 +8,7 @@ UseCase は Query と Command に分かれますが、どちらも Reactive Stat
 
 ## Core idea（中心となる考え方）
 
-Query と Command では、求められる キャッシュ / 再利用 / 実行特性 が異なります。それぞれに適した実行方式を維持しながら、`data` / `error` / `status` / `pending` を持つ Reactive State として UI へ接続します。
+Query と Command では、求められる キャッシュ / 再利用 / 実行特性 が異なります。それぞれに適した実行方式を維持しながら、`data` / `error` / `status` / `isPending` を持つ Reactive State として UI へ接続します。
 
 ```text
 Communication / Transport / DTO Schemas
@@ -68,14 +68,14 @@ const errorMessage = ref<string>()
 
 const plan = computed(() => planFindQuery.data.value)
 
-const isFetching = computed(() => planFindQuery.pending.value)
-const isSaving = computed(() => planUpdateCommand.pending.value)
+const isFetching = computed(() => planFindQuery.isPending.value)
+const isSaving = computed(() => planUpdateCommand.isPending.value)
 const isLoading = computed(() => isFetching.value || isSaving.value)
 
 
 /* ===== Synchronization / Reactions ===== */
 
-watchQueryExecution(planFindQuery, {
+planFindQuery.watch({
   onDataUpdated(plan) {
     form.value = TravelPlanEditForm.fromPlan(plan)
     // DOM 操作を伴う場合は import.meta.client で guard し、hydration 後など必要に応じて DOM 更新を待つ
@@ -85,7 +85,7 @@ watchQueryExecution(planFindQuery, {
   },
 })
 
-watchCommandExecution(planUpdateCommand, {
+planUpdateCommand.watch({
   onSuccess() {
     toast.success('更新しました。')
     void planFindQuery.refresh() // 再取得
@@ -355,13 +355,13 @@ const errorMessage = ref<string>()
 const plan = computed(() => planFindQuery.data.value)
 
 const isLoading = computed(
-  () => planFindQuery.pending.value || planUpdateCommand.pending.value,
+  () => planFindQuery.isPending.value || planUpdateCommand.isPending.value,
 )
 
 
 /* ===== Synchronization / Reactions ===== */
 
-watchQueryExecution(planFindQuery, {
+planFindQuery.watch({
   onDataUpdated(plan) {
     form.value = TravelPlanEditForm.fromPlan(plan)
   },
@@ -370,7 +370,7 @@ watchQueryExecution(planFindQuery, {
   },
 })
 
-watchCommandExecution(planUpdateCommand, {
+planUpdateCommand.watch({
   onSuccess() {
     toast.success('更新しました。')
     void planFindQuery.refresh() // 再取得
