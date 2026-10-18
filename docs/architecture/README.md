@@ -99,6 +99,8 @@ watch
   - `QueryExecution.data` の client-side 局所更新を、安全な mutation vocabulary と共通 guard で扱う mechanism 候補
 - [Form Editing Lifecycle](planned/form-editing-lifecycle.md)
   - Form / source / validity / operation availability の整理。TravelPlan Edit の検証済み例と、dirty / baseline 等の将来候補を区別する
+- [Toast Feedback API / Provider Contract](planned/toast-feedback-api.md)
+  - `Toast.use()` の命名と SSR no-op / Client Provider 未登録 Error の契約を協議する
 
 策定予定の文書に書かれた候補を、確定済み Architecture Rule として扱わない。
 
