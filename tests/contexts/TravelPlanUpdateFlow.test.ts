@@ -12,6 +12,7 @@ import patchHandler from '../../server/api/travel-plans/[id].patch'
 import traceMiddleware from '../../server/middleware/TraceId'
 import { TravelPlanId } from '~/contexts/Travel/kernel/TravelPlan/domain/ids/TravelPlanId'
 import { TravelPlanHttpApi } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/repositories/TravelPlanHttpApi'
+import { TravelPlanRepositoryErrorCode } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/errors/TravelPlanRepositoryError'
 import { TravelPlanUpdateRequestSchema } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/schemas/TravelPlanUpdateRequestSchema'
 import type { TravelPlanUpdateRequest } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/schemas/TravelPlanUpdateRequestSchema'
 import { registerTravelPlanRepository } from '~/contexts/Travel/kernel/TravelPlan/providers/travelPlanRepository'
@@ -167,6 +168,29 @@ describe('TravelPlanEditForm の blank 生成', () => {
 })
 
 describe('TravelPlan 基本情報編集の HTTP Vertical Slice', () => {
+  it.each([
+    { path: '/api/travel-plans/missing%3F/demo', statusCode: 400 },
+    { path: '/api/travel-plans/missing%23/demo', statusCode: 404 },
+    { path: '/api/travel-plans/demo%ZZ', statusCode: 400 },
+  ])('不正な raw path $path で別プランを取得・変更しない', async ({ path, statusCode }) => {
+    const initial = await repository.findById(planId)
+    await expect($fetch(path, { baseURL, retry: 0 })).rejects.toMatchObject({ statusCode })
+    await expect($fetch(path, { baseURL, method: 'PATCH', body: { plan_title: '変更しない' }, retry: 0 }))
+      .rejects.toMatchObject({ statusCode })
+    expect(await repository.findById(planId)).toEqual(initial)
+  })
+
+  it.each(['demo?other', 'demo#other', 'demo/other', 'demo%3Fother'])('予約文字を含む未知 ID %s は demo を取得・変更しない', async (rawId) => {
+    const initial = await repository.findById(planId)
+    const id = TravelPlanId.parse(rawId)
+
+    await expect(repository.findById(id)).rejects.toMatchObject({ code: TravelPlanRepositoryErrorCode.NotFound })
+    await expect(repository.rename(id, initial.title)).rejects.toMatchObject({ code: TravelPlanRepositoryErrorCode.NotFound })
+    await expect(repository.update(id, initial)).rejects.toMatchObject({ code: TravelPlanRepositoryErrorCode.NotFound })
+
+    expect(await repository.findById(planId)).toEqual(initial)
+  })
+
   it('presence / no value / concrete string / [] を保存・再取得し、Rename と Query refresh も維持する', async () => {
     const scope = effectScope()
     const flow = scope.run(() => {

@@ -3,6 +3,7 @@
  * PATCH の検証失敗は title-only Rename を含む endpoint 全体を表し、個別 UseCase に限定しない。
  */
 export const TravelPlanHttpErrorCode = {
+  InvalidRouteId: 'INVALID_TRAVEL_PLAN_ROUTE_ID',
   InvalidPatchRequest: 'INVALID_TRAVEL_PLAN_PATCH_REQUEST',
   NotFound: 'TRAVEL_PLAN_NOT_FOUND',
 } as const

@@ -467,6 +467,8 @@ Code / documentation / configuration の変更を commit / push し、必要に�
 - Pull Request の base が `main` 以外の場合は `--base <BASE_BRANCH>` を明示する。
 - helper は current working tree の変更を temporary Git index から patch 化して dispatch する。通常の staging area を development operation の credential handoff に利用しない。
 - workflow は patch 生成元の commit SHA と target branch の current head を照合し、branch が移動している場合は stale patch を適用しない。
+- 既存 branch へ差分を伴う最新 main を取り込む場合は、local で `git merge --no-commit --no-ff origin/main` の conflict を解消し、`scripts/cdx-dev.sh ... --merge-main-sha <MAIN_SHA>` を使用する。helper は一致する `MERGE_HEAD` と解消済み tree を要求し、workflow は最新 main / target head / tree を照合して Bot identity の二親 commit を通常 push する。base は main、target は既存 branch に限定する。通常の development publication の ancestry guard は維持する。
+- development helper の `--ref <BRANCH_NAME>` は workflow revision を選ぶ。未 merge の workflow を検証するときに使い、対象 branch / main の SHA 検証や credential boundary は変更しない。
 - helper / workflow が失敗した場合、別 identity で直接 commit / push / Pull Request 作成して迂回しない。失敗理由を報告する。
 - Pull Request review の投稿・編集は development operation に含めず、後述の `gachakra-cdx-review[bot]` workflow を使用する。
 

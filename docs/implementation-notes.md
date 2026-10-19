@@ -8,6 +8,54 @@
 
 Architecture Specification へ昇格していない項目を含む。実際の Vertical Slice を通して責務と必要性を確認し、確定したものだけを Architecture Rules / Specification へ反映する。
 
+## TravelPlan Detail / SPA Navigation（PR #37）
+
+既存の Detail Widget / ID-based Detail・Edit Page を継続し、最新 main の Toast API と整合させた。
+旧 `/travel-plan/edit` は `/travel-plans/demo/edit` への302 redirect として残す。
+保存成功は Edit に留まり、setup で取得した `Toast.use()` の API と Edit Query refresh を使う。
+Detail / Edit の Query key はそれぞれ `travel-plan:detail:<id>` / `travel-plan:edit:<id>`。
+Page key も role / route ID ごとに分け、ID 変更時は別 Page instance として構築する。
+
+### Freshness と URL boundary
+
+インストール済み Nuxt 4.5.2 の AsyncData は、最後の scope subscriber の破棄で entry を
+deactivate し、既定の `purgeCachedData=true` により次 tick に data / error を解放する。
+通常の SPA 再訪では新しい entry が初回取得を行う。production browser の通信記録でも
+Detail → Edit → 保存（PATCH と Edit GET）→ Detail（新しい GET）を確認したため、
+Page の強制 clear / 二重 refresh や CQ Execution 全体の semantics 変更は追加していない。
+これは現在の Nuxt 設定での検証であり、将来 KeepAlive / cache 設定を変更する際は再検証する。
+
+任意の route ID を受けるようになったため、HTTP / RouterLink の URL segment は encode する。
+Nuxt 4.5.2 / H3 1.x ではさらに、decoded path 中の `%3F` が query 区切りとして扱われ、
+`demo?other` が `demo` を参照する問題を実 HTTP で確認した。
+
+- `travel-plan-route.server.ts`: router の初期化前に、対象 Page の SSR URL / payload path を
+  original encoded request URL に揃える。current request のみに作用する互換性対策。
+- `getTravelPlanRouteId`: original raw pathname が単一 ID segment の endpoint に完全一致することを
+  確認し、一度だけ decode する。GET / PATCH で同じ処理を使い、複数 segment や不正 encoding を拒否する。
+- Domain の ID grammar は狭めない。unknown ID は API 404 → safe な UiError / Retry とし、
+  Page 自体は Error UI を含む通常の200応答を返す。空白だけの route ID は Page validation で404になる。
+
+### 検証と残課題
+
+- `npm test`: 21 files / 274 tests。Detail の読み取り専用表示、Query / error 分離、別 ID、Retry、
+  reserved ID の実 H3 GET / PATCH での404と demo 不変、不正 raw path の400/404を含む。
+- `npm run typecheck`、変更した通常テストの追加 `vue-tsc`、`npm run build`、`git diff --check` を実行。
+- `python3 -B -m unittest discover -s tests/scripts -p 'test_*.py'`: 23 tests。
+  Bot の main 取込みで exact main / target head / resolved tree と二親履歴を検証する。
+- 実 browser: Detail → Edit → 保存 → Detail、成功 Toast、Edit Query refresh、SPA の document reload 不在、
+  同じ Query key の取得失敗後の再訪、Retry 復旧、unknown ID から demo への遷移、直接 URL の SSR / hydration、
+  旧 URL redirect、予約文字を含む ID の NotFound を確認した。初回 hydration の重複 client GET もなかった。
+  一時 proxy で通信を観測・503を注入し、Application server にテスト用失敗処理は加えていない。
+
+独立レビューで URL boundary の問題を発見・修正した。main 取込みの公開は既存 dev Bot の
+development operation に限定オプションを追加し、二親 merge commit / 通常 push で行う。
+既存の credential boundary / Bot identity / 通常 publication の ancestry guard は維持する。
+この経路は差分を伴う main merge を対象とし、空 tree diff の ancestry-only merge は対象外とする。
+
+未保存 Form の確認・Navigation Guard、Server-generated ID / 複数プラン作成、DB / Persistence は
+別 Vertical Slice として保留。URL 補正は上流の Nuxt / H3 修正時に削除を検討する。
+
 ## CQ Execution Public API（PR #35）
 
 architect の合意に基づき、Execution の `.watch(callbacks)`、Command の `pendingCount`、

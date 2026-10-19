@@ -1,14 +1,15 @@
 import { z } from 'zod'
-import { defineEventHandler, getRouterParam, readBody } from 'h3'
+import { defineEventHandler, readBody } from 'h3'
 
 import { TravelPlanPatchServerRequestSchema } from '../../schemas/TravelPlanPatchServerRequestSchema'
 import { TravelPlanHttpErrorCode } from '../../utils/TravelPlanHttpErrorCode'
 import { TravelPlanStore } from '../../utils/TravelPlanStore'
 import { createTracedHttpError } from '../../utils/createTracedHttpError'
+import { getTravelPlanRouteId } from '../../utils/getTravelPlanRouteId'
 
 export default defineEventHandler(async (event) => {
   try {
-    const id = getRouterParam(event, 'id') ?? ''
+    const id = getTravelPlanRouteId(event)
     const request = TravelPlanPatchServerRequestSchema.parse(await readBody(event))
     const plan = TravelPlanStore.update(id, request)
 

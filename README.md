@@ -541,6 +541,23 @@ app/ui/pages/index.vue
 
 Pending.
 
+## Demo routes（デモ画面）
+
+旅行プランはデモ ID `demo` を利用する。画面遷移は SPA Navigation として行う。
+
+- `/`: 既存の Overview / プラン名変更。詳細画面へ移動できる。
+- `/travel-plans/demo`: 取得 Query に基づく読み取り専用の詳細画面。編集へ移動できる。
+- `/travel-plans/demo/edit`: 独立した Query で初期化する基本情報編集画面。詳細へ戻れる。
+- `/travel-plan/edit`: 既存 URL 互換のため新しい編集 URL へリダイレクトする。
+
+Detail と Edit は同じ `TravelPlanFindUseCase` を使うが、Query key / lifecycle は独立させる。
+保存後は既存の Edit Query refresh / Toast を維持し、自動で詳細へ戻らない。
+Nuxt 4.5.2 の production build で、保存後の Detail 再訪時の再取得、取得失敗後の再訪・Retry、
+SSR / hydration、旧 URL の redirect を確認している。Query の共通 cache semantics は変更していない。
+ID は URL の単一 segment として扱い、予約文字を含む未知 ID でも別プランを参照しない。
+検証内容と Nuxt / H3 の URL 互換性対策は [PR #37 の実装記録](docs/implementation-notes.md#travelplan-detail--spa-navigationpr-37) を参照する。
+未保存 Form の破棄確認と Navigation Guard は保留とする。
+
 ## Setup（セットアップ）
 
 Node.js 22 以上を使用します。

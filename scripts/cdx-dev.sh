@@ -11,6 +11,13 @@ Options:
   --base <branch>
       Pull request base branch. Default: main.
 
+  --ref <branch>
+      Workflow revision. Default: main.
+
+  --merge-main-sha <sha>
+      Publish a resolved, in-progress merge of this exact latest main commit.
+      Requires --base main and an existing target branch.
+
   --pr-title <title>
       Create a pull request after pushing, using this title.
 
@@ -32,7 +39,7 @@ The helper snapshots all current tracked, staged, unstaged, deleted, and
 untracked changes into a temporary Git index. It does not modify the real
 staging area.
 
-The generated patch is dispatched to .github/workflows/cdx-dev.yml on main.
+The generated patch is dispatched to .github/workflows/cdx-dev.yml on --ref.
 The workflow, not this script, owns the GitHub App credential boundary.
 Commits and optional pull requests are created as gachakra-cdx-dev[bot].
 EOF
@@ -49,11 +56,27 @@ fi
 shift 2
 
 base_branch='main'
+workflow_ref='main'
+merge_main_sha=''
 pull_request_title=''
 pull_request_body=''
 
 while (( $# > 0 )); do
   case "$1" in
+    --ref|--merge-main-sha)
+      option="$1"
+      value="${2:-}"
+      if [[ -z "$value" ]]; then
+        echo "$option requires a value." >&2
+        exit 64
+      fi
+      if [[ "$option" == '--ref' ]]; then
+        workflow_ref="$value"
+      else
+        merge_main_sha="$(printf '%s' "$value" | tr 'A-F' 'a-f')"
+      fi
+      shift 2
+      ;;
     --base)
       base_branch="${2:-}"
       if [[ -z "$base_branch" ]]; then
@@ -94,6 +117,12 @@ fi
 
 git check-ref-format --branch "$branch_name" >/dev/null
 git check-ref-format --branch "$base_branch" >/dev/null
+git check-ref-format --branch "$workflow_ref" >/dev/null
+
+if [[ -n "$merge_main_sha" && ( "$base_branch" != 'main' || ! "$merge_main_sha" =~ ^[0-9a-f]{40}$ ) ]]; then
+  echo '--merge-main-sha requires --base main and a full commit SHA.' >&2
+  exit 64
+fi
 
 if ! command -v gh >/dev/null 2>&1; then
   echo "GitHub CLI (gh) is required." >&2
@@ -125,6 +154,17 @@ fi
 cd "$repository_root"
 
 source_sha="$(git rev-parse HEAD)"
+merge_head="$(git rev-parse -q --verify MERGE_HEAD 2>/dev/null || true)"
+if [[ -n "$merge_main_sha" ]]; then
+  # 通常の patch publication で merge ancestry を失わないよう、実際の merge 解決を要求する。
+  if [[ "$merge_head" != "$merge_main_sha" || -n "$(git ls-files -u)" ]]; then
+    echo '--merge-main-sha requires the matching, fully resolved in-progress merge.' >&2
+    exit 65
+  fi
+elif [[ -n "$merge_head" ]]; then
+  echo 'An in-progress merge requires --merge-main-sha; refusing to flatten its ancestry.' >&2
+  exit 65
+fi
 temporary_index="$(mktemp)"
 rm -f "$temporary_index"
 trap 'rm -f "$temporary_index"' EXIT
@@ -163,7 +203,7 @@ fi
 
 workflow_args=(
   workflow run cdx-dev.yml
-  --ref main
+  --ref "$workflow_ref"
   -f "branch_name=${branch_name}"
   -f "base_branch=${base_branch}"
   -f "source_sha=${source_sha}"
@@ -171,6 +211,13 @@ workflow_args=(
   -f "patch_gzip_base64=${patch_gzip_base64}"
   -f "create_pull_request=${create_pull_request}"
 )
+
+if [[ -n "$merge_main_sha" ]]; then
+  workflow_args+=(
+    -f "merge_main_sha=${merge_main_sha}"
+    -f "expected_tree_sha=$(GIT_INDEX_FILE="$temporary_index" git write-tree)"
+  )
+fi
 
 if [[ "$create_pull_request" == 'true' ]]; then
   workflow_args+=(

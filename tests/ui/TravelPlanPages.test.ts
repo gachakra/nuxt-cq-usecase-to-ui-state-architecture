@@ -14,7 +14,8 @@ import { TravelPlanEditForm } from '~/contexts/Travel/kernel/TravelPlan/presenta
 import { registerTravelPlanRepository } from '~/contexts/Travel/kernel/TravelPlan/providers/travelPlanRepository'
 import { Loggers } from '~/support/Logging/Loggers'
 import OverviewPage from '~/ui/pages/index.vue'
-import EditPage from '~/ui/pages/travel-plan/edit.vue'
+import DetailPage from '~/ui/pages/travel-plans/[id]/index.vue'
+import EditPage from '~/ui/pages/travel-plans/[id]/edit.vue'
 import { Toast } from '~/ui/feedback/Toast'
 
 interface TestAsyncDataState {
@@ -34,18 +35,22 @@ interface TestAsyncDataState {
   refresh(): Promise<void>
 }
 
-const { queries } = vi.hoisted(() => ({
+const { queries, route } = vi.hoisted(() => ({
+  route: { params: { id: 'demo' } },
   queries: new Map<string, TestAsyncDataState>(),
 }))
 
 // 同じ Nuxt app 内の Query cache を代替する。same key は failure / data を含む state を再利用する。
-// 初回の automatic execution と Nuxt の data / error / status 更新順も再現し、実ページを観測する。
+// 初回取得と data / error / status の更新順を再現するが、scope 破棄時の cache purge は再現しない。
+// SPA 再訪・SSR / hydration の freshness は production build の実ブラウザで別途検証する。
 vi.mock('#imports', async () => {
   const { computed, shallowRef } = await import('vue')
 
   return {
     $fetch: vi.fn(),
     useHead: vi.fn(),
+    definePageMeta: vi.fn(),
+    useRoute: () => route,
     useAsyncData: vi.fn((
       key: string,
       handler: () => Promise<unknown>,
@@ -107,6 +112,7 @@ beforeEach(() => {
   vi.spyOn(Loggers, 'error').mockImplementation(() => undefined)
   vi.spyOn(Loggers, 'debug').mockImplementation(() => undefined)
   queries.clear()
+  route.params.id = 'demo'
   stored = TravelPlan.new({
     destination: '京都',
     endDate: '2026-11-03',
@@ -166,6 +172,66 @@ function findButton(page: VueWrapper, label: string) {
 }
 
 describe('TravelPlan の実ページにおける取得・編集 lifecycle', () => {
+  it('Detail は読み取り専用で、Edit と data / error を共有しない', async () => {
+    const detail = mountPage(DetailPage)
+    await flushPromises()
+    expect(detail.get('#travel-plan-title').text()).toBe('初期のプラン')
+    expect(detail.find('form').exists()).toBe(false)
+    expect(detail.getComponent(RouterLinkStub).props('to')).toBe('/')
+    expect(detail.findAllComponents(RouterLinkStub)[1]!.props('to')).toBe('/travel-plans/demo/edit')
+
+    vi.mocked(repository.findById).mockRejectedValueOnce(new Error('Edit の取得失敗'))
+    const edit = mountPage(EditPage)
+    await flushPromises()
+
+    expect(edit.find('[role="alert"]').exists()).toBe(true)
+    expect(detail.find('[role="alert"]').exists()).toBe(false)
+    expect(detail.get('#travel-plan-title').text()).toBe('初期のプラン')
+    expect(queries.get('travel-plan:detail:demo')!.data).not.toBe(queries.get('travel-plan:edit:demo')!.data)
+    expect(repository.update).not.toHaveBeenCalled()
+  })
+
+  it('Detail の取得失敗を UiError で表示し、Retry で復旧する', async () => {
+    vi.mocked(repository.findById).mockRejectedValueOnce(new Error('private server detail'))
+    const page = mountPage(DetailPage)
+    await flushPromises()
+    expect(page.get('[role="alert"]').text()).not.toContain('private server detail')
+    expect(page.find('#travel-plan-title').exists()).toBe(false)
+
+    await findButton(page, 'もう一度読み込む').trigger('click')
+    await flushPromises()
+    expect(page.find('[role="alert"]').exists()).toBe(false)
+    expect(page.get('#travel-plan-title').text()).toBe('初期のプラン')
+    expect(repository.findById).toHaveBeenCalledTimes(2)
+  })
+
+  it('ID が異なる Page instance は前の Detail の error を再利用しない', async () => {
+    route.params.id = 'missing'
+    vi.mocked(repository.findById).mockRejectedValueOnce(new Error('missing plan'))
+    const missing = mountPage(DetailPage)
+    await flushPromises()
+    expect(missing.find('[role="alert"]').exists()).toBe(true)
+
+    route.params.id = 'demo'
+    const found = mountPage(DetailPage)
+    await flushPromises()
+    expect(found.find('[role="alert"]').exists()).toBe(false)
+    expect(found.get('#travel-plan-title').text()).toBe('初期のプラン')
+    expect(queries.get('travel-plan:detail:missing')!.status.value).toBe('error')
+    expect(repository.findById).toHaveBeenNthCalledWith(1, TravelPlanId.parse('missing'))
+    expect(repository.findById).toHaveBeenNthCalledWith(2, TravelPlanId.parse('demo'))
+  })
+
+  it('Detail / Edit のリンクで ID 内の予約文字を encode する', async () => {
+    route.params.id = 'demo?other'
+    stored = TravelPlan.new({ ...stored, id: TravelPlanId.parse(route.params.id) })
+    const detail = mountPage(DetailPage)
+    const edit = mountPage(EditPage)
+    await flushPromises()
+    expect(detail.findAllComponents(RouterLinkStub)[1]!.props('to')).toBe('/travel-plans/demo%3Fother/edit')
+    expect(edit.getComponent(RouterLinkStub).props('to')).toBe('/travel-plans/demo%3Fother')
+  })
+
   it('初期 Query data の undefined を blank Form に正規化し、取得 data から置換する', async () => {
     const initial = Promise.withResolvers<TravelPlan>()
     vi.mocked(repository.findById).mockImplementationOnce(() => initial.promise)
