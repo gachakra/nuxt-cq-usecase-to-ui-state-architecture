@@ -195,7 +195,7 @@ function focusAlert(): void {
         />
       </LoadingOverlay>
 
-      <RouterLink v-if="plan" class="text-button" :to="`/travel-plans/${plan.id}`">
+      <RouterLink v-if="plan" class="text-button" :to="`/travel-plans/${encodeURIComponent(plan.id)}`">
         旅行プランの詳細を見る ↗
       </RouterLink>
     </section>

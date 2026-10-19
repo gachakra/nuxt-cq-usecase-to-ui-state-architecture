@@ -22,13 +22,16 @@ definePageMeta({
 
 useHead({ title: '旅行プラン詳細 — Michi' })
 
+
 /* ===== Inputs ===== */
 
 const planId = TravelPlanId.parse(useRoute().params.id as string)
 
+
 /* ===== Dependencies ===== */
 
 const planFindUseCase = useTravelPlanFindUseCase()
+
 
 /* ===== Query Execution ===== */
 
@@ -39,12 +42,14 @@ const planFindQuery = createQueryExecution(
   { initial: 'server' },
 )
 
+
 /* ===== View / Derived State ===== */
 
 const plan = computed(() => planFindQuery.data.value)
 const isInitialLoading = computed(() => planFindQuery.isPending.value && !planFindQuery.hasData.value)
 const isRefreshing = computed(() => planFindQuery.isPending.value && planFindQuery.hasData.value)
 const errorMessage = ref<string>()
+
 
 /* ===== Synchronization / Reactions ===== */
 
@@ -56,6 +61,7 @@ planFindQuery.watch({
     errorMessage.value = error.userMessage
   },
 })
+
 
 /* ===== Actions ===== */
 
@@ -82,7 +88,7 @@ async function refreshPlan(): Promise<void> {
         <RouterLink
           v-if="plan && planFindQuery.isSuccess.value"
           class="detail-page__edit-link"
-          :to="`/travel-plans/${plan.id}/edit`"
+          :to="`/travel-plans/${encodeURIComponent(plan.id)}/edit`"
         >
           編集する <span aria-hidden="true">↗</span>
         </RouterLink>

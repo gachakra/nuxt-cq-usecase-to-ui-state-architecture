@@ -1,11 +1,12 @@
-import { defineEventHandler, getRouterParam } from 'h3'
+import { defineEventHandler } from 'h3'
 
 import { TravelPlanStore } from '../../utils/TravelPlanStore'
 import { TravelPlanHttpErrorCode } from '../../utils/TravelPlanHttpErrorCode'
 import { createTracedHttpError } from '../../utils/createTracedHttpError'
+import { getTravelPlanRouteId } from '../../utils/getTravelPlanRouteId'
 
 export default defineEventHandler((event) => {
-  const id = getRouterParam(event, 'id') ?? ''
+  const id = getTravelPlanRouteId(event)
   const plan = TravelPlanStore.findById(id)
 
   if (plan === undefined) {

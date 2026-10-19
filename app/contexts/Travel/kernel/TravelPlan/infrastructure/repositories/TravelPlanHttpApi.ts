@@ -17,6 +17,7 @@ import { HttpMethod } from '~/support/Http/HttpMethod'
  * Domain value と transport DTO の mapping、endpoint / method / schema の選択、
  * technical ApiError から Repository Error への意味変換を所有する。HTTP 実行と
  * validation timing は HttpApiClient に任せ、Vue / Nuxt Execution には依存しない。
+ * ID は URL の1 segment として encode し、予約文字を query / fragment として解釈させない。
  */
 export class TravelPlanHttpApi implements TravelPlanRepository {
 
@@ -28,7 +29,7 @@ export class TravelPlanHttpApi implements TravelPlanRepository {
   public async findById(id: TravelPlanId): Promise<TravelPlan> {
     try {
       const response = await this.httpClient.request(
-          `/api/travel-plans/${id}`, {
+          `/api/travel-plans/${encodeURIComponent(id)}`, {
         method: HttpMethod.Get,
         responseSchema: TravelPlanResponseSchema,
       })
@@ -48,7 +49,7 @@ export class TravelPlanHttpApi implements TravelPlanRepository {
       const request = TravelPlanMapper.toRenameRequest(title)
 
       const response = await this.httpClient.request(
-          `/api/travel-plans/${id}`, {
+          `/api/travel-plans/${encodeURIComponent(id)}`, {
         body: request,
         method: HttpMethod.Patch,
         requestSchema: TravelPlanRenameRequestSchema,
@@ -74,7 +75,7 @@ export class TravelPlanHttpApi implements TravelPlanRepository {
       const request = TravelPlanMapper.toUpdateRequest(information)
 
       const response = await this.httpClient.request(
-          `/api/travel-plans/${id}`, {
+          `/api/travel-plans/${encodeURIComponent(id)}`, {
         body: request,
         method: HttpMethod.Patch,
         requestSchema: TravelPlanUpdateRequestSchema,

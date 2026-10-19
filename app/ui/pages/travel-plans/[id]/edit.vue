@@ -127,7 +127,7 @@ function orderDates(): void {
 <template>
   <LoadingOverlay :active="isSaving" full-screen label="旅行プランを保存しています…">
     <div class="page edit-page">
-      <RouterLink class="text-button" :to="`/travel-plans/${planId}`">← 旅行プラン詳細へ戻る</RouterLink>
+      <RouterLink class="text-button" :to="`/travel-plans/${encodeURIComponent(planId)}`">← 旅行プラン詳細へ戻る</RouterLink>
 
       <section class="workspace" aria-labelledby="edit-title" :aria-busy="isBusy">
         <div class="section-heading">

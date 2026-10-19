@@ -28,6 +28,20 @@ const response = {
 const planId = TravelPlanId.parse('demo')
 
 describe('TravelPlanHttpApi', () => {
+  it.each(['demo?other', 'demo#other', 'demo/other', 'demo%3Fother', '旅行'])('ID %s を query / fragment にせず1 segment として送る', async (rawId) => {
+    const transport = vi.fn(async (_path: string) => ({ ...response, id: rawId }))
+    const repository = new TravelPlanHttpApi(new HttpApiClient(transport))
+    const id = TravelPlanId.parse(rawId)
+    const plan = await repository.findById(id)
+    await repository.rename(id, plan.title)
+    await repository.update(id, plan)
+
+    expect(transport).toHaveBeenCalledTimes(3)
+    for (const [path] of transport.mock.calls) {
+      expect(path).toBe(`/api/travel-plans/${encodeURIComponent(rawId)}`)
+    }
+  })
+
   it('TravelPlanRepository として findById の endpoint、method、response schema を選ぶ', async () => {
     const client = new HttpApiClient(async () => response)
     const request = vi.spyOn(client, 'request')
