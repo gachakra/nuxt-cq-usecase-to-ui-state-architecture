@@ -73,7 +73,7 @@ if [[ "$PR_OPERATION" != 'create' && "$PR_OPERATION" != 'update-body' && -n "$PR
   echo 'A body is only accepted for create or update-body.' >&2
   exit 64
 fi
-for field in BRANCH_NAME SOURCE_SHA COMMIT_MESSAGE PATCH_GZIP_BASE64 COMMENT_PR_NUMBER COMMENT_BODY; do
+for field in BRANCH_NAME SOURCE_SHA MERGE_MAIN_SHA EXPECTED_TREE_SHA COMMIT_MESSAGE PATCH_GZIP_BASE64 COMMENT_PR_NUMBER COMMENT_BODY; do
   if [[ -n "${!field:-}" ]]; then
     echo "$field is not accepted for PR lifecycle operations." >&2
     exit 64

@@ -14,8 +14,8 @@ import { TravelPlanEditForm } from '~/contexts/Travel/kernel/TravelPlan/presenta
 import { registerTravelPlanRepository } from '~/contexts/Travel/kernel/TravelPlan/providers/travelPlanRepository'
 import { Loggers } from '~/support/Logging/Loggers'
 import OverviewPage from '~/ui/pages/index.vue'
-import EditPage from '~/ui/pages/travel-plan/edit.vue'
-import { ToastNotifications } from '~/ui/feedback/ToastNotifications'
+import EditPage from '~/ui/pages/travel-plans/[id]/edit.vue'
+import { Toast } from '~/ui/feedback/Toast'
 
 interface TestAsyncDataState {
 
@@ -46,6 +46,8 @@ vi.mock('#imports', async () => {
   return {
     $fetch: vi.fn(),
     useHead: vi.fn(),
+    definePageMeta: vi.fn(),
+    useRoute: () => ({ params: { id: 'demo' } }),
     useAsyncData: vi.fn((
       key: string,
       handler: () => Promise<unknown>,
@@ -100,7 +102,7 @@ vi.mock('#imports', async () => {
 let stored: TravelPlan
 let repository: TravelPlanRepository
 const pages: VueWrapper[] = []
-const notifications: ToastNotifications = { success: vi.fn(), error: vi.fn() }
+const notifications: Toast = { success: vi.fn(), error: vi.fn() }
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -143,7 +145,7 @@ function mountPage(page: Component): VueWrapper {
     global: {
       plugins: [{
         install(app: App) {
-          ToastNotifications.register(app, notifications)
+          Toast.register(app, notifications)
           registerTravelPlanRepository(
             app,
             {},

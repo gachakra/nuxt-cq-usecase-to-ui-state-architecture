@@ -12,7 +12,7 @@ import { createQueryExecution } from '~/framework/cq-execution/query/createQuery
 import Button from '~/ui/components/Button.vue'
 import { ButtonVariant } from '~/ui/components/ButtonVariant'
 import LoadingOverlay from '~/ui/components/LoadingOverlay.vue'
-import { ToastNotifications } from '~/ui/feedback/ToastNotifications'
+import { Toast } from '~/ui/feedback/Toast'
 import TravelPlanCard from '~/ui/widgets/TravelPlanCard.vue'
 
 
@@ -38,7 +38,7 @@ const planId = TravelPlanId.parse('demo')
 
 const findUseCase = useTravelPlanFindUseCase()
 const renameUseCase = useTravelPlanRenameUseCase()
-const notifications = ToastNotifications.use()
+const toast = Toast.use()
 
 
 /* ===== Command / Query Executions ===== */
@@ -81,7 +81,7 @@ findQuery.watch({
 
 renameCommand.watch({
   onSuccess() {
-    notifications.success('プラン名を保存しました。')
+    toast.success('プラン名を保存しました。')
     void refreshPlan()
   },
   onFailure(error) {

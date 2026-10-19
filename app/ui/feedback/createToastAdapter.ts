@@ -2,15 +2,19 @@ import Vue3Toastify, { clearContainers, toast } from 'vue3-toastify'
 import type { ToastContainerOptions } from 'vue3-toastify'
 import type { App } from 'vue'
 
-import type { ToastNotificationOptions, ToastNotifications } from '~/ui/feedback/ToastNotifications'
+import { Numbers } from '~/support/Number/Numbers'
+import type { Toast, ToastNotificationOptions } from '~/ui/feedback/Toast'
 
 /**
- * Browser runtime の開始時だけ呼ぶ UI adapter。Nuxt の .client plugin が初期化する。
+ * vue3-toastify を Toast contract へ適応する browser-only adapter を生成・初期化する。
+ * Nuxt の .client plugin が current browser app の初期化時に一度だけ呼ぶ。
+ * 既存 library state の終了、app.use による初期化、app.onUnmount への cleanup 登録を伴う。
  * Library が current browser app の通知 identity / timer / rendering を所有する。
  * 新しい app の初期化と app unmount で library の通知を終了し、Page unmount では残す。
+ * Toast.use は登録済み API の取得だけを行い、この factory を呼ばない。
  * SSR から初期化せず、独自の通知 state / 重複排除 / 件数管理を追加しない。
  */
-export function createToastNotifications(app: App): ToastNotifications {
+export function createToastAdapter(app: App): Toast {
 
   clearContainers(false)
 
@@ -44,7 +48,7 @@ export function createToastNotifications(app: App): ToastNotifications {
   ): void {
 
     const requestedDuration = notificationOptions?.autoClose
-    const autoClose = typeof requestedDuration === 'number' && Number.isFinite(requestedDuration)
+    const autoClose = Numbers.isFinite(requestedDuration)
       ? Math.max(15_000, requestedDuration)
       : false
 
