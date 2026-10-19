@@ -78,7 +78,7 @@ class DevPullRequestOperationsTest(unittest.TestCase):
         self.environment = os.environ.copy()
         for name in (
             "PR_OPERATION", "PR_NUMBER", "PR_TITLE", "PR_BODY", "PR_DRAFT", "APP_SLUG", "BRANCH_NAME",
-            "BASE_BRANCH", "SOURCE_SHA", "COMMIT_MESSAGE", "PATCH_GZIP_BASE64", "CREATE_PULL_REQUEST",
+            "BASE_BRANCH", "SOURCE_SHA", "MERGE_MAIN_SHA", "EXPECTED_TREE_SHA", "COMMIT_MESSAGE", "PATCH_GZIP_BASE64", "CREATE_PULL_REQUEST",
             "COMMENT_PR_NUMBER", "COMMENT_BODY", "EXPECTED_HEAD_REF", "EXPECTED_HEAD_SHA", "GH_TOKEN", "GITHUB_TOKEN",
             "BRANCH_READ_TOKEN", "TEST_AUTH_STATUS", "TEST_DISPATCH_STATUS",
         ):
@@ -260,7 +260,7 @@ class DevPullRequestOperationsTest(unittest.TestCase):
 
     def test_workflow_validation_refuses_generic_payloads_and_unanchored_tasks(self):
         for env in (
-            {"BRANCH_NAME": "other"}, {"SOURCE_SHA": "sha"}, {"COMMIT_MESSAGE": "message"},
+            {"BRANCH_NAME": "other"}, {"SOURCE_SHA": "sha"}, {"MERGE_MAIN_SHA": SHA}, {"EXPECTED_TREE_SHA": SHA}, {"COMMIT_MESSAGE": "message"},
             {"PATCH_GZIP_BASE64": "patch"}, {"COMMENT_PR_NUMBER": "19"}, {"COMMENT_BODY": "comment"},
             {"CREATE_PULL_REQUEST": "true"}, {"PR_TITLE": "title"}, {"PR_BODY": "body"},
             {"BASE_BRANCH": "develop"}, {"PR_DRAFT": "true"}, {"GH_REPO": "acme/demo/extra"},
