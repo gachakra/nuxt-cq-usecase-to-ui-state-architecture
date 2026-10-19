@@ -2,7 +2,7 @@ import Vue3Toastify, { clearContainers, toast } from 'vue3-toastify'
 import type { ToastContainerOptions } from 'vue3-toastify'
 import type { App } from 'vue'
 
-import type { ToastNotificationOptions, ToastNotifications } from '~/ui/feedback/ToastNotifications'
+import type { Toast, ToastNotificationOptions } from '~/ui/feedback/Toast'
 
 /**
  * Browser runtime の開始時だけ呼ぶ UI adapter。Nuxt の .client plugin が初期化する。
@@ -10,7 +10,7 @@ import type { ToastNotificationOptions, ToastNotifications } from '~/ui/feedback
  * 新しい app の初期化と app unmount で library の通知を終了し、Page unmount では残す。
  * SSR から初期化せず、独自の通知 state / 重複排除 / 件数管理を追加しない。
  */
-export function createToastNotifications(app: App): ToastNotifications {
+export function createToastNotifications(app: App): Toast {
 
   clearContainers(false)
 

@@ -12,7 +12,7 @@ import { createQueryExecution } from '~/framework/cq-execution/query/createQuery
 import Button from '~/ui/components/Button.vue'
 import { ButtonVariant } from '~/ui/components/ButtonVariant'
 import LoadingOverlay from '~/ui/components/LoadingOverlay.vue'
-import { ToastNotifications } from '~/ui/feedback/ToastNotifications'
+import { Toast } from '~/ui/feedback/Toast'
 
 
 /* ===== Meta ===== */
@@ -29,7 +29,7 @@ const planId = TravelPlanId.parse('demo')
 
 const findUseCase = useTravelPlanFindUseCase()
 const updateUseCase = useTravelPlanUpdateUseCase()
-const notifications = ToastNotifications.use()
+const toast = Toast.use()
 
 
 /* ===== Command / Query Executions ===== */
@@ -80,7 +80,7 @@ updateCommand.watch({
   onSuccess() {
     // Update の成功は refresh failure でも保持する。復旧は Query の再取得で行う。
     // Form 更新は Query watcher に集約し、refresh 中・失敗中の入力は canEdit で停止する。
-    notifications.success('保存しました。')
+    toast.success('保存しました。')
     void refreshPlan()
   },
   onFailure(error) {

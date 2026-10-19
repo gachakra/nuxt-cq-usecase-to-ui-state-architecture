@@ -14,7 +14,25 @@ export default defineConfig({
     coverage: {
       reporter: ['text', 'html'],
     },
-    environment: 'node',
-    include: ['tests/**/*.test.ts'],
+    // Nuxt の compile-time flag を明示し、DOM の有無と runtime contract を混同しない。
+    projects: [
+      {
+        define: { 'import.meta.server': false },
+        test: {
+          name: 'unit',
+          environment: 'node',
+          include: ['tests/**/*.test.ts'],
+          exclude: ['tests/ui/ToastNotificationsSsr.test.ts'],
+        },
+      },
+      {
+        define: { 'import.meta.server': true },
+        test: {
+          name: 'ssr',
+          environment: 'node',
+          include: ['tests/ui/ToastNotificationsSsr.test.ts'],
+        },
+      },
+    ],
   },
 })

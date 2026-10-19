@@ -198,6 +198,7 @@ Context-specific Presentation の詳細は `docs/agent/presentation-rules.md` �
 - Loading は Execution の `isPending` から template / computed で導出し、同じ意味の `ref` を追加しない。
 - Overlay の範囲は操作禁止にする UI 範囲で決める。Full-screen は pointer / keyboard / focus / scroll を実際に抑止し、handler guard / Form の `canSave` も維持する。
 - Toast は Page / PageModel の completion reaction から UI adapter を利用する。UseCase / Repository / Execution 内で通知しない。Error は `UiError.userMessage` を使用する。
+- `Toast.use()` は setup 等の有効な Vue injection context で取得し、completion callback は取得済み API を利用する。未登録は SSR だけ stateless no-op、client では構成不備を表す native `Error` とする。正常な SSR fallback で未登録 warning を出さない。
 - Global Toast の identity / queue / lifecycle / rendering を library が所有できる場合、自前 Store / Host / Toast state を重ねない。Browser 初期化は client boundary に限定し、SSR request 間で通知 state を共有しない。
 - SPA navigation 後の表示継続と、Page 破棄後の Command completion 通知保証を区別する。後者を保証するためだけに Execution / watcher を app-wide 化しない。
 - 詳細と現在の設定は `docs/agent/presentation-rules.md` / `docs/architecture/04-presentation-and-ui.md` を参照する。

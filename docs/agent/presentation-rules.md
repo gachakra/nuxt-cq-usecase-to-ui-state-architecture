@@ -709,12 +709,20 @@ Error 通知は `UiError.userMessage` を使い、Query failure の持続的な 
 Command success と後続 Query refresh failure は別の outcome とする。
 
 Global Toast は app-wide の表示 lifetime を意味し、自前 Store を要求しない。
-現在は `app/ui/feedback/ToastNotifications` の薄い UI adapter を通して `vue3-toastify` を利用し、
+現在は `app/ui/feedback/Toast` の薄い UI adapter を通して `vue3-toastify` を利用し、
 library が identity / timer / rendering を所有する。`support/` / `framework/` に置かず、
 独自 reactive state と library state を二重管理しない。
 `.client` Nuxt plugin が current browser app の library を初期化し、library 自身が body に
-通知を描画する。自前 Host や root の ToastContainer は追加しない。SSR は stateless no-op とし、
+通知を描画する。自前 Host や root の ToastContainer は追加しない。SSR の未登録は stateless no-op とし、
 新しい browser app の初期化と app unmount で以前の通知を終了する。Page unmount では終了しない。
+
+`Toast` interface と same-name companion object が UI-facing contract / registration / acquisition を
+所有する。`Toast.use()` は setup 等の有効な injection context で取得し、completion callback は
+取得済み API を利用する。登録済みなら SSR / client とも current app の adapter 自体を返す。
+未登録なら SSR だけ DOM / library import のない stateless no-op を返し、client では
+`Error('Toast provider is not registered in the client app.')` を投げる。これは app の構成不備であり、
+`AppError` hierarchy へ追加しない。`inject(key, undefined)` で正常な SSR の未登録 warning を抑えるが、
+有効な injection context 外の利用は隠蔽しない。旧名 `ToastNotifications` の恒久 alias は公開しない。
 
 標準は Close Button による明示終了、自動消去なし、本文 click で閉じない。
 通知ごとの時間指定は最低 15 秒、Hover で timer を停止する。表示件数の制限を設けず、

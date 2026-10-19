@@ -10,7 +10,7 @@ import { UiError } from '~/framework/error/UiError'
 import { createCommandExecution } from '~/framework/cq-execution/command/createCommandExecution'
 import { watchCommandExecution } from '~/framework/cq-execution/command/watchCommandExecution'
 import { createToastNotifications } from '~/ui/feedback/createToastNotifications'
-import type { ToastNotifications } from '~/ui/feedback/ToastNotifications'
+import { Toast } from '~/ui/feedback/Toast'
 
 const apps: VueWrapper[] = []
 beforeEach(() => { vi.useFakeTimers() })
@@ -24,7 +24,7 @@ afterEach(() => {
 
 function mountFeedbackApp() {
 
-  let notifications!: ToastNotifications
+  let notifications!: Toast
   const router = createRouter({
     history: createWebHistory(),
     routes: [
@@ -34,13 +34,16 @@ function mountFeedbackApp() {
   })
   const wrapper = mount(defineComponent({
     components: { RouterView },
+    setup() {
+      notifications = Toast.use()
+    },
     template: '<RouterView />',
   }), {
     attachTo: document.body,
     global: {
       plugins: [router, {
         install(app) {
-          notifications = createToastNotifications(app)
+          Toast.register(app, createToastNotifications(app))
         },
       }],
     },
@@ -70,7 +73,7 @@ async function closeToast(element: HTMLElement): Promise<void> {
   await nextTick()
 }
 
-describe('ToastNotifications / vue3-toastify 実 library', () => {
+describe('Toast / vue3-toastify 実 library', () => {
   it('Success / UI-safe Error と Close を表示し、本文 click や時間経過で消さない', async () => {
     const { notifications } = mountFeedbackApp()
     notifications.success('保存成功')

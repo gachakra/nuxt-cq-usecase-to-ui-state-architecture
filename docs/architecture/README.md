@@ -87,6 +87,9 @@ watch
 採用済み API の検討経緯は [CQ Execution Public API](planned/execution-public-api.md) に残す。
 現在の契約は [CQ UseCases and Execution](03-cq-usecases-and-execution.md) を参照する。
 
+採用済みの Toast API / Provider 契約の検討経緯は [Toast Feedback API](planned/toast-feedback-api.md) に残す。
+現在の契約は [Presentation and UI](04-presentation-and-ui.md#ui-feedbackloading--toast) を参照する。
+
 ## Planned specifications（策定予定の仕様）
 
 次は重要な設計テーマだが、まだ 現在の仕様 として確定していない。
@@ -99,8 +102,6 @@ watch
   - `QueryExecution.data` の client-side 局所更新を、安全な mutation vocabulary と共通 guard で扱う mechanism 候補
 - [Form Editing Lifecycle](planned/form-editing-lifecycle.md)
   - Form / source / validity / operation availability の整理。TravelPlan Edit の検証済み例と、dirty / baseline 等の将来候補を区別する
-- [Toast Feedback API / Provider Contract](planned/toast-feedback-api.md)
-  - `Toast.use()` の命名と SSR no-op / Client Provider 未登録 Error の契約を協議する
 
 策定予定の文書に書かれた候補を、確定済み Architecture Rule として扱わない。
 

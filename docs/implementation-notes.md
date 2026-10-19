@@ -928,11 +928,15 @@ Loggers.error(error, {
 - TravelPlan Edit: 保存中は Full-screen、retained data の再取得中は Form の Local Overlay。
   初回取得は Inline 表示、既存の `canEdit` / `canSave` / disabled fieldset / 直接 submit guard を維持する。
   Overview は初回 Skeleton、取得済みカードの refresh 中は Local Overlay とする。
-- `app/ui/feedback/ToastNotifications.ts` / `createToastNotifications.ts` と
+- `app/ui/feedback/Toast.ts` / `createToastNotifications.ts` と
   `app/plugins/toast-notifications.client.ts`: UI feedback の薄い API と browser composition root。
   Library 自身が browser の body に通知を描画し、Page をまたぐ rendering lifetime を持つ。
   Library が identity / timer / rendering を所有し、自前の ToastStore / Host / reactive notification state は
-  作らない。SSR は stateless no-op、新しい browser app の初期化と app unmount で以前の通知を終了する。
+  作らない。SSR の未登録は stateless no-op、新しい browser app の初期化と app unmount で以前の通知を終了する。
+- `Toast` interface / companion object は同名とし、Page setup で `Toast.use()` を取得する。
+  completion callback は取得済み API を使い、callback 内で inject しない。登録済みなら SSR / client とも
+  current app の adapter 自体を返す。未登録は `inject(key, undefined)` で正常な SSR warning を抑え、
+  SSR だけ stateless no-op、client では構成不備を表す native `Error` を投げる。旧名 alias は残さない。
 - Rename / Update の `watchCommandExecution.onSuccess` から固定の成功 message を通知する。
   Update 後の refresh failure でも成功 Toast を保持し、Query の Error / Retry UI は継続する。
   Error API は `UiError.userMessage` だけを受け渡し、internal Error detail を表示しない。
@@ -974,13 +978,21 @@ Hover で CSS timer を停止する。画面を占有しすぎる等の UX 問�
 - `tests/ui/Button.test.ts`: variants / CSS class、busy / disabled、native click / submit、busy 解除。
 - `tests/ui/LoadingOverlay.test.ts`: Local / Full-screen / active、inert、focus 移動と復元、
   領域外の focus 維持、ARIA / label、Tab / cancel 抑止、範囲変更 / unmount の解除。
-- `tests/ui/ToastNotifications.test.ts`: 実 library の Success / safe Error / manual Close /
+- `tests/ui/Toast.test.ts`: client 未登録の native Error、登録済み adapter の同一性、app 間の登録分離。
+- `tests/ui/ToastNotifications.test.ts`: `Toast.register / use` を通した実 library の Success / safe Error / manual Close /
   標準の無期限表示 / 最低 15 秒の CSS timer / Hover pause / 同一 tick の 10 件全件表示 / 新しい順 /
   同じ Success / Error を 2 回通知した場合の独立 identity / 個別 Close / 同文言の 5 件全件表示 /
   2 回の Command execution → watcher → 2 件の Toast /
   Vue Router の SPA navigation / 新しい browser app の初期化 / app unmount。
   happy-dom は CSS animation を実行しないため、timer 設定・play state と animation 終了 event の接続を検証する。
-- `tests/ui/ToastNotificationsSsr.test.ts`: DOM のない複数 SSR app で no-op と safe Overlay rendering。
+- `tests/ui/ToastNotificationsSsr.test.ts`: DOM のない複数 SSR app で warning なしの no-op と safe Overlay rendering、
+  登録済み adapter の同一性、request 間の登録分離。browser library を import したら失敗する mock を置く。
+  Vitest projects の `define` で `import.meta.server` を SSR は `true`、他の unit / UI は `false` にし、
+  Node / happy-dom の有無だけで runtime 分岐を推測しない。
+- `tests/types/Toast.typecheck.ts`: `Toast` 型と取得 API、factory の戻り値、通知 options、`UiError` の入力契約。
+- Toast API / Provider 契約変更後の Production build でも、両 Page の SSR 応答と hydration 後の保存を確認した。
+  同じ文言の通知 2 件は独立した identity を持ち、Overview → Edit → Overview の SPA navigation 後も残る。
+  Edit の保存成功と個別 Close も動作し、確認した browser で console warning / error は発生していない。
 - `tests/ui/TravelPlanPages.test.ts`: 実 Page / Component と Execution / watcher の接続、
   保存中 Overlay、直接 submit guard、成功通知と Query refresh failure / recovery の区別。
   Nuxt AsyncData と Repository は test double。既存の HTTP integration test と区別する。
