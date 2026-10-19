@@ -552,7 +552,11 @@ Pending.
 
 Detail と Edit は同じ `TravelPlanFindUseCase` を使うが、Query key / lifecycle は独立させる。
 保存後は既存の Edit Query refresh / Toast を維持し、自動で詳細へ戻らない。
-再訪時の取得 freshness と未保存 Form の破棄確認は、別途 UI のブラウザ検証・UX 決定を要する。
+Nuxt 4.5.2 の production build で、保存後の Detail 再訪時の再取得、取得失敗後の再訪・Retry、
+SSR / hydration、旧 URL の redirect を確認している。Query の共通 cache semantics は変更していない。
+ID は URL の単一 segment として扱い、予約文字を含む未知 ID でも別プランを参照しない。
+検証内容と Nuxt / H3 の URL 互換性対策は [PR #37 の実装記録](docs/implementation-notes.md#travelplan-detail--spa-navigationpr-37) を参照する。
+未保存 Form の破棄確認と Navigation Guard は保留とする。
 
 ## Setup（セットアップ）
 
