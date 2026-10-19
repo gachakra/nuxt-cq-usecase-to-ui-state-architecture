@@ -9,8 +9,8 @@ import { createRouter, createWebHistory, RouterView } from 'vue-router'
 import { UiError } from '~/framework/error/UiError'
 import { createCommandExecution } from '~/framework/cq-execution/command/createCommandExecution'
 import { watchCommandExecution } from '~/framework/cq-execution/command/watchCommandExecution'
-import { createToastNotifications } from '~/ui/feedback/createToastNotifications'
-import type { ToastNotifications } from '~/ui/feedback/ToastNotifications'
+import { createToastAdapter } from '~/ui/feedback/createToastAdapter'
+import { Toast } from '~/ui/feedback/Toast'
 
 const apps: VueWrapper[] = []
 beforeEach(() => { vi.useFakeTimers() })
@@ -24,7 +24,7 @@ afterEach(() => {
 
 function mountFeedbackApp() {
 
-  let notifications!: ToastNotifications
+  let notifications!: Toast
   const router = createRouter({
     history: createWebHistory(),
     routes: [
@@ -34,13 +34,16 @@ function mountFeedbackApp() {
   })
   const wrapper = mount(defineComponent({
     components: { RouterView },
+    setup() {
+      notifications = Toast.use()
+    },
     template: '<RouterView />',
   }), {
     attachTo: document.body,
     global: {
       plugins: [router, {
         install(app) {
-          notifications = createToastNotifications(app)
+          Toast.register(app, createToastAdapter(app))
         },
       }],
     },
@@ -70,7 +73,7 @@ async function closeToast(element: HTMLElement): Promise<void> {
   await nextTick()
 }
 
-describe('ToastNotifications / vue3-toastify 実 library', () => {
+describe('Toast / vue3-toastify 実 library', () => {
   it('Success / UI-safe Error と Close を表示し、本文 click や時間経過で消さない', async () => {
     const { notifications } = mountFeedbackApp()
     notifications.success('保存成功')
@@ -113,6 +116,16 @@ describe('ToastNotifications / vue3-toastify 実 library', () => {
     await vi.advanceTimersByTimeAsync(500)
     await nextTick()
     expect(getAllToast()).toHaveLength(0)
+  })
+
+  it('非有限の時間指定では自動消去せず、明示 Close を維持する', async () => {
+    const { notifications } = mountFeedbackApp()
+    for (const duration of [NaN, Infinity, -Infinity]) {
+      notifications.success('非有限の時間指定', { autoClose: duration })
+    }
+    await settle()
+    expect(getAllToast()).toHaveLength(3)
+    expect(getAllToast().every(item => item.autoClose === false)).toBe(true)
   })
 
   it('同じ tick で 10 件追加してもすべて表示し、新しい通知が上、Queue 待機はない', async () => {

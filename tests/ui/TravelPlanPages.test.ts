@@ -15,7 +15,7 @@ import { registerTravelPlanRepository } from '~/contexts/Travel/kernel/TravelPla
 import { Loggers } from '~/support/Logging/Loggers'
 import OverviewPage from '~/ui/pages/index.vue'
 import EditPage from '~/ui/pages/travel-plan/edit.vue'
-import { ToastNotifications } from '~/ui/feedback/ToastNotifications'
+import { Toast } from '~/ui/feedback/Toast'
 
 interface TestAsyncDataState {
 
@@ -100,7 +100,7 @@ vi.mock('#imports', async () => {
 let stored: TravelPlan
 let repository: TravelPlanRepository
 const pages: VueWrapper[] = []
-const notifications: ToastNotifications = { success: vi.fn(), error: vi.fn() }
+const notifications: Toast = { success: vi.fn(), error: vi.fn() }
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -143,7 +143,7 @@ function mountPage(page: Component): VueWrapper {
     global: {
       plugins: [{
         install(app: App) {
-          ToastNotifications.register(app, notifications)
+          Toast.register(app, notifications)
           registerTravelPlanRepository(
             app,
             {},
