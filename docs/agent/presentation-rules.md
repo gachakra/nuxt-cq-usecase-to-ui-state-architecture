@@ -712,7 +712,7 @@ Global Toast は app-wide の表示 lifetime を意味し、自前 Store を要�
 現在は `app/ui/feedback/Toast` の薄い UI adapter を通して `vue3-toastify` を利用し、
 library が identity / timer / rendering を所有する。`support/` / `framework/` に置かず、
 独自 reactive state と library state を二重管理しない。
-`.client` Nuxt plugin が current browser app の library を初期化し、library 自身が body に
+`app/plugins/toast.client.ts` が `createToastAdapter` を app 初期化時に一度だけ呼んで登録し、library 自身が body に
 通知を描画する。自前 Host や root の ToastContainer は追加しない。SSR の未登録は stateless no-op とし、
 新しい browser app の初期化と app unmount で以前の通知を終了する。Page unmount では終了しない。
 
@@ -723,6 +723,11 @@ library が identity / timer / rendering を所有する。`support/` / `framewo
 `Error('Toast provider is not registered in the client app.')` を投げる。これは app の構成不備であり、
 `AppError` hierarchy へ追加しない。`inject(key, undefined)` で正常な SSR の未登録 warning を抑えるが、
 有効な injection context 外の利用は隠蔽しない。旧名 `ToastNotifications` の恒久 alias は公開しない。
+
+`app/ui/feedback/createToastAdapter.ts` は `vue3-toastify` を `Toast` contract へ適応する生成・初期化を
+所有する。既存 library state の終了、`app.use` と `app.onUnmount` による app lifecycle への接続を伴う。
+この browser-only factory を `Toast.use()` から呼ばず、API の取得で library を再初期化しない。
+通知ごとの設定 `ToastNotificationOptions` と `ui/feedback/` の ownership は維持する。
 
 標準は Close Button による明示終了、自動消去なし、本文 click で閉じない。
 通知ごとの時間指定は最低 15 秒、Hover で timer を停止する。表示件数の制限を設けず、

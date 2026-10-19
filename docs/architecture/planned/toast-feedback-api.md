@@ -2,7 +2,7 @@
 
 > **Status: Adopted / Implemented in this PR.**
 >
-> [PR #38](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/38) のレビューと実装指示に基づき、候補 A と SSR no-op / Client fail-fast を採用した。以下は変更前の課題・代替案を含む検討記録。現在の契約は [Presentation and UI](../04-presentation-and-ui.md#ui-feedbackloading--toast) と [Presentation Rules](../../agent/presentation-rules.md#13-ui-feedback) を参照する。
+> [PR #38](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/38) のレビューと実装指示に基づき、候補 A と SSR no-op / Client fail-fast を採用した。[追加の命名案](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/38#issuecomment-6263970615) に合わせ、factory と plugin の名前も揃えた。以下は変更前の課題・代替案を含む検討記録。現在の契約は [Presentation and UI](../04-presentation-and-ui.md#ui-feedbackloading--toast) と [Presentation Rules](../../agent/presentation-rules.md#13-ui-feedback) を参照する。
 
 ## 背景
 
@@ -26,10 +26,11 @@ app/ui/feedback/
 
 変更前の `ToastNotifications.use()` は `inject(key, serverNotifications)` を呼んでいた。この fallback は SSR では意図された no-op だが、Client に Provider がない構成ミスも silently no-op となり、発見しにくかった。
 
-今回の変更は以下の2点。
+今回の変更は以下の3点。
 
 1. `ToastNotifications.use()` を `Toast.use()` と短くする。
 2. **SSR の未登録だけ** no-op を許容し、Client の未登録は明示的な Error とする。
+3. Adapter factory を `createToastAdapter`、browser plugin を `toast.client.ts` に揃える。
 
 ## 1. Concept naming: `Toast.use()`
 
@@ -54,7 +55,7 @@ updateCommand.watch({
 
 - `app/ui/feedback/Toast.ts` を中心とし、`export interface Toast`（instance contract）と `export const Toast`（concept-owned `register / use` operations）を同名で定義する。
 - 既存の `ToastNotifications.ts` は、新しい `Toast.ts` へ置き換える。利用側も `Toast.use()` に統一し、用途がない恒久 alias は残さない。
-- `ToastNotificationOptions` は「通知ごとの設定」を表しているので、必要がなければ改名しない。Factory `createToastNotifications` は実装 adapter の生成を表すため、短さだけのために `createToast`（単一通知の生成と混同し得る）へ改名しない。
+- `ToastNotificationOptions` は「通知ごとの設定」を表しているので維持する。Factory は `createToastAdapter` とし、library を `Toast` contract へ適応する実装の生成を表す。単一通知の生成と混同し得る `createToast` は採用しない。
 - `vue3-toastify` の小文字 `toast` と区別する。UI Page は library を直接 import しない。
 
 候補 B（不採用）: **利用 Facade のみ `Toast` にする**。
@@ -63,6 +64,32 @@ updateCommand.watch({
 - 型と取得 API の概念名が分かれるため、IDE discoverability と consistency では候補 A に劣るが、変更範囲は小さくできる。
 
 `Toast` はここでは通知を表示する UI-facing API を表す。型と取得 API の discoverability / consistency を優先し、same-name companion convention に沿う A を採用した。
+
+採用した配置と登録 API:
+
+```text
+app/plugins/toast.client.ts
+app/ui/feedback/Toast.ts
+app/ui/feedback/createToastAdapter.ts
+```
+
+```ts
+// app/plugins/toast.client.ts
+import { defineNuxtPlugin } from '#imports'
+
+import { createToastAdapter } from '~/ui/feedback/createToastAdapter'
+import { Toast } from '~/ui/feedback/Toast'
+
+export default defineNuxtPlugin((nuxtApp) => {
+  Toast.register(nuxtApp.vueApp, createToastAdapter(nuxtApp.vueApp))
+})
+```
+
+`createToastAdapter` は browser app の初期化時に一度だけ呼ぶ生成・初期化 factory。
+既存 library state の終了、`app.use` による初期化、`app.onUnmount` への cleanup 登録を伴うことを
+JSDoc に明記する。`Toast.use()` からは呼ばず、取得のたびに library を再初期化しない。
+`toast.client.ts` は `Toast` の browser 初期化・登録入口として名前を揃える。
+旧 factory / plugin 名の恒久 alias は追加しない。
 
 ## 2. Provider の SSR no-op / Client fail-fast
 
@@ -123,7 +150,7 @@ export const Toast = {
 }
 ```
 
-`ToastNotificationOptions` と Factory `createToastNotifications` の命名は維持した。
+通知ごとの設定は `ToastNotificationOptions` を維持し、library adapter の生成は `createToastAdapter` が所有する。
 
 - SSR no-op は **意図した server behavior**。DOM / library に依存せず request 間の状態共有や副作用を持たない。
 - Client 未登録は **構成不備**。通常の UI Runtime で silently skip せず、原因を追える Error とする。
@@ -156,6 +183,7 @@ SSR suite は `true`、他の unit / UI suite は `false` とし、Node / happy-
 ## 採用判断
 
 1. UI-facing API の concept 名は `Toast` とし、Interface と Concept Object の両方を揃える候補 A を採用する。旧名の恒久 alias は残さない。
-2. `.client` plugin が Page setup より前に登録する既存 lifecycle を維持する。SSR の未登録だけ no-op、Client の未登録は native Error とする。
-3. 正常な SSR fallback の未登録 warning を抑え、runtime flag を明示した suite で登録済み / 未登録と app / request 分離を検証する。
-4. この Draft PR で runtime / tests / 確定 docs を揃える。PR #37 の Detail / Edit Navigation は含めない。
+2. Factory を `createToastAdapter`、plugin を `toast.client.ts` とし、`Toast` contract と実装の生成・初期化・登録の分担を名前にも表す。`ToastNotificationOptions` と `ui/feedback/` は維持する。
+3. `.client` plugin が Page setup より前に登録する既存 lifecycle を維持する。SSR の未登録だけ no-op、Client の未登録は native Error とする。
+4. 正常な SSR fallback の未登録 warning を抑え、runtime flag を明示した suite で登録済み / 未登録と app / request 分離を検証する。
+5. この Draft PR で runtime / tests / 確定 docs を揃える。PR #37 の Detail / Edit Navigation は含めない。

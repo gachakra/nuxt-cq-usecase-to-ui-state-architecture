@@ -9,7 +9,7 @@ import { createRouter, createWebHistory, RouterView } from 'vue-router'
 import { UiError } from '~/framework/error/UiError'
 import { createCommandExecution } from '~/framework/cq-execution/command/createCommandExecution'
 import { watchCommandExecution } from '~/framework/cq-execution/command/watchCommandExecution'
-import { createToastNotifications } from '~/ui/feedback/createToastNotifications'
+import { createToastAdapter } from '~/ui/feedback/createToastAdapter'
 import { Toast } from '~/ui/feedback/Toast'
 
 const apps: VueWrapper[] = []
@@ -43,7 +43,7 @@ function mountFeedbackApp() {
     global: {
       plugins: [router, {
         install(app) {
-          Toast.register(app, createToastNotifications(app))
+          Toast.register(app, createToastAdapter(app))
         },
       }],
     },

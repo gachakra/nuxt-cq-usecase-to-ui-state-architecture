@@ -258,8 +258,8 @@ inactive / unmount で UI blocking を解除する。Operation の cancel / orde
 
 Global Toast の state owner はライブラリでよい。現在は `vue3-toastify` 0.2.9 を採用し、
 `app/ui/feedback/Toast` が UI 用の薄い API / DI boundary を提供する。
-独自 ToastStore / ToastHost / Toast component は追加しない。`.client` Nuxt plugin が browser で
-初期化し、library 自身が body に rendering container を作る。`app.vue` に ToastContainer は置かない。
+独自 ToastStore / ToastHost / Toast component は追加しない。`app/plugins/toast.client.ts` が browser で
+生成・初期化・登録し、library 自身が body に rendering container を作る。`app.vue` に ToastContainer は置かない。
 SSR の provider 未登録は stateless no-op とし、server runtime では library を初期化しない。
 新しい browser app の初期化と app unmount で library の通知を終了し、空の state で始める。
 
@@ -269,8 +269,12 @@ SSR の provider 未登録は stateless no-op とし、server runtime では lib
 登録済みなら SSR / client ともその app の adapter 自体を返す。未登録は SSR だけ warning なしの
 stateless no-op、client では `Error('Toast provider is not registered in the client app.')` とする。
 `inject(key, undefined)` により正常な SSR の未登録 warning を抑え、context 外の利用の warning は
-隠さない。Error は app の配線ミスを表す native `Error`。Factory `createToastNotifications` と
-通知ごとの `ToastNotificationOptions` は維持し、旧 `ToastNotifications` alias は公開しない。
+隠さない。Error は app の配線ミスを表す native `Error`。通知ごとの `ToastNotificationOptions` は維持し、
+旧 `ToastNotifications` alias は公開しない。
+
+`app/ui/feedback/createToastAdapter.ts` は `vue3-toastify` を `Toast` contract へ適応する実装を生成する。
+browser app 初期化時に一度だけ呼び、既存通知の終了、`app.use` による初期化、`app.onUnmount` の
+cleanup 登録を伴う。`Toast.use()` は登録済み API の取得に留め、factory を呼ばない。
 
 | 設定 | 現在の方針 / library option |
 | --- | --- |

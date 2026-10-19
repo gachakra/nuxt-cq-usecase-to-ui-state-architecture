@@ -928,11 +928,14 @@ Loggers.error(error, {
 - TravelPlan Edit: 保存中は Full-screen、retained data の再取得中は Form の Local Overlay。
   初回取得は Inline 表示、既存の `canEdit` / `canSave` / disabled fieldset / 直接 submit guard を維持する。
   Overview は初回 Skeleton、取得済みカードの refresh 中は Local Overlay とする。
-- `app/ui/feedback/Toast.ts` / `createToastNotifications.ts` と
-  `app/plugins/toast-notifications.client.ts`: UI feedback の薄い API と browser composition root。
+- `app/ui/feedback/Toast.ts` / `createToastAdapter.ts` と
+  `app/plugins/toast.client.ts`: UI feedback の薄い API と browser composition root。
   Library 自身が browser の body に通知を描画し、Page をまたぐ rendering lifetime を持つ。
   Library が identity / timer / rendering を所有し、自前の ToastStore / Host / reactive notification state は
   作らない。SSR の未登録は stateless no-op、新しい browser app の初期化と app unmount で以前の通知を終了する。
+  `createToastAdapter` は `.client` plugin が app 初期化時に一度だけ呼ぶ。既存 library state の終了、
+  `app.use` による初期化、`app.onUnmount` への cleanup 登録を伴う browser-only factory として
+  JSDoc に責務を明記する。`Toast.use()` から呼び直さない。
 - `Toast` interface / companion object は同名とし、Page setup で `Toast.use()` を取得する。
   completion callback は取得済み API を使い、callback 内で inject しない。登録済みなら SSR / client とも
   current app の adapter 自体を返す。未登録は `inject(key, undefined)` で正常な SSR warning を抑え、
@@ -979,13 +982,13 @@ Hover で CSS timer を停止する。画面を占有しすぎる等の UX 問�
 - `tests/ui/LoadingOverlay.test.ts`: Local / Full-screen / active、inert、focus 移動と復元、
   領域外の focus 維持、ARIA / label、Tab / cancel 抑止、範囲変更 / unmount の解除。
 - `tests/ui/Toast.test.ts`: client 未登録の native Error、登録済み adapter の同一性、app 間の登録分離。
-- `tests/ui/ToastNotifications.test.ts`: `Toast.register / use` を通した実 library の Success / safe Error / manual Close /
+- `tests/ui/ToastAdapter.test.ts`: `Toast.register / use` を通した実 library の Success / safe Error / manual Close /
   標準の無期限表示 / 最低 15 秒の CSS timer / Hover pause / 同一 tick の 10 件全件表示 / 新しい順 /
   同じ Success / Error を 2 回通知した場合の独立 identity / 個別 Close / 同文言の 5 件全件表示 /
   2 回の Command execution → watcher → 2 件の Toast /
   Vue Router の SPA navigation / 新しい browser app の初期化 / app unmount。
   happy-dom は CSS animation を実行しないため、timer 設定・play state と animation 終了 event の接続を検証する。
-- `tests/ui/ToastNotificationsSsr.test.ts`: DOM のない複数 SSR app で warning なしの no-op と safe Overlay rendering、
+- `tests/ui/ToastSsr.test.ts`: DOM のない複数 SSR app で warning なしの no-op と safe Overlay rendering、
   登録済み adapter の同一性、request 間の登録分離。browser library を import したら失敗する mock を置く。
   Vitest projects の `define` で `import.meta.server` を SSR は `true`、他の unit / UI は `false` にし、
   Node / happy-dom の有無だけで runtime 分岐を推測しない。
