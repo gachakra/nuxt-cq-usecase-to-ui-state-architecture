@@ -118,6 +118,16 @@ describe('Toast / vue3-toastify 実 library', () => {
     expect(getAllToast()).toHaveLength(0)
   })
 
+  it('非有限の時間指定では自動消去せず、明示 Close を維持する', async () => {
+    const { notifications } = mountFeedbackApp()
+    for (const duration of [NaN, Infinity, -Infinity]) {
+      notifications.success('非有限の時間指定', { autoClose: duration })
+    }
+    await settle()
+    expect(getAllToast()).toHaveLength(3)
+    expect(getAllToast().every(item => item.autoClose === false)).toBe(true)
+  })
+
   it('同じ tick で 10 件追加してもすべて表示し、新しい通知が上、Queue 待機はない', async () => {
     const { notifications } = mountFeedbackApp()
     const messages = Array.from({ length: 10 }, (_, index) => `通知${index}`)

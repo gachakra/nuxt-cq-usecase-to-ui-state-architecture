@@ -2,6 +2,7 @@ import Vue3Toastify, { clearContainers, toast } from 'vue3-toastify'
 import type { ToastContainerOptions } from 'vue3-toastify'
 import type { App } from 'vue'
 
+import { Numbers } from '~/support/Number/Numbers'
 import type { Toast, ToastNotificationOptions } from '~/ui/feedback/Toast'
 
 /**
@@ -47,7 +48,7 @@ export function createToastAdapter(app: App): Toast {
   ): void {
 
     const requestedDuration = notificationOptions?.autoClose
-    const autoClose = typeof requestedDuration === 'number' && Number.isFinite(requestedDuration)
+    const autoClose = Numbers.isFinite(requestedDuration)
       ? Math.max(15_000, requestedDuration)
       : false
 
