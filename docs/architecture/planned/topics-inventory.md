@@ -81,21 +81,22 @@
 
 ## 暫定的な着手順（2026-10-23 時点）
 
-以下は **いまの推奨順序** であり、承認された開発ロードマップや実装期限ではない。上記の各表はテーマ分類であって優先順位ではない。次の PR に着手する都度、現状と実際の制約から入れ替え・分割・見送りを判断する。
+**次の主要な実装テーマは、第2 Kernel（`Place` 候補）と、それを `TravelPlan` と組み合わせる Capability の具体的な Vertical Slice** を第一候補とする。これは #41 完了後の方針として議論したものであり、Repository の小さな整理や UI 調整を必須の前工程とする意図はない。
 
-| 暫定順 | 着手候補 | この順序で検討する理由と条件 |
+以下は暫定的な候補順であり、承認済みの開発ロードマップや期限ではない。上の分類表そのものは優先順位ではなく、個別 PR の開始時に要件・制約に応じて再検討する。
+
+| 暫定順 | 次の主要実装候補 | 理由と条件 |
 | --- | --- | --- |
-| 1. Repository の小さな整理・未決事項確認 | [PR #23](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/23) のライセンス / 再利用方針、Dependabot の個別更新、Legacy `/travel-plan/edit` の必要性、`exactOptionalPropertyTypes` の採否調査 | 安全性・公開時の誤解・今後の型契約への影響を早めに整理する。ただし互いに独立したテーマであり、**一つの PR にまとめる意味はない**。型設定変更は調査結果次第 |
-| 2. UI / Presentation の具体的な改善 | Top / List / Detail / Edit の UI 調整、PageModel の必要性、[PR #27](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/27) の Modal / Toast、Dirty / Baseline | 実画面の具体的な操作で、Form・Execution・imperative UI reaction の役割分担を検証する。汎用 PageModel / Modal mechanism の先行実装はしない |
-| 3. 2つ目の Kernel と Capability の Vertical Slice | `Place` 等を独立 Kernel とする妥当性と、`TravelPlan` との組合せが必要な操作。必要ならイベント発火や地図表示も検証 | この Repository の `Capability → Kernel` 境界を実装で検証する価値が大きい。Place / RelatedPlace の ownership、外部 API / 課金は機能を決めてから判断 |
-| 4. 一覧と CQ 操作の拡張 | 一覧の部分更新、Repository / Server の Content patch、Sort / Search / Filter / Pagination、関連 Query refresh / Query Data Mutation | 新しい UI 要件が出てから partial update と client-side data synchronization の必要性を切り分ける。patch object / Mutation API を先行導入しない |
-| 5. Context 間接続・運用機能の具体化 | Auth、Analytics、Observability/Sentry、Application / Domain Events、SSR credential forwarding、Server の version/競合検出 | Context の境界、同期 Port、非同期 Event、技術的観測を実際のユースケースで判断する。すべての Context を一括生成しない |
+| 1. 第2 Kernel + Capability | `Place` 等の独立 Kernel の妥当性と、`TravelPlan` と組み合わせた具体的な操作を検証する。必要ならイベント発火や地図表示も小さく含める | いま最も未検証の `Capability → Kernel` 境界を、実アプリの Vertical Slice で検証する。先に `Place` / `RelatedPlace` の責務と機能を決め、Kernel/Capability を数合わせで作らない |
+| 2. UI / Presentation の実機能 | Top / List / Detail / Edit の調整、必要に応じた PageModel、[PR #27](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/27) の Modal、Dirty / Baseline | Kernel/Capability の UI から発見される問題も反映し、具体的な Page の複雑性が現れてから Presenter / PageModel 等を検証する。必要なら第1段階の一部として同時に改善してよい |
+| 3. 一覧と CQ 操作の拡張 | 一覧の部分更新、Repository / Server の Content patch、Sort / Search / Filter / Pagination、関連 Query refresh / Query Data Mutation | 追加 UI 要件で必要となる部分更新と client-side Query State の局所更新を切り分け、汎用 mechanism を先行実装しない |
+| 4. 複数 Context・運用機能の具体化 | Auth、Analytics、Observability/Sentry、Context 間の Port / Event、SSR credential forwarding、Server version / 競合検出 | 実際の Application Operation に沿って Context 境界と同期・非同期連携を検証する。一括生成しない |
 
-**独立した技術検証トラック（順序固定なし）**: Nuxt / Nitro と組み合わせた **H3 2 系への移行**、Dependabot / security fix、Browser E2E は、互換バージョンの成立・脆弱性の緊急度・変更対象の規模に応じて上記より前倒しできる。H3 と全 Dependabot PR の一括更新は前提にしない。
+**独立して進められる整理・技術検証（上記の必須前工程ではない）**: [PR #23](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/23) のライセンス/再利用方針、Dependabot の個別更新、Legacy `/travel-plan/edit` の必要性、`exactOptionalPropertyTypes` の採否調査、自動 Browser E2E、Nuxt/Nitro と組み合わせた H3 2 系の移行検証。安全性・公開時の要件・互換性・具体的なブロッカーがあれば、主要実装と並行・先行してよい。互いに無関係なものを1 PR にまとめることや、H3 移行と全 Dependabot 対応の一括化は前提にしない。
 
-**設計候補の昇格条件**: API Value Semantics は具体的な POST/PUT/PATCH の差異や部分更新を通して更新し、API Schema DSL は意味のある反復が確認できた場合にだけ抽出する。Query Data Mutation も実際の Query State 局所更新が必要になったときに判断する。「Planned にあるから実装する」は採用理由にならない。
+**設計候補の昇格条件**: API Value Semantics は具体的な POST/PUT/PATCH の差異や部分更新を通して更新し、API Schema DSL は意味のある反復が確認できた場合だけ抽出する。Query Data Mutation も実際の Query State 局所更新が必要なときに判断する。「Planned にあるから実装する」は採用理由にならない。
 
-**順序を見直すタイミング**: 各実装 PR の開始前、前段の Vertical Slice 完了後、破壊的な依存更新・セキュリティ修正・公開要件が生じたとき。変更理由が具体的なら、この節だけ簡潔に更新する。後から順位が変わっても、それ以前の設計判断を否定するものではない。
+**順序を見直すタイミング**: 各実装 PR の開始前、Vertical Slice 完了後、重大な依存更新・セキュリティ修正・公開要件や実装上のブロッカーが生じたとき。順序を変更する場合は理由を添えてこの節を更新する。
 
 ## 整理・着手の原則
 
