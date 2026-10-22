@@ -20,15 +20,57 @@ const response = {
   destination: '直島',
   end_date: '2026-10-14',
   highlights: ['美術館'],
-  id: 'demo',
+  id: '01a162e1-5b04-708d-b034-8f69ae651789',
   start_date: '2026-10-11',
   status: TravelPlanStatus.Draft,
   title: '秋の旅',
 }
-const planId = TravelPlanId.parse('demo')
+const planId = TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651789')
 
 describe('TravelPlanHttpApi', () => {
-  it.each(['demo?other', 'demo#other', 'demo/other', 'demo%3Fother', '旅行'])('ID %s を query / fragment にせず1 segment として送る', async (rawId) => {
+  it('List は全要素を Domain へ写し、Server の順序と空配列を保持する', async () => {
+    const transport = vi.fn(async () => [response])
+    const repository = new TravelPlanHttpApi(new HttpApiClient(transport))
+    expect((await repository.list()).map(plan => plan.id)).toEqual([planId])
+    expect(transport).toHaveBeenCalledWith('/api/travel-plans', { method: HttpMethod.Get })
+    transport.mockResolvedValueOnce([])
+    expect(await repository.list()).toEqual([])
+  })
+
+  it.each([response, [response, { ...response, id: 'demo' }], [response, { ...response, highlights: null }]])('List の不正 response を丸ごと拒否する', async (invalidResponse) => {
+    const repository = new TravelPlanHttpApi(new HttpApiClient(async () => invalidResponse))
+    await expect(repository.list()).rejects.toMatchObject({ code: TravelPlanRepositoryErrorCode.InvalidResponse })
+  })
+
+  it('Create は ID / status を含めず DTO を送り、発行済み ID を返す', async () => {
+    const transport = vi.fn(async () => response)
+    const repository = new TravelPlanHttpApi(new HttpApiClient(transport))
+    const created = await repository.create({
+      title: TravelPlanTitle.parse('新しい旅'),
+      destination: '京都',
+      startDate: '2027-05-01',
+      endDate: '2027-05-02',
+      description: undefined,
+      highlights: [],
+    })
+    expect(created.id).toBe(planId)
+    expect(transport).toHaveBeenCalledWith('/api/travel-plans', {
+      method: HttpMethod.Post,
+      body: { plan_title: '新しい旅', destination: '京都', start_date: '2027-05-01', end_date: '2027-05-02', description: null, highlights: [] },
+    })
+  })
+
+  it('Create の不正な日付順は送信前に拒否する', async () => {
+    const transport = vi.fn(async () => response)
+    const repository = new TravelPlanHttpApi(new HttpApiClient(transport))
+    await expect(repository.create({
+      title: TravelPlanTitle.parse('旅'), destination: '京都',
+      startDate: '2027-05-02', endDate: '2027-05-01', highlights: [],
+    })).rejects.toMatchObject({ code: TravelPlanRepositoryErrorCode.InvalidRequest })
+    expect(transport).not.toHaveBeenCalled()
+  })
+
+  it.each(['01a162e1-5b04-708d-b034-8f69ae651789', '01a162e1-5b05-71f7-8d1f-cf8f4a2dc8af'])('valid ID %s を各 HTTP operation で保持する', async (rawId) => {
     const transport = vi.fn(async (_path: string) => ({ ...response, id: rawId }))
     const repository = new TravelPlanHttpApi(new HttpApiClient(transport))
     const id = TravelPlanId.parse(rawId)
@@ -38,7 +80,7 @@ describe('TravelPlanHttpApi', () => {
 
     expect(transport).toHaveBeenCalledTimes(3)
     for (const [path] of transport.mock.calls) {
-      expect(path).toBe(`/api/travel-plans/${encodeURIComponent(rawId)}`)
+      expect(path).toBe(`/api/travel-plans/${rawId}`)
     }
   })
 
@@ -49,7 +91,7 @@ describe('TravelPlanHttpApi', () => {
 
     const plan = await repository.findById(planId)
 
-    expect(request).toHaveBeenCalledWith('/api/travel-plans/demo', {
+    expect(request).toHaveBeenCalledWith('/api/travel-plans/01a162e1-5b04-708d-b034-8f69ae651789', {
       method: HttpMethod.Get,
       responseSchema: TravelPlanResponseSchema,
     })
@@ -66,13 +108,13 @@ describe('TravelPlanHttpApi', () => {
 
     const plan = await repository.rename(planId, title)
 
-    expect(request).toHaveBeenCalledWith('/api/travel-plans/demo', {
+    expect(request).toHaveBeenCalledWith('/api/travel-plans/01a162e1-5b04-708d-b034-8f69ae651789', {
       body: { plan_title: '新しい旅' },
       method: HttpMethod.Patch,
       requestSchema: TravelPlanRenameRequestSchema,
       responseSchema: TravelPlanResponseSchema,
     })
-    expect(transport).toHaveBeenCalledWith('/api/travel-plans/demo', {
+    expect(transport).toHaveBeenCalledWith('/api/travel-plans/01a162e1-5b04-708d-b034-8f69ae651789', {
       body: { plan_title: '新しい旅' },
       method: HttpMethod.Patch,
     })
@@ -105,7 +147,7 @@ describe('TravelPlanHttpApi', () => {
     const failure = await repository.findById(planId).catch(error => error)
 
     expect(failure.code).toBe(TravelPlanRepositoryErrorCode.InvalidResponse)
-    expect(failure.cause).toBeInstanceOf(RangeError)
+    expect(failure.cause).toBeInstanceOf(ApiResponseSchemaContractError)
   })
 
   it('Repository Error の再変換は同じ instance を返す', () => {

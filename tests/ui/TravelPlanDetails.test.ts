@@ -9,7 +9,7 @@ import { TravelPlanTitle } from '~/contexts/Travel/kernel/TravelPlan/domain/valu
 import TravelPlanDetails from '~/ui/widgets/TravelPlanDetails.vue'
 
 const plan = TravelPlan.new({
-  id: TravelPlanId.parse('demo'),
+  id: TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651789'),
   title: TravelPlanTitle.parse('海を歩く旅'),
   destination: '沖縄',
   startDate: '2026-11-03',

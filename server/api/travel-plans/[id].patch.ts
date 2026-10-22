@@ -6,6 +6,7 @@ import { TravelPlanHttpErrorCode } from '../../utils/TravelPlanHttpErrorCode'
 import { TravelPlanStore } from '../../utils/TravelPlanStore'
 import { createTracedHttpError } from '../../utils/createTracedHttpError'
 import { getTravelPlanRouteId } from '../../utils/getTravelPlanRouteId'
+import { TravelPlanServerResponseSchema } from '../../schemas/TravelPlanServerResponseSchema'
 
 export default defineEventHandler(async (event) => {
   try {
@@ -23,7 +24,7 @@ export default defineEventHandler(async (event) => {
       })
     }
 
-    return plan
+    return TravelPlanServerResponseSchema.parse(plan)
   }
   catch (error) {
     if (error instanceof z.ZodError) {

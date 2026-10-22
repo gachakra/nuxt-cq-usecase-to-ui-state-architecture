@@ -16,8 +16,9 @@ import TravelPlanDetails from '~/ui/widgets/TravelPlanDetails.vue'
  * 他画面と Query lifecycle を共有しないため、Detail 固有の key を使用する。
  */
 definePageMeta({
+  name: 'travel-plan-detail',
   key: route => `travel-plan:detail:${String(route.params.id)}`,
-  validate: route => typeof route.params.id === 'string' && route.params.id.trim().length > 0,
+  validate: route => TravelPlanId.isValid(route.params.id),
 })
 
 useHead({ title: '旅行プラン詳細 — Michi' })
@@ -78,6 +79,7 @@ async function refreshPlan(): Promise<void> {
 <template>
   <div class="page detail-page">
     <RouterLink class="text-button" to="/">← 次の旅へ戻る</RouterLink>
+    <RouterLink class="text-button" :to="{ name: 'travel-plan-list' }">旅行プラン一覧へ</RouterLink>
 
     <section class="workspace" aria-labelledby="detail-page-title" :aria-busy="planFindQuery.isPending.value">
       <header class="detail-page__heading">
@@ -88,7 +90,7 @@ async function refreshPlan(): Promise<void> {
         <RouterLink
           v-if="plan && planFindQuery.isSuccess.value"
           class="detail-page__edit-link"
-          :to="`/travel-plans/${encodeURIComponent(plan.id)}/edit`"
+          :to="{ name: 'travel-plan-edit', params: { id: plan.id } }"
         >
           編集する <span aria-hidden="true">↗</span>
         </RouterLink>

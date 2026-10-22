@@ -8,6 +8,7 @@ export default defineConfig({
     alias: {
       '#imports': fileURLToPath(new URL('./tests/stubs/nuxtImports.ts', import.meta.url)),
       '~': fileURLToPath(new URL('./app', import.meta.url)),
+      '#shared': fileURLToPath(new URL('./shared', import.meta.url)),
     },
   },
   test: {

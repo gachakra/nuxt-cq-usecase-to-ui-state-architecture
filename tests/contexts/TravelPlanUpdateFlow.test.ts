@@ -68,7 +68,7 @@ vi.mock('#imports', async () => {
   }
 })
 
-const planId = TravelPlanId.parse('demo')
+const planId = TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651789')
 let server: Server
 let baseURL: string
 const requests: { method: string; body: unknown; json: string | undefined }[] = []
@@ -169,9 +169,9 @@ describe('TravelPlanEditForm の blank 生成', () => {
 
 describe('TravelPlan 基本情報編集の HTTP Vertical Slice', () => {
   it.each([
-    { path: '/api/travel-plans/missing%3F/demo', statusCode: 400 },
-    { path: '/api/travel-plans/missing%23/demo', statusCode: 404 },
-    { path: '/api/travel-plans/demo%ZZ', statusCode: 400 },
+    { path: '/api/travel-plans/missing%3F/01a162e1-5b04-708d-b034-8f69ae651789', statusCode: 400 },
+    { path: '/api/travel-plans/missing%23/01a162e1-5b04-708d-b034-8f69ae651789', statusCode: 404 },
+    { path: '/api/travel-plans/01a162e1-5b04-708d-b034-8f69ae651789%ZZ', statusCode: 400 },
   ])('不正な raw path $path で別プランを取得・変更しない', async ({ path, statusCode }) => {
     const initial = await repository.findById(planId)
     await expect($fetch(path, { baseURL, retry: 0 })).rejects.toMatchObject({ statusCode })
@@ -180,13 +180,12 @@ describe('TravelPlan 基本情報編集の HTTP Vertical Slice', () => {
     expect(await repository.findById(planId)).toEqual(initial)
   })
 
-  it.each(['demo?other', 'demo#other', 'demo/other', 'demo%3Fother'])('予約文字を含む未知 ID %s は demo を取得・変更しない', async (rawId) => {
+  it.each(['01a162e1-5b04-708d-b034-8f69ae651789?other', '01a162e1-5b04-708d-b034-8f69ae651789#other', '01a162e1-5b04-708d-b034-8f69ae651789/other', '01a162e1-5b04-708d-b034-8f69ae651789%3Fother'])('予約文字を含む未知 ID %s は 01a162e1-5b04-708d-b034-8f69ae651789 を取得・変更しない', async (rawId) => {
     const initial = await repository.findById(planId)
-    const id = TravelPlanId.parse(rawId)
-
-    await expect(repository.findById(id)).rejects.toMatchObject({ code: TravelPlanRepositoryErrorCode.NotFound })
-    await expect(repository.rename(id, initial.title)).rejects.toMatchObject({ code: TravelPlanRepositoryErrorCode.NotFound })
-    await expect(repository.update(id, initial)).rejects.toMatchObject({ code: TravelPlanRepositoryErrorCode.NotFound })
+    const path = `/api/travel-plans/${encodeURIComponent(rawId)}`
+    await expect($fetch(path, { baseURL, retry: 0 })).rejects.toMatchObject({ statusCode: 400 })
+    await expect($fetch(path, { baseURL, method: 'PATCH', body: { plan_title: initial.title }, retry: 0 }))
+      .rejects.toMatchObject({ statusCode: 400 })
 
     expect(await repository.findById(planId)).toEqual(initial)
   })
@@ -195,7 +194,7 @@ describe('TravelPlan 基本情報編集の HTTP Vertical Slice', () => {
     const scope = effectScope()
     const flow = scope.run(() => {
       const query = createQueryExecution(
-        'travel-plan:demo',
+        'travel-plan:01a162e1-5b04-708d-b034-8f69ae651789',
         useCases.find,
         () => planId,
         { initial: 'manual' },
@@ -303,7 +302,7 @@ describe('TravelPlan 基本情報編集の HTTP Vertical Slice', () => {
       expect(flow.form.value.destination).toBe('再取得で反映される行き先')
       expect(flow.form.value).not.toBe(formBeforeFailedRefresh)
 
-      const stored = await $fetch<Record<string, unknown>>('/api/travel-plans/demo', { baseURL })
+      const stored = await $fetch<Record<string, unknown>>('/api/travel-plans/01a162e1-5b04-708d-b034-8f69ae651789', { baseURL })
       expect(Object.hasOwn(stored, 'description')).toBe(true)
       expect(stored.description).toBeNull()
       expect(stored.highlights).toEqual([])
@@ -333,14 +332,14 @@ describe('TravelPlan 基本情報編集の HTTP Vertical Slice', () => {
       start_date: before.startDate,
     }
 
-    await expect(client.request('/api/travel-plans/demo', {
+    await expect(client.request('/api/travel-plans/01a162e1-5b04-708d-b034-8f69ae651789', {
       body: invalidBody as unknown as TravelPlanUpdateRequest,
       method: HttpMethod.Patch,
       requestSchema: TravelPlanUpdateRequestSchema,
     })).rejects.toBeInstanceOf(ApiRequestSchemaContractError)
     expect(transport).not.toHaveBeenCalled()
 
-    await expect($fetch('/api/travel-plans/demo', {
+    await expect($fetch('/api/travel-plans/01a162e1-5b04-708d-b034-8f69ae651789', {
       baseURL,
       body: { plan_title: before.title, highlights: null },
       method: 'PATCH',
@@ -359,7 +358,7 @@ describe('TravelPlan 基本情報編集の HTTP Vertical Slice', () => {
   ])('不正 PATCH body %j に endpoint 全体の検証エラーコードを返す', async (invalidFields) => {
     const before = await repository.findById(planId)
 
-    await expect($fetch('/api/travel-plans/demo', {
+    await expect($fetch('/api/travel-plans/01a162e1-5b04-708d-b034-8f69ae651789', {
       baseURL,
       body: { plan_title: before.title, ...invalidFields },
       method: 'PATCH',
