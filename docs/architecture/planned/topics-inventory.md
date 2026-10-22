@@ -18,7 +18,7 @@
 
 | テーマ | 次に確認したいこと | 現状・参照 |
 | --- | --- | --- |
-| Legacy `/travel-plan/edit` | 固定 ID の Edit への302リダイレクトをいつまで保持するか。外部リンク・デモ互換性を失わず削除できるか | 現在も legacy Page を実装。`[id]/edit` とは別。`[Implementation Notes](../../implementation-notes.md)` |
+| Legacy `/travel-plan/edit` | 固定 ID の Edit への302リダイレクトをいつまで保持するか。外部リンク・デモ互換性を失わず削除できるか | 現在も legacy Page を実装。`[id]/edit` とは別。[Implementation Notes](../../implementation-notes.md) |
 | TypeScript `exactOptionalPropertyTypes` | 採用する価値と影響範囲。Domain optional、Form/Input、`Partial`、explicit `undefined` と property absence の意味を型と runtime contract でどう扱うか | 現在の optional / PUT replacement の契約を先に確認。設定変更・一括修正は未決 |
 | Repository ライセンス・再利用方針 | Reference Implementation のライセンス、コード再利用の範囲、Framework/Support の別リポジトリ切り出しをどう扱うか | [PR #23 — reuse policy](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/23) が Open。LICENSE の付与は未決 |
 | 実装済みの一時 Plan 文書 | `docs/plans/travel-plan-uuidv7-create-list.md` の役割が完了しているか。正式仕様・検証履歴への反映を確認して整理するか | #39 はマージ済み。この文書の削除はまだ決定していない |
@@ -78,6 +78,24 @@
 - [Toast Feedback API](toast-feedback-api.md) — PR #38 で採用・実装済み。
 
 新たな実装が必要かどうかは、現在の [CQ Specification](../03-cq-usecases-and-execution.md) と [Presentation Specification](../04-presentation-and-ui.md) を起点に判断する。
+
+## 暫定的な着手順（2026-10-23 時点）
+
+以下は **いまの推奨順序** であり、承認された開発ロードマップや実装期限ではない。上記の各表はテーマ分類であって優先順位ではない。次の PR に着手する都度、現状と実際の制約から入れ替え・分割・見送りを判断する。
+
+| 暫定順 | 着手候補 | この順序で検討する理由と条件 |
+| --- | --- | --- |
+| 1. Repository の小さな整理・未決事項確認 | [PR #23](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/23) のライセンス / 再利用方針、Dependabot の個別更新、Legacy `/travel-plan/edit` の必要性、`exactOptionalPropertyTypes` の採否調査 | 安全性・公開時の誤解・今後の型契約への影響を早めに整理する。ただし互いに独立したテーマであり、**一つの PR にまとめる意味はない**。型設定変更は調査結果次第 |
+| 2. UI / Presentation の具体的な改善 | Top / List / Detail / Edit の UI 調整、PageModel の必要性、[PR #27](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/27) の Modal / Toast、Dirty / Baseline | 実画面の具体的な操作で、Form・Execution・imperative UI reaction の役割分担を検証する。汎用 PageModel / Modal mechanism の先行実装はしない |
+| 3. 2つ目の Kernel と Capability の Vertical Slice | `Place` 等を独立 Kernel とする妥当性と、`TravelPlan` との組合せが必要な操作。必要ならイベント発火や地図表示も検証 | この Repository の `Capability → Kernel` 境界を実装で検証する価値が大きい。Place / RelatedPlace の ownership、外部 API / 課金は機能を決めてから判断 |
+| 4. 一覧と CQ 操作の拡張 | 一覧の部分更新、Repository / Server の Content patch、Sort / Search / Filter / Pagination、関連 Query refresh / Query Data Mutation | 新しい UI 要件が出てから partial update と client-side data synchronization の必要性を切り分ける。patch object / Mutation API を先行導入しない |
+| 5. Context 間接続・運用機能の具体化 | Auth、Analytics、Observability/Sentry、Application / Domain Events、SSR credential forwarding、Server の version/競合検出 | Context の境界、同期 Port、非同期 Event、技術的観測を実際のユースケースで判断する。すべての Context を一括生成しない |
+
+**独立した技術検証トラック（順序固定なし）**: Nuxt / Nitro と組み合わせた **H3 2 系への移行**、Dependabot / security fix、Browser E2E は、互換バージョンの成立・脆弱性の緊急度・変更対象の規模に応じて上記より前倒しできる。H3 と全 Dependabot PR の一括更新は前提にしない。
+
+**設計候補の昇格条件**: API Value Semantics は具体的な POST/PUT/PATCH の差異や部分更新を通して更新し、API Schema DSL は意味のある反復が確認できた場合にだけ抽出する。Query Data Mutation も実際の Query State 局所更新が必要になったときに判断する。「Planned にあるから実装する」は採用理由にならない。
+
+**順序を見直すタイミング**: 各実装 PR の開始前、前段の Vertical Slice 完了後、破壊的な依存更新・セキュリティ修正・公開要件が生じたとき。変更理由が具体的なら、この節だけ簡潔に更新する。後から順位が変わっても、それ以前の設計判断を否定するものではない。
 
 ## 整理・着手の原則
 
