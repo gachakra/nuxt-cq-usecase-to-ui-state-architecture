@@ -37,7 +37,8 @@ describe('TravelPlanDetails', () => {
   it('renders empty descriptions/highlights without inventing values', () => {
     const wrapper = mount(TravelPlanDetails, {
       props: {
-        plan: TravelPlan.merge(plan, {
+        plan: TravelPlan.create({
+          ...plan,
           description: undefined,
           highlights: [],
           status: TravelPlanStatus.Draft,

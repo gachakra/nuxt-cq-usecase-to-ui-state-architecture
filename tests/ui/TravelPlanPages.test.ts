@@ -126,12 +126,12 @@ beforeEach(() => {
     title: TravelPlanTitle.parse('初期のプラン'),
   })
   repository = {
-    list: vi.fn(async () => [TravelPlan.merge(stored, {})]),
+    list: vi.fn(async () => [TravelPlan.create(stored)]),
     create: vi.fn(async information => TravelPlan.create({ ...stored, ...information })),
-    findById: vi.fn(async () => TravelPlan.merge(stored, {})),
+    findById: vi.fn(async () => TravelPlan.create(stored)),
     rename: vi.fn(async (_id, title) => {
-      stored = TravelPlan.merge(stored, { title })
-      return TravelPlan.merge(stored, {})
+      stored = TravelPlan.create({ ...stored, title })
+      return TravelPlan.create(stored)
     }),
     update: vi.fn(async (_id, content) => {
       stored = TravelPlan.create({ ...content, id: stored.id, status: stored.status })
@@ -370,8 +370,8 @@ describe('TravelPlan の実ページにおける取得・編集 lifecycle', () =
     await page.get('form.edit-form').trigger('submit')
     expect(repository.update).not.toHaveBeenCalled()
 
-    stored = TravelPlan.merge(stored, { description: '取得した補足説明' })
-    initial.resolve(TravelPlan.merge(stored, {}))
+    stored = TravelPlan.create({ ...stored, description: '取得した補足説明' })
+    initial.resolve(TravelPlan.create(stored))
     await flushPromises()
 
     expect(page.get<HTMLInputElement>('#edit-plan-title').element.value).toBe('初期のプラン')
@@ -416,7 +416,7 @@ describe('TravelPlan の実ページにおける取得・編集 lifecycle', () =
     await page.get('form.edit-form').trigger('submit')
     expect(repository.update).not.toHaveBeenCalled()
 
-    recovery.resolve(TravelPlan.merge(stored, {}))
+    recovery.resolve(TravelPlan.create(stored))
     await flushPromises()
     expect(query.status.value).toBe('success')
     expect(page.find('[role="alert"]').exists()).toBe(false)
@@ -481,8 +481,8 @@ describe('TravelPlan の実ページにおける取得・編集 lifecycle', () =
     await page.get('form.edit-form').trigger('submit')
     expect(repository.update).toHaveBeenCalledOnce()
 
-    stored = TravelPlan.merge(stored, { title: TravelPlanTitle.parse('再取得した最新のプラン') })
-    recovery.resolve(TravelPlan.merge(stored, {}))
+    stored = TravelPlan.create({ ...stored, title: TravelPlanTitle.parse('再取得した最新のプラン') })
+    recovery.resolve(TravelPlan.create(stored))
     await flushPromises()
     expect(query.status.value).toBe('success')
     expect(page.find('[role="alert"]').exists()).toBe(false)
@@ -595,7 +595,7 @@ describe('TravelPlan の実ページにおける取得・編集 lifecycle', () =
   })
 
   it('逆転した取得値は表示して保存を止め、他項目が invalid でも日付の change で交換する', async () => {
-    stored = TravelPlan.merge(stored, { startDate: '2026-11-03', endDate: '2026-11-01' })
+    stored = TravelPlan.create({ ...stored, startDate: '2026-11-03', endDate: '2026-11-01' })
     const page = mountPage(EditPage)
     await flushPromises()
     expect(page.get<HTMLInputElement>('#edit-start-date').element.value).toBe('2026-11-03')

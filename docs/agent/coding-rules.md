@@ -643,7 +643,6 @@ Operation が自然に Named Concept に属する場合は `Concept.operation()`
 
 ```text
 TravelPlan.create(...)
-TravelPlan.merge(...)
 UserId.from(...)
 UserId.parse(...)
 SomeError.from(...)

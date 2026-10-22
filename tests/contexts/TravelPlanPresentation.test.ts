@@ -143,7 +143,7 @@ describe('TravelPlanContentForm の明示的な日付調整', () => {
   })
 
   it('取得時の逆転した日付は fromPlan で保持する', () => {
-    const plan = TravelPlan.merge(travelPlan, { startDate: '2026-10-14', endDate: '2026-10-11' })
+    const plan = TravelPlan.create({ ...travelPlan, startDate: '2026-10-14', endDate: '2026-10-11' })
     const form = TravelPlanContentForm.fromPlan(plan)
     expect(form.startDate).toBe(plan.startDate)
     expect(form.endDate).toBe(plan.endDate)
