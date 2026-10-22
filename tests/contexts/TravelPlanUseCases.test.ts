@@ -5,31 +5,31 @@ import {
 } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 
-import { TravelPlan } from '~/contexts/Travel/kernel/TravelPlan/domain/entities/TravelPlan'
-import { TravelPlanStatus } from '~/contexts/Travel/kernel/TravelPlan/domain/enums/TravelPlanStatus'
-import { TravelPlanId } from '~/contexts/Travel/kernel/TravelPlan/domain/ids/TravelPlanId'
-import type { TravelPlanRepository } from '~/contexts/Travel/kernel/TravelPlan/domain/repositories/TravelPlanRepository'
-import { TravelPlanTitle } from '~/contexts/Travel/kernel/TravelPlan/domain/value-objects/TravelPlanTitle'
+import { TravelPlan } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlan'
+import { TravelPlanStatus } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/enums/TravelPlanStatus'
+import { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
+import type { TravelPlanRepository } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/repositories/TravelPlanRepository'
+import { TravelPlanTitle } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/value-objects/TravelPlanTitle'
 import {
   TravelPlanRepositoryError,
   TravelPlanRepositoryErrorCode,
-} from '~/contexts/Travel/kernel/TravelPlan/infrastructure/errors/TravelPlanRepositoryError'
-import { registerTravelPlanRepository } from '~/contexts/Travel/kernel/TravelPlan/providers/travelPlanRepository'
+} from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/errors/TravelPlanRepositoryError'
+import { registerTravelPlanRepository } from '~/contexts/TravelPlanner/kernel/TravelPlan/providers/travelPlanRepository'
 import {
   TravelPlanFindUseCaseError,
   TravelPlanFindUseCaseErrorCode,
-} from '~/contexts/Travel/kernel/TravelPlan/usecases/errors/TravelPlanFindUseCaseError'
+} from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/errors/TravelPlanFindUseCaseError'
 import {
   TravelPlanRenameUseCaseError,
   TravelPlanRenameUseCaseErrorCode,
-} from '~/contexts/Travel/kernel/TravelPlan/usecases/errors/TravelPlanRenameUseCaseError'
-import { useTravelPlanFindUseCase } from '~/contexts/Travel/kernel/TravelPlan/usecases/useTravelPlanFindUseCase'
-import { useTravelPlanRenameUseCase } from '~/contexts/Travel/kernel/TravelPlan/usecases/useTravelPlanRenameUseCase'
+} from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/errors/TravelPlanRenameUseCaseError'
+import { useTravelPlanFindUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanFindUseCase'
+import { useTravelPlanRenameUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanRenameUseCase'
 import type { QueryUseCase } from '~/framework/cq-execution/usecases/QueryUseCase'
 import { AppError } from '~/framework/error/AppError'
 import { HttpApiError } from '~/support/Http/errors/HttpApiError'
 
-const plan = TravelPlan.new({
+const plan = TravelPlan.create({
   destination: '直島',
   endDate: '2026-10-14',
   highlights: ['美術館'],
@@ -146,10 +146,10 @@ function repositoryStub(
 ): TravelPlanRepository {
   return {
     list: async () => [plan],
-    create: async information => TravelPlan.new({ ...plan, ...information }),
+    create: async information => TravelPlan.create({ ...plan, ...information }),
     findById: async () => plan,
-    rename: async (_id, title) => TravelPlan.copy(plan, { title }),
-    update: async (_id, information) => TravelPlan.copy(plan, information),
+    rename: async (_id, title) => TravelPlan.create({ ...plan, title }),
+    update: async (_id, content) => TravelPlan.create({ ...content, id: plan.id, status: plan.status }),
     ...overrides,
   }
 }

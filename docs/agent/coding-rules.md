@@ -41,7 +41,7 @@ export function useTravelPlanForm() {
 ただし配置は:
 
 ```text
-contexts/.../presentation/presenters/useAsTravelPlanEditForm.ts
+contexts/.../presentation/presenters/useAsTravelPlanContentForm.ts
 ```
 
 のように、その function が持つ architectural responsibility / ownership で決める。
@@ -166,7 +166,7 @@ lower camel case を使用し、Primary Export function 名と一致させる。
 ```text
 createQueryExecution.ts
 watchQueryExecution.ts
-useAsTravelPlanEditForm.ts
+useAsTravelPlanContentForm.ts
 useAppShellStore.ts
 useUserFindUseCase.ts
 useUserIndexPageModel.ts
@@ -642,8 +642,7 @@ Magic String や意味のある Anonymous Literal Union を必要以上にばら
 Operation が自然に Named Concept に属する場合は `Concept.operation()` を優先する。
 
 ```text
-TravelPlan.new(...)
-TravelPlan.copy(...)
+TravelPlan.create(...)
 UserId.from(...)
 UserId.parse(...)
 SomeError.from(...)
@@ -665,7 +664,7 @@ Domain Behavior と UseCase Orchestration を混同しない。
 
 Standalone ESM export が object property より fine-grained tree-shaking に有利な場合があることは理解する。
 
-ただし small internal Domain / Application API では、Tree-shaking のためだけに `TravelPlan.new()` 等を standalone function へ変更しない。
+ただし small internal Domain / Application API では、Tree-shaking のためだけに `TravelPlan.create()` 等を standalone function へ変更しない。
 
 優先順位:
 

@@ -3,8 +3,8 @@ import { definePageMeta, navigateTo, useHead } from '#imports'
 import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
-import { TravelPlanCreateForm } from '~/contexts/Travel/kernel/TravelPlan/presentation/view-models/TravelPlanCreateForm'
-import { useTravelPlanCreateUseCase } from '~/contexts/Travel/kernel/TravelPlan/usecases/useTravelPlanCreateUseCase'
+import { TravelPlanContentForm } from '~/contexts/TravelPlanner/kernel/TravelPlan/presentation/view-models/TravelPlanContentForm'
+import { useTravelPlanCreateUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanCreateUseCase'
 import { createCommandExecution } from '~/framework/cq-execution/command/createCommandExecution'
 import Button from '~/ui/components/Button.vue'
 import { ButtonVariant } from '~/ui/components/ButtonVariant'
@@ -24,11 +24,11 @@ const createCommand = createCommandExecution(useTravelPlanCreateUseCase())
 
 /* ===== View Model / Derived State ===== */
 
-const form = ref(TravelPlanCreateForm.new())
+const form = ref(TravelPlanContentForm.new())
 const errorMessage = ref<string>()
 // 作成成功後は navigation 完了を待つ間も再送しない。別の完了済み flag は持たない。
 const canCreate = computed(() => (
-  !createCommand.isPending.value && !createCommand.isSuccess.value && TravelPlanCreateForm.isValid(form.value)
+  !createCommand.isPending.value && !createCommand.isSuccess.value && TravelPlanContentForm.isValid(form.value)
 ))
 
 
@@ -57,11 +57,11 @@ async function createPlan(): Promise<void> {
     return
   }
   errorMessage.value = undefined
-  await createCommand.execute(TravelPlanCreateForm.toCreateInput(form.value))
+  await createCommand.execute(TravelPlanContentForm.toInput(form.value))
 }
 
 function orderDates(): void {
-  form.value = TravelPlanCreateForm.orderDates(form.value)
+  form.value = TravelPlanContentForm.orderDates(form.value)
 }
 </script>
 

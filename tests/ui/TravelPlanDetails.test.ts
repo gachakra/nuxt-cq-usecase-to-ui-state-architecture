@@ -2,13 +2,13 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 
-import { TravelPlan } from '~/contexts/Travel/kernel/TravelPlan/domain/entities/TravelPlan'
-import { TravelPlanStatus } from '~/contexts/Travel/kernel/TravelPlan/domain/enums/TravelPlanStatus'
-import { TravelPlanId } from '~/contexts/Travel/kernel/TravelPlan/domain/ids/TravelPlanId'
-import { TravelPlanTitle } from '~/contexts/Travel/kernel/TravelPlan/domain/value-objects/TravelPlanTitle'
+import { TravelPlan } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlan'
+import { TravelPlanStatus } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/enums/TravelPlanStatus'
+import { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
+import { TravelPlanTitle } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/value-objects/TravelPlanTitle'
 import TravelPlanDetails from '~/ui/widgets/TravelPlanDetails.vue'
 
-const plan = TravelPlan.new({
+const plan = TravelPlan.create({
   id: TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651789'),
   title: TravelPlanTitle.parse('海を歩く旅'),
   destination: '沖縄',
@@ -37,7 +37,8 @@ describe('TravelPlanDetails', () => {
   it('renders empty descriptions/highlights without inventing values', () => {
     const wrapper = mount(TravelPlanDetails, {
       props: {
-        plan: TravelPlan.copy(plan, {
+        plan: TravelPlan.create({
+          ...plan,
           description: undefined,
           highlights: [],
           status: TravelPlanStatus.Draft,

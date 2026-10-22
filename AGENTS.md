@@ -221,6 +221,11 @@ Architecture-specific な concept を `support/` に generic utility として�
 
 ## Context / Kernel / Capability
 
+現在の application Context は `TravelPlanner`、その Kernel は `TravelPlan` とする。
+Client は `app/contexts/TravelPlanner/kernel/TravelPlan/` が所有する。小さな prototype Server は
+`server/contexts/TravelPlanner/{persistence,seeds,http}/` とし、Client の Layer / Kernel tree を
+機械的に複製しない。`server/api/` は薄い Nuxt route entrypoint として explicit import で接続する。
+
 - 最上位の Domain Boundary は Context。
 - Kernel は Context 内の irreducible Core Domain。
 - Domain / Repository / UseCase 等の responsibility が単一 Kernel の Domain vocabulary だけで意味を説明できるなら Kernel に置く。
@@ -232,6 +237,16 @@ Architecture-specific な concept を `support/` に generic utility として�
 - generic な top-level `domain/application/infrastructure/presentation` 構成へ勝手に変更しない。
 
 ## Frontend Domain Object
+
+現在の TravelPlan は `TravelPlanContent & { id; status }` を核とし、Content は Entity として扱わない。
+成立済み Plan の ID / status は必須。Domain の `create(values)` は値構築と defensive copy を所有し、
+Server Create や HTTP PATCH と区別する。Domain の部分更新 operation は具体的な利用場面が生じてから設計する。
+`TravelPlanChanges` は `Partial<Omit<TravelPlan, 'id'>>` として変更候補の値型だけを表し、
+適用 operation、変更権限、省略 / undefined の適用方法や runtime validation を保証しない。
+Repository の `update(id, content)` は全 Content の置換で、description の省略 / undefined はどちらも説明を消去する。
+Mapper は PUT body の description を必ず null / string で出力し、HTTP PUT の required nullable は維持する。
+Create / Edit は `TravelPlanContentForm` と Application の `TravelPlanInput` を共有するが、
+Form instance / UseCase / Execution / Page lifecycle は各 Page が独立して所有する。
 
 Frontend Domain Object は server-side DDD Entity の複製や business rule enforcement の主体を前提としない。
 
@@ -315,7 +330,7 @@ Vue composable 自体を禁止するわけではない。`useXxx()` のような
 例:
 
 ```text
-contexts/.../presentation/presenters/useAsTravelPlanEditForm.ts
+contexts/.../presentation/presenters/useAsTravelPlanContentForm.ts
 app/stores/useAppShellStore.ts
 app/framework/cq-execution/...
 app/support/...
@@ -368,8 +383,7 @@ Named Constant Set は原則として `as const` object + same-name literal unio
 Operation が自然に Named Concept に属する場合は `Concept.operation()` を優先する。
 
 ```text
-TravelPlan.new(...)
-TravelPlan.copy(...)
+TravelPlan.create(...)
 UserId.from(...)
 UserId.parse(...)
 SomeError.from(...)
@@ -444,6 +458,11 @@ Target layout と legacy layout を同一 mechanism 内で混在させない。
 4. 現 Architecture を維持する場合の実装案
 
 Architecture Framework を先に大量実装せず、実際の Vertical Slice を通して設計を検証する。
+
+設計判断と記録先は Architect が整理し、Dev は実装に対応する正式 Documentation
+（`AGENTS.md` / `docs/agent/` / 現行 Architecture / README）を実装と同じ変更で更新する。
+Reviewer は code・contract・Documentation の整合性を検証する。役割の分担は独立した検討・提案を制限しない。
+`docs/plans/` の一時 handoff を唯一の Source of Truth にせず、正式文書へ反映済みの handoff は役目を終えた時点で削除する。
 
 ## Independent architectural thinking
 

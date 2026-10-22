@@ -172,6 +172,9 @@ app/
 
 ## 3. Context boundary
 
+現在の Context は `TravelPlanner`、Kernel は `TravelPlan`。Client は
+`app/contexts/TravelPlanner/kernel/TravelPlan/` に配置する。
+
 ```text
 Context
 ├─ kernel/
@@ -539,6 +542,17 @@ Repository は Architecture core の必須 abstraction ではない。導入す�
 
 Generic `Repository<Entity, Id>` 等へ Domain semantics を押し込めない。
 
+現在の `TravelPlanChanges` は `Partial<Omit<TravelPlan, 'id'>>` として、ID 以外の変更候補の値型を表す。
+適用 operation / 変更権限 / runtime validation / 省略・undefined の適用方法は利用側の契約であり、この型だけでは保証しない。
+status を含むため、Repository の Content 更新や HTTP PATCH の入力へ直接流用しない。
+本番の具体的な用途がない Domain の汎用部分更新 operation は、参考例だけのために先回りで追加しない。
+
+TravelPlan Repository は Create と既存 Content 全体の Update を分離する。
+`update(id, content: TravelPlanContent)` は渡した Content を置換後の全値として扱い、
+description の省略 / undefined は既存の説明を消去する。部分変更の意味で Update を呼ばない。
+Infrastructure は必ず PUT body に description を出力して null / string へ写す。HTTP PUT の省略拒否は維持する。
+共通の `TravelPlanInput.description` も optional とし、UseCase / Mapper で own-property presence を要求しない。
+
 ### 10.1 Persisted work-in-progress Draft
 
 この Repository で server-side に永続化し、再開 / autosave / ownership / expiration / cleanup 等の独立 lifecycle を持つ作業途中データは、成立済み Entity の単なる `Draft` status として扱わず、purpose を持つ WIP snapshot として modeling する。
@@ -617,6 +631,10 @@ Domain / Architecture Meaning を持たない generic Zod helper は `support/` 
 複数 Context が従う共通 transport envelope / trace contract 等が実際に成立した場合のみ `app/framework/transport/` への抽出を検討する。先回りで作らない。
 
 ### 11.1 Nitro server boundary
+
+現在の prototype Server は `server/contexts/TravelPlanner/{persistence,seeds,http}/` が所有する。
+`server/api/` は薄い route entrypoint。Client の Kernel / Layer tree を機械的に複製しない。
+固定 seed data は `seeds/` とし、汎用 Seeder framework や `server/utils/` に置かない。
 
 Nitro server の request ingress / response egress schema は server boundary が所有する。
 
@@ -757,10 +775,10 @@ Domain / Application / Presentation policy は caller が所有する。
 
 ```text
 Strings.toUndefinedIfEmpty(value) → '' のみを undefined に変換
-TravelPlanEditForm.toUpdateInput(form) → description に適用するかを決定
+TravelPlanContentForm.toInput(form) → description に適用するかを決定
 
 DateTimes.isValidYmd(date) → 年月日の実在性を検査
-TravelPlanBasicInformationValidation.isValid(form) → 日付の順序など Form の条件を決定
+TravelPlanContentFormValidation.isValid(form) → 日付の順序など Form の条件を決定
 ```
 
 Domain / Application Meaning、特定 field の UI policy、Architecture-specific concept を

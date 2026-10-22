@@ -8,6 +8,81 @@
 
 Architecture Specification へ昇格していない項目を含む。実際の Vertical Slice を通して責務と必要性を確認し、確定したものだけを Architecture Rules / Specification へ反映する。
 
+## TravelPlanner / ContentForm / HTTP operation（PR #41）
+
+#39 を含む main を取り込み、Context を `TravelPlanner`、Kernel を `TravelPlan` として整理した。
+Server は `server/contexts/TravelPlanner/{persistence,seeds,http}/` に移設し、route は薄く維持する。
+Schema の Server suffix を除去し、Client / Server の ingress / egress validation は独立させた。
+`StoredTravelPlan`、固定5 Seed、process-local Map、defensive copy、trace / cause を維持する。
+Support 全体を cross-runtime とみなさず、現在利用する Loggers / TraceId / Strings の runtime contract を明示した。
+
+Domain は `TravelPlanContent` と必須 ID / status の `TravelPlan` に整理した。
+`create` は値構築と highlights の配列コピーを所有する。本番用途のない Domain の汎用部分更新 helper は削除した。
+`TravelPlanChanges = Partial<Omit<TravelPlan, 'id'>>` は ID 以外の変更候補 field を表す独立した型として残す。
+この型は適用 operation・変更権限・runtime validation・省略 / undefined の適用方法を定義しない。
+status を含むため、Repository の Content 更新や将来の HTTP Content patch へ直接流用しない。
+
+Create / Edit は `TravelPlanContentForm` / `TravelPlanInput` を共有するが、Page-local instance と CQ lifecycle は共有しない。
+Domain Content / Input の description は optional。全 Content 更新は省略 / undefined をいずれも説明なしとし、
+Mapper は必ず PUT の description を出力し、値なしを null に写す。値なし専用の追加型や own-property 必須 guard は不要になった。
+fake Repository も Content から全値を構成し、ID / status だけを保持して旧説明を残さない。
+Form の blank は従来どおり明示 undefined を生成する。Create の内容検証と、Update の title 検証 +
+transport Schema の内容検証という役割は維持した。
+Rename Form は `copy(source, title)` で元 Form を変更せず新しい Form を返す。raw string を trim / validation しない。
+
+- POST: description omission / null / string を引き続き許可。生成 ID / Draft を201で返す。
+- PUT: existing ID の全 Content 置換。description を含む全6項目必須、null / [] は有効。unknown404 / no upsert。
+- PATCH: strict title-only Rename。旧 Full Edit body は422。PUT 不正値 / 省略も422で Store 不変。
+- Edit は保存後も Edit に留まり Toast / Query refresh。raw URL / SSR guard と legacy302を維持する。
+
+全体置換に version 条件はなく、他操作の変更を上書きする可能性は残る。ETag / If-Match 等は後続課題であり、
+DB / auth / dirty guard / shared layout / generic validation framework は追加していない。
+
+追加議題の採用方針は [Architect の判断](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/41#issuecomment-6348645431) と
+[Reviewer の返信](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/41#issuecomment-6347862178)、
+[Rename Form の訂正後の返信](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/41#issuecomment-6348456074) を参照。
+正式な現行仕様は `docs/architecture/`、実装規約は `AGENTS.md` / `docs/agent/` に反映し、一時 handoff は削除した。
+
+後続の検証単位:
+
+- Repository の create / update は今回は分離を維持する。将来の inline edit 等で Content patch object を検討するが、
+  現在の strict Rename-only PATCH を先行して一般化しない。
+- H3 2 系への移行は対応する Nuxt / Nitro / H3 の組合せを選んだ別 PR で行う。
+  現 guard のまま回帰を通した後、API raw-path guard と SSR URL 補正を個別に削除検証する。
+  UUID grammar / single-segment / unknown ID の入力契約は維持する。
+
+2026-10-23 の初回公開 head `d0b7cbf` のローカル検証（追加議題適用前、Node 24.12.0）:
+
+- 配置変更 A 単独: 既存337 tests / typecheck passed。
+- 最終: `npm test` 25 files / 382 tests、`npm run typecheck`、変更した通常テストの追加 vue-tsc、
+  `npm run build`、Python helper 23 tests、`git diff --check` はすべて passed。
+- 実 H3 tests: POST omission / null / string、PUT 全6 field presence / null / [] / 日付 / unknown404 / no-upsert / ID保護、
+  PATCH 旧 Full Edit 拒否、invalid request の Map 不変、trace / cause / Context log label を確認。
+- production Nitro HTTP 43ケース: 上記 operation 契約、直接 SSR、無効 ID / unknown UUID、encoded raw path、legacy302 を確認。
+- production browser: SSR List → Create503（入力保持）→ Retry201 → 新 ID の Detail → Edit。
+  PUT503（入力保持）→ Retry200 → Toast / GET refresh、description の空入力保存と null 消去、
+  Detail / List の再訪と新しい GET、browser back / forward、Top の title-only Rename、legacy直接アクセスを確認。
+  proxy 通信記録に SPA flow 中の document reload はなく、SSR hydration の重複 client GET もなかった。
+  検証用 proxy 以外に失敗注入コードを追加していない。
+
+2026-10-23 の追加議題適用後のローカル検証（追加議題を反映した差分、Node 24.12.0）:
+
+- `npm test`: 25 files / 378 tests passed。不要になった merge / presence 拒否テストを削除し、
+  optional Input の Create、説明ありからの省略 / 明示 undefined / 具体値による全値更新を確認した。
+  Repository → Mapper → JSON → 実 H3 → Store → GET の経路で、旧説明が残らないことを検証した。
+- `npm run typecheck`、変更した通常テストの追加 `vue-tsc`、`npm run build`、
+  `git diff --check` が passed。Python helper は変更対象外のため、この追加差分では再実行していない。
+- production Nitro HTTP 10ケース: 説明なしの保存結果、直接 Detail / Edit SSR、HTTP PUT の description
+  省略422 / Store 不変、明示 null、title-only PATCH、POST omission / 新 ID / Draft / GET、legacy302を確認した。
+- production browser: Top の Rename 入力の前後空白保持と保存時の正規化、成功 Toast、
+  Detail → Edit → 説明追加保存 → Detail 再訪 → Edit → 空欄保存 → Detail 再訪を確認した。
+  保存後は Edit に留まり、再訪した Detail に新しい説明と消去結果が表示された。警告 / Error log はなかった。
+  今回は失敗注入や SPA 通信記録の再収集は行っておらず、上の初回公開時の記録と区別する。
+
+以下の #39 / #37 および旧 Value Semantics の記録は導入時点の履歴で、
+現在の HTTP operation / optional description の全値更新はこの節と現行 Architecture を基準とする。
+過去の説明中の symbol / import path は現在の名称へ追従させている。
+
 ## TravelPlan UUID v7 / Create / List（PR #39）
 
 `TravelPlanId` は branded string を維持し、小文字の canonical UUID v7（version / variant を含む）だけを
@@ -28,7 +103,7 @@ DB / auth / pagination は今回の対象外である。
   server は専用の strict request schema で検証してから ID を発行し、`Draft` として保存して201を返す。
   caller の ID / status は拒否する。description の未指定 / 明示 null / 文字列という既存契約を維持する。
 - Create Form は ID / status を持たない専用 ViewModel とし、Edit Form と
-  `TravelPlanBasicInformationValidation` の純粋な入力 validation policy を共有する。
+  `TravelPlanContentFormValidation` の純粋な入力 validation policy を共有する。
   pending / success は Execution から導出し、二重送信防止用の別 flag や Command result の mirror は作らない。
   失敗時は入力を維持して Retry でき、成功時は completion callback が受け取った当該 invocation の ID で Detail へ移動する。
 
@@ -346,7 +421,7 @@ Normalization
 
 `nullableValue` / `optionalNullableValue`、non-empty collection、PATCH / Update semantics 等は concrete API Contract が必要になった時点で追加を検討する。
 
-PATCH / Update では現在、`property absence = unchanged`、内部の `present + undefined = no value を適用する意図`、Transport の `present + null = explicit no value` と整理している。`null` 自体を clear command と定義せず、既存値へ explicit no value を適用した結果として clear になると考える。
+過去の partial PATCH / Update 検証では、`property absence = unchanged`、内部の `present + undefined = no value を適用する意図`、Transport の `present + null = explicit no value` と整理している。`null` 自体を clear command と定義せず、既存値へ explicit no value を適用した結果として clear になると考える。
 
 Request / Response がほぼ同じ shape で Response にだけ field が追加される場合の `response-only`、Request にだけ存在する `request-only` も検討対象とする。ただしこれは value presence ではなく Contract Role なので、Zod の `.extend()` 等の composition で十分かを先に確認する。
 
@@ -365,10 +440,13 @@ Concrete Transport Schema
 
 ### TravelPlan 基本情報編集による Value Semantics の検証
 
+この節は当初の PATCH-based Full Edit の検証記録である。現在の PUT 全値置換と optional description は
+[PR #41 の記録](#travelplanner--contentform--http-operationpr-41) を参照する。
+
 `/travel-plan/edit` は既存 `/` の Rename とは別の編集ページ。`TravelPlanUpdateUseCase` は
 「編集可能な基本情報を保存する」操作として title / destination / startDate / endDate /
 highlights を必須とし、id は対象指定として別に受け取り、status は編集しない。
-`TravelPlanUpdateInput`、Domain の `TravelPlanBasicInformation`、`TravelPlanEditForm`、
+`TravelPlanInput`、Domain の `TravelPlanContent`、`TravelPlanContentForm`、
 Transport Schema はそれぞれの boundary が所有する。title は既存 `TravelPlanTitle`
 invariant に従うが、description / destination / highlights へ共通 trim は行わない。
 
@@ -381,15 +459,15 @@ Form はどちらの未入力状態でも `description: ''` を構築する。�
 
 ```text
 FindUseCase → QueryExecution.data → watchQueryExecution.onDataUpdated(data)
-→ TravelPlanEditForm.fromPlan(data) → reactive Form
-→ TravelPlanEditForm.toUpdateInput → CommandExecution → UpdateUseCase
+→ TravelPlanContentForm.fromPlan(data) → reactive Form
+→ TravelPlanContentForm.toInput → CommandExecution → UpdateUseCase
 → Repository.update → Request Mapper → HttpApiClient（Request Schema parse）
 → JSON / HTTP → Server ingress Schema → property presence に基づく保存
 → Response Schema parse → Response Mapper
 → watchCommandExecution.onSuccess → findQuery.refresh()
 ```
 
-Page は `ref(TravelPlanEditForm.fromPlan(findQuery.data.value))` で local な Form を生成し、
+Page は `ref(TravelPlanContentForm.fromPlan(findQuery.data.value))` で local な Form を生成し、
 初回取得前から常時表示する。Form の存在は編集元 data の取得成功を意味しない。SSR / hydration を含む
 取得 data の反映は `onDataUpdated(data)` で行う。`fromPlan(plan: TravelPlan | undefined)` は
 optional source を Form representation へ正規化し、`undefined` なら `new()` に委譲して blank Form を
@@ -412,16 +490,16 @@ retained data がある refresh pending では `hasData=true` / `isSuccess=false
 data が undefined になれば `hasData=false`。null / false / 0 / 空文字も存在する Output として扱う。
 
 Page は `formDataReady = isSuccess && hasData`、`canEdit = formDataReady && !isSaving`、
-`canSave = canEdit && TravelPlanEditForm.isValid(form)` を computed で導出する。
+`canSave = canEdit && TravelPlanContentForm.isValid(form)` を computed で導出する。
 fieldset は `!canEdit`、保存ボタンと handler の入口は同じ `canSave` を使い、
 invalid Form は取得成功後に修正できる。再取得は `isBusy` だけで抑止し、Form validity に連動させない。
 Update success 後の GET failure では保存成功 feedback と retained Form を保持し、
 取得失敗の feedback / 再取得導線で Query だけを復旧する。これは lost update / 競合防止の保証ではない。
 
-content validity の公開 API は `TravelPlanEditForm.isValid(form)`、複数 field の検証の実体は
-`TravelPlanBasicInformationValidation` に薄く委譲する。Validation は Create / Edit に共通する入力 field の構造だけを受け取り、
+content validity の公開 API は `TravelPlanContentForm.isValid(form)`、複数 field の検証の実体は
+`TravelPlanContentFormValidation` に薄く委譲する。Validation は Create / Edit に共通する入力 field の構造だけを受け取り、
 runtime cycle を作らない。実在する年月日の検査は `DateTimes.isValidYmd`、日付順序と他 field の規則は
-Presentation Validation、non-mutating な日付交換は `TravelPlanEditForm.orderDates`、
+Presentation Validation、non-mutating な日付交換は `TravelPlanContentForm.orderDates`、
 両 date input の `change` で適用する timing は Page が所有する。
 取得・判定・保存変換には暗黙の swap を入れず、逆転した取得値もそのまま表示する。
 
@@ -435,7 +513,8 @@ overview は `travel-plan:overview:<id>`、edit は `travel-plan:edit:<id>` を 
 同じ resource を取得しても、overview の failure / pending 等を edit の Form 初期化へ
 持ち込まない。edit のページ入場時には独立した取得 lifecycle で現在値を読み込む。
 
-共有 `PATCH /api/travel-plans/:id` の Server Schema は title 必須、他項目 optional として
+以下は PUT 導入前の履歴。現在は上記 #41 の PUT / Rename-only PATCH に分離済み。
+旧共有 `PATCH /api/travel-plans/:id` の Server Schema は title 必須、他項目 optional として
 既存 `{ plan_title }` only request を受理する。省略項目は保存値を維持し、description の null
 と highlights の [] は own property の存在を見て適用する。Server Schema は Client Schema
 を import しない。保存先は従来の in-memory store で、process restart によりリセットされる。
@@ -449,7 +528,7 @@ title-only Rename 以外の不正な destination / dates / description / highlig
 npm test
 npm run typecheck
 npm run build
-./node_modules/.bin/tsc --ignoreConfig --strict --exactOptionalPropertyTypes --noEmit --skipLibCheck tests/types/TravelPlanUpdateInput.typecheck.ts
+./node_modules/.bin/tsc --ignoreConfig --strict --exactOptionalPropertyTypes --noEmit --skipLibCheck tests/types/TravelPlanInput.typecheck.ts
 ```
 
 `tests/contexts/TravelPlanUpdateFlow.test.ts` は localhost の一時 H3 HTTP server と実際の JSON
@@ -1140,12 +1219,12 @@ semantics が明確で、命名により caller の可読性・discoverability �
 ```text
 Strings.toUndefinedIfEmpty(value)
 → 空文字を undefined に変換するだけ。空白は保持する。
-TravelPlanEditForm.toUpdateInput(form)
+TravelPlanContentForm.toInput(form)
 → description の空文字を「値なし」と解釈し、この操作を選択する。
 
 DateTimes.isValidYmd(date)
 → 年月日の実在性を検査する。
-TravelPlanBasicInformationValidation.isValid(form)
+TravelPlanContentFormValidation.isValid(form)
 → Form 入力条件と日付の順序を判断する。
 ```
 

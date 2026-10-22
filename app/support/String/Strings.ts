@@ -1,5 +1,6 @@
 /**
  * string の検査・正規化を行う domain-agnostic utility。
+ * DOM / Vue / Node 固有 API を要求せず、Nitro / SSR / browser で利用できる。
  */
 export const Strings = {
 

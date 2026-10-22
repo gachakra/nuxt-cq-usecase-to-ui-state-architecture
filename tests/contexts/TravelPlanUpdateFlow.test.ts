@@ -9,19 +9,20 @@ import { renderToString } from 'vue/server-renderer'
 
 import findHandler from '../../server/api/travel-plans/[id].get'
 import patchHandler from '../../server/api/travel-plans/[id].patch'
+import putHandler from '../../server/api/travel-plans/[id].put'
 import traceMiddleware from '../../server/middleware/TraceId'
-import { TravelPlanId } from '~/contexts/Travel/kernel/TravelPlan/domain/ids/TravelPlanId'
-import { TravelPlanHttpApi } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/repositories/TravelPlanHttpApi'
-import { TravelPlanRepositoryErrorCode } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/errors/TravelPlanRepositoryError'
-import { TravelPlanUpdateRequestSchema } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/schemas/TravelPlanUpdateRequestSchema'
-import type { TravelPlanUpdateRequest } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/schemas/TravelPlanUpdateRequestSchema'
-import { registerTravelPlanRepository } from '~/contexts/Travel/kernel/TravelPlan/providers/travelPlanRepository'
-import { TravelPlanEditForm } from '~/contexts/Travel/kernel/TravelPlan/presentation/view-models/TravelPlanEditForm'
-import type { TravelPlanUpdateInput } from '~/contexts/Travel/kernel/TravelPlan/usecases/dto/TravelPlanUpdateInput'
-import { TravelPlanUpdateUseCaseErrorCode } from '~/contexts/Travel/kernel/TravelPlan/usecases/errors/TravelPlanUpdateUseCaseError'
-import { useTravelPlanFindUseCase } from '~/contexts/Travel/kernel/TravelPlan/usecases/useTravelPlanFindUseCase'
-import { useTravelPlanRenameUseCase } from '~/contexts/Travel/kernel/TravelPlan/usecases/useTravelPlanRenameUseCase'
-import { useTravelPlanUpdateUseCase } from '~/contexts/Travel/kernel/TravelPlan/usecases/useTravelPlanUpdateUseCase'
+import { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
+import { TravelPlanHttpApi } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/repositories/TravelPlanHttpApi'
+import { TravelPlanRepositoryErrorCode } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/errors/TravelPlanRepositoryError'
+import { TravelPlanUpdateRequestSchema } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/schemas/TravelPlanUpdateRequestSchema'
+import type { TravelPlanUpdateRequest } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/schemas/TravelPlanUpdateRequestSchema'
+import { registerTravelPlanRepository } from '~/contexts/TravelPlanner/kernel/TravelPlan/providers/travelPlanRepository'
+import { TravelPlanContentForm } from '~/contexts/TravelPlanner/kernel/TravelPlan/presentation/view-models/TravelPlanContentForm'
+import type { TravelPlanInput } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/dto/TravelPlanInput'
+import { TravelPlanUpdateUseCaseErrorCode } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/errors/TravelPlanUpdateUseCaseError'
+import { useTravelPlanFindUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanFindUseCase'
+import { useTravelPlanRenameUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanRenameUseCase'
+import { useTravelPlanUpdateUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanUpdateUseCase'
 import { createCommandExecution } from '~/framework/cq-execution/command/createCommandExecution'
 import { watchCommandExecution } from '~/framework/cq-execution/command/watchCommandExecution'
 import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
@@ -83,6 +84,7 @@ beforeAll(async () => {
   const router = createRouter()
     .get('/api/travel-plans/:id', findHandler)
     .patch('/api/travel-plans/:id', patchHandler)
+    .put('/api/travel-plans/:id', putHandler)
   const app = createApp().use(traceMiddleware).use(router)
   server = createServer(toNodeListener(app))
   server.listen(0, '127.0.0.1')
@@ -132,10 +134,10 @@ afterAll(async () => {
   }
 })
 
-describe('TravelPlanEditForm の blank 生成', () => {
+describe('TravelPlanContentForm の blank 生成', () => {
   it('Query data に依存せず空の入力を構築し、別 Form と Collection を共有しない', () => {
-    const first = TravelPlanEditForm.new()
-    const second = TravelPlanEditForm.new()
+    const first = TravelPlanContentForm.new()
+    const second = TravelPlanContentForm.new()
 
     expect(first).toEqual({
       description: '',
@@ -153,10 +155,10 @@ describe('TravelPlanEditForm の blank 生成', () => {
   })
 
   it('undefined の source を blank Form に正規化し、呼び出し間で未保存入力を共有しない', () => {
-    const first = TravelPlanEditForm.fromPlan(undefined)
-    const second = TravelPlanEditForm.fromPlan(undefined)
+    const first = TravelPlanContentForm.fromPlan(undefined)
+    const second = TravelPlanContentForm.fromPlan(undefined)
 
-    expect(first).toEqual(TravelPlanEditForm.new())
+    expect(first).toEqual(TravelPlanContentForm.new())
     expect(second).not.toBe(first)
     expect(second.highlights).not.toBe(first.highlights)
 
@@ -199,13 +201,13 @@ describe('TravelPlan 基本情報編集の HTTP Vertical Slice', () => {
         () => planId,
         { initial: 'manual' },
       )
-      const form = ref(TravelPlanEditForm.fromPlan(query.data.value))
+      const form = ref(TravelPlanContentForm.fromPlan(query.data.value))
       const command = createCommandExecution(useCases.update)
       let refreshed: Promise<void> | undefined
 
       watchQueryExecution(query, {
         onDataUpdated(data) {
-          form.value = TravelPlanEditForm.fromPlan(data)
+          form.value = TravelPlanContentForm.fromPlan(data)
         },
       })
 
@@ -225,20 +227,20 @@ describe('TravelPlan 基本情報編集の HTTP Vertical Slice', () => {
       expect(flow.form.value.description).toBe('')
       const initial = flow.query.data.value!
 
-      const save = async (input: TravelPlanUpdateInput) => {
+      const save = async (input: TravelPlanInput) => {
         requests.length = 0
         await flow.command.execute(planId, input)
         await flow.afterRefresh()
         expect(flow.command.isSuccess.value).toBe(true)
         expect(flow.query.isSuccess.value).toBe(true)
-        expect(requests.map(request => request.method)).toEqual(['PATCH', 'GET'])
+        expect(requests.map(request => request.method)).toEqual(['PUT', 'GET'])
         return JSON.parse(requests[0]!.json!)
       }
 
       // whitespace は description 固有の空入力変換以外では変更しない。
       for (const description of ['  文章  ', '   ']) {
         flow.form.value.description = description
-        const input = TravelPlanEditForm.toUpdateInput(flow.form.value)
+        const input = TravelPlanContentForm.toInput(flow.form.value)
         const body = await save(input)
 
         expect(body.description).toBe(description)
@@ -251,13 +253,12 @@ describe('TravelPlan 基本情報編集の HTTP Vertical Slice', () => {
       await flow.query.refresh()
       expect(flow.form.value.description).toBe('   ')
 
-      const { description: _description, ...withoutDescription } = TravelPlanEditForm.toUpdateInput(flow.form.value)
+      const { description: _description, ...withoutDescription } = TravelPlanContentForm.toInput(flow.form.value)
       expect(Object.hasOwn(withoutDescription, 'description')).toBe(false)
-      const omittedBody = await save(withoutDescription)
-      expect(Object.hasOwn(omittedBody, 'description')).toBe(false)
-      expect(Object.hasOwn(requests[0]!.body as object, 'description')).toBe(false)
-      expect(flow.query.data.value!.description).toBe('   ')
-      expect(flow.form.value.description).toBe('   ')
+      const absentBody = await save(withoutDescription)
+      expect(absentBody.description).toBeNull()
+      expect(flow.query.data.value!.description).toBeUndefined()
+      expect(flow.form.value.description).toBe('')
 
       flow.form.value.description = ''
       flow.form.value.highlights = []
@@ -265,7 +266,7 @@ describe('TravelPlan 基本情報編集の HTTP Vertical Slice', () => {
       flow.form.value.destination = '  新しい行き先  '
       flow.form.value.startDate = '2026-11-01'
       flow.form.value.endDate = '2026-11-03'
-      const noValueInput = TravelPlanEditForm.toUpdateInput(flow.form.value)
+      const noValueInput = TravelPlanContentForm.toInput(flow.form.value)
       expect(Object.hasOwn(noValueInput, 'description')).toBe(true)
       expect(noValueInput.description).toBeUndefined()
 
@@ -286,7 +287,7 @@ describe('TravelPlan 基本情報編集の HTTP Vertical Slice', () => {
       const failedFind = vi.spyOn(repository, 'findById').mockRejectedValueOnce(new Error('一時的な取得失敗'))
       const formBeforeFailedRefresh = flow.form.value
       await flow.command.execute(planId, {
-        ...TravelPlanEditForm.toUpdateInput(flow.form.value),
+        ...TravelPlanContentForm.toInput(flow.form.value),
         destination: '再取得で反映される行き先',
       })
       await flow.afterRefresh()
@@ -334,7 +335,7 @@ describe('TravelPlan 基本情報編集の HTTP Vertical Slice', () => {
 
     await expect(client.request('/api/travel-plans/01a162e1-5b04-708d-b034-8f69ae651789', {
       body: invalidBody as unknown as TravelPlanUpdateRequest,
-      method: HttpMethod.Patch,
+      method: HttpMethod.Put,
       requestSchema: TravelPlanUpdateRequestSchema,
     })).rejects.toBeInstanceOf(ApiRequestSchemaContractError)
     expect(transport).not.toHaveBeenCalled()
@@ -371,7 +372,7 @@ describe('TravelPlan 基本情報編集の HTTP Vertical Slice', () => {
 
   it('不正な基本情報を安全な Application Error に変換し、HTTP を送らない', async () => {
     const source = await repository.findById(planId)
-    const input = TravelPlanEditForm.toUpdateInput(TravelPlanEditForm.fromPlan(source))
+    const input = TravelPlanContentForm.toInput(TravelPlanContentForm.fromPlan(source))
     requests.length = 0
 
     const failure = await useCases.update.execute(planId, {
@@ -382,4 +383,5 @@ describe('TravelPlan 基本情報編集の HTTP Vertical Slice', () => {
     expect(failure.cause.cause.name).toBe('ApiRequestSchemaContractError')
     expect(requests).toEqual([])
   })
+
 })

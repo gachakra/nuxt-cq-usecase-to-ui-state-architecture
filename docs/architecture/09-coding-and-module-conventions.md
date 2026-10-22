@@ -180,7 +180,7 @@ UserRepository.ts
 UserId.ts
 UiError.ts
 QueryExecution.ts
-TravelPlanEditForm.ts
+TravelPlanContentForm.ts
 ```
 
 ### Function-primary module（関数が主役のモジュール）
@@ -190,7 +190,7 @@ lower camel case + primary function と一致。
 ```text
 createQueryExecution.ts
 watchCommandExecution.ts
-useAsTravelPlanEditForm.ts
+useAsTravelPlanContentForm.ts
 useUserFindUseCase.ts
 useUserEditPageModel.ts
 ```
@@ -319,7 +319,7 @@ export type TravelPlanStatus =
 操作が自然に Named Concept に属するなら `Concept.operation()` を優先する。
 
 ```text
-TravelPlan.new(...)
+TravelPlan.create(...)
 UserId.parse(...)
 SomeError.from(...)
 ```

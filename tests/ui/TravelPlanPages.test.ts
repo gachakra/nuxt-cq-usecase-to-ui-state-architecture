@@ -5,13 +5,13 @@ import type { VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { App, Component, ComputedRef, ShallowRef } from 'vue'
 
-import { TravelPlan } from '~/contexts/Travel/kernel/TravelPlan/domain/entities/TravelPlan'
-import { TravelPlanStatus } from '~/contexts/Travel/kernel/TravelPlan/domain/enums/TravelPlanStatus'
-import { TravelPlanId } from '~/contexts/Travel/kernel/TravelPlan/domain/ids/TravelPlanId'
-import type { TravelPlanRepository } from '~/contexts/Travel/kernel/TravelPlan/domain/repositories/TravelPlanRepository'
-import { TravelPlanTitle } from '~/contexts/Travel/kernel/TravelPlan/domain/value-objects/TravelPlanTitle'
-import { TravelPlanEditForm } from '~/contexts/Travel/kernel/TravelPlan/presentation/view-models/TravelPlanEditForm'
-import { registerTravelPlanRepository } from '~/contexts/Travel/kernel/TravelPlan/providers/travelPlanRepository'
+import { TravelPlan } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlan'
+import { TravelPlanStatus } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/enums/TravelPlanStatus'
+import { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
+import type { TravelPlanRepository } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/repositories/TravelPlanRepository'
+import { TravelPlanTitle } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/value-objects/TravelPlanTitle'
+import { TravelPlanContentForm } from '~/contexts/TravelPlanner/kernel/TravelPlan/presentation/view-models/TravelPlanContentForm'
+import { registerTravelPlanRepository } from '~/contexts/TravelPlanner/kernel/TravelPlan/providers/travelPlanRepository'
 import { Loggers } from '~/support/Logging/Loggers'
 import OverviewPage from '~/ui/pages/index.vue'
 import ListPage from '~/ui/pages/travel-plans/index.vue'
@@ -116,7 +116,7 @@ beforeEach(() => {
   vi.spyOn(Loggers, 'debug').mockImplementation(() => undefined)
   queries.clear()
   route.params.id = '01a162e1-5b04-708d-b034-8f69ae651789'
-  stored = TravelPlan.new({
+  stored = TravelPlan.create({
     destination: '京都',
     endDate: '2026-11-03',
     highlights: ['景色を楽しむ'],
@@ -126,16 +126,16 @@ beforeEach(() => {
     title: TravelPlanTitle.parse('初期のプラン'),
   })
   repository = {
-    list: vi.fn(async () => [TravelPlan.copy(stored, {})]),
-    create: vi.fn(async information => TravelPlan.new({ ...stored, ...information })),
-    findById: vi.fn(async () => TravelPlan.copy(stored, {})),
+    list: vi.fn(async () => [TravelPlan.create(stored)]),
+    create: vi.fn(async information => TravelPlan.create({ ...stored, ...information })),
+    findById: vi.fn(async () => TravelPlan.create(stored)),
     rename: vi.fn(async (_id, title) => {
-      stored = TravelPlan.copy(stored, { title })
-      return TravelPlan.copy(stored, {})
+      stored = TravelPlan.create({ ...stored, title })
+      return TravelPlan.create(stored)
     }),
-    update: vi.fn(async (_id, information) => {
-      stored = TravelPlan.copy(stored, information)
-      return TravelPlan.copy(stored, {})
+    update: vi.fn(async (_id, content) => {
+      stored = TravelPlan.create({ ...content, id: stored.id, status: stored.status })
+      return TravelPlan.create(stored)
     }),
   }
 })
@@ -240,7 +240,7 @@ describe('TravelPlan List / Create Page', () => {
     await page.get('form.create-form').trigger('submit')
     expect(repository.create).toHaveBeenCalledOnce()
     expect(navigateTo).not.toHaveBeenCalled()
-    const created = TravelPlan.new({ ...stored, id: TravelPlanId.parse('01a162e1-5b05-71f7-8d1f-cf8f4a2dc8af') })
+    const created = TravelPlan.create({ ...stored, id: TravelPlanId.parse('01a162e1-5b05-71f7-8d1f-cf8f4a2dc8af') })
     complete(created)
     await flushPromises()
     expect(navigateTo).toHaveBeenCalledExactlyOnceWith({ name: 'travel-plan-detail', params: { id: created.id } })
@@ -334,7 +334,7 @@ describe('TravelPlan の実ページにおける取得・編集 lifecycle', () =
   it('初期 Query data の undefined を blank Form に正規化し、取得 data から置換する', async () => {
     const initial = Promise.withResolvers<TravelPlan>()
     vi.mocked(repository.findById).mockImplementationOnce(() => initial.promise)
-    const fromPlan = vi.spyOn(TravelPlanEditForm, 'fromPlan')
+    const fromPlan = vi.spyOn(TravelPlanContentForm, 'fromPlan')
     const page = mountPage(EditPage)
 
     // automatic execution の開始前から、Query data に依存しない入力欄が存在する。
@@ -370,8 +370,8 @@ describe('TravelPlan の実ページにおける取得・編集 lifecycle', () =
     await page.get('form.edit-form').trigger('submit')
     expect(repository.update).not.toHaveBeenCalled()
 
-    stored = TravelPlan.copy(stored, { description: '取得した補足説明' })
-    initial.resolve(TravelPlan.copy(stored, {}))
+    stored = TravelPlan.create({ ...stored, description: '取得した補足説明' })
+    initial.resolve(TravelPlan.create(stored))
     await flushPromises()
 
     expect(page.get<HTMLInputElement>('#edit-plan-title').element.value).toBe('初期のプラン')
@@ -416,7 +416,7 @@ describe('TravelPlan の実ページにおける取得・編集 lifecycle', () =
     await page.get('form.edit-form').trigger('submit')
     expect(repository.update).not.toHaveBeenCalled()
 
-    recovery.resolve(TravelPlan.copy(stored, {}))
+    recovery.resolve(TravelPlan.create(stored))
     await flushPromises()
     expect(query.status.value).toBe('success')
     expect(page.find('[role="alert"]').exists()).toBe(false)
@@ -481,8 +481,8 @@ describe('TravelPlan の実ページにおける取得・編集 lifecycle', () =
     await page.get('form.edit-form').trigger('submit')
     expect(repository.update).toHaveBeenCalledOnce()
 
-    stored = TravelPlan.copy(stored, { title: TravelPlanTitle.parse('再取得した最新のプラン') })
-    recovery.resolve(TravelPlan.copy(stored, {}))
+    stored = TravelPlan.create({ ...stored, title: TravelPlanTitle.parse('再取得した最新のプラン') })
+    recovery.resolve(TravelPlan.create(stored))
     await flushPromises()
     expect(query.status.value).toBe('success')
     expect(page.find('[role="alert"]').exists()).toBe(false)
@@ -595,7 +595,7 @@ describe('TravelPlan の実ページにおける取得・編集 lifecycle', () =
   })
 
   it('逆転した取得値は表示して保存を止め、他項目が invalid でも日付の change で交換する', async () => {
-    stored = TravelPlan.copy(stored, { startDate: '2026-11-03', endDate: '2026-11-01' })
+    stored = TravelPlan.create({ ...stored, startDate: '2026-11-03', endDate: '2026-11-01' })
     const page = mountPage(EditPage)
     await flushPromises()
     expect(page.get<HTMLInputElement>('#edit-start-date').element.value).toBe('2026-11-03')

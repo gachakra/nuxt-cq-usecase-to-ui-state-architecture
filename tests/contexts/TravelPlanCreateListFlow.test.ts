@@ -13,19 +13,19 @@ import createHandler from '../../server/api/travel-plans/index.post'
 import findHandler from '../../server/api/travel-plans/[id].get'
 import patchHandler from '../../server/api/travel-plans/[id].patch'
 import traceMiddleware from '../../server/middleware/TraceId'
-import { TravelPlanStore } from '../../server/utils/TravelPlanStore'
-import { TravelPlanCreateServerRequestSchema } from '../../server/schemas/TravelPlanCreateServerRequestSchema'
-import { TravelPlanId } from '~/contexts/Travel/kernel/TravelPlan/domain/ids/TravelPlanId'
-import { TravelPlanHttpApi } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/repositories/TravelPlanHttpApi'
-import { registerTravelPlanRepository } from '~/contexts/Travel/kernel/TravelPlan/providers/travelPlanRepository'
-import type { TravelPlanCreateInput } from '~/contexts/Travel/kernel/TravelPlan/usecases/dto/TravelPlanCreateInput'
-import { useTravelPlanCreateUseCase } from '~/contexts/Travel/kernel/TravelPlan/usecases/useTravelPlanCreateUseCase'
-import { useTravelPlanListUseCase } from '~/contexts/Travel/kernel/TravelPlan/usecases/useTravelPlanListUseCase'
+import { TravelPlanStore } from '../../server/contexts/TravelPlanner/persistence/TravelPlanStore'
+import { TravelPlanCreateRequestSchema } from '../../server/contexts/TravelPlanner/http/schemas/TravelPlanCreateRequestSchema'
+import { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
+import { TravelPlanHttpApi } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/repositories/TravelPlanHttpApi'
+import { registerTravelPlanRepository } from '~/contexts/TravelPlanner/kernel/TravelPlan/providers/travelPlanRepository'
+import type { TravelPlanInput } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/dto/TravelPlanInput'
+import { useTravelPlanCreateUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanCreateUseCase'
+import { useTravelPlanListUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanListUseCase'
 import { HttpApiClient } from '~/support/Http/HttpApiClient'
 import { Loggers } from '~/support/Logging/Loggers'
 
 const body = { plan_title: '新しい旅行', destination: '東京', start_date: '2027-04-01', end_date: '2027-04-02', highlights: [] }
-const input: TravelPlanCreateInput = { title: body.plan_title, destination: body.destination, startDate: body.start_date, endDate: body.end_date, highlights: [] }
+const input: TravelPlanInput = { description: undefined, title: body.plan_title, destination: body.destination, startDate: body.start_date, endDate: body.end_date, highlights: [] }
 let server: Server
 let baseURL: string
 let repository: TravelPlanHttpApi
@@ -99,12 +99,14 @@ describe('UUID v7 Create / List の実 HTTP Vertical Slice', () => {
 
   it.each([{}, { description: undefined }, { description: '' }, { description: ' ' }, { description: '旅のメモ' }])('Create は初期 description の presence %j と空配列を保ち List / Find / Update に反映する', async (description) => {
     const count = (await repository.list()).length
-    const created = await createUseCase.execute({ ...input, ...description })
+    const { description: _description, ...fields } = input
+    const values: TravelPlanInput = { ...fields, ...description }
+    const created = await createUseCase.execute(values)
     expect(TravelPlanId.isValid(created.id)).toBe(true)
     expect(Object.values(TravelPlanDemoIds)).not.toContain(created.id)
     expect(created.status).toBe('draft')
     expect(Object.hasOwn(created, 'description')).toBe(Object.hasOwn(description, 'description'))
-    expect(created.description).toBe(description.description)
+    expect(created.description).toBe(values.description)
     expect(created.highlights).toEqual([])
     expect(await repository.findById(created.id)).toEqual(created)
     expect((await repository.list()).length).toBe(count + 1)
@@ -120,7 +122,7 @@ describe('UUID v7 Create / List の実 HTTP Vertical Slice', () => {
     expect(new Set(ids).size).toBe(10)
     expect(ids.every(id => TravelPlanId.isValid(id) && TravelPlanStore.findById(id) !== undefined)).toBe(true)
     expect(TravelPlanStore.list().length).toBe(before + 10)
-    const direct = TravelPlanStore.create(TravelPlanCreateServerRequestSchema.parse(body))
+    const direct = TravelPlanStore.create(TravelPlanCreateRequestSchema.parse(body))
     direct.highlights.push('変更')
     expect(TravelPlanStore.findById(direct.id)!.highlights).toEqual([])
   })

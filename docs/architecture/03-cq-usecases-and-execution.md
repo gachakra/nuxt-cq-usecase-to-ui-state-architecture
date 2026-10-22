@@ -345,7 +345,7 @@ Execution 自身の `.watch(callbacks)` からも同じ購読を登録できる�
 ```ts
 findQuery.watch({
   onDataUpdated(data) {
-    form.value = TravelPlanEditForm.fromPlan(data)
+    form.value = TravelPlanContentForm.fromPlan(data)
   },
   onFailure(error) {
     errorMessage.value = error.userMessage

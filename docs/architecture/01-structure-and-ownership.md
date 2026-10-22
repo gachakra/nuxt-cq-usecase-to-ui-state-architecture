@@ -23,9 +23,9 @@ app/
 
 ```text
 contexts/
-→ TravelPlan
-→ Auth
-→ Analytics
+→ TravelPlanner（現在の Context。TravelPlan はその Kernel）
+→ Auth（将来例）
+→ Analytics（将来例）
 → ...
 ```
 
@@ -86,6 +86,10 @@ Logging technical mechanism
 
 Architecture 語彙や Context の意味 を `support/` へ逃がさない。
 
+`app/support/` は意味上の分類であり、全 export の cross-runtime 利用を保証する名前ではない。
+Nitro から利用する場合も各 module の実際の依存と runtime contract を確認する。
+現在の `Loggers` / `TraceId` / `Strings` は Vue instance / DOM に依存せず Server でも利用できる。
+
 #### Support extraction criteria（Support への抽出基準）
 
 `support/` への配置は、**利用回数ではなく operation の意味と ownership** で判断する。
@@ -102,14 +106,14 @@ Architecture 語彙や Context の意味 を `support/` へ逃がさない。
 Strings.toUndefinedIfEmpty(value)
 → '' のみを undefined にする string-level operation
 
-TravelPlanEditForm.toUpdateInput(form)
+TravelPlanContentForm.toInput(form)
 → description の '' を「値なし」と扱う Presentation policy
 → 必要な箇所で上記 Support operation を呼ぶ
 
 DateTimes.isValidYmd(date)
 → 単体の年月日の実在性を検査する technical operation
 
-TravelPlanBasicInformationValidation.isValid(form)
+TravelPlanContentFormValidation.isValid(form)
 → 日付の順序を含む Form content validity を判定する Presentation policy
 ```
 
@@ -117,6 +121,14 @@ TravelPlanBasicInformationValidation.isValid(form)
 単なる重複削減や予測だけで巨大な Utility Namespace / generic framework を先行構築せず、
 特定 field / Context / UI の意味判断を technical utility に吸収しない。
 Small Named Operation の抽出と architecture-level mechanism の導入は別の判断とする。
+
+### Prototype Server の所有
+
+`server/api/travel-plans/` は薄い route entrypoint とし、実装は
+`server/contexts/TravelPlanner/` の `persistence/`、固定データの `seeds/`、`http/schemas/` と
+HTTP helper に分ける。Server の規模に対して不要な Kernel / Layer の並行構造は作らない。
+`StoredTravelPlan` は保存表現として維持し、shape が同じだけの Response DTO を重複定義しない。
+egress の Zod 検証は HTTP boundary が所有する。Client / Server Schema は別々の boundary contract である。
 
 ### `stores/`（アプリ全体の共有状態）
 

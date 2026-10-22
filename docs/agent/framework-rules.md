@@ -347,6 +347,10 @@ Generic Provider framework を先に作らない。
 
 ## 11. Support boundary
 
+`app/support/` は semantic ownership を表し、全 export が cross-runtime safe である保証ではない。
+Server から利用する場合も module の依存 / runtime contract を確認する。現在の
+`Loggers` / `TraceId` / `Strings` は Nitro で利用でき、移設のためだけに複製しない。
+
 次の問いで判断する。
 
 > この utility は、この Architecture を知らなくても意味が成立するか？

@@ -3,10 +3,10 @@ import { definePageMeta, useHead, useRoute } from '#imports'
 import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
-import { TravelPlanId } from '~/contexts/Travel/kernel/TravelPlan/domain/ids/TravelPlanId'
-import { TravelPlanEditForm } from '~/contexts/Travel/kernel/TravelPlan/presentation/view-models/TravelPlanEditForm'
-import { useTravelPlanFindUseCase } from '~/contexts/Travel/kernel/TravelPlan/usecases/useTravelPlanFindUseCase'
-import { useTravelPlanUpdateUseCase } from '~/contexts/Travel/kernel/TravelPlan/usecases/useTravelPlanUpdateUseCase'
+import { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
+import { TravelPlanContentForm } from '~/contexts/TravelPlanner/kernel/TravelPlan/presentation/view-models/TravelPlanContentForm'
+import { useTravelPlanFindUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanFindUseCase'
+import { useTravelPlanUpdateUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanUpdateUseCase'
 import { createCommandExecution } from '~/framework/cq-execution/command/createCommandExecution'
 import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
 import Button from '~/ui/components/Button.vue'
@@ -53,7 +53,7 @@ const updateCommand = createCommandExecution(updateUseCase)
 
 // ページ内だけの未保存入力。取得前から blank Form を表示し、SSR / hydration を含む
 // 取得 data の反映は Query watcher が行う。Form の存在は取得成功や保存可否を意味しない。
-const form = ref(TravelPlanEditForm.fromPlan(findQuery.data.value))
+const form = ref(TravelPlanContentForm.fromPlan(findQuery.data.value))
 const errorMessage = ref<string>()
 
 const isFetching = computed(() => findQuery.isPending.value)
@@ -67,7 +67,7 @@ const formDataReady = computed(() => (
   findQuery.isSuccess.value && findQuery.hasData.value
 ))
 const canEdit = computed(() => formDataReady.value && !isSaving.value)
-const canSave = computed(() => canEdit.value && TravelPlanEditForm.isValid(form.value))
+const canSave = computed(() => canEdit.value && TravelPlanContentForm.isValid(form.value))
 
 
 /* ===== Synchronization / Reactions ===== */
@@ -75,7 +75,7 @@ const canSave = computed(() => canEdit.value && TravelPlanEditForm.isValid(form.
 findQuery.watch({
   onDataUpdated(data) {
     // 初期取得・保存後・ボタン操作による再取得の data で Form を置き換える。
-    form.value = TravelPlanEditForm.fromPlan(data)
+    form.value = TravelPlanContentForm.fromPlan(data)
   },
   onFailure(error) {
     errorMessage.value = error.userMessage
@@ -106,7 +106,7 @@ async function savePlan(): Promise<void> {
 
   await updateCommand.execute(
     planId,
-    TravelPlanEditForm.toUpdateInput(form.value),
+    TravelPlanContentForm.toInput(form.value),
   )
 }
 
@@ -121,7 +121,7 @@ async function refreshPlan(): Promise<void> {
 
 function orderDates(): void {
   // 通常の v-model は input で同期され、その後の change で最新の Form を調整する。
-  form.value = TravelPlanEditForm.orderDates(form.value)
+  form.value = TravelPlanContentForm.orderDates(form.value)
 }
 </script>
 

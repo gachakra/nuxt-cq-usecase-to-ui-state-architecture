@@ -43,7 +43,7 @@ Query / Domain Data
 例えば `useAsXxxForm` は reactive adaptation / editing ライフサイクル を所有する Presenter。
 
 ```text
-presentation/presenters/useAsTravelPlanEditForm.ts
+presentation/presenters/useAsTravelPlanContentForm.ts
 ```
 
 `useAsXxxForm` に QueryExecution object 全体を渡すことを 既定 にせず、原則として `query.data` 等の リアクティブな source / value を入力にする。Presentation が Execution 仕組み 自体へ不必要に結合しないため。
@@ -79,9 +79,12 @@ UserEditDraft
 ViewModel / Form にとって 標準的かつ一意な 純粋な変換 は 同名の companion object が所有してよい。
 
 ```text
-TravelPlanEditForm.fromPlan(...)
-TravelPlanEditForm.toUpdateInput(...)
+TravelPlanContentForm.fromPlan(...)
+TravelPlanContentForm.toInput(...)
 ```
+
+title 一項目の Rename Form は `TravelPlanRenameForm.copy(source, title)` で新しい Form を返す。
+現在の入力は必須の raw string とし、partial object や trim / validation をここへ持ち込まない。
 
 Pure conversion が独立 責務 になった場合だけ `presentation/converters/` へ分離する。
 
@@ -182,7 +185,7 @@ Frontend の状態は stale になり得るため、Presentation の検証 を �
 Form 固有で一意な 純粋な検証 は Form companion が所有してよい。
 
 ```text
-TravelPlanEditForm.isValid(form)
+TravelPlanContentForm.isValid(form)
 ```
 
 Rule 数や 方針 が増え、独立 責務 になった場合だけ `validations/` へ分離する。
@@ -192,8 +195,8 @@ Page が利用する concept-owned API は Form companion に残し、検証の�
 
 ```text
 Page
-→ TravelPlanEditForm.isValid(form)
-  → presentation/validations/TravelPlanBasicInformationValidation.isValid(form)
+→ TravelPlanContentForm.isValid(form)
+  → presentation/validations/TravelPlanContentFormValidation.isValid(form)
     → support/DateTime/DateTimes.isValidYmd(date)
 ```
 
@@ -204,11 +207,11 @@ Validation から Form companion を呼び戻す cycle を作らない。これ�
 | Owner | TravelPlan Edit で所有する責務 |
 | --- | --- |
 | Support の `DateTimes.isValidYmd` | 指定形式の年月日の実在性。default は `YYYY-MM-DD`、対応形式は `YmdFormat` が列挙し、日付間の順序や Form の規則は知らない |
-| `TravelPlanBasicInformationValidation` | 日付の実在性を利用し、`startDate <= endDate` と他 field の Form content validity を判定する。入力は変更しない |
-| `TravelPlanEditForm.orderDates` | 両日付が有効で逆順のときだけ、新しい Form を返す pure / non-mutating な入力表現の調整 |
+| `TravelPlanContentFormValidation` | 日付の実在性を利用し、`startDate <= endDate` と他 field の Form content validity を判定する。入力は変更しない |
+| `TravelPlanContentForm.orderDates` | 両日付が有効で逆順のときだけ、新しい Form を返す pure / non-mutating な入力表現の調整 |
 | Page | 両 date input の `change` 後に調整を実行する timing と、Execution lifecycle を含む `canEdit` / `canSave` |
 
-`orderDates` は Form 全体の validity を前提にせず、`fromPlan` / `isValid` / `toUpdateInput` から
+`orderDates` は Form 全体の validity を前提にせず、`fromPlan` / `isValid` / `toInput` から
 暗黙には呼ばない。具体的な入力・保存 policy と検証範囲は
 [TravelPlan Edit の検証済み例](planned/form-editing-lifecycle.md#current-travelplan-verified-example検証済みの実装例)を参照する。
 
