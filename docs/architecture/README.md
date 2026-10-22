@@ -94,6 +94,9 @@ watch
 
 次は重要な設計テーマだが、まだ 現在の仕様 として確定していない。
 
+横断的な疑問・実装候補・既存議論へのリンクは [Planned Topics Inventory](planned/topics-inventory.md) に集約する。
+この一覧は優先順位や採用決定ではなく、個別の Planned 文書と現在の Specification を置き換えない。
+
 - [API Value Semantics](planned/api-value-semantics.md)
   - `undefined` / `null` / プロパティなし / `[]` / `''` / `false` 等の 契約上の意味
 - [API Schema DSL](planned/api-schema-dsl.md)
