@@ -764,10 +764,10 @@ Domain / Application / Presentation policy は caller が所有する。
 
 ```text
 Strings.toUndefinedIfEmpty(value) → '' のみを undefined に変換
-TravelPlanEditForm.toUpdateInput(form) → description に適用するかを決定
+TravelPlanContentForm.toInput(form) → description に適用するかを決定
 
 DateTimes.isValidYmd(date) → 年月日の実在性を検査
-TravelPlanBasicInformationValidation.isValid(form) → 日付の順序など Form の条件を決定
+TravelPlanContentFormValidation.isValid(form) → 日付の順序など Form の条件を決定
 ```
 
 Domain / Application Meaning、特定 field の UI policy、Architecture-specific concept を

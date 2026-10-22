@@ -63,7 +63,7 @@ const planUpdateCommand = createCommandExecution(planUpdateUseCase)
 
 /* ===== View Model / Derived State ===== */
 
-const form = ref<TravelPlanEditForm>(TravelPlanEditForm.new())
+const form = ref<TravelPlanContentForm>(TravelPlanContentForm.new())
 const errorMessage = ref<string>()
 
 const plan = computed(() => planFindQuery.data.value)
@@ -77,7 +77,7 @@ const isLoading = computed(() => isFetching.value || isSaving.value)
 
 planFindQuery.watch({
   onDataUpdated(plan) {
-    form.value = TravelPlanEditForm.fromPlan(plan)
+    form.value = TravelPlanContentForm.fromPlan(plan)
     // DOM 操作を伴う場合は import.meta.client で guard し、hydration 後など必要に応じて DOM 更新を待つ
   },
   onFailure(error) {
@@ -102,7 +102,7 @@ async function updatePlan(): Promise<void> {
   errorMessage.value = undefined
 
   await planUpdateCommand.execute(
-    TravelPlanEditForm.toUpdateInput(form.value),
+    TravelPlanContentForm.toInput(form.value),
   )
 }
 </script>
@@ -301,7 +301,7 @@ async function updatePlan(): Promise<void> {
 
   try {
     await planUpdateUseCase.execute(
-      TravelPlanEditForm.toUpdateInput(form.value),
+      TravelPlanContentForm.toInput(form.value),
     )
 
     toast.success('更新しました。')
@@ -349,7 +349,7 @@ const planUpdateCommand = createCommandExecution(planUpdateUseCase)
 
 /* ===== View Model / Derived State ===== */
 
-const form = ref<TravelPlanEditForm>(TravelPlanEditForm.new())
+const form = ref<TravelPlanContentForm>(TravelPlanContentForm.new())
 const errorMessage = ref<string>()
 
 const plan = computed(() => planFindQuery.data.value)
@@ -363,7 +363,7 @@ const isLoading = computed(
 
 planFindQuery.watch({
   onDataUpdated(plan) {
-    form.value = TravelPlanEditForm.fromPlan(plan)
+    form.value = TravelPlanContentForm.fromPlan(plan)
   },
   onFailure(error) {
     errorMessage.value = error.userMessage
@@ -387,7 +387,7 @@ async function updatePlan(): Promise<void> {
   errorMessage.value = undefined
 
   await planUpdateCommand.execute(
-    TravelPlanEditForm.toUpdateInput(form.value),
+    TravelPlanContentForm.toInput(form.value),
   )
 }
 ```
@@ -468,7 +468,7 @@ AI が必要なコードを特定しやすくなり、不要な探索や Context
 
 そのため、短いコードでの簡潔さや一般的な Frontend の慣習 への適合だけではなく、規模が大きくなったときの 意味の一貫性、責務分離、明示的な依存関係、IDE での発見しやすさ を重視しています。
 
-同じ理由から、小規模な内部 Domain / Application API では、細粒度の tree-shaking を常に最優先にはしていません。例えば Concept に自然に属する操作 は、細かなバンドル最適化 のためだけに 独立した関数 へ分解せず、`TravelPlan.new()` や `UserId.parse()` のように 概念上の名前空間、可読性、IDE での発見しやすさ、意味的な凝集性を優先します。
+同じ理由から、小規模な内部 Domain / Application API では、細粒度の tree-shaking を常に最優先にはしていません。例えば Concept に自然に属する操作 は、細かなバンドル最適化 のためだけに 独立した関数 へ分解せず、`TravelPlan.create()` や `UserId.parse()` のように 概念上の名前空間、可読性、IDE での発見しやすさ、意味的な凝集性を優先します。
 
 一方で、大きな任意依存 や実際に バンドルサイズ へ影響する境界では、モジュール境界、ESM、動的 import、コード分割、副作用、実測した バンドルサイズ を重視します。
 
@@ -537,9 +537,10 @@ app/ui/pages/index.vue
 
 ## Repository structure（リポジトリ構成）
 
-このリポジトリでは、例えば次のように責務を配置しています。
-
-Pending.
+Client の Context は `app/contexts/TravelPlanner/`、Kernel は `kernel/TravelPlan/`。
+Server は `server/contexts/TravelPlanner/{persistence,seeds,http}/` に整理し、`server/api/` から explicit import で接続する。
+Client / Server の Zod Schema は各 boundary が独立して所有する。`app/support/` は技術的な意味での分類であり、
+Server 利用可否は各 module の runtime contract で判断する。
 
 ## Demo routes（デモ画面）
 
@@ -558,9 +559,13 @@ ID は小文字 canonical text のみ受理し、`demo`・大文字・余分な�
 Server / Client が共有するのは immutable なデモ ID metadata のみで、Schema や reactive state は共有しない。
 
 HTTP は `GET /api/travel-plans`（一覧）、`POST /api/travel-plans`（作成）、
-`GET /api/travel-plans/:id`（取得）、`PATCH /api/travel-plans/:id`（Rename / 基本情報保存）。
+`GET /api/travel-plans/:id`（取得）、`PUT /api/travel-plans/:id`（既存プランの全 Content 置換）、`PATCH /api/travel-plans/:id`（title-only Rename）。
 Create body は `plan_title` / `destination` / `start_date` / `end_date` / `highlights` が必須、
 `description` は省略・null・文字列を区別する。`id` / `status` は受け付けず、初期 status は Draft とする。
+PUT は description を含む全6項目が必須で、null は説明の消去、highlights の [] は全削除を表す。
+未知 ID は404で upsert せず、ID / status は維持する。PATCH は余分な項目を拒否する。
+Create / Edit は共通の `TravelPlanContentForm` / `TravelPlanInput` を使用するが、Form と Execution は Page ごとに独立する。
+Application Input の description は required `string | undefined`、Form の空欄は明示 undefined として PUT の null へ写す。
 保存は process 内 Map に限り、新規作成・編集結果は再起動で失われる。Seed の ID / 初期値は再起動後も一定。
 
 List / Detail / Edit は Query key / lifecycle を分離し、Query の共通 cache semantics は変更していない。

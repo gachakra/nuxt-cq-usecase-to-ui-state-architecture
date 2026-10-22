@@ -50,6 +50,15 @@ export class TravelPlanUpdateUseCaseError extends UseCaseError<TravelPlanUpdateU
       })
     }
 
+    if (error instanceof TypeError) {
+      return new TravelPlanUpdateUseCaseError({
+        cause: error,
+        code: TravelPlanUpdateUseCaseErrorCode.InvalidInformation,
+        message: 'The requested travel plan input is incomplete.',
+        userMessage: '旅行プランの入力内容を確認してください。',
+      })
+    }
+
     if (error instanceof TravelPlanRepositoryError) {
       if (error.code === TravelPlanRepositoryErrorCode.InvalidRequest) {
         return new TravelPlanUpdateUseCaseError({

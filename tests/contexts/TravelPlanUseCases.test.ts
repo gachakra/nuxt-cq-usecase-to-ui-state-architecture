@@ -29,7 +29,7 @@ import type { QueryUseCase } from '~/framework/cq-execution/usecases/QueryUseCas
 import { AppError } from '~/framework/error/AppError'
 import { HttpApiError } from '~/support/Http/errors/HttpApiError'
 
-const plan = TravelPlan.new({
+const plan = TravelPlan.create({
   destination: '直島',
   endDate: '2026-10-14',
   highlights: ['美術館'],
@@ -146,10 +146,10 @@ function repositoryStub(
 ): TravelPlanRepository {
   return {
     list: async () => [plan],
-    create: async information => TravelPlan.new({ ...plan, ...information }),
+    create: async information => TravelPlan.create({ ...plan, ...information }),
     findById: async () => plan,
-    rename: async (_id, title) => TravelPlan.copy(plan, { title }),
-    update: async (_id, information) => TravelPlan.copy(plan, information),
+    rename: async (_id, title) => TravelPlan.merge(plan, { title }),
+    update: async (_id, information) => TravelPlan.merge(plan, information),
     ...overrides,
   }
 }

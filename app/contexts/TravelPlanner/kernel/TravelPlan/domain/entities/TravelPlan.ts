@@ -1,56 +1,51 @@
-import type { TravelPlanTitle } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/value-objects/TravelPlanTitle'
-import type { TravelPlanNewInput } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlanNewInput'
-import type { TravelPlanPatch } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlanPatch'
+import type { TravelPlanContent } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/TravelPlanContent'
+import type { TravelPlanChanges } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/TravelPlanChanges'
 import type { TravelPlanStatus } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/enums/TravelPlanStatus'
 import type { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
 
 /**
- * Context 内で共有する旅行プランの canonical representation。
- *
- * description の absence と present + undefined を区別する。Transport の null は
- * Mapper が undefined へ変換し、この Domain value へ持ち込まない。
+ * TravelPlanner Context で共有する、成立済み旅行プランの canonical representation。
+ * Content と必須の identity / status を持つ。HTTP DTO / Form とは別の意味を所有する。
  */
-export interface TravelPlan {
-
-  readonly description?: string | undefined
-
-  readonly destination: string
-
-  readonly endDate: string
-
-  readonly highlights: readonly string[]
-
+export type TravelPlan = TravelPlanContent & {
   readonly id: TravelPlanId
-
-  readonly startDate: string
-
   readonly status: TravelPlanStatus
-
-  readonly title: TravelPlanTitle
 }
 
 /**
- * Domain-owned construction and immutable-copy operations for TravelPlan.
+ * TravelPlan の値構築と非破壊の変更を所有する。UUID 発行や Repository I/O は行わない。
  */
 export const TravelPlan = {
 
   /**
-   * Creates a TravelPlan from values already validated at their boundaries.
+   * Boundary で検証済みの値から新しい Domain object を構築する。
+   * highlights を defensive copy し、description の own-property presence は保持する。
+   * Server Create や全 Content の runtime validation を意味しない。
    */
-  new(input: TravelPlanNewInput): TravelPlan {
-    return {
-      ...input,
-      highlights: [...input.highlights],
-    }
+  create(values: TravelPlan): TravelPlan {
+    return { ...values, highlights: [...values.highlights] }
   },
 
   /**
-   * Derives a modified TravelPlan without mutating the source object.
+   * supplied own-properties だけを浅く置換し、常に独立した Plan / highlights を返す。
+   * description の省略は維持、own undefined は明示的な値なし。配列は全体置換する。
+   * whitelist 外の runtime field（id を含む）は無視し、必須 field の own undefined は
+   * TypeError で拒否する。source / changes は変更しない。汎用 deep merge ではない。
    */
-  copy(source: TravelPlan, patch: TravelPlanPatch): TravelPlan {
-    return TravelPlan.new({
-      ...source,
-      ...patch,
-    })
+  merge(source: TravelPlan, changes: TravelPlanChanges): TravelPlan {
+
+    const merged = { ...source }
+    for (const key of ['title', 'destination', 'startDate', 'endDate', 'description', 'highlights', 'status'] as const) {
+      if (!Object.hasOwn(changes, key)) {
+        continue
+      }
+      const value = changes[key]
+      if (key !== 'description' && value === undefined) {
+        throw new TypeError(`TravelPlan.merge requires a defined ${key}.`)
+      }
+      Object.assign(merged, { [key]: value })
+    }
+
+    return TravelPlan.create(merged)
   },
 } as const

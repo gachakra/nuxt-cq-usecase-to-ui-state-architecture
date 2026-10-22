@@ -1,5 +1,6 @@
 import type { TravelPlan } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlan'
-import type { TravelPlanBasicInformation } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlanBasicInformation'
+import type { TravelPlanContentReplacement } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/repositories/TravelPlanContentReplacement'
+import type { TravelPlanContent } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/TravelPlanContent'
 import type { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
 import type { TravelPlanRepository } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/repositories/TravelPlanRepository'
 import type { TravelPlanTitle } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/value-objects/TravelPlanTitle'
@@ -44,10 +45,10 @@ export class TravelPlanHttpApi implements TravelPlanRepository {
   /**
    * ID を指定せず作成する。Server が発行した ID を含む response を Domain として返す。
    */
-  public async create(information: TravelPlanBasicInformation): Promise<TravelPlan> {
+  public async create(content: TravelPlanContent): Promise<TravelPlan> {
     try {
       const response = await this.httpClient.request('/api/travel-plans', {
-        body: TravelPlanMapper.toCreateRequest(information),
+        body: TravelPlanMapper.toCreateRequest(content),
         method: HttpMethod.Post,
         requestSchema: TravelPlanCreateRequestSchema,
         responseSchema: TravelPlanResponseSchema,
@@ -100,20 +101,20 @@ export class TravelPlanHttpApi implements TravelPlanRepository {
   }
 
   /**
-   * 編集可能な基本情報を保存する。Rename と同じ endpoint でも Operation ごとの Schema を選ぶ。
+   * 既存 Plan の全 Content を PUT で置換する。Rename の title-only PATCH とは区別する。
    * description の presence / no value は Mapper、parse timing は HttpApiClient が所有する。
    */
   public async update(id: TravelPlanId,
-                      information: TravelPlanBasicInformation)
+                      content: TravelPlanContentReplacement)
       : Promise<TravelPlan> {
 
     try {
-      const request = TravelPlanMapper.toUpdateRequest(information)
+      const request = TravelPlanMapper.toUpdateRequest(content)
 
       const response = await this.httpClient.request(
           this.pathFor(id), {
         body: request,
-        method: HttpMethod.Patch,
+        method: HttpMethod.Put,
         requestSchema: TravelPlanUpdateRequestSchema,
         responseSchema: TravelPlanResponseSchema,
       })

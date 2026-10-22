@@ -8,7 +8,7 @@ import { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/
 import { TravelPlanTitle } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/value-objects/TravelPlanTitle'
 import TravelPlanDetails from '~/ui/widgets/TravelPlanDetails.vue'
 
-const plan = TravelPlan.new({
+const plan = TravelPlan.create({
   id: TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651789'),
   title: TravelPlanTitle.parse('海を歩く旅'),
   destination: '沖縄',
@@ -37,7 +37,7 @@ describe('TravelPlanDetails', () => {
   it('renders empty descriptions/highlights without inventing values', () => {
     const wrapper = mount(TravelPlanDetails, {
       props: {
-        plan: TravelPlan.copy(plan, {
+        plan: TravelPlan.merge(plan, {
           description: undefined,
           highlights: [],
           status: TravelPlanStatus.Draft,

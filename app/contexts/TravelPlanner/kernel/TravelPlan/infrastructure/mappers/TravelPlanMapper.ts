@@ -1,6 +1,7 @@
 import { TravelPlanTitle } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/value-objects/TravelPlanTitle'
 import { TravelPlan } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlan'
-import type { TravelPlanBasicInformation } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlanBasicInformation'
+import type { TravelPlanContentReplacement } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/repositories/TravelPlanContentReplacement'
+import type { TravelPlanContent } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/TravelPlanContent'
 import { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
 import type { TravelPlanRenameRequest } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/schemas/TravelPlanRenameRequestSchema'
 import type { TravelPlanResponse } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/schemas/TravelPlanResponseSchema'
@@ -18,14 +19,14 @@ export const TravelPlanMapper = {
   /**
    * ID / status を持たない作成候補を transport へ写す。absence は保持し、値なしは null にする。
    */
-  toCreateRequest(information: TravelPlanBasicInformation): TravelPlanCreateRequest {
+  toCreateRequest(content: TravelPlanContent): TravelPlanCreateRequest {
     return {
-      ...(Object.hasOwn(information, 'description') ? { description: information.description ?? null } : {}),
-      destination: information.destination,
-      end_date: information.endDate,
-      highlights: [...information.highlights],
-      plan_title: information.title,
-      start_date: information.startDate,
+      ...(Object.hasOwn(content, 'description') ? { description: content.description ?? null } : {}),
+      destination: content.destination,
+      end_date: content.endDate,
+      highlights: [...content.highlights],
+      plan_title: content.title,
+      start_date: content.startDate,
     }
   },
 
@@ -34,7 +35,7 @@ export const TravelPlanMapper = {
    * description の own property があるときだけ生成し、null は内部の undefined に写す。
    */
   toDomain(response: TravelPlanResponse): TravelPlan {
-    return TravelPlan.new({
+    return TravelPlan.create({
       ...(Object.hasOwn(response, 'description')
         ? { description: response.description ?? undefined }
         : {}),
@@ -58,19 +59,22 @@ export const TravelPlanMapper = {
   },
 
   /**
-   * 更新対象の presence を保持した request 候補を作る。
+   * 既存 Plan の全 Content 置換 request を作る。description の absence は TypeError で拒否する。
    * present + undefined を null に写し、JSON serialization で対象項目が消えるのを防ぐ。
    */
-  toUpdateRequest(information: TravelPlanBasicInformation): TravelPlanUpdateRequest {
+  toUpdateRequest(content: TravelPlanContentReplacement): TravelPlanUpdateRequest {
+
+    if (!Object.hasOwn(content, 'description')) {
+      throw new TypeError('Content replacement requires an own description property.')
+    }
+
     return {
-      ...(Object.hasOwn(information, 'description')
-        ? { description: information.description ?? null }
-        : {}),
-      destination: information.destination,
-      end_date: information.endDate,
-      highlights: [...information.highlights],
-      plan_title: information.title,
-      start_date: information.startDate,
+      description: content.description ?? null,
+      destination: content.destination,
+      end_date: content.endDate,
+      highlights: [...content.highlights],
+      plan_title: content.title,
+      start_date: content.startDate,
     }
   },
 } as const

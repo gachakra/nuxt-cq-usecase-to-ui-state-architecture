@@ -76,7 +76,7 @@ describe('TravelPlanHttpApi', () => {
     const id = TravelPlanId.parse(rawId)
     const plan = await repository.findById(id)
     await repository.rename(id, plan.title)
-    await repository.update(id, plan)
+    await repository.update(id, { ...plan, description: plan.description })
 
     expect(transport).toHaveBeenCalledTimes(3)
     for (const [path] of transport.mock.calls) {

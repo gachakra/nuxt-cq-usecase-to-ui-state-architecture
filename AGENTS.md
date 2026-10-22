@@ -238,6 +238,12 @@ Client は `app/contexts/TravelPlanner/kernel/TravelPlan/` が所有する。小
 
 ## Frontend Domain Object
 
+現在の TravelPlan は `TravelPlanContent & { id; status }` を核とし、Content は Entity として扱わない。
+成立済み Plan の ID / status は必須。Domain の `create(values)` は値構築と defensive copy、
+`merge(source, changes)` は ID を保つ非破壊の own-property 置換とし、Server Create や HTTP PATCH と区別する。
+Create / Edit は `TravelPlanContentForm` と Application の `TravelPlanInput` を共有するが、
+Form instance / UseCase / Execution / Page lifecycle は各 Page が独立して所有する。
+
 Frontend Domain Object は server-side DDD Entity の複製や business rule enforcement の主体を前提としない。
 
 この Repository では、Context 内で共有する **concept の canonical representation / semantic specification** として扱う。
@@ -320,7 +326,7 @@ Vue composable 自体を禁止するわけではない。`useXxx()` のような
 例:
 
 ```text
-contexts/.../presentation/presenters/useAsTravelPlanEditForm.ts
+contexts/.../presentation/presenters/useAsTravelPlanContentForm.ts
 app/stores/useAppShellStore.ts
 app/framework/cq-execution/...
 app/support/...
@@ -373,8 +379,8 @@ Named Constant Set は原則として `as const` object + same-name literal unio
 Operation が自然に Named Concept に属する場合は `Concept.operation()` を優先する。
 
 ```text
-TravelPlan.new(...)
-TravelPlan.copy(...)
+TravelPlan.create(...)
+TravelPlan.merge(...)
 UserId.from(...)
 UserId.parse(...)
 SomeError.from(...)

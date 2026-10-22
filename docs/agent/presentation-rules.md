@@ -67,7 +67,7 @@ display-oriented derivation tied to Presentation adaptation
 
 ```text
 presentation/presenters/
-├─ useAsTravelPlanEditForm.ts
+├─ useAsTravelPlanContentForm.ts
 └─ useAsUserSearchResult.ts
 ```
 
@@ -78,8 +78,8 @@ Presenter は ViewModel の pure conversion rule を所有するためだけに�
 standard / unique / pure conversion がその ViewModel に自然に属する場合は same-name companion object を使用する。
 
 ```text
-TravelPlanEditForm.fromPlan(...)
-TravelPlanEditForm.toUpdateInput(...)
+TravelPlanContentForm.fromPlan(...)
+TravelPlanContentForm.toInput(...)
 ```
 
 conversion が複数 source / destination / policy を持つ等、独立 responsibility になった場合は `presentation/converters/` へ分離する。
@@ -113,7 +113,7 @@ ViewModel は Entity-oriented ではなく UI purpose-oriented naming を使用�
 ```text
 presentation/view-models/
 ├─ UserSummary.ts
-├─ TravelPlanEditForm.ts
+├─ TravelPlanContentForm.ts
 ├─ TravelPlanListItem.ts
 ├─ TravelPlanStatusOption.ts
 └─ UserSearchResult.ts
@@ -126,13 +126,13 @@ Form が plain object か class か、Vue で reactive に扱うかは、Form �
 TypeScript の type/value namespace を利用した same-name companion object を使用してよい。
 
 ```ts
-export type TravelPlanEditForm = {
+export type TravelPlanContentForm = {
   id: string
   title: string
 }
 
-export const TravelPlanEditForm = {
-  new(): TravelPlanEditForm {
+export const TravelPlanContentForm = {
+  new(): TravelPlanContentForm {
     return {
       id: '',
       title: '',
@@ -244,8 +244,8 @@ UseCase Output / Application Value / Domain Object と Presentation model 間の
 変換がその ViewModel / Form にとって standard かつ一意なら、same-name companion object の concept-owned operation を第一選択にできる。
 
 ```text
-TravelPlanEditForm.fromXxx(...)
-TravelPlanEditForm.toXxx(...)
+TravelPlanContentForm.fromXxx(...)
+TravelPlanContentForm.toXxx(...)
 ```
 
 次の場合は `presentation/converters/` への分離を検討する。
@@ -422,18 +422,18 @@ Presentation validation は server-authoritative business rule の代替にし�
 単純かつ Form 固有で一意な pure validation は same-name companion object に置いてよい。
 
 ```text
-TravelPlanEditForm.isValid(form)
+TravelPlanContentForm.isValid(form)
 ```
 
 rule 数が増える、複数 policy がある、複数 UI で再利用する、message construction が独立する等の場合のみ `validations/` へ分離する。
 
 ```text
-validations/TravelPlanBasicInformationValidation.ts
+validations/TravelPlanContentFormValidation.ts
 ```
 
 現在の TravelPlan Create / Edit は、複数 field にまたがる独立 policy を共有する具体例とする。
-Page の公開 API は `TravelPlanEditForm.isValid(form)` に残し、Form companion は
-`TravelPlanBasicInformationValidation.isValid(form)` へ薄く委譲する。常に専用 Validation file を分離する
+Page の公開 API は `TravelPlanContentForm.isValid(form)` に残し、Form companion は
+`TravelPlanContentFormValidation.isValid(form)` へ薄く委譲する。常に専用 Validation file を分離する
 強制ルールにはしない。判定は pure / non-mutating とし、Execution lifecycle や Save permission を含めない。
 
 Validation は Create / Edit に共通する入力 field の構造だけを受け取る。runtime dependency は
@@ -443,12 +443,12 @@ Form → Validation の一方向とし、Validation → Form companion の呼び
 
 - `support/DateTime/DateTimes.isValidYmd`: 固定幅の実在する年月日を検査する汎用 utility。
   default は `YYYY-MM-DD`、対応形式は `YmdFormat` が所有し、Form や日付間の順序を知らない。
-- `TravelPlanBasicInformationValidation`: 日付の実在性と `startDate <= endDate`、他 field の content validity。
+- `TravelPlanContentFormValidation`: 日付の実在性と `startDate <= endDate`、他 field の content validity。
   HTTP Request Schema を参照せず、server-authoritative business rule の代替にしない。
-- `TravelPlanEditForm.orderDates`: 両日付が有効で逆順のときだけ交換した新しい Form を返す。
+- `TravelPlanContentForm.orderDates`: 両日付が有効で逆順のときだけ交換した新しい Form を返す。
   元の Form と他 field を変更せず、不要なら元の参照を返す。Form 全体の validity は前提にしない。
 - Page: 両 date input の `change` で、通常の `v-model` 更新後の Form に調整を明示適用する。
-  `fromPlan` / `isValid` / `toUpdateInput` や Form 全体の watch に暗黙の swap を入れない。
+  `fromPlan` / `isValid` / `toInput` や Form 全体の watch に暗黙の swap を入れない。
 
 この input adjustment と Save policy は TravelPlan Edit の具体要件であり、他の Form へ一律適用しない。
 
@@ -473,8 +473,8 @@ Server / UseCase から返る validation failure を Presentation validation で
 例:
 
 ```text
-useAsTravelPlanEditForm
-→ Query / Domain representation を reactive TravelPlanEditForm へ適応する Presenter
+useAsTravelPlanContentForm
+→ Query / Domain representation を reactive TravelPlanContentForm へ適応する Presenter
 
 useTravelPlanComparisonState
 → 独立した TravelPlanComparisonState が実際に存在する場合の accessor

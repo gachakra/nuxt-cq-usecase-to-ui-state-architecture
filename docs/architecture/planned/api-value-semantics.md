@@ -21,10 +21,11 @@ Operation Semantics
 TravelPlan の基本情報編集で、次を concrete Vertical Slice として実装・検証した。
 
 - Response の description absence を Domain の own property absence として保持する。
-- description の Application Input absence は更新対象外、present + undefined は Request Mapper で present + null に変換する。
+- 共通 Application Input の description は own property 必須。undefined は Request Mapper で null に変換する。
+- Domain description は引き続き optional。POST は omission / null / string、全 Content 置換 PUT は required nullable を受理する。
 - Form の description の空入力を present + undefined に変換し、Server 適用・再取得まで値なしを保持する。
 - whitespace を含む description と、highlights の [] をそのまま保存・再取得する。
-- 同じ PATCH endpoint の title-only Rename を維持し、ingress validation failure は endpoint 全体の Error vocabulary で表す。
+- PATCH は strict title-only Rename に限定し、全 Content 編集は PUT へ分離する。PUT の省略 / 不正値 / unknown ID は保存しない。
 - 保存後の再取得失敗では Form と復旧導線を保持し、再取得成功時に Form を最新データへ置換する。
 
 実装と検証経路は [Implementation Notes](../../implementation-notes.md#travelplan-基本情報編集による-value-semantics-の検証) を参照する。
@@ -198,7 +199,7 @@ const schema = z.object({
 
 この場合は `{ approved: null }` が valid で、`{}` は invalid。property が required であることだけを理由に `null` を拒否しない。
 
-## PATCH / partial update（PATCH / 部分更新）
+## PATCH / partial update（一般的な候補。現在の TravelPlan は Rename のみ）
 
 PATCH では property presence が更新対象を表す。
 
@@ -322,7 +323,7 @@ address
 
 name
 
-↓ PATCH Request
+↓ Operation-specific HTTP Request
 
 name のみ
 ```

@@ -138,8 +138,8 @@ UseCase / Domain
 操作が自然に Named Concept に属する場合は `Concept.operation()` を優先する。
 
 ```text
-TravelPlan.new(...)
-TravelPlan.copy(...)
+TravelPlan.create(...)
+TravelPlan.merge(...)
 UserId.from(...)
 UserId.parse(...)
 SomeError.from(...)
@@ -184,3 +184,25 @@ User + UserEditDraft --apply--> updated User
 - `register` / `apply` は単なる CRUD `update` に意味を潰さず、業務遷移として明示する。
 - Storage のマッピングを先に決めず、Domain の識別 / ライフサイクル / 不変条件 / トランザクション境界 を先に決める。
 - `Draft<T>` のような 汎用的な抽象 を先回りで作らない。
+
+## TravelPlan Content と操作（現在の具体例）
+
+`TravelPlanContent` は title / destination / startDate / endDate / description / highlights を一度だけ定義する。
+`TravelPlan` はこの Content に必須の ID / status を加えた成立済みの値とし、Content / Changes を Entity directory へ入れない。
+`TravelPlanNewInput` の重複型や、Create のためだけに optional な ID / status は導入しない。
+
+`TravelPlan.create(values: TravelPlan)` は boundary 検証済みの値を構築し、highlights を copy する。
+Server の UUID 発行 / I/O とは異なり、全 field の runtime validation を保証する Factory ではない。
+`TravelPlan.merge(source, changes)` は own property の浅い置換を行う reference operation とする。
+省略した description は保持、明示 undefined は値なし。highlights は全体置換して参照を分離し、
+ID は runtime の余分な property からも変更させない。必須 field の own undefined は TypeError で拒否する。
+status の Domain 変更例は表現できるが、Server の status 変更 API を提供するものではない。
+
+Domain Content の optional description と、操作入力の必要な presence は別の契約である。
+Repository の `TravelPlanContentReplacement` は Content に required description を加え、全 Content 置換の意図を表す。
+Application の `TravelPlanInput` は raw string title と required `description: string | undefined` を持つ。
+UI の `TravelPlanContentForm` は不正 / 部分入力も保持する独立した Presentation representation とする。
+
+Create UseCase は title・行先・日付実在性 / 順序・highlights を検証する。Update UseCase は title と
+Input description の own-property presence を検証し、他 field の内容は Repository の送信前 Schema と
+Server ingress で検証する。同じ Input 型を使うことは、この runtime policy の同一化を意味しない。

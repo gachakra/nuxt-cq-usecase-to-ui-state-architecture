@@ -4,7 +4,7 @@ import { TravelPlanSeeds } from '../seeds/TravelPlanSeeds'
 import type { TravelPlanCreateRequest } from '../http/schemas/TravelPlanCreateRequestSchema'
 import type { StoredTravelPlan } from './StoredTravelPlan'
 import { StoredTravelPlanStatus } from './StoredTravelPlanStatus'
-import type { TravelPlanPatchRequest } from '../http/schemas/TravelPlanPatchRequestSchema'
+import type { TravelPlanUpdateRequest } from '../http/schemas/TravelPlanUpdateRequestSchema'
 
 const plans = new Map<string, StoredTravelPlan>(
   TravelPlanSeeds.map(plan => [plan.id, structuredClone(plan)]),
@@ -60,35 +60,40 @@ export const TravelPlanStore = {
   },
 
   /**
-   * 既存の title-only Rename。基本情報や description の presence を変更しない。
+   * title-only Rename。Content の他 field や description presence は変更しない。
    */
   rename(id: string, title: string): StoredTravelPlan | undefined {
-    return TravelPlanStore.update(id, { plan_title: title })
+
+    const plan = plans.get(id)
+    if (plan === undefined) {
+      return undefined
+    }
+    const renamed = { ...plan, title }
+    plans.set(id, renamed)
+    return structuredClone(renamed)
   },
 
   /**
-   * JSON ingress 検証済みの PATCH を適用する。own property だけを保存値へ反映し、
-   * description の null と highlights の [] を明示的な値として保持する。
+   * 検証済み Content 全体を置換する。未知 ID なら保存せず、ID / status は既存値を保つ。
+   * 同時編集の version 検査はない。Server restart で消える prototype の保存契約に留める。
    */
-  update(id: string, request: TravelPlanPatchRequest): StoredTravelPlan | undefined {
+  replaceContent(id: string, request: TravelPlanUpdateRequest): StoredTravelPlan | undefined {
 
     const plan = plans.get(id)
-
     if (plan === undefined) {
       return undefined
     }
 
     const updatedPlan: StoredTravelPlan = {
       ...plan,
-      ...(Object.hasOwn(request, 'description') ? { description: request.description! } : {}),
-      ...(Object.hasOwn(request, 'destination') ? { destination: request.destination! } : {}),
-      ...(Object.hasOwn(request, 'end_date') ? { end_date: request.end_date! } : {}),
-      ...(Object.hasOwn(request, 'highlights') ? { highlights: [...request.highlights!] } : {}),
-      ...(Object.hasOwn(request, 'start_date') ? { start_date: request.start_date! } : {}),
+      description: request.description,
+      destination: request.destination,
+      end_date: request.end_date,
+      highlights: [...request.highlights],
+      start_date: request.start_date,
       title: request.plan_title,
     }
     plans.set(id, updatedPlan)
-
     return structuredClone(updatedPlan)
   },
 } as const

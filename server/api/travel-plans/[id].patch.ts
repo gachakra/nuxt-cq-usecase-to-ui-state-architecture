@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { defineEventHandler, readBody } from 'h3'
 
-import { TravelPlanPatchRequestSchema } from '../../contexts/TravelPlanner/http/schemas/TravelPlanPatchRequestSchema'
+import { TravelPlanRenameRequestSchema } from '../../contexts/TravelPlanner/http/schemas/TravelPlanRenameRequestSchema'
 import { TravelPlanHttpErrorCode } from '../../contexts/TravelPlanner/http/TravelPlanHttpErrorCode'
 import { TravelPlanStore } from '../../contexts/TravelPlanner/persistence/TravelPlanStore'
 import { createTracedHttpError } from '../../contexts/TravelPlanner/http/createTracedHttpError'
@@ -11,8 +11,8 @@ import { TravelPlanResponseSchema } from '../../contexts/TravelPlanner/http/sche
 export default defineEventHandler(async (event) => {
   try {
     const id = getTravelPlanRouteId(event)
-    const request = TravelPlanPatchRequestSchema.parse(await readBody(event))
-    const plan = TravelPlanStore.update(id, request)
+    const request = TravelPlanRenameRequestSchema.parse(await readBody(event))
+    const plan = TravelPlanStore.rename(id, request.plan_title)
 
     if (plan === undefined) {
       throw createTracedHttpError(event, {

@@ -21,7 +21,7 @@ UI で使う状態判定や購読の読みやすさを高めるため、次の3�
 ```ts
 planFindQuery.watch({
   onDataUpdated(data) {
-    form.value = TravelPlanEditForm.fromPlan(data)
+    form.value = TravelPlanContentForm.fromPlan(data)
   },
   onFailure(error) {
     errorMessage.value = error.userMessage

@@ -18,14 +18,14 @@ import { TravelPlanCreateRequestSchema } from '../../server/contexts/TravelPlann
 import { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
 import { TravelPlanHttpApi } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/repositories/TravelPlanHttpApi'
 import { registerTravelPlanRepository } from '~/contexts/TravelPlanner/kernel/TravelPlan/providers/travelPlanRepository'
-import type { TravelPlanCreateInput } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/dto/TravelPlanCreateInput'
+import type { TravelPlanInput } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/dto/TravelPlanInput'
 import { useTravelPlanCreateUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanCreateUseCase'
 import { useTravelPlanListUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanListUseCase'
 import { HttpApiClient } from '~/support/Http/HttpApiClient'
 import { Loggers } from '~/support/Logging/Loggers'
 
 const body = { plan_title: '新しい旅行', destination: '東京', start_date: '2027-04-01', end_date: '2027-04-02', highlights: [] }
-const input: TravelPlanCreateInput = { title: body.plan_title, destination: body.destination, startDate: body.start_date, endDate: body.end_date, highlights: [] }
+const input: TravelPlanInput = { description: undefined, title: body.plan_title, destination: body.destination, startDate: body.start_date, endDate: body.end_date, highlights: [] }
 let server: Server
 let baseURL: string
 let repository: TravelPlanHttpApi
@@ -73,6 +73,14 @@ afterAll(async () => {
 })
 
 describe('UUID v7 Create / List の実 HTTP Vertical Slice', () => {
+  it('Application Input の description 省略は拒否し、HTTP POST の省略可とは区別する', async () => {
+    const { description: _description, ...fields } = input
+    const count = TravelPlanStore.list().length
+    await expect(createUseCase.execute(fields as TravelPlanInput)).rejects.toMatchObject({
+      code: 'INVALID_TRAVEL_PLAN_INFORMATION', cause: expect.any(TypeError),
+    })
+    expect(TravelPlanStore.list()).toHaveLength(count)
+  })
   it.each(['/api/travel-plans%3Fother', '/api/travel-plans/%3Fother'])('不正 raw collection path %s は取得・作成へ alias させない', async (path) => {
     const count = TravelPlanStore.list().length
     await expect($fetch(path, { baseURL, retry: 0 })).rejects.toMatchObject({ statusCode: 400 })
@@ -97,7 +105,7 @@ describe('UUID v7 Create / List の実 HTTP Vertical Slice', () => {
     expect(TravelPlanStore.findById(copy.id)!.highlights).not.toContain('外からの変更')
   })
 
-  it.each([{}, { description: undefined }, { description: '' }, { description: ' ' }, { description: '旅のメモ' }])('Create は初期 description の presence %j と空配列を保ち List / Find / Update に反映する', async (description) => {
+  it.each([{ description: undefined }, { description: '' }, { description: ' ' }, { description: '旅のメモ' }])('Create は初期 description の presence %j と空配列を保ち List / Find / Update に反映する', async (description) => {
     const count = (await repository.list()).length
     const created = await createUseCase.execute({ ...input, ...description })
     expect(TravelPlanId.isValid(created.id)).toBe(true)

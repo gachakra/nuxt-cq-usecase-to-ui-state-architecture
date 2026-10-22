@@ -1,6 +1,6 @@
 # TravelPlanner Context, TravelPlan Content/Form, and Full-Edit HTTP Contracts
 
-> **Status: design handoff / not implemented.** This document captures the architecture decisions and follow-ups from [PR #39](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/39). It is a durable implementation and review checklist, not a claim that the new structure/API is already present.
+> **Document role: original design handoff.** Local implementation and verification results are recorded in [Implementation Notes](../implementation-notes.md#travelplanner--contentform--http-operationpr-41). This document captures the architecture decisions and follow-ups from [PR #39](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/39). It is a durable implementation and review checklist, not a claim that the new structure/API is already present.
 >
 > **Prerequisite:** Finish and merge PR #39 (UUID v7 / seeded plans / Create / List) **before modifying runtime code for this PR**. This draft starts from the pre-#39 `main` only to publish the handoff without including unmerged #39 runtime changes. Before development, reconcile the working branch with **the then-current `main` containing #39** and verify the diff is restricted to this task. Do not implement against the old demo-only baseline.
 
@@ -180,4 +180,4 @@ Defer: replacing the prototype Map with DB, auth implementation or real Analytic
 
 ## 8. Work protocol and status
 
-This is a **planning-only draft** until a developer explicitly implements it. Do not mark Ready/merge. Begin from a `main` that includes merged PR #39; check the actual remote `main` and #39 merge status first. Development work can be committed in coherent changesets, keeping A and B reviewable; respect the repo's current per-PR commit/push approval process and the project's GitHub identity instructions. A new implementation review should examine contracts independently, not merely adopt earlier suggestions.
+The initial PR commit was **planning-only**. Consult the implementation notes and actual diff for development status; do not mark Ready/merge without authorization and completed verification. Begin from a `main` that includes merged PR #39; check the actual remote `main` and #39 merge status first. Development work can be committed in coherent changesets, keeping A and B reviewable; respect the repo's current per-PR commit/push approval process and the project's GitHub identity instructions. A new implementation review should examine contracts independently, not merely adopt earlier suggestions.
