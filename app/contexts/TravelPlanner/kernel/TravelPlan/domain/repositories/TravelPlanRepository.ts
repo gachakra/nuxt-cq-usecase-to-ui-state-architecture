@@ -1,7 +1,6 @@
 import type { TravelPlanTitle } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/value-objects/TravelPlanTitle'
 import type { TravelPlan } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlan'
 import type { TravelPlanContent } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/TravelPlanContent'
-import type { TravelPlanContentReplacement } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/repositories/TravelPlanContentReplacement'
 import type { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
 
 /**
@@ -25,8 +24,9 @@ export interface TravelPlanRepository {
   rename(id: TravelPlanId, title: TravelPlanTitle): Promise<TravelPlan>
 
   /**
-   * 既存 Plan の全 Content を置換する。description は値なしも明示する。ID / status は保持する。
+   * 既存 Plan の全 Content を置換する。description の省略 / undefined はいずれも説明を消去する。
+   * 一部項目だけを変更する操作ではなく、渡した Content を置換後の全値として扱う。ID / status は保持する。
    * 未知 ID は失敗し、Create / upsert は行わない。version 条件のない全体置換なので競合防止は保証しない。
    */
-  update(id: TravelPlanId, content: TravelPlanContentReplacement): Promise<TravelPlan>
+  update(id: TravelPlanId, content: TravelPlanContent): Promise<TravelPlan>
 }

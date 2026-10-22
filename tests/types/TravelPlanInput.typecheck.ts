@@ -1,6 +1,6 @@
 import type { TravelPlanInput } from '../../app/contexts/TravelPlanner/kernel/TravelPlan/usecases/dto/TravelPlanInput'
 
-// description の own property を必須とし、値なしは明示 undefined とする。
+// 全 Content 保存は省略 / 明示 undefined のどちらも説明なしとして受理する。
 const basicInformation = {
   destination: '直島',
   endDate: '2026-10-14',
@@ -9,7 +9,6 @@ const basicInformation = {
   title: '秋の旅',
 } as const
 
-// @ts-expect-error 共通 Input は description の presence を要求する。
 const absent: TravelPlanInput = basicInformation
 const noValue: TravelPlanInput = { ...basicInformation, description: undefined }
 const concrete: TravelPlanInput = { ...basicInformation, description: '  補足  ' }

@@ -255,12 +255,10 @@ describe('TravelPlan 基本情報編集の HTTP Vertical Slice', () => {
 
       const { description: _description, ...withoutDescription } = TravelPlanContentForm.toInput(flow.form.value)
       expect(Object.hasOwn(withoutDescription, 'description')).toBe(false)
-      requests.length = 0
-      await flow.command.execute(planId, withoutDescription as TravelPlanInput)
-      expect(flow.command.isError.value).toBe(true)
-      expect(requests).toEqual([])
-      expect(flow.query.data.value!.description).toBe('   ')
-      expect(flow.form.value.description).toBe('   ')
+      const absentBody = await save(withoutDescription)
+      expect(absentBody.description).toBeNull()
+      expect(flow.query.data.value!.description).toBeUndefined()
+      expect(flow.form.value.description).toBe('')
 
       flow.form.value.description = ''
       flow.form.value.highlights = []
@@ -386,15 +384,4 @@ describe('TravelPlan 基本情報編集の HTTP Vertical Slice', () => {
     expect(requests).toEqual([])
   })
 
-  it('description が継承 property だけの Application 入力を拒否する', async () => {
-    const source = await repository.findById(planId)
-    const { description: _description, ...fields } = TravelPlanContentForm.toInput(TravelPlanContentForm.fromPlan(source))
-    const inherited = Object.assign(Object.create({ description: undefined }), fields)
-    requests.length = 0
-    await expect(useCases.update.execute(planId, inherited)).rejects.toMatchObject({
-      code: TravelPlanUpdateUseCaseErrorCode.InvalidInformation, cause: expect.any(TypeError),
-    })
-    expect(requests).toEqual([])
-    expect(await repository.findById(planId)).toEqual(source)
-  })
 })

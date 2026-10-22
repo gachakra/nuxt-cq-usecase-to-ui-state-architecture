@@ -73,14 +73,6 @@ afterAll(async () => {
 })
 
 describe('UUID v7 Create / List の実 HTTP Vertical Slice', () => {
-  it('Application Input の description 省略は拒否し、HTTP POST の省略可とは区別する', async () => {
-    const { description: _description, ...fields } = input
-    const count = TravelPlanStore.list().length
-    await expect(createUseCase.execute(fields as TravelPlanInput)).rejects.toMatchObject({
-      code: 'INVALID_TRAVEL_PLAN_INFORMATION', cause: expect.any(TypeError),
-    })
-    expect(TravelPlanStore.list()).toHaveLength(count)
-  })
   it.each(['/api/travel-plans%3Fother', '/api/travel-plans/%3Fother'])('不正 raw collection path %s は取得・作成へ alias させない', async (path) => {
     const count = TravelPlanStore.list().length
     await expect($fetch(path, { baseURL, retry: 0 })).rejects.toMatchObject({ statusCode: 400 })
@@ -105,14 +97,16 @@ describe('UUID v7 Create / List の実 HTTP Vertical Slice', () => {
     expect(TravelPlanStore.findById(copy.id)!.highlights).not.toContain('外からの変更')
   })
 
-  it.each([{ description: undefined }, { description: '' }, { description: ' ' }, { description: '旅のメモ' }])('Create は初期 description の presence %j と空配列を保ち List / Find / Update に反映する', async (description) => {
+  it.each([{}, { description: undefined }, { description: '' }, { description: ' ' }, { description: '旅のメモ' }])('Create は初期 description の presence %j と空配列を保ち List / Find / Update に反映する', async (description) => {
     const count = (await repository.list()).length
-    const created = await createUseCase.execute({ ...input, ...description })
+    const { description: _description, ...fields } = input
+    const values: TravelPlanInput = { ...fields, ...description }
+    const created = await createUseCase.execute(values)
     expect(TravelPlanId.isValid(created.id)).toBe(true)
     expect(Object.values(TravelPlanDemoIds)).not.toContain(created.id)
     expect(created.status).toBe('draft')
     expect(Object.hasOwn(created, 'description')).toBe(Object.hasOwn(description, 'description'))
-    expect(created.description).toBe(description.description)
+    expect(created.description).toBe(values.description)
     expect(created.highlights).toEqual([])
     expect(await repository.findById(created.id)).toEqual(created)
     expect((await repository.list()).length).toBe(count + 1)

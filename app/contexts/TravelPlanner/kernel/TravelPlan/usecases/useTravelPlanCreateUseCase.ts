@@ -23,10 +23,6 @@ class TravelPlanCreateUseCase implements CommandUseCase<[input: TravelPlanInput]
     try {
       const title = TravelPlanTitle.parse(input.title)
 
-      if (!Object.hasOwn(input, 'description')) {
-        throw new TypeError('TravelPlanInput requires an own description property.')
-      }
-
       if (input.destination.length === 0
         || !DateTimes.isValidYmd(input.startDate)
         || !DateTimes.isValidYmd(input.endDate)

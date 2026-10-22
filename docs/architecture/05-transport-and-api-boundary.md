@@ -252,8 +252,11 @@ PUT の省略・不正値は422、不正 ID / raw path は400、正形式 unknow
 PUT は既存の ID / status を変更せず、POST だけが ID を発行・保存する。全 field と日付順序を Server で検証し、
 Client / Server の response Zod validation はそれぞれの boundary に残す。
 
-Application Input の required description と POST ingress の省略可は意図的に異なる。
-全 Content 置換の Mapper は own description がない値を拒否し、明示 undefined は JSON null へ写す。
-optional description の Domain Plan を任意に null 補完して全置換入力として流用しない。
+Domain Content / Application Input の description は optional で、Create は省略も受理する。
+Repository の全 Content 更新では description の省略 / undefined をどちらも説明なしとし、
+Mapper は必ず JSON body に description: null / string を出力する。旧説明がある場合も、省略で消去する。
+Domain / Application の optional と、HTTP PUT の required nullable は異なる boundary の契約として両立する。
+Repository の create / update は新規作成と既存値置換の意図を明示するため分離する。
+任意 Content の部分更新が必要な場合は別の slice で設計し、現行の strict title-only PATCH を先行して一般化しない。
 現在の prototype は version / ETag / If-Match を持たないため、Form 取得後の他者変更を PUT が上書きし得る。
 競合検出は今後 Server の永続化・version 契約で設計し、CommandExecution へ代替の順序保証を追加しない。

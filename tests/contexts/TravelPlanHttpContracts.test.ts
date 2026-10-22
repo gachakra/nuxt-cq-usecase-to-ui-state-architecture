@@ -12,7 +12,12 @@ import putHandler from '../../server/api/travel-plans/[id].put'
 import postHandler from '../../server/api/travel-plans/index.post'
 import traceMiddleware from '../../server/middleware/TraceId'
 import { TravelPlanStore } from '../../server/contexts/TravelPlanner/persistence/TravelPlanStore'
+import type { TravelPlanContent } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/TravelPlanContent'
+import { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
+import { TravelPlanTitle } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/value-objects/TravelPlanTitle'
+import { TravelPlanHttpApi } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/repositories/TravelPlanHttpApi'
 import { TravelPlanResponseSchema } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/schemas/TravelPlanResponseSchema'
+import { HttpApiClient } from '~/support/Http/HttpApiClient'
 import { Loggers } from '~/support/Logging/Loggers'
 
 let server: Server
@@ -76,6 +81,37 @@ describe('独立した POST / PUT / PATCH の実 HTTP contract', () => {
     await expect($fetch(path, { baseURL, method: 'PUT', body: invalid, retry: 0 }))
       .rejects.toMatchObject({ statusCode: 422, data: { data: { code: 'INVALID_TRAVEL_PLAN_UPDATE_REQUEST' } } })
     expect(TravelPlanStore.list()).toEqual(snapshot)
+  })
+
+  it.each([{}, { description: undefined }, { description: '置換後の説明' }])('Repository の全値更新 %j は旧説明を保持せず、Mapper / HTTP / Store を通して置換する', async (description) => {
+    await $fetch(path, { baseURL, method: 'PUT', body: { ...body, description: '更新前の説明' } })
+    const before = TravelPlanStore.findById(TravelPlanDemoIds.Naoshima)!
+    let requestBody: unknown
+    const repository = new TravelPlanHttpApi(new HttpApiClient((url, options) => {
+      requestBody = options.body
+      return $fetch(url, {
+        baseURL,
+        method: options.method,
+        body: JSON.stringify(options.body),
+        headers: { 'content-type': 'application/json' },
+        retry: 0,
+      })
+    }))
+    const content: TravelPlanContent = {
+      title: TravelPlanTitle.parse('全値更新した旅'),
+      destination: '直島',
+      startDate: '2027-06-01',
+      endDate: '2027-06-03',
+      highlights: [],
+      ...description,
+    }
+
+    const updated = await repository.update(TravelPlanId.parse(before.id), content)
+    expect(before.description).toBe('更新前の説明')
+    expect(requestBody).toHaveProperty('description', content.description ?? null)
+    expect(updated).toEqual({ ...content, description: content.description, id: before.id, status: before.status })
+    expect(TravelPlanStore.findById(before.id)!.description).toBe(content.description ?? null)
+    expect(await $fetch(path, { baseURL })).toMatchObject({ description: content.description ?? null })
   })
 
   it.each([

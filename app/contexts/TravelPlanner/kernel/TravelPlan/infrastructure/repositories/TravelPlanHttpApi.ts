@@ -1,5 +1,4 @@
 import type { TravelPlan } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlan'
-import type { TravelPlanContentReplacement } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/repositories/TravelPlanContentReplacement'
 import type { TravelPlanContent } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/TravelPlanContent'
 import type { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
 import type { TravelPlanRepository } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/repositories/TravelPlanRepository'
@@ -102,10 +101,11 @@ export class TravelPlanHttpApi implements TravelPlanRepository {
 
   /**
    * 既存 Plan の全 Content を PUT で置換する。Rename の title-only PATCH とは区別する。
-   * description の presence / no value は Mapper、parse timing は HttpApiClient が所有する。
+   * description の省略 / undefined も Mapper が明示 null にし、既存の説明を消去する。
+   * parse timing は HttpApiClient が所有する。
    */
   public async update(id: TravelPlanId,
-                      content: TravelPlanContentReplacement)
+                      content: TravelPlanContent)
       : Promise<TravelPlan> {
 
     try {

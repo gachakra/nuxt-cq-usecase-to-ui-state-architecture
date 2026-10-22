@@ -133,9 +133,9 @@ beforeEach(() => {
       stored = TravelPlan.merge(stored, { title })
       return TravelPlan.merge(stored, {})
     }),
-    update: vi.fn(async (_id, information) => {
-      stored = TravelPlan.merge(stored, information)
-      return TravelPlan.merge(stored, {})
+    update: vi.fn(async (_id, content) => {
+      stored = TravelPlan.create({ ...content, id: stored.id, status: stored.status })
+      return TravelPlan.create(stored)
     }),
   }
 })

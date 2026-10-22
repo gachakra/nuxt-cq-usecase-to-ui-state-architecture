@@ -19,8 +19,8 @@ class TravelPlanUpdateUseCase implements CommandUseCase<
   public constructor(private readonly repository: TravelPlanRepository) {}
 
   /**
-   * title と description presence を検証して全 Content を置換する。その他の field / 日付順序は
-   * Repository の送信前 Schema と Server ingress が検証する。Create と型が同じでも
+   * title を検証して全 Content を置換する。description の省略 / undefined は既存の説明の消去を意味する。
+   * その他の field / 日付順序は Repository の送信前 Schema と Server ingress が検証する。Create と型が同じでも
    * Application の runtime validation policy を共通化したことにはしない。
    *
    * @throws TravelPlanUpdateUseCaseError 入力が不正、または保存に失敗した場合。
@@ -28,10 +28,6 @@ class TravelPlanUpdateUseCase implements CommandUseCase<
   public async execute(planId: TravelPlanId, input: TravelPlanInput): Promise<TravelPlan> {
     try {
       const title = TravelPlanTitle.parse(input.title)
-
-      if (!Object.hasOwn(input, 'description')) {
-        throw new TypeError('TravelPlanInput requires an own description property.')
-      }
 
       return await this.repository.update(planId, {
         ...input,

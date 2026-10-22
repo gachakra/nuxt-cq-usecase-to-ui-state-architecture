@@ -149,7 +149,7 @@ function repositoryStub(
     create: async information => TravelPlan.create({ ...plan, ...information }),
     findById: async () => plan,
     rename: async (_id, title) => TravelPlan.merge(plan, { title }),
-    update: async (_id, information) => TravelPlan.merge(plan, information),
+    update: async (_id, content) => TravelPlan.create({ ...content, id: plan.id, status: plan.status }),
     ...overrides,
   }
 }

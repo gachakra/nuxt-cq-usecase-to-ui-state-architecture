@@ -1,6 +1,5 @@
 import { TravelPlanTitle } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/value-objects/TravelPlanTitle'
 import { TravelPlan } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlan'
-import type { TravelPlanContentReplacement } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/repositories/TravelPlanContentReplacement'
 import type { TravelPlanContent } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/TravelPlanContent'
 import { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
 import type { TravelPlanRenameRequest } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/schemas/TravelPlanRenameRequestSchema'
@@ -59,15 +58,10 @@ export const TravelPlanMapper = {
   },
 
   /**
-   * 既存 Plan の全 Content 置換 request を作る。description の absence は TypeError で拒否する。
-   * present + undefined を null に写し、JSON serialization で対象項目が消えるのを防ぐ。
+   * 既存 Plan の全 Content 置換 request を作る。description の省略 / undefined は説明なしを意味する。
+   * 必ず description を出力し、値なしは null に写す。JSON serialization で消去対象が落ちるのを防ぐ。
    */
-  toUpdateRequest(content: TravelPlanContentReplacement): TravelPlanUpdateRequest {
-
-    if (!Object.hasOwn(content, 'description')) {
-      throw new TypeError('Content replacement requires an own description property.')
-    }
-
+  toUpdateRequest(content: TravelPlanContent): TravelPlanUpdateRequest {
     return {
       description: content.description ?? null,
       destination: content.destination,
