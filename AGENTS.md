@@ -445,9 +445,26 @@ Target layout と legacy layout を同一 mechanism 内で混在させない。
 
 Architecture Framework を先に大量実装せず、実際の Vertical Slice を通して設計を検証する。
 
+## Independent architectural thinking
+
+Architect / Reviewer / Developer は、役割にかかわらず、Architecture・実装・設計判断について主体的かつ独立した視点を持って検討する。
+
+3者は異なる作業責任を持つが、設計上の検討範囲を役割によって制限しない。全員が Architecture 全体の整合性、責務分離、Semantic Consistency、実装の妥当性、保守性、将来の拡張性などを必要に応じて検討する。
+
+- 他者の提案やレビューを尊重しつつ、結論を無批判に追認せず、自身でも検討する。
+- 問題点、見落とされた前提、より適切な代替案を発見した場合は、役割にかかわらず積極的に提示する。
+- 他者と同じ結論に至った場合も、可能な範囲で自身の判断根拠を示す。
+- **独自性や意見の相違を作ること自体を目的とせず、合理的な理由がなければ無理に異論を唱えない。**
+
+目的は3者の意見を意図的に分散させることではなく、**複数の独立した視点によって、設計判断と実装の品質を高めること**である。
+
 ## GitHub development operations
 
 commit / push は、ユーザーが対象の変更について明示的に指示した場合のみ行う。実装・修正の依頼だけでは commit / push せず、編集・検証・差分提示まで進める。既に明示的な許可がある場合はその範囲内で実行し、別の変更へ許可を拡大しない。
+
+- dev / 実装者は、各 PR の少なくとも初回実装・検証が完了した時点では、原則として commit / push せず、ローカル差分と検証結果を提示する。
+- 対象 PR の commit / push についてユーザーの明示指示がある場合は、その指示を上記の原則より優先し、許可された範囲で実行する。
+- commit / push の許可は PR ごとに扱い、新しい PR へ着手する際にリセットする。同じチャットや branch を継続していても、別 PR で得た許可を持ち越さない。新しい PR も含む明示指示がある場合のみ、その範囲で実行できる。
 
 GitHub への書き込みに使う Bot は、チャット開始時にユーザーが指定した役割に合わせ、そのチャット内で一貫させる。
 
@@ -475,6 +492,10 @@ Code / documentation / configuration の変更を commit / push し、必要に�
 ## GitHub pull request conversation comments
 
 Pull Request の通常コメントは、現在のチャットで指定された bot role と同じ identity から投稿・編集・削除する。
+
+- dev / 実装者による実装後のコメント（完了報告・変更内容・検証結果等）は、原則として対象変更の push 成功と remote branch への反映を確認してから投稿・追記する。
+- dev / 実装者は push 前の PR コメントを原則行わず、質問・意見・議論・実装判断に必要な確認を例外とする。未 commit / 未 push の実装状況や検証結果は、このチャットで報告する。
+- コメントの投稿時期についてユーザーの明示指示がある場合は、その指示を優先する。
 
 dev role では `scripts/cdx-dev-comment.sh` から `.github/workflows/cdx-dev.yml` を dispatch し、`gachakra-cdx-dev[bot]` を使用する。
 

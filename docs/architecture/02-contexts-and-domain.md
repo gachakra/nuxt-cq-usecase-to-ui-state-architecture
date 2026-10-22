@@ -46,6 +46,15 @@ Query UseCase の意味と Domain Object が一致するなら、その Domain O
 
 Frontend で サーバー側の最終的なルール と同じ条件を使って操作抑制や 検証を行う場合、それは UX / Presentation 責務 として扱う。サーバー側の最終チェック は残す。
 
+### TravelPlan ID（現在の具体例）
+
+TravelPlan の識別子は branded `TravelPlanId` とし、`parse()` / `isValid()` は小文字 canonical
+UUID v7（version / variant を含む）のみ受理する。trim / case 変換で補正せず、生成・存在確認・URL
+encoding は Domain ID の責務にしない。生成は Server Store の Create 時だけに限定する。
+Route / Client response / Server ingress はそれぞれ外部入力を検証し、Server は Client Context の
+Schema を import しない。固定 Seed の ID 定数は neutral な `shared/demo/TravelPlanDemoIds.ts` で共有するが、
+これはデモ URL の immutable な metadata に限定し、Domain Brand / Schema / mutable state は共有しない。
+
 ### `usecases/`（ユースケース）
 
 命令的な Application Operation を所有する。

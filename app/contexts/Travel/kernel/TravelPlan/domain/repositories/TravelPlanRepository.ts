@@ -9,6 +9,16 @@ import type { TravelPlanId } from '~/contexts/Travel/kernel/TravelPlan/domain/id
  */
 export interface TravelPlanRepository {
 
+  /**
+   * 日程順（同日は ID 順）で全プランを取得する。取得した値は transport shape を公開しない。
+   */
+  list(): Promise<readonly TravelPlan[]>
+
+  /**
+   * ID / 初期 status を Server が決める新規作成。入力には identity を含めない。
+   */
+  create(information: TravelPlanBasicInformation): Promise<TravelPlan>
+
   findById(id: TravelPlanId): Promise<TravelPlan>
 
   rename(id: TravelPlanId, title: TravelPlanTitle): Promise<TravelPlan>

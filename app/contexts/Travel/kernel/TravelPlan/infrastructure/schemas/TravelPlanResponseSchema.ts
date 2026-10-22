@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { TravelPlanStatus } from '~/contexts/Travel/kernel/TravelPlan/domain/enums/TravelPlanStatus'
+import { TravelPlanId } from '~/contexts/Travel/kernel/TravelPlan/domain/ids/TravelPlanId'
 
 /**
  * 旅行プランの Response contract。description の absence / null / 文字列を受理する。
@@ -11,7 +12,7 @@ export const TravelPlanResponseSchema = z.object({
   destination: z.string().min(1),
   end_date: z.iso.date(),
   highlights: z.array(z.string().min(1)),
-  id: z.string().min(1),
+  id: z.string().refine(TravelPlanId.isValid, 'Expected a lowercase canonical UUID v7.'),
   start_date: z.iso.date(),
   status: z.enum([
     TravelPlanStatus.Draft,

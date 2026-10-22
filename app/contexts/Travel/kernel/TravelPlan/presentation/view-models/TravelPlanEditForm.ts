@@ -1,5 +1,5 @@
 import type { TravelPlan } from '~/contexts/Travel/kernel/TravelPlan/domain/entities/TravelPlan'
-import { TravelPlanEditFormValidation } from '~/contexts/Travel/kernel/TravelPlan/presentation/validations/TravelPlanEditFormValidation'
+import { TravelPlanBasicInformationValidation } from '~/contexts/Travel/kernel/TravelPlan/presentation/validations/TravelPlanBasicInformationValidation'
 import type { TravelPlanUpdateInput } from '~/contexts/Travel/kernel/TravelPlan/usecases/dto/TravelPlanUpdateInput'
 import { DateTimes } from '~/support/DateTime/DateTimes'
 import { Strings } from '~/support/String/Strings'
@@ -71,7 +71,7 @@ export const TravelPlanEditForm = {
    * 入力値は変更せず、日付の swap や取得・保存 lifecycle の判定も行わない。
    */
   isValid(form: TravelPlanEditForm): boolean {
-    return TravelPlanEditFormValidation.isValid(form)
+    return TravelPlanBasicInformationValidation.isValid(form)
   },
 
   /**

@@ -3,13 +3,14 @@ import type { H3Event } from 'h3'
 
 import { createTracedHttpError } from './createTracedHttpError'
 import { TravelPlanHttpErrorCode } from './TravelPlanHttpErrorCode'
+import { TravelPlanIdServerSchema } from '../schemas/TravelPlanIdServerSchema'
 
 /**
  * TravelPlan endpoint の単一 path segment を、元の request URL から一度だけ decode する。
  *
  * H3 1.x の router は path を先に decode するため、`%3F` を含む ID が query として
  * 切り落とされ得る。getRouterParam の値で別プランを取得・更新しないよう、encoded path を
- * 保持する getRequestURL を使う。ID の文字種制約や Domain の grammar はここでは追加しない。
+ * 保持する getRequestURL を使い、一度 decode した ID を Server 所有の UUID v7 contract で検証する。
  */
 export function getTravelPlanRouteId(event: H3Event): string {
   const path = getRequestURL(event).pathname
@@ -21,7 +22,7 @@ export function getTravelPlanRouteId(event: H3Event): string {
     if (encodedId === undefined) {
       throw new Error('Expected a single TravelPlan ID path segment.')
     }
-    return decodeURIComponent(encodedId)
+    return TravelPlanIdServerSchema.parse(decodeURIComponent(encodedId))
   }
   catch (error) {
     throw createTracedHttpError(event, {

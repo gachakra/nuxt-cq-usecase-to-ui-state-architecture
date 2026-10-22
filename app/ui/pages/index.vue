@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useHead } from '#imports'
+import { TravelPlanDemoIds } from '#shared/demo/TravelPlanDemoIds'
 import { computed, nextTick, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
@@ -31,7 +32,7 @@ useHead({
 
 /* ===== Inputs ===== */
 
-const planId = TravelPlanId.parse('demo')
+const planId = TravelPlanId.parse(TravelPlanDemoIds.Naoshima)
 
 
 /* ===== Dependencies ===== */
@@ -195,9 +196,10 @@ function focusAlert(): void {
         />
       </LoadingOverlay>
 
-      <RouterLink v-if="plan" class="text-button" :to="`/travel-plans/${encodeURIComponent(plan.id)}`">
+      <RouterLink v-if="plan" class="text-button" :to="{ name: 'travel-plan-detail', params: { id: plan.id } }">
         旅行プランの詳細を見る ↗
       </RouterLink>
+      <RouterLink class="text-button" :to="{ name: 'travel-plan-list' }">すべての旅行プランを見る ↗</RouterLink>
     </section>
 
     <section class="flow-strip" aria-label="Architecture flow">
