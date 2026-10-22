@@ -542,6 +542,17 @@ Repository は Architecture core の必須 abstraction ではない。導入す�
 
 Generic `Repository<Entity, Id>` 等へ Domain semantics を押し込めない。
 
+現在の `TravelPlanChanges` は `Partial<Omit<TravelPlan, 'id'>>` として、ID 以外の変更候補の値型を表す。
+適用 operation / 変更権限 / runtime validation / 省略・undefined の適用方法は利用側の契約であり、この型だけでは保証しない。
+status を含むため、Repository の Content 更新や HTTP PATCH の入力へ直接流用しない。
+本番の具体的な用途がない Domain の汎用部分更新 operation は、参考例だけのために先回りで追加しない。
+
+TravelPlan Repository は Create と既存 Content 全体の Update を分離する。
+`update(id, content: TravelPlanContent)` は渡した Content を置換後の全値として扱い、
+description の省略 / undefined は既存の説明を消去する。部分変更の意味で Update を呼ばない。
+Infrastructure は必ず PUT body に description を出力して null / string へ写す。HTTP PUT の省略拒否は維持する。
+共通の `TravelPlanInput.description` も optional とし、UseCase / Mapper で own-property presence を要求しない。
+
 ### 10.1 Persisted work-in-progress Draft
 
 この Repository で server-side に永続化し、再開 / autosave / ownership / expiration / cleanup 等の独立 lifecycle を持つ作業途中データは、成立済み Entity の単なる `Draft` status として扱わず、purpose を持つ WIP snapshot として modeling する。

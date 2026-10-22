@@ -328,7 +328,7 @@ Query は Reactive State として扱えても Command だけ命令的な 状態
 <sub>コードを表示</sub>
 </summary>
 
-Query / Command をそれぞれの実行特性に適した Execution へ接続すると、[冒頭の canonical sample](#what-this-looks-like-in-ui) の形になります。
+Query / Command をそれぞれの実行特性に適した Execution へ接続すると、[冒頭の canonical sample](#what-this-looks-like-in-uiui-でどう見えるか) の形になります。
 
 ```ts
 // 例3: 冒頭のサンプルとほとんど同じコード template は省略
@@ -565,13 +565,15 @@ Create body は `plan_title` / `destination` / `start_date` / `end_date` / `high
 PUT は description を含む全6項目が必須で、null は説明の消去、highlights の [] は全削除を表す。
 未知 ID は404で upsert せず、ID / status は維持する。PATCH は余分な項目を拒否する。
 Create / Edit は共通の `TravelPlanContentForm` / `TravelPlanInput` を使用するが、Form と Execution は Page ごとに独立する。
-Application Input の description は required `string | undefined`、Form の空欄は明示 undefined として PUT の null へ写す。
+Domain Content / Application Input の description は optional。全 Content 更新では省略 / undefined のどちらも
+説明の消去として扱い、Mapper が必ず PUT の null へ写す。Form の空欄も明示 undefined として同じ経路を通す。
+Repository の create / update は分離し、部分変更を全値更新へ流用しない。
 保存は process 内 Map に限り、新規作成・編集結果は再起動で失われる。Seed の ID / 初期値は再起動後も一定。
 
 List / Detail / Edit は Query key / lifecycle を分離し、Query の共通 cache semantics は変更していない。
 Route の不正 ID は Nuxt 404、有効な未知 UUID は画面内 NotFound + Retry。API は不正 ID が400、未知 ID が404。
 Nuxt / H3 の先行 decode による誤参照を防ぐ raw URL guard / SSR 補正も維持する。
-検証内容は [PR #39 の実装記録](docs/implementation-notes.md#travelplan-uuid-v7--create--listpr-39) を参照。
+検証内容は [PR #41 の実装記録](docs/implementation-notes.md#travelplanner--contentform--http-operationpr-41) を参照。
 未保存 Form の破棄確認・Navigation Guard・DB / 認証 / paging は別 scope とする。
 
 ## Setup（セットアップ）

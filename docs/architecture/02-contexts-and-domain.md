@@ -139,7 +139,6 @@ UseCase / Domain
 
 ```text
 TravelPlan.create(...)
-TravelPlan.merge(...)
 UserId.from(...)
 UserId.parse(...)
 SomeError.from(...)
@@ -193,16 +192,17 @@ User + UserEditDraft --apply--> updated User
 
 `TravelPlan.create(values: TravelPlan)` は boundary 検証済みの値を構築し、highlights を copy する。
 Server の UUID 発行 / I/O とは異なり、全 field の runtime validation を保証する Factory ではない。
-`TravelPlan.merge(source, changes)` は own property の浅い置換を行う reference operation とする。
-省略した description は保持、明示 undefined は値なし。highlights は全体置換して参照を分離し、
-ID は runtime の余分な property からも変更させない。必須 field の own undefined は TypeError で拒否する。
-status の Domain 変更例は表現できるが、Server の status 変更 API を提供するものではない。
+具体的な本番用途のない汎用部分更新 operation は常設せず、必要な操作が生じた時点で契約を設計する。
+一方、`TravelPlanChanges = Partial<Omit<TravelPlan, 'id'>>` は ID を除く変更候補 field と値型を表す
+独立した Domain vocabulary として残す。適用 operation、変更権限、runtime validation、
+省略 / undefined の適用方法を保証する型ではない。status を含むため、HTTP Content patch へ直接流用しない。
 
-Domain Content の optional description と、操作入力の必要な presence は別の契約である。
-Repository の `TravelPlanContentReplacement` は Content に required description を加え、全 Content 置換の意図を表す。
-Application の `TravelPlanInput` は raw string title と required `description: string | undefined` を持つ。
+Repository の `update(id, content: TravelPlanContent)` は全 Content の置換であり、
+description の省略 / undefined はいずれも置換後の説明なしを意味する。既存の説明を保持する意味にしない。
+Mapper は必ず PUT の description を出力し、値なしを null へ写す。HTTP PUT の required nullable と両立する。
+Application の `TravelPlanInput` は raw string title と optional な `description?: string | undefined` を持つ。
 UI の `TravelPlanContentForm` は不正 / 部分入力も保持する独立した Presentation representation とする。
 
-Create UseCase は title・行先・日付実在性 / 順序・highlights を検証する。Update UseCase は title と
-Input description の own-property presence を検証し、他 field の内容は Repository の送信前 Schema と
+Create UseCase は title・行先・日付実在性 / 順序・highlights を検証する。Update UseCase は title を検証し、
+他 field の内容は Repository の送信前 Schema と
 Server ingress で検証する。同じ Input 型を使うことは、この runtime policy の同一化を意味しない。

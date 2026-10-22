@@ -17,13 +17,18 @@ Schema の Server suffix を除去し、Client / Server の ingress / egress val
 Support 全体を cross-runtime とみなさず、現在利用する Loggers / TraceId / Strings の runtime contract を明示した。
 
 Domain は `TravelPlanContent` と必須 ID / status の `TravelPlan` に整理した。
-`create` は値構築、`merge` は own-property の非破壊 shallow replacement。ID の runtime 変更を無視し、
-required field の明示 undefined を TypeError で拒否する。description の absence / own undefined は区別する。
+`create` は値構築と highlights の配列コピーを所有する。本番用途のない Domain の汎用部分更新 helper は削除した。
+`TravelPlanChanges = Partial<Omit<TravelPlan, 'id'>>` は ID 以外の変更候補 field を表す独立した型として残す。
+この型は適用 operation・変更権限・runtime validation・省略 / undefined の適用方法を定義しない。
+status を含むため、Repository の Content 更新や将来の HTTP Content patch へ直接流用しない。
 
 Create / Edit は `TravelPlanContentForm` / `TravelPlanInput` を共有するが、Page-local instance と CQ lifecycle は共有しない。
-Input の description は own property 必須であり、UseCase で省略を拒否する。Form の blank は明示 undefined、
-Repository の `TravelPlanContentReplacement` / Mapper は PUT への明示 null を保証する。
-Create の内容検証と、Update の title / presence 検証 + transport Schema の内容検証という役割は明示的に維持した。
+Domain Content / Input の description は optional。全 Content 更新は省略 / undefined をいずれも説明なしとし、
+Mapper は必ず PUT の description を出力し、値なしを null に写す。値なし専用の追加型や own-property 必須 guard は不要になった。
+fake Repository も Content から全値を構成し、ID / status だけを保持して旧説明を残さない。
+Form の blank は従来どおり明示 undefined を生成する。Create の内容検証と、Update の title 検証 +
+transport Schema の内容検証という役割は維持した。
+Rename Form は `copy(source, title)` で元 Form を変更せず新しい Form を返す。raw string を trim / validation しない。
 
 - POST: description omission / null / string を引き続き許可。生成 ID / Draft を201で返す。
 - PUT: existing ID の全 Content 置換。description を含む全6項目必須、null / [] は有効。unknown404 / no upsert。
@@ -33,7 +38,20 @@ Create の内容検証と、Update の title / presence 検証 + transport Schem
 全体置換に version 条件はなく、他操作の変更を上書きする可能性は残る。ETag / If-Match 等は後続課題であり、
 DB / auth / dirty guard / shared layout / generic validation framework は追加していない。
 
-2026-10-23 のローカル検証（Node 24.12.0）:
+追加議題の採用方針は [Architect の判断](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/41#issuecomment-6348645431) と
+[Reviewer の返信](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/41#issuecomment-6347862178)、
+[Rename Form の訂正後の返信](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/41#issuecomment-6348456074) を参照。
+正式な現行仕様は `docs/architecture/`、実装規約は `AGENTS.md` / `docs/agent/` に反映し、一時 handoff は削除した。
+
+後続の検証単位:
+
+- Repository の create / update は今回は分離を維持する。将来の inline edit 等で Content patch object を検討するが、
+  現在の strict Rename-only PATCH を先行して一般化しない。
+- H3 2 系への移行は対応する Nuxt / Nitro / H3 の組合せを選んだ別 PR で行う。
+  現 guard のまま回帰を通した後、API raw-path guard と SSR URL 補正を個別に削除検証する。
+  UUID grammar / single-segment / unknown ID の入力契約は維持する。
+
+2026-10-23 の初回公開 head `d0b7cbf` のローカル検証（追加議題適用前、Node 24.12.0）:
 
 - 配置変更 A 単独: 既存337 tests / typecheck passed。
 - 最終: `npm test` 25 files / 382 tests、`npm run typecheck`、変更した通常テストの追加 vue-tsc、
@@ -47,8 +65,22 @@ DB / auth / dirty guard / shared layout / generic validation framework は追加
   proxy 通信記録に SPA flow 中の document reload はなく、SSR hydration の重複 client GET もなかった。
   検証用 proxy 以外に失敗注入コードを追加していない。
 
+2026-10-23 の追加議題適用後のローカル検証（追加議題を反映した差分、Node 24.12.0）:
+
+- `npm test`: 25 files / 378 tests passed。不要になった merge / presence 拒否テストを削除し、
+  optional Input の Create、説明ありからの省略 / 明示 undefined / 具体値による全値更新を確認した。
+  Repository → Mapper → JSON → 実 H3 → Store → GET の経路で、旧説明が残らないことを検証した。
+- `npm run typecheck`、変更した通常テストの追加 `vue-tsc`、`npm run build`、
+  `git diff --check` が passed。Python helper は変更対象外のため、この追加差分では再実行していない。
+- production Nitro HTTP 10ケース: 説明なしの保存結果、直接 Detail / Edit SSR、HTTP PUT の description
+  省略422 / Store 不変、明示 null、title-only PATCH、POST omission / 新 ID / Draft / GET、legacy302を確認した。
+- production browser: Top の Rename 入力の前後空白保持と保存時の正規化、成功 Toast、
+  Detail → Edit → 説明追加保存 → Detail 再訪 → Edit → 空欄保存 → Detail 再訪を確認した。
+  保存後は Edit に留まり、再訪した Detail に新しい説明と消去結果が表示された。警告 / Error log はなかった。
+  今回は失敗注入や SPA 通信記録の再収集は行っておらず、上の初回公開時の記録と区別する。
+
 以下の #39 / #37 および旧 Value Semantics の記録は導入時点の履歴で、
-現在の HTTP operation / description Input presence はこの節と現行 Architecture を基準とする。
+現在の HTTP operation / optional description の全値更新はこの節と現行 Architecture を基準とする。
 過去の説明中の symbol / import path は現在の名称へ追従させている。
 
 ## TravelPlan UUID v7 / Create / List（PR #39）
@@ -407,6 +439,9 @@ Concrete Transport Schema
 大規模な Client / Server evolution も考慮し、Contract の意味を厳密にすることと、Contract の進化に対して許容範囲を持たせることを分けて設計する。たとえば known field の semantics は厳密に保ちつつ、Response への additive field をどこまで許容するかは compatibility policy として別途策定する。
 
 ### TravelPlan 基本情報編集による Value Semantics の検証
+
+この節は当初の PATCH-based Full Edit の検証記録である。現在の PUT 全値置換と optional description は
+[PR #41 の記録](#travelplanner--contentform--http-operationpr-41) を参照する。
 
 `/travel-plan/edit` は既存 `/` の Rename とは別の編集ページ。`TravelPlanUpdateUseCase` は
 「編集可能な基本情報を保存する」操作として title / destination / startDate / endDate /
