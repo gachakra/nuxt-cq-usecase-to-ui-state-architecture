@@ -28,6 +28,7 @@
 | テーマ | 次に検証すること | 現状・参照 |
 | --- | --- | --- |
 | UI 調整 | Top・List・Detail・Edit の使いやすさ、共通 Layout、レスポンシブ表示、Loading / Error / Empty、必要なら独立 NotFound Page | 具体的な画面要件から着手する |
+| Vue Template の属性改行 | 一律に全タグ・全属性を改行するのではなく、複数属性を持つタグの見通しを改善する。特に `v-if` / `v-else-if` / `v-for`、`:key`、`v-model`、`@...` などの Event Handler を持つタグは、属性ごとの改行と配置を検討する | **Formatting 改善候補（未決）**。可読性と差分の扱いやすさ、既存 ESLint / Formatter 設定との整合を確認してから適用。現時点で規約変更・一括整形はしない |
 | PageModel の実利用 | Page が持つ複数 Query / Command、Form、validation、Toast、navigation の調整が複雑になった場面で、PageModel にどこまで集約するか | [Presentation and UI](../04-presentation-and-ui.md) に規約あり。導入自体は未決 |
 | Modal / Dialog | 複数ステップ・戻る/閉じる・pending Command・Page 離脱、Toast の Page をまたぐ寿命、reload 中の結果不明状態 | [Draft PR #27](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/27) が議論中 |
 | Form の Dirty / Baseline | 未保存変更検出、破棄確認、Query refresh で編集中 Form を置換・保持する判断、Form の provenance と保存可否 | [Form Editing Lifecycle](form-editing-lifecycle.md)。現行 Edit の検証済み挙動と将来案を混同しない |
