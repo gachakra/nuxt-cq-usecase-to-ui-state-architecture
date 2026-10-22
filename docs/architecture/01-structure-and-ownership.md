@@ -109,7 +109,7 @@ TravelPlanEditForm.toUpdateInput(form)
 DateTimes.isValidYmd(date)
 → 単体の年月日の実在性を検査する technical operation
 
-TravelPlanEditFormValidation.isValid(form)
+TravelPlanBasicInformationValidation.isValid(form)
 → 日付の順序を含む Form content validity を判定する Presentation policy
 ```
 

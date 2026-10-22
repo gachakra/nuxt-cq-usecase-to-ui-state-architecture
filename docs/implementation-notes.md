@@ -8,7 +8,60 @@
 
 Architecture Specification へ昇格していない項目を含む。実際の Vertical Slice を通して責務と必要性を確認し、確定したものだけを Architecture Rules / Specification へ反映する。
 
+## TravelPlan UUID v7 / Create / List（PR #39）
+
+`TravelPlanId` は branded string を維持し、小文字の canonical UUID v7（version / variant を含む）だけを
+受け入れる。`parse` は trim / case normalization を行わず、`demo` 等の alias も受け入れない。
+Domain は `uuid` の validation API、server ingress は独立した Zod Schema で同じ契約を検証する。
+UUID の発行は server の `TravelPlanStore.create` だけが `uuid.v7()` で行い、読取・mapping・起動時には発行しない。
+
+5件の固定 seed は `shared/demo/TravelPlanDemoIds.ts` の immutable な ID metadata を参照する。
+ここには Domain brand / transport schema / mutable state を置かず、server から client Context の schema も import しない。
+prototype の module-scope Map と defensive copy を維持するため、作成済みデータは server 再起動で消える。
+DB / auth / pagination は今回の対象外である。
+
+### List / Create の boundary
+
+- `TravelPlanRepository.list` → List Query UseCase → `travel-plan:list` QueryExecution → `/travel-plans`。
+  `GET /api/travel-plans` は `start_date` 昇順、同日は ID 昇順で返す。UUID の時刻順を表示順には使わない。
+- `TravelPlanRepository.create` → Create Command UseCase → CommandExecution → `/travel-plans/new`。
+  server は専用の strict request schema で検証してから ID を発行し、`Draft` として保存して201を返す。
+  caller の ID / status は拒否する。description の未指定 / 明示 null / 文字列という既存契約を維持する。
+- Create Form は ID / status を持たない専用 ViewModel とし、Edit Form と
+  `TravelPlanBasicInformationValidation` の純粋な入力 validation policy を共有する。
+  pending / success は Execution から導出し、二重送信防止用の別 flag や Command result の mirror は作らない。
+  失敗時は入力を維持して Retry でき、成功時は completion callback が受け取った当該 invocation の ID で Detail へ移動する。
+
+Top の既存 Widget / Rename と Detail / Edit の Query key 分離・保存後の Toast / refresh を維持した。
+Top → List、List → Create / Detail、Detail → List の最小限の導線を追加する。
+UI は named route params を使い、HTTP path の encoding は `TravelPlanHttpApi.pathFor` に集約する。
+旧 `/travel-plan/edit` は固定 Naoshima ID の Edit へ302 redirect する。旧 Page と新 Edit の route name が
+衝突しないよう、旧 Page には `travel-plan-legacy-edit` を明示した。
+
+### Route / SSR と検証
+
+不正な Page ID（大文字・旧 `demo` 等）は route validation で404、正しい形式の unknown ID は
+従来どおり in-page NotFound / Retry とする。API は不正 ID が400、unknown ID が404。
+PR #37 の raw pathname 検証・一度だけの decode・SSR URL 補正は維持し、UUID validation をその後に追加した。
+collection endpoint も raw path を検証し、H3 の早期 decode による `%3F` 等の別 URL への alias を拒否する。
+CQ Execution 全体の cache / lifecycle semantics は変更していない。
+
+- `npm test`: 23 files / 337 tests。Domain / server / client の ID 契約、実 H3 の List / Create / 同時作成、
+  invalid request 時の Map 不変、description presence、DTO validation、Form / Page / Query 分離を含む。
+- `npm run typecheck`、変更した通常テストの追加 `vue-tsc`、`npm run build`、`git diff --check` を実行。
+- `python3 -B -m unittest discover -s tests/scripts -p 'test_*.py'`: 23 tests。
+- production browser: SSR List、Create 失敗時の入力保持と Retry、発行 ID の Detail、List への反映、
+  Detail → Edit → 保存 → Detail と browser back / forward を確認した。
+  一時 proxy の通信記録で SPA navigation、Edit refresh、再訪時の新しい GET を確認した。
+  Application server に失敗注入処理は追加していない。
+- production HTTP: List / Create / Detail / Edit の直接 URL、無効 ID・予約文字・unknown ID、旧 URL の302を確認した。
+
+実行環境は Node 24.12.0。依存は `uuid@14.0.3` を固定して追加し、既存依存の一括更新は行っていない。
+未保存 Form の破棄確認や共通 Router / Form Lifecycle Framework は保留する。
+
 ## TravelPlan Detail / SPA Navigation（PR #37）
+
+以下は PR #37 完了時点の記録。現行の ID grammar / seed / Create・List は上記 PR #39 の項目を参照する。
 
 既存の Detail Widget / ID-based Detail・Edit Page を継続し、最新 main の Toast API と整合させた。
 旧 `/travel-plan/edit` は `/travel-plans/demo/edit` への302 redirect として残す。
@@ -366,7 +419,7 @@ Update success 後の GET failure では保存成功 feedback と retained Form 
 取得失敗の feedback / 再取得導線で Query だけを復旧する。これは lost update / 競合防止の保証ではない。
 
 content validity の公開 API は `TravelPlanEditForm.isValid(form)`、複数 field の検証の実体は
-`TravelPlanEditFormValidation` に薄く委譲する。Validation の Form 参照は type-only とし、
+`TravelPlanBasicInformationValidation` に薄く委譲する。Validation は Create / Edit に共通する入力 field の構造だけを受け取り、
 runtime cycle を作らない。実在する年月日の検査は `DateTimes.isValidYmd`、日付順序と他 field の規則は
 Presentation Validation、non-mutating な日付交換は `TravelPlanEditForm.orderDates`、
 両 date input の `change` で適用する timing は Page が所有する。
@@ -1092,7 +1145,7 @@ TravelPlanEditForm.toUpdateInput(form)
 
 DateTimes.isValidYmd(date)
 → 年月日の実在性を検査する。
-TravelPlanEditFormValidation.isValid(form)
+TravelPlanBasicInformationValidation.isValid(form)
 → Form 入力条件と日付の順序を判断する。
 ```
 
