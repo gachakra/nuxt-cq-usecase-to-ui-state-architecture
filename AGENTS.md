@@ -449,6 +449,10 @@ Architecture Framework を先に大量実装せず、実際の Vertical Slice �
 
 commit / push は、ユーザーが対象の変更について明示的に指示した場合のみ行う。実装・修正の依頼だけでは commit / push せず、編集・検証・差分提示まで進める。既に明示的な許可がある場合はその範囲内で実行し、別の変更へ許可を拡大しない。
 
+- dev / 実装者は、各 PR の少なくとも初回実装・検証が完了した時点では、原則として commit / push せず、ローカル差分と検証結果を提示する。
+- 対象 PR の commit / push についてユーザーの明示指示がある場合は、その指示を上記の原則より優先し、許可された範囲で実行する。
+- commit / push の許可は PR ごとに扱い、新しい PR へ着手する際にリセットする。同じチャットや branch を継続していても、別 PR で得た許可を持ち越さない。新しい PR も含む明示指示がある場合のみ、その範囲で実行できる。
+
 GitHub への書き込みに使う Bot は、チャット開始時にユーザーが指定した役割に合わせ、そのチャット内で一貫させる。
 
 - dev / 実装者のチャットでは、commit / push、Pull Request 作成、通常の Pull Request コメントを `gachakra-cdx-dev[bot]` で行う。
@@ -475,6 +479,10 @@ Code / documentation / configuration の変更を commit / push し、必要に�
 ## GitHub pull request conversation comments
 
 Pull Request の通常コメントは、現在のチャットで指定された bot role と同じ identity から投稿・編集・削除する。
+
+- dev / 実装者による実装後のコメント（完了報告・変更内容・検証結果等）は、原則として対象変更の push 成功と remote branch への反映を確認してから投稿・追記する。
+- dev / 実装者は push 前の PR コメントを原則行わず、質問・意見・議論・実装判断に必要な確認を例外とする。未 commit / 未 push の実装状況や検証結果は、このチャットで報告する。
+- コメントの投稿時期についてユーザーの明示指示がある場合は、その指示を優先する。
 
 dev role では `scripts/cdx-dev-comment.sh` から `.github/workflows/cdx-dev.yml` を dispatch し、`gachakra-cdx-dev[bot]` を使用する。
 
