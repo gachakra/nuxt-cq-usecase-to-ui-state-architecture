@@ -4,6 +4,7 @@ import { TravelPlanStore } from '../../utils/TravelPlanStore'
 import { TravelPlanHttpErrorCode } from '../../utils/TravelPlanHttpErrorCode'
 import { createTracedHttpError } from '../../utils/createTracedHttpError'
 import { getTravelPlanRouteId } from '../../utils/getTravelPlanRouteId'
+import { TravelPlanServerResponseSchema } from '../../schemas/TravelPlanServerResponseSchema'
 
 export default defineEventHandler((event) => {
   const id = getTravelPlanRouteId(event)
@@ -19,5 +20,5 @@ export default defineEventHandler((event) => {
     })
   }
 
-  return plan
+  return TravelPlanServerResponseSchema.parse(plan)
 })

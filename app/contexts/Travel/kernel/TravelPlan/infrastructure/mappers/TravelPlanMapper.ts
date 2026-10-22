@@ -5,6 +5,7 @@ import { TravelPlanId } from '~/contexts/Travel/kernel/TravelPlan/domain/ids/Tra
 import type { TravelPlanRenameRequest } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/schemas/TravelPlanRenameRequestSchema'
 import type { TravelPlanResponse } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/schemas/TravelPlanResponseSchema'
 import type { TravelPlanUpdateRequest } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/schemas/TravelPlanUpdateRequestSchema'
+import type { TravelPlanCreateRequest } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/schemas/TravelPlanCreateRequestSchema'
 
 /**
  * 検証済み transport DTO と TravelPlan Domain value の相互 mapping を所有する。
@@ -13,6 +14,20 @@ import type { TravelPlanUpdateRequest } from '~/contexts/Travel/kernel/TravelPla
  * Value Object invariant は Domain 側の parse に委ねる。
  */
 export const TravelPlanMapper = {
+
+  /**
+   * ID / status を持たない作成候補を transport へ写す。absence は保持し、値なしは null にする。
+   */
+  toCreateRequest(information: TravelPlanBasicInformation): TravelPlanCreateRequest {
+    return {
+      ...(Object.hasOwn(information, 'description') ? { description: information.description ?? null } : {}),
+      destination: information.destination,
+      end_date: information.endDate,
+      highlights: [...information.highlights],
+      plan_title: information.title,
+      start_date: information.startDate,
+    }
+  },
 
   /**
    * 検証済み response から TravelPlan を構成する。

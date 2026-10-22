@@ -11,7 +11,7 @@ const travelPlan = TravelPlan.new({
   destination: '直島',
   endDate: '2026-10-14',
   highlights: ['美術館'],
-  id: TravelPlanId.parse('demo'),
+  id: TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651789'),
   startDate: '2026-10-11',
   status: TravelPlanStatus.Draft,
   title: TravelPlanTitle.parse('秋の旅'),

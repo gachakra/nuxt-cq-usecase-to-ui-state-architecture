@@ -579,7 +579,7 @@ Overlay は既存の `canEdit` / `canSave` / 直接 submit guard を置き換え
 ### Content validity / date adjustment
 
 公開 API は `TravelPlanEditForm.isValid(form)`。検証の実体は
-`presentation/validations/TravelPlanEditFormValidation.ts` に委譲する pure / non-mutating な boolean 判定。
+`presentation/validations/TravelPlanBasicInformationValidation.ts` に委譲する pure / non-mutating な boolean 判定。
 Validation は Form を `import type` だけで参照し、runtime cycle を作らない。
 
 | 項目 | 現在の Presentation-level 条件 |

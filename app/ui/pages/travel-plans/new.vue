@@ -1,0 +1,201 @@
+<script setup lang="ts">
+import { definePageMeta, navigateTo, useHead } from '#imports'
+import { computed, ref } from 'vue'
+import { RouterLink } from 'vue-router'
+
+import { TravelPlanCreateForm } from '~/contexts/Travel/kernel/TravelPlan/presentation/view-models/TravelPlanCreateForm'
+import { useTravelPlanCreateUseCase } from '~/contexts/Travel/kernel/TravelPlan/usecases/useTravelPlanCreateUseCase'
+import { createCommandExecution } from '~/framework/cq-execution/command/createCommandExecution'
+import Button from '~/ui/components/Button.vue'
+import { ButtonVariant } from '~/ui/components/ButtonVariant'
+import LoadingOverlay from '~/ui/components/LoadingOverlay.vue'
+
+
+/* ===== Meta ===== */
+
+definePageMeta({ name: 'travel-plan-create' })
+useHead({ title: '旅行プランを作成 — Michi' })
+
+
+/* ===== Command Execution ===== */
+
+const createCommand = createCommandExecution(useTravelPlanCreateUseCase())
+
+
+/* ===== View Model / Derived State ===== */
+
+const form = ref(TravelPlanCreateForm.new())
+const errorMessage = ref<string>()
+// 作成成功後は navigation 完了を待つ間も再送しない。別の完了済み flag は持たない。
+const canCreate = computed(() => (
+  !createCommand.isPending.value && !createCommand.isSuccess.value && TravelPlanCreateForm.isValid(form.value)
+))
+
+
+/* ===== Synchronization / Reactions ===== */
+
+createCommand.watch({
+  onSuccess(created) {
+    // 共通 data ref の後続上書きに依存せず、この invocation が作成した ID で移動する。
+    // Command 自体は SSR を隠蔽しないため、navigation は利用側で browser に限定する。
+    if (import.meta.server) {
+      return
+    }
+    void navigateTo({ name: 'travel-plan-detail', params: { id: created.id } })
+  },
+  onFailure(error) {
+    errorMessage.value = error.userMessage
+  },
+})
+
+
+/* ===== Actions ===== */
+
+async function createPlan(): Promise<void> {
+
+  if (!canCreate.value) {
+    return
+  }
+  errorMessage.value = undefined
+  await createCommand.execute(TravelPlanCreateForm.toCreateInput(form.value))
+}
+
+function orderDates(): void {
+  form.value = TravelPlanCreateForm.orderDates(form.value)
+}
+</script>
+
+<template>
+  <LoadingOverlay :active="createCommand.isPending.value" full-screen label="旅行プランを作成しています…">
+    <div class="page create-page">
+      <RouterLink class="text-button" :to="{ name: 'travel-plan-list' }">← 旅行プラン一覧へ戻る</RouterLink>
+      <section class="workspace" aria-labelledby="create-title">
+        <p class="kicker">A NEW JOURNEY</p>
+        <h1 id="create-title">旅行プランを作成</h1>
+        <p>旅の基本情報を入力してください。</p>
+        <div v-if="errorMessage" class="message message--error" role="alert">{{ errorMessage }}</div>
+        <form class="create-form" @submit.prevent="createPlan">
+          <fieldset :disabled="createCommand.isPending.value || createCommand.isSuccess.value">
+            <legend class="sr-only">新しい旅行プランの基本情報</legend>
+            <div class="field">
+              <label for="create-plan-title">プラン名</label>
+              <input id="create-plan-title" v-model="form.title" type="text" maxlength="80" required>
+            </div>
+            <div class="field">
+              <label for="create-destination">行き先</label>
+              <input id="create-destination" v-model="form.destination" type="text" required>
+            </div>
+            <div class="date-fields">
+              <div class="field">
+                <label for="create-start-date">出発日</label>
+                <input id="create-start-date" v-model="form.startDate" type="date" required @change="orderDates">
+              </div>
+              <div class="field">
+                <label for="create-end-date">帰着日</label>
+                <input id="create-end-date" v-model="form.endDate" type="date" required @change="orderDates">
+              </div>
+            </div>
+            <div class="field">
+              <label for="create-description">旅程の補足説明</label>
+              <textarea id="create-description" v-model="form.description" rows="4" />
+            </div>
+            <div class="highlights">
+              <p>旅のハイライト</p>
+              <div v-for="(_, index) in form.highlights" :key="index" class="highlight-field">
+                <div class="field">
+                  <label :for="`create-highlight-${index}`">ハイライト {{ index + 1 }}</label>
+                  <input :id="`create-highlight-${index}`" v-model="form.highlights[index]" type="text" required>
+                </div>
+                <Button type="button" :variant="ButtonVariant.Secondary" :aria-label="`ハイライト ${index + 1} を削除`" @click="form.highlights.splice(index, 1)">削除</Button>
+              </div>
+              <Button type="button" :variant="ButtonVariant.Secondary" @click="form.highlights.push('')">ハイライトを追加</Button>
+            </div>
+            <Button type="submit" :disabled="!canCreate" :busy="createCommand.isPending.value">作成する</Button>
+          </fieldset>
+        </form>
+      </section>
+    </div>
+  </LoadingOverlay>
+</template>
+
+<style scoped>
+.create-page {
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 32px 24px 72px;
+}
+
+.workspace {
+  margin-top: 28px;
+  padding: clamp(24px, 5vw, 48px);
+  background: var(--paper);
+  border-radius: 24px;
+}
+
+h1 {
+  font-family: 'Noto Serif JP', serif;
+  font-size: clamp(2rem, 4vw, 3rem);
+  font-weight: 500;
+}
+
+.kicker {
+  color: var(--ink-soft);
+}
+
+fieldset {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+  display: grid;
+  gap: 24px;
+}
+
+.create-form {
+  margin-top: 32px;
+}
+
+.field {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+input, textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px;
+  font: inherit;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  color: inherit;
+}
+
+.date-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 20px;
+}
+
+.highlight-field {
+  display: flex;
+  align-items: end;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.highlight-field .field {
+  flex: 1;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+</style>

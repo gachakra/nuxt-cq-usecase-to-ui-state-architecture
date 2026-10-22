@@ -524,7 +524,7 @@ app/ui/pages/index.vue
 → createQueryExecution / createCommandExecution
 → TravelPlan UseCase
 → provider-scoped TravelPlanRepository
-→ /api/travel-plans/demo
+→ /api/travel-plans/:id
 ```
 
 現在の旅行プラン領域は仮実装です。Context / Kernel の境界を保ったまま、実際のプロダクト定義に応じて Kernel や Capability を追加します。
@@ -543,20 +543,31 @@ Pending.
 
 ## Demo routes（デモ画面）
 
-旅行プランはデモ ID `demo` を利用する。画面遷移は SPA Navigation として行う。
+旅行プランは固定 UUID v7 を持つ5件の Seed を利用し、新規作成時は Server が UUID v7 を発行します。
+ID は小文字 canonical text のみ受理し、`demo`・大文字・余分な空白・他 version は拒否します。
 
-- `/`: 既存の Overview / プラン名変更。詳細画面へ移動できる。
-- `/travel-plans/demo`: 取得 Query に基づく読み取り専用の詳細画面。編集へ移動できる。
-- `/travel-plans/demo/edit`: 独立した Query で初期化する基本情報編集画面。詳細へ戻れる。
-- `/travel-plan/edit`: 既存 URL 互換のため新しい編集 URL へリダイレクトする。
+- `/`: 既存の Overview / プラン名変更。直島の固定プランを使い、一覧への導線を持つ。
+- `/travel-plans`: SSR 対応の一覧。旅行開始日昇順、同日は ID 順で表示する。
+- `/travel-plans/new`: 未保存 Create Form。成功した invocation の発行済み ID で詳細へ SPA 遷移する。
+- `/travel-plans/:id`: 読み取り専用の詳細。一覧・編集へ移動できる。
+- `/travel-plans/:id/edit`: 独立した Query で初期化する基本情報編集。保存後は Edit に留まり Toast と Query refresh を行う。
+- `/travel-plan/edit`: 既存 URL 互換の302 redirect。直島の固定 UUID の Edit へ移動する。
 
-Detail と Edit は同じ `TravelPlanFindUseCase` を使うが、Query key / lifecycle は独立させる。
-保存後は既存の Edit Query refresh / Toast を維持し、自動で詳細へ戻らない。
-Nuxt 4.5.2 の production build で、保存後の Detail 再訪時の再取得、取得失敗後の再訪・Retry、
-SSR / hydration、旧 URL の redirect を確認している。Query の共通 cache semantics は変更していない。
-ID は URL の単一 segment として扱い、予約文字を含む未知 ID でも別プランを参照しない。
-検証内容と Nuxt / H3 の URL 互換性対策は [PR #37 の実装記録](docs/implementation-notes.md#travelplan-detail--spa-navigationpr-37) を参照する。
-未保存 Form の破棄確認と Navigation Guard は保留とする。
+直島の ID は `01a162e1-5b04-708d-b034-8f69ae651789`。全 Seed ID の参照元は
+[TravelPlanDemoIds](shared/demo/TravelPlanDemoIds.ts)、値は [TravelPlanSeeds](server/utils/TravelPlanSeeds.ts) にある。
+Server / Client が共有するのは immutable なデモ ID metadata のみで、Schema や reactive state は共有しない。
+
+HTTP は `GET /api/travel-plans`（一覧）、`POST /api/travel-plans`（作成）、
+`GET /api/travel-plans/:id`（取得）、`PATCH /api/travel-plans/:id`（Rename / 基本情報保存）。
+Create body は `plan_title` / `destination` / `start_date` / `end_date` / `highlights` が必須、
+`description` は省略・null・文字列を区別する。`id` / `status` は受け付けず、初期 status は Draft とする。
+保存は process 内 Map に限り、新規作成・編集結果は再起動で失われる。Seed の ID / 初期値は再起動後も一定。
+
+List / Detail / Edit は Query key / lifecycle を分離し、Query の共通 cache semantics は変更していない。
+Route の不正 ID は Nuxt 404、有効な未知 UUID は画面内 NotFound + Retry。API は不正 ID が400、未知 ID が404。
+Nuxt / H3 の先行 decode による誤参照を防ぐ raw URL guard / SSR 補正も維持する。
+検証内容は [PR #39 の実装記録](docs/implementation-notes.md#travelplan-uuid-v7--create--listpr-39) を参照。
+未保存 Form の破棄確認・Navigation Guard・DB / 認証 / paging は別 scope とする。
 
 ## Setup（セットアップ）
 

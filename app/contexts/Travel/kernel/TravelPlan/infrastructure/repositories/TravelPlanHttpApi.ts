@@ -10,6 +10,8 @@ import { TravelPlanResponseSchema } from '~/contexts/Travel/kernel/TravelPlan/in
 import { TravelPlanUpdateRequestSchema } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/schemas/TravelPlanUpdateRequestSchema'
 import { HttpApiClient } from '~/support/Http/HttpApiClient'
 import { HttpMethod } from '~/support/Http/HttpMethod'
+import { TravelPlanCreateRequestSchema } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/schemas/TravelPlanCreateRequestSchema'
+import { TravelPlanListResponseSchema } from '~/contexts/Travel/kernel/TravelPlan/infrastructure/schemas/TravelPlanListResponseSchema'
 
 /**
  * TravelPlanRepository port を HTTP API で直接実現する Context Infrastructure adapter。
@@ -24,12 +26,46 @@ export class TravelPlanHttpApi implements TravelPlanRepository {
   public constructor(private readonly httpClient: HttpApiClient) {}
 
   /**
+   * 一覧を transport boundary で全要素検証し、Domain の複数値へ変換する。
+   */
+  public async list(): Promise<readonly TravelPlan[]> {
+    try {
+      const response = await this.httpClient.request('/api/travel-plans', {
+        method: HttpMethod.Get,
+        responseSchema: TravelPlanListResponseSchema,
+      })
+      return response.map(TravelPlanMapper.toDomain)
+    }
+    catch (error) {
+      throw TravelPlanRepositoryError.from(error)
+    }
+  }
+
+  /**
+   * ID を指定せず作成する。Server が発行した ID を含む response を Domain として返す。
+   */
+  public async create(information: TravelPlanBasicInformation): Promise<TravelPlan> {
+    try {
+      const response = await this.httpClient.request('/api/travel-plans', {
+        body: TravelPlanMapper.toCreateRequest(information),
+        method: HttpMethod.Post,
+        requestSchema: TravelPlanCreateRequestSchema,
+        responseSchema: TravelPlanResponseSchema,
+      })
+      return TravelPlanMapper.toDomain(response)
+    }
+    catch (error) {
+      throw TravelPlanRepositoryError.from(error)
+    }
+  }
+
+  /**
    * 検証済み response を Domain value に復元する。
    */
   public async findById(id: TravelPlanId): Promise<TravelPlan> {
     try {
       const response = await this.httpClient.request(
-          `/api/travel-plans/${encodeURIComponent(id)}`, {
+          this.pathFor(id), {
         method: HttpMethod.Get,
         responseSchema: TravelPlanResponseSchema,
       })
@@ -49,7 +85,7 @@ export class TravelPlanHttpApi implements TravelPlanRepository {
       const request = TravelPlanMapper.toRenameRequest(title)
 
       const response = await this.httpClient.request(
-          `/api/travel-plans/${encodeURIComponent(id)}`, {
+          this.pathFor(id), {
         body: request,
         method: HttpMethod.Patch,
         requestSchema: TravelPlanRenameRequestSchema,
@@ -75,7 +111,7 @@ export class TravelPlanHttpApi implements TravelPlanRepository {
       const request = TravelPlanMapper.toUpdateRequest(information)
 
       const response = await this.httpClient.request(
-          `/api/travel-plans/${encodeURIComponent(id)}`, {
+          this.pathFor(id), {
         body: request,
         method: HttpMethod.Patch,
         requestSchema: TravelPlanUpdateRequestSchema,
@@ -87,5 +123,12 @@ export class TravelPlanHttpApi implements TravelPlanRepository {
     catch (error) {
       throw TravelPlanRepositoryError.from(error)
     }
+  }
+
+  /**
+   * ID の URL 表現は HTTP boundary が所有し、各 operation に encoding を散在させない。
+   */
+  private pathFor(id: TravelPlanId): string {
+    return `/api/travel-plans/${encodeURIComponent(id)}`
   }
 }
