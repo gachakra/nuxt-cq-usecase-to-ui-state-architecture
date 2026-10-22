@@ -554,7 +554,7 @@ ID は小文字 canonical text のみ受理し、`demo`・大文字・余分な�
 - `/travel-plan/edit`: 既存 URL 互換の302 redirect。直島の固定 UUID の Edit へ移動する。
 
 直島の ID は `01a162e1-5b04-708d-b034-8f69ae651789`。全 Seed ID の参照元は
-[TravelPlanDemoIds](shared/demo/TravelPlanDemoIds.ts)、値は [TravelPlanSeeds](server/utils/TravelPlanSeeds.ts) にある。
+[TravelPlanDemoIds](shared/demo/TravelPlanDemoIds.ts)、値は [TravelPlanSeeds](server/contexts/TravelPlanner/seeds/TravelPlanSeeds.ts) にある。
 Server / Client が共有するのは immutable なデモ ID metadata のみで、Schema や reactive state は共有しない。
 
 HTTP は `GET /api/travel-plans`（一覧）、`POST /api/travel-plans`（作成）、

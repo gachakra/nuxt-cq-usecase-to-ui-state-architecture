@@ -1,5 +1,5 @@
 import { TravelPlanDemoIds } from '#shared/demo/TravelPlanDemoIds'
-import { TravelPlanId } from '~/contexts/Travel/kernel/TravelPlan/domain/ids/TravelPlanId'
+import { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
 
 const id: TravelPlanId = TravelPlanId.parse(TravelPlanDemoIds.Naoshima)
 const text: string = id

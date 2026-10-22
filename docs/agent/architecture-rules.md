@@ -172,6 +172,9 @@ app/
 
 ## 3. Context boundary
 
+現在の Context は `TravelPlanner`、Kernel は `TravelPlan`。Client は
+`app/contexts/TravelPlanner/kernel/TravelPlan/` に配置する。
+
 ```text
 Context
 ├─ kernel/
@@ -617,6 +620,10 @@ Domain / Architecture Meaning を持たない generic Zod helper は `support/` 
 複数 Context が従う共通 transport envelope / trace contract 等が実際に成立した場合のみ `app/framework/transport/` への抽出を検討する。先回りで作らない。
 
 ### 11.1 Nitro server boundary
+
+現在の prototype Server は `server/contexts/TravelPlanner/{persistence,seeds,http}/` が所有する。
+`server/api/` は薄い route entrypoint。Client の Kernel / Layer tree を機械的に複製しない。
+固定 seed data は `seeds/` とし、汎用 Seeder framework や `server/utils/` に置かない。
 
 Nitro server の request ingress / response egress schema は server boundary が所有する。
 

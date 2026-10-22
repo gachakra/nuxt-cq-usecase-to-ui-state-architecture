@@ -11,6 +11,8 @@ export type TraceId = string & {
 
 /**
  * TraceId の生成・validation operation。
+ * 純粋な文字列処理だけに依存し、Nitro / SSR / browser で利用できる。
+ * request state や Vue / Nuxt の injection context を保持しない。
  */
 export const TraceId = {
 

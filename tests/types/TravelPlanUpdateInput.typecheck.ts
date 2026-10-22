@@ -1,4 +1,4 @@
-import type { TravelPlanUpdateInput } from '../../app/contexts/Travel/kernel/TravelPlan/usecases/dto/TravelPlanUpdateInput'
+import type { TravelPlanUpdateInput } from '../../app/contexts/TravelPlanner/kernel/TravelPlan/usecases/dto/TravelPlanUpdateInput'
 
 // strict + exactOptionalPropertyTypes でも absence / present undefined / concrete value を許可する。
 const basicInformation = {

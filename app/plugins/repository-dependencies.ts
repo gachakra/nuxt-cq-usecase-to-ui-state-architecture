@@ -1,6 +1,6 @@
 import {defineNuxtPlugin, useRuntimeConfig,} from '#imports'
 
-import {registerTravelPlanRepository} from '~/contexts/Travel/kernel/TravelPlan/providers/travelPlanRepository'
+import {registerTravelPlanRepository} from '~/contexts/TravelPlanner/kernel/TravelPlan/providers/travelPlanRepository'
 
 /**
  * 全Repository dependencyを現在のNuxt appのVue DI scopeへ登録するcomposition root。

@@ -1,17 +1,17 @@
 import { z } from 'zod'
 import { defineEventHandler, readBody } from 'h3'
 
-import { TravelPlanPatchServerRequestSchema } from '../../schemas/TravelPlanPatchServerRequestSchema'
-import { TravelPlanHttpErrorCode } from '../../utils/TravelPlanHttpErrorCode'
-import { TravelPlanStore } from '../../utils/TravelPlanStore'
-import { createTracedHttpError } from '../../utils/createTracedHttpError'
-import { getTravelPlanRouteId } from '../../utils/getTravelPlanRouteId'
-import { TravelPlanServerResponseSchema } from '../../schemas/TravelPlanServerResponseSchema'
+import { TravelPlanPatchRequestSchema } from '../../contexts/TravelPlanner/http/schemas/TravelPlanPatchRequestSchema'
+import { TravelPlanHttpErrorCode } from '../../contexts/TravelPlanner/http/TravelPlanHttpErrorCode'
+import { TravelPlanStore } from '../../contexts/TravelPlanner/persistence/TravelPlanStore'
+import { createTracedHttpError } from '../../contexts/TravelPlanner/http/createTracedHttpError'
+import { getTravelPlanRouteId } from '../../contexts/TravelPlanner/http/getTravelPlanRouteId'
+import { TravelPlanResponseSchema } from '../../contexts/TravelPlanner/http/schemas/TravelPlanResponseSchema'
 
 export default defineEventHandler(async (event) => {
   try {
     const id = getTravelPlanRouteId(event)
-    const request = TravelPlanPatchServerRequestSchema.parse(await readBody(event))
+    const request = TravelPlanPatchRequestSchema.parse(await readBody(event))
     const plan = TravelPlanStore.update(id, request)
 
     if (plan === undefined) {
@@ -24,7 +24,7 @@ export default defineEventHandler(async (event) => {
       })
     }
 
-    return TravelPlanServerResponseSchema.parse(plan)
+    return TravelPlanResponseSchema.parse(plan)
   }
   catch (error) {
     if (error instanceof z.ZodError) {

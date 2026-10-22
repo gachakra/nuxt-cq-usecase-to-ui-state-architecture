@@ -221,6 +221,11 @@ Architecture-specific な concept を `support/` に generic utility として�
 
 ## Context / Kernel / Capability
 
+現在の application Context は `TravelPlanner`、その Kernel は `TravelPlan` とする。
+Client は `app/contexts/TravelPlanner/kernel/TravelPlan/` が所有する。小さな prototype Server は
+`server/contexts/TravelPlanner/{persistence,seeds,http}/` とし、Client の Layer / Kernel tree を
+機械的に複製しない。`server/api/` は薄い Nuxt route entrypoint として explicit import で接続する。
+
 - 最上位の Domain Boundary は Context。
 - Kernel は Context 内の irreducible Core Domain。
 - Domain / Repository / UseCase 等の responsibility が単一 Kernel の Domain vocabulary だけで意味を説明できるなら Kernel に置く。

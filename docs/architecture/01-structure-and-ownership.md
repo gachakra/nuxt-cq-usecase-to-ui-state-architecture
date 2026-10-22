@@ -23,9 +23,9 @@ app/
 
 ```text
 contexts/
-→ TravelPlan
-→ Auth
-→ Analytics
+→ TravelPlanner（現在の Context。TravelPlan はその Kernel）
+→ Auth（将来例）
+→ Analytics（将来例）
 → ...
 ```
 
@@ -85,6 +85,18 @@ Logging technical mechanism
 > この utility は、この Architecture を知らなくても意味が成立するか？
 
 Architecture 語彙や Context の意味 を `support/` へ逃がさない。
+
+`app/support/` は意味上の分類であり、全 export の cross-runtime 利用を保証する名前ではない。
+Nitro から利用する場合も各 module の実際の依存と runtime contract を確認する。
+現在の `Loggers` / `TraceId` / `Strings` は Vue instance / DOM に依存せず Server でも利用できる。
+
+### Prototype Server の所有
+
+`server/api/travel-plans/` は薄い route entrypoint とし、実装は
+`server/contexts/TravelPlanner/` の `persistence/`、固定データの `seeds/`、`http/schemas/` と
+HTTP helper に分ける。Server の規模に対して不要な Kernel / Layer の並行構造は作らない。
+`StoredTravelPlan` は保存表現として維持し、shape が同じだけの Response DTO を重複定義しない。
+egress の Zod 検証は HTTP boundary が所有する。Client / Server Schema は別々の boundary contract である。
 
 #### Support extraction criteria（Support への抽出基準）
 

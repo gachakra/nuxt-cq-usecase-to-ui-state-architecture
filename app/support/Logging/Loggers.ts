@@ -15,6 +15,8 @@ const maxCauseDepth = 64
 
 /**
  * process-local な出力と、Architecture-independent な Error trace formatting。
+ * Vue / Nuxt instance や DOM を要求せず、Nitro / SSR / browser で利用できる。
+ * import.meta flags は利用可能な場合だけ参照し、未定義なら runtime 判定へ fallback する。
  *
  * server と development client は console へ出力し、production client は
  * formatting 前に終了する。この Logger 以外の console.* は変更しない。
