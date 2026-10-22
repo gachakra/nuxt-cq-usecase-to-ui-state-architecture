@@ -83,6 +83,9 @@ TravelPlanContentForm.fromPlan(...)
 TravelPlanContentForm.toInput(...)
 ```
 
+title 一項目の Rename Form は `TravelPlanRenameForm.copy(source, title)` で新しい Form を返す。
+現在の入力は必須の raw string とし、partial object や trim / validation をここへ持ち込まない。
+
 Pure conversion が独立 責務 になった場合だけ `presentation/converters/` へ分離する。
 
 導入候補:

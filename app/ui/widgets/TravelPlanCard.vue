@@ -50,7 +50,7 @@ function updateTitle(event: Event): void {
 
   emit(
     'update:form',
-    TravelPlanRenameForm.copy(props.form, { title }),
+    TravelPlanRenameForm.copy(props.form, title),
   )
 }
 

@@ -126,20 +126,23 @@ Form が plain object か class か、Vue で reactive に扱うかは、Form �
 TypeScript の type/value namespace を利用した same-name companion object を使用してよい。
 
 ```ts
-export type TravelPlanContentForm = {
-  id: string
-  title: string
+export type TravelPlanRenameForm = {
+  readonly title: string
 }
 
-export const TravelPlanContentForm = {
-  new(): TravelPlanContentForm {
+export const TravelPlanRenameForm = {
+  new(): TravelPlanRenameForm {
     return {
-      id: '',
       title: '',
     }
   },
 }
 ```
+
+上記は title 一項目の Rename Form の生成例である。`TravelPlanContentForm` は別の Form で、
+title / destination / startDate / endDate / description / highlights の6項目を持ち、ID / status を含めない。
+`TravelPlanRenameForm.copy(source, title)` は元 Form を変更せず新しい Form を返す。
+title は必須の raw string として受け取り、空文字を保持し、trim / validation は行わない。
 
 Class は禁止しない。Construction control、複数 field にまたがる invariant、model-specific behavior、immutable update 等を encapsulate する必要がある場合に選択する。
 

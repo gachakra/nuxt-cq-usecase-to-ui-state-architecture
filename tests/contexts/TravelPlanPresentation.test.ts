@@ -152,13 +152,12 @@ describe('TravelPlanContentForm の明示的な日付調整', () => {
 })
 
 describe('TravelPlan presentation models', () => {
-  it('creates and copies an immutable rename form', () => {
-    const initial = TravelPlanRenameForm.fromPlan(travelPlan)
-    const edited = TravelPlanRenameForm.copy(initial, {
-      title: '瀬戸内の旅',
-    })
+  it.each(['瀬戸内の旅', '', '  瀬戸内の旅  '])('copy は raw title %j を保持し、元 Form を変更しない', (title) => {
+    const initial = Object.freeze(TravelPlanRenameForm.fromPlan(travelPlan))
+    const edited = TravelPlanRenameForm.copy(initial, title)
 
     expect(initial).toEqual({ title: '秋の旅' })
-    expect(edited).toEqual({ title: '瀬戸内の旅' })
+    expect(edited).toEqual({ title })
+    expect(edited).not.toBe(initial)
   })
 })

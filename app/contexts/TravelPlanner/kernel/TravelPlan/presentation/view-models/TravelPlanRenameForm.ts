@@ -33,15 +33,16 @@ export const TravelPlanRenameForm = {
   },
 
   /**
-   * 現在の form から immutable な更新結果を生成する。
+   * 元 Form を変更せず、title を置き換えた新しい Form を返す。
+   * title は編集中の raw string として受け取り、空文字も保持する。trim / validation は行わない。
    */
   copy(
     source: TravelPlanRenameForm,
-    patch: Partial<TravelPlanRenameForm>,
+    title: string,
   ): TravelPlanRenameForm {
     return {
       ...source,
-      ...patch,
+      title,
     }
   },
 } as const
