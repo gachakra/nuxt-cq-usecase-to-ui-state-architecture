@@ -97,6 +97,10 @@ watch
 横断的な疑問・実装候補・既存議論へのリンクは [Planned Topics Inventory](planned/topics-inventory.md) に集約する。
 この一覧は優先順位や採用決定ではなく、個別の Planned 文書と現在の Specification を置き換えない。
 
+- [Kernel / Capability の意味境界と進化パターン](planned/kernel-capability-boundaries-and-evolution.md)
+  - Context 内の意味的 Ownership、依存規則、Capability-first / Kernel-first、責務の進化と命名の検討
+- [UseCase 契約の配置と Frontend Domain Rule の責務](planned/usecase-contracts-and-frontend-domain-rules.md)
+  - CQ の契約と Directory 分割、Application I/O、Domain Model / Policy、Validation と Server Authorization の検討
 - [API Value Semantics](planned/api-value-semantics.md)
   - `undefined` / `null` / プロパティなし / `[]` / `''` / `false` 等の 契約上の意味
 - [API Schema DSL](planned/api-schema-dsl.md)
