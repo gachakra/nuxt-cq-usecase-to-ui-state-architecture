@@ -55,7 +55,7 @@ Context
 
 有力案では、複数 Kernel を組み合わせる**固有の能力**は Capability の典型例としながらも、**単一 Kernel の Concept を利用する独立した業務能力**も Capability として認める。単純な CRUD から高度な検索へ成長したことだけで、自動的に移設を要求するものではない。
 
-**複数 Kernel の利用は、Capability の必要条件でも十分条件でもないが、有力な切り出し判断材料の一つである。** 複数の独立した基本 Concept を組み合わせること自体に固有の業務目的・判断・調整責務が見いだせるなら、Capability として独立させる価値は高い。一方、ある Kernel の基本操作で他 Kernel の ID / 公開情報を参照するだけ、あるいは Page が複数 Query を組み合わせて表示するだけなら、その事実だけで Capability を新設しない。具体的な判断観点は §5.4、成長例はパターン B に記録する。
+**複数 Kernel の利用は、Capability の必要条件でも十分条件でもないが、有力な切り出し判断材料の一つである。** 複数の独立した基本 Concept を組み合わせること自体に固有の業務目的・判断・調整責務が見いだせるなら、Capability として独立させる価値は高い。一方、ある Kernel の基本操作で他 Kernel の ID / 公開情報を参照するだけ、あるいは Page が複数 Query を組み合わせて表示するだけなら、その事実だけで Capability を新設しない。具体的な判断観点は §5.4、成長例はパターン E に記録する。
 
 ### 0.4 依存は一方向の絶対規則より「公開契約・意味・実行時循環」を見る
 
@@ -387,38 +387,88 @@ Context/
 
 必要になる責務の**配置先を先に定義**しつつ、何をいつ作るかは具体的 Application の要件・理解度・Team 境界・変更圧力によって決める。
 
-最初に、**Kernel のまま発展する基本形（A）**、**複数 Kernel の組み合わせから Capability が生まれる典型形（B）**、**単一 Kernel に関わる独立能力の切り出し（C）**を対比する。続いて Capability-first / 初期から Owner が明確な場合 / UI 起点で新能力を発見する場合（D〜F）を示し、最後に Module を移動しない内部整理（G）を置く。これは「複数 Kernel があれば Capability を必須とする」という意味ではない。Kernel 間・Capability 間の依存許可はこの文書では**検討中の案**であり、複数 Kernel を利用する場合も意味的に独立した業務能力が成立するかを評価する。
+まず、**Kernel だけで始める最小構成（A）**を示す。続いて現行の **単一 Kernel から Capability を切り出す例（B）**、**Capability-first（C）**、**Kernel のまま成長する例（D）**、**複数 Kernel から Capability が成立する例（E）**、**初期から Owner が明確な例（F）**を順に示す。最後に UI 起点（G）と Module 内部の整理（H）を扱う。これらは規模に応じた一本道の進化段階ではなく、異なる要件・発見順序に対応する選択肢である。
 
-### パターン A：Kernel のまま業務機能が発展する
+複数 Kernel を利用することは Capability の有力な判断材料だが、必要条件でも十分条件でもない。Kernel 間・Capability 間の依存許可は本書では**検討中の案**であり、複数 Kernel を利用する場合も業務目的の独立性を評価する。
+
+### パターン A：小さな Kernel だけで始める
+
+```text
+Context/
+└─ kernel/
+   └─ TravelPlan/
+      ├─ domain/
+      └─ usecases/
+```
+
+最初に独立した基本 Concept が一つだけあるなら、その Kernel が必要な Domain Concept と UseCase を所有すればよい。`capabilities/` はまだ作らない。Query と Command を併せ持っても、そのことだけでは Capability を必要としない。
+
+**Trigger**: 基本 Concept とそれに属する小さな操作だけで、現在の要件を自然に説明できる。
+
+**Alternative**: 別の独立 Concept が明確になれば Kernel を追加する。特定の業務目的が独立した責務になれば Capability を検討する。Kernel 自体の機能が増える場合はパターン D に進める。
+
+### パターン B：単一 Kernel の独立した能力を Capability に切り出す
 
 ```text
 Start:
 kernel/TravelPlan/
   domain/
-    entities/TravelPlan.ts
-  usecases/
-    useTravelPlanFindUseCase.ts
+  usecases/       # Create / Update / Find
 
 Growth:
 kernel/TravelPlan/
   domain/
-    entities/TravelPlan.ts
-    value-objects/TravelPlanTitle.ts
-    TravelPlanContent.ts
-    TravelPlanPeriod.ts       # 必要になった Domain Rule の例
-    repositories/TravelPlanRepository.ts
+  usecases/       # 基本取得は残す場合
+
+capabilities/TravelPlanSearch/
+  domain/         # Criteria 等
+  usecases/       # Search Query
+  infrastructure/
+```
+
+**Trigger**: 独立した検索条件、専用の契約、固有の変更理由が発見された。
+
+**Alternative**: 検索が Plan に強く凝集し続けるなら Kernel 内で拡張する。
+
+### パターン C：まず業務能力だけが明確（Capability-first）
+
+```text
+Start:
+capabilities/TravelPlanOperations/
+  domain/
   usecases/
-    useTravelPlanFindUseCase.ts
-    useTravelPlanListUseCase.ts
-    useTravelPlanCreateUseCase.ts
-    useTravelPlanUpdateUseCase.ts
-    inputs/                   # 専用 Input が必要なら
-    errors/
+
+Growth:
+kernel/TravelPlan/
+  domain/          # 独立した基本 Concept を抽出
+
+capabilities/TravelPlanOperations/
+  usecases/        # 作成・編集・検索を当面まとめたまま
+```
+
+初めから個別 Capability を細分化する必要はない。共通の Domain Meaning が明確になっても、業務目的としてのまとまりが続くなら `TravelPlanOperations` を維持できる。
+
+**Trigger**: Capability の実装から、特定の業務目的に従属しない基本 Domain Concept が発見された。
+
+**Alternative**: 独立 Concept がまだ必要なければ Capability の中で完結させる。
+
+### パターン D：Kernel のまま業務機能が発展する
+
+```text
+Start:
+kernel/TravelPlan/
+  domain/
+  usecases/             # Find 等
+
+Growth:
+kernel/TravelPlan/
+  domain/               # Entity / Value Object / Domain Rule / Repository Contract
+  usecases/             # Find / List / Create / Update 等
   infrastructure/
   providers/
   presentation/
 
-# 独立した Capability が不要なら capabilities/ 自体を設けない
+# 新しい業務目的が独立しなければ Capability は不要
 ```
 
 初期には取得だけだった Kernel に、作成・更新・一覧、Domain の制約や値の表現、I/O、Presentation が加わっても、それぞれの責務が **TravelPlan という基本 Concept の意味に凝集している**なら、Kernel 内で完結した発展でよい。これは単なるファイル数の増加ではなく、**Kernel が所有する業務機能の充実**である。
@@ -427,9 +477,9 @@ kernel/TravelPlan/
 
 **Trigger**: 新たな UseCase や Domain Rule、Repository 契約が必要になったが、独立した業務目的・意味的 Owner・変更理由がまだ見つからず、既存 Kernel に自然に帰属する。
 
-**Alternative**: 特定の業務目的が独立した責務として成立するなら Capability への切り出しを再検討する。基本 Concept そのものが別の意味的 Owner を持つなら、別 Kernel の発見も検討する。単に UseCase 数が増えた場合は、パターン G の内部整理だけでよいこともある。
+**Alternative**: 特定の業務目的が独立した責務として成立するなら Capability への切り出しを再検討する。基本 Concept そのものが別の意味的 Owner を持つなら、別 Kernel の発見も検討する。単に UseCase 数が増えた場合は、パターン H の内部整理だけでよいこともある。
 
-### パターン B：複数 Kernel の組み合わせから、固有の Capability が成立する
+### パターン E：複数 Kernel の組み合わせから、固有の Capability が成立する
 
 ```text
 Start:
@@ -457,54 +507,7 @@ capabilities/TravelPlanVisitPlanning/
 
 **Alternative**: Plan の基本操作に付随して Place を参照するだけなら Plan Kernel に残せる。複数 Query の結果を並べるだけなら Presentation の Composition に留められる。複数 Kernel の利用があっても、独立した Capability を新設しない判断は正当である。
 
-### パターン C：単一 Kernel の独立した能力を Capability に切り出す
-
-```text
-Start:
-kernel/TravelPlan/
-  domain/
-  usecases/       # Create / Update / Find
-
-Growth:
-kernel/TravelPlan/
-  domain/
-  usecases/       # 基本取得は残す場合
-
-capabilities/TravelPlanSearch/
-  domain/         # Criteria 等
-  usecases/       # Search Query
-  infrastructure/
-```
-
-**Trigger**: 独立した検索条件、専用の契約、固有の変更理由が発見された。
-
-**Alternative**: 検索が Plan に強く凝集し続けるなら Kernel 内で拡張する。
-
-### パターン D：まず業務能力だけが明確（Capability-first）
-
-```text
-Start:
-capabilities/TravelPlanOperations/
-  domain/
-  usecases/
-
-Growth:
-kernel/TravelPlan/
-  domain/
-
-capabilities/TravelPlanAuthoring/
-  usecases/
-
-capabilities/TravelPlanSearch/
-  domain/
-  usecases/
-```
-
-**Trigger**: 複数能力に依存しない共有の基本 Domain Meaning が明確になった。
-
-**Alternative**: 独立 Concept がまだ必要なければ Capability の中で完結させる。
-
-### パターン E：仕様と Owner が初めから確定
+### パターン F：仕様と Owner が初めから確定
 
 ```text
 Start:
@@ -512,16 +515,19 @@ kernel/
   TravelPlan/
   Place/
 capabilities/
-  TravelPlanAuthoring/
-  TravelPlanSearch/
+  TravelPlanOperations/       # 作成・編集・検索をまとめる
+  PlaceOperations/            # Place の基本的な操作
+  TravelPlanVisitPlanning/    # Plan と Place の組み合わせに固有の能力
   TravelPlanRecommendation/
 ```
+
+この例では Authoring と Search を最初から別 Capability にせず、`TravelPlanOperations` としてまとめる。一方、Place の基本操作を `PlaceOperations`、Plan と Place の組み合わせに固有の訪問先配置を `TravelPlanVisitPlanning` として表現する。いずれも初期からその意味的 Ownership が説明できる場合の例であり、Module 数を揃えることが目的ではない。
 
 **Trigger**: 初期から独立した Model / Contract / 業務目的が説明でき、Team や変更理由の分離も実益を持つ。
 
 **Alternative**: 抽象を必要以上に先回りで用意しない。
 
-### パターン F：複合的な画面から新能力が発見される
+### パターン G：複合的な画面から新能力が発見される
 
 ```text
 Start:
@@ -545,11 +551,11 @@ Growth candidate 3:
 
 **Alternative**: 結合表示だけなら Page / PageModel の Query Composition に留める。
 
-### パターン G：責務は変えず、内部の密度だけ増える
+### パターン H：責務は変えず、内部の密度だけ増える
 
 UseCase が多数になったら `usecases/queries/` / `commands/`、検索専用 DTO / Schema / Mapper が複雑になったら所有元の `infrastructure/` 内で分割する。**Module 境界を移動せずに肥大化を解消することも正当**である。
 
-このパターンは**既存の業務的な責務を保ったまま、内部の配置・分類を整理する進化**を示す。パターン A のように Kernel に属する業務機能そのものを拡張する場合とは異なり、**意味上の Ownership を動かす必要がない**ときの整理である。
+このパターンは**既存の業務的な責務を保ったまま、内部の配置・分類を整理する進化**を示す。パターン D のように Kernel に属する業務機能そのものを拡張する場合とは異なり、**意味上の Ownership を動かす必要がない**ときの整理である。
 
 以上は進化「候補」であり、あらゆる経路が単一の完成ツリーへ必ず収束することは主張しない。**Kernel のまま機能が発展し続けることも正当な到達形**である。何をどこへ移すかより、**どんな変化を Trigger として分割するか、移さない代替案は何か**を重視する。
 
