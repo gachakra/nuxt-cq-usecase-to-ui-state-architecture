@@ -388,7 +388,7 @@ Context/
 
 必要になる責務の**配置先を先に定義**しつつ、何をいつ作るかは具体的 Application の要件・理解度・Team 境界・変更圧力によって決める。
 
-まず、**Kernel だけで始める最小構成（A）**を示す。次に **単一 Kernel から Capability を切り出し（B）**、その Capability 内の Criteria が独立した **新 Kernel に育つ例（C）**を連続して示す。その後、**Capability-first から基本 Concept を抽出する例（D）**、**Kernel のまま成長する例（E）**、**複数 Kernel の組み合わせから Capability が成立する例（F）**、**初期から Owner が明確な例（G）**、**UI 起点の例（H）**、**Module 内部の整理（I）**を扱う。これは規模に応じた一本道の進化段階ではなく、発見順序や意味的 Ownership に応じた選択肢である。
+まず、**Kernel だけで始める最小構成（A）**を示す。次に **単一 Kernel から Capability を切り出し（B）**、その Capability 内の Criteria が独立した **新 Kernel に育つ例（C）**を連続して示す。その後、**Capability-first から基本 Concept を抽出する例（D）**、**Kernel のまま成長する例（E）**、**複数 Kernel の組み合わせから Capability が成立する例（F）**、**初期から Owner が明確な例（G）**、**UI 起点の例（H）**、**Module 内部の整理（I）**を扱う。最後に **横並び Module という代替構造（J）**を示す。これは規模に応じた一本道の進化段階ではなく、発見順序や意味的 Ownership に応じた選択肢である。
 
 複数 Kernel を利用することは Capability の有力な判断材料だが、必要条件でも十分条件でもない。Kernel 間・Capability 間の依存許可は本書では**検討中の案**であり、複数 Kernel を利用する場合も業務目的の独立性を評価する。
 
@@ -513,11 +513,10 @@ kernel/TravelPlan/
   presentation/
 
 # 独立した Capability が不要なら capabilities/ 自体を設けない
+# Capability がまだなくても Kernel があれば、後から独立した能力を切り出しやすい
 ```
 
 初期には取得だけだった Kernel に、作成・更新・一覧、Domain の制約や値の表現、I/O、Presentation が加わっても、それぞれの責務が **TravelPlan という基本 Concept の意味に凝集している**なら、Kernel 内で完結した発展でよい。これは単なるファイル数の増加ではなく、**Kernel が所有する業務機能の充実**である。
-
-基本 Concept が初めから明確なら、Kernel を起点にすることで、基本 Operation を保持しながら独立した業務能力を Capability に切り出したり、別の基本 Concept を新 Kernel として追加したりする発展経路を説明しやすい。ただし、Kernel-first だけが柔軟な構成という意味ではなく、Capability-first も要件に応じた正当な選択である。
 
 複数 Kernel がそれぞれ独立して成長する場合も、組み合わせを目的とする独立した業務能力がなければ、Capability の導入は自動的には必要にならない。Kernel に Query と Command の両方が存在してよく、CRUD の外側にある Domain Rule や Lifecycle Operation が追加されても、それだけで Capability への移動を強制しない。上のファイル名や Directory は進化の一例であり、必須 Scaffold ではない。
 
@@ -575,37 +574,88 @@ capabilities/
 
 ### パターン H：複合的な画面から新能力が発見される
 
+最初は「TravelPlan の詳細画面に、そのプランと関連する Place を一緒に表示したい」という要件だけがある。これは独立した業務能力ではなく、**既存の Query を UI で組み合わせるだけ**で成立する。
+
 ```text
-Start:
-UI/Page
-  → TravelPlanFindQuery
-  → PlaceRelatedListQuery
+Start:                                    # 詳細画面で情報を並べる
+UI / TravelPlanDetailPage
+  ├─ TravelPlanFindQuery                # Plan の基本情報を読む
+  └─ PlaceRelatedListQuery              # Plan に関連する Place を読む
+       → UI が表示を組み合わせる
 
-Growth candidate 1:
-TravelPlanOverviewQuery       # 主たる意味が Plan 詳細の取得
-
-Growth candidate 2:
-capabilities/TravelPlanRecommendation/
-  domain/
-  usecases/                  # 独自の選定・推薦業務
-
-Growth candidate 3:
-独立した Visit Concept        # 日付・順序・追加/削除等
+Growth:                                   # Place を旅程に配置・並べ替えしたい
+kernel/TravelPlan/                        # Plan の基本 Concept
+kernel/Place/                             # Place の基本 Concept
+capabilities/TravelPlanVisitPlanning/
+  domain/                                 # 訪問順序・日程への配置規則が必要なら
+  usecases/
+    useTravelPlanVisitArrangeUseCase.ts   # Plan と Place を使う独立した操作の例
 ```
 
-**Trigger**: 単なる表示 Composition を超える固有の Application Meaning が成立した。
+新たに「訪問先を旅行の日程に組み込む」「訪問順を変更する」といった業務が加わると、画面固有の表示構成から、**複数 Kernel の意味を利用する Visit Planning という目的**が発見され得る。このとき Capability を切り出す判断はパターン F と同じだが、**発見の出発点が UI の要件だった**点が異なる。
 
-**Alternative**: 結合表示だけなら Page / PageModel の Query Composition に留める。
+**Trigger**: 複数 Query の結果を一緒に表示するだけではなく、独立した業務上の操作・規則・契約が必要になった。
+
+**Alternative**: 関連情報を一緒に表示したいだけなら Query Composition のままでよい。一つの Read Projection が必要なだけなら `TravelPlanOverviewQuery` のような複合 Query も候補になる。また、Visit 自体に独立した Identity やライフサイクルが成立した場合は、新しい Kernel の発見を別途検討する。
 
 ### パターン I：責務は変えず、内部の密度だけ増える
 
-UseCase が多数になったら `usecases/queries/` / `commands/`、検索専用 DTO / Schema / Mapper が複雑になったら所有元の `infrastructure/` 内で分割する。**Module 境界を移動せずに肥大化を解消することも正当**である。
+Kernel / Capability の **業務的な Owner は変えずに**、増えたファイルを内部で分類する例。
 
-このパターンは**既存の業務的な責務を保ったまま、内部の配置・分類を整理する進化**を示す。パターン E のように Kernel に属する業務機能そのものを拡張する場合とは異なり、**意味上の Ownership を動かす必要がない**ときの整理である。
+```text
+Before:
+kernel/TravelPlan/
+  usecases/
+    useTravelPlanFindUseCase.ts
+    useTravelPlanListUseCase.ts
+    useTravelPlanCreateUseCase.ts
+    useTravelPlanUpdateUseCase.ts
+    inputs/TravelPlanInput.ts
+    errors/
 
-以上は進化「候補」であり、あらゆる経路が単一の完成ツリーへ必ず収束することは主張しない。**Kernel のまま機能が発展し続けることも正当な到達形**である。何をどこへ移すかより、**どんな変化を Trigger として分割するか、移さない代替案は何か**を重視する。
+After:
+kernel/TravelPlan/
+  usecases/
+    queries/                           # 分類が有益になった場合のみ
+      useTravelPlanFindUseCase.ts
+      useTravelPlanListUseCase.ts
+    commands/
+      useTravelPlanCreateUseCase.ts
+      useTravelPlanUpdateUseCase.ts
+    inputs/                            # Query / Command 共通の Input は外に残せる
+      TravelPlanInput.ts
+    errors/
 
-これらは Kernel / Capability の二分類を採用した場合の進化例である。Context 内で Module を横並びに置く構成も有効な代替案であり、意味上の Owner や依存を管理できないわけではない。二分類の利点と分類コストについては、後述の **§12「二分類を残す利益、横並び Module との比較」**で扱う。
+# Kernel の Owner、個々の UseCase の意味、CQ 契約は変わらない
+```
+
+同様に、Transport Schema / Mapper が増えたときは、それらを所有する `infrastructure/` の内部だけ整理してもよい。**Query / Command の契約は File Tree を分割する前から成立しており、分類は必須ではない**。専用 Input / Output が多ければ `queries/inputs/` や `commands/outputs/` のような局所化も考えられる。
+
+**Trigger**: 業務上の Ownership は変わっていないが、同一 Module のファイルが増え、IDE での探索・変更範囲の把握に具体的な負担が生じた。
+
+**Alternative**: 直下のままで十分なら何も分けない。単なる分類では解決しない独立した業務目的・変更理由が現れたなら、新しい Capability の切り出しも検討する。
+
+このパターンは **既存の責務の内部整理**であり、パターン E のように Kernel 自身が新たな業務機能を獲得する成長とは異なる。
+
+### パターン J：Kernel / Capability に分類しない横並び Module
+
+```text
+Context/
+└─ modules/
+   ├─ TravelPlan/
+   ├─ Place/
+   └─ TravelPlanVisitPlanning/
+```
+
+基本 Concept と業務能力を別のトップレベル種別に分類せず、**Domain Module を横並びに配置する**代替案。各 Module は必要に応じて `domain/`、`usecases/`、`infrastructure/`、`presentation/` 等を所有でき、Semantic Ownership や Public Contract、依存制約も設計できる。
+
+**Trigger**: Kernel / Capability の分類コストが、その違いを File Tree に表す利益を上回ると判断した。
+
+**Alternative**: 基本 Concept と独立した業務能力の違いを構造・依存規則として明示したいなら、Kernel / Capability の二分類を維持する。
+
+これはパターン A〜I の延長で必ず到達する構造ではなく、**分類方式そのものの代替**である。メリット・デメリットは後述の **§12「二分類を残す利益、横並び Module との比較」**で扱う。
+
+以上の A〜I は Kernel / Capability を採用する場合の進化例、J は異なる Module 分類の選択肢である。あらゆる経路が単一の完成ツリーへ必ず収束するわけではなく、**Kernel のまま発展することも、横並び Module を選ぶことも正当な設計判断**である。重要なのは、分割する Trigger と、分割しない Alternative を説明できることである。
 
 ## 11. 他の Frontend Architecture を参照して得た示唆
 
