@@ -641,10 +641,11 @@ kernel/TravelPlan/
 
 ```text
 Context/
-└─ TravelPlanner/
-   ├─ TravelPlan/
-   ├─ Place/
-   └─ TravelPlanVisitPlanning/
+├─ TravelPlanner/
+│  ├─ TravelPlan/
+│  ├─ Place/
+│  └─ TravelPlanVisitPlanning/
+└─ Auth/                         # 別の Context の例
 ```
 
 図の `TravelPlanner/` は Context 自体の名前であり、`Context/` は複数 Context を収める側の模式的な表記である。**TravelPlanner Context の直下に Domain Module を横並びに配置し**、`kernel/`・`capabilities/`・`modules/` のいずれも分類ディレクトリとして設けない代替案。各 Module は必要に応じて `domain/`、`usecases/`、`infrastructure/`、`presentation/` 等を所有でき、Semantic Ownership や Public Contract、依存制約も設計できる。
