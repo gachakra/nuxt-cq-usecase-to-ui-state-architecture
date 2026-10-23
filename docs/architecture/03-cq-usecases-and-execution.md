@@ -40,22 +40,43 @@ Router / toast / modal / focus 等の UI 操作 を UseCase が所有しない�
 
 ## 最小実装例：UseCase → Execution → UI
 
-この Architecture の核は **Imperative CQ UseCases → Reactive Execution State → Declarative UI** である。小さな機能でもこの境界を維持する一方、`domain/`、Repository、HTTP、Schema、Mapper、専用の Input / Output 型などを一式そろえる必要はない。
+この Architecture の核は **Imperative CQ UseCases → Reactive Execution State → Declarative UI** である。小さな機能でもこの境界を維持する一方、`domain/`、Repository、専用の Input / Output 型、独立した Adapter 等を一式そろえる必要はない。
 
-次の例は、**通信も Domain Model も持たず、文字列を返すだけの Query** を UI に接続する。実行可能な形を示すために UseCase と Page を分けるが、例示したファイル構成をすべての機能へ要求するものではない。
+次の例では、**HTTP で値を取得し、Zod で検証した結果を QueryExecution 経由で表示する**。最小の関係を分かりやすくするため、`$fetch` と `parse()` を UseCase 内にまとめている。これは **Architecture の成立を示す概念例であり、HTTP Schema / Mapper を Context Infrastructure が所有する現行 Transport 規約に沿った配置の推奨例ではない**。実際のアプリでは [Transport and API Boundary](05-transport-and-api-boundary.md) に従う。ここで示したいのは、追加の Domain / Repository 等がなくても UseCase と Execution の接続が成立する、という点である。
+
+`server/api/greeting.get.ts`（サンプル用の HTTP endpoint）:
+
+```ts
+import { defineEventHandler } from 'h3'
+
+export default defineEventHandler(() => ({ message: 'Hello!' }))
+```
 
 `app/contexts/Demo/kernel/Greeting/usecases/useGreetingFindUseCase.ts`:
 
 ```ts
+import { $fetch } from '#imports'
+import { z } from 'zod'
+
 import type { QueryUseCase } from '~/framework/cq-execution/usecases/QueryUseCase'
 
+const greetingResponseSchema = z.object({
+  message: z.string(),
+})
+
 /**
- * UI や Nuxt の Reactive API を知らない、最小の QueryUseCase。
- * Domain / Repository / HTTP がなくても Application Operation は成立する。
+ * QueryUseCase は Promise で結果を返し、Vue の Reactive API を使用しない。
+ * この概念例では HTTP 通信と検証を一か所にまとめている。
  */
 class GreetingFindUseCase implements QueryUseCase<void, string> {
   public async execute(_query: void): Promise<string> {
-    return 'Hello!'
+    try {
+      const response = await $fetch<unknown>('/api/greeting')
+      return greetingResponseSchema.parse(response).message
+    }
+    catch (cause) {
+      throw new Error('Greeting query failed.', { cause })
+    }
   }
 }
 
@@ -78,7 +99,7 @@ const greetingFindQuery = createQueryExecution(
   () => undefined,
 )
 
-// Ref を分割代入するだけなので、Execution State のコピーにはならない。
+// Ref を取り出しているだけで、Execution State を別 ref にコピーしていない。
 const { data, hasData, isError, isPending } = greetingFindQuery
 </script>
 
@@ -89,11 +110,9 @@ const { data, hasData, isError, isPending } = greetingFindQuery
 </template>
 ```
 
-この例の `QueryUseCase<void, string>` は Input を必要とせず、Output も単純な `string` でよいことを示す。`createQueryExecution` は既定で Nuxt AsyncData を使って自動実行し、取得結果と lifecycle を Reactive State として公開する。実際の業務要件が増えたときにだけ、必要な Domain Concept や I/O の責務を追加すればよい。Command では同じ境界の下で `createCommandExecution` と Custom CommandExecution を利用し、Query の AsyncData を流用しない。
+`QueryUseCase<void, string>` は入力や専用 Domain Entity を必要とせず、`string` を Output にできる。HTTP Response として受け取った `unknown` は検証してから利用し、Execution は UseCase の戻り値を `data` として UI に公開する。実際の業務要件に応じて Domain / Repository / Infrastructure の責務を個別に追加できる。Command では同じ境界の下で `createCommandExecution` と Custom CommandExecution を使い、Query の AsyncData を流用しない。
 
 **template 内の Ref**：トップレベルに取り出した `isPending` / `data` / `hasData` 等は自動アンラップされる。一方、`greetingFindQuery` は通常のオブジェクトであり、その内部の `isPending` は Ref のままなので、分割代入しない場合は `v-if="greetingFindQuery.isPending.value"` とする。`v-if="greetingFindQuery.isPending"` では Ref オブジェクトそのものが truthy となり、意図した loading 判定にならない。
-
-このサンプルは通信を持たない最小例であり、HTTP Boundary を実装する場合の既存 Transport 規約（Context Infrastructure での Schema / Mapper の Ownership と Zod による検証）を変更しない。
 
 ## QueryExecution（クエリの実行状態）
 
