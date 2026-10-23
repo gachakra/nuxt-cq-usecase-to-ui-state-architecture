@@ -388,7 +388,7 @@ Context/
 
 必要になる責務の**配置先を先に定義**しつつ、何をいつ作るかは具体的 Application の要件・理解度・Team 境界・変更圧力によって決める。
 
-まず、**Kernel だけで始める最小構成（A）**を示す。次に **単一 Kernel から Capability を切り出し（B）**、その Capability 内の Criteria が独立した **新 Kernel に育つ例（C）**を連続して示す。その後、**Capability-first から基本 Concept を抽出する例（D）**、**Kernel のまま成長する例（E）**、**複数 Kernel の組み合わせから Capability が成立する例（F）**、**初期から Owner が明確な例（G）**、**UI 起点の例（H）**、**Module 内部の整理（I）**を扱う。最後に **横並び Module という代替構造（J）**を示す。これは規模に応じた一本道の進化段階ではなく、発見順序や意味的 Ownership に応じた選択肢である。
+まず、**Kernel だけで始める最小構成（A）**を示す。次に **単一 Kernel から Capability を切り出す例（B）**、**Capability-first から基本 Concept を抽出するシンプルな例（C）**を示す。その後、**Capability 内の Domain Concept が新しい Kernel に育つ例（D）**、**Kernel のまま成長する例（E）**、**複数 Kernel の組み合わせから Capability が成立する例（F）**、**初期から Owner が明確な例（G）**、**UI 起点の例（H）**、**Module 内部の整理（I）**を扱う。最後に **横並び Module という代替構造（J）**を示す。これは規模に応じた一本道の進化段階ではなく、発見順序や意味的 Ownership に応じた選択肢である。
 
 複数 Kernel を利用することは Capability の有力な判断材料だが、必要条件でも十分条件でもない。Kernel 間・Capability 間の依存許可は本書では**検討中の案**であり、複数 Kernel を利用する場合も業務目的の独立性を評価する。
 
@@ -431,9 +431,31 @@ capabilities/TravelPlanSearch/
 
 **Alternative**: 検索が Plan に強く凝集し続けるなら Kernel 内で拡張する。
 
-### パターン C：Capability の Criteria が独立した Kernel に育つ
+### パターン C：まず業務能力だけが明確（Capability-first）
 
-パターン B では、少し複雑な検索条件（Criteria）とその検索操作を `TravelPlanSearch` Capability に置いた。さらに条件の保存・一覧・編集・削除が必要になり、**Criteria 自体に検索実行とは独立したライフサイクル・意味・所有責務**が成立すると、別 Kernel への抽出を検討できる。
+```text
+Start:
+capabilities/TravelPlanOperations/
+  domain/
+  usecases/
+
+Growth:
+kernel/TravelPlan/
+  domain/          # 独立した基本 Concept を抽出
+
+capabilities/TravelPlanOperations/
+  usecases/        # 作成・編集・検索を当面まとめたまま
+```
+
+初めから個別 Capability を細分化する必要はない。共通の Domain Meaning が明確になっても、業務目的としてのまとまりが続くなら `TravelPlanOperations` を維持できる。
+
+**Trigger**: Capability の実装から、特定の業務目的に従属しない基本 Domain Concept が発見された。
+
+**Alternative**: 独立 Concept がまだ必要なければ Capability の中で完結させる。
+
+### パターン D：Capability 内の Domain Concept が独立した Kernel に育つ
+
+ここでは Capability 内の Domain Concept が独立した Kernel に育つ例として、パターン B の検索条件（Criteria）を扱う。パターン B では、少し複雑な Criteria とその検索操作を `TravelPlanSearch` Capability に置いた。さらに条件の保存・一覧・編集・削除が必要になり、**Criteria 自体に検索実行とは独立したライフサイクル・意味・所有責務**が成立すると、別 Kernel への抽出を検討できる。
 
 ```text
 Start:                     # パターン B の Growth
@@ -460,28 +482,6 @@ capabilities/TravelPlanSearch/
 **Trigger**: Criteria の CRUD が必要になったことをきっかけに、検索実行とは独立して Criteria を管理・参照・再利用する意味やライフサイクルが明確になった。保存 ID の存在や CRUD の導入**だけ**では Kernel に昇格させない。
 
 **Alternative**: Criteria の Create / Update / Delete が `TravelPlanSearch` の検索条件設定・保存という一つの業務目的に閉じているなら、Domain と UseCase を Capability 内に残す。別 Kernel を作らず、必要に応じて Capability 内の Directory を整理すればよい。
-
-### パターン D：まず業務能力だけが明確（Capability-first）
-
-```text
-Start:
-capabilities/TravelPlanOperations/
-  domain/
-  usecases/
-
-Growth:
-kernel/TravelPlan/
-  domain/          # 独立した基本 Concept を抽出
-
-capabilities/TravelPlanOperations/
-  usecases/        # 作成・編集・検索を当面まとめたまま
-```
-
-初めから個別 Capability を細分化する必要はない。共通の Domain Meaning が明確になっても、業務目的としてのまとまりが続くなら `TravelPlanOperations` を維持できる。
-
-**Trigger**: Capability の実装から、特定の業務目的に従属しない基本 Domain Concept が発見された。
-
-**Alternative**: 独立 Concept がまだ必要なければ Capability の中で完結させる。
 
 ### パターン E：Kernel のまま業務機能が発展する
 
