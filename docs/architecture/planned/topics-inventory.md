@@ -52,6 +52,7 @@
 
 | テーマ | 次に検証すること | 現状・参照 |
 | --- | --- | --- |
+| UseCase 契約配置と Frontend Domain Rule | CQ 契約と Filesystem、共有 Application Input / Output、`useXxxUseCase.ts» の一ファイル構成、`domain/models» の要否、Domain Rule / Validation / Server Authorization の境界を検証する | [UseCase 契約の配置と Frontend Domain Rule の責務](usecase-contracts-and-frontend-domain-rules.md) は **Proposal / Under Review**。現行規約・実装はまだ変更しない |
 | Kernel / Capability の意味境界と進化 | Concept / Purpose の Ownership、Capability-first / Kernel-first、単一 Kernel の Capability、Kernel 間・Capability 間の依存、Find / Search / Repository の帰属、機能拡張・命名のパターンをレビューする | [Kernel / Capability の意味境界と進化パターン](kernel-capability-boundaries-and-evolution.md) は **Proposal / Under Review**。現行の実装規則はまだ変更しない |
 | 第2 Kernel と Capability | `TravelPlan` に加えて `Place` 等を Kernel として持てるか。`RelatedPlace` を独立 Kernel にすべきか、それとも Place の関係・TravelPlan 側の概念か。**複数 Kernel の組み合わせが実際に必要な操作**から Capability を導入する | [Contexts and Domain](../02-contexts-and-domain.md) の Kernel / Capability 境界を維持 |
 | Place を使った実機能 | Plan への訪問先紐付け、地図表示、Place 検索等から、小さい Vertical Slice と外部 API 依存の範囲を決める | Provider 課金・API 連携・保存形式は未決。外部サービス実装を前提化しない |
