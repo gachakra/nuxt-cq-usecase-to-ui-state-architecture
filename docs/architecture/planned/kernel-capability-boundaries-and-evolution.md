@@ -1,0 +1,538 @@
+# Kernel / Capability の意味境界と進化パターン — 設計検討記録
+
+> **Status: Proposal / Under Review（未採用の設計検討）**
+>
+> 本文は、Context 内の Kernel / Capability の意味、依存規則、成長時の責務再配置について、現時点の到達点・根拠・議論の変遷・代替案・未決事項を記録する。
+>
+> **現在有効な実装規則を変更する文書ではない。** 現行の Source of Truth は [Contexts and Domain](../02-contexts-and-domain.md)、[Structure and Ownership](../01-structure-and-ownership.md)、[Agent Architecture Rules](../../agent/architecture-rules.md)、`AGENTS.md` である。特に現行の「Capability は複数 Kernel の組み合わせが必要なときのみ」「`Capability → Kernel` のみ」という制約と、以下の有力案は一致していない。レビュー・決定・正式仕様への反映までは混同しない。
+>
+> この検討の目標は、**ミニマルな開始から大規模な機能・チーム構成まで、Context / CQ UseCase / Execution / UI の基本思想を維持しながら、意味上の責務を段階的に発見・分割・移動できること**である。どのアプリも単一の「完成形」に必ず収束するという主張ではない。
+
+## 0. 結論を先に：現時点の有力案
+
+### 0.1 二分類は維持し、分類を増やさない
+
+最上位の Domain Boundary は引き続き **Context** とする。Context 内の Domain Module は、当面 **Kernel / Capability** の二分類を維持する。`shared/` は第三の業務 Module 種別ではなく、特定 Module の単独所有では説明しにくい小さな Context 共有契約等の置き場とする。
+
+- **Kernel — Concept-oriented**: Context 内で、個々の業務能力に従属せずに説明できる基本的な Domain Concept、その意味・不変条件・関連する責務を所有する。構造として「このアプリは何を扱っているか」を明示する。
+- **Capability — Purpose-oriented**: Context 内で実現したい、意味的にまとまった業務能力・目的と、その能力を成立させる固有の Concept・契約・処理を所有する。構造として「このアプリは何ができるか／どのような業務を扱うか」を明示する。
+
+どちらも Domain Meaning を持つ。`Kernel = 型だけ`、`Capability = UseCase だけ`、`Kernel = Write`、`Capability = Read`、あるいは `Kernel = CRUD` という定義にはしない。
+
+```text
+Context
+├─ kernel/
+│  ├─ TravelPlan/
+│  │  └─ domain/                  # 基本 Concept
+│  └─ Place/
+│     └─ domain/
+├─ capabilities/
+│  ├─ TravelPlanAuthoring/       # 作成・編集を目的とする機能
+│  ├─ TravelPlanSearch/          # 検索の条件・操作
+│  └─ TravelPlanRecommendation/  # 推薦という目的
+└─ shared/
+```
+
+これは選択肢をすべて並べた**拡張可能な例**であり、必須 Scaffold ではない。
+
+### 0.2 Kernel / Capability に必須の Layer や UseCase 数は設けない
+
+双方とも、意味上の責務がある場合だけ `domain/`、`usecases/`、`infrastructure/`、`providers/`、`presentation/` を持てる。
+
+- Kernel に UseCase が**存在しなくても**よい。Domain Model のみを所有する Kernel も成立する。
+- Kernel 自身が Create / Update / Find 等の UseCase を所有してもよい。
+- Capability に QueryUseCase のみ、CommandUseCase のみ、または両方があってよい。
+- Capability は独自の Entity、検索条件、Policy、保存対象、Repository Contract、Presentation を所有できる。
+- 実装上の型が一つもなくても、Application Operation の意味・契約として独立した能力の Ownership は成立し得る。
+- Entity が ID を持つことは Kernel 昇格の必要十分条件ではない。検索条件の保存・編集が可能でも、その概念が検索能力と不可分なら Search Capability に残せる。
+- Kernel はファイル数・UseCase 数を無理に最少化しない。**意味的な凝集性を小さな単位に保つ**ことを優先する。
+
+### 0.3 Capability の「複数 Kernel 必須」条件は緩和を検討する
+
+現行規則は複数 Kernel の Concept の組み合わせを Capability の成立条件とする。しかし、複数 Kernel に依存するか、Repository をいくつ呼ぶか、Server API が何回呼ばれるかは、その Operation の意味と一致しない。
+
+有力案では、複数 Kernel を組み合わせる**固有の能力**は Capability の典型例としながらも、**単一 Kernel の Concept を利用する独立した業務能力**も Capability として認める。単純な CRUD から高度な検索へ成長したことだけで、自動的に移設を要求するものではない。
+
+### 0.4 依存は一方向の絶対規則より「公開契約・意味・実行時循環」を見る
+
+有力案（**未確定**）：
+
+| 依存元 → 依存先 | 検討中の扱い | 留意点 |
+| --- | --- | --- |
+| Capability → Kernel | 許可 | Kernel の公開 Concept / Operation 契約を使用 |
+| Capability → Capability | 許可を第一候補 | 別能力の結果・操作を再利用する理由と循環を確認 |
+| Kernel → Kernel | 許可を第一候補 | 同一 Context 内の公開 Concept や必要な Application Contract。依存の必要性を審査 |
+| Kernel → Capability | 原則禁止を維持する候補 | 基本 Concept が特定能力に従属しない性質を守る。ただし実例で再検証 |
+
+最初から「Kernel 間は ID 型だけ」という例外を規定するのは不自然。Place の名前・住所・公開 Domain Concept を本当に必要とする場合もある。反面、Kernel 間の無制限な実行時循環や内部 Infrastructure の直接 Import まで推奨するものではない。
+
+ここでの「Public Contract」は必ずしも `contracts/index.ts` や巨大 Barrel の導入を意味しない。概念の所有元に定義を残し、他 Module から使える Export と内部専用実装を明示する。公開対象の専用 Path や Lint の導入は、必要性が分かってから判断する。
+
+### 0.5 Kernel-first / Capability-first を双方の正当な出発点とする
+
+- **Kernel-first**: 何を扱うアプリか、基本 Concept がはっきりしている場合。最初は Kernel の `domain/` と `usecases/` だけでもよい。
+- **Capability-first**: 実現したい業務機能が先に分かっており、基本 Concept の独立した境界がまだ未発見の場合。Capability 内から始め、後に Kernel へ Domain Meaning を「蒸留」できる。
+- **Kernel + Capability**: すでに概念・業務機能・チームの役割が明瞭な場合。最初から双方を設けてもよい。
+
+いずれも同じ枠組みの中で責務の再配置を行える。**小さな開始が未完成で、大きなディレクトリツリーが完成品なのではない**。
+
+### 0.6 CQ と Infrastructure は直交する
+
+Query / Command は Application Operation の意味・Execution lifecycle の分類。Kernel / Capability のどちらにも片方のみ・両方があり得る。`usecases/queries/` と `usecases/commands/` は必要な場合だけ導入し、全体を最上位 CQ ディレクトリに再編しない。
+
+Query は標準 Domain Model を返しても、必要に応じて Application Query Output（Read Projection）を返してもよい。Repository / HTTP endpoint / UI ViewModel の形から Domain Ownership を機械的に逆算しない。
+
+Repository は必須 Abstraction ではない。小さな UseCase が Promise-based な HTTP API / HttpApiClient を直接利用できる余地を残す。ただし transport schema / DTO / mapper の責務や Zod 検証、UseCase の Error 解釈は消さない。既存の規則と異なる「UseCase が HTTP details を直接所有する」範囲は別途明確化する。
+
+### 0.7 当面は実装や規約へ一括反映しない
+
+本記録の結論は **有力な設計方向**であって、合意済みの新ルールではない。次の Place を含む Vertical Slice と独立レビューで分類・依存を検証し、採用したものだけ正式仕様と Agent Rules に昇格させる。
+
+---
+
+## 1. なぜこの整理が必要になったか
+
+既存の枠組み `Context → kernel/ + capabilities/ + shared/` は、最初の一つの Kernel とその UseCase を表すうえで機能していた。しかし、独立した Place を追加し、TravelPlan がその Place を目的地として参照する要件を想定すると、「Kernel 同士は独立、Capability は複数 Kernel に必要なときのみ」という分類だけでは自然な参照を表現しにくくなる。
+
+具体的には、Place が独立して作成・編集・保存可能であり、Plan は目的地 Place を参照し、Place 自体も他の Place と関連を持つ。Plan の詳細画面には、その目的地と関連する Place を表示したい。外部地図 API や AI API がない状態でも、ユーザーが関連を編集し、Server が保存できる。
+
+この要件は、単なる TypeScript Import の許可・禁止だけでなく、次を区別する必要を明らかにした。
+
+1. Domain Concept とその Owner。
+2. 別 Concept への参照という Domain 上の関係。
+3. その関係を取得・更新する Application Operation の Owner。
+4. Query で読み取りたい Projection と UI の構成。
+5. HTTP Endpoint が表現する Resource / Collection と Server 内部の処理。
+6. Module 境界に課す依存制約。
+
+この六つを常に同じ単位へ押し込むと、Kernel / Capability の配置が HTTP API 設計や画面追加のたびに揺れてしまう。
+
+## 2. DDD との対応範囲：Context と Aggregate と Kernel は別
+
+DDD の Bounded Context は言語・モデル・規則の意味が一貫する境界。同じ Bounded Context 内には複数の Aggregate が存在できる。Aggregate は主に整合性と変更の境界であり、他 Aggregate を参照する際は ID などを用いる設計が多い。
+
+ここでの **Context は最上位 Domain Boundary**。しかし **Kernel は Aggregate そのものではない**。Kernel は必要なら Domain、UseCase、Repository、Infrastructure、Presentation まで所有する Domain-oriented Module である。Capability も Layer や単なる DTO ではない。
+
+したがって、DDD Entity を持つことだけで Kernel と決めない。また「複数 Aggregate の読取を同時に行う UseCase がある」ことだけで Capability を作らない。Server の aggregate 更新・整合性・transaction と、Frontend の表示・Operation の Boundary は役割が異なる。
+
+同じ Context 内で言語を共有するからといって Kernel 間の結合を無制限にするわけではないが、各 Kernel を別々の Bounded Context のように隔離する必要もない。
+
+## 3. 最初の検討：Kernel の直接参照は許されるか
+
+### 3.1 他 Kernel の ID 型だけを特別扱いする案
+
+`TravelPlan.destinationPlaceId: PlaceId` を表すため、`TravelPlan` Kernel から `PlaceId` への `import type` を許可する、という最小例外を考えた。
+
+これは実務上扱いやすいが、ID のみを特別扱いすると、Plan 側が Place の `name`、`address`、Category 等を本当に必要とする場合にまた例外が増える。ID 型だけに閉じることは **意味的な依存の不在**を保証しない。単に String Brand を共有するだけでも Kernel の意味上の関係は存在する。
+
+結論候補は「ID だけ許可」ではなく、**他 Kernel の公開 Contract に必要な範囲で依存できる**というもの。ただし Entity 全体の安易な取り込みを推奨するものではない。
+
+### 3.2 ID を Context shared へ移す案
+
+`kernel/Place/domain/ids/PlaceId.ts` を `shared/ids/` に移すと Import Graph から Kernel 間依存が見えなくなる。しかし PlaceId の意味・生成・検証の Owner が Place であるなら、共有ディレクトリへの移動は ownership の偽装になる可能性がある。
+
+`shared/` を使うのは、特定 Kernel が所有しない **Context 全体の共同契約**が実際に存在する場合。単に複数箇所から利用される、または Import Cycle を避けたい、というだけでは shared 化しない。必要なら独立した Domain Concept が別 Kernel に育つこともあり得るが、小さな Enum ごとに Kernel を乱立させない。
+
+### 3.3 各 Kernel が自分用の外部 ID を定義する案
+
+`DestinationPlaceId` を TravelPlan 内だけに持つ方法は、他 Kernel の型 Import を避けられる。しかし同じ ID の canonical representation / validation が二重になりやすい。異なる意味を持つ「参照用 ID」として独立性を意図する場合を除き、単なる依存隠しのためには採らない。
+
+### 3.4 Public Contract の具体像
+
+Public Contract は「他 Module が依存してよい、Owner が意味・互換性を保つ契約」。
+
+```text
+kernel/Place/
+├─ domain/
+│  ├─ ids/PlaceId.ts
+│  ├─ entities/Place.ts
+│  └─ enums/PlaceCategory.ts
+├─ usecases/
+├─ infrastructure/           # 他 Kernel が Concrete 実装へ直結しない
+└─ providers/
+```
+
+定義を `domain/` に置いたまま、外部利用可能と明示した Path から Import すればよい。公開入口 `contracts/` を設ける設計も候補だが、これを必須 Scaffold や巨大 Barrel にしない。Runtime の `as const` Object を公開する場合は実行時 Import になるので、型 Import と同じ「循環してもよい」とは言えない。
+
+## 4. 循環依存：「双方向の関係」と「実行時循環」は異なる
+
+`TravelPlan` は Place を目的地に参照し、Place の詳細 UI は「この Place を利用する Plan」を表示する。この双方向の**画面要件**から、`Place` Kernel が `TravelPlan` Kernel を Import しなければならないとは限らない。
+
+```text
+Place Detail UI
+├─ PlaceFindQuery               → Place Kernel
+└─ TravelPlanListByPlaceQuery   → TravelPlan Kernel
+```
+
+TravelPlan が PlaceId を持ち、TravelPlan 側の Query が ID を条件に検索すれば成立する。Domain の関連が双方向でも、実装依存を一方向に保てるケースがある。
+
+一方、両 Kernel の Domain Type が本当に相手の ID 型を参照する場合は、Module 単位の相互依存が起こり得る。`import type` であれば生成 JavaScript の実行時 Import は消えるので、Runtime Cycle とは区別できる。しかし **Semantic Coupling は残る**。型レベルの相互参照を一律違反にはせず、なぜ必要か・Owner は妥当かを説明できることを求める。
+
+他方、UseCase / Repository / Provider が相互に呼び出し続ける実行時依存は、初期化、Error Semantics、責務、テスト、再帰的呼出しの問題を招きやすい。これを「型だけの循環」と同じ許容にしない。複数 Operation の調整が必要なら主たる Application Meaning を持つ UseCase、Capability、UI Composition、必要な Server Contract などを検討する。
+
+## 5. Capability の定義を依存数から切り離す理由
+
+### 5.1 「複数 Repository を使う UseCase」が Capability とは限らない
+
+TravelPlan を作るとき Place の実在確認が必要でも、Application Meaning は Plan 作成のままである。単純な `TravelPlanCreateUseCase` が二つの Repository を利用したという理由だけで Capability へ移すと、Plan の基本操作が所属を変える。
+
+逆に Server が `GET /api/travel-plans/:id/related-places` のような読み取り用 Resource を用意し、単一 Endpoint で関連情報を返すなら、Frontend からは一回の取得になる。Repository / HTTP Request 数は **Domain Responsibility を測る指標ではない**。
+
+### 5.2 単一 Kernel の機能でも独立能力になり得る
+
+TravelPlan の検索が高度な Criteria、保存済み条件、ランキング、検索結果の意味を持つ場合、それを独立した `TravelPlanSearch` Capability として所有するのは合理的である。`TravelPlanSearchCriteria` はまさしく Search Capability の**意味上のモデル**である。ID を持ち永続化可能になっても、検索の意味と不可分なら必ず新 Kernel に移す必要はない。
+
+ただし、単純な Find / List や検索条件が少し増えただけで、すべて Search Capability に移すこともない。所属は検索という**能力の独立性**、契約・業務方針・変更理由・所有チームの分離などから判断する。
+
+### 5.3 「単体 CRUD = Kernel、それ以外 = Capability」を見送る理由
+
+対象の Confirm / Cancel / Duplicate 等は CRUD ではなくても Concept 自身のライフサイクル操作であり、Kernel に属しても自然である。逆に Search Capability 内の Saved Criteria も Create / Update / Delete を持ち得る。CRUD、Entity の ID の有無、Query/Command のいずれも Kernel / Capability の決定的な境界にならない。
+
+## 6. Query / Command の分割を検討した結果
+
+CQRS の考え方を導入すると、Place 詳細に関連 Plan を表示するために Place Domain Model へ `TravelPlan[]` を内包させる必要はないと分かる。Query は必要に応じて別 Output を返せる。
+
+```ts
+// Canonical representation
+interface TravelPlan {
+  readonly id: TravelPlanId
+  readonly destinationPlaceId: PlaceId
+  readonly title: TravelPlanTitle
+}
+
+// Query-specific projection: Domain Entity を重複定義するものではない
+interface TravelPlanByPlaceSearchResult {
+  readonly id: TravelPlanId
+  readonly title: string
+  readonly startDate: string
+}
+```
+
+ただし、Domain Model をそのまま返して意味が一致するなら Query-only Model を毎回作らない。Query-specific Output と HTTP DTO、Presentation ViewModel は異なる Owner を持つ。
+
+`usecases/queries/` と `usecases/commands/` は、UseCase 数が増えて整理の価値が現れた場合に導入できる。`domain/` は双方が利用する Canonical Concept の所在として維持する。Query 固有 Output は必要なら `usecases/queries/` に置く。`domain/` を一律 `models/` に改称する必要はない。検索条件等の固有 Domain Meaning は Capability の `domain/` へ置ける。
+
+**Command / Query という操作分類と Kernel / Capability という Meaning / Ownership 分類は別軸**である。Query-only Kernel / Capability、Command-only Kernel / Capability を認める。フル CQRS の別 DB、Event Sourcing、Read/Write Model 全面複製を前提にしない。
+
+### 6.1 UI Composition と複合 Query の線引き
+
+以下の3ケースは同じではない。
+
+| 要件 | まず検討する Owner |
+| --- | --- |
+| Plan 詳細で Plan と関連 Place を並べる | 既存 Query を Page / PageModel で Composition |
+| Plan の Overview を一つの API から取得する | Plan を主とする Query-specific Output / QueryUseCase |
+| Plan の日程や条件から訪問候補を選定する独自の業務ルール | TravelPlanRecommendation などの Capability |
+
+一つの API が複合 Read Model を返しても、必ずしもその名称で新 Kernel / Capability を作らない。逆に独立した Relationship、例えば訪問予定・順序・日付・管理操作を所有する Concept が現れた場合は `TravelPlanVisit` 等の独立 Module も検討する。
+
+## 7. Transport、Repository、Schema とミニマル構成
+
+### 7.1 Repository の意味は「戻り値の型」では決まらない
+
+Repository の所有先は、特定の Domain Object を戻すかどうかではなく、**提供する取得・保存能力の意味**で決める。
+
+- `TravelPlanRepository` が Plan 自身の保存・基本取得を契約とするなら TravelPlan Kernel も自然。
+- `TravelPlanSearchRepository` が検索という能力固有の Contract を持つなら、戻り値が `TravelPlan[]` であっても Search Capability が自然。
+- Repository が Capability 内にあっても、そこにコード上の独自 Entity 型が必須というわけではない。
+- Server API の Resource Path は Application の Resource / Collection 形状を示すが、Frontend 内の Domain Ownership を一意に決めない。
+- Query が複数 Source の情報を必要とするからといって、Frontend に複数 Repository 呼出しを強制しない。Server が専用 Endpoint を持つ方が自然な場合もある。
+
+### 7.2 直接 HTTP を利用できる余地を残す
+
+小さい UseCase で Repository を作っても単純な Delegate が増えるだけなら、`HttpApiClient`、`$api` 等の Promise-based I/O を UseCase から直接利用する選択肢を認めたい。Query / Command 双方に共通する。**ミニマル構成へ適合できることが目的**であり、すべての機能に Repository や専用 API Adapter を義務付けるべきではない。
+
+ただし、通信の Transport DTO を Domain / Application Model と混同しない、Zod で Request/Response Boundary を検証する、UseCase が lower-level Error を解釈する、UseCase の中で `useFetch` / `useAsyncData` や Vue Reactivity を使わない等の既存 Invariant は維持する。
+
+```text
+Small:
+Query / Command UseCase
+    → HttpApiClient / $api
+    → validated HTTP Boundary
+
+Extended:
+Query / Command UseCase
+    → Repository / Context Infrastructure
+    → HttpApiClient
+    → validated HTTP Boundary
+```
+
+HTTP Schema は Transport Boundary の責務。Client Context の `infrastructure/schemas/` 等を所有元とし、UseCase の Input / Output を HTTP DTO と兼用しない。UseCase が直接 Client を利用するときに Endpoint / Schema / Mapper の詳細が UseCase に混入して複雑化したら、Infrastructure Adapter / Repository の導入を検討する。**UseCase から Infrastructure Schema を直接 Import する依存をどこまで許容するかは正式規約上の確認事項**である。
+
+### 7.3 Nuxt / Vue の UI 境界は維持する
+
+`QueryUseCase → createQueryExecution → Nuxt AsyncData → Reactive State` と、`CommandUseCase → createCommandExecution → Custom CommandExecution → Reactive State` は変えない。
+
+Kernel / Capability 間で UseCase を移動しても、UseCase が Imperative Application Operation であり、Execution が UI 向け State Adapter である境界は維持する。複数 Query の Data/Status/Error を UI で組み立てるときも既存 Execution State の別 Ref への Mirror を前提にしない。
+
+## 8. Capability-first と Kernel-first の再評価
+
+当初は「Kernel を先に発見し、複数 Kernel から Capability が生まれる」という流れを主に想定していた。しかし、実際には **業務上やりたいことの方が先に明瞭**で、実装を通じて独立した基本 Concept が見えてくることがある。
+
+```text
+Capability-first:
+TravelPlanOperations
+  domain / usecases
+      ↓ 別能力や共通ルールが明確になる
+kernel/TravelPlan
+  domain (共有される canonical meaning)
+capabilities/
+  TravelPlanAuthoring
+  TravelPlanSearch
+
+Kernel-first:
+kernel/TravelPlan
+  domain / usecases
+      ↓ 機能が固有の責務へ分化する
+kernel/TravelPlan
+  domain / basic operations (必要なら)
+capabilities/TravelPlanSearch
+  own domain / usecases / infrastructure
+```
+
+Kernel は「必ず最初に存在する土台」でなくてもよい。Capability の具体的業務を通じて **特定 Capability に従属しない Domain Concept を蒸留した結果**として現れてよい。逆に基本 Concept が既知なら、初めから Kernel に置く方が素直な場合もある。
+
+注意すべきは、**共有されたから Kernel** ではなく、**意味・ルールが個々の能力から独立し、Kernel が Ownership を担う方が自然だから Kernel** ということ。単に利用箇所や Team が増えたための移動は自動化しない。
+
+## 9. 命名と進化の例：Operations / Authoring / Lifecycle / Search
+
+名称はファイルサイズや HTTP method より、所有する Meaning を表す。推奨候補のニュアンスは次のとおり。
+
+| Name | 意味上の焦点 | 注意点 |
+| --- | --- | --- |
+| `XxxOperations` | 対象の広い基本操作を暫定的に束ねる | 成長したら必ず分割するという手順にはしない。永続的な万能置き場にも注意 |
+| `XxxAuthoring` | 内容の作成・編集・構築 | 汎用検索・状態遷移まで含めない |
+| `XxxLifecycle` | 確定・取消・公開・終了等の状態遷移 | 全 CRUD を意味する名前ではない |
+| `XxxSearch` | 検索条件・探索・検索結果の意味 | 単なる Find 一つを必ず別能力にしない |
+| `XxxRecommendation` | 評価・推薦・候補選択 | Read のみでも、業務方針の固有性で成立 |
+| `XxxManagement` | 対象の総合管理 | 広範で肥大化しやすい。具体的意味が明らかなら別名を優先 |
+
+`Control` は権限制御・状態制御とも読めるため、一般的な Create / Update / Find の束には第一候補としない。これらの語彙は強制的な一式の Scaffold ではなく、**Responsibility に対する Vocabulary / Naming Pattern** として評価する。
+
+例えば最初は `TravelPlanOperations` に Create / Update / Find をまとめ、後に Authoring / Search / Lifecycle に分けてもよいし、最初から役割が明確なら直接その Capability を作ってもよい。
+
+### 9.1 FindUseCase の自然な帰属は一通りではない
+
+`TravelPlanFindUseCase` がどこにいるべきかは、「Find は Query」という分類だけで決まらない。
+
+| 状況 | 配置候補 | 理由 |
+| --- | --- | --- |
+| Plan 自身の基本取得。複数の用途が自然に利用 | `kernel/TravelPlan/usecases/` | Concept 自体に凝集する基本 Operation |
+| 編集対象のロードという目的に不可分 | `capabilities/TravelPlanAuthoring/usecases/` | Authoring の業務操作として一体 |
+| 検索結果の特定 Projection / 詳細表示に固有 | `capabilities/TravelPlanSearch/usecases/` | Search 固有の Read Contract |
+
+こうした分岐は、必ずしも任意選択ではない。**利用目的、返す契約、変更理由、独立した再利用要件**が違えば自然な Owner も違う。すべての Find を Kernel に強制したり、すべてを Search に移動させるのは避ける。
+
+### 9.2 Repository の分割・移動にも決まった一方向はない
+
+`TravelPlanHttpApi` が基本 Find と検索を兼務し、検索責務が独立したら、検索用 Adapter / Repository Contract だけ Capability に分割できる。基本取得まで一括移動する必要はない。
+
+一方、複数 Capability が同じ意味の基本取得契約を必要とし、Kernel がその Contract を所有する方が自然になれば、Repository Contract / Implementation の Ownership を Kernel に整理することも可能。重要なのは当初配置がどこだったかより、**現時点の意味と依存理由**である。
+
+## 10. 成長時に拡張する「枠」と、そこへ至る複数の経路
+
+この設計の目標は、全アプリが以下の全ディレクトリを作ることではない。
+
+```text
+Context/
+├─ kernel/<Concept>/
+│  ├─ domain/
+│  ├─ usecases/
+│  ├─ infrastructure/
+│  ├─ providers/
+│  └─ presentation/
+├─ capabilities/<Purpose>/
+│  ├─ domain/
+│  ├─ usecases/
+│  ├─ infrastructure/
+│  ├─ providers/
+│  └─ presentation/
+└─ shared/
+```
+
+必要になる責務の**配置先を先に定義**しつつ、何をいつ作るかは具体的 Application の要件・理解度・Team 境界・変更圧力によって決める。
+
+### パターン A：基本 Concept が初めから明確
+
+```text
+Start:
+kernel/TravelPlan/
+  domain/
+  usecases/       # Create / Update / Find
+
+Growth:
+kernel/TravelPlan/
+  domain/
+  usecases/       # 基本取得は残す場合
+
+capabilities/TravelPlanSearch/
+  domain/         # Criteria 等
+  usecases/       # Search Query
+  infrastructure/
+```
+
+**Trigger**: 独立した検索条件、専用の契約、固有の変更理由が発見された。**Alternative**: 検索が Plan に強く凝集し続けるなら Kernel 内で拡張する。
+
+### パターン B：まず業務能力だけが明確
+
+```text
+Start:
+capabilities/TravelPlanOperations/
+  domain/
+  usecases/
+
+Growth:
+kernel/TravelPlan/
+  domain/
+
+capabilities/TravelPlanAuthoring/
+  usecases/
+
+capabilities/TravelPlanSearch/
+  domain/
+  usecases/
+```
+
+**Trigger**: 複数能力に依存しない共有の基本 Domain Meaning が明確になった。**Alternative**: 独立 Concept がまだ必要なければ Capability の中で完結させる。
+
+### パターン C：仕様と Owner が初めから確定
+
+```text
+Start:
+kernel/
+  TravelPlan/
+  Place/
+capabilities/
+  TravelPlanAuthoring/
+  TravelPlanSearch/
+  TravelPlanRecommendation/
+```
+
+**Trigger**: 初期から独立した Model / Contract / 業務目的が説明でき、Team や変更理由の分離も実益を持つ。**Alternative**: 抽象を必要以上に先回りで用意しない。
+
+### パターン D：複合的な画面から新能力が発見される
+
+```text
+Start:
+UI/Page
+  → TravelPlanFindQuery
+  → PlaceRelatedListQuery
+
+Growth candidate 1:
+TravelPlanOverviewQuery       # 主たる意味が Plan 詳細の取得
+
+Growth candidate 2:
+capabilities/TravelPlanRecommendation/
+  domain/
+  usecases/                  # 独自の選定・推薦業務
+
+Growth candidate 3:
+独立した Visit Concept        # 日付・順序・追加/削除等
+```
+
+**Trigger**: 単なる表示 Composition を超える固有の Application Meaning が成立した。**Alternative**: 結合表示だけなら Page / PageModel の Query Composition に留める。
+
+### パターン E：責務は変えず、内部の密度だけ増える
+
+UseCase が多数になったら `usecases/queries/` / `commands/`、検索専用 DTO / Schema / Mapper が複雑になったら所有元の `infrastructure/` 内で分割する。**Module 境界を移動せずに肥大化を解消することも正当**である。
+
+以上は進化「候補」であり、あらゆる経路が単一の完成ツリーへ必ず収束することは主張しない。何をどこへ移すかより、**どんな変化を Trigger として分割するか、移さない代替案は何か**を重視する。
+
+## 11. 他の Frontend Architecture を参照して得た示唆
+
+Feature-first / Domain-first の一般的な構造も、業務・機能単位の凝集を優先し、技術レイヤーだけを最上位に並べない傾向がある。
+
+Feature-Sliced Design（FSD）は Entity / Feature / Widget / Page 等の分類と依存規則を結び付ける。Entity 同士の関係の例外的な公開 Cross-import が議論されるほど、現実の Domain 参照は単純な一方向分離だけでは扱いにくい。
+
+Nx の Library Design では、Business Scope（何について）と Library Type（feature / data-access / ui 等、どんな役割）を独立して指定し、Project / Library の依存境界を検査できる。ただし本 Architecture も `Context → Kernel/Capability → domain/usecases/infrastructure/presentation` という**所属と Responsibility の別軸**を既に持っている。Nx との主な違いは、独立した Library / Project 境界の粒度と tooling である。
+
+別デザイン・別画面から同じデータが欲しい場合、同じ意味の UseCase / Data-access を共有すればよい。Feature/UI ごとの複製は要求されない。一方、本当に別 Context の異なる意味で同じ API を呼ぶなら、Context ごとの Query Output / Domain Representation を持つ選択肢もある。
+
+複合 Query がどの Scope / Library に属するかという Ownership 問題は Nx でも消えない。どの方法にも「意味・独立性・変更理由」という抽象的な判断が残る。分類の有用性は、判定が完全に機械化できることではなく、**成長時に取れる構造・依存制約・移動判断の語彙が共有されること**にある。
+
+参考（比較対象の概念説明であり、この Repository の採用仕様ではない）：
+
+- [Feature-Sliced Design — Overview](https://feature-sliced.design/docs/get-started/overview)
+- [Nx — Monorepo folder structure](https://nx.dev/docs/kb/folder-structure)
+- [Nx — Project size](https://nx.dev/docs/kb/project-size)
+
+## 12. 二分類を残す利益、横並び Module との比較
+
+```text
+Two types:
+Context/
+  kernel/TravelPlan/
+  kernel/Place/
+  capabilities/TravelPlanSearch/
+
+Single category:
+Context/
+  modules/TravelPlan/
+  modules/Place/
+  modules/TravelPlanSearch/
+```
+
+横並び Module でも、Public API、依存 Graph、意味的な Owner、チーム単位、テスト分離によって十分に大きなシステムを実現できる。Kernel / Capability が性能や大規模化を保証するわけではない。
+
+二分類を残す実益は **Context 内の基本 Concept と、業務能力群を File Tree で即座に見渡せること**、**Kernel → Capability の依存を原則禁止して基本概念を追加機能から保護できること**、**チームが Capability を所有し Kernel の公開 Meaning を共有する進化先を示せること**である。
+
+コストは、分類境界に判断の余地が残り、成長に伴い再配置が発生し得ること。対策は三分類目を安易に増やすことではなく、分類の理由を説明できること、移動の Trigger を記録すること、機械的に守れる依存制約を守ること。
+
+`shared/` はこの二分類と同種の Domain Module ではなく、小さな Context 共有契約の所有形態とする。Workflows、Projections、Features、Integrations、Policies 等の第三・第四のトップレベル分類は、現状では Kernel / Capability 内の Operation や Responsibility で表現できる。固有の Dependency Rule と Ownership が繰り返し必要になった場合のみ増設を検討する。
+
+## 13. 依存とチーム規模の運用上の含意
+
+複数 Team が、それぞれ `TravelPlanAuthoring` / `TravelPlanSearch` / `TravelPlanRecommendation` を所有し、`TravelPlan` / `Place` Kernel を共通 Meaning として利用する構成は有力。各 Team が同じ canonical Model を独自に複製しなくて済む。
+
+ただし共有 Kernel の変更は複数 Team に影響するため、公開 Contract の安定性、変更時の連携、依存検査、必要になったときの CODEOWNERS 等は別途必要になる。Capability 同士が公開 UseCase や取得結果を利用することも認める方向だが、互いの内部実装や UI State を直接使い回すことは区別する。
+
+Runtime の循環や不適切な参照が続くなら、その関係の主語（どちらが主たる Application Meaning を所有するか）、上位での Composition、より適切な Module 再編を検討する。すべての依存違反を新 Shared Module で迂回することは避ける。
+
+## 14. 議論の変遷（判断理由の連鎖）
+
+この節は発言者の区別ではなく、設計仮説がどう変化したかを記録する。
+
+1. **当初の構造**: Context を最上位境界、Kernel を独立した Core Domain、Capability を複数 Kernel が必要な場合のみ導入するとした。`Capability → Kernel` を中心とする強い依存規則を設けた。
+2. **第2 Kernel の検討**: Place の独立管理、Plan の Destination としての Place 参照、Place 同士の関連という具体例が、Kernel の厳格な独立性と緊張した。
+3. **ID だけの例外**: `PlaceId` の Import のみ認める考えを試したが、Place の名前・住所など Domain Contract 全体への自然な依存を説明できなかった。
+4. **Shared への移動**: ID を Context shared に移す方法を考えたが、Concept の Owner が不明瞭になるため、依存を隠すための移動は避ける方向になった。
+5. **循環を全面禁止できるか**: 双方向の業務関連と実行時 Import Cycle が同義ではないと分かった。Query で逆引きすれば相互 Module Import が不要な場合もあり、型 Import の循環と実行時呼出しの循環を区別した。
+6. **Capability の判定に Repository 数を使えるか**: 一つの UseCase が複数 Repository を利用するだけでは固有能力にならない。Server の単一 Endpoint が複合情報を返す場合もあるため、I/O 数に基づく分類を退けた。
+7. **高度な検索・保存検索条件**: SearchCriteria は独立した意味を持ち、Capability 側の Domain Model として成立し得る。CRUD や Entity ID の有無で Kernel へ強制移動する規則は不安定だと分かった。
+8. **CQRS / Read Model**: 読み取り表示に必要な複合結果は Query-specific Output で扱え、Domain Model の相互内包を必要としない。全面 Read/Write 分離や DB 分割は導入しない。
+9. **Directory CQ 分割**: `usecases/queries` / `commands` は可能だが、共有 `domain/` を維持するなら既存構造との差は小さい。CQ は Kernel / Capability と別軸であると整理した。
+10. **Repository を必須にしない背景**: ミニマルな機能に無意味な Delegate / Adapter を要求しないため、UseCase からの直接 Promise-based I/O を許容する可能性を確認した。Transport validation / ownership は維持する。
+11. **他方式との比較**: Feature-first、FSD、Nx 等を比較した結果、いずれにも意味的 Ownership を判断する場面は残り、分類規則がすべてを機械的に決めないと分かった。また現 Architecture も Domain Scope と Responsibility を分離済みだった。
+12. **Team と機能責務**: 一つの能力を一つの Team が所有する場合、Capability と Kernel の共有 Concept という分担が有用であると分かった。Capability 同士の依存を禁止する必然性も薄くなった。
+13. **Kernel-first への疑問**: 機能の方が先に発見され、そこから標準 Domain Meaning が Kernel に抽出される流れもあると分かった。Kernel-first / Capability-first の双方向進化を認める方向になった。
+14. **Operations からの命名・分割**: 一度広くまとめてから Authoring / Search / Lifecycle に分ける方法を、固定のステップではなく命名と責務の進化パターンとして捉えた。
+15. **二分類と三分類目の検討**: Workflows / Projections / Integrations 等を独立の最上位区分にする利益は現時点で小さい。Kernel / Capability + 共有責務の階層を維持する方が分かりやすいという有力な判断に至った。
+16. **到達した設計目標**: 固定の大規模 Scaffold を全アプリに強制するのではなく、拡張先の意味ある「枠」と、そこへ至る複数の Evolution Pattern を提示する方が実践的だという整理になった。
+
+## 15. 未決事項・レビューしてほしいこと
+
+**A. 正式な定義**: Kernel の「特定 Capability に依存せず成立する基本 Concept」、Capability の「特定業務目的と固有 Concept」という区別は、実例で安定して判断できるか。Kernel は不可分な Entity 一つではなく「意味的に凝集した最小限の責務単位」とすべきか。
+
+**B. 依存表の厳密さ**: Kernel → Kernel、Capability → Capability の許可範囲、Kernel → Capability の禁止継続、Public Contract の定義、型のみの相互参照と実行時循環の検査方法。Type-only の相互依存を許容しても、運用上どこで警告を出すべきか。
+
+**C. Find / Search の Owner**: 基本 Find を Kernel に残す、Authoring に含める、Search に含める各パターンの Trigger と、重複した取得契約をいつ分離するか。
+
+**D. Kernel / Capability の蒸留・分割**: Kernel-first と Capability-first が、同一 Context の言語・契約の整合性を損なわずに発展できるか。共有の度合いではなく Meaning の独立性を判定する具体的なレビュー項目。
+
+**E. Repository と Schema**: Repository を省略した直接 HTTP I/O で、HTTP Method/URL/DTO/Schema を UseCase 内にどこまで置いてよいか。Schema の Path/Owner と TypeScript import の層間規則を、過剰な Adapter を作らずに保てるか。
+
+**F. Server/API と Query Projection**: 複合 Query を一つの Endpoint から返す場合でも Capability を不要とする境界、永続化の Relationship をどこへ置くか、SSR/QueryExecution の契約との整合。
+
+**G. Naming / Patterns**: Operations / Authoring / Search / Lifecycle 等の命名語彙を推奨例としてどこまで文書化するか。「名前が広い」ときの分割判断を具体化できるか。
+
+**H. 二分類の実益**: 横並びの Domain Module と比較して、Core Concept と Purpose-oriented Capability を即座に識別でき、依存を制御できるという便益が、分類コストを上回るか。第三分類を追加しないことは妥当か。
+
+**I. 実証順序**: Place の Domain Relationship → Plan からの参照 → 関連 Plan / Place の Query → 業務意味を持つ複合能力、のように小さな Vertical Slice で検証し、合意した Rule のみ [Structure and Ownership](../01-structure-and-ownership.md)、[Contexts and Domain](../02-contexts-and-domain.md)、[Agent Architecture Rules](../../agent/architecture-rules.md) へ反映する。全体再編は前提としない。
+
+## 16. 文書の扱いと判断の記録
+
+本書は、採否を偽装しないための **検討・思考の変遷** の記録である。正式仕様と矛盾する候補は、採用されるまで候補のままとする。新しい Rule が確定したら正式仕様と Coding Agent 規約を同期し、本書には採用・不採用・保留と理由を残す。
+
+判断が変わること自体は問題ではない。問題となるのは、責務を変更する理由が説明できず、同じコードが依存規則を通すためだけに Kernel と Capability を往復すること、または Domain Meaning の Owner が不明なまま shared や UI に逃がされることである。
+
+基本姿勢は、**Semantic Ownership を明示し、ミニマルな開始を許容しつつ、必要なときに同じ Context / Kernel / Capability / CQ Execution の語彙で安全に成長できるようにする**ことである。
