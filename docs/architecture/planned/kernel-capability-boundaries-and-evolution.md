@@ -422,7 +422,7 @@ kernel/TravelPlan/
   usecases/       # 基本取得は残す場合
 
 capabilities/TravelPlanSearch/
-  domain/         # Criteria 等
+  domain/         # 少し複雑な Criteria 等
   usecases/       # Search Query
   infrastructure/
 ```
@@ -459,17 +459,30 @@ capabilities/TravelPlanOperations/
 Start:
 kernel/TravelPlan/
   domain/
-  usecases/             # Find 等
+    entities/TravelPlan.ts
+  usecases/
+    useTravelPlanFindUseCase.ts
 
 Growth:
 kernel/TravelPlan/
-  domain/               # Entity / Value Object / Domain Rule / Repository Contract
-  usecases/             # Find / List / Create / Update 等
+  domain/
+    entities/TravelPlan.ts
+    value-objects/TravelPlanTitle.ts
+    TravelPlanContent.ts
+    TravelPlanPeriod.ts       # 必要になった Domain Rule の例
+    repositories/TravelPlanRepository.ts
+  usecases/
+    useTravelPlanFindUseCase.ts
+    useTravelPlanListUseCase.ts
+    useTravelPlanCreateUseCase.ts
+    useTravelPlanUpdateUseCase.ts
+    inputs/                   # 専用 Input が必要なら
+    errors/
   infrastructure/
   providers/
   presentation/
 
-# 新しい業務目的が独立しなければ Capability は不要
+# 独立した Capability が不要なら capabilities/ 自体を設けない
 ```
 
 初期には取得だけだった Kernel に、作成・更新・一覧、Domain の制約や値の表現、I/O、Presentation が加わっても、それぞれの責務が **TravelPlan という基本 Concept の意味に凝集している**なら、Kernel 内で完結した発展でよい。これは単なるファイル数の増加ではなく、**Kernel が所有する業務機能の充実**である。
