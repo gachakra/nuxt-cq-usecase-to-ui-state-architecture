@@ -81,7 +81,7 @@ export function useGreetingFindUseCase(): QueryUseCase<void, string> {
 }
 ```
 
-`app/pages/greeting.vue`:
+`app/ui/pages/greeting.vue`:
 
 ```vue
 <script setup lang="ts">
