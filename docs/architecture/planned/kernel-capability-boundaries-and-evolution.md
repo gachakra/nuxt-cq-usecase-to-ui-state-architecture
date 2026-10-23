@@ -29,9 +29,10 @@ Context
 │  └─ Place/
 │     └─ domain/
 ├─ capabilities/
-│  ├─ TravelPlanAuthoring/       # 作成・編集を目的とする機能
-│  ├─ TravelPlanSearch/          # 検索の条件・操作
-│  └─ TravelPlanRecommendation/  # 推薦という目的
+│  ├─ TravelPlanOperations/      # 作成・編集・検索をひとまずまとめる
+│  ├─ PlaceOperations/           # Place に関する業務操作
+│  ├─ TravelPlanVisitPlanning/   # Plan と Place の組み合わせに固有の能力
+│  └─ TravelPlanRecommendation/  # 推薦という独立目的
 └─ shared/
 ```
 
