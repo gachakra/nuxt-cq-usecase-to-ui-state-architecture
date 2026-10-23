@@ -12,6 +12,20 @@
 
 ## 0. 結論を先に：現時点の有力案
 
+**この Proposal で変えない中心原則**は **Imperative CQ UseCases → Reactive Execution State → Declarative UI** である。Repository を置くか、Kernel / Capability をどの粒度で切り出すかは、その原則とは別の選択である。小さなアプリでも UI が HTTP / Repository を直接操作する設計へ戻さず、Query / Command UseCase を Application Operation として維持し、UI への接続にはそれぞれの Execution を使う。これはミニマルな開始から大規模化まで共通する。
+
+```text
+Declarative UI
+    ↕ Reactive Execution State
+QueryExecution / CommandExecution
+    ↓ imperative execute
+QueryUseCase / CommandUseCase
+    ↓ Promise-based I/O
+Infrastructure / Repository（必要な責務だけ導入）
+    ↓
+HTTP boundary（Transport DTO・Zod・Mapper）
+```
+
 ### 0.1 二分類は維持し、分類を増やさない
 
 最上位の Domain Boundary は引き続き **Context** とする。Context 内の Domain Module は、当面 **Kernel / Capability** の二分類を維持する。`shared/` は第三の業務 Module 種別ではなく、特定 Module の単独所有では説明しにくい小さな Context 共有契約等の置き場とする。
@@ -274,26 +288,27 @@ Repository の所有先は、特定の Domain Object を戻すかどうかでは
 - Server API の Resource Path は Application の Resource / Collection 形状を示すが、Frontend 内の Domain Ownership を一意に決めない。
 - Query が複数 Source の情報を必要とするからといって、Frontend に複数 Repository 呼出しを強制しない。Server が専用 Endpoint を持つ方が自然な場合もある。
 
-### 7.2 直接 HTTP を利用できる余地を残す
+### 7.2 Repository の省略と Transport 責務の省略は別の判断
 
-小さい UseCase で Repository を作っても単純な Delegate が増えるだけなら、`HttpApiClient`、`$api` 等の Promise-based I/O を UseCase から直接利用する選択肢を認めたい。Query / Command 双方に共通する。**ミニマル構成へ適合できることが目的**であり、すべての機能に Repository や専用 API Adapter を義務付けるべきではない。
-
-ただし、通信の Transport DTO を Domain / Application Model と混同しない、Zod で Request/Response Boundary を検証する、UseCase が lower-level Error を解釈する、UseCase の中で `useFetch` / `useAsyncData` や Vue Reactivity を使わない等の既存 Invariant は維持する。
+この Architecture は**ミニマルな構成から大規模な構成への発展**を想定する。小さい UseCase に対して Repository Interface / Implementation を常設し、単純な Delegate を増やす必要はない。**省略できるのは Repository の Abstraction であり、UseCase と Execution による UI / Application 境界ではない**。Query / Command の双方に同じ方針を適用する。
 
 ```text
-Small:
-Query / Command UseCase
-    → HttpApiClient / $api
-    → validated HTTP Boundary
+Minimal:
+UI → QueryExecution / CommandExecution
+   → QueryUseCase / CommandUseCase
+   → Context Infrastructure の小さな I/O 関数（Repository なし）
+   → HttpApiClient / $api → validated HTTP Boundary
 
 Extended:
-Query / Command UseCase
-    → Repository / Context Infrastructure
-    → HttpApiClient
-    → validated HTTP Boundary
+UI → QueryExecution / CommandExecution
+   → QueryUseCase / CommandUseCase
+   → Repository Contract → Infrastructure Implementation
+   → HttpApiClient / $api → validated HTTP Boundary
 ```
 
-HTTP Schema は Transport Boundary の責務。Client Context の `infrastructure/schemas/` 等を所有元とし、UseCase の Input / Output を HTTP DTO と兼用しない。UseCase が直接 Client を利用するときに Endpoint / Schema / Mapper の詳細が UseCase に混入して複雑化したら、Infrastructure Adapter / Repository の導入を検討する。**UseCase から Infrastructure Schema を直接 Import する依存をどこまで許容するかは正式規約上の確認事項**である。
+小さい Infrastructure 関数は Repository の一式を導入せず、必要な通信・Schema・Mapper の Ownership を閉じ込める一例であり、**全 UseCase に専用関数を機械的に要求する規則ではない**。いずれの場合も HTTP Request / Response DTO と Domain / Application Input・Output を混同せず、Transport Boundary で Zod Schema を適用し、必要な Mapper は Context Infrastructure が所有する。UseCase は lower-level Error を Application Meaning に解釈し、Vue / Nuxt Reactive API や `useFetch` / `useAsyncData` を使用しない。
+
+一方、さらに小さく `UseCase → HttpApiClient / $api` とする**直接 Promise-based I/O 案**は、別の未決事項として残す。HTTP Method / URL、Schema の指定・実行、Mapper、Transport Error の扱いまで UseCase に移してよいかは、Repository 省略の可否からは導けない。現行の Transport Specification は通信詳細を Context Infrastructure に置くため、直接案を採用するなら許す Transport 詳細と元の Owner、HTTP Boundary の検証保証を明示してから判断する。**Module 間依存の緩和とも別の採否判断**である。
 
 ### 7.3 Nuxt / Vue の UI 境界は維持する
 
@@ -741,7 +756,7 @@ Runtime の循環や不適切な参照が続くなら、その関係の主語（
 
 **D. Kernel / Capability の蒸留・分割**: Kernel-first と Capability-first が、同一 Context の言語・契約の整合性を損なわずに発展できるか。共有の度合いではなく Meaning の独立性を判定する具体的なレビュー項目。**複数 Kernel の利用を切り出しの有力なシグナルとして評価しつつ、必要条件・十分条件へ戻さない区別**が実例で有効か。
 
-**E. Repository と Schema**: Repository を省略した直接 HTTP I/O で、HTTP Method/URL/DTO/Schema を UseCase 内にどこまで置いてよいか。Schema の Path/Owner と TypeScript import の層間規則を、過剰な Adapter を作らずに保てるか。
+**E. Repository と Schema**: Repository Interface / Implementation の省略と、UseCase に HTTP Method / URL / DTO / Schema / Mapper の Ownership を移すことは別の判断。小さな Context Infrastructure 関数で Transport Boundary を保つ構成と、UseCase による直接 Promise-based I/O の許容範囲を比較し、Schema の Path / Owner・検証保証・層間依存を明確にする。いずれも UI → Execution → UseCase の境界は維持する。
 
 **F. Server/API と Query Projection**: 複合 Query を一つの Endpoint から返す場合でも Capability を不要とする境界、永続化の Relationship をどこへ置くか、SSR/QueryExecution の契約との整合。
 
