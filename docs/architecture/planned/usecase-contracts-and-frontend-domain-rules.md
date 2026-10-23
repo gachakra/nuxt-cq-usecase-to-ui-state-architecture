@@ -19,9 +19,11 @@ QueryUseCase   → createQueryExecution   → Nuxt AsyncData
 CommandUseCase → createCommandExecution → Custom CommandExecution
 ```
 
+**この契約と Execution / Declarative UI の接続が最小の核**であり、UseCase の結果が Domain Entity である必要はない。Query の Output は単純な値や Application 固有の Result でよく、Command に戻り値がなくても Execution の lifecycle を利用できる。`domain/`、Repository、Schema、Mapper、専用 Input / Output ファイル、複数の Layer は **最初から一式そろえる必須 Scaffold ではない**。Repository のみで `domain/` がない、Domain Rule のみで Repository がない、といった構成も成立する。外部 I/O がなければ Transport Schema 自体が不要だが、HTTP Boundary がある場合の Zod 検証は現行 Transport Specification に従う。
+
 `usecases/queries/` / `usecases/commands/` は、UseCase が増えて分類が有益になったときだけ導入できる。Filesystem 上に別ディレクトリがないからといって CQ 分離が不成立になるわけではない。反対に、ディレクトリだけを分けても CQ Execution の semantics が正しくなければ目的を達しない。
 
-基本の有力案：
+必要な責務が増えた場合の拡張例（初期状態の必須構造ではない）：
 
 ```text
 Kernel or Capability/
@@ -302,9 +304,11 @@ ID を除いた変更候補の field と値型を表す **Domain Change Set / Vo
 
 Repository の抽象契約は Domain の語彙・保存・取得能力を定義する意味で、**広い Domain Model の構成要素**と呼び得る。ただし Entity / Value Object のような「対象の状態・値を表す Model」とは責務が違う。
 
-- `domain/repositories/TravelPlanRepository.ts`：Domain vocabulary の Repository Contract。
+- `domain/repositories/TravelPlanRepository.ts`：Domain vocabulary の Repository Contract が実際にある場合の例。
 - `infrastructure/`：HTTP 等への具体的な Repository Implementation。
 - Capability 固有の検索・保存契約は、返り値が Kernel Entity でもその Capability が意味上の Owner になり得る。
+
+**Repository があることは `domain/` の存在を必須にしない。** 例えば Domain Entity を定義せず、UseCase の Query Output を取得する Repository が必要なら、Application 契約として必要な Interface を UseCase 側で所有し、Implementation を Infrastructure 側で所有できる。独立 Interface が不要なら具体的 Repository のみでもよく、配置は Dependency Boundary と実際の責務によって決める。「Repository は必ず `domain/repositories/`」という File Tree の規則にはしない。
 
 戻り値の型、Infrastructure 技術、Repository 利用数だけで所属を決めない。
 
