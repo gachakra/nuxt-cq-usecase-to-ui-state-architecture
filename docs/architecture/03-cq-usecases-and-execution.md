@@ -67,13 +67,12 @@ const greetingResponseSchema = z.object({
 /**
  * QueryUseCase は Promise で結果を返し、Vue の Reactive API を使用しない。
  * この概念例では HTTP 通信と検証を一か所にまとめている。
+ * （本来は catch して Application Meaning を持つ Error に変換）
  */
 class GreetingFindUseCase implements QueryUseCase<void, string> {
   public async execute(_query: void): Promise<string> {
     const response = await $fetch<unknown>('/api/greeting')
     return greetingResponseSchema.parse(response).message
-
-    // 本来は catch して Application Meaning を持つ Error に変換する。
   }
 }
 
