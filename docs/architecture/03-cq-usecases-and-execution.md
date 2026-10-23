@@ -38,6 +38,63 @@ Router / toast / modal / focus 等の UI 操作 を UseCase が所有しない�
 
 具体的な UseCase は Context が所有し、Architecture 共通の `QueryUseCase` / `CommandUseCase` 契約 は `app/framework/cq-execution/` が所有する。
 
+## 最小実装例：UseCase → Execution → UI
+
+この Architecture の核は **Imperative CQ UseCases → Reactive Execution State → Declarative UI** である。小さな機能でもこの境界を維持する一方、`domain/`、Repository、HTTP、Schema、Mapper、専用の Input / Output 型などを一式そろえる必要はない。
+
+次の例は、**通信も Domain Model も持たず、文字列を返すだけの Query** を UI に接続する。実行可能な形を示すために UseCase と Page を分けるが、例示したファイル構成をすべての機能へ要求するものではない。
+
+`app/contexts/Demo/kernel/Greeting/usecases/useGreetingFindUseCase.ts`:
+
+```ts
+import type { QueryUseCase } from '~/framework/cq-execution/usecases/QueryUseCase'
+
+/**
+ * UI や Nuxt の Reactive API を知らない、最小の QueryUseCase。
+ * Domain / Repository / HTTP がなくても Application Operation は成立する。
+ */
+class GreetingFindUseCase implements QueryUseCase<void, string> {
+  public async execute(_query: void): Promise<string> {
+    return 'Hello!'
+  }
+}
+
+export function useGreetingFindUseCase(): QueryUseCase<void, string> {
+  return new GreetingFindUseCase()
+}
+```
+
+`app/pages/greeting.vue`:
+
+```vue
+<script setup lang="ts">
+import { useGreetingFindUseCase } from '~/contexts/Demo/kernel/Greeting/usecases/useGreetingFindUseCase'
+import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
+
+const greetingFindUseCase = useGreetingFindUseCase()
+const greetingFindQuery = createQueryExecution(
+  'demo-greeting-find',
+  greetingFindUseCase,
+  () => undefined,
+)
+
+// Ref を分割代入するだけなので、Execution State のコピーにはならない。
+const { data, hasData, isError, isPending } = greetingFindQuery
+</script>
+
+<template>
+  <p v-if="isPending">Loading...</p>
+  <p v-else-if="isError">取得に失敗しました</p>
+  <p v-else-if="hasData">{{ data }}</p>
+</template>
+```
+
+この例の `QueryUseCase<void, string>` は Input を必要とせず、Output も単純な `string` でよいことを示す。`createQueryExecution` は既定で Nuxt AsyncData を使って自動実行し、取得結果と lifecycle を Reactive State として公開する。実際の業務要件が増えたときにだけ、必要な Domain Concept や I/O の責務を追加すればよい。Command では同じ境界の下で `createCommandExecution` と Custom CommandExecution を利用し、Query の AsyncData を流用しない。
+
+**template 内の Ref**：トップレベルに取り出した `isPending` / `data` / `hasData` 等は自動アンラップされる。一方、`greetingFindQuery` は通常のオブジェクトであり、その内部の `isPending` は Ref のままなので、分割代入しない場合は `v-if="greetingFindQuery.isPending.value"` とする。`v-if="greetingFindQuery.isPending"` では Ref オブジェクトそのものが truthy となり、意図した loading 判定にならない。
+
+このサンプルは通信を持たない最小例であり、HTTP Boundary を実装する場合の既存 Transport 規約（Context Infrastructure での Schema / Mapper の Ownership と Zod による検証）を変更しない。
+
 ## QueryExecution（クエリの実行状態）
 
 ```text
