@@ -115,7 +115,7 @@ Domain -X→ HTTP DTO / Presentation Form
 
 Query Result は Domain の表現を組み合わせることができる一方、Domain 自身を Query Result の表示・取得目的へ従属させない。Repository / HTTP endpoint / UI ViewModel の形や、通信・Repository 呼び出しの数から Domain Ownership を機械的に逆算しない。
 
-Repository は必須 Abstraction ではない。小さな UseCase が Promise-based な HTTP API / HttpApiClient を直接利用できる余地を残す。ただし Transport Schema / DTO / Mapper の意味上の Ownership と Zod による Boundary 検証、UseCase の Error 解釈は維持する。**Application I/O と HTTP Request / Response DTO は別契約**であり、`presentation/` の Form / ViewModel とも混同しない。既存規則と異なる「UseCase が HTTP details を直接所有する」範囲は別途明確化する。
+Repository は必須 Abstraction ではない。さらに最小の形を説明するために、UseCase の `execute()` が直接 HTTP を呼び、その場で Response を検証して結果を返す**概念的な例**も考えられる。ただしこれは現行実装規約の変更提案や推奨実装例ではない。実際の HTTP Boundary では、現行規約どおり Context Infrastructure が Transport Schema / DTO / Mapper を所有し、Zod による検証を行う。**Application I/O と HTTP Request / Response DTO は別契約**であり、`presentation/` の Form / ViewModel とも混同しない。目的は、最初から Domain / Repository / Adapter 一式がなければ UseCase を作れないという誤解を避けることである。
 
 具体的な `useXxxUseCase.ts` 一ファイル形、CQ ごとの任意 Directory、Domain に `models/` を常設しない理由、Frontend Domain Rule / UI Validation / Server Authorization の境界は、後続の [UseCase 契約の配置と Frontend Domain Rule の責務](usecase-contracts-and-frontend-domain-rules.md) に詳細を記録する。**両文書とも検討案であり、現行仕様の置換を意味しない。**
 
@@ -330,7 +330,17 @@ UseCase
     → 必要な Request / Response の検証・変換
 ```
 
-Repository は必須ではなく、専用 Infrastructure 関数も全 UseCase に機械的に一つずつ要求するものではない。さらに `UseCase → HttpApiClient / $api` を直接許容する案は、**Transport 詳細を UseCase がどこまで所有できるか**という別の未決事項として残す。いずれの場合も UseCase は lower-level Error を Application Meaning に解釈し、Vue / Nuxt Reactive API を持ち込まない。**Module 間依存の緩和も、直接 HTTP の許可も、この最小構成の成立条件ではない。**
+Repository は必須ではなく、専用 Infrastructure 関数も全 UseCase に機械的に一つずつ要求するものではない。**最小構成の説明に限れば**、次のような UseCase 内の HTTP 通信と検証だけでも、命令的な Operation が結果を返し、Execution が UI State に適応するという核を説明できる。
+
+```ts
+// 最小の仕組みを示す概念例（現行 Transport 規約に沿った配置例ではない）
+async execute(): Promise<Result> {
+  const response = await $fetch<unknown>('/api/example')
+  return ResultSchema.parse(response)
+}
+```
+
+この例は「UseCase で直接 HTTP を行う設計への変更提案」ではなく、**UseCase と Execution 以外の Abstraction は成立の前提ではないことを示す例**である。実際の Repository では HTTP Schema / Mapper を Context Infrastructure に置き、Zod による検証を行う現行規約を維持する。UseCase は lower-level Error を Application Meaning に解釈し、Vue / Nuxt Reactive API を持ち込まない。したがって、例としての直接 HTTP と、正式な実装規則を変更して直接 HTTP を許可するかという判断を混同しない。
 
 ### 7.3 Nuxt / Vue の UI 境界は維持する
 
@@ -760,7 +770,7 @@ Runtime の循環や不適切な参照が続くなら、その関係の主語（
 7. **高度な検索・保存検索条件**: SearchCriteria は独立した意味を持ち、Capability 側の Domain Model として成立し得る。CRUD や Entity ID の有無で Kernel へ強制移動する規則は不安定だと分かった。
 8. **CQRS / Read Model**: 読み取り表示に必要な複合結果は Query-specific Output で扱え、Domain Model の相互内包を必要としない。全面 Read/Write 分離や DB 分割は導入しない。
 9. **Directory CQ 分割**: `usecases/queries` / `commands` は可能だが、共有 `domain/` を維持するなら既存構造との差は小さい。CQ は Kernel / Capability と別軸であると整理した。
-10. **必須 Layer を増やさない背景**: ミニマルな機能でも UseCase / Execution / UI の責務は維持し、Domain、Repository、Schema、Mapper 等は必要性に応じて個別に追加する。Repository の省略と直接 HTTP I/O の許可は別判断とし、HTTP Boundary がある場合の Transport 検証・Ownership は維持する。
+10. **必須 Layer を増やさない背景**: ミニマルな機能でも UseCase / Execution / UI の責務は維持し、Domain、Repository、Schema、Mapper 等は必要性に応じて個別に追加する。UseCase が直接 HTTP を呼ぶ極小の説明例は、正式な Transport 規約の緩和を求める設計案とは区別する。実際の HTTP Boundary では現行の Infrastructure / Zod の責務を維持する。
 11. **他方式との比較**: Feature-first、FSD、Nx 等を比較した結果、いずれにも意味的 Ownership を判断する場面は残り、分類規則がすべてを機械的に決めないと分かった。また現 Architecture も Domain Scope と Responsibility を分離済みだった。
 12. **Team と機能責務**: 一つの能力を一つの Team が所有する場合、Capability と Kernel の共有 Concept という分担が有用であると分かった。Capability 同士の依存を禁止する必然性も薄くなった。
 13. **Kernel-first への疑問**: 機能の方が先に発見され、そこから標準 Domain Meaning が Kernel に抽出される流れもあると分かった。Kernel-first / Capability-first の双方向進化を認める方向になった。
@@ -778,7 +788,7 @@ Runtime の循環や不適切な参照が続くなら、その関係の主語（
 
 **D. Kernel / Capability の蒸留・分割**: Kernel-first と Capability-first が、同一 Context の言語・契約の整合性を損なわずに発展できるか。共有の度合いではなく Meaning の独立性を判定する具体的なレビュー項目。**複数 Kernel の利用を切り出しの有力なシグナルとして評価しつつ、必要条件・十分条件へ戻さない区別**が実例で有効か。
 
-**E. 必要な構造と Transport Boundary**: Domain / Repository / Schema / Mapper 等をすべての UseCase に機械的に要求しない一方、HTTP Boundary が存在する場合の Zod 検証と Transport の Ownership は別規約として扱う。Repository が `domain/` なしで成立する具体例、Context Infrastructure の小さな I/O Operation、UseCase による直接 HTTP I/O 案の許容範囲を検証する。どの選択でも UI / Execution / UseCase の境界を維持する。
+**E. 必要な構造と Transport Boundary**: Domain / Repository / Schema / Mapper 等をすべての UseCase に機械的に要求しない一方、実際の HTTP Boundary が存在する場合の Zod 検証と Transport の Ownership は現行規約として維持する。Repository が `domain/` なしで成立する具体例、Context Infrastructure の小さな I/O Operation は具体的 Slice で確認する。UseCase 内で直接 HTTP と検証を行うコードは最小構成を説明する**概念例**であり、現行の Transport 規約を変更する議題にはしない。どの構成でも UI / Execution / UseCase の境界を維持する。
 
 **F. Server/API と Query Projection**: 複合 Query を一つの Endpoint から返す場合でも Capability を不要とする境界、永続化の Relationship をどこへ置くか、SSR/QueryExecution の契約との整合。
 
