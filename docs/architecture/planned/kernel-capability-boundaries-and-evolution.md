@@ -641,13 +641,13 @@ kernel/TravelPlan/
 
 ```text
 Context/
-└─ modules/
+└─ TravelPlanner/
    ├─ TravelPlan/
    ├─ Place/
    └─ TravelPlanVisitPlanning/
 ```
 
-基本 Concept と業務能力を別のトップレベル種別に分類せず、**Domain Module を横並びに配置する**代替案。各 Module は必要に応じて `domain/`、`usecases/`、`infrastructure/`、`presentation/` 等を所有でき、Semantic Ownership や Public Contract、依存制約も設計できる。
+図の `TravelPlanner/` は Context 自体の名前であり、`Context/` は複数 Context を収める側の模式的な表記である。**TravelPlanner Context の直下に Domain Module を横並びに配置し**、`kernel/`・`capabilities/`・`modules/` のいずれも分類ディレクトリとして設けない代替案。各 Module は必要に応じて `domain/`、`usecases/`、`infrastructure/`、`presentation/` 等を所有でき、Semantic Ownership や Public Contract、依存制約も設計できる。
 
 **Trigger**: Kernel / Capability の分類コストが、その違いを File Tree に表す利益を上回ると判断した。
 
@@ -680,15 +680,17 @@ Nx の Library Design では、Business Scope（何について）と Library Ty
 ```text
 Two types:
 Context/
-  kernel/TravelPlan/
-  kernel/Place/
-  capabilities/TravelPlanSearch/
+└─ TravelPlanner/
+   ├─ kernel/TravelPlan/
+   ├─ kernel/Place/
+   └─ capabilities/TravelPlanVisitPlanning/
 
 Single category:
 Context/
-  modules/TravelPlan/
-  modules/Place/
-  modules/TravelPlanSearch/
+└─ TravelPlanner/
+   ├─ TravelPlan/
+   ├─ Place/
+   └─ TravelPlanVisitPlanning/
 ```
 
 横並び Module でも、Public API、依存 Graph、意味的な Owner、チーム単位、テスト分離によって十分に大きなシステムを実現できる。Kernel / Capability が性能や大規模化を保証するわけではない。
