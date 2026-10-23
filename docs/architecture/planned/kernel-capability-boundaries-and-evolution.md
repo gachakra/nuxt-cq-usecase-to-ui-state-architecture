@@ -24,7 +24,7 @@ QueryExecution / CommandExecution
 
 `domain/`、Repository、独立した Input / Output 型、Schema、Infrastructure Adapter といった構造は **Architecture を成立させる必須セットではない**。必要な Domain Meaning、保存・取得、外部 I/O、検証の責務が現れたときに、それぞれを独立して追加できる。**Repository があっても `domain/` がない構成は成立する。** 逆に Domain Concept だけを使い Repository を持たない UseCase も成立する。
 
-これは UI が UseCase を飛ばして通信や状態変更を行ってよいという意味ではない。また、**実際に HTTP Boundary がある場合の Zod による Transport 検証**は現行の別規約であり、未使用の Schema を作らない自由と HTTP 検証を省略する自由を同一視しない。Kernel / Capability の分け方や各層の有無によらず、UseCase と Execution の役割は維持する。
+これは UI が UseCase を飛ばして通信や状態変更を行ってよいという意味ではない。**実際に HTTP Boundary が必要になった時点では、現行規約に従って Infrastructure 側で Zod による Transport 検証を実装する。** ただし、通信を持たない小さな UseCase を作るために、将来の Schema / DTO / Mapper や配置をすべて先に決める必要はない。**実装を段階的に増やせることと、必要になった境界の規約を守ることは両立する。** Kernel / Capability の分け方や各層の有無によらず、UseCase と Execution の役割は維持する。
 
 ### 0.1 二分類は維持し、分類を増やさない
 
@@ -313,7 +313,7 @@ UseCase → Repository / Domain Concept
 
 これらは Domain と Repository の採否を示す例で、必ずしもファイル数や依存数に応じた進化順を意味しない。Repository の返却値が Domain Entity とは限らず、Query 固有の Output 等でもよい。その Repository の Contract を `domain/` に置く必然性がない場合は、実際の Application Meaning に応じて Owner を決める。実装や取得経路を単なる分類都合で `domain/` へ移さない。
 
-**Schema も無条件に作成するものではない。** Domain Rule や入力検証のための独立した Schema は必要になったときに導入すればよい。外部通信自体がなければ Transport DTO / Zod Schema / Mapper を作る理由もない。ただし、**HTTP Request / Response Boundary が存在する場合**は、現行 Transport Specification が Zod による検証と Context Infrastructure による Schema / Mapper の Ownership を要求している。これを「小規模だから」という理由だけで省略してよいかは、この Proposal で自動的に許可しない。
+**Schema も無条件に先行作成するものではない。** Domain Rule や入力検証のための独立した Schema は必要になったときに導入すればよい。外部通信自体がなければ Transport DTO / Zod Schema / Mapper を用意する理由もない。**HTTP Request / Response Boundary を実装するなら、現行の Transport Specification に従い、Zod による検証と Context Infrastructure による Schema / Mapper の Ownership を守る。** ここは新しい選択肢として緩和しない。一方で、未来の I/O の構造・検証コード・ディレクトリを先回りで確定させるために、UseCase / Execution / UI の実装を止める必要はない。
 
 ```text
 HTTP I/O が必要な最小例（現行 Transport 規則に沿う）:
