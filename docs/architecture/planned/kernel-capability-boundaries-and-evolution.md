@@ -517,6 +517,8 @@ kernel/TravelPlan/
 
 初期には取得だけだった Kernel に、作成・更新・一覧、Domain の制約や値の表現、I/O、Presentation が加わっても、それぞれの責務が **TravelPlan という基本 Concept の意味に凝集している**なら、Kernel 内で完結した発展でよい。これは単なるファイル数の増加ではなく、**Kernel が所有する業務機能の充実**である。
 
+基本 Concept が初めから明確なら、Kernel を起点にすることで、基本 Operation を保持しながら独立した業務能力を Capability に切り出したり、別の基本 Concept を新 Kernel として追加したりする発展経路を説明しやすい。ただし、Kernel-first だけが柔軟な構成という意味ではなく、Capability-first も要件に応じた正当な選択である。
+
 複数 Kernel がそれぞれ独立して成長する場合も、組み合わせを目的とする独立した業務能力がなければ、Capability の導入は自動的には必要にならない。Kernel に Query と Command の両方が存在してよく、CRUD の外側にある Domain Rule や Lifecycle Operation が追加されても、それだけで Capability への移動を強制しない。上のファイル名や Directory は進化の一例であり、必須 Scaffold ではない。
 
 **Trigger**: 新たな UseCase や Domain Rule、Repository 契約が必要になったが、独立した業務目的・意味的 Owner・変更理由がまだ見つからず、既存 Kernel に自然に帰属する。
@@ -602,6 +604,8 @@ UseCase が多数になったら `usecases/queries/` / `commands/`、検索専�
 このパターンは**既存の業務的な責務を保ったまま、内部の配置・分類を整理する進化**を示す。パターン E のように Kernel に属する業務機能そのものを拡張する場合とは異なり、**意味上の Ownership を動かす必要がない**ときの整理である。
 
 以上は進化「候補」であり、あらゆる経路が単一の完成ツリーへ必ず収束することは主張しない。**Kernel のまま機能が発展し続けることも正当な到達形**である。何をどこへ移すかより、**どんな変化を Trigger として分割するか、移さない代替案は何か**を重視する。
+
+これらは Kernel / Capability の二分類を採用した場合の進化例である。Context 内で Module を横並びに置く構成も有効な代替案であり、意味上の Owner や依存を管理できないわけではない。二分類の利点と分類コストについては、後述の **§12「二分類を残す利益、横並び Module との比較」**で扱う。
 
 ## 11. 他の Frontend Architecture を参照して得た示唆
 
