@@ -55,6 +55,8 @@ Context
 
 有力案では、複数 Kernel を組み合わせる**固有の能力**は Capability の典型例としながらも、**単一 Kernel の Concept を利用する独立した業務能力**も Capability として認める。単純な CRUD から高度な検索へ成長したことだけで、自動的に移設を要求するものではない。
 
+**複数 Kernel の利用は、Capability の必要条件でも十分条件でもないが、有力な切り出し判断材料の一つである。** 複数の独立した基本 Concept を組み合わせること自体に固有の業務目的・判断・調整責務が見いだせるなら、Capability として独立させる価値は高い。一方、ある Kernel の基本操作で他 Kernel の ID / 公開情報を参照するだけ、あるいは Page が複数 Query を組み合わせて表示するだけなら、その事実だけで Capability を新設しない。具体的な判断観点は §5.4、成長例はパターン G に記録する。
+
 ### 0.4 依存は一方向の絶対規則より「公開契約・意味・実行時循環」を見る
 
 有力案（**未確定**）：
@@ -205,6 +207,21 @@ TravelPlan の検索が高度な Criteria、保存済み条件、ランキング
 ### 5.3 「単体 CRUD = Kernel、それ以外 = Capability」を見送る理由
 
 対象の Confirm / Cancel / Duplicate 等は CRUD ではなくても Concept 自身のライフサイクル操作であり、Kernel に属しても自然である。逆に Search Capability 内の Saved Criteria も Create / Update / Delete を持ち得る。CRUD、Entity の ID の有無、Query/Command のいずれも Kernel / Capability の決定的な境界にならない。
+
+### 5.4 複数 Kernel の利用を、切り出しのシグナルとして評価する
+
+複数 Kernel に依存するという**構造的な事実**は、Capability を検討するよい入口になる。ただし重要なのは、Kernel をいくつ import したかではなく、その組み合わせに **独立した業務上の目的と Ownership** があるかどうか。
+
+判断時には次を確認する。
+
+- **横断固有の意味**：TravelPlan と Place を単に表示・参照するのではなく、「訪問先を旅程へ組み込む」等、組み合わせ自体を説明する業務目的・規則があるか。
+- **Orchestration の所有元**：複数 Kernel の操作を組み立てる処理が、特定 Kernel の基本操作として自然か、それとも独立した目的に属するか。複数 Repository / HTTP Call を使用する事実だけでは判定しない。
+- **固有の変更理由・契約**：横断的な Input / Output、Policy、エラー意味や一連の変更が、各 Kernel とは異なる理由で発展するか。
+- **代替可能性**：個別 Query の Page-level Composition、既存 Kernel の公開 Concept / UseCase、単一 Server Endpoint の Result を使うだけで、Ownership を無理なく説明できないか。
+
+例えば、Plan の作成時に Place の実在を確認するだけなら、Plan Create の Application Meaning を保つことができる。一方、Plan と Place の両方の規則を組み合わせた独立の「訪問先配置」機能が生まれたなら、その機能を Capability として切り出す選択が有力になる。
+
+結論は **「複数 Kernel → Capability 必須」ではなく、「複数 Kernel にまたがる固有の業務能力 → Capability を積極的に検討」** である。この判断は、単一 Kernel を中心とする独立能力にも Capability を認める §5.2 と矛盾しない。
 
 ## 6. Query / Command の分割を検討した結果
 
@@ -504,7 +521,35 @@ kernel/TravelPlan/
 
 **Alternative**: 特定の業務目的が独立した責務として成立するなら Capability への切り出しを再検討する。基本 Concept そのものが別の意味的 Owner を持つなら、別 Kernel の発見も検討する。単に UseCase 数が増えた場合は、パターン E の内部整理だけでよいこともある。
 
-以上は進化「候補」であり、あらゆる経路が単一の完成ツリーへ必ず収束することは主張しない。**Kernel のまま機能が発展し続けることも正当な到達形**である。何をどこへ移すかより、**どんな変化を Trigger として分割するか、移さない代替案は何か**を重視する。
+### パターン G：複数 Kernel の組み合わせから、固有の Capability が成立する
+
+```text
+Start:
+kernel/TravelPlan/
+  domain/
+  usecases/
+kernel/Place/
+  domain/
+  usecases/
+
+# それぞれの Concept / 基本操作は各 Kernel が所有する
+
+Growth:
+kernel/TravelPlan/
+kernel/Place/
+capabilities/TravelPlanVisitPlanning/
+  domain/          # 訪問先配置に固有のルールがあれば
+  usecases/        # Plan / Place の意味を組み合わせる Operation
+  infrastructure/  # この Capability 固有の接続が必要なら
+```
+
+最初は二つの Kernel が個別に存在し、Page の Query Composition や ID 参照だけで足りる。やがて訪問先の選択・配置・日程への組み込みなど、**Plan と Place の組み合わせを目的とする独立した業務能力**が見つかった場合、その能力に固有の責務を Capability に所有させる。
+
+**Trigger**: 複数 Kernel を利用する操作について、既存 Kernel の基本操作や単純な表示 Composition だけでは説明しにくい、固有の業務目的・契約・規則・変更理由が成立した。
+
+**Alternative**: Plan の基本操作に付随して Place を参照するだけなら Plan Kernel に残せる。複数 Query の結果を並べるだけなら Presentation の Composition に留められる。複数 Kernel の利用があっても、独立した Capability を新設しない判断は正当である。
+
+以上は進化「候補」であり、パターン G を含むあらゆる経路が単一の完成ツリーへ必ず収束することは主張しない。**Kernel のまま機能が発展し続けることも正当な到達形**である。何をどこへ移すかより、**どんな変化を Trigger として分割するか、移さない代替案は何か**を重視する。
 
 ## 11. 他の Frontend Architecture を参照して得た示唆
 
@@ -585,7 +630,7 @@ Runtime の循環や不適切な参照が続くなら、その関係の主語（
 
 **C. Find / Search の Owner**: 基本 Find を Kernel に残す、Authoring に含める、Search に含める各パターンの Trigger と、重複した取得契約をいつ分離するか。
 
-**D. Kernel / Capability の蒸留・分割**: Kernel-first と Capability-first が、同一 Context の言語・契約の整合性を損なわずに発展できるか。共有の度合いではなく Meaning の独立性を判定する具体的なレビュー項目。
+**D. Kernel / Capability の蒸留・分割**: Kernel-first と Capability-first が、同一 Context の言語・契約の整合性を損なわずに発展できるか。共有の度合いではなく Meaning の独立性を判定する具体的なレビュー項目。**複数 Kernel の利用を切り出しの有力なシグナルとして評価しつつ、必要条件・十分条件へ戻さない区別**が実例で有効か。
 
 **E. Repository と Schema**: Repository を省略した直接 HTTP I/O で、HTTP Method/URL/DTO/Schema を UseCase 内にどこまで置いてよいか。Schema の Path/Owner と TypeScript import の層間規則を、過剰な Adapter を作らずに保てるか。
 
