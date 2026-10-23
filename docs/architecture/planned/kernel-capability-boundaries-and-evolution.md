@@ -8,6 +8,8 @@
 >
 > この検討の目標は、**ミニマルな開始から大規模な機能・チーム構成まで、Context / CQ UseCase / Execution / UI の基本思想を維持しながら、意味上の責務を段階的に発見・分割・移動できること**である。どのアプリも単一の「完成形」に必ず収束するという主張ではない。
 
+**関連検討**: CQ を Filesystem に一対一対応させるか、Application I/O・Domain Rule・認可情報をどこに置くかという下位構造と判定責務の議論は、[UseCase 契約の配置と Frontend Domain Rule の責務](usecase-contracts-and-frontend-domain-rules.md) に独立して記録した。こちらも未採用の Proposal であり、現在の仕様を変更しない。
+
 ## 0. 結論を先に：現時点の有力案
 
 ### 0.1 二分類は維持し、分類を増やさない
