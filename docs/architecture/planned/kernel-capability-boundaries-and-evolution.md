@@ -389,7 +389,9 @@ capabilities/TravelPlanSearch/
   infrastructure/
 ```
 
-**Trigger**: 独立した検索条件、専用の契約、固有の変更理由が発見された。**Alternative**: 検索が Plan に強く凝集し続けるなら Kernel 内で拡張する。
+**Trigger**: 独立した検索条件、専用の契約、固有の変更理由が発見された。
+
+**Alternative**: 検索が Plan に強く凝集し続けるなら Kernel 内で拡張する。
 
 ### パターン B：まず業務能力だけが明確
 
@@ -411,7 +413,9 @@ capabilities/TravelPlanSearch/
   usecases/
 ```
 
-**Trigger**: 複数能力に依存しない共有の基本 Domain Meaning が明確になった。**Alternative**: 独立 Concept がまだ必要なければ Capability の中で完結させる。
+**Trigger**: 複数能力に依存しない共有の基本 Domain Meaning が明確になった。
+
+**Alternative**: 独立 Concept がまだ必要なければ Capability の中で完結させる。
 
 ### パターン C：仕様と Owner が初めから確定
 
@@ -426,7 +430,9 @@ capabilities/
   TravelPlanRecommendation/
 ```
 
-**Trigger**: 初期から独立した Model / Contract / 業務目的が説明でき、Team や変更理由の分離も実益を持つ。**Alternative**: 抽象を必要以上に先回りで用意しない。
+**Trigger**: 初期から独立した Model / Contract / 業務目的が説明でき、Team や変更理由の分離も実益を持つ。
+
+**Alternative**: 抽象を必要以上に先回りで用意しない。
 
 ### パターン D：複合的な画面から新能力が発見される
 
@@ -448,13 +454,57 @@ Growth candidate 3:
 独立した Visit Concept        # 日付・順序・追加/削除等
 ```
 
-**Trigger**: 単なる表示 Composition を超える固有の Application Meaning が成立した。**Alternative**: 結合表示だけなら Page / PageModel の Query Composition に留める。
+**Trigger**: 単なる表示 Composition を超える固有の Application Meaning が成立した。
+
+**Alternative**: 結合表示だけなら Page / PageModel の Query Composition に留める。
 
 ### パターン E：責務は変えず、内部の密度だけ増える
 
 UseCase が多数になったら `usecases/queries/` / `commands/`、検索専用 DTO / Schema / Mapper が複雑になったら所有元の `infrastructure/` 内で分割する。**Module 境界を移動せずに肥大化を解消することも正当**である。
 
-以上は進化「候補」であり、あらゆる経路が単一の完成ツリーへ必ず収束することは主張しない。何をどこへ移すかより、**どんな変化を Trigger として分割するか、移さない代替案は何か**を重視する。
+このパターンは主に**既存の業務的な責務を保ったまま、内部の配置・分類を整理する進化**を示す。次の F は、それとは異なり、**Kernel に属する業務機能やルール自体が増える進化**を示す。
+
+### パターン F：Kernel 自身が発展し、Capability を作らない
+
+```text
+Start:
+kernel/TravelPlan/
+  domain/
+    entities/TravelPlan.ts
+  usecases/
+    useTravelPlanFindUseCase.ts
+
+Growth:
+kernel/TravelPlan/
+  domain/
+    entities/TravelPlan.ts
+    value-objects/TravelPlanTitle.ts
+    TravelPlanContent.ts
+    TravelPlanPeriod.ts       # 必要になった Domain Rule の例
+    repositories/TravelPlanRepository.ts
+  usecases/
+    useTravelPlanFindUseCase.ts
+    useTravelPlanListUseCase.ts
+    useTravelPlanCreateUseCase.ts
+    useTravelPlanUpdateUseCase.ts
+    inputs/                   # 専用 Input が必要なら
+    errors/
+  infrastructure/
+  providers/
+  presentation/
+
+# 独立した Capability が不要なら capabilities/ 自体を設けない
+```
+
+初期には取得だけだった Kernel に、作成・更新・一覧、Domain の制約や値の表現、I/O、Presentation が加わっても、それぞれの責務が **TravelPlan という基本 Concept の意味に凝集している**なら、Kernel 内で完結した発展でよい。これは単なるファイル数の増加ではなく、**Kernel が所有する業務機能の充実**である。
+
+複数 Kernel がそれぞれ独立して成長する場合も、組み合わせを目的とする独立した業務能力がなければ、Capability の導入は自動的には必要にならない。Kernel に Query と Command の両方が存在してよく、CRUD の外側にある Domain Rule や Lifecycle Operation が追加されても、それだけで Capability への移動を強制しない。上のファイル名や Directory は進化の一例であり、必須 Scaffold ではない。
+
+**Trigger**: 新たな UseCase や Domain Rule、Repository 契約が必要になったが、独立した業務目的・意味的 Owner・変更理由がまだ見つからず、既存 Kernel に自然に帰属する。
+
+**Alternative**: 特定の業務目的が独立した責務として成立するなら Capability への切り出しを再検討する。基本 Concept そのものが別の意味的 Owner を持つなら、別 Kernel の発見も検討する。単に UseCase 数が増えた場合は、パターン E の内部整理だけでよいこともある。
+
+以上は進化「候補」であり、あらゆる経路が単一の完成ツリーへ必ず収束することは主張しない。**Kernel のまま機能が発展し続けることも正当な到達形**である。何をどこへ移すかより、**どんな変化を Trigger として分割するか、移さない代替案は何か**を重視する。
 
 ## 11. 他の Frontend Architecture を参照して得た示唆
 
