@@ -70,9 +70,10 @@ const greetingResponseSchema = z.object({
  */
 class GreetingFindUseCase implements QueryUseCase<void, string> {
   public async execute(_query: void): Promise<string> {
-    // 本来は catch して Application Meaning を持つ Error に変換する。
     const response = await $fetch<unknown>('/api/greeting')
     return greetingResponseSchema.parse(response).message
+
+    // 本来は catch して Application Meaning を持つ Error に変換する。
   }
 }
 
