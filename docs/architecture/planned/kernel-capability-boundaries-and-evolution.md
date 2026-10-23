@@ -78,13 +78,29 @@ Context
 
 いずれも同じ枠組みの中で責務の再配置を行える。**小さな開始が未完成で、大きなディレクトリツリーが完成品なのではない**。
 
-### 0.6 CQ と Infrastructure は直交する
+### 0.6 CQ / Application I/O / Domain / Infrastructure は異なる分類軸である
 
-Query / Command は Application Operation の意味・Execution lifecycle の分類。Kernel / Capability のどちらにも片方のみ・両方があり得る。`usecases/queries/` と `usecases/commands/` は必要な場合だけ導入し、全体を最上位 CQ ディレクトリに再編しない。
+**Query / Command は Application Operation の意味と Execution lifecycle の分類であり、Kernel / Capability の分類や Filesystem の階層とは別軸**である。どちらの Module にも Query のみ、Command のみ、または両方が存在し得る。CQ の区別は `QueryUseCase` / `CommandUseCase` の契約と、それぞれの Execution にすでに現れている。したがって `usecases/queries/` と `usecases/commands/` は整理の価値が現れた場合にのみ導入し、全 Module や Context 全体を強制的に CQ 別の Directory へ再編しない。
 
-Query は標準 Domain Model を返しても、必要に応じて Application Query Output（Read Projection）を返してもよい。Repository / HTTP endpoint / UI ViewModel の形から Domain Ownership を機械的に逆算しない。
+**Application Input / Output は CQ 分類よりも UseCase Boundary の契約である。** Query と Command は双方とも入力・戻り値を持ち、同じ意味の Application Contract を共有することもある。専用の型が必要なら原則 `usecases/inputs/`、`usecases/outputs/`、`usecases/errors/` のように所有できる。多数の Query / Command にそれぞれ固有の契約が生じた場合に限り、`queries/inputs/`、`commands/outputs/` 等へ局所化してもよい。ただし、それほど独立した意味や変更理由を持つなら、Directory の細分化より **Capability への責務切り出し**が自然ではないかも再評価する。これらはいずれも必須 Scaffold ではない。
 
-Repository は必須 Abstraction ではない。小さな UseCase が Promise-based な HTTP API / HttpApiClient を直接利用できる余地を残す。ただし transport schema / DTO / mapper の責務や Zod 検証、UseCase の Error 解釈は消さない。既存の規則と異なる「UseCase が HTTP details を直接所有する」範囲は別途明確化する。
+**Application / UseCase は Domain の Concept を柔軟に利用できるが、Domain は Application 固有の Input / Output に逆依存しない。** UseCase の引数に `TravelPlanId` や `TravelPlanContent` をそのまま使い、意味が一致するなら `TravelPlan` を直接返してもよい。Application 独自の入力表現や Query-specific な Read Projection が必要な場合だけ `TravelPlanInput`、`TravelPlanSearchResult` 等を UseCase 側に定義する。「Query Result だから Domain Model」「Command Input だから HTTP DTO」と機械的に分類しない。Domain Concept と Application Contract の型の形が似ていても、意味・不変条件・変更理由は異なり得る。
+
+```text
+Query / Command UseCase + Application Input / Output
+                            │ 必要な場合に依存
+                            ▼
+                    Domain Concept / Rule
+
+Domain -X→ UseCase Input / Output
+Domain -X→ HTTP DTO / Presentation Form
+```
+
+Query Result は Domain の表現を組み合わせることができる一方、Domain 自身を Query Result の表示・取得目的へ従属させない。Repository / HTTP endpoint / UI ViewModel の形や、通信・Repository 呼び出しの数から Domain Ownership を機械的に逆算しない。
+
+Repository は必須 Abstraction ではない。小さな UseCase が Promise-based な HTTP API / HttpApiClient を直接利用できる余地を残す。ただし Transport Schema / DTO / Mapper の意味上の Ownership と Zod による Boundary 検証、UseCase の Error 解釈は維持する。**Application I/O と HTTP Request / Response DTO は別契約**であり、`presentation/` の Form / ViewModel とも混同しない。既存規則と異なる「UseCase が HTTP details を直接所有する」範囲は別途明確化する。
+
+具体的な `useXxxUseCase.ts` 一ファイル形、CQ ごとの任意 Directory、Domain に `models/` を常設しない理由、Frontend Domain Rule / UI Validation / Server Authorization の境界は、後続の [UseCase 契約の配置と Frontend Domain Rule の責務](usecase-contracts-and-frontend-domain-rules.md) に詳細を記録する。**両文書とも検討案であり、現行仕様の置換を意味しない。**
 
 ### 0.7 当面は実装や規約へ一括反映しない
 
