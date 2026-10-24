@@ -74,7 +74,7 @@ Context
 
 有力案では、複数 Kernel を組み合わせる**固有の能力**は Capability の典型例としながらも、**単一 Kernel の Concept を利用する独立した業務能力**も Capability として認める。単純な CRUD から高度な検索へ成長したことだけで、自動的に移設を要求するものではない。
 
-**複数 Kernel の利用は、Capability の必要条件でも十分条件でもないが、有力な切り出し判断材料の一つである。** 複数の独立した基本 Concept を組み合わせること自体に固有の業務目的・判断・調整責務が見いだせるなら、Capability として独立させる価値は高い。一方、ある Kernel の基本操作で他 Kernel の ID / 公開情報を参照するだけ、あるいは Page が複数 Query を組み合わせて表示するだけなら、その事実だけで Capability を新設しない。具体的な判断観点は §5.4、成長例はパターン F に記録する。
+**複数 Kernel の利用は、Capability の必要条件でも十分条件でもないが、有力な切り出し判断材料の一つである。** 複数の独立した基本 Concept を組み合わせること自体に固有の業務目的・判断・調整責務が見いだせるなら、Capability として独立させる価値は高い。一方、ある Kernel の基本操作で他 Kernel の ID / 公開情報を参照するだけ、あるいは Page が複数 Query を組み合わせて表示するだけなら、その事実だけで Capability を新設しない。具体的な判断観点は §5.4、**概念モデルの成立条件と実装上の依存を区別する観点**は §5.5、成長例はパターン F に記録する。
 
 ### 0.4 依存は一方向の絶対規則より「公開契約・意味・実行時循環」を見る
 
@@ -241,6 +241,142 @@ TravelPlan の検索が高度な Criteria、保存済み条件、ランキング
 例えば、Plan の作成時に Place の実在を確認するだけなら、Plan Create の Application Meaning を保つことができる。一方、Plan と Place の両方の規則を組み合わせた独立の「訪問先配置」機能が生まれたなら、その機能を Capability として切り出す選択が有力になる。
 
 結論は **「複数 Kernel → Capability 必須」ではなく、「複数 Kernel にまたがる固有の業務能力 → Capability を積極的に検討」** である。この判断は、単一 Kernel を中心とする独立能力にも Capability を認める §5.2 と矛盾しない。
+
+### 5.5 Conceptual Domain Dependency：概念の成立関係から Capability を判断する
+
+Kernel / Capability の分類を判断する際には、コード上の Module Dependency に加えて、**Conceptual Domain Dependency（概念的なドメイン依存）**を評価する。
+
+これは「ある Module が他の Module を何個 import しているか」ではなく、**その Module が所有する Concept の意味・成立条件を説明するために、どの Domain Concept が必要になるか**という観点である。
+
+例えば、複数の独立した Domain Concept を組み合わせることではじめて成立する Concept は、Capability として独立させる有力な候補になる。一方、一つの Kernel から派生した Concept でも、元の Kernel 自体とは異なる業務目的・契約・ライフサイクルを所有するなら Capability として成立し得る。
+
+ここでは次の二つを、Capability を検討するシグナルとする。
+
+- **Composite Concept**: 複数の独立した Domain Concept の組み合わせによって、固有の意味を持つ Concept が成立している。
+- **Purpose-derived Concept**: 一つの基本 Domain Concept から派生しているが、元の Concept とは異なる独立した業務目的・契約・ルール・変更理由を持つ。
+
+**どちらも必要条件・十分条件ではない。** 複数の Concept に関係する基本的な所属関係は Kernel に自然に残ることもあり、単一 Kernel から派生した名前付き機能でも独立の Capability を作るほどの意味がない場合はある。
+
+#### Code Dependency / Conceptual Dependency / Ownership は別の判断軸
+
+| 観点 | 判断すること | その観点だけでは決められないこと |
+| --- | --- | --- |
+| Code Dependency | 実際にどの型・実行時値・Repository / UseCase を参照するか | Capability の意味上の成立条件 |
+| Conceptual Dependency | Concept の定義に、どの基本 Concept・関係・目的が必要か | どの Module が最も自然な Owner か |
+| Semantic Ownership | 基本 Concept の責務か、独立した業務目的の責務か | ファイル数・Entity の有無・HTTP Call 数 |
+
+- 別 Kernel の ID を一つ import するだけでも意味上の関係は存在し得るが、それだけでは Capability を要しない。
+- 複数 Repository を利用する UseCase でも、既存 Kernel の基本操作として自然ならその Kernel に属し得る。
+- 単一 HTTP endpoint や一つの Repository Port で提供されていても、その能力が複数の Concept の組み合わせから成立する場合がある。
+- **`domain/entities/` に Entity がなくても、UseCase、Repository Contract、Policy、Server-side Contract 等によって Conceptual Model が表現される場合がある。** 独立した Domain Object の宣言を Capability の成立条件にしない。
+- Conceptual Model があるからといって、必ずしも `domain/` ディレクトリが必要ではない。独立した Domain Rule / Contract の Ownership が存在する場合にのみ置く。
+
+#### TravelPlanner の仮想的な構成例
+
+以下は**分類を比較するための架空の拡張例**であり、現在の Repository に存在する実装を列挙するものではない。すべての Directory / File を作る指示でもない。`TravelPlanVisit` は今回の Place / Visit Slice の基本関係を示す対照例として含める。
+
+```text
+app/contexts/TravelPlanner/
+├─ kernel/
+│  ├─ TravelPlan/
+│  │  ├─ domain/
+│  │  │  ├─ entities/
+│  │  │  │  ├─ TravelPlan.ts
+│  │  │  │  └─ TravelPlanVisit.ts
+│  │  │  └─ ids/
+│  │  │     └─ TravelPlanId.ts
+│  │  └─ usecases/
+│  │     └─ useTravelPlanVisitAddUseCase.ts
+│  │
+│  ├─ Place/
+│  │  └─ domain/
+│  │     ├─ entities/
+│  │     │  └─ Place.ts
+│  │     └─ ids/
+│  │        └─ PlaceId.ts
+│  │
+│  └─ Flight/
+│     └─ domain/
+│        ├─ entities/
+│        │  └─ Flight.ts
+│        └─ ids/
+│           └─ FlightId.ts
+│
+├─ capabilities/
+│  ├─ TravelItinerary/
+│  │  └─ usecases/
+│  │     └─ useTravelItineraryBuildUseCase.ts
+│  │
+│  ├─ AirTicketBooking/
+│  │  ├─ domain/
+│  │  │  └─ entities/
+│  │  │     └─ AirTicket.ts
+│  │  └─ usecases/
+│  │     └─ useAirTicketBookUseCase.ts
+│  │
+│  └─ PlaceFavorite/
+│     ├─ domain/
+│     │  └─ repositories/
+│     │     └─ PlaceFavoriteRepository.ts
+│     ├─ usecases/
+│     │  ├─ usePlaceFavoriteAddUseCase.ts
+│     │  └─ usePlaceFavoriteListUseCase.ts
+│     └─ infrastructure/
+│        └─ repositories/
+│           └─ PlaceFavoriteHttpApi.ts
+│
+└─ shared/
+```
+
+この例の `Flight`、`TravelItinerary`、`AirTicketBooking`、`PlaceFavorite` は**架空の Domain**。省略した Provider、Schema、Mapper、Error 等は実際の責務が必要になった場合に追加する。HTTP Boundary が存在する場合は現行の Context Infrastructure / Zod 規約に従う。
+
+上記を、実装 import と区別した**概念的な成立関係**として描くと次のようになる。
+
+```text
+TravelPlan ─────┬────→ TravelItinerary
+Place ──────────┤
+Flight ─────────┘
+
+TravelPlan ─────┬────→ AirTicketBooking
+Flight ─────────┘
+
+Place ────────────────→ PlaceFavorite
+
+TravelPlan ─────┬────→ TravelPlanVisit
+Place ──────────┘       (TravelPlan Kernel が所有)
+```
+
+矢印は左側の Concept が右側の Concept の成立に関わることを表す。**Module Import Graph や Runtime の依存方向を示すものではない。**
+
+**TravelItinerary — 複数 Concept により成立する独立した能力**
+
+旅行プラン・訪問場所・必要に応じて航空便の情報を組み合わせ、旅程を構築する業務能力。訪問順序や移動条件などを扱い、TravelPlan や Place 自体の基本的な取得・更新とは異なる Purpose を持つ。`TravelItinerary` Entity がコード上になく、旅程構築 UseCase だけが存在する段階でも、その業務目的に固有の Conceptual Model と Ownership は成立し得る。
+
+**AirTicketBooking — 複合能力が独自の Entity を所有する例**
+
+TravelPlan と Flight の意味を利用して航空券の手配を行う能力。`AirTicket` は Flight そのものではなく、予約・発券・取消等の固有の意味や状態を持ち得る。当初は手配の目的と不可分であるため Capability が `AirTicket` Entity を所有してもよい。一方、航空券が手配以外の複数の独立した業務で利用される基本 Concept に成長したなら、Kernel への再分類を検討できる。
+
+**PlaceFavorite — 単一 Kernel から派生する独立した能力**
+
+Place に「気になる場所を保存・管理する」という業務目的を与える能力。旅行プランへの訪問先登録とは異なる利用目的を持つ。独立した Favorite Entity を宣言せず、`PlaceFavoriteRepository` と Add / List UseCase が Concept の契約を表す構成も成立する。
+
+ただし、単に Place の基本属性を変更するだけ、または Repository の技術的な wrapper でしかないなら Capability を作る理由は弱い。保存・再利用する目的、独自の意味、変更理由があるかを検討する。
+
+**TravelPlanVisit — 複数 Concept に関係しても Kernel に残る例**
+
+TravelPlanVisit は TravelPlan と Place がなければ成立しない関係である。しかし現段階の意味が「TravelPlan がどの Place を訪問予定として含むか」という基本的な所有関係なら、TravelPlan Kernel が責務を持つ方が自然であり、二つの Concept を参照しただけでは Capability を要しない。
+
+将来、日程への配置・訪問順序・滞在時間・移動制約等を調整する**独立した業務目的**が成立した場合に、TravelPlanVisitPlanning 等の Capability を検討する。複数 Concept との関係は、それ自体では Capability の十分条件とならない。
+
+#### Ownership を判断するための問い
+
+1. **基本 Concept としての独立性**: 特定の業務能力に従属せず、Context の基本的な概念として成立するか。
+2. **概念的な成立条件**: 複数の基本 Concept の組み合わせ自体が、新しい意味を生んでいるか。
+3. **派生目的の独立性**: 一つの基本 Concept から派生していても、元の Concept と異なる目的・契約・ルール・変更理由があるか。
+4. **自然な Owner**: 既存 Kernel の基本的な関係・操作として所有する方が自然か、それとも独立した業務能力の Ownership が成立するか。
+5. **成長時の再評価**: 当初 Capability 固有だった Concept が、特定 Purpose に従属しない基本 Concept として成熟していないか。
+
+結論として、**複数の Domain Concept によって成立する独立した業務上の意味は、Capability を判断する強いシグナルの一つ**である。分類の基準は依存数ではなく、引き続き **基本 Concept と、特定 Purpose によって成立する Concept / Capability の Semantic Ownership** とする。
 
 ## 6. Query / Command の分割を検討した結果
 
@@ -790,7 +926,7 @@ Runtime の循環や不適切な参照が続くなら、その関係の主語（
 
 **C. Find / Search の Owner**: 基本 Find を Kernel に残す、Authoring に含める、Search に含める各パターンの Trigger と、重複した取得契約をいつ分離するか。
 
-**D. Kernel / Capability の蒸留・分割**: Kernel-first と Capability-first が、同一 Context の言語・契約の整合性を損なわずに発展できるか。共有の度合いではなく Meaning の独立性を判定する具体的なレビュー項目。**複数 Kernel の利用を切り出しの有力なシグナルとして評価しつつ、必要条件・十分条件へ戻さない区別**が実例で有効か。
+**D. Kernel / Capability の蒸留・分割**: Kernel-first と Capability-first が、同一 Context の言語・契約の整合性を損なわずに発展できるか。共有の度合いではなく Meaning の独立性を判定する具体的なレビュー項目。**複数 Kernel の利用を切り出しの有力なシグナルとして評価しつつ、必要条件・十分条件へ戻さない区別**が実例で有効か。§5.5 の Composite Concept / Purpose-derived Concept の判断軸が、複数 Kernel を参照しても Kernel に残る関係や、Entity のない Capability にも適用できるか。
 
 **E. 必要な構造と Transport Boundary**: Domain / Repository / Schema / Mapper 等をすべての UseCase に機械的に要求しない一方、実際の HTTP Boundary が存在する場合の Zod 検証と Transport の Ownership は現行規約として維持する。Repository が `domain/` なしで成立する具体例、Context Infrastructure の小さな I/O Operation は具体的 Slice で確認する。UseCase 内で直接 HTTP と検証を行うコードは最小構成を説明する**概念例**であり、現行の Transport 規約を変更する議題にはしない。どの構成でも UI / Execution / UseCase の境界を維持する。
 
