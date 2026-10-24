@@ -230,6 +230,13 @@ ApiResponseSchemaContractError
 
 詳細は [Errors and Traceability](06-errors-and-traceability.md) を参照。
 
+## Place の HTTP 契約
+
+`GET /api/places` は200 `{ id, name, locality }[]` を返す。
+Client の Place Infrastructure と Server の `http/schemas/` が、それぞれ独立した Zod Schema で
+Response を検証する。Client Domain / Schema を Server から import しない。
+collection の raw pathname を照合し、先行 decode による別 path の alias は400で拒否する。
+
 ## Planned: API Value Semantics and Schema DSL（策定予定：API利用値規定とスキーマDSL）
 
 `undefined` / `null` / 省略 / 空値 の 意味規則と、Zod 上の薄い Schema DSL はまだ策定中。

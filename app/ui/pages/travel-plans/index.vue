@@ -59,6 +59,7 @@ async function refreshPlans(): Promise<void> {
 <template>
   <div class="page list-page">
     <RouterLink class="text-button" to="/">← 次の旅へ戻る</RouterLink>
+    <RouterLink class="text-button" :to="{ name: 'place-list' }">場所の一覧を見る</RouterLink>
     <section class="workspace" aria-labelledby="list-title" :aria-busy="listQuery.isPending.value">
       <header class="list-heading">
         <div><p class="kicker">YOUR JOURNEYS</p><h1 id="list-title">旅行プラン一覧</h1></div>

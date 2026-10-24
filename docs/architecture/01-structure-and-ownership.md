@@ -23,7 +23,7 @@ app/
 
 ```text
 contexts/
-→ TravelPlanner（現在の Context。TravelPlan はその Kernel）
+→ TravelPlanner（現在の Context。TravelPlan / Place がその Kernel）
 → Auth（将来例）
 → Analytics（将来例）
 → ...
@@ -124,7 +124,7 @@ Small Named Operation の抽出と architecture-level mechanism の導入は別�
 
 ### Prototype Server の所有
 
-`server/api/travel-plans/` は薄い route entrypoint とし、実装は
+`server/api/travel-plans/` / `server/api/places/` は薄い route entrypoint とし、実装は
 `server/contexts/TravelPlanner/` の `persistence/`、固定データの `seeds/`、`http/schemas/` と
 HTTP helper に分ける。Server の規模に対して不要な Kernel / Layer の並行構造は作らない。
 `StoredTravelPlan` は保存表現として維持し、shape が同じだけの Response DTO を重複定義しない。

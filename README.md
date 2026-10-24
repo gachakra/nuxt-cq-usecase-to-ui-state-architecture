@@ -537,7 +537,7 @@ app/ui/pages/index.vue
 
 ## Repository structure（リポジトリ構成）
 
-Client の Context は `app/contexts/TravelPlanner/`、Kernel は `kernel/TravelPlan/`。
+Client の Context は `app/contexts/TravelPlanner/`、Kernel は `kernel/TravelPlan/` / `kernel/Place/`。
 Server は `server/contexts/TravelPlanner/{persistence,seeds,http}/` に整理し、`server/api/` から explicit import で接続する。
 Client / Server の Zod Schema は各 boundary が独立して所有する。`app/support/` は技術的な意味での分類であり、
 Server 利用可否は各 module の runtime contract で判断する。
@@ -572,6 +572,14 @@ Repository の create / update は分離し、部分変更を全値更新へ流�
 
 List / Detail / Edit は Query key / lifecycle を分離し、Query の共通 cache semantics は変更していない。
 Route の不正 ID は Nuxt 404、有効な未知 UUID は画面内 NotFound + Retry。API は不正 ID が400、未知 ID が404。
+
+### Place 一覧
+
+`/places` は登録済みの場所（清水寺・伏見稲荷大社・地中美術館）を表示する read-only Page。
+Place は TravelPlan 不在でも成立する独立 Kernel で、小文字 canonical UUID v7 の PlaceId を持つ。
+`GET /api/places` の取得は専用の Place Query が所有し、loading / error / Retry を表示する。
+固定データは Server の `seeds/PlaceSeeds.ts` が所有する。
+
 Nuxt / H3 の先行 decode による誤参照を防ぐ raw URL guard / SSR 補正も維持する。
 検証内容は [PR #41 の実装記録](docs/implementation-notes.md#travelplanner--contentform--http-operationpr-41) を参照。
 未保存 Form の破棄確認・Navigation Guard・DB / 認証 / paging は別 scope とする。

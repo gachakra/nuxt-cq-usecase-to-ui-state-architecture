@@ -221,8 +221,8 @@ Architecture-specific な concept を `support/` に generic utility として�
 
 ## Context / Kernel / Capability
 
-現在の application Context は `TravelPlanner`、その Kernel は `TravelPlan` とする。
-Client は `app/contexts/TravelPlanner/kernel/TravelPlan/` が所有する。小さな prototype Server は
+現在の application Context は `TravelPlanner`、その Kernel は `TravelPlan` / `Place` とする。
+Client は `app/contexts/TravelPlanner/kernel/{TravelPlan,Place}/` が所有する。小さな prototype Server は
 `server/contexts/TravelPlanner/{persistence,seeds,http}/` とし、Client の Layer / Kernel tree を
 機械的に複製しない。`server/api/` は薄い Nuxt route entrypoint として explicit import で接続する。
 

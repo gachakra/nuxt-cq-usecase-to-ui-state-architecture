@@ -206,3 +206,11 @@ UI の `TravelPlanContentForm` は不正 / 部分入力も保持する独立し�
 Create UseCase は title・行先・日付実在性 / 順序・highlights を検証する。Update UseCase は title を検証し、
 他 field の内容は Repository の送信前 Schema と
 Server ingress で検証する。同じ Input 型を使うことは、この runtime policy の同一化を意味しない。
+
+## Place
+
+`Place` は TravelPlanner の独立 Kernel であり、`id / name / locality` を持つ訪問可能な場所を表す。
+read-only の `PlaceListUseCase` が登録済みの場所を取得し、`/places` が一覧を表示する。
+`PlaceId` は小文字 canonical UUID v7 の branded string。形式検証は登録済みかを調べず、
+正形式の未知 ID は parse 成功とする。外部 Provider ID、TravelPlanId、HTTP DTO とは区別する。
+固定 Seed は Server の `seeds/PlaceSeeds.ts` が所有する。

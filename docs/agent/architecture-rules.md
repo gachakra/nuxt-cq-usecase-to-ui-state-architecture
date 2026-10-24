@@ -172,8 +172,8 @@ app/
 
 ## 3. Context boundary
 
-現在の Context は `TravelPlanner`、Kernel は `TravelPlan`。Client は
-`app/contexts/TravelPlanner/kernel/TravelPlan/` に配置する。
+現在の Context は `TravelPlanner`、Kernel は `TravelPlan` / `Place`。Client は
+`app/contexts/TravelPlanner/kernel/{TravelPlan,Place}/` に配置する。
 
 ```text
 Context
