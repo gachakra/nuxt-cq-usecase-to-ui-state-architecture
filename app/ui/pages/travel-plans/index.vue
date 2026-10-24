@@ -31,6 +31,11 @@ const listQuery = createQueryExecution(
 const plans = computed(() => listQuery.data.value)
 const errorMessage = ref<string>()
 
+const isPending = computed(() => listQuery.isPending.value)
+const isLoading = computed(() => isPending.value && !listQuery.hasData.value)
+const isRefreshing = computed(() => isPending.value && listQuery.hasData.value)
+const isEmpty = computed(() => listQuery.isSuccess.value && plans.value?.length === 0)
+
 
 /* ===== Synchronization / Reactions ===== */
 
@@ -47,8 +52,7 @@ listQuery.watch({
 /* ===== Actions ===== */
 
 async function refreshPlans(): Promise<void> {
-
-  if (listQuery.isPending.value) {
+  if (isPending.value) {
     return
   }
   errorMessage.value = undefined
@@ -60,7 +64,7 @@ async function refreshPlans(): Promise<void> {
   <div class="page list-page">
     <RouterLink class="text-button" to="/">← 次の旅へ戻る</RouterLink>
     <RouterLink class="text-button" :to="{ name: 'place-list' }">場所の一覧を見る</RouterLink>
-    <section class="workspace" aria-labelledby="list-title" :aria-busy="listQuery.isPending.value">
+    <section class="workspace" aria-labelledby="list-title" :aria-busy="isPending">
       <header class="list-heading">
         <div><p class="kicker">YOUR JOURNEYS</p><h1 id="list-title">旅行プラン一覧</h1></div>
         <RouterLink class="text-button" :to="{ name: 'travel-plan-create' }">新しいプランを作成 ↗</RouterLink>
@@ -69,9 +73,9 @@ async function refreshPlans(): Promise<void> {
         <span>{{ errorMessage }}</span>
         <Button @click="refreshPlans">もう一度読み込む</Button>
       </div>
-      <p v-if="listQuery.isPending.value && !listQuery.hasData.value" role="status">旅行プランを読み込んでいます…</p>
-      <LoadingOverlay :active="listQuery.isPending.value && listQuery.hasData.value" label="一覧を再取得しています…">
-        <p v-if="listQuery.isSuccess.value && plans?.length === 0" class="empty-message">旅行プランはまだありません。最初の旅を作成してください。</p>
+      <p v-if="isLoading" role="status">旅行プランを読み込んでいます…</p>
+      <LoadingOverlay :active="isRefreshing" label="一覧を再取得しています…">
+        <p v-if="isEmpty" class="empty-message">旅行プランはまだありません。最初の旅を作成してください。</p>
         <ul v-if="plans?.length" class="plan-list" aria-label="旅行プラン">
           <li v-for="plan in plans" :key="plan.id" class="plan-item">
             <span class="status-pill">{{ plan.status === TravelPlanStatus.Ready ? '準備完了' : '下書き' }}</span>
@@ -81,7 +85,7 @@ async function refreshPlans(): Promise<void> {
           </li>
         </ul>
       </LoadingOverlay>
-      <Button :busy="listQuery.isPending.value" @click="refreshPlans">最新の状態を読む</Button>
+      <Button :busy="isPending" @click="refreshPlans">最新の状態を読む</Button>
     </section>
   </div>
 </template>

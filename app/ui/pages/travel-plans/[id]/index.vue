@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import { definePageMeta, useHead, useRoute } from '#imports'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
 import { useTravelPlanFindUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanFindUseCase'
 import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
-import { UiError } from '~/framework/error/UiError'
 import Button from '~/ui/components/Button.vue'
 import { ButtonVariant } from '~/ui/components/ButtonVariant'
 import LoadingOverlay from '~/ui/components/LoadingOverlay.vue'
@@ -50,19 +49,34 @@ const planQuery = createQueryExecution(
 /* ===== View / Derived State ===== */
 
 const plan = computed(() => planQuery.data.value)
+const errorMessage = ref<string>()
+
 const isPlanPending = computed(() => planQuery.isPending.value)
 const isPlanReady = computed(() => planQuery.isSuccess.value)
 const isInitialLoading = computed(() => isPlanPending.value && !planQuery.hasData.value)
 const isRefreshing = computed(() => isPlanPending.value && planQuery.hasData.value)
-const errorMessage = computed(() => planQuery.error.value ? UiError.from(planQuery.error.value).userMessage : undefined)
+
+
+/* ===== Synchronization / Reactions ===== */
+
+planQuery.watch({
+  onDataUpdated() {
+    errorMessage.value = undefined
+  },
+  onFailure(error) {
+    errorMessage.value = error.userMessage
+  },
+})
 
 
 /* ===== Actions ===== */
 
 async function refreshPlan(): Promise<void> {
-  if (!isPlanPending.value) {
-    await planQuery.refresh()
+  if (isPlanPending.value) {
+    return
   }
+  errorMessage.value = undefined
+  await planQuery.refresh()
 }
 
 function notifyVisitAdded(): void {

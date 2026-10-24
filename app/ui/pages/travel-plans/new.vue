@@ -52,7 +52,6 @@ createCommand.watch({
 /* ===== Actions ===== */
 
 async function createPlan(): Promise<void> {
-
   if (!canCreate.value) {
     return
   }

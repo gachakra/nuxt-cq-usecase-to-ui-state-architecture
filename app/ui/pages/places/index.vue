@@ -1,11 +1,10 @@
 <script setup lang="ts">
 import { definePageMeta, useHead } from '#imports'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import { usePlaceListUseCase } from '~/contexts/TravelPlanner/kernel/Place/usecases/usePlaceListUseCase'
 import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
-import { UiError } from '~/framework/error/UiError'
 import Button from '~/ui/components/Button.vue'
 import LoadingOverlay from '~/ui/components/LoadingOverlay.vue'
 
@@ -30,21 +29,34 @@ const listQuery = createQueryExecution(
 /* ===== View / Derived State ===== */
 
 const places = computed(() => listQuery.data.value)
-const isLoading = computed(() => listQuery.isPending.value && !listQuery.hasData.value)
-const isRefreshing = computed(() => listQuery.isPending.value && listQuery.hasData.value)
+const errorMessage = ref<string>()
+
 const isPending = computed(() => listQuery.isPending.value)
+const isLoading = computed(() => isPending.value && !listQuery.hasData.value)
+const isRefreshing = computed(() => isPending.value && listQuery.hasData.value)
 const isEmpty = computed(() => listQuery.isSuccess.value && places.value?.length === 0)
-const errorMessage = computed(() => listQuery.error.value
-  ? UiError.from(listQuery.error.value).userMessage
-  : undefined)
+
+
+/* ===== Synchronization / Reactions ===== */
+
+listQuery.watch({
+  onDataUpdated() {
+    errorMessage.value = undefined
+  },
+  onFailure(error) {
+    errorMessage.value = error.userMessage
+  },
+})
 
 
 /* ===== Actions ===== */
 
 async function refreshPlaces(): Promise<void> {
-  if (!listQuery.isPending.value) {
-    await listQuery.refresh()
+  if (isPending.value) {
+    return
   }
+  errorMessage.value = undefined
+  await listQuery.refresh()
 }
 </script>
 

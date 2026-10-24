@@ -687,6 +687,12 @@ Query Data
 
 Query の `onDataUpdated` は current runtime の data synchronization / Presentation adaptation に利用できる。Command の `onSuccess` と両 watcher の `onFailure` は imperative reaction / Presentation projection に利用できる。browser-only operation は callback 側で runtime guard を行う。
 
+Execution の Error を表示用 `errorMessage` へ適応する場合は `ref` を用意し、
+`query.watch()` / `command.watch()` の `onFailure(error)` が渡す `error.userMessage` を設定する。
+Page / Widget の computed で Execution Error に `UiError.from()` を繰り返し適用しない。
+再試行開始・data 更新時のメッセージ解除は、その UI の lifecycle に合わせて所有する。
+複数 Query の failure を表示する場合、一方の data 更新だけで他方の failure を隠さない。
+
 Execution State から template / computed で直接導出できるだけの loading / status 等を watcher で別 state に複製しない。
 
 ## 13. UI feedback

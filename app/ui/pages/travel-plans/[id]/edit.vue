@@ -103,7 +103,6 @@ async function savePlan(): Promise<void> {
   if (!canSave.value) {
     return
   }
-
   errorMessage.value = undefined
 
   await updateCommand.execute(
@@ -116,7 +115,6 @@ async function refreshPlan(): Promise<void> {
   if (isBusy.value) {
     return
   }
-
   errorMessage.value = undefined
   await findQuery.refresh()
 }
