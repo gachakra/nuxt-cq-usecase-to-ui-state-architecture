@@ -135,6 +135,7 @@ const { data: places, isPending, isError } = placeListQuery
 - `/visits` 用に **raw pathname 全体を検証する endpoint 固有処理**を設ける。既存 `getTravelPlanRouteId()` は `/api/travel-plans/:id` の完全一致を前提としているので、そのまま流用しない。`%3F` / `%253F` / `%2F` 等で別 Plan や別 endpoint に alias されない実 HTTP テストを追加する。既存 GET / PUT / PATCH guard は維持する。
 - 同一 Plan の同一 Place を二重登録しない。初回は訪問日・順序・VisitId・複数回訪問を持たせない。それらの要件が生じたら Relation identity と VisitPlanning Capability の必要性を改めて検討する。
 - TravelPlan 詳細画面へ候補選択 → 追加 Command → 訪問先一覧表示を接続する。**Plan / Place 一覧 / Visit 一覧**の独立した QueryExecution を Page で composition し、computed で PlaceId から名前・locality を解決する。Visit Query key は `travel-plan:visits:${planId}` 等の **Plan 単位**とし、別 Page と Place List Query の lifecycle を意図せず共有しない。Command 成功の imperative reaction で Visit Query を `refresh()` する。Query のいずれかが失敗した状態を空一覧として偽装しない。Output を別 Ref へコピーしない。
+- UI 確認後の補足: 訪問予定は推薦候補の別カードではなく、詳細・編集の両方でプラン内容として表示・追加する。共通 Widget を組み込み、Page ごとに Query key / selection / Command を独立させる。Visit 追加時に Edit の未保存 Content を再初期化しない。追加がその場で反映されることを画面に示す。
 
 ### Slice C — Capability の成立条件を実例で判断
 

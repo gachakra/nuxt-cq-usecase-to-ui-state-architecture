@@ -1,15 +1,18 @@
 <script setup lang="ts">
 import { definePageMeta, useHead, useRoute } from '#imports'
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
 import { useTravelPlanFindUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanFindUseCase'
 import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
+import { UiError } from '~/framework/error/UiError'
 import Button from '~/ui/components/Button.vue'
 import { ButtonVariant } from '~/ui/components/ButtonVariant'
 import LoadingOverlay from '~/ui/components/LoadingOverlay.vue'
 import TravelPlanDetails from '~/ui/widgets/TravelPlanDetails.vue'
+import TravelPlanVisits from '~/ui/widgets/TravelPlanVisits.vue'
+import { Toast } from '~/ui/feedback/Toast'
 
 /**
  * Route parameter が変わった場合も、新しい ID の Query を持つ Page instance を構築する。
@@ -31,14 +34,14 @@ const planId = TravelPlanId.parse(useRoute().params.id as string)
 
 /* ===== Dependencies ===== */
 
-const planFindUseCase = useTravelPlanFindUseCase()
+const toast = Toast.use()
 
 
 /* ===== Query Execution ===== */
 
-const planFindQuery = createQueryExecution(
+const planQuery = createQueryExecution(
   `travel-plan:detail:${planId}`,
-  planFindUseCase,
+  useTravelPlanFindUseCase(),
   () => planId,
   { initial: 'server' },
 )
@@ -46,33 +49,24 @@ const planFindQuery = createQueryExecution(
 
 /* ===== View / Derived State ===== */
 
-const plan = computed(() => planFindQuery.data.value)
-const isInitialLoading = computed(() => planFindQuery.isPending.value && !planFindQuery.hasData.value)
-const isRefreshing = computed(() => planFindQuery.isPending.value && planFindQuery.hasData.value)
-const errorMessage = ref<string>()
-
-
-/* ===== Synchronization / Reactions ===== */
-
-planFindQuery.watch({
-  onDataUpdated() {
-    errorMessage.value = undefined
-  },
-  onFailure(error) {
-    errorMessage.value = error.userMessage
-  },
-})
+const plan = computed(() => planQuery.data.value)
+const isPlanPending = computed(() => planQuery.isPending.value)
+const isPlanReady = computed(() => planQuery.isSuccess.value)
+const isInitialLoading = computed(() => isPlanPending.value && !planQuery.hasData.value)
+const isRefreshing = computed(() => isPlanPending.value && planQuery.hasData.value)
+const errorMessage = computed(() => planQuery.error.value ? UiError.from(planQuery.error.value).userMessage : undefined)
 
 
 /* ===== Actions ===== */
 
 async function refreshPlan(): Promise<void> {
-  if (planFindQuery.isPending.value) {
-    return
+  if (!isPlanPending.value) {
+    await planQuery.refresh()
   }
+}
 
-  errorMessage.value = undefined
-  await planFindQuery.refresh()
+function notifyVisitAdded(): void {
+  toast.success('訪問予定に追加しました。')
 }
 </script>
 
@@ -81,14 +75,14 @@ async function refreshPlan(): Promise<void> {
     <RouterLink class="text-button" to="/">← 次の旅へ戻る</RouterLink>
     <RouterLink class="text-button" :to="{ name: 'travel-plan-list' }">旅行プラン一覧へ</RouterLink>
 
-    <section class="workspace" aria-labelledby="detail-page-title" :aria-busy="planFindQuery.isPending.value">
+    <section class="workspace" aria-labelledby="detail-page-title" :aria-busy="isPlanPending">
       <header class="detail-page__heading">
         <div>
           <p class="kicker">YOUR JOURNEY</p>
           <h1 id="detail-page-title">旅行プラン詳細</h1>
         </div>
         <RouterLink
-          v-if="plan && planFindQuery.isSuccess.value"
+          v-if="plan && isPlanReady"
           class="detail-page__edit-link"
           :to="{ name: 'travel-plan-edit', params: { id: plan.id } }"
         >
@@ -99,7 +93,6 @@ async function refreshPlan(): Promise<void> {
       <div v-if="errorMessage" class="message message--error" role="alert">
         <span>{{ errorMessage }}</span>
         <Button
-          v-if="planFindQuery.isError.value"
           :variant="ButtonVariant.Secondary"
           @click="refreshPlan"
         >
@@ -116,19 +109,30 @@ async function refreshPlan(): Promise<void> {
         :active="isRefreshing"
         label="旅行プランを再取得しています…"
       >
-        <TravelPlanDetails :plan="plan" />
+        <TravelPlanDetails :plan="plan">
+          <template #visits>
+            <TravelPlanVisits
+              :plan-id="planId"
+              :places-query-key="`travel-plan:detail:places:${planId}`"
+              :visits-query-key="`travel-plan:visits:${planId}`"
+              :disabled="!isPlanReady"
+              @added="notifyVisitAdded"
+            />
+          </template>
+        </TravelPlanDetails>
       </LoadingOverlay>
 
       <div v-if="plan" class="detail-page__footer">
         <Button
           :variant="ButtonVariant.Secondary"
-          :busy="planFindQuery.isPending.value"
+          :busy="isPlanPending"
           @click="refreshPlan"
         >
           最新の状態を読む
         </Button>
       </div>
     </section>
+
   </div>
 </template>
 
@@ -189,4 +193,5 @@ async function refreshPlan(): Promise<void> {
   justify-content: flex-end;
   margin-top: 24px;
 }
+
 </style>

@@ -230,12 +230,26 @@ ApiResponseSchemaContractError
 
 詳細は [Errors and Traceability](06-errors-and-traceability.md) を参照。
 
-## Place の HTTP 契約
+## Place / Visit の HTTP 契約
 
-`GET /api/places` は200 `{ id, name, locality }[]` を返す。
-Client の Place Infrastructure と Server の `http/schemas/` が、それぞれ独立した Zod Schema で
-Response を検証する。Client Domain / Schema を Server から import しない。
-collection の raw pathname を照合し、先行 decode による別 path の alias は400で拒否する。
+Client の Place / TravelPlan Infrastructure と Server の `http/schemas/` が、それぞれ独立した
+Zod Schema で ingress / egress を検証する。Client Domain / Schema を Server から import しない。
+
+| API | 成功値 | 失敗 |
+| --- | --- | --- |
+| GET /api/places | 200 `{ id, name, locality }[]` | 不正な collection raw path は400 |
+| GET /api/travel-plans/:id/visits | 200 `{ place_id }[]`、既存 Plan の未登録は `[]` | 未知 Plan は404 |
+| POST /api/travel-plans/:id/visits | body `{ place_id }`、新規201 `{ place_id }` | 同一組409、未知 Plan / Place 404、body schema 不正422 |
+
+Visit endpoint は元の raw pathname 全体を照合して ID segment を一度だけ decode し、
+不正な URL ID / handler に到達した別 raw path を400で拒否する。
+Router が endpoint に対応付けない URL は404となり、既存 Plan や別 endpoint へ alias させない。
+既存 Plan 用 `getTravelPlanRouteId()` の完全一致 guard は緩めない。
+Server error は安全な code / message / traceId のみを返し、内部 cause は process log に残す。
+
+Visit response は URL context の検証済み Plan ID と PlaceId.parse の結果から Domain relation に戻す。
+追加 response が要求と異なる Place を返した場合は InvalidResponse とし、成功として公開しない。
+重複を成功へ変換せず、各 Command invocation の完了を既存 Execution の semantics で通知する。
 
 ## Planned: API Value Semantics and Schema DSL（策定予定：API利用値規定とスキーマDSL）
 

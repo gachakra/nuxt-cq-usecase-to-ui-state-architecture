@@ -181,6 +181,9 @@ useUserDetailPageModel.ts
 
 PageModel は configured Nuxt pages directory（この Repository では `app/ui/pages/`）内で、対応する Nuxt page と同じ route directory に colocate する。
 
+`nuxt.config.ts` の `pages.pattern: '**/*.vue'` により、同居する PageModel の `.ts` file を
+route entrypoint として自動収集しない。PageModel のために別 URL を生成しないこと。
+
 Resource-oriented area では stable identity を中心に resource / identity first route を default とし、route context と UI purpose の両方を PageModel 名へ反映する。
 
 ```text

@@ -5,8 +5,9 @@ import type { TravelPlan } from '~/contexts/TravelPlanner/kernel/TravelPlan/doma
 import { TravelPlanStatus } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/enums/TravelPlanStatus'
 
 /**
- * TravelPlan の読み取り専用の詳細表示。
- * Query / Route / Command は Page が所有し、この Widget は Domain data の表示だけを担当する。
+ * TravelPlan 基本情報の読み取り専用の詳細表示。
+ * この Widget は Domain data の表示を担当し、関連するプラン内容は named slot で組み込める。
+ * Query / Route / Command を取得する責務は caller 側に保つ。
  * 編集用 Form と Domain Entity の参照を共有・変更しない。
  */
 const props = defineProps<{
@@ -52,6 +53,7 @@ const statusLabel = computed(() => (
       </ul>
       <p v-else class="travel-plan-details__empty">ハイライトはまだありません。</p>
     </section>
+    <slot name="visits" />
   </article>
 </template>
 

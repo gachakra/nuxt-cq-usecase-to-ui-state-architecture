@@ -186,7 +186,7 @@ Context
 - Domain / Repository / UseCase 等の responsibility が単一 Kernel の Domain vocabulary だけで意味を説明できるなら Kernel に置く。
 - 同一 Context 内の別 Kernel の Domain concept を組み合わせないと responsibility が成立しない場合のみ Capability を導入する。
 - 単なる technical utility import / reuse を Capability 導入理由にしない。
-- `Capability → Kernel` のみ許可する。
+- 原則として `Capability → Kernel` のみ許可する。下記 Place / Visit の限定例外を除き、Kernel 間依存を追加しない。
 - `Kernel → Capability` は禁止する。
 - Kernel / Capability は Layer 名ではない。
 
@@ -201,6 +201,22 @@ presentation/
 ```
 
 これらを Context より上位へ取り出して generic layer-first structure へ変更しない。
+
+### 3.1 Place / Visit で許可する公開 ID 契約
+
+`Place` は独立した訪問可能な場所、`TravelPlanVisit` は Plan が Place を含む基本関係として
+TravelPlan Kernel が所有する。独立した配置業務がないため、この関係だけで Capability を追加しない。
+
+PR #44 の限定スコープとして、`TravelPlan/domain` → `Place/domain/ids/PlaceId.ts` の type-only 参照、
+および `TravelPlan/infrastructure` の Visit Request / Response Schema・Mapper → 同 module の
+`isValid` / `parse` の runtime 参照を許可する。ID 形式を複製したり、未検証値を cast しない。
+型を参照する semantic dependency と ESM runtime dependency を分けて確認する。
+Place → TravelPlan、他 Kernel の Provider / HTTP Adapter への直結、Runtime Import Cycle は許可しない。
+他の Kernel 間依存、Capability の成立条件の一般的な緩和、PR #43 の全依存表の採用を意味しない。
+
+Visit の専用 Relation Store は Plan / Place 存在確認・重複確認・保存を同期単位で行う。
+Plan / Place 本体に back-reference を二重保存せず、Content PUT / title-only PATCH と独立する。
+prototype の process-local な保存保証であり、DB / 複数 process の transaction 保証ではない。
 
 ## 4. CQ UseCases
 

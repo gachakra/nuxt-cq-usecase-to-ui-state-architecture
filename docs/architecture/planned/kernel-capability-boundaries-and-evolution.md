@@ -4,9 +4,13 @@
 >
 > 本文は、Context 内の Kernel / Capability の意味、依存規則、成長時の責務再配置について、現時点の到達点・根拠・議論の変遷・代替案・未決事項を記録する。
 >
-> **現在有効な実装規則を変更する文書ではない。** 現行の Source of Truth は [Contexts and Domain](../02-contexts-and-domain.md)、[Structure and Ownership](../01-structure-and-ownership.md)、[Agent Architecture Rules](../../agent/architecture-rules.md)、`AGENTS.md` である。特に現行の「Capability は複数 Kernel の組み合わせが必要なときのみ」「`Capability → Kernel` のみ」という制約と、以下の有力案は一致していない。レビュー・決定・正式仕様への反映までは混同しない。
+> **現在有効な実装規則を変更する文書ではない。** 現行の Source of Truth は [Contexts and Domain](../02-contexts-and-domain.md)、[Structure and Ownership](../01-structure-and-ownership.md)、[Agent Architecture Rules](../../agent/architecture-rules.md)、`AGENTS.md` である。特に現行の「Capability は複数 Kernel の組み合わせが必要なときのみ」「Place / Visit の限定例外を除き `Capability → Kernel` のみ」という制約と、以下の有力案は一致していない。レビュー・決定・正式仕様への反映までは混同しない。
 >
 > この検討の目標は、**ミニマルな開始から大規模な機能・チーム構成まで、Context / CQ UseCase / Execution / UI の基本思想を維持しながら、意味上の責務を段階的に発見・分割・移動できること**である。どのアプリも単一の「完成形」に必ず収束するという主張ではない。
+
+Place / Visit Slice では、TravelPlan の Visit 契約・Schema・Mapper が Place の公開 ID module を
+参照する限定例外を実装した。範囲は [現在の Place / Visit 仕様](../02-contexts-and-domain.md#place--visit)
+および Agent Rules に明記し、この Proposal の依存表や Capability 条件の全面採用とは区別する。
 
 **関連検討**: CQ を Filesystem に一対一対応させるか、Application I/O・Domain Rule・認可情報をどこに置くかという下位構造と判定責務の議論は、[UseCase 契約の配置と Frontend Domain Rule の責務](usecase-contracts-and-frontend-domain-rules.md) に独立して記録した。こちらも未採用の Proposal であり、現在の仕様を変更しない。
 

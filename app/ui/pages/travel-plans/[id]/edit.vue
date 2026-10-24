@@ -13,6 +13,7 @@ import Button from '~/ui/components/Button.vue'
 import { ButtonVariant } from '~/ui/components/ButtonVariant'
 import LoadingOverlay from '~/ui/components/LoadingOverlay.vue'
 import { Toast } from '~/ui/feedback/Toast'
+import TravelPlanVisits from '~/ui/widgets/TravelPlanVisits.vue'
 
 
 /* ===== Meta ===== */
@@ -66,6 +67,7 @@ const isBusy = computed(() => isFetching.value || isSaving.value)
 const formDataReady = computed(() => (
   findQuery.isSuccess.value && findQuery.hasData.value
 ))
+const hasPlan = computed(() => findQuery.hasData.value)
 const canEdit = computed(() => formDataReady.value && !isSaving.value)
 const canSave = computed(() => canEdit.value && TravelPlanContentForm.isValid(form.value))
 
@@ -123,6 +125,10 @@ function orderDates(): void {
   // 通常の v-model は input で同期され、その後の change で最新の Form を調整する。
   form.value = TravelPlanContentForm.orderDates(form.value)
 }
+
+function notifyVisitAdded(): void {
+  toast.success('訪問予定に追加しました。')
+}
 </script>
 
 <template>
@@ -147,7 +153,7 @@ function orderDates(): void {
         <p v-if="isFetching" role="status">旅行プランを読み込んでいます…</p>
 
         <LoadingOverlay :active="isFetching && findQuery.hasData.value" label="旅行プランを読み込んでいます…">
-          <form class="edit-form" @submit.prevent="savePlan">
+          <form id="travel-plan-content-form" class="edit-form" @submit.prevent="savePlan">
             <fieldset :disabled="!canEdit">
               <legend class="visually-hidden">編集可能な基本情報</legend>
 
@@ -191,12 +197,21 @@ function orderDates(): void {
                 </Button>
               </fieldset>
 
-              <div class="edit-form__actions">
-                <Button type="submit" :busy="isBusy" :disabled="!canSave">{{ isSaving ? '保存中' : '保存する' }}</Button>
-              </div>
             </fieldset>
           </form>
         </LoadingOverlay>
+        <TravelPlanVisits
+          v-if="hasPlan"
+          :plan-id="planId"
+          :places-query-key="`travel-plan:edit:places:${planId}`"
+          :visits-query-key="`travel-plan:edit:visits:${planId}`"
+          :disabled="!canEdit"
+          heading-level="h2"
+          @added="notifyVisitAdded"
+        />
+        <div class="edit-form__actions">
+          <Button type="submit" form="travel-plan-content-form" :busy="isBusy" :disabled="!canSave">{{ isSaving ? '保存中' : '保存する' }}</Button>
+        </div>
       </section>
     </div>
   </LoadingOverlay>

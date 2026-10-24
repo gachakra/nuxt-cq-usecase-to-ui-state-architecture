@@ -180,6 +180,12 @@ Kernel -X→ Capability
 
 技術 utility の再利用や import の都合だけを理由に Capability を作らない。
 
+現在の Place / Visit Slice では、Place が公開する `PlaceId` 型と `parse` / `isValid` だけを
+TravelPlan の Visit 契約・Schema・Mapper から参照する限定例外を設ける。
+Visit は Plan の基本関係として TravelPlan に残し、独立した配置業務を持たない段階では Capability を作らない。
+他 Kernel の内部 Provider / HTTP Adapter や逆方向へ依存する許可ではない。
+範囲と根拠は [Place / Visit](02-contexts-and-domain.md#place--visit) を参照する。
+
 ### Kernel / Capability are not layers（カーネル / ケイパビリティはレイヤーではない）
 
 Kernel / Capability は Clean Architecture Layer ではない。

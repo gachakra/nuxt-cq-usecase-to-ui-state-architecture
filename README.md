@@ -573,13 +573,18 @@ Repository の create / update は分離し、部分変更を全値更新へ流�
 List / Detail / Edit は Query key / lifecycle を分離し、Query の共通 cache semantics は変更していない。
 Route の不正 ID は Nuxt 404、有効な未知 UUID は画面内 NotFound + Retry。API は不正 ID が400、未知 ID が404。
 
-### Place 一覧
+### Place と訪問予定
 
 `/places` は登録済みの場所（清水寺・伏見稲荷大社・地中美術館）を表示する read-only Page。
-Place は TravelPlan 不在でも成立する独立 Kernel で、小文字 canonical UUID v7 の PlaceId を持つ。
-`GET /api/places` の取得は専用の Place Query が所有し、loading / error / Retry を表示する。
-固定データは Server の `seeds/PlaceSeeds.ts` が所有する。
+旅行プラン詳細・編集の内容に訪問予定を含め、候補から場所を選んで追加できる。Place は複数 Plan で共有するが、
+同一 Plan の同じ Place は二重登録しない。旅全体の `destination` や既存 Content / Edit の契約は維持する。
 
+`GET /api/places` と `GET / POST /api/travel-plans/:id/visits` を使用し、
+追加成功は201、同一組の重複は409、未知 Plan / Place は404、body schema 不正は422。
+両 Page は共通の `TravelPlanVisits` Widget を組み込み、Page ごとに独立した Query を computed で結合する。
+Visit 追加はその場で反映し、Command 成功後はその Visit Query のみ再取得する。Edit の未保存 Content は保持する。
+Prototype の訪問予定は process restart で失われる。日時・順序・VisitId・Capability は今回追加しない。
+限定的な Kernel 間の公開 ID 依存は [Place / Visit](docs/architecture/02-contexts-and-domain.md#place--visit) を参照する。
 Nuxt / H3 の先行 decode による誤参照を防ぐ raw URL guard / SSR 補正も維持する。
 検証内容は [PR #41 の実装記録](docs/implementation-notes.md#travelplanner--contentform--http-operationpr-41) を参照。
 未保存 Form の破棄確認・Navigation Guard・DB / 認証 / paging は別 scope とする。

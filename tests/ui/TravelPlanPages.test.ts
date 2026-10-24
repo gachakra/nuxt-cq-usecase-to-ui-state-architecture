@@ -6,6 +6,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { App, Component, ComputedRef, ShallowRef } from 'vue'
 
 import { TravelPlan } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlan'
+import type { Place } from '~/contexts/TravelPlanner/kernel/Place/domain/entities/Place'
+import { PlaceId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/PlaceId'
+import type { PlaceRepository } from '~/contexts/TravelPlanner/kernel/Place/domain/repositories/PlaceRepository'
+import { registerPlaceRepository } from '~/contexts/TravelPlanner/kernel/Place/providers/placeRepository'
+import type { TravelPlanVisit } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/TravelPlanVisit'
+import type { TravelPlanVisitRepository } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/repositories/TravelPlanVisitRepository'
+import { registerTravelPlanVisitRepository } from '~/contexts/TravelPlanner/kernel/TravelPlan/providers/travelPlanVisitRepository'
+import { TravelPlanVisitRepositoryError } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/errors/TravelPlanVisitRepositoryError'
+import { HttpApiError } from '~/support/Http/errors/HttpApiError'
 import { TravelPlanStatus } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/enums/TravelPlanStatus'
 import { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
 import type { TravelPlanRepository } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/repositories/TravelPlanRepository'
@@ -18,6 +27,7 @@ import ListPage from '~/ui/pages/travel-plans/index.vue'
 import CreatePage from '~/ui/pages/travel-plans/new.vue'
 import DetailPage from '~/ui/pages/travel-plans/[id]/index.vue'
 import EditPage from '~/ui/pages/travel-plans/[id]/edit.vue'
+import PlacePage from '~/ui/pages/places/index.vue'
 import { Toast } from '~/ui/feedback/Toast'
 
 interface TestAsyncDataState {
@@ -107,6 +117,13 @@ vi.mock('#imports', async () => {
 
 let stored: TravelPlan
 let repository: TravelPlanRepository
+let placeRepository: PlaceRepository
+let visitRepository: TravelPlanVisitRepository
+let storedVisits: Map<string, TravelPlanVisit[]>
+const places: readonly Place[] = [
+  { id: PlaceId.parse('01a16700-0000-7000-8000-000000000001'), name: '清水寺', locality: '京都市東山区' },
+  { id: PlaceId.parse('01a16700-0000-7000-8000-000000000002'), name: '伏見稲荷大社', locality: '京都市伏見区' },
+]
 const pages: VueWrapper[] = []
 const notifications: Toast = { success: vi.fn(), error: vi.fn() }
 
@@ -138,6 +155,16 @@ beforeEach(() => {
       return TravelPlan.create(stored)
     }),
   }
+  storedVisits = new Map()
+  placeRepository = { list: vi.fn(async () => places) }
+  visitRepository = {
+    list: vi.fn(async planId => [...(storedVisits.get(planId) ?? [])]),
+    add: vi.fn(async (travelPlanId, placeId) => {
+      const visit = { travelPlanId, placeId }
+      storedVisits.set(travelPlanId, [...(storedVisits.get(travelPlanId) ?? []), visit])
+      return visit
+    }),
+  }
 })
 
 afterEach(() => {
@@ -159,6 +186,16 @@ function mountPage(page: Component): VueWrapper {
             app,
             {},
             repository,
+          )
+          registerPlaceRepository(
+            app,
+            {},
+            placeRepository,
+          )
+          registerTravelPlanVisitRepository(
+            app,
+            {},
+            visitRepository,
           )
         },
       }],
@@ -272,12 +309,200 @@ async function fillCreate(page: VueWrapper): Promise<void> {
   await page.get('#create-end-date').setValue('2027-05-03')
 }
 
+describe('Place 一覧と Detail の Visit composition', () => {
+  it('Edit でも登録済み訪問予定を表示・追加でき、未保存 Content を保持する', async () => {
+    storedVisits.set(stored.id, [{ travelPlanId: stored.id, placeId: places[0]!.id }])
+    const page = mountPage(EditPage)
+    await flushPromises()
+    expect(page.get('[aria-label="訪問予定"]').text()).toContain('清水寺')
+    expect(page.find('form.edit-form form').exists()).toBe(false)
+
+    await page.get('#edit-plan-title').setValue('未保存のプラン名')
+    await page.get('#visit-place').setValue(places[1]!.id)
+    await page.get('.visit-form').trigger('submit')
+    await flushPromises()
+    expect(page.get('[aria-label="訪問予定"]').text()).toContain('伏見稲荷大社')
+    expect(page.get<HTMLInputElement>('#edit-plan-title').element.value).toBe('未保存のプラン名')
+    expect(repository.update).not.toHaveBeenCalled()
+    expect(repository.findById).toHaveBeenCalledOnce()
+    expect(visitRepository.list).toHaveBeenCalledTimes(2)
+    expect(notifications.success).toHaveBeenCalledExactlyOnceWith('訪問予定に追加しました。')
+
+    await page.get('.edit-form').trigger('submit')
+    await flushPromises()
+    expect(repository.update).toHaveBeenCalledOnce()
+    expect(stored.title).toBe('未保存のプラン名')
+    expect(page.get('[aria-label="訪問予定"]').findAll('li')).toHaveLength(2)
+  })
+
+  it('Edit の Content 保存中は訪問予定追加も直接 submit から開始できない', async () => {
+    const update = Promise.withResolvers<TravelPlan>()
+    vi.mocked(repository.update).mockImplementationOnce(() => update.promise)
+    const page = mountPage(EditPage)
+    await flushPromises()
+    await page.get('#visit-place').setValue(places[0]!.id)
+    await page.get('.edit-form').trigger('submit')
+    expect(page.get('.visit-form fieldset').attributes('disabled')).toBeDefined()
+    await page.get('.visit-form').trigger('submit')
+    expect(visitRepository.add).not.toHaveBeenCalled()
+    update.resolve(stored)
+    await flushPromises()
+    await page.get('.visit-form').trigger('submit')
+    await flushPromises()
+    expect(visitRepository.add).toHaveBeenCalledOnce()
+  })
+
+  it('Detail の Visit failure を Edit へ持ち越さず、Page ごとに独立した Query を使う', async () => {
+    vi.mocked(visitRepository.list).mockRejectedValueOnce(new Error('private detail failure'))
+    const detail = mountPage(DetailPage)
+    await flushPromises()
+    expect(detail.get('article.travel-plan-details [role="alert"]').exists()).toBe(true)
+    const edit = mountPage(EditPage)
+    await flushPromises()
+    expect(edit.find('[role="alert"]').exists()).toBe(false)
+    expect(edit.text()).toContain('訪問予定はまだありません')
+    expect(queries.get(`travel-plan:visits:${stored.id}`)!.status.value).toBe('error')
+    expect(queries.get(`travel-plan:edit:visits:${stored.id}`)!.status.value).toBe('success')
+    expect(queries.get(`travel-plan:detail:places:${stored.id}`)!.data)
+      .not.toBe(queries.get(`travel-plan:edit:places:${stored.id}`)!.data)
+  })
+
+  it('Place の pending / empty / failure / retry を区別し、安全な message で復旧する', async () => {
+    const pending = Promise.withResolvers<readonly Place[]>()
+    vi.mocked(placeRepository.list).mockImplementationOnce(() => pending.promise)
+    const page = mountPage(PlacePage)
+    await flushPromises()
+    expect(page.text()).toContain('場所を読み込んでいます')
+    expect(page.text()).not.toContain('登録された場所はまだありません')
+    pending.resolve([])
+    await flushPromises()
+    expect(page.text()).toContain('登録された場所はまだありません')
+
+    vi.mocked(placeRepository.list).mockRejectedValueOnce(new Error('private place failure'))
+    await findButton(page, '場所の一覧を更新').trigger('click')
+    await flushPromises()
+    expect(page.get('[role="alert"]').text()).not.toContain('private place failure')
+    expect(page.text()).not.toContain('登録された場所はまだありません')
+    await findButton(page, '場所をもう一度読み込む').trigger('click')
+    await flushPromises()
+    expect(page.find('[role="alert"]').exists()).toBe(false)
+    expect(page.get('[aria-label="登録された場所"]').text()).toContain('清水寺')
+  })
+
+  it('一部 Query 未取得時は空一覧と偽装せず直接 submit も停止する', async () => {
+    const pending = Promise.withResolvers<readonly Place[]>()
+    vi.mocked(placeRepository.list).mockImplementationOnce(() => pending.promise)
+    const page = mountPage(DetailPage)
+    await flushPromises()
+    expect(page.text()).toContain('場所と訪問予定を読み込んでいます')
+    expect(page.text()).not.toContain('訪問予定はまだありません')
+    expect(page.get('.visit-form fieldset').attributes('disabled')).toBeDefined()
+    await page.get('.visit-form').trigger('submit')
+    expect(visitRepository.add).not.toHaveBeenCalled()
+    pending.resolve(places)
+    await flushPromises()
+    expect(page.text()).toContain('訪問予定はまだありません')
+    expect(findButton(page, '訪問予定に追加').element.disabled).toBe(true)
+  })
+
+  it.each(['place', 'visit'])('%s Query failure を空一覧にせず、両 Query の retry で復旧する', async (target) => {
+    if (target === 'place') vi.mocked(placeRepository.list).mockRejectedValueOnce(new Error('private failure'))
+    else vi.mocked(visitRepository.list).mockRejectedValueOnce(new Error('private failure'))
+    const page = mountPage(DetailPage)
+    await flushPromises()
+    expect(page.get('[role="alert"]').text()).not.toContain('private failure')
+    expect(page.text()).not.toContain('訪問予定はまだありません')
+    expect(findButton(page, '訪問予定に追加').element.disabled).toBe(true)
+    await findButton(page, '場所と訪問予定をもう一度読み込む').trigger('click')
+    await flushPromises()
+    expect(page.find('[role="alert"]').exists()).toBe(false)
+    expect(page.text()).toContain('訪問予定はまだありません')
+    expect(placeRepository.list).toHaveBeenCalledTimes(2)
+    expect(visitRepository.list).toHaveBeenCalledTimes(2)
+  })
+
+  it('追加完了ごとに Toast と Visit refresh、候補の除外を行い Plan / Place Query を書き換えない', async () => {
+    const page = mountPage(DetailPage)
+    await flushPromises()
+    for (const place of places) {
+      await page.get('#visit-place').setValue(place.id)
+      expect(findButton(page, '訪問予定に追加').element.disabled).toBe(false)
+      await page.get('.visit-form').trigger('submit')
+      await flushPromises()
+      expect(page.get('[aria-label="訪問予定"]').text()).toContain(place.name)
+      expect(page.find(`option[value="${place.id}"]`).exists()).toBe(false)
+    }
+    expect(notifications.success).toHaveBeenCalledTimes(2)
+    expect(notifications.success).toHaveBeenLastCalledWith('訪問予定に追加しました。')
+    expect(visitRepository.list).toHaveBeenCalledTimes(3)
+    expect(placeRepository.list).toHaveBeenCalledOnce()
+    expect(repository.findById).toHaveBeenCalledOnce()
+    expect(repository.update).not.toHaveBeenCalled()
+    expect(page.get('#travel-plan-title').text()).toBe('初期のプラン')
+  })
+
+  it('追加中の二重送信を停止し、重複失敗では選択を残し成功通知を出さない', async () => {
+    const pending = Promise.withResolvers<TravelPlanVisit>()
+    vi.mocked(visitRepository.add).mockImplementationOnce(() => pending.promise)
+    const page = mountPage(DetailPage)
+    await flushPromises()
+    await page.get('#visit-place').setValue(places[0]!.id)
+    await page.get('.visit-form').trigger('submit')
+    expect(page.get('.visit-form fieldset').attributes('disabled')).toBeDefined()
+    await page.get('.visit-form').trigger('submit')
+    expect(visitRepository.add).toHaveBeenCalledOnce()
+    pending.reject(TravelPlanVisitRepositoryError.from(new HttpApiError(new Error('private duplicate'), 409)))
+    await flushPromises()
+    expect(page.get('[role="alert"]').text()).toContain('すでに')
+    expect(page.get<HTMLSelectElement>('#visit-place').element.value).toBe(places[0]!.id)
+    expect(notifications.success).not.toHaveBeenCalled()
+    expect(visitRepository.list).toHaveBeenCalledOnce()
+  })
+
+  it('追加成功後の refresh failure は空や成功表示へ隠さず、retry で保存済み関係を再取得する', async () => {
+    const page = mountPage(DetailPage)
+    await flushPromises()
+    vi.mocked(visitRepository.list).mockRejectedValueOnce(new Error('private refresh failure'))
+    await page.get('#visit-place').setValue(places[0]!.id)
+    await page.get('.visit-form').trigger('submit')
+    await flushPromises()
+    expect(notifications.success).toHaveBeenCalledOnce()
+    expect(page.get('[role="alert"]').text()).not.toContain('private refresh failure')
+    expect(page.text()).not.toContain('訪問予定はまだありません')
+    await findButton(page, '場所と訪問予定をもう一度読み込む').trigger('click')
+    await flushPromises()
+    expect(page.get('[aria-label="訪問予定"]').text()).toContain('清水寺')
+    expect(page.find('[role="alert"]').exists()).toBe(false)
+  })
+
+  it('Place 一覧 / Detail 候補 / 各 Plan の Visit Query を別 key にし、前の failure を持ち越さない', async () => {
+    vi.mocked(placeRepository.list).mockRejectedValueOnce(new Error('list failure'))
+    const list = mountPage(PlacePage)
+    await flushPromises()
+    expect(list.find('[role="alert"]').exists()).toBe(true)
+    storedVisits.set(stored.id, [{ travelPlanId: stored.id, placeId: places[0]!.id }])
+    const detail = mountPage(DetailPage)
+    await flushPromises()
+    expect(detail.get('[aria-label="訪問予定"]').text()).toContain('清水寺')
+    route.params.id = '01a162e1-5b05-71f7-8d1f-cf8f4a2dc8af'
+    const another = mountPage(DetailPage)
+    await flushPromises()
+    expect(another.text()).toContain('訪問予定はまだありません')
+    expect(another.find('[role="alert"]').exists()).toBe(false)
+    expect(queries.get('place:list')!.status.value).toBe('error')
+    expect(queries.has(`travel-plan:detail:places:${stored.id}`)).toBe(true)
+    expect(queries.get(`travel-plan:visits:${stored.id}`)!.data.value).toHaveLength(1)
+    expect(queries.get(`travel-plan:visits:${route.params.id}`)!.data.value).toEqual([])
+  })
+})
+
 describe('TravelPlan の実ページにおける取得・編集 lifecycle', () => {
-  it('Detail は読み取り専用で、Edit と data / error を共有しない', async () => {
+  it('Detail の Plan Content は読み取り専用で、Edit と data / error を共有しない', async () => {
     const detail = mountPage(DetailPage)
     await flushPromises()
     expect(detail.get('#travel-plan-title').text()).toBe('初期のプラン')
-    expect(detail.find('form').exists()).toBe(false)
+    expect(detail.find('form.edit-form').exists()).toBe(false)
+    expect(detail.find('form.visit-form').exists()).toBe(true)
     expect(detail.getComponent(RouterLinkStub).props('to')).toBe('/')
     expect(detail.findAllComponents(RouterLinkStub)[2]!.props('to')).toEqual({ name: 'travel-plan-edit', params: { id: '01a162e1-5b04-708d-b034-8f69ae651789' } })
 

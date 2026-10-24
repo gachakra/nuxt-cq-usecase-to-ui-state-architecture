@@ -207,10 +207,44 @@ Create UseCase は title・行先・日付実在性 / 順序・highlights を検
 他 field の内容は Repository の送信前 Schema と
 Server ingress で検証する。同じ Input 型を使うことは、この runtime policy の同一化を意味しない。
 
-## Place
+## Place / Visit
 
 `Place` は TravelPlanner の独立 Kernel であり、`id / name / locality` を持つ訪問可能な場所を表す。
 read-only の `PlaceListUseCase` が登録済みの場所を取得し、`/places` が一覧を表示する。
 `PlaceId` は小文字 canonical UUID v7 の branded string。形式検証は登録済みかを調べず、
 正形式の未知 ID は parse 成功とする。外部 Provider ID、TravelPlanId、HTTP DTO とは区別する。
 固定 Seed は Server の `seeds/PlaceSeeds.ts` が所有する。
+
+`TravelPlanVisit` は TravelPlan Kernel が所有し、`travelPlanId / placeId` の組だけを表す。
+`destination` は旅全体の行先として維持し、Content や Place 本体に visits を混ぜない。
+VisitId / 日時 / 順序 / 独立した配置規則は持たず、VisitPlanning Capability は導入しない。
+
+今回の公開依存は次に限定する。所有元の ID invariant を再利用して形式の二重定義を避けるためであり、
+全 Kernel の相互依存を一般に認めるものではない。
+
+| 依存元 | Place の公開参照先 | 種類 |
+| --- | --- | --- |
+| TravelPlan/domain/TravelPlanVisit | domain/ids/PlaceId の型 | type-only |
+| TravelPlan/infrastructure の Visit Request / Response Schema | PlaceId.isValid | runtime |
+| TravelPlan/infrastructure の Visit Mapper | PlaceId.parse | runtime |
+
+PlaceId は `uuid` 以外の runtime dependency を持たない leaf module で、Place → TravelPlan の逆依存はない。
+Place の Repository 実装 / Provider / HTTP Adapter は TravelPlan から参照しない。
+PR #43 の依存表全体や Capability 条件の一般的な変更は引き続き Planned として扱う。
+
+Server の Relation Store が存在・重複確認から一箇所の保存までを同期的に行う。
+同じ Place を別 Plan に追加でき、同一組の重複は失敗とする。
+Plan PUT / Rename は Relation を消さず、Visit 操作は既存 Content を変更しない。
+process restart で Relation は失われる。DB / 複数 process の transaction は保証しない。
+
+Detail / Edit Page は基本情報と同じプラン内容へ `TravelPlanVisits` Widget を組み込む。
+訪問予定は別の推薦枠ではなく Plan の構成要素として表示し、Place 一覧 / Visit 一覧の Query を
+Widget instance が所有して computed で名前・locality を解決する。関連データを Content 型へ混ぜる理由にはしない。
+
+Page は Query key を明示的に与える。Detail の Visit は `travel-plan:visits:<planId>`、
+候補は `travel-plan:detail:places:<planId>`、Edit は `travel-plan:edit:visits:<planId>` /
+`travel-plan:edit:places:<planId>` とし、別 Page の取得・失敗・selection を共有しない。
+Widget は追加成功を emit して Visit Query を refresh し、Page が Toast に接続する。
+一部 Query の未取得・失敗を空一覧にせず、Visit 追加時に Edit の Plan Query を再取得しない。
+そのため未保存 Content は保持される。追加がその場で反映されることを UI に明示し、
+Content の保存契約と Form / Execution の独立性を維持する。Edit の二つの Form は入れ子にしない。

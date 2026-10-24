@@ -236,6 +236,25 @@ Client は `app/contexts/TravelPlanner/kernel/{TravelPlan,Place}/` が所有す�
 - Kernel / Capability は Clean Architecture の Layer ではない。
 - generic な top-level `domain/application/infrastructure/presentation` 構成へ勝手に変更しない。
 
+### Place / Visit の限定的な Kernel 間依存
+
+PR #44 で実装する Visit は TravelPlan の基本関係であり、`TravelPlanVisit` が
+`(travelPlanId, placeId)` を所有する。Place は Plan 不在でも意味が成立する read-only Kernel。
+VisitId / 日時 / 順序 / 独立した配置規則はまだ持たず、Capability は追加しない。
+
+- 公開参照対象は `kernel/Place/domain/ids/PlaceId.ts` の `PlaceId` 型と `parse` / `isValid` のみ。
+- `TravelPlan/domain` はこの型を type-only import できる。
+- `TravelPlan/infrastructure` の Visit Request / Response Schema と Mapper は形式検証のために
+  この ID companion を runtime import できる。独立した leaf module への値依存と実行時循環を区別する。
+- Place → TravelPlan の逆依存、他 Kernel の Provider / HTTP Adapter への直結、一般的な Kernel 間依存の解禁は含めない。
+- PlaceId の形式は小文字 canonical UUID v7。未知の正形式 ID は parse 成功とし、存在確認は Server が行う。
+- Visit の専用 Relation Store が存在・重複確認から保存まで同期的に所有する。Plan Content / Place 本体を変更せず、
+  同一組は409、別 Plan の同じ Place は許可する。既存 PUT / Rename は関係を消さない。
+- Detail / Edit のプラン内容へ訪問予定 UI を組み込み、Page ごとに Plan / Place / Visit Query を分ける。
+  Visit 追加成功後はその Widget の Visit Query だけを refresh し、Edit の未保存 Content を保持する。
+
+これはこの具体的な公開 ID 契約への限定許可であり、PR #43 の Planned Proposal 全体の採用ではない。
+
 ## Frontend Domain Object
 
 現在の TravelPlan は `TravelPlanContent & { id; status }` を核とし、Content は Entity として扱わない。
