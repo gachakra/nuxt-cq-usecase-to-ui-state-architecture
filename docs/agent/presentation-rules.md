@@ -694,6 +694,14 @@ Page / Widget の computed で Execution Error に `UiError.from()` を繰り返
 再試行開始・data 更新時のメッセージ解除は、その UI の lifecycle に合わせて所有する。
 複数 Query の failure を表示する場合、一方の data 更新だけで他方の failure を隠さない。
 
+現在の Create / Edit / Detail では、明示的な execute / refresh の直前に対応する feedback を解除する。
+表示を消すためだけに Query.clear() を呼ばず、data / status を保つ。Command の前回 error を
+保持する lifecycle と、画面の feedback 消去 timing は一致する必要がない。
+同じ Query が Nuxt の app:data:refresh 等で Page action 外から回復する場合は、onDataUpdated で
+その Query の feedback を解除してよい。Form への data synchronization とも区別する。
+Edit の Find / Update 共通 feedback は最後の failure を表示し、次の Find / Update 開始で解除する。
+Place Query の回復・再試行では、この保存・取得 feedback を解除しない。
+
 Execution State から template / computed で直接導出できるだけの loading / status 等を watcher で別 state に複製しない。
 
 ## 13. UI feedback

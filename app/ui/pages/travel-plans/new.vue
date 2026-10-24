@@ -49,6 +49,7 @@ const canCreate = computed(() => (
 /* ===== Synchronization / Reactions ===== */
 
 placeQuery.watch({
+  // Nuxt の app:data:refresh 等、Page action 外から同じ Query が回復した場合も解除する。
   onDataUpdated() {
     placeQueryErrorMessage.value = undefined
   },
@@ -80,6 +81,16 @@ async function createPlan(): Promise<void> {
   }
   errorMessage.value = undefined
   await createCommand.execute(TravelPlanContentForm.toInput(form.value))
+}
+
+async function refreshPlaces(): Promise<void> {
+  if (placeQuery.isPending.value
+    || createCommand.isPending.value
+    || createCommand.isSuccess.value) {
+    return
+  }
+  placeQueryErrorMessage.value = undefined
+  await placeQuery.refresh()
 }
 
 function orderDates(): void {
@@ -136,7 +147,7 @@ function orderDates(): void {
           <p v-if="placeQuery.isPending.value" role="status">場所を読み込んでいます…</p>
           <div v-if="placeQueryErrorMessage" class="message message--error" role="alert">
             <span>{{ placeQueryErrorMessage }}</span>
-            <Button :busy="placeQuery.isPending.value" @click="placeQuery.refresh()">場所をもう一度読み込む</Button>
+            <Button :busy="placeQuery.isPending.value" @click="refreshPlaces">場所をもう一度読み込む</Button>
           </div>
           <TravelPlanVisitInput
             v-if="placeQuery.hasData.value"
@@ -147,7 +158,7 @@ function orderDates(): void {
               || createCommand.isPending.value
               || createCommand.isSuccess.value
             "
-            @refresh="placeQuery.refresh()"
+            @refresh="refreshPlaces"
           />
           <Button class="create-form__submit" type="submit" :disabled="!canCreate" :busy="createCommand.isPending.value">作成する</Button>
         </form>

@@ -241,6 +241,13 @@ Query Data
 
 Feedback message、Form、selection は Execution State の重複 ではなく purpose-specific state。
 
+現在の Create / Edit / Detail の Error 文言は watcher の `onFailure` から受け取り、
+次の対応する明示 execute / refresh の直前に消す。Query の data / status は表示消去のために reset しない。
+Nuxt の `app:data:refresh` 等が Page action 外から同じ Query を回復させた場合は、
+`onDataUpdated` でもその Query の古い feedback を解除する。data 更新だけで別操作の failure を隠さない。
+Edit の Find / Update 共通表示は最後の failure を表し、次の Find / Update 開始で解除する。
+Place Query の再試行・回復はその Place 用 feedback だけを対象とし、未保存 Form と保存 failure は保持する。
+
 ## UI feedback（Loading / Toast）
 
 共通 Component は role で命名し、`App` prefix は必須にしない。`Button.vue` / `ButtonVariant.ts` は

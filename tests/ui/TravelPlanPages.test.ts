@@ -316,6 +316,77 @@ async function fillCreate(page: VueWrapper): Promise<void> {
 }
 
 describe('Place 一覧と Detail の Visit composition', () => {
+  it.each([['Create', CreatePage], ['Edit', EditPage]] as const)('%s の Place Retry は通信完了前に feedback だけを消し、Query を clear しない', async (_label, component) => {
+    vi.mocked(placeRepository.list).mockRejectedValueOnce(new Error('private places failure'))
+    const page = mountPage(component)
+    await flushPromises()
+    expect(page.find('[role="alert"]').exists()).toBe(true)
+
+    const retry = Promise.withResolvers<readonly Place[]>()
+    vi.mocked(placeRepository.list).mockImplementationOnce(() => retry.promise)
+    const key = component === CreatePage ? 'travel-plan:create:places' : `travel-plan:edit:places:${stored.id}`
+    const query = queries.get(key)!
+    const clear = vi.spyOn(query, 'clear')
+    await findButton(page, '場所をもう一度読み込む').trigger('click')
+    expect(query.pending.value).toBe(true)
+    expect(query.error.value).toBeDefined()
+    expect(page.find('[role="alert"]').exists()).toBe(false)
+    expect(page.text()).toContain('場所を読み込んでいます')
+    expect(clear).not.toHaveBeenCalled()
+    retry.resolve(places)
+    await flushPromises()
+    expect(page.find('[role="alert"]').exists()).toBe(false)
+  })
+
+  it.each([['Create', CreatePage], ['Edit', EditPage], ['Detail', DetailPage]] as const)('%s は Page action 外の Place Query 更新で回復した場合も古い feedback を残さない', async (_label, component) => {
+    vi.mocked(placeRepository.list).mockRejectedValueOnce(new Error('private places failure'))
+    const page = mountPage(component)
+    await flushPromises()
+    expect(page.find('[role="alert"]').exists()).toBe(true)
+    const key = component === CreatePage
+      ? 'travel-plan:create:places'
+      : `travel-plan:${component === EditPage ? 'edit' : 'detail'}:places:${stored.id}`
+    // Nuxt app:data:refresh 等は Page の明示 retry action を経由せず Query を再実行できる。
+    await queries.get(key)!.refresh()
+    await flushPromises()
+    expect(page.find('[role="alert"]').exists()).toBe(false)
+    expect(page.text()).toContain('訪問予定はまだありません')
+  })
+
+  it.each([['Create', CreatePage], ['Edit', EditPage]] as const)('%s の Command 再送は完了前に前回 feedback を消す', async (_label, component) => {
+    const operation = component === CreatePage ? repository.create : repository.update
+    vi.mocked(operation).mockRejectedValueOnce(new Error('private save failure'))
+    const page = mountPage(component)
+    await flushPromises()
+    if (component === CreatePage) await fillCreate(page)
+    const form = component === CreatePage ? '.create-form' : '.edit-form'
+    await page.get(form).trigger('submit')
+    await flushPromises()
+    expect(page.find('[role="alert"]').exists()).toBe(true)
+
+    const retry = Promise.withResolvers<TravelPlan>()
+    vi.mocked(operation).mockImplementationOnce(() => retry.promise)
+    await page.get(form).trigger('submit')
+    expect(page.find('[role="alert"]').exists()).toBe(false)
+    expect(navigateTo).not.toHaveBeenCalled()
+    retry.resolve(stored)
+    await flushPromises()
+    expect(page.find('[role="alert"]').exists()).toBe(false)
+    expect(navigateTo).toHaveBeenCalledOnce()
+  })
+
+  it('Edit の Place Query の更新は、最後に失敗した保存操作の feedback を消さない', async () => {
+    vi.mocked(repository.update).mockRejectedValueOnce(new Error('private save failure'))
+    const page = mountPage(EditPage)
+    await flushPromises()
+    await page.get('.edit-form').trigger('submit')
+    await flushPromises()
+    const message = page.get('[role="alert"]').text()
+    await queries.get(`travel-plan:edit:places:${stored.id}`)!.refresh()
+    await flushPromises()
+    expect(page.get('[role="alert"]').text()).toBe(message)
+  })
+
   it('Create で複数の Place を未保存選択し、一つの作成 Command へ全 ID を渡す', async () => {
     const page = mountPage(CreatePage)
     await fillCreate(page)

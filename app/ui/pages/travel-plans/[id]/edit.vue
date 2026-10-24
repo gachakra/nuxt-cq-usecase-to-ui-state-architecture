@@ -62,6 +62,8 @@ const placeQuery = createQueryExecution(
 // ページ内だけの未保存入力。取得前から blank Form を表示し、SSR / hydration を含む
 // 取得 data の反映は Query watcher が行う。Form の存在は取得成功や保存可否を意味しない。
 const form = ref(TravelPlanContentForm.fromPlan(findQuery.data.value))
+// Find / Update の最後の failure を表示し、次の明示的な取得・保存開始で解除する。
+// Place の取得・再試行はこの feedback を変更しない。
 const errorMessage = ref<string>()
 const placeQueryErrorMessage = ref<string>()
 
@@ -92,6 +94,7 @@ const canSave = computed(() => (
 /* ===== Synchronization / Reactions ===== */
 
 placeQuery.watch({
+  // Nuxt の app:data:refresh 等、Page action 外から同じ Query が回復した場合も解除する。
   onDataUpdated() {
     placeQueryErrorMessage.value = undefined
   },
@@ -147,6 +150,16 @@ async function refreshPlan(): Promise<void> {
   }
   errorMessage.value = undefined
   await findQuery.refresh()
+}
+
+async function refreshPlaces(): Promise<void> {
+  if (placeQuery.isPending.value
+    || isSaving.value
+    || updateCommand.isSuccess.value) {
+    return
+  }
+  placeQueryErrorMessage.value = undefined
+  await placeQuery.refresh()
 }
 
 function orderDates(): void {
@@ -228,14 +241,14 @@ function orderDates(): void {
         <p v-if="placeQuery.isPending.value" role="status">場所を読み込んでいます…</p>
         <div v-if="placeQueryErrorMessage" class="message message--error" role="alert">
           <span>{{ placeQueryErrorMessage }}</span>
-          <Button :busy="placeQuery.isPending.value" @click="placeQuery.refresh()">場所をもう一度読み込む</Button>
+          <Button :busy="placeQuery.isPending.value" @click="refreshPlaces">場所をもう一度読み込む</Button>
         </div>
         <TravelPlanVisitInput
           v-if="hasPlan && placeQuery.hasData.value"
           v-model="form.placeIdsToVisit"
           :places="placeQuery.data.value!"
           :disabled="!canEdit || !placeQuery.isSuccess.value"
-          @refresh="placeQuery.refresh()"
+          @refresh="refreshPlaces"
         />
         <div class="edit-form__actions">
           <Button type="submit" form="travel-plan-content-form" :busy="isBusy" :disabled="!canSave">{{ isSaving ? '保存中' : '保存する' }}</Button>

@@ -8,6 +8,27 @@
 
 Architecture Specification へ昇格していない項目を含む。実際の Vertical Slice を通して責務と必要性を確認し、確定したものだけを Architecture Rules / Specification へ反映する。
 
+## Error Feedback の再試行 lifecycle（PR #44）
+
+Architect の Error hierarchy 整理 `71d9206` を取り込み、レビュー訂正に従い watcher の
+`onFailure → UiError.userMessage → ref` は維持した。Create / Edit の Place 再取得は Page の
+`refreshPlaces()` に集約し、対応する feedback を通信開始直前に解除する。
+表示を消すための Query.clear() は使用せず、Execution の error / data / status は変更しない。
+
+`onDataUpdated` による同じ Query の feedback 解除は、Nuxt の `app:data:refresh` 等が
+Page action を経由せず回復させる場合のために残す。Page action 外の Query 更新による回復もテストする。
+Edit の Find / Update 共通表示は最後の failure を表し、次の Find / Update 開始で解除する。
+Place の再試行・回復で保存 failure や未保存 Form を消さない。
+
+31 files / 532 tests、型チェック、production build、diff check が通過。
+追加した8ケースで Query / Command の再試行中の文言解除、Query.clear 不使用、
+Page action 外の Query 回復、別操作の feedback 保持を確認した。
+production build の実ブラウザでは Create / Edit の Place 取得へ503を注入し、Retry Request を
+保留して前回の文言だけが消えることと未保存入力の保持を確認。Create の失敗・再送から
+Detail への移動、Edit の回復後の一括保存と最新 Detail・Toast も確認した。
+これらの操作は初回 Document GET 一回の SPA navigation で、Hydration warning はなかった。
+503は検証用 proxy による意図的な失敗で、解除後の実サーバーへの再送は成功した。
+
 ## TravelPlan / Visit の一括保存（PR #44）
 
 2026-10-25 の設計合意に従い、成立済み `TravelPlan` が `visits` を所有する。
