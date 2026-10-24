@@ -232,6 +232,8 @@ ApiResponseSchemaContractError
 
 ## Place / Visit の HTTP 契約
 
+> **Note:** 以下の個別 Visit GET / POST / DELETE の HTTP status は現行実装を表す。2026-10-25 合意の改修では Detail の個別操作を維持しつつ、Create / Edit に全 Visit を含めて一括保存する。
+
 Client の Place / TravelPlan Infrastructure と Server の `http/schemas/` が、それぞれ独立した
 Zod Schema で ingress / egress を検証する。Client Domain / Schema を Server から import しない。
 
@@ -261,24 +263,23 @@ Visit response は URL context の検証済み Plan ID と PlaceId.parse の結�
 
 この2つを 現在の仕様 として先取りしない。
 
+
 ## TravelPlan の operation ごとの HTTP 契約
+
+> **採用した改修目標（2026-10-25、コード未反映）:** 以下は現行6 Content fields のみの POST / PUT を変更する次の契約。タイトルのみの PATCH と Detail の個別 Visit endpoint は維持する。
 
 | Operation | Body と意味 |
 | --- | --- |
-| POST collection | 新規作成。ID / Draft status は Server が決める。description は省略 / null / string を受理 |
-| PUT existing ID | 既存 Plan の6つの Content field 全体を置換。description も required nullable。unknown ID は404、upsert しない |
-| PATCH existing ID | strict title-only Rename。旧 Full Edit body や description 等の余分な field は拒否 |
+| POST collection | 基本情報 + 必須の `place_ids_to_visit: string[]`。Server が ID / Draft status を発行し、Visit の `travelPlanId` をすべて同じ ID にする |
+| PUT existing ID | 基本情報 + 必須の `place_ids_to_visit: string[]` による**Visit を含む Plan 全体の置換**。既存 ID / status は維持。unknown ID は404、upsert しない |
+| PATCH existing ID | 従来どおり strict title-only Rename。余分な field を拒否 |
+| POST / DELETE visits | Detail から一件の訪問予定を即時変更。同じ Plan の Visit 状態へ反映する |
 
-PUT の description null は明示的な値なし、highlights [] は明示的な空配列であり、どちらも有効。
-PUT の省略・不正値は422、不正 ID / raw path は400、正形式 unknown ID は404。失敗時に Store は変更しない。
-PUT は既存の ID / status を変更せず、POST だけが ID を発行・保存する。全 field と日付順序を Server で検証し、
-Client / Server の response Zod validation はそれぞれの boundary に残す。
+`place_ids_to_visit` は省略不可で、`[]` は「訪問予定なし / 全削除」を意味する。現行モデルでは重複 PlaceId を Create / PUT の不正入力（422）として拒否する。既存関係への個別 POST は従来の409。形式が正しい未登録 Place は404とし、**いずれの失敗でも Content / Visit とも保存しない**。この重複拒否は将来の複数回訪問を禁止する恒久規則ではない。
 
-Domain Content / Application Input の description は optional で、Create は省略も受理する。
-Repository の全 Content 更新では description の省略 / undefined をどちらも説明なしとし、
-Mapper は必ず JSON body に description: null / string を出力する。旧説明がある場合も、省略で消去する。
-Domain / Application の optional と、HTTP PUT の required nullable は異なる boundary の契約として両立する。
-Repository の create / update は新規作成と既存値置換の意図を明示するため分離する。
-任意 Content の部分更新が必要な場合は別の slice で設計し、現行の strict title-only PATCH を先行して一般化しない。
-現在の prototype は version / ETag / If-Match を持たないため、Form 取得後の他者変更を PUT が上書きし得る。
-競合検出は今後 Server の永続化・version 契約で設計し、CommandExecution へ代替の順序保証を追加しない。
+Domain / Application Input は `placeIdsToVisit: PlaceId[]`、Transport は Schema で検証された別の DTO とする。Domain Entity を HTTP DTO として送らない。`description` は Create で省略 / null / string、PUT で required nullable、`highlights: []` は空、`place_ids_to_visit: []` は全 Visit 消去として扱う。
+
+Server は基本情報、日付順序、PlaceId の形式 / 存在 / 重複を**すべて検証してから**一単位で保存する。DB / Store を複数に分けること自体は許容するが、**一 HTTP Request でも二つの Store 書込は自動的に atomic ではない**。失敗時に一方だけ保存されない具体的な commit / rollback とテストが必要。Client の PUT + 個別 Visit POST / DELETE の逐次複数 Request は採用しない。
+
+Find / List / Create / Update の `TravelPlan` Domain Output は `visits: readonly TravelPlanVisit[]` を持つ。HTTP Response の形は Client / Server 独立 Zod Schema と Mapper で定義し、同じ訪問予定を返す。個別 Visit Command 後の Query refresh と stale Edit による上書きの concurrency は別途 Server-side 契約で扱う。安全な Error payload / cause trace / raw pathname guard を維持する。
+

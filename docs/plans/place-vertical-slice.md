@@ -8,6 +8,58 @@
 >
 > **設計レビュー結果（2026-10-24）:** [Reviewer](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/44#pullrequestreview-5634593703) / [Developer](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/44#issuecomment-6375036535) はともに、Place 独立 Kernel、Visit の TravelPlan Kernel 所有、Capability の初回未導入を支持。以下に実装前の契約を確定し、動作・依存の検証は同じ PR のコードとテストで行う。**レビューの賛成は実装完了や新依存規則の全面採用を意味しない。**
 
+
+## 追補（2026-10-25）：実装再レビュー後の合意と実装指示
+
+> **Status: 方針合意・実装 / 検証待ち。** 本文後半の Slice A/B は実装前 Brief とその時点の API 契約の履歴を含む。旧記述「Visit は Plan 外の別 Relation のみ」「Edit の Visit は即時保存」「6 Content PUT は Relation を保持」「Kernel 間参照は PlaceId のみ」を、**以下の改修方針より優先しない**。現在の PR head には実装があり、未実装の Brief のみではない。ただし本追補の内容はまだコードに反映されていない。
+
+### Domain と Kernel の Ownership
+
+- Context が最上位 Domain Boundary。Kernel 自体は Bounded Context ではない。**TravelPlan が複数の訪問予定を持つことは Plan の基本的 Domain Meaning** であり、Place Kernel の Domain ID を参照しても TravelPlan は Kernel のままでよい。複数 Kernel 参照を理由に Capability を新設しない。
+- `TravelPlanContent` は従来の6基本項目。成立済み `TravelPlan` は `id`、`status`、`visits` を加える。`TravelPlanVisit` は当面 `travelPlanId` と `placeId` を持ち、Plan に属する一つの訪問予定。親 ID が親子双方に登場しても許容する。
+
+```ts
+export interface TravelPlanVisit {
+  readonly travelPlanId: TravelPlanId
+  readonly placeId: PlaceId
+}
+
+export type TravelPlan = TravelPlanContent & {
+  readonly id: TravelPlanId
+  readonly status: TravelPlanStatus
+  readonly visits: readonly TravelPlanVisit[]
+}
+
+// 既存6基本情報の raw 入力に追加
+export interface TravelPlanInput {
+  // title / destination / startDate / endDate / description? / highlights ...
+  readonly placeIdsToVisit: readonly PlaceId[]
+}
+```
+
+- `TravelPlan.create(values: TravelPlan)` は `visit.travelPlanId === plan.id` と、**現在の Visit identity に限り**同じ PlaceId が重複しないことを確認し、highlights / visits を defensive copy。今は VisitId がないため同一 Place を二度選べないが、将来訪問日時や VisitId が生まれれば複数回訪問を許す余地を残す。Universal Domain Rule と誤解しない。
+- `TravelPlanTitle.parse(input.title)` は引き続き UseCase が呼ぶ Concept-owned Domain Operation。`TravelPlan.create` は型付き値の組立てであり、raw title を受け取って HTTP 入力を全部検証する Factory に変更しない。
+- `app/contexts/TravelPlanner/shared/errors/DomainInvariantError.ts` を**実験的に**作り、`AppError` を継承。判定は TravelPlan、意味変換は Concrete `UseCaseError.from()`、cause / trace は保持する。親 ID 不一致という内部不整合をユーザー重複入力と機械的に同じ error category にしない。Framework の `AppError / UseCaseError / UiError` は CQ Execution が提供する一貫した Error Handling 基盤として Framework に残す。
+- 同一 Context の他 Kernel の必要な Domain Concept へは依存してよい。**可能なら ID だけの参照が望ましい**が、それを全 Kernel における唯一の許可対象としない。意味上の主従と所有元、不要な逆依存、Runtime Import Cycle を検証し、他 Kernel の Infrastructure / Provider へ直接依存しない。今回の実装で実証した PlaceId type-only / parse / isValid は維持。PR #43 Proposal の一般的依存表・Capability 条件の全面採用は別。
+
+### Create / Edit / Detail — 同一 Domain State への異なる Application Operation
+
+- **Create:** 新規作成 UI で Place を複数選択できるようにする。まだ Plan ID がなくても `TravelPlanInput.placeIdsToVisit` を入力として持てる。各 Visit に undefined の plan ID を繰り返し持たせない。Server が ID を発行し、全 Visit に設定。基本情報と Visit は**一 Command / 一 HTTP Request / Server の一保存単位**で確定する。
+- **Edit:** Visit 変更を Content Form とともに**未保存入力**に保持し、一回の「保存する」で基本情報と Visit を確定する。`placeIdsToVisit` は変更していない既存 ID も含む**置換後の全値**であり、`[]` は全 Visit を削除。旧 Edit の即時 Visit POST / DELETE を Page 内で継続しない。保存せずに離れれば双方変更しない。
+- **Detail:** Visit の個別 Add / Remove Command と POST / DELETE の即時反映を維持する。独立した Application Operation が存在しても `TravelPlanVisit` が別 Aggregate / Capability になる必要はない。
+- **Query / Transport:** `TravelPlan` を返す Find / List / Create / Update Output に visits を含め、Client / Server 各 Zod DTO / Mapper を改修する。`TravelPlanVisitListUseCase` を残すなら用途と Query refresh / stale snapshot を説明し、二つの Reactive State が不一致のまま表示されないようにする。Form だけが未保存入力を持ち、Execution data の二重管理はしない。
+- **HTTP:** 新規作成 POST と既存 Plan 全体置換 PUT に必須 `place_ids_to_visit: string[]` を追加し、一つの body で送信する。Domain Entity を HTTP DTO として直接利用しない。既存 title-only PATCH と Detail 用の個別 Visit HTTP 契約は維持。全体 Create / PUT で重複 PlaceId は現モデルでは422、個別 Visit POST で既存関係なら409。
+- **Server 保存:** DB / in-memory Store は Plan / Visit で分割していてよい。しかし**一 HTTP Request でも複数書込が自動的に原子的にはならない**。基本情報 / 日付 / 全 PlaceId の形式・存在・重複を保存前にすべて検証し、途中失敗時に両者が同時に未適用となる commit / rollback 境界を具体化する。Client の Content PUT + Visit POST / DELETE の逐次複数 Request は採用しない。prototype に不要な DB / generic Transaction Framework は導入しない。
+- **競合:** Detail の即時変更と古い Edit Form の全体置換が競合し得る。必要なら Server-side version / optimistic concurrency を検討し、CommandExecution が古い completion を隠す実装にはしない。
+
+### 実装後の受け入れ・レビュー
+
+親 ID 一致と重複禁止の Domain テスト、Create / Edit の Place 選択と保存取消・全体置換、失敗時の Content / Visit 両方の不変、個別 Visit Add / Remove と Create / Edit の交互操作、Create / Find / List / Update の DTO / Mapper、SSR / hydration、Query refresh / navigation をテストする。Reviewer が再現した [Visit 実行中に Edit 保存で画面遷移する競合 (P2)](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/44#pullrequestreview-5638712457) は新しい Edit の保存方式で解消したことを回帰検証する。[古い PR 本文 (P3)](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/44#pullrequestreview-5638712457) も最終 head の実装範囲と試験結果へ更新する。
+
+`npm test` / `npm run typecheck` / `npm run build` / `git diff --check` と可能な範囲の browser 操作を再実行し、実行した事実のみ PR に記載する。Reviewer の再レビュー後に Ready / merge を判断する。
+
+---
+
 ## 目的とユーザー体験
 
 既存の TravelPlan と独立した **Place（訪問可能な場所）** を TravelPlanner Context の第2 Kernel として導入する。まずアプリ内に登録された Place を一覧表示し、続いて旅行プラン詳細画面で場所を「訪問予定」に追加・表示できるようにする。

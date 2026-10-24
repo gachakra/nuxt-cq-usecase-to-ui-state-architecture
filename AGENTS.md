@@ -236,25 +236,21 @@ Client は `app/contexts/TravelPlanner/kernel/{TravelPlan,Place}/` が所有す�
 - Kernel / Capability は Clean Architecture の Layer ではない。
 - generic な top-level `domain/application/infrastructure/presentation` 構成へ勝手に変更しない。
 
-### Place / Visit の限定的な Kernel 間依存
 
-PR #44 で実装する Visit は TravelPlan の基本関係であり、`TravelPlanVisit` が
-`(travelPlanId, placeId)` を所有する。Place は Plan 不在でも意味が成立する read-only Kernel。
-VisitId / 日時 / 順序 / 独立した配置規則はまだ持たず、Capability は追加しない。
+### Place / Visit の Domain Composition と実装方針（PR #44）
 
-- 公開参照対象は `kernel/Place/domain/ids/PlaceId.ts` の `PlaceId` 型と `parse` / `isValid` のみ。
-- `TravelPlan/domain` はこの型を type-only import できる。
-- `TravelPlan/infrastructure` の Visit Request / Response Schema と Mapper は形式検証のために
-  この ID companion を runtime import できる。独立した leaf module への値依存と実行時循環を区別する。
-- Place → TravelPlan の逆依存、他 Kernel の Provider / HTTP Adapter への直結、一般的な Kernel 間依存の解禁は含めない。
-- PlaceId の形式は小文字 canonical UUID v7。未知の正形式 ID は parse 成功とし、存在確認は Server が行う。
-- Visit の専用 Relation Store が存在・重複確認から保存まで同期的に所有する。Plan Content / Place 本体を変更せず、
-  同一組は409、別 Plan の同じ Place は許可する。既存 PUT / Rename は関係を消さない。
-- Detail / Edit のプラン内容へ訪問予定 UI を組み込み、Page ごとに Plan / Place / Visit Query を分ける。
-  Visit 追加 / 削除成功後はその Widget の Visit Query だけを refresh し、Edit の未保存 Content を保持する。
-- × は関係だけを削除し Place 本体は維持する。DELETE は既存 Plan / Place の未登録関係にも204、未知の本体は404とする。
+**2026-10-25 の設計合意。以下は改修目標であり、現行 head ですべて実装済みとは扱わない。**
 
-これはこの具体的な公開 ID 契約への限定許可であり、PR #43 の Planned Proposal 全体の採用ではない。
+- Kernel は Bounded Context ではない。TravelPlan が他 Kernel の PlaceId に依存し、`visits` を持つのは **Plan 自身の Domain Meaning**。複数 Kernel への Domain 依存だけで Capability に移さない。
+- `TravelPlanContent` は6基本項目、成立済み `TravelPlan` は `id / status / visits: readonly TravelPlanVisit[]` を加える。`TravelPlanVisit` は `travelPlanId` と `placeId`。Create / Update 共通の `TravelPlanInput` は `placeIdsToVisit: readonly PlaceId[]` を持ち、Create UI でも選択可能にする。
+- `TravelPlan.create(values: TravelPlan)` は Visit の親 ID 一致と**現行モデルでの**同一 Place 重複禁止を検査し、配列を defensive copy。将来複数回訪問を扱うなら VisitId 等と共に重複規則を見直す。Title の raw input は UseCase が `TravelPlanTitle.parse(input.title)` で検証してよい。
+- `app/contexts/TravelPlanner/shared/errors/DomainInvariantError.ts` を Context 内の共通 Invariant Error として実験導入。`AppError` を継承し、各 Concrete `UseCaseError.from()` が Application Meaning へ変換。`AppError / UseCaseError / UiError` と CQ Execution は Error Handling を備えたライブラリの Framework 側に維持する。
+- Create / Edit は基本情報と訪問予定を**一 Command / 一 HTTP Request / Server 一確定単位**で保存する。Edit は全 PlaceId を含む置換、Detail は個別 Visit Add / Remove の即時 Command / API を維持。DB Store の分割と Client Request の分割を混同しない。二 Store を一単位で確定する保証をテストし、途中失敗で部分保存しない。
+- `TravelPlan` を返す Read / Create / Update の Response / Mapper に visits を持たせ、Context Infrastructure で DTO と Zod を分ける。Query stale state と個別 Visit 操作後の refresh、Create Form、Edit の未保存 Form、保存後ナビゲーションの競合を検証。title-only PATCH と raw pathname guard を維持する。
+- 他 Kernel の必要な Domain Concept は参照可能。ただし**可能なら ID に留める**ことを優先し、内部 Infrastructure / Provider に依存しない。Semantic Ownership / 依存方向 / Runtime Cycle をレビューし、PR #43 の Planned 依存表を無断採用しない。今回の実装済み例は PlaceId の型・`parse/isValid` 参照。
+- 詳細の現行 Visit Add/Remove API 409 / 404 / 204 と、全体 Create / Update の重複 input 422 を混同しない。UI の一括保存に複数の独立 HTTP 呼出しを並べることは禁止。
+
+実装手順と回帰条件は `docs/plans/place-vertical-slice.md` の 2026-10-25 追補を優先する。
 
 ## Frontend Domain Object
 

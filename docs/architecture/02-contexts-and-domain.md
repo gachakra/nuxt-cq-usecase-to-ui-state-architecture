@@ -184,68 +184,52 @@ User + UserEditDraft --apply--> updated User
 - Storage のマッピングを先に決めず、Domain の識別 / ライフサイクル / 不変条件 / トランザクション境界 を先に決める。
 - `Draft<T>` のような 汎用的な抽象 を先回りで作らない。
 
-## TravelPlan Content と操作（現在の具体例）
 
-`TravelPlanContent` は title / destination / startDate / endDate / description / highlights を一度だけ定義する。
-`TravelPlan` はこの Content に必須の ID / status を加えた成立済みの値とし、Content / Changes を Entity directory へ入れない。
-`TravelPlanNewInput` の重複型や、Create のためだけに optional な ID / status は導入しない。
+## TravelPlan Content と操作（PR #44 改修方針）
 
-`TravelPlan.create(values: TravelPlan)` は boundary 検証済みの値を構築し、highlights を copy する。
-Server の UUID 発行 / I/O とは異なり、全 field の runtime validation を保証する Factory ではない。
-具体的な本番用途のない汎用部分更新 operation は常設せず、必要な操作が生じた時点で契約を設計する。
-一方、`TravelPlanChanges = Partial<Omit<TravelPlan, 'id'>>` は ID を除く変更候補 field と値型を表す
-独立した Domain vocabulary として残す。適用 operation、変更権限、runtime validation、
-省略 / undefined の適用方法を保証する型ではない。status を含むため、HTTP Content patch へ直接流用しない。
+> **採用した目標仕様 / 実装待ち（2026-10-25）:** 現行 head はまだ6 Content fields と独立 Visit Relation を中心とする。以下を実装・テストしてから完了とする。
 
-Repository の `update(id, content: TravelPlanContent)` は全 Content の置換であり、
-description の省略 / undefined はいずれも置換後の説明なしを意味する。既存の説明を保持する意味にしない。
-Mapper は必ず PUT の description を出力し、値なしを null へ写す。HTTP PUT の required nullable と両立する。
-Application の `TravelPlanInput` は raw string title と optional な `description?: string | undefined` を持つ。
-UI の `TravelPlanContentForm` は不正 / 部分入力も保持する独立した Presentation representation とする。
+`TravelPlanContent` は title / destination / startDate / endDate / description / highlights の**6基本項目**のまま。成立済み `TravelPlan` が ID / status と訪問予定を持つ。
 
-Create UseCase は title・行先・日付実在性 / 順序・highlights を検証する。Update UseCase は title を検証し、
-他 field の内容は Repository の送信前 Schema と
-Server ingress で検証する。同じ Input 型を使うことは、この runtime policy の同一化を意味しない。
+```ts
+export interface TravelPlanVisit {
+  readonly travelPlanId: TravelPlanId
+  readonly placeId: PlaceId
+}
+
+export type TravelPlan = TravelPlanContent & {
+  readonly id: TravelPlanId
+  readonly status: TravelPlanStatus
+  readonly visits: readonly TravelPlanVisit[]
+}
+```
+
+`TravelPlan.visits` が Place を訪問する予定を所有することは TravelPlan Kernel の基本 Domain Meaning。Place の canonical object は Place Kernel が所有し、Plan の訪問状態を逆保持しない。子 Visit が親 `travelPlanId` を持つことは許容するが、**`visit.travelPlanId === plan.id`** を `TravelPlan.create(values: TravelPlan)` 等の Domain 構築境界で保証する。現在の identity は `(travelPlanId, placeId)` なので、**同一 Plan に同一 Place を複数登録することは現段階では禁止**。ただし複数回訪問自体を永久に禁止する業務不変条件ではなく、VisitId / 訪問日時等が必要になった際に再検討する。
+
+`TravelPlan.create` は型付きの既検証 Domain values を組み立て、highlights / visits を defensive copy し、上記の親一致と現行重複制約を確認する。生の title を受け取らないので、`TravelPlanTitle.parse(input.title)` は従来どおり raw input を扱う UseCase が Domain operation として呼んでよい。`TravelPlan.create` は HTTP DTO / 全 field の raw validator ではない。
+
+`TravelPlanInput` は基本情報に加えて **`placeIdsToVisit: readonly PlaceId[]`** を持つ。Create 前に Plan ID は存在しないため、Visit の親 ID を各 Input へ `undefined` として複製しない。Server が Plan ID を発行して Visit を構築する。Edit Input でも Plan ID は操作の引数から受け取り、`placeIdsToVisit` は**置換後の全 PlaceId** を意味する。`TravelPlanContent` は6基本情報のまま、`TravelPlanInput` と成立済み Domain `TravelPlan` の形は同一でなくてよい。Visit が日時等を持つようになれば Input の形を必要に応じて進化させる。
+
+`TravelPlanChanges = Partial<Omit<TravelPlan, 'id'>>` は変更候補値の型であり、許可操作・変換・runtime validation・HTTP PATCH を表さない。description の optional / undefined は Domain / Application と HTTP DTO で別契約とする。Form は Presentation の未保存入力であり、Query data の一般的 mirror ではない。
+
+### Application Operation / Persistence は Domain の包含関係と別軸
+
+- **Create:** Create Form から基本情報と訪問予定を一度に指定できる。Create UseCase / 一つの HTTP Request / Server の一確定単位で ID を発行して保存する。
+- **Edit:** 基本情報 + Visit の全置換を、一つの Update Command と一つの HTTP Request で保存する。Form を保存せず破棄すれば両方未適用。Content PUT と複数 Visit API を順次実行して「一括保存」とは呼ばない。
+- **Detail:** 個別 `TravelPlanVisitAddUseCase` / `TravelPlanVisitRemoveUseCase` と POST / DELETE によって即時反映できる。同じ Aggregate の部分状態を独立 Application Operation から更新する自然な業務都合であり、別 Aggregate / Capability を要求しない。
+- **Read:** `TravelPlan` を返す Find / List / Create / Update は `visits` を含む一貫した Domain Output へ更新する。必要なら独立 Visit Query を残せるが、表示に使用する Source of Truth と refresh を定義し、古い snapshot と矛盾させない。
+
+全体 Create / PUT は HTTP boundary に `place_ids_to_visit` 等の Zod DTO を持ち、Domain Entity / Visit を生 DTO として流用しない。title-only PATCH は維持する。各 Place の形式・存在・重複・基本情報の検証を Server が実施し、**一 Request でも二 Store の書込なら自動的に atomic とはならない**ため、commit / rollback 等の具体的な一括保証を実装・テストする。DB 上の保存形式は分離してよい。古い Edit Input と個別 Visit Command の競合は Server-side version 等で検討し、CommandExecution に completion suppression を追加しない。
 
 ## Place / Visit
 
-`Place` は TravelPlanner の独立 Kernel であり、`id / name / locality` を持つ訪問可能な場所を表す。
-read-only の `PlaceListUseCase` が登録済みの場所を取得し、`/places` が一覧を表示する。
-`PlaceId` は小文字 canonical UUID v7 の branded string。形式検証は登録済みかを調べず、
-正形式の未知 ID は parse 成功とする。外部 Provider ID、TravelPlanId、HTTP DTO とは区別する。
-固定 Seed は Server の `seeds/PlaceSeeds.ts` が所有する。
+Place は TravelPlanner の独立 Kernel。`PlaceId` は小文字 canonical UUID v7 の branded string とし、`parse` / `isValid` は形式のみ検査、登録有無は Server の責務。`Place` は `id / name / locality` を持ち、`PlaceListUseCase` と `/places` を提供する。
 
-`TravelPlanVisit` は TravelPlan Kernel が所有し、`travelPlanId / placeId` の組だけを表す。
-`destination` は旅全体の行先として維持し、Content や Place 本体に visits を混ぜない。
-VisitId / 日時 / 順序 / 独立した配置規則は持たず、VisitPlanning Capability は導入しない。
+`TravelPlanVisit` は TravelPlan Kernel が所有する「一つの訪問予定」。Domain 側の `PlaceId` は type-only import、Transport Schema / Mapper で `PlaceId.parse / isValid` を runtime import できる。**Kernel は Bounded Context ではなく、他 Kernel の Domain Concept を基本モデルへ含めることは自然**。可能なら ID 参照を優先するが、将来の参照を ID 型に固定した一般禁止ではない。Place の Provider / HTTP Adapter へ直接依存せず、不要な逆方向 import と循環を回避し、新たな Kernel 間依存はレビューする。PR #43 の依存表全体・Capability 条件の緩和は Planned のまま。
 
-今回の公開依存は次に限定する。所有元の ID invariant を再利用して形式の二重定義を避けるためであり、
-全 Kernel の相互依存を一般に認めるものではない。
+現在の prototype は独立 Relation Store と Visit GET / POST / DELETE を持つ。これは**改修前の実装契約**で、Detail の個別操作は残すが、最終的な Plan Domain と Create / Update の保存・読取に統合する。独立 Store / DB Table の存在と Client から複数 Request に分割することを混同しない。
 
-| 依存元 | Place の公開参照先 | 種類 |
-| --- | --- | --- |
-| TravelPlan/domain/TravelPlanVisit | domain/ids/PlaceId の型 | type-only |
-| TravelPlan/infrastructure の Visit Request / Response Schema | PlaceId.isValid | runtime |
-| TravelPlan/infrastructure の Visit Mapper | PlaceId.parse | runtime |
+`app/contexts/TravelPlanner/shared/errors/DomainInvariantError.ts` を Context 内の Domain invariant 違反 Error として**今回実験的に導入**する。`AppError` を継承するが、Domain Rule の判定は TravelPlan が所有し、Concrete `UseCaseError.from()` が必要に応じ Application Meaning に変換し元の `cause` を保持する。Framework の `AppError / UseCaseError / UiError` は CQ Execution と一貫した Error Handling を提供する Library 側の契約として維持し、Context 固有の Domain invariant を Framework に持ち込まない。
 
-PlaceId は `uuid` 以外の runtime dependency を持たない leaf module で、Place → TravelPlan の逆依存はない。
-Place の Repository 実装 / Provider / HTTP Adapter は TravelPlan から参照しない。
-PR #43 の依存表全体や Capability 条件の一般的な変更は引き続き Planned として扱う。
+訪問予定は Detail では即時反映、Edit / Create では Form の未保存入力として扱う。Capability は独立した VisitPlanning 目的が必要になったときだけ検討する。
 
-Server の Relation Store が存在・重複確認から一箇所の保存までを同期的に行う。
-同じ Place を別 Plan に追加でき、同一組の重複は失敗とする。
-Plan PUT / Rename は Relation を消さず、Visit 操作は既存 Content を変更しない。
-process restart で Relation は失われる。DB / 複数 process の transaction は保証しない。
-
-Detail / Edit Page は基本情報と同じプラン内容へ `TravelPlanVisits` Widget を組み込む。
-訪問予定は別の推薦枠ではなく Plan の構成要素として表示し、Place 一覧 / Visit 一覧の Query を
-Widget instance が所有して computed で名前・locality を解決する。関連データを Content 型へ混ぜる理由にはしない。
-
-Page は Query key を明示的に与える。Detail の Visit は `travel-plan:visits:<planId>`、
-候補は `travel-plan:detail:places:<planId>`、Edit は `travel-plan:edit:visits:<planId>` /
-`travel-plan:edit:places:<planId>` とし、別 Page の取得・失敗・selection を共有しない。
-Widget は追加 / 削除成功を emit して Visit Query を refresh し、Page が Toast に接続する。
-各行の × は関係のみを削除し、Place 本体は残す。削除済みの関係への再削除は成功とし、再追加できる。
-一部 Query の未取得・失敗を空一覧にせず、Visit 追加 / 削除時に Edit の Plan Query を再取得しない。
-そのため未保存 Content は保持される。追加 / 削除がその場で反映されることを UI に明示し、
-Content の保存契約と Form / Execution の独立性を維持する。Edit の二つの Form は入れ子にしない。

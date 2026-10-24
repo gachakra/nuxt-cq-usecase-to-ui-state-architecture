@@ -18,6 +18,13 @@ Error
 
 Application-defined Error は `AppError` を継承し、`instanceof AppError` で識別可能にする。
 
+
+### Framework と Context の Error Ownership
+
+`AppError` / `UseCaseError` / `UiError` は CQ UseCase 契約・Execution と一貫した Error Handling をライブラリとして提供するため **`framework/error/` に維持する**。ただし、Repository / Domain 固有の失敗意味を Framework が所有するわけではない。
+
+PR #44 では `app/contexts/TravelPlanner/shared/errors/DomainInvariantError.ts` を**実験的な Context 共有 Error** として導入する。`AppError` を継承し、親 Visit ID 不一致・現在の重複制約を判定するのは `TravelPlan` Domain、原因の Application Meaning への変換は Concrete `XxxUseCaseError.from()` が担当する。元 Error の `cause` を保ち、ユーザー入力の重複と内部的な親 ID 不一致を機械的に同じ UI failure にしない。必要なら安定した違反識別情報を Domain が提供し、message 文字列の解析による分岐は避ける。Shared Error を作っても Domain Rule を Framework へ移さない。
+
 ## Application Error vs technical Error（アプリケーションエラーと技術的エラー）
 
 `AppError` hierarchy の対象は Domain / Application / Context Infrastructure 等で **Application 上の意味** を持つ Error。

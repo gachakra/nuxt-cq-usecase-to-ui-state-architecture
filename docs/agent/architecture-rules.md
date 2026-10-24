@@ -170,10 +170,10 @@ app/
 
 複数箇所から使われること自体は `framework/` へ移す理由にならない。
 
+
 ## 3. Context boundary
 
-現在の Context は `TravelPlanner`、Kernel は `TravelPlan` / `Place`。Client は
-`app/contexts/TravelPlanner/kernel/{TravelPlan,Place}/` に配置する。
+最上位の Domain Boundary は Context。現在の Context は `TravelPlanner`、Kernel は `TravelPlan` / `Place`。
 
 ```text
 Context
@@ -182,41 +182,41 @@ Context
 └─ shared/
 ```
 
-- Kernel は Context 内の irreducible Core Domain。
-- Domain / Repository / UseCase 等の responsibility が単一 Kernel の Domain vocabulary だけで意味を説明できるなら Kernel に置く。
-- 同一 Context 内の別 Kernel の Domain concept を組み合わせないと responsibility が成立しない場合のみ Capability を導入する。
-- 単なる technical utility import / reuse を Capability 導入理由にしない。
-- 原則として `Capability → Kernel` のみ許可する。下記 Place / Visit の限定例外を除き、Kernel 間依存を追加しない。
-- `Kernel → Capability` は禁止する。
-- Kernel / Capability は Layer 名ではない。
+Kernel は Bounded Context と同義ではなく、Context 内で基本 Domain Concept を所有する。複数 Kernel の Concept を含んでも基本的な意味なら Kernel のままにできる。現行の Capability は複数 Kernel を組み合わせる**独立業務目的**が必要になったときに導入する。`Capability → Kernel` は許可、`Kernel → Capability` は禁止。単一 Kernel Capability / Capability → Capability は Planned Proposal のまま。
 
-Kernel / Capability は必要に応じて次を持てる。
+Kernel → Kernel は他 Kernel が所有する**必要な Domain Concept**への依存を意味・主従・循環から個別に判断する。**可能なら ID だけを参照する**のが望ましいが、ID のみを公開可能な Domain Contract の上限とはしない。Provider / Infrastructure / 内部実装へ直接依存しない。新規の依存範囲はレビューする。Kernel / Capability は必要な `domain/` / `usecases/` / `providers/` / `infrastructure/` / `presentation/` のみを持ち、top-level Layer へ機械的に再配置しない。
 
-```text
-providers/
-usecases/
-domain/
-infrastructure/
-presentation/
+### 3.1 Place / Visit — PR #44 改修目標
+
+**既に実証した範囲**は TravelPlan → Place `PlaceId` 型と `parse/isValid` の Schema / Mapper 参照。Place → TravelPlan の逆依存と実行時循環は作らない。
+
+**2026-10-25 合意の改修目標（コードは未実装）:**
+
+```ts
+interface TravelPlanVisit {
+  readonly travelPlanId: TravelPlanId
+  readonly placeId: PlaceId
+}
+type TravelPlan = TravelPlanContent & {
+  readonly id: TravelPlanId
+  readonly status: TravelPlanStatus
+  readonly visits: readonly TravelPlanVisit[]
+}
+interface TravelPlanInput {
+  // title / destination / startDate / endDate / description? / highlights ...
+  readonly placeIdsToVisit: readonly PlaceId[]
+}
 ```
 
-これらを Context より上位へ取り出して generic layer-first structure へ変更しない。
+- `TravelPlanContent` は6基本情報を維持。`TravelPlan` が一つのプランの全訪問予定を所有。`TravelPlanVisit` を独立 Aggregate / Capability としない。現行 identity は `(travelPlanId, placeId)`。
+- `TravelPlan.create(values: TravelPlan)` が各 Visit の親 ID 一致と、現 identity に限る同一 Place 重複禁止を検査して defensive copy。重複禁止は複数回訪問を将来永久禁止する規則ではない。raw title は UseCase 側で `TravelPlanTitle.parse(input.title)` を呼び出せる。
+- Create / Update Input は `placeIdsToVisit` を持ち、Create 時に Plan ID は不要。Create UI でも Visit を選べる。Create / Edit は **各一 Command・HTTP Request・Server-side 一保存単位**。全体 Update は Visit の置換後全リストを送り、空配列は全削除。title-only PATCH の意味は維持する。
+- Detail の Visit Add / Remove は個別 Command / POST / DELETE で即時反映する。個別保存が可能なことは別 Aggregate という意味ではない。Client の Content PUT + Visit API 連続送信を「一括保存」にしない。
+- Server は基本情報・全 Place を確定前に検証して、二つの Store があっても部分保存を起こさない。現行 Visit 重複 POST 409、全体 Create / PUT の重複 input 422、その他404等、raw path guard と Error cause を整合させる。
+- `app/contexts/TravelPlanner/shared/errors/DomainInvariantError.ts` を Context 共有 `AppError` 派生として実験導入。Domain で invariant を判定し、Concrete UseCaseError で意味変換。`AppError / UseCaseError / UiError` は CQ Execution の一貫した Error Handling Framework に留める。
+- Query / Execution State を別 Ref へ二重保持せず、Create / Edit の未保存入力は Form として保持。Plan Output に visits を含め、Find / List / 個別 Visit Query の refresh / stale state と Reviewer の遅延 Visit 操作 → Save / navigation 競合を回帰テスト。
 
-### 3.1 Place / Visit で許可する公開 ID 契約
-
-`Place` は独立した訪問可能な場所、`TravelPlanVisit` は Plan が Place を含む基本関係として
-TravelPlan Kernel が所有する。独立した配置業務がないため、この関係だけで Capability を追加しない。
-
-PR #44 の限定スコープとして、`TravelPlan/domain` → `Place/domain/ids/PlaceId.ts` の type-only 参照、
-および `TravelPlan/infrastructure` の Visit Request / Response Schema・Mapper → 同 module の
-`isValid` / `parse` の runtime 参照を許可する。ID 形式を複製したり、未検証値を cast しない。
-型を参照する semantic dependency と ESM runtime dependency を分けて確認する。
-Place → TravelPlan、他 Kernel の Provider / HTTP Adapter への直結、Runtime Import Cycle は許可しない。
-他の Kernel 間依存、Capability の成立条件の一般的な緩和、PR #43 の全依存表の採用を意味しない。
-
-Visit の専用 Relation Store は Plan / Place 存在確認・重複確認・保存を同期単位で行う。
-Plan / Place 本体に back-reference を二重保存せず、Content PUT / title-only PATCH と独立する。
-prototype の process-local な保存保証であり、DB / 複数 process の transaction 保証ではない。
+Source of Truth: `docs/architecture/02-contexts-and-domain.md` / `05-transport-and-api-boundary.md` / `docs/plans/place-vertical-slice.md`。新たな Kernel 間依存や PR #43 Proposal の全面採用を無断で行わない。
 
 ## 4. CQ UseCases
 

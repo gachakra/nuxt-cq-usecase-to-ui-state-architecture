@@ -178,28 +178,26 @@ Context
 └─ shared/
 ```
 
+
 ### Kernel（中核ドメイン）
 
-Context 内で、それ以上意味のある Domain 単位へ分けにくい それ以上分割しにくい中核 Domain。
-
-Domain / Repository / UseCase 等の 責務 が単一 Kernel の 語彙 だけで自然に説明できるなら Kernel に置く。
+Kernel は Context 内で基本的な Domain Concept とその意味・不変条件・操作を所有する。**Kernel 自体は Bounded Context ではない。** その基本 Concept が他 Kernel の Domain Concept を参照または内包しても、それだけで Capability へ移す理由にはならない。
 
 ### Capability（複数カーネルを組み合わせる機能）
 
-同一 Context 内の複数 Kernel の Domain concept を組み合わせないと成立しない能力がある場合のみ導入する。
+現行の分類規則では複数 Kernel を組み合わせる**独立した業務目的**が成立する場合にのみ導入する。Kernel 間の import 数や参照先 Entity 数で機械的に判断しない。単一 Kernel 依存 Capability / Capability → Capability 等の一般的条件変更は引き続き Planned Proposal。
 
 ```text
-Capability → Kernel
-Kernel -X→ Capability
+Capability → Kernel    # 許可
+Kernel → Capability    # 禁止
+Kernel → Kernel        # 必要な Domain Concept の意味・所有権・依存方向で判断
 ```
 
-技術 utility の再利用や import の都合だけを理由に Capability を作らない。
+同一 Context の Kernel 間では、自己の基本 Concept に必要な他 Kernel 所有の Domain Concept を利用し得る。**可能なら ID のような最小の公開 Domain Concept への参照を優先**するが、ID だけを唯一の許可範囲にはしない。依存先の Provider / Infrastructure / 内部実装へ自由に侵入することは許可しない。Semantic Ownership、主従、変更への結合、不要な逆方向依存、実行時循環を検討する。公開専用 Barrel や `shared/` への概念移動を機械的に要求しない。
 
-現在の Place / Visit Slice では、Place が公開する `PlaceId` 型と `parse` / `isValid` だけを
-TravelPlan の Visit 契約・Schema・Mapper から参照する限定例外を設ける。
-Visit は Plan の基本関係として TravelPlan に残し、独立した配置業務を持たない段階では Capability を作らない。
-他 Kernel の内部 Provider / HTTP Adapter や逆方向へ依存する許可ではない。
-範囲と根拠は [Place / Visit](02-contexts-and-domain.md#place--visit) を参照する。
+**PR #44 で実装によって検証済みなのは TravelPlan → PlaceId の限定参照のみ。** これを越える新たな参照は必要性と境界を別途レビューする。PR #43 の未採用依存表全体の承認ではない。
+
+TravelPlan が `visits: TravelPlanVisit[]` を所有することは Plan の自然な Domain Meaning として採用する（PR #44 で改修待ち）。Visit の個別追加・削除という Application Operation が別に存在しても、それだけで独立 Capability / Aggregate とはならない。詳細は [Contexts and Domain](02-contexts-and-domain.md#place--visit) を参照する。
 
 ### Kernel / Capability are not layers（カーネル / ケイパビリティはレイヤーではない）
 

@@ -91,6 +91,9 @@ Context
 
 ここでの「Public Contract」は必ずしも `contracts/index.ts` や巨大 Barrel の導入を意味しない。概念の所有元に定義を残し、他 Module から使える Export と内部専用実装を明示する。公開対象の専用 Path や Lint の導入は、必要性が分かってから判断する。
 
+
+**PR #44 の具体化（2026-10-25）:** Context は最上位の Domain Boundary であり、Kernel 自体は Bounded Context ではない。`TravelPlan.visits: TravelPlanVisit[]` が他 Kernel 所有の `PlaceId` を利用しても「旅行プランは訪問予定を持つ」という基本 Domain Meaning なので Kernel に残せる。必要なら他 Kernel の Domain Concept に依存でき、可能なら ID 等に狭めて主従・循環を管理するが、ID のみを一律上限とはしない。Create / Edit の Visit 含み一括保存と Detail の独立 Visit Command は同じ Domain Concept に対する異なる Application Operation である。この判断は、本 Proposal の Capability → Capability、単一 Kernel Capability 等の全体採用ではない。
+
 ### 0.5 Kernel-first / Capability-first を双方の正当な出発点とする
 
 - **Kernel-first**: 何を扱うアプリか、基本 Concept がはっきりしている場合。最初は Kernel の `domain/` と `usecases/` だけでもよい。
@@ -367,6 +370,9 @@ Place に「気になる場所を保存・管理する」という業務目的�
 TravelPlanVisit は TravelPlan と Place がなければ成立しない関係である。しかし現段階の意味が「TravelPlan がどの Place を訪問予定として含むか」という基本的な所有関係なら、TravelPlan Kernel が責務を持つ方が自然であり、二つの Concept を参照しただけでは Capability を要しない。
 
 将来、日程への配置・訪問順序・滞在時間・移動制約等を調整する**独立した業務目的**が成立した場合に、TravelPlanVisitPlanning 等の Capability を検討する。複数 Concept との関係は、それ自体では Capability の十分条件とならない。
+
+
+**実装予定の具体例:** 成立済み `TravelPlan` は `visits: readonly TravelPlanVisit[]` を、各 Visit は `travelPlanId / placeId` を所有。Create / Update Input は ID 発行前から使用できる `placeIdsToVisit` を持つ。Detail の Visit 個別保存があることは Visit が別 Aggregate であることを意味しない。現行 `(travelPlanId, placeId)` の重複禁止は複数回訪問を恒久的に否定しない。実装指示は [Place Vertical Slice Brief](../../plans/place-vertical-slice.md)。
 
 #### Ownership を判断するための問い
 
