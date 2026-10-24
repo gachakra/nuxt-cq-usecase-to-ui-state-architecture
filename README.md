@@ -442,7 +442,23 @@ Context / Framework / Support / UI といった大枠の 境界や代表的な�
 
 このため、ミニマルな機能では `Page → Execution → UseCase` のような小さい構成を選べます。一方、Domain やチーム、外部接続、UI の連携処理が増えた場合は、同じ 境界 / 責務の所在の考え方を保ったまま Repository / Infrastructure / Presenter / ViewModel / PageModel 等へ責務を分けていけます。**規模ごとに別の Architecture へ切り替えるのではなく、同じ分類体系の中で必要な粒度を選べること**を狙います。
 
-例えば、外部通信や永続化が不要な「旅行日数を計算する Query」なら、次のような小さな構成で始められます（**仮想例**。現在の Repository に存在する全ファイル構成を示すものではありません）。
+**最小構成の考え方（UseCase 内部の概念例）**
+
+例えば、次のような `execute()` が結果を返し、それを Execution が Reactive State へ適応するだけでも、この Architecture の**中心となる仕組み**を説明できます。
+
+```ts
+// 責務のつながりを示す概念例（現在の実装規約に従うコードではない）
+async execute(): Promise<Result> {
+    const response = await $fetch<unknown>('/api/example')
+    return ResultSchema.parse(response)
+}
+```
+
+**これは UseCase に HTTP 通信や Transport Schema を置くことを推奨する例ではありません。** 実際に HTTP を使う場合は、現行規約に従って Context Infrastructure が Promise-based I/O、Zod Schema、必要な変換を所有し、UseCase はその結果を受け取り Application Meaning に応じて Error を処理します。ここで伝えたいのは、Domain Entity / Repository / Presenter 等の一式がなくても、`UseCase → Execution → UI` の基本的な役割分担は成り立つ、ということです。
+
+**小さなファイル構成の例（現行規約に沿う、外部 I/O のない機能）**
+
+外部通信や永続化を必要としない「旅行日数を計算する Query」なら、実際の責務配置も次の程度で始められます（**仮想例**）。
 
 ```text
 app/
@@ -458,9 +474,9 @@ app/
          └─ duration.vue
 ```
 
-`duration.vue` で `useTravelPlanDurationCalculateUseCase()` を構成し、既存の `createQueryExecution(...)` に渡します。UseCase は日付から旅行日数を計算して結果を返す命令的な Application Operation、Execution はその結果と実行状態を Reactive State に適応し、Page は `data` / `error` / `status` を宣言的に利用します。
+`duration.vue` で `useTravelPlanDurationCalculateUseCase()` を構成し、既存の `createQueryExecution(...)` に渡します。UseCase は旅行日数を計算する命令的な Application Operation、Execution は結果と実行状態を Reactive State に適応し、Page は `data` / `error` / `status` を宣言的に利用します。
 
-ここでは **UseCase と Page が機能固有の最小ファイル**です。`createQueryExecution` 自体は既存の共通機構なので、機能ごとに Execution 実装ファイルを作る必要はありません。また、独立した Domain Rule、Repository、Transport、Presenter、ViewModel 等も、責務が生じるまで先行作成しません。実際に HTTP I/O が必要になった場合は、Context Infrastructure が Zod Schema / Transport 境界を所有する現行規約に従って追加します。
+この例で機能固有のファイルは **UseCase と Page の2つ**です。Execution は既存の共通機構を使用し、機能ごとの実装ファイルを作る必要はありません。Domain Rule、Repository、Transport、Presenter、ViewModel 等は、独立した責務が生じた段階で追加できます。
 
 Vertical Slice は、その構造や選択が実際のアプリケーションの処理の流れとして自然かを確認し、必要に応じて調整するための有力な方法として利用します。Vertical Slice 自体を常に最初の設計手順として強制することが目的ではありません。
 
