@@ -281,10 +281,10 @@ cleanup 登録を伴う。`Toast.use()` は登録済み API の取得に留め�
 
 | 設定 | 現在の方針 / library option |
 | --- | --- |
-| Close | `closeButton: true`、本文 click では閉じない (`closeOnClick: false`) |
-| 標準の時間 | `autoClose: false`、明示的に閉じる |
-| 通知ごとの時間 | adapter の `autoClose` に最低 15 秒を指定可能 |
-| Hover | `pauseOnHover: true`、CSS timer を停止する |
+| Close | `closeButton: true`、success / error とも本文 click でも閉じる (`closeOnClick: true`) |
+| 標準の時間 | success は2500ms、error は `false` で明示的に閉じる |
+| 通知ごとの時間 | `false` または正の有限値（ms）で上書き可能。0以下 / 非有限値は自動消去しない |
+| Hover | `pauseOnHover: true` / `pauseOnFocusLoss: true`、Hover / window focus loss 中は CSS timer を停止する |
 | 件数 | `multiple: true`、`limit` を指定しない。全件を表示対象とし、件数による待機・押し出しは行わない |
 | 並び順 | `newestOnTop: true`、新しい通知を上へ追加する |
 | 表示領域 | viewport 内に収まる高さと縦スクロール。古い通知も直接閲覧・個別 Close できる |
@@ -292,13 +292,13 @@ cleanup 登録を伴う。`Toast.use()` は登録済み API の取得に留め�
 | 内容 | `dangerouslyHTMLString: false`、Error は `UiError.userMessage` だけを渡す |
 | Lifetime | `clearOnUrlChange: false`、SPA navigation をまたぐ。full browser reload で復元しない |
 
-同じ成功 message でも、2 回送信して成功したら 2 件通知する。原則、利用者が × を押すまで残す。
+同じ成功 message でも、2 回送信して成功したら 2 件通知する。それぞれの通知が独立した timer / Close を持つ。
 表示件数の制限、独自の重複排除・件数管理・通知の押し出し処理は設けない。
 画面を占有しすぎる等の UX 問題が実際に生じた時点で再検討する。
 
 TravelPlan Rename / Update の成功は watcher から Toast に通知し、同じ内容の Page-local success
 message は重複表示しない。Update success 後の Query refresh failure は保存の取り消しを意味せず、
-成功 Toast を保持して既存の Query Error / Retry UI で復旧する。
+成功 Toast を取り消さず、既存の Query Error / Retry UI で復旧する。Toast 自体は設定された時間で終了する。
 UseCase / Repository / Infrastructure / Execution は Toast API を知らない。
 
 保証対象は「Command completion で表示済みの Toast が SPA navigation 後も残る」まで。

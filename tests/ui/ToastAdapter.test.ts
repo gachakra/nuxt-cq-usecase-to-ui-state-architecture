@@ -74,35 +74,64 @@ async function closeToast(element: HTMLElement): Promise<void> {
 }
 
 describe('Toast / vue3-toastify 実 library', () => {
-  it('Success / UI-safe Error と Close を表示し、本文 click や時間経過で消さない', async () => {
+  it('Success は2500ms、UI-safe Error は自動消去せず、両方を本文 click で閉じられる', async () => {
     const { notifications } = mountFeedbackApp()
     notifications.success('保存成功')
     notifications.error(UiError.from(new Error('秘密の内部詳細')))
     await settle()
     const success = toastElement('保存成功')
+    const error = document.querySelector<HTMLElement>('.Toastify__toast--error')!
     expect(success.querySelector('[role="status"]')).not.toBeNull()
-    expect(document.querySelector('.Toastify__toast [role="alert"]')).not.toBeNull()
+    expect(error.querySelector('[role="alert"]')).not.toBeNull()
     expect(document.body.textContent).not.toContain('秘密の内部詳細')
     expect(success.querySelector('button')?.getAttribute('aria-label')).toBe('close')
-    success.click()
-    await vi.advanceTimersByTimeAsync(60_000)
-    expect(getAllToast()).toHaveLength(2)
-    expect(getAllToast().every(item => item.autoClose === false)).toBe(true)
-    await closeToast(success)
-    expect(getAllToast()).toHaveLength(1)
+    expect(getAllToast().find(item => item.type === 'success')?.autoClose).toBe(2500)
+    expect(getAllToast().find(item => item.type === 'error')?.autoClose).toBe(false)
+    expect(getAllToast().every(item => item.closeOnClick)).toBe(true)
+    expect(success.querySelector<HTMLElement>('[role="progressbar"]')!.style.animationDuration).toBe('2500ms')
+    // happy-dom は CSS timer を進めない。実時間の消去は実ブラウザでも確認する。
+    for (const element of [success, error]) {
+      element.dispatchEvent(new Event('animationend'))
+      element.click()
+      await settle()
+      element.dispatchEvent(new Event('animationend'))
+      await vi.advanceTimersByTimeAsync(500)
+      await nextTick()
+    }
+    expect(getAllToast()).toHaveLength(0)
   })
 
-  it('時間指定は最低 15 秒、Hover 中は library の CSS timer を停止する', async () => {
+  it('Success の CSS timer 完了で成功通知だけを消去し、Error は残す', async () => {
     const { notifications } = mountFeedbackApp()
-    notifications.success('時間指定', { autoClose: 1000 })
+    notifications.success('自動消去する成功')
+    notifications.error(UiError.from(new Error('private error')))
     await settle()
-    const element = toastElement('時間指定')
-    expect(getAllToast()[0]?.autoClose).toBe(15_000)
+    const element = toastElement('自動消去する成功')
+    element.dispatchEvent(new Event('animationend'))
+    window.dispatchEvent(new Event('focus'))
+    await nextTick()
+    element.querySelector('[role="progressbar"]')!.dispatchEvent(new Event('animationend'))
+    await settle()
+    element.dispatchEvent(new Event('animationend'))
+    await vi.advanceTimersByTimeAsync(500)
+    await nextTick()
+    expect(getAllToast()).toHaveLength(1)
+    expect(getAllToast()[0]?.type).toBe('error')
+    expect(getAllToast()[0]?.autoClose).toBe(false)
+  })
+
+  it.each(['success', 'error'] as const)('%s の時間を個別指定でき、Hover 中は library の CSS timer を停止する', async (type) => {
+    const { notifications } = mountFeedbackApp()
+    if (type === 'success') notifications.success('時間指定', { autoClose: 1000 })
+    else notifications.error(UiError.from(new Error('private error')), { autoClose: 1000 })
+    await settle()
+    const element = document.querySelector<HTMLElement>('.Toastify__toast')!
+    expect(getAllToast()[0]?.autoClose).toBe(1000)
     const progress = element.querySelector<HTMLElement>('[role="progressbar"]')!
     element.dispatchEvent(new Event('animationend'))
     window.dispatchEvent(new Event('focus'))
     await nextTick()
-    expect(progress.style.animationDuration).toBe('15000ms')
+    expect(progress.style.animationDuration).toBe('1000ms')
     expect(progress.style.animationPlayState).toBe('running')
     element.dispatchEvent(new Event('mouseenter'))
     await nextTick()
@@ -118,13 +147,22 @@ describe('Toast / vue3-toastify 実 library', () => {
     expect(getAllToast()).toHaveLength(0)
   })
 
-  it('非有限の時間指定では自動消去せず、明示 Close を維持する', async () => {
+  it('Success の false 指定では自動消去しない', async () => {
     const { notifications } = mountFeedbackApp()
-    for (const duration of [NaN, Infinity, -Infinity]) {
+    notifications.success('残す成功', { autoClose: false })
+    await settle()
+    expect(getAllToast()[0]?.autoClose).toBe(false)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(getAllToast()).toHaveLength(1)
+  })
+
+  it('非有限・0以下の時間指定では自動消去せず、明示 Close を維持する', async () => {
+    const { notifications } = mountFeedbackApp()
+    for (const duration of [NaN, Infinity, -Infinity, 0, -1]) {
       notifications.success('非有限の時間指定', { autoClose: duration })
     }
     await settle()
-    expect(getAllToast()).toHaveLength(3)
+    expect(getAllToast()).toHaveLength(5)
     expect(getAllToast().every(item => item.autoClose === false)).toBe(true)
   })
 

@@ -732,8 +732,9 @@ library が identity / timer / rendering を所有する。`support/` / `framewo
 この browser-only factory を `Toast.use()` から呼ばず、API の取得で library を再初期化しない。
 通知ごとの設定 `ToastNotificationOptions` と `ui/feedback/` の ownership は維持する。
 
-標準は Close Button による明示終了、自動消去なし、本文 click で閉じない。
-通知ごとの時間指定は最低 15 秒、Hover で timer を停止する。表示件数の制限を設けず、
+標準は success が2500msで自動消去、error は自動消去なし。両方で Close Button と本文 click による終了を有効にする。
+通知ごとの `autoClose: false` は自動消去なし、正の有限値は指定時間（ms）を使い、0以下 / 非有限値は自動消去なしとする。
+Hover / window focus loss では library の timer を停止する。表示件数の制限を設けず、
 `limit` は指定しない。件数による Queue 待機や押し出しは行わず、新しい通知を上へ追加する。
 同じ type / message でも呼び出しごとに独立した通知を追加し、
 2 回の Command completion を文言の一致だけで 1 件へまとめない。

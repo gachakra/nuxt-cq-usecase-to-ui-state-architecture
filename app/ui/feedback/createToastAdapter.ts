@@ -22,7 +22,7 @@ export function createToastAdapter(app: App): Toast {
     autoClose: false,
     clearOnUrlChange: false,
     closeButton: true,
-    closeOnClick: false,
+    closeOnClick: true,
     dangerouslyHTMLString: false,
     multiple: true,
     newestOnTop: true,
@@ -47,10 +47,8 @@ export function createToastAdapter(app: App): Toast {
     notificationOptions?: ToastNotificationOptions,
   ): void {
 
-    const requestedDuration = notificationOptions?.autoClose
-    const autoClose = Numbers.isFinite(requestedDuration)
-      ? Math.max(15_000, requestedDuration)
-      : false
+    const requestedDuration = notificationOptions?.autoClose ?? (type === 'success' ? 2500 : false)
+    const autoClose = Numbers.isFinite(requestedDuration) && requestedDuration > 0 ? requestedDuration : false
 
     // 文言から toastId を作らず、発生ごとの identity を library に生成させる。
     // limit を設定しないため、件数による待機や既存通知の押し出しは行わない。
