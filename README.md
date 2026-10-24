@@ -454,9 +454,35 @@ async execute(): Promise<Result> {
 }
 ```
 
-**これは UseCase に HTTP 通信や Transport Schema を置くことを推奨する例ではありません。** 実際に HTTP を使う場合は、現行規約に従って Context Infrastructure が Promise-based I/O、Zod Schema、必要な変換を所有し、UseCase はその結果を受け取り Application Meaning に応じて Error を処理します。ここで伝えたいのは、Domain Entity / Repository / Presenter 等の一式がなくても、`UseCase → Execution → UI` の基本的な役割分担は成り立つ、ということです。
+**これは UseCase に HTTP 通信や Transport Schema を置くことを推奨する例ではありません。** ここで伝えたいのは、Domain Entity / Repository / Presenter 等の一式がなくても、`UseCase → Execution → UI` の基本的な役割分担は成り立つ、ということです。
 
-**小さなファイル構成の例（現行規約に沿う、外部 I/O のない機能）**
+**HTTP を扱う場合の小さな構成（現行の実装規約）**
+
+実際に HTTP I/O がある場合も Repository / Domain Entity を無条件に追加するのではなく、**Context Infrastructure に通信と Transport 検証を分離する**ところから始められます。以下は「旅行プラン件数を取得する Query」の仮想例です。
+
+```text
+app/
+├─ contexts/
+│  └─ TravelPlanner/
+│     └─ kernel/
+│        └─ TravelPlan/
+│           ├─ usecases/
+│           │  ├─ useTravelPlanCountFindUseCase.ts
+│           │  └─ errors/
+│           │     └─ TravelPlanCountFindUseCaseError.ts
+│           └─ infrastructure/
+│              ├─ TravelPlanCountHttpApi.ts
+│              └─ schemas/
+│                 └─ TravelPlanCountResponseSchema.ts
+└─ ui/
+   └─ pages/
+      └─ travel-plans/
+         └─ count.vue
+```
+
+`TravelPlanCountHttpApi` は Promise-based HTTP I/O と Zod による Response 検証を担当し、UseCase は取得結果を返す Application Operation として Error の意味変換を担当します。Page は既存の QueryExecution を利用します。依存の構成に専用 Provider 等が必要なら、その具体的責務に応じて追加します。**この構成例は未実装の説明用であり、UseCase が HTTP DTO を直接扱う構成を認めるものではありません。**
+
+**外部 I/O も不要な場合の最小構成（現行規約）**
 
 外部通信や永続化を必要としない「旅行日数を計算する Query」なら、実際の責務配置も次の程度で始められます（**仮想例**）。
 
