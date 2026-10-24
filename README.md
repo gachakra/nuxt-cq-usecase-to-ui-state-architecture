@@ -440,69 +440,110 @@ UseCase の背後には必要な責務だけを持たせることができ、実
 
 Context / Framework / Support / UI といった大枠の 境界や代表的な責務配置を最初からある程度構造化しておけば、機能ごとに配置をゼロから考える負担を減らし、一貫性と発見しやすさを保ちやすくなります。その大枠が適切に分かれていれば、各機能で Repository / Presenter / ViewModel / PageModel 等を使うかどうかは、必要性や読みやすさに応じて柔軟に選べます。
 
-このため、ミニマルな機能では `Page → Execution → UseCase` のような小さい構成を選べます。一方、Domain やチーム、外部接続、UI の連携処理が増えた場合は、同じ 境界 / 責務の所在の考え方を保ったまま Repository / Infrastructure / Presenter / ViewModel / PageModel 等へ責務を分けていけます。**規模ごとに別の Architecture へ切り替えるのではなく、同じ分類体系の中で必要な粒度を選べること**を狙います。
+このため、ミニマルな機能では `Page → Execution → UseCase` のような小さい構成を選べます。
 
-**最小構成の考え方（UseCase 内部の概念例）**
+**最小構成の例**
 
-例えば、次のような `execute()` が結果を返し、それを Execution が Reactive State へ適応するだけでも、この Architecture の**中心となる仕組み**を説明できます。
+例えば、HTTP から取得した値を返すだけの単純な QueryUseCase なら、次のような小さい実装でも Architecture の中心となる仕組みを表現できます。
+
+`useGreetingFindUseCase.ts`（Import は省略）:
 
 ```ts
-// 責務のつながりを示す概念例（現在の実装規約に従うコードではない）
-async execute(): Promise<Result> {
-    const response = await $fetch<unknown>('/api/example')
-    return ResultSchema.parse(response)
+const greetingResponseSchema = z.object({
+    message: z.string(),
+})
+
+class GreetingFindUseCase implements QueryUseCase<string, string> {
+    public async execute(id: string): Promise<string> {
+        // 本来は catch して Application Meaning を持つ Error に変換する。
+        const response = await $fetch<unknown>(`/api/greeting/${id}`)
+        return greetingResponseSchema.parse(response).message
+    }
+}
+
+export function useGreetingFindUseCase(): QueryUseCase<string, string> {
+    return new GreetingFindUseCase()
 }
 ```
 
-**これは UseCase に HTTP 通信や Transport Schema を置くことを推奨する例ではありません。** ここで伝えたいのは、Domain Entity / Repository / Presenter 等の一式がなくても、`UseCase → Execution → UI` の基本的な役割分担は成り立つ、ということです。
-
-**HTTP を扱う場合の小さな構成（現行の実装規約）**
-
-実際に HTTP I/O がある場合も Repository / Domain Entity を無条件に追加するのではなく、**Context Infrastructure に通信と Transport 検証を分離する**ところから始められます。以下は「旅行プラン件数を取得する Query」の仮想例です。
+この UseCase を既存の `createQueryExecution` に渡せば、取得結果と実行状態を Reactive State として UI から宣言的に扱えます。機能固有のファイル構成も、例えば次の程度に抑えられます。
 
 ```text
 app/
 ├─ contexts/
-│  └─ TravelPlanner/
+│  └─ Demo/
 │     └─ kernel/
-│        └─ TravelPlan/
-│           ├─ usecases/
-│           │  ├─ useTravelPlanCountFindUseCase.ts
-│           │  └─ errors/
-│           │     └─ TravelPlanCountFindUseCaseError.ts
-│           └─ infrastructure/
-│              ├─ TravelPlanCountHttpApi.ts
-│              └─ schemas/
-│                 └─ TravelPlanCountResponseSchema.ts
-└─ ui/
-   └─ pages/
-      └─ travel-plans/
-         └─ count.vue
-```
-
-`TravelPlanCountHttpApi` は Promise-based HTTP I/O と Zod による Response 検証を担当し、UseCase は取得結果を返す Application Operation として Error の意味変換を担当します。Page は既存の QueryExecution を利用します。依存の構成に専用 Provider 等が必要なら、その具体的責務に応じて追加します。**この構成例は未実装の説明用であり、UseCase が HTTP DTO を直接扱う構成を認めるものではありません。**
-
-**外部 I/O も不要な場合の最小構成（現行規約）**
-
-外部通信や永続化を必要としない「旅行日数を計算する Query」なら、実際の責務配置も次の程度で始められます（**仮想例**）。
-
-```text
-app/
-├─ contexts/
-│  └─ TravelPlanner/
-│     └─ kernel/
-│        └─ TravelPlan/
+│        └─ Greeting/
 │           └─ usecases/
-│              └─ useTravelPlanDurationCalculateUseCase.ts
+│              └─ useGreetingFindUseCase.ts
 └─ ui/
    └─ pages/
-      └─ travel-plans/
-         └─ duration.vue
+      └─ greeting.vue
 ```
 
-`duration.vue` で `useTravelPlanDurationCalculateUseCase()` を構成し、既存の `createQueryExecution(...)` に渡します。UseCase は旅行日数を計算する命令的な Application Operation、Execution は結果と実行状態を Reactive State に適応し、Page は `data` / `error` / `status` を宣言的に利用します。
+これは **UseCase → Execution → UI の最小の関係を説明する概念例**であり、現行 Transport 規約に沿った推奨実装ではありません。実際の HTTP I/O では Request / Response Schema と通信処理は Context Infrastructure が所有し、UseCase は lower-level Error を Application Meaning に変換します。
 
-この例で機能固有のファイルは **UseCase と Page の2つ**です。Execution は既存の共通機構を使用し、機能ごとの実装ファイルを作る必要はありません。Domain Rule、Repository、Transport、Presenter、ViewModel 等は、独立した責務が生じた段階で追加できます。
+**責務を分離した構成の例**
+
+一方、Domain やチーム、外部接続、UI の連携処理が増えた場合は、同じ 境界 / 責務の所在の考え方を保ったまま Repository / Infrastructure / Presenter / ViewModel / PageModel 等へ責務を分けていけます。
+
+例えば同じ Greeting 取得処理を Repository へ分離すると、UseCase は Application Operation と Error の意味変換に集中できます。
+
+`useGreetingFindUseCase.ts`（Import は省略）:
+
+```ts
+class GreetingFindUseCase implements QueryUseCase<GreetingId, string> {
+    public constructor(
+        private readonly repository: GreetingRepository,
+    ) {}
+
+    public async execute(id: GreetingId): Promise<string> {
+        try {
+            return await this.repository.find(id)
+        } catch (error) {
+            throw GreetingFindUseCaseError.from(error)
+        }
+    }
+}
+
+export function useGreetingFindUseCase(): QueryUseCase<GreetingId, string> {
+    const repository = useGreetingRepository()
+    return new GreetingFindUseCase(repository)
+}
+```
+
+`useGreetingFindUseCase()` が Repository を取得して Constructor Injection で渡します。UseCase の `execute()` は DI の仕組みを知らず、注入された Repository の契約を利用します。`GreetingId` は Greeting Kernel が所有する ID であり、HTTP の文字列表現の検証・変換は Transport Boundary が担当します。
+
+```text
+app/
+├─ contexts/
+│  └─ Demo/
+│     └─ kernel/
+│        └─ Greeting/
+│           ├─ domain/
+│           │  ├─ ids/
+│           │  │  └─ GreetingId.ts
+│           │  └─ repositories/
+│           │     └─ GreetingRepository.ts
+│           ├─ usecases/
+│           │  ├─ useGreetingFindUseCase.ts
+│           │  └─ errors/
+│           │     └─ GreetingFindUseCaseError.ts
+│           ├─ providers/
+│           │  └─ greetingRepository.ts
+│           └─ infrastructure/
+│              ├─ repositories/
+│              │  └─ GreetingHttpApi.ts
+│              └─ schemas/
+│                 └─ GreetingResponseSchema.ts
+└─ ui/
+   └─ pages/
+      └─ greeting.vue
+```
+
+Repository を導入しても、UI 側は同じ `createQueryExecution` と Execution State を利用します。Repository / Domain Object / Presenter 等の追加は必須の手順ではなく、実際に意味のある責務が生じたときに選択します。
+
+**規模ごとに別の Architecture へ切り替えるのではなく、同じ分類体系の中で必要な粒度を選べること**を狙います。
 
 Vertical Slice は、その構造や選択が実際のアプリケーションの処理の流れとして自然かを確認し、必要に応じて調整するための有力な方法として利用します。Vertical Slice 自体を常に最初の設計手順として強制することが目的ではありません。
 
