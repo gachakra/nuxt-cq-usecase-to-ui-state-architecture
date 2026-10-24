@@ -17,6 +17,9 @@ const unparsed: PlaceId = 'provider-id'
 
 const relation: TravelPlanVisit = { travelPlanId: planId, placeId }
 repository.add(planId, placeId)
+repository.remove(planId, placeId)
+// @ts-expect-error remove の ID も concept を交換できない。
+repository.remove(placeId, planId)
 // @ts-expect-error 同じ文字列型でも引数の concept を交換できない。
 repository.add(placeId, planId)
 void [wrongPlace, wrongPlan, unparsed, relation]

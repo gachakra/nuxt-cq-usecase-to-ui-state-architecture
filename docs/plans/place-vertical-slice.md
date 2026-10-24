@@ -136,6 +136,7 @@ const { data: places, isPending, isError } = placeListQuery
 - 同一 Plan の同一 Place を二重登録しない。初回は訪問日・順序・VisitId・複数回訪問を持たせない。それらの要件が生じたら Relation identity と VisitPlanning Capability の必要性を改めて検討する。
 - TravelPlan 詳細画面へ候補選択 → 追加 Command → 訪問先一覧表示を接続する。**Plan / Place 一覧 / Visit 一覧**の独立した QueryExecution を Page で composition し、computed で PlaceId から名前・locality を解決する。Visit Query key は `travel-plan:visits:${planId}` 等の **Plan 単位**とし、別 Page と Place List Query の lifecycle を意図せず共有しない。Command 成功の imperative reaction で Visit Query を `refresh()` する。Query のいずれかが失敗した状態を空一覧として偽装しない。Output を別 Ref へコピーしない。
 - UI 確認後の補足: 訪問予定は推薦候補の別カードではなく、詳細・編集の両方でプラン内容として表示・追加する。共通 Widget を組み込み、Page ごとに Query key / selection / Command を独立させる。Visit 追加時に Edit の未保存 Content を再初期化しない。追加がその場で反映されることを画面に示す。
+- 追加実装の依頼（2026-10-24）: 各行の × で Visit 関係だけを削除する。`DELETE /api/travel-plans/:id/visits/:placeId` は204（削除済みも成功）、未知 Plan / Place は404、不正な両 URL ID / raw path は400。専用 Command 成功後はその Widget の Visit Query だけを refresh し、Edit の未保存 Content を保持する。Place 本体・他 Plan の関係・既存 Content は変更しない。
 
 ### Slice C — Capability の成立条件を実例で判断
 

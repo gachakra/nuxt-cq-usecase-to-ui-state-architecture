@@ -47,6 +47,20 @@ export class TravelPlanVisitHttpApi implements TravelPlanVisitRepository {
   }
 
   /**
+   * 関係の削除だけを依頼する。204 は body を持たず、Domain object を生成しない。
+   */
+  public async remove(planId: TravelPlanId, placeId: TravelPlanVisit['placeId']): Promise<void> {
+    try {
+      await this.httpClient.request(`${this.pathFor(planId)}/${encodeURIComponent(placeId)}`, {
+        method: HttpMethod.Delete,
+      })
+    }
+    catch (error) {
+      throw TravelPlanVisitRepositoryError.from(error)
+    }
+  }
+
+  /**
    * HTTP path segment の encoding は adapter 内に閉じ込める。
    */
   private pathFor(planId: TravelPlanId): string {

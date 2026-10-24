@@ -576,13 +576,14 @@ Route の不正 ID は Nuxt 404、有効な未知 UUID は画面内 NotFound + R
 ### Place と訪問予定
 
 `/places` は登録済みの場所（清水寺・伏見稲荷大社・地中美術館）を表示する read-only Page。
-旅行プラン詳細・編集の内容に訪問予定を含め、候補から場所を選んで追加できる。Place は複数 Plan で共有するが、
+旅行プラン詳細・編集の内容に訪問予定を含め、候補から場所を選んで追加し、各行の × で訪問予定から削除できる。Place は複数 Plan で共有するが、
 同一 Plan の同じ Place は二重登録しない。旅全体の `destination` や既存 Content / Edit の契約は維持する。
 
-`GET /api/places` と `GET / POST /api/travel-plans/:id/visits` を使用し、
+`GET /api/places`、`GET / POST /api/travel-plans/:id/visits`、`DELETE /api/travel-plans/:id/visits/:placeId` を使用し、
 追加成功は201、同一組の重複は409、未知 Plan / Place は404、body schema 不正は422。
+削除は関係だけを消し、削除済みでも204。Place 本体と他 Plan の関係は保持する。
 両 Page は共通の `TravelPlanVisits` Widget を組み込み、Page ごとに独立した Query を computed で結合する。
-Visit 追加はその場で反映し、Command 成功後はその Visit Query のみ再取得する。Edit の未保存 Content は保持する。
+Visit 追加 / 削除はその場で反映し、Command 成功後はその Visit Query のみ再取得する。Edit の未保存 Content は保持する。
 Prototype の訪問予定は process restart で失われる。日時・順序・VisitId・Capability は今回追加しない。
 限定的な Kernel 間の公開 ID 依存は [Place / Visit](docs/architecture/02-contexts-and-domain.md#place--visit) を参照する。
 Nuxt / H3 の先行 decode による誤参照を防ぐ raw URL guard / SSR 補正も維持する。

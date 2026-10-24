@@ -16,6 +16,17 @@ export const TravelPlanVisitAddResult = {
 export type TravelPlanVisitAddResult = typeof TravelPlanVisitAddResult[keyof typeof TravelPlanVisitAddResult]
 
 /**
+ * 削除後に関係が存在しないことを成功とする。未知の本体は関係の未登録と区別する。
+ */
+export const TravelPlanVisitRemoveResult = {
+  Removed: 'removed',
+  PlanNotFound: 'plan-not-found',
+  PlaceNotFound: 'place-not-found',
+} as const
+
+export type TravelPlanVisitRemoveResult = typeof TravelPlanVisitRemoveResult[keyof typeof TravelPlanVisitRemoveResult]
+
+/**
  * Plan と Place の一意な組だけを保存する process-local prototype persistence。
  * 両本体の Store へ back-reference を書かず、Content PUT / Rename と独立して保持する。
  * DB / 複数 process の transaction 保証ではない。再起動時に訪問予定は失われる。
@@ -58,5 +69,26 @@ export const TravelPlanVisitStore = {
       placeIds.add(placeId)
     }
     return TravelPlanVisitAddResult.Added
+  },
+
+  /**
+   * 存在確認から関係の削除までを同期的に行う。既に削除済みの関係も成功する。
+   * 他 Plan の関係・Plan Content・Place 本体には書き込まない。
+   */
+  remove(planId: string, placeId: string): TravelPlanVisitRemoveResult {
+
+    if (TravelPlanStore.findById(planId) === undefined) {
+      return TravelPlanVisitRemoveResult.PlanNotFound
+    }
+    if (PlaceStore.findById(placeId) === undefined) {
+      return TravelPlanVisitRemoveResult.PlaceNotFound
+    }
+
+    const placeIds = visits.get(planId)
+    placeIds?.delete(placeId)
+    if (placeIds?.size === 0) {
+      visits.delete(planId)
+    }
+    return TravelPlanVisitRemoveResult.Removed
   },
 } as const

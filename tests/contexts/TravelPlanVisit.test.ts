@@ -8,6 +8,7 @@ import { renderToString } from 'vue/server-renderer'
 
 import visitsGet from '../../server/api/travel-plans/[id]/visits.get'
 import visitsPost from '../../server/api/travel-plans/[id]/visits.post'
+import visitDelete from '../../server/api/travel-plans/[id]/visits/[placeId].delete'
 import planGet from '../../server/api/travel-plans/[id].get'
 import planPut from '../../server/api/travel-plans/[id].put'
 import planPatch from '../../server/api/travel-plans/[id].patch'
@@ -21,6 +22,8 @@ import { TravelPlanVisitHttpApi } from '~/contexts/TravelPlanner/kernel/TravelPl
 import { TravelPlanVisitRepositoryError, TravelPlanVisitRepositoryErrorCode } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/errors/TravelPlanVisitRepositoryError'
 import { registerTravelPlanVisitRepository } from '~/contexts/TravelPlanner/kernel/TravelPlan/providers/travelPlanVisitRepository'
 import { useTravelPlanVisitAddUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanVisitAddUseCase'
+import { useTravelPlanVisitRemoveUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanVisitRemoveUseCase'
+import { TravelPlanVisitRemoveUseCaseErrorCode } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/errors/TravelPlanVisitRemoveUseCaseError'
 import { useTravelPlanVisitListUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanVisitListUseCase'
 import { TravelPlanVisitAddUseCaseErrorCode } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/errors/TravelPlanVisitAddUseCaseError'
 import { TravelPlanVisitListUseCaseErrorCode } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/errors/TravelPlanVisitListUseCaseError'
@@ -33,6 +36,7 @@ const content = { plan_title: 'Visit test', destination: '京都', start_date: '
 const unknown = '01a16700-0000-7000-8000-000000000099'
 const placeId = PlaceId.parse(PlaceStore.list()[0]!.id)
 const router = createRouter()
+  .delete('/api/travel-plans/:id/visits/:placeId', visitDelete)
   .get('/api/travel-plans/:id/visits', visitsGet)
   .post('/api/travel-plans/:id/visits', visitsPost)
   .get('/api/travel-plans/:id', planGet)
@@ -68,6 +72,53 @@ function pathFor(id: string) {
 }
 
 describe('Visit の実 HTTP / 保存契約', () => {
+  it('DELETE は対象の関係だけを204で削除し、再削除・再追加できる', async () => {
+    const first = newPlan()
+    const second = newPlan()
+    const otherPlace = PlaceStore.list()[1]!.id
+    const beforePlaces = PlaceStore.list()
+    for (const plan of [first, second]) TravelPlanVisitStore.add(plan.id, placeId)
+    TravelPlanVisitStore.add(first.id, otherPlace)
+    const memberPath = `${pathFor(first.id)}/${placeId}`
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const response = await $fetch.raw(memberPath, { baseURL, method: 'DELETE' })
+      expect(response.status).toBe(204)
+      expect(await response.text()).toBe('')
+      expect(TravelPlanVisitStore.list(first.id)).toEqual([otherPlace])
+    }
+    expect(TravelPlanVisitStore.list(second.id)).toEqual([placeId])
+    expect(TravelPlanStore.findById(first.id)).toEqual(first)
+    expect(PlaceStore.list()).toEqual(beforePlaces)
+    await $fetch(pathFor(first.id), { baseURL, method: 'POST', body: { place_id: placeId } })
+    expect(TravelPlanVisitStore.list(first.id)).toEqual([otherPlace, placeId])
+  })
+
+  it('DELETE の未知 Plan / Place は trace 付き404で既存関係を消さない', async () => {
+    const plan = newPlan()
+    TravelPlanVisitStore.add(plan.id, placeId)
+    for (const path of [`${pathFor(unknown)}/${placeId}`, `${pathFor(plan.id)}/${unknown}`]) {
+      const error = await $fetch(path, { baseURL, method: 'DELETE', retry: 0 }).catch(error => error)
+      expect(error.statusCode).toBe(404)
+      expect(error.data.data.traceId).toBe(error.response.headers.get('x-trace-id'))
+      expect(error.data.data).not.toHaveProperty('stack')
+    }
+    expect(TravelPlanVisitStore.list(plan.id)).toEqual([placeId])
+  })
+
+  it.each(['demo', '%3Fother', '%253Fother', '%2Fother', '%ZZ'])('DELETE の不正な両 ID / raw path %s を alias させない', async (invalid) => {
+    const plan = newPlan()
+    TravelPlanVisitStore.add(plan.id, placeId)
+    for (const path of [
+      `${pathFor(plan.id + invalid)}/${placeId}`,
+      `${pathFor(plan.id)}/${placeId}${invalid}`,
+      `${pathFor(plan.id)}/${invalid}`,
+    ]) {
+      const response = await $fetch.raw(path, { baseURL, method: 'DELETE', retry: 0, ignoreResponseError: true })
+      expect([400, 404]).toContain(response.status)
+    }
+    expect(TravelPlanVisitStore.list(plan.id)).toEqual([placeId])
+  })
+
   it('空 GET 200 [] → POST 201 → GET、他 Plan からの同じ Place 参照を許し本体を変更しない', async () => {
     const first = newPlan()
     const second = newPlan()
@@ -162,6 +213,53 @@ describe('Visit の実 HTTP / 保存契約', () => {
 })
 
 describe('Visit Infrastructure / CQ UseCases', () => {
+  it('DELETE 204 の void result でも各 invocation の成功を通知し、失敗の trace / cause を保つ', async () => {
+    const planId = TravelPlanId.parse(newPlan().id)
+    TravelPlanVisitStore.add(planId, placeId)
+    const repository = new TravelPlanVisitHttpApi(new HttpApiClient((url, options) => $fetch(url, {
+      baseURL, method: options.method, retry: 0,
+    })))
+    const { remove } = await resolveUseCases(repository)
+    const scope = effectScope()
+    const success = vi.fn()
+    const failure = vi.fn()
+    const command = scope.run(() => {
+      const execution = createCommandExecution(remove)
+      execution.watch({ onSuccess: success, onFailure: failure })
+      return execution
+    })!
+    try {
+      await command.execute(planId, placeId)
+      await command.execute(planId, placeId)
+      expect(success).toHaveBeenCalledTimes(2)
+      expect(command.isSuccess.value).toBe(true)
+      expect(TravelPlanVisitStore.list(planId)).toEqual([])
+      await command.execute(planId, PlaceId.parse(unknown))
+      expect(failure).toHaveBeenCalledOnce()
+      expect(command.error.value).toMatchObject({ code: TravelPlanVisitRemoveUseCaseErrorCode.NotFound })
+      expect(command.error.value!.cause).toBeInstanceOf(TravelPlanVisitRepositoryError)
+      expect(UiError.from(command.error.value).traceId).toBeDefined()
+    }
+    finally {
+      scope.stop()
+    }
+  })
+
+  it('DELETE path の Place ID は adapter 内で encode し、HTTP 障害を safe Error へ変換する', async () => {
+    const original = Object.assign(new Error('private delete failure'), { statusCode: 503 })
+    const transport = vi.fn(async () => { throw original })
+    const { remove } = await resolveUseCases(new TravelPlanVisitHttpApi(new HttpApiClient(transport)))
+    const planId = TravelPlanId.parse(newPlan().id)
+    // 型を破る外部 caller でも予約文字を path として解釈させない。
+    const error = await remove.execute(planId, `${placeId}?other` as PlaceId).catch(error => error)
+    expect(transport).toHaveBeenCalledExactlyOnceWith(`${pathFor(planId)}/${placeId}%3Fother`, {
+      method: 'DELETE', body: undefined,
+    })
+    expect(error.code).toBe(TravelPlanVisitRemoveUseCaseErrorCode.Unavailable)
+    expect(error.cause.cause.cause).toBe(original)
+    expect(UiError.from(error).userMessage).not.toContain('private delete failure')
+  })
+
   it('実 HTTP の DTO を Domain に戻し、各 Command invocation の成功・重複失敗を通知する', async () => {
     const planId = TravelPlanId.parse(newPlan().id)
     const repository = new TravelPlanVisitHttpApi(new HttpApiClient((url, options) => $fetch(url, {
@@ -238,10 +336,10 @@ describe('Visit Infrastructure / CQ UseCases', () => {
 
 async function resolveUseCases(repository: TravelPlanVisitHttpApi) {
 
-  let result!: { add: ReturnType<typeof useTravelPlanVisitAddUseCase>, secondAdd: ReturnType<typeof useTravelPlanVisitAddUseCase>, list: ReturnType<typeof useTravelPlanVisitListUseCase> }
+  let result!: { remove: ReturnType<typeof useTravelPlanVisitRemoveUseCase>, add: ReturnType<typeof useTravelPlanVisitAddUseCase>, secondAdd: ReturnType<typeof useTravelPlanVisitAddUseCase>, list: ReturnType<typeof useTravelPlanVisitListUseCase> }
   const app = createSSRApp(defineComponent({
     setup() {
-      result = { add: useTravelPlanVisitAddUseCase(), secondAdd: useTravelPlanVisitAddUseCase(), list: useTravelPlanVisitListUseCase() }
+      result = { remove: useTravelPlanVisitRemoveUseCase(), add: useTravelPlanVisitAddUseCase(), secondAdd: useTravelPlanVisitAddUseCase(), list: useTravelPlanVisitListUseCase() }
       return () => null
     },
   }))

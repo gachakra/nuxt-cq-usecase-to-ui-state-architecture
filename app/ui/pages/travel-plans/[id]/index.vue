@@ -68,6 +68,10 @@ async function refreshPlan(): Promise<void> {
 function notifyVisitAdded(): void {
   toast.success('訪問予定に追加しました。')
 }
+
+function notifyVisitRemoved(): void {
+  toast.success('訪問予定から削除しました。')
+}
 </script>
 
 <template>
@@ -117,6 +121,7 @@ function notifyVisitAdded(): void {
               :visits-query-key="`travel-plan:visits:${planId}`"
               :disabled="!isPlanReady"
               @added="notifyVisitAdded"
+              @removed="notifyVisitRemoved"
             />
           </template>
         </TravelPlanDetails>

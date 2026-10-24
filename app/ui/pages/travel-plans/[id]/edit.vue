@@ -129,6 +129,10 @@ function orderDates(): void {
 function notifyVisitAdded(): void {
   toast.success('訪問予定に追加しました。')
 }
+
+function notifyVisitRemoved(): void {
+  toast.success('訪問予定から削除しました。')
+}
 </script>
 
 <template>
@@ -208,6 +212,7 @@ function notifyVisitAdded(): void {
           :disabled="!canEdit"
           heading-level="h2"
           @added="notifyVisitAdded"
+          @removed="notifyVisitRemoved"
         />
         <div class="edit-form__actions">
           <Button type="submit" form="travel-plan-content-form" :busy="isBusy" :disabled="!canSave">{{ isSaving ? '保存中' : '保存する' }}</Button>

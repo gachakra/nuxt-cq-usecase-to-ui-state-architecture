@@ -158,6 +158,9 @@ beforeEach(() => {
   storedVisits = new Map()
   placeRepository = { list: vi.fn(async () => places) }
   visitRepository = {
+    remove: vi.fn(async (planId, placeId) => {
+      storedVisits.set(planId, (storedVisits.get(planId) ?? []).filter(visit => visit.placeId !== placeId))
+    }),
     list: vi.fn(async planId => [...(storedVisits.get(planId) ?? [])]),
     add: vi.fn(async (travelPlanId, placeId) => {
       const visit = { travelPlanId, placeId }
@@ -310,6 +313,88 @@ async function fillCreate(page: VueWrapper): Promise<void> {
 }
 
 describe('Place 一覧と Detail の Visit composition', () => {
+  it.each([['Detail', DetailPage], ['Edit', EditPage]] as const)('%s の × で関係だけを削除し、再追加候補へ戻す', async (_label, component) => {
+    storedVisits.set(stored.id, places.map(place => ({ travelPlanId: stored.id, placeId: place.id })))
+    const page = mountPage(component)
+    await flushPromises()
+    if (component === EditPage) await page.get('#edit-plan-title').setValue('削除前の未保存入力')
+    const remove = page.get<HTMLButtonElement>('button[aria-label="清水寺を訪問予定から削除"]')
+    expect(remove.text()).toBe('×')
+    expect(remove.attributes('type')).toBe('button')
+    await remove.trigger('click')
+    await flushPromises()
+    expect(visitRepository.remove).toHaveBeenCalledExactlyOnceWith(stored.id, places[0]!.id)
+    expect(page.get('[aria-label="訪問予定"]').text()).not.toContain('清水寺')
+    expect(page.get('[aria-label="訪問予定"]').text()).toContain('伏見稲荷大社')
+    expect(page.find(`option[value="${places[0]!.id}"]`).exists()).toBe(true)
+    expect(notifications.success).toHaveBeenCalledExactlyOnceWith('訪問予定から削除しました。')
+    expect(visitRepository.list).toHaveBeenCalledTimes(2)
+    expect(placeRepository.list).toHaveBeenCalledOnce()
+    expect(repository.findById).toHaveBeenCalledOnce()
+    expect(repository.update).not.toHaveBeenCalled()
+    if (component === EditPage) expect(page.get<HTMLInputElement>('#edit-plan-title').element.value).toBe('削除前の未保存入力')
+  })
+
+  it('削除中の追加・再削除を抑止し、失敗では元の一覧を保って再試行できる', async () => {
+    storedVisits.set(stored.id, [{ travelPlanId: stored.id, placeId: places[0]!.id }])
+    const pending = Promise.withResolvers<void>()
+    vi.mocked(visitRepository.remove).mockImplementationOnce(() => pending.promise)
+    const page = mountPage(DetailPage)
+    await flushPromises()
+    await page.get('#visit-place').setValue(places[1]!.id)
+    const remove = page.get<HTMLButtonElement>('button[aria-label="清水寺を訪問予定から削除"]')
+    await remove.trigger('click')
+    expect(remove.element.disabled).toBe(true)
+    expect(page.get('.visit-form fieldset').attributes('disabled')).toBeDefined()
+    await remove.trigger('click')
+    await page.get('.visit-form').trigger('submit')
+    expect(visitRepository.remove).toHaveBeenCalledOnce()
+    expect(visitRepository.add).not.toHaveBeenCalled()
+    pending.reject(new Error('private delete failure'))
+    await flushPromises()
+    expect(page.get('[role="alert"]').text()).toContain('削除に失敗')
+    expect(page.get('[role="alert"]').text()).not.toContain('private delete failure')
+    expect(page.get('[aria-label="訪問予定"]').text()).toContain('清水寺')
+    expect(notifications.success).not.toHaveBeenCalled()
+    expect(visitRepository.list).toHaveBeenCalledOnce()
+    await remove.trigger('click')
+    await flushPromises()
+    expect(page.text()).toContain('訪問予定はまだありません')
+    expect(page.find('[role="alert"]').exists()).toBe(false)
+    expect(notifications.success).toHaveBeenCalledOnce()
+  })
+
+  it('削除成功後の refresh failure は Retry で復旧する', async () => {
+    storedVisits.set(stored.id, [{ travelPlanId: stored.id, placeId: places[0]!.id }])
+    const page = mountPage(DetailPage)
+    await flushPromises()
+    vi.mocked(visitRepository.list).mockRejectedValueOnce(new Error('private refresh failure'))
+    await page.get('button[aria-label="清水寺を訪問予定から削除"]').trigger('click')
+    await flushPromises()
+    expect(notifications.success).toHaveBeenCalledOnce()
+    expect(page.get('[role="alert"]').exists()).toBe(true)
+    expect(page.text()).not.toContain('訪問予定はまだありません')
+    await findButton(page, '場所と訪問予定をもう一度読み込む').trigger('click')
+    await flushPromises()
+    expect(page.text()).toContain('訪問予定はまだありません')
+    expect(page.find('[role="alert"]').exists()).toBe(false)
+  })
+
+  it('Edit 保存中は × の削除も開始できない', async () => {
+    storedVisits.set(stored.id, [{ travelPlanId: stored.id, placeId: places[0]!.id }])
+    const update = Promise.withResolvers<TravelPlan>()
+    vi.mocked(repository.update).mockImplementationOnce(() => update.promise)
+    const page = mountPage(EditPage)
+    await flushPromises()
+    await page.get('.edit-form').trigger('submit')
+    const remove = page.get<HTMLButtonElement>('button[aria-label="清水寺を訪問予定から削除"]')
+    expect(remove.element.disabled).toBe(true)
+    await remove.trigger('click')
+    expect(visitRepository.remove).not.toHaveBeenCalled()
+    update.resolve(stored)
+    await flushPromises()
+  })
+
   it('Edit でも登録済み訪問予定を表示・追加でき、未保存 Content を保持する', async () => {
     storedVisits.set(stored.id, [{ travelPlanId: stored.id, placeId: places[0]!.id }])
     const page = mountPage(EditPage)

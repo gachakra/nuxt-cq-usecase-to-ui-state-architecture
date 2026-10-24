@@ -240,11 +240,12 @@ Zod Schema で ingress / egress を検証する。Client Domain / Schema を Ser
 | GET /api/places | 200 `{ id, name, locality }[]` | 不正な collection raw path は400 |
 | GET /api/travel-plans/:id/visits | 200 `{ place_id }[]`、既存 Plan の未登録は `[]` | 未知 Plan は404 |
 | POST /api/travel-plans/:id/visits | body `{ place_id }`、新規201 `{ place_id }` | 同一組409、未知 Plan / Place 404、body schema 不正422 |
+| DELETE /api/travel-plans/:id/visits/:placeId | 204（body なし）、既存 Plan / Place の未登録関係も成功 | 未知 Plan / Place 404、不正な両 URL ID / raw path 400 |
 
 Visit endpoint は元の raw pathname 全体を照合して ID segment を一度だけ decode し、
 不正な URL ID / handler に到達した別 raw path を400で拒否する。
 Router が endpoint に対応付けない URL は404となり、既存 Plan や別 endpoint へ alias させない。
-既存 Plan 用 `getTravelPlanRouteId()` の完全一致 guard は緩めない。
+削除用 member endpoint も専用 guard で両 ID を検証する。既存 Plan 用 `getTravelPlanRouteId()` の完全一致 guard は緩めない。
 Server error は安全な code / message / traceId のみを返し、内部 cause は process log に残す。
 
 Visit response は URL context の検証済み Plan ID と PlaceId.parse の結果から Domain relation に戻す。

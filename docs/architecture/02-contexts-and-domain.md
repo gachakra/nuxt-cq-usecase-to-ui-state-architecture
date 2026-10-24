@@ -244,7 +244,8 @@ Widget instance が所有して computed で名前・locality を解決する。
 Page は Query key を明示的に与える。Detail の Visit は `travel-plan:visits:<planId>`、
 候補は `travel-plan:detail:places:<planId>`、Edit は `travel-plan:edit:visits:<planId>` /
 `travel-plan:edit:places:<planId>` とし、別 Page の取得・失敗・selection を共有しない。
-Widget は追加成功を emit して Visit Query を refresh し、Page が Toast に接続する。
-一部 Query の未取得・失敗を空一覧にせず、Visit 追加時に Edit の Plan Query を再取得しない。
-そのため未保存 Content は保持される。追加がその場で反映されることを UI に明示し、
+Widget は追加 / 削除成功を emit して Visit Query を refresh し、Page が Toast に接続する。
+各行の × は関係のみを削除し、Place 本体は残す。削除済みの関係への再削除は成功とし、再追加できる。
+一部 Query の未取得・失敗を空一覧にせず、Visit 追加 / 削除時に Edit の Plan Query を再取得しない。
+そのため未保存 Content は保持される。追加 / 削除がその場で反映されることを UI に明示し、
 Content の保存契約と Form / Execution の独立性を維持する。Edit の二つの Form は入れ子にしない。

@@ -251,7 +251,8 @@ VisitId / 日時 / 順序 / 独立した配置規則はまだ持たず、Capabil
 - Visit の専用 Relation Store が存在・重複確認から保存まで同期的に所有する。Plan Content / Place 本体を変更せず、
   同一組は409、別 Plan の同じ Place は許可する。既存 PUT / Rename は関係を消さない。
 - Detail / Edit のプラン内容へ訪問予定 UI を組み込み、Page ごとに Plan / Place / Visit Query を分ける。
-  Visit 追加成功後はその Widget の Visit Query だけを refresh し、Edit の未保存 Content を保持する。
+  Visit 追加 / 削除成功後はその Widget の Visit Query だけを refresh し、Edit の未保存 Content を保持する。
+- × は関係だけを削除し Place 本体は維持する。DELETE は既存 Plan / Place の未登録関係にも204、未知の本体は404とする。
 
 これはこの具体的な公開 ID 契約への限定許可であり、PR #43 の Planned Proposal 全体の採用ではない。
 
