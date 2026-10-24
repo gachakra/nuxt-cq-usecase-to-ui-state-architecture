@@ -654,7 +654,7 @@ ID は小文字 canonical text のみ受理し、`demo`・大文字・余分な�
 - `/travel-plans`: SSR 対応の一覧。旅行開始日昇順、同日は ID 順で表示する。
 - `/travel-plans/new`: 未保存 Create Form。成功した invocation の発行済み ID で詳細へ SPA 遷移する。
 - `/travel-plans/:id`: 読み取り専用の詳細。一覧・編集へ移動できる。
-- `/travel-plans/:id/edit`: 独立した Query で初期化する基本情報編集。保存後は Edit に留まり Toast と Query refresh を行う。
+- `/travel-plans/:id/edit`: 独立した Query で初期化する基本情報編集。保存成功後は Toast を表示して詳細へ SPA 遷移する。
 - `/travel-plan/edit`: 既存 URL 互換の302 redirect。直島の固定 UUID の Edit へ移動する。
 
 直島の ID は `01a162e1-5b04-708d-b034-8f69ae651789`。全 Seed ID の参照元は

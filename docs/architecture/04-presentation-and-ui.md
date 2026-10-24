@@ -297,8 +297,11 @@ cleanup 登録を伴う。`Toast.use()` は登録済み API の取得に留め�
 画面を占有しすぎる等の UX 問題が実際に生じた時点で再検討する。
 
 TravelPlan Rename / Update の成功は watcher から Toast に通知し、同じ内容の Page-local success
-message は重複表示しない。Update success 後の Query refresh failure は保存の取り消しを意味せず、
-成功 Toast を取り消さず、既存の Query Error / Retry UI で復旧する。Toast 自体は設定された時間で終了する。
+message は重複表示しない。Edit の Update success 後は詳細へ SPA 遷移し、遷移完了までは
+Command の success state から再編集・再保存を抑止する。離脱する Edit Query は refresh せず、
+Detail が独立した Query で保存済み data を取得する。Detail の取得失敗は保存の取り消しを意味せず、
+Update を再送せずに Detail の Query Error / Retry UI で復旧する。
+Toast 自体は設定された時間で終了する。
 UseCase / Repository / Infrastructure / Execution は Toast API を知らない。
 
 保証対象は「Command completion で表示済みの Toast が SPA navigation 後も残る」まで。

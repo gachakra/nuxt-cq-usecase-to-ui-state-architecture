@@ -420,7 +420,7 @@ describe('Place 一覧と Detail の Visit composition', () => {
     expect(page.get('[aria-label="訪問予定"]').findAll('li')).toHaveLength(2)
   })
 
-  it('Edit の Content 保存中は訪問予定追加も直接 submit から開始できない', async () => {
+  it('Edit の Content 保存中は訪問予定追加も抑止し、保存失敗後は追加できる', async () => {
     const update = Promise.withResolvers<TravelPlan>()
     vi.mocked(repository.update).mockImplementationOnce(() => update.promise)
     const page = mountPage(EditPage)
@@ -430,7 +430,7 @@ describe('Place 一覧と Detail の Visit composition', () => {
     expect(page.get('.visit-form fieldset').attributes('disabled')).toBeDefined()
     await page.get('.visit-form').trigger('submit')
     expect(visitRepository.add).not.toHaveBeenCalled()
-    update.resolve(stored)
+    update.reject(new Error('Update failed'))
     await flushPromises()
     await page.get('.visit-form').trigger('submit')
     await flushPromises()
@@ -738,71 +738,65 @@ describe('TravelPlan の実ページにおける取得・編集 lifecycle', () =
     expect(repository.update).not.toHaveBeenCalled()
   })
 
-  it('保存後の再取得失敗では Form と feedback・再取得導線を維持して復旧する', async () => {
+  it('保存成功は Toast と Detail 遷移を実行し、遷移中も二重保存せず Edit Query を再取得しない', async () => {
+    const navigation = Promise.withResolvers<void>()
+    vi.mocked(navigateTo).mockReturnValueOnce(navigation.promise)
     const page = mountPage(EditPage)
     await flushPromises()
 
-    const query = queries.get('travel-plan:edit:01a162e1-5b04-708d-b034-8f69ae651789')!
     await page.get('#edit-plan-title').setValue('保存したプラン')
-    const refresh = Promise.withResolvers<TravelPlan>()
-    vi.mocked(repository.findById).mockImplementationOnce(() => refresh.promise)
     await page.get('form.edit-form').trigger('submit')
     await flushPromises()
 
-    // Update success と GET pending は別 lifecycle。retained data があっても編集・保存を止める。
-    expect(query.status.value).toBe('pending')
-    expect(query.data.value).toBeDefined()
-    expect(page.get<HTMLInputElement>('#edit-plan-title').element.value).toBe('保存したプラン')
+    expect(stored.title).toBe('保存したプラン')
     expect(notifications.success).toHaveBeenCalledExactlyOnceWith('保存しました。')
+    expect(navigateTo).toHaveBeenCalledExactlyOnceWith({
+      name: 'travel-plan-detail',
+      params: { id: stored.id },
+    })
+    expect(repository.findById).toHaveBeenCalledOnce()
     expect(page.get('form.edit-form > fieldset').attributes('disabled')).toBeDefined()
+    expect(page.get('.visit-form fieldset').attributes('disabled')).toBeDefined()
     expect(findButton(page, '保存する').element.disabled).toBe(true)
     await page.get('form.edit-form').trigger('submit')
+    await page.get('.visit-form').trigger('submit')
     expect(repository.update).toHaveBeenCalledOnce()
+    expect(visitRepository.add).not.toHaveBeenCalled()
     expect(notifications.success).toHaveBeenCalledExactlyOnceWith('保存しました。')
 
-    refresh.reject(new Error('一時的な取得失敗'))
+    navigation.resolve()
     await flushPromises()
-    expect(query.status.value).toBe('error')
-    expect(query.data.value).toBeUndefined()
-    expect(page.get<HTMLInputElement>('#edit-plan-title').element.value).toBe('保存したプラン')
-    const failureMessage = page.get('[role="alert"]').text()
-    expect(failureMessage).toContain('旅行プランの読み込みに失敗しました。')
-    expect(notifications.success).toHaveBeenCalledExactlyOnceWith('保存しました。')
-    expect(findButton(page, 'もう一度読み込む').element.disabled).toBe(false)
-    expect(page.get('form.edit-form > fieldset').attributes('disabled')).toBeDefined()
-    expect(findButton(page, '保存する').element.disabled).toBe(true)
+    expect(repository.update).toHaveBeenCalledOnce()
+    expect(repository.findById).toHaveBeenCalledOnce()
+  })
 
-    await page.get('form.edit-form').trigger('submit')
-    expect(page.get<HTMLInputElement>('#edit-plan-title').element.value).toBe('保存したプラン')
-    expect(page.get('[role="alert"]').text()).toBe(failureMessage)
+  it('保存成功後の Detail 取得失敗は保存を再送せず、Detail の Retry で復旧する', async () => {
+    const edit = mountPage(EditPage)
+    await flushPromises()
+    await edit.get('#edit-plan-title').setValue('保存したプラン')
+    await edit.get('form.edit-form').trigger('submit')
+    await flushPromises()
+    expect(navigateTo).toHaveBeenCalledExactlyOnceWith({
+      name: 'travel-plan-detail',
+      params: { id: stored.id },
+    })
+
+    // navigateTo は stub。遷移先 Page の取得と Retry を個別に mount して検証する。
+    vi.mocked(repository.findById).mockRejectedValueOnce(new Error('private destination GET failure'))
+    const detail = mountPage(DetailPage)
+    await flushPromises()
+    expect(detail.get('[role="alert"]').text()).toContain('旅行プランの読み込みに失敗しました。')
+    expect(detail.get('[role="alert"]').text()).not.toContain('private destination GET failure')
+    expect(detail.find('#travel-plan-title').exists()).toBe(false)
     expect(notifications.success).toHaveBeenCalledExactlyOnceWith('保存しました。')
-    expect(findButton(page, 'もう一度読み込む').exists()).toBe(true)
+    expect(repository.update).toHaveBeenCalledOnce()
     expect(repository.findById).toHaveBeenCalledTimes(2)
 
-    const recovery = Promise.withResolvers<TravelPlan>()
-    vi.mocked(repository.findById).mockImplementationOnce(() => recovery.promise)
-    await findButton(page, 'もう一度読み込む').trigger('click')
-    expect(page.find('[role="alert"]').exists()).toBe(false)
-    expect(query.pending.value).toBe(true)
-    expect(page.get<HTMLInputElement>('#edit-plan-title').element.value).toBe('保存したプラン')
-    expect(page.get('form.edit-form > fieldset').attributes('disabled')).toBeDefined()
-    expect(findButton(page, '保存する').element.disabled).toBe(true)
-    expect(notifications.success).toHaveBeenCalledExactlyOnceWith('保存しました。')
-    await page.get('form.edit-form').trigger('submit')
-    expect(repository.update).toHaveBeenCalledOnce()
-
-    stored = TravelPlan.create({ ...stored, title: TravelPlanTitle.parse('再取得した最新のプラン') })
-    recovery.resolve(TravelPlan.create(stored))
+    await findButton(detail, 'もう一度読み込む').trigger('click')
     await flushPromises()
-    expect(query.status.value).toBe('success')
-    expect(page.find('[role="alert"]').exists()).toBe(false)
-    expect(page.get<HTMLInputElement>('#edit-plan-title').element.value).toBe('再取得した最新のプラン')
-    expect(page.get('form.edit-form > fieldset').attributes('disabled')).toBeUndefined()
-    expect(findButton(page, '保存する').element.disabled).toBe(false)
-
-    await page.get('#edit-plan-title').setValue('復旧後の未保存入力')
-    expect(page.get<HTMLInputElement>('#edit-plan-title').element.value).toBe('復旧後の未保存入力')
-    expect(page.findAll('button').some(button => button.text() === '編集内容を破棄する')).toBe(false)
+    expect(detail.find('[role="alert"]').exists()).toBe(false)
+    expect(detail.get('#travel-plan-title').text()).toBe('保存したプラン')
+    expect(notifications.success).toHaveBeenCalledExactlyOnceWith('保存しました。')
     expect(repository.findById).toHaveBeenCalledTimes(3)
     expect(repository.update).toHaveBeenCalledOnce()
   })
@@ -848,6 +842,7 @@ describe('TravelPlan の実ページにおける取得・編集 lifecycle', () =
     expect(page.get('[role="alert"]').text()).toContain('旅行プランの保存に失敗しました。')
     expect(page.findAll('dialog').some(dialog => dialog.element.open)).toBe(false)
     expect(notifications.success).not.toHaveBeenCalled()
+    expect(navigateTo).not.toHaveBeenCalled()
     expect(page.get('form.edit-form > fieldset').attributes('disabled')).toBeUndefined()
     expect(findButton(page, '保存する').element.disabled).toBe(false)
     expect(page.findAll('button').some(button => button.text() === 'もう一度読み込む')).toBe(false)
@@ -863,7 +858,7 @@ describe('TravelPlan の実ページにおける取得・編集 lifecycle', () =
     await page.get('form.edit-form').trigger('submit')
     await flushPromises()
     expect(repository.update).toHaveBeenCalledTimes(2)
-    expect(repository.findById).toHaveBeenCalledTimes(2)
+    expect(repository.findById).toHaveBeenCalledOnce()
     expect(page.find('[role="alert"]').exists()).toBe(false)
     expect(notifications.success).toHaveBeenCalledExactlyOnceWith('保存しました。')
   })

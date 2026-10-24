@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { definePageMeta, useHead, useRoute } from '#imports'
+import { definePageMeta, navigateTo, useHead, useRoute } from '#imports'
 import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
@@ -68,7 +68,11 @@ const formDataReady = computed(() => (
   findQuery.isSuccess.value && findQuery.hasData.value
 ))
 const hasPlan = computed(() => findQuery.hasData.value)
-const canEdit = computed(() => formDataReady.value && !isSaving.value)
+const canEdit = computed(() => (
+  formDataReady.value
+  && !isSaving.value
+  && !updateCommand.isSuccess.value
+))
 const canSave = computed(() => canEdit.value && TravelPlanContentForm.isValid(form.value))
 
 
@@ -76,7 +80,7 @@ const canSave = computed(() => canEdit.value && TravelPlanContentForm.isValid(fo
 
 findQuery.watch({
   onDataUpdated(data) {
-    // 初期取得・保存後・ボタン操作による再取得の data で Form を置き換える。
+    // 初期取得・ボタン操作による再取得の data で Form を置き換える。
     form.value = TravelPlanContentForm.fromPlan(data)
   },
   onFailure(error) {
@@ -86,10 +90,14 @@ findQuery.watch({
 
 updateCommand.watch({
   onSuccess() {
-    // Update の成功は refresh failure でも保持する。復旧は Query の再取得で行う。
-    // Form 更新は Query watcher に集約し、refresh 中・失敗中の入力は canEdit で停止する。
     toast.success('保存しました。')
-    void refreshPlan()
+
+    if (import.meta.server) {
+      return
+    }
+
+    // 保存後は詳細へ戻る。遷移完了までは Command の success state で再送を抑止する。
+    void navigateTo({ name: 'travel-plan-detail', params: { id: planId } })
   },
   onFailure(error) {
     errorMessage.value = error.userMessage

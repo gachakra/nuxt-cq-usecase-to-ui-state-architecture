@@ -8,6 +8,27 @@
 
 Architecture Specification へ昇格していない項目を含む。実際の Vertical Slice を通して責務と必要性を確認し、確定したものだけを Architecture Rules / Specification へ反映する。
 
+## TravelPlan Edit 保存後の詳細遷移（PR #44）
+
+2026-10-24 の UX 変更で、Edit の保存成功後は Global Toast を表示して同じ Plan の Detail へ
+named route で SPA 遷移する。離脱する Edit Query は refresh せず、Detail が独立した Query で
+保存済み data を取得する。Command の success state から遷移中の編集・保存・Visit 操作を抑止する。
+Update failure は Edit に留まり、入力と error feedback を保持して再保存できる。
+Detail の GET failure は保存成功と区別し、Update を再送せず Detail の Retry で復旧する。
+
+以下の旧実装・検証記録にある「保存後も Edit に留まり refresh」「保存後の GET failure で Form を保持」は
+当時の仕様であり、この変更で置き換わった。現在の動作は
+[UI Feedback](architecture/04-presentation-and-ui.md) と
+[TravelPlan Edit の実装例](architecture/planned/form-editing-lifecycle.md#current-travelplan-verified-example検証済みの実装例) を参照する。
+
+検証は `npm test`（27 files / 478 tests）、`npm run typecheck`、`npm run build`、
+`git diff --check` を実行した。Page test では遷移中の二重保存・Visit 操作の抑止、
+Update failure 後の再保存、遷移先 Detail の GET failure / Retry を確認した。
+production build の実ブラウザでは Detail → Edit → 保存 → Detail の再訪で新しい title / description が
+表示され、成功 Toast も遷移先へ継続した。検証用透過 proxy の記録は初回の Document GET 1 回、
+Edit の GET、PUT、Detail の GET であり、保存後の Edit refresh と full reload は発生していない。
+browser warning / error log はなかった。
+
 ## TravelPlanner / ContentForm / HTTP operation（PR #41）
 
 #39 を含む main を取り込み、Context を `TravelPlanner`、Kernel を `TravelPlan` として整理した。
