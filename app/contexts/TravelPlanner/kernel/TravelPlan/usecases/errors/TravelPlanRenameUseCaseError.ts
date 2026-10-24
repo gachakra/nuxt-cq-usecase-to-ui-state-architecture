@@ -4,18 +4,19 @@ import {
   TravelPlanRepositoryError,
   TravelPlanRepositoryErrorCode,
 } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/errors/TravelPlanRepositoryError'
+import { TravelPlanUseCaseErrorDefinitions } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/errors/TravelPlanUseCaseErrorDefinitions'
 import { Errors } from '~/support/Error/Errors'
 
 /**
- * TravelPlanRenameUseCase が公開する Application failure category。
+ * 共通定義から選ぶ、TravelPlanRenameUseCase が公開する Application failure category。
  */
 export const TravelPlanRenameUseCaseErrorCode = {
 
-  Conflict: 'CONFLICT',
-  InvalidTitle: 'INVALID_TITLE',
-  NotFound: 'TRAVEL_PLAN_NOT_FOUND',
-  Unavailable: 'TRAVEL_PLAN_UNAVAILABLE',
-  Unexpected: 'UNEXPECTED',
+  Conflict: TravelPlanUseCaseErrorDefinitions.Conflict.code,
+  InvalidTitle: TravelPlanUseCaseErrorDefinitions.InvalidTitle.code,
+  NotFound: TravelPlanUseCaseErrorDefinitions.NotFound.code,
+  Unavailable: TravelPlanUseCaseErrorDefinitions.SaveUnavailable.code,
+  Unexpected: TravelPlanUseCaseErrorDefinitions.RenameUnexpected.code,
 } as const
 
 /**
@@ -43,53 +44,46 @@ export class TravelPlanRenameUseCaseError extends UseCaseError<TravelPlanRenameU
    */
   public static from(error: unknown): TravelPlanRenameUseCaseError {
 
+    const traceId = Errors.extractTraceId(error)
+
     if (error instanceof RangeError) {
       return new TravelPlanRenameUseCaseError({
+        ...TravelPlanUseCaseErrorDefinitions.InvalidTitle,
         cause: error,
-        code: TravelPlanRenameUseCaseErrorCode.InvalidTitle,
-        message: 'The requested travel plan title is invalid.',
-        userMessage: 'プラン名は1〜80文字で入力してください。',
+        traceId,
       })
     }
 
     if (error instanceof TravelPlanRepositoryError) {
       if (error.code === TravelPlanRepositoryErrorCode.NotFound) {
         return new TravelPlanRenameUseCaseError({
+          ...TravelPlanUseCaseErrorDefinitions.NotFound,
           cause: error,
-          code: TravelPlanRenameUseCaseErrorCode.NotFound,
-          message: 'The travel plan to rename no longer exists.',
-          traceId: error.traceId,
-          userMessage: '対象の旅行プランが見つかりません。',
+          traceId,
         })
       }
 
       if (error.code === TravelPlanRepositoryErrorCode.Conflict) {
         return new TravelPlanRenameUseCaseError({
+          ...TravelPlanUseCaseErrorDefinitions.Conflict,
           cause: error,
-          code: TravelPlanRenameUseCaseErrorCode.Conflict,
-          message: 'The travel plan was changed by another operation.',
-          traceId: error.traceId,
-          userMessage: '他の操作によってプランが更新されています。最新の状態を読み直してください。',
+          traceId,
         })
       }
 
       if (error.code === TravelPlanRepositoryErrorCode.Unavailable) {
         return new TravelPlanRenameUseCaseError({
+          ...TravelPlanUseCaseErrorDefinitions.SaveUnavailable,
           cause: error,
-          code: TravelPlanRenameUseCaseErrorCode.Unavailable,
-          message: 'The travel plan service is unavailable.',
-          traceId: error.traceId,
-          userMessage: '現在、プランを保存できません。少し時間をおいてお試しください。',
+          traceId,
         })
       }
     }
 
     return new TravelPlanRenameUseCaseError({
+      ...TravelPlanUseCaseErrorDefinitions.RenameUnexpected,
       cause: error,
-      code: TravelPlanRenameUseCaseErrorCode.Unexpected,
-      message: 'Unexpected failure while renaming a travel plan.',
-      traceId: Errors.extractTraceId(error),
-      userMessage: 'プラン名の保存に失敗しました。',
+      traceId,
     })
   }
 }

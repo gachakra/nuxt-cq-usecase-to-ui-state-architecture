@@ -1,21 +1,27 @@
-import { TravelPlanRepositoryError, TravelPlanRepositoryErrorCode } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/errors/TravelPlanRepositoryError'
+import {
+  TravelPlanRepositoryError,
+  TravelPlanRepositoryErrorCode,
+} from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/errors/TravelPlanRepositoryError'
+import { TravelPlanUseCaseErrorDefinitions } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/errors/TravelPlanUseCaseErrorDefinitions'
 import { UseCaseError } from '~/framework/error/UseCaseError'
 import type { UseCaseErrorOptions } from '~/framework/error/UseCaseErrorOptions'
 import { Errors } from '~/support/Error/Errors'
 
 /**
- * 一覧取得操作が公開する browser-safe な failure category。
+ * 共通定義から選ぶ、一覧取得操作が公開する browser-safe な failure category。
  */
 export const TravelPlanListUseCaseErrorCode = {
-  InvalidData: 'INVALID_TRAVEL_PLAN_DATA',
-  Unavailable: 'TRAVEL_PLAN_UNAVAILABLE',
-  Unexpected: 'UNEXPECTED',
+  InvalidData: TravelPlanUseCaseErrorDefinitions.InvalidData.code,
+  Unavailable: TravelPlanUseCaseErrorDefinitions.ListUnavailable.code,
+  Unexpected: TravelPlanUseCaseErrorDefinitions.ListUnexpected.code,
 } as const
 
 /**
  * 一覧取得 failure category の literal union。
  */
-export type TravelPlanListUseCaseErrorCode = typeof TravelPlanListUseCaseErrorCode[keyof typeof TravelPlanListUseCaseErrorCode]
+export type TravelPlanListUseCaseErrorCode = typeof TravelPlanListUseCaseErrorCode[
+  keyof typeof TravelPlanListUseCaseErrorCode
+]
 
 /**
  * 一覧取得の失敗を Application の意味と安全な文言へ変換し、元の cause / trace を保持する。
@@ -38,28 +44,22 @@ export class TravelPlanListUseCaseError extends UseCaseError<TravelPlanListUseCa
 
     if (error instanceof TravelPlanRepositoryError && error.code === TravelPlanRepositoryErrorCode.InvalidResponse) {
       return new TravelPlanListUseCaseError({
+        ...TravelPlanUseCaseErrorDefinitions.InvalidData,
         cause: error,
-        code: TravelPlanListUseCaseErrorCode.InvalidData,
-        message: 'Invalid travel plan response.',
         traceId,
-        userMessage: '旅行プランのデータを正しく読み込めませんでした。',
       })
     }
     if (error instanceof TravelPlanRepositoryError && error.code === TravelPlanRepositoryErrorCode.Unavailable) {
       return new TravelPlanListUseCaseError({
+        ...TravelPlanUseCaseErrorDefinitions.ListUnavailable,
         cause: error,
-        code: TravelPlanListUseCaseErrorCode.Unavailable,
-        message: 'Travel plan service unavailable.',
         traceId,
-        userMessage: '現在、一覧を読み込めません。少し時間をおいてお試しください。',
       })
     }
     return new TravelPlanListUseCaseError({
+      ...TravelPlanUseCaseErrorDefinitions.ListUnexpected,
       cause: error,
-      code: TravelPlanListUseCaseErrorCode.Unexpected,
-      message: 'Unexpected travel plan list failure.',
       traceId,
-      userMessage: '旅行プランの一覧取得に失敗しました。',
     })
   }
 }

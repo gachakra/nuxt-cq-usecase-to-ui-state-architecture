@@ -29,6 +29,22 @@ production build の実ブラウザでは Detail → Edit → 保存 → Detail 
 Edit の GET、PUT、Detail の GET であり、保存後の Edit refresh と full reload は発生していない。
 browser warning / error log はなかった。
 
+## TravelPlan UseCase Error の共通定義（PR #44）
+
+Create / Update / Rename / Find / List の code / message / userMessage を
+`TravelPlanUseCaseErrorDefinitions` へ集約した。各 operation の Error class / `from()` は保持し、
+原因の分類と instance ごとの cause / traceId を所有する。`XxxUseCaseErrorCode` は各操作が公開する
+category の subset として残し、値は共通定義から参照する。
+作成・保存・名前変更・詳細取得・一覧取得の failure 文言は区別し、Create の不正 Response は Update / Rename と同じ
+`Unexpected` へ分類する。元の Repository / transport failure は cause chain に保持する。
+Find / List の不正 Response は既存の `InvalidData` 分類を維持する。
+
+`tests/contexts/TravelPlanWriteErrors.test.ts` の13テストで、不正 Response の分類、
+操作別の安全な文言、title validation / 404 / 409 / 503 と cause / trace の保持を確認した。
+`tests/contexts/TravelPlanReadErrors.test.ts` の7テストでは、取得系の分類・文言・cause / trace と、
+JSON serialization を介して安全な情報だけを UI へ渡すことを確認する。
+`npm test` は29 files / 498 tests、`npm run typecheck`、`npm run build`、`git diff --check` は通過した。
+
 ## TravelPlanner / ContentForm / HTTP operation（PR #41）
 
 #39 を含む main を取り込み、Context を `TravelPlanner`、Kernel を `TravelPlan` として整理した。

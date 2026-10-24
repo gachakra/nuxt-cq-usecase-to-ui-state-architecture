@@ -2,20 +2,21 @@ import {
   TravelPlanRepositoryError,
   TravelPlanRepositoryErrorCode,
 } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/errors/TravelPlanRepositoryError'
+import { TravelPlanUseCaseErrorDefinitions } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/errors/TravelPlanUseCaseErrorDefinitions'
 import { UseCaseError } from '~/framework/error/UseCaseError'
 import type { UseCaseErrorOptions } from '~/framework/error/UseCaseErrorOptions'
 import { Errors } from '~/support/Error/Errors'
 
 /**
- * 基本情報保存が公開する browser-safe な Application failure category。
+ * 共通定義から選ぶ、基本情報保存が公開する browser-safe な Application failure category。
  */
 export const TravelPlanUpdateUseCaseErrorCode = {
-  Conflict: 'CONFLICT',
-  InvalidInformation: 'INVALID_TRAVEL_PLAN_INFORMATION',
-  InvalidTitle: 'INVALID_TITLE',
-  NotFound: 'TRAVEL_PLAN_NOT_FOUND',
-  Unavailable: 'TRAVEL_PLAN_UNAVAILABLE',
-  Unexpected: 'UNEXPECTED',
+  Conflict: TravelPlanUseCaseErrorDefinitions.Conflict.code,
+  InvalidInformation: TravelPlanUseCaseErrorDefinitions.InvalidInformation.code,
+  InvalidTitle: TravelPlanUseCaseErrorDefinitions.InvalidTitle.code,
+  NotFound: TravelPlanUseCaseErrorDefinitions.NotFound.code,
+  Unavailable: TravelPlanUseCaseErrorDefinitions.SaveUnavailable.code,
+  Unexpected: TravelPlanUseCaseErrorDefinitions.UpdateUnexpected.code,
 } as const
 
 /**
@@ -43,70 +44,58 @@ export class TravelPlanUpdateUseCaseError extends UseCaseError<TravelPlanUpdateU
 
     if (error instanceof RangeError) {
       return new TravelPlanUpdateUseCaseError({
+        ...TravelPlanUseCaseErrorDefinitions.InvalidTitle,
         cause: error,
-        code: TravelPlanUpdateUseCaseErrorCode.InvalidTitle,
-        message: 'The requested travel plan title is invalid.',
-        userMessage: 'プラン名は1〜80文字で入力してください。',
+        traceId,
       })
     }
 
     if (error instanceof TypeError) {
       return new TravelPlanUpdateUseCaseError({
+        ...TravelPlanUseCaseErrorDefinitions.IncompleteInformation,
         cause: error,
-        code: TravelPlanUpdateUseCaseErrorCode.InvalidInformation,
-        message: 'The requested travel plan input is incomplete.',
-        userMessage: '旅行プランの入力内容を確認してください。',
+        traceId,
       })
     }
 
     if (error instanceof TravelPlanRepositoryError) {
       if (error.code === TravelPlanRepositoryErrorCode.InvalidRequest) {
         return new TravelPlanUpdateUseCaseError({
+          ...TravelPlanUseCaseErrorDefinitions.InvalidInformation,
           cause: error,
-          code: TravelPlanUpdateUseCaseErrorCode.InvalidInformation,
-          message: 'The requested travel plan information is invalid.',
           traceId,
-          userMessage: '行き先・日程・ハイライトの入力内容を確認してください。',
         })
       }
 
       if (error.code === TravelPlanRepositoryErrorCode.NotFound) {
         return new TravelPlanUpdateUseCaseError({
+          ...TravelPlanUseCaseErrorDefinitions.NotFound,
           cause: error,
-          code: TravelPlanUpdateUseCaseErrorCode.NotFound,
-          message: 'The travel plan to update no longer exists.',
           traceId,
-          userMessage: '対象の旅行プランが見つかりません。',
         })
       }
 
       if (error.code === TravelPlanRepositoryErrorCode.Conflict) {
         return new TravelPlanUpdateUseCaseError({
+          ...TravelPlanUseCaseErrorDefinitions.Conflict,
           cause: error,
-          code: TravelPlanUpdateUseCaseErrorCode.Conflict,
-          message: 'The travel plan was changed by another operation.',
           traceId,
-          userMessage: '他の操作によってプランが更新されています。最新の状態を読み直してください。',
         })
       }
 
       if (error.code === TravelPlanRepositoryErrorCode.Unavailable) {
         return new TravelPlanUpdateUseCaseError({
+          ...TravelPlanUseCaseErrorDefinitions.SaveUnavailable,
           cause: error,
-          code: TravelPlanUpdateUseCaseErrorCode.Unavailable,
-          message: 'The travel plan service is unavailable.',
           traceId,
-          userMessage: '現在、プランを保存できません。少し時間をおいてお試しください。',
         })
       }
     }
 
     return new TravelPlanUpdateUseCaseError({
+      ...TravelPlanUseCaseErrorDefinitions.UpdateUnexpected,
       cause: error,
-      code: TravelPlanUpdateUseCaseErrorCode.Unexpected,
-      message: 'Unexpected failure while updating a travel plan.',
       traceId,
-      userMessage: '旅行プランの保存に失敗しました。',
     })
   }
 }

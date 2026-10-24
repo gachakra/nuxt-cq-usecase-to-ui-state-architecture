@@ -55,6 +55,15 @@ TravelPlanUpdateUseCaseError.from(error)
 
 UseCase Error は原則として `usecases/errors/` に置く。同じ Application 上の意味 を複数 UseCase が共有する場合は 共有 Error にしてよい。
 
+TravelPlan の Create / Update / Rename / Find / List は `TravelPlanUseCaseErrorDefinitions` の code / 文言を参照する。
+共通の入力不正・対象なし・競合・取得データ不正の定義を共有し、各操作の failure 文言は区別する。
+各 operation の Error class と `from()` が原因の分類を所有し、共有定義に変換処理を集約しない。
+cause / traceId は発生ごとの Error instance が保持する。
+
+Create / Update / Rename の不正 Response は `Unexpected` に分類する。元の Repository / transport failure は
+cause に保持する。`Unexpected` は Server で変更が未適用であることや、再送の安全性を保証しない。
+Find / List の不正 Response は取得データの不正を表す既存の `InvalidData` 分類を維持する。
+
 ## Cause preservation（原因の保持）
 
 UiError へ変換する直前までは 元の failure へ辿れることを基本とする。
