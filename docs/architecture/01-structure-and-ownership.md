@@ -115,7 +115,22 @@ DateTimes.isValidYmd(date)
 
 TravelPlanContentFormValidation.isValid(form)
 → 日付の順序を含む Form content validity を判定する Presentation policy
+
+DateTimes.parseYmdAsUtcDate(value)
+→ 検証済みの年月日を UTC 00:00 の Date 表現へ変換する technical operation
+
+DateTimes.differenceInUtcCalendarDays(start, end)
+→ UTC 暦日の日数差を返す。同日0、逆順は負数。入力 Date は変更しない
+
+TravelPlanCard の schedule
+→ 開始日を含める +1、日本語の「N日間」、日付範囲の区切り・表示形式は UI が所有する
 ```
+
+年月日用の UTC Date は計算・表示のための表現であり、地域における実際の開始時刻を定義しない。
+`DateTimes` の1日分の milliseconds 定数は UTC 暦日計算の内部に閉じ、地域の local day が常に24時間であるとは扱わない。
+現在の共通月日表示は `app/ui/formatters/UtcMonthDayFormatter.ts` に配置している。
+`ja-JP`・月日表示・UTC を一箇所で固定し、アプリの表示方針として各 Widget が再利用する。
+固定 locale 自体を Support 禁止の理由とはせず、この Formatter の配置と汎用処理との境界は PR #44 の議題とする。
 
 **Support 化を複数箇所での利用まで待つ必要はないが、初回から必ず抽出する義務もない。**
 単なる重複削減や予測だけで巨大な Utility Namespace / generic framework を先行構築せず、

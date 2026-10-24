@@ -72,3 +72,69 @@ describe('DateTimes.isValidYmd', () => {
     expect(DateTimes.isValidYmd('2026-10-09', 'toString')).toBe(false)
   })
 })
+
+describe('DateTimes.parseYmdAsUtcDate', () => {
+  it.each([
+    ['0001-01-01', '0001-01-01T00:00:00.000Z'],
+    ['0096-02-29', '0096-02-29T00:00:00.000Z'],
+    ['2026-10-11', '2026-10-11T00:00:00.000Z'],
+    ['9999-12-31', '9999-12-31T00:00:00.000Z'],
+  ])('%s を年の補正なく UTC 00:00 へ変換する', (value, expected) => {
+    expect(DateTimes.parseYmdAsUtcDate(value).toISOString()).toBe(expected)
+  })
+
+  it.each([
+    ['2026-10-11', YmdFormat.Hyphen],
+    ['2026/10/11', YmdFormat.Slash],
+    ['20261011', YmdFormat.Compact],
+  ] as const)('%s の明示形式を UTC Date へ変換する', (value, format) => {
+    expect(DateTimes.parseYmdAsUtcDate(value, format).toISOString()).toBe('2026-10-11T00:00:00.000Z')
+  })
+
+  it.each(['2026-02-30', '0000-01-01', '2026/10/11', '2026-10-11T00:00:00Z', '2026-10-11\n'])('不正な %j を繰り上げたり暗黙変換しない', (value) => {
+    expect(() => DateTimes.parseYmdAsUtcDate(value)).toThrow(RangeError)
+  })
+})
+
+describe('DateTimes.differenceInUtcCalendarDays', () => {
+  it.each([
+    ['2026-10-11', '2026-10-11', 0],
+    ['2026-10-11', '2026-10-14', 3],
+    ['2026-10-14', '2026-10-11', -3],
+    ['2024-02-28', '2024-03-01', 2],
+    ['2026-12-31', '2027-01-01', 1],
+    ['0099-12-31', '0100-01-01', 1],
+    // New York の DST 開始日と、Apia の local calendar で失われた日付を含む。
+    ['2026-03-08', '2026-03-09', 1],
+    ['2011-12-29', '2011-12-31', 2],
+  ] as const)('%s → %s の日数差は %i（開始日を加算しない）', (start, end, expected) => {
+    expect(DateTimes.differenceInUtcCalendarDays(
+      DateTimes.parseYmdAsUtcDate(start),
+      DateTimes.parseYmdAsUtcDate(end),
+    )).toBe(expected)
+  })
+
+  it('経過時間ではなく UTC 年月日で比較し、入力 Date を変更しない', () => {
+    const start = new Date('2026-10-11T23:59:00Z')
+    const end = new Date('2026-10-12T00:01:00Z')
+    const originalStart = start.getTime()
+    const originalEnd = end.getTime()
+    expect(DateTimes.differenceInUtcCalendarDays(start, end)).toBe(1)
+    expect(start.getTime()).toBe(originalStart)
+    expect(end.getTime()).toBe(originalEnd)
+    expect(DateTimes.differenceInUtcCalendarDays(new Date('2026-10-12T23:59:00Z'), end)).toBe(0)
+  })
+
+  it('offset 付きの入力も UTC 暦日で比較し、23時間を丸める計算にはしない', () => {
+    const start = new Date('2026-03-07T23:00:00-08:00')
+    const end = new Date('2026-03-08T23:00:00-07:00')
+    expect((end.getTime() - start.getTime()) / 3_600_000).toBe(23)
+    expect(DateTimes.differenceInUtcCalendarDays(start, end)).toBe(1)
+  })
+
+  it('どちらかの Date が不正なら NaN を返さず RangeError にする', () => {
+    const valid = DateTimes.parseYmdAsUtcDate('2026-10-11')
+    expect(() => DateTimes.differenceInUtcCalendarDays(new Date(NaN), valid)).toThrow(RangeError)
+    expect(() => DateTimes.differenceInUtcCalendarDays(valid, new Date(NaN))).toThrow(RangeError)
+  })
+})

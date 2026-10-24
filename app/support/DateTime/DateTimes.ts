@@ -1,5 +1,8 @@
 import { YmdFormat } from '~/support/DateTime/YmdFormat'
 
+// UTC の暦日計算に使う固定長。地域の local day の長さを表す定数ではない。
+const millisecondsPerDay = 86_400_000
+
 const ymdPatterns: Readonly<Record<YmdFormat, RegExp>> = {
   [YmdFormat.Hyphen]: /^(\d{4})-(\d{2})-(\d{2})$/,
   [YmdFormat.Slash]: /^(\d{4})\/(\d{2})\/(\d{2})$/,
@@ -7,7 +10,7 @@ const ymdPatterns: Readonly<Record<YmdFormat, RegExp>> = {
 }
 
 /**
- * 日付・時刻の検査を行う domain-agnostic utility。
+ * 日付・時刻の検査・変換・計算を行う domain-agnostic utility。
  * Domain / Form / transport の規則や、入力値の書き換えは所有しない。
  */
 export const DateTimes = {
@@ -40,4 +43,48 @@ export const DateTimes = {
 
     return year >= 1 && day >= 1 && day <= lastDay
   },
+
+  /**
+   * 実在する年月日を、その日付の UTC 00:00 を表す新しい Date へ変換する。
+   * isValidYmd と同じ形式・年の範囲を受け、不正入力は繰り上げず RangeError にする。
+   * 地域の timezone における時刻への変換ではなく、年月日の計算・表示用の表現とする。
+   * 表示に Intl.DateTimeFormat を使う場合も timeZone: 'UTC' を明示する。
+   */
+  parseYmdAsUtcDate(value: string, format: YmdFormat = YmdFormat.Hyphen): Date {
+    if (!DateTimes.isValidYmd(value, format)) {
+      throw new RangeError(`Expected a valid ${format} calendar date.`)
+    }
+
+    const matched = ymdPatterns[format].exec(value)!
+    return new Date(`${matched[1]}-${matched[2]}-${matched[3]}T00:00:00Z`)
+  },
+
+  /**
+   * start から end までの UTC 暦日の日数差を返す。同日0、逆順は負数。
+   * 各 Date の UTC 年月日で比較し、時刻部分・実行環境の timezone は計算へ含めない。
+   * 入力 Date は変更せず、Invalid Date は RangeError にする。
+   * 開始日を数える +1 や「N日間」という解釈は caller が所有する。
+   */
+  differenceInUtcCalendarDays(start: Date, end: Date): number {
+    return (utcDayTimestamp(end) - utcDayTimestamp(start)) / millisecondsPerDay
+  },
 } as const
+
+/**
+ * UTC 00:00 の timestamp を求める。Date.UTC の0〜99年の補正を避け、元の Date は保つ。
+ */
+function utcDayTimestamp(value: Date): number {
+
+  const timestamp = value.getTime()
+  if (!Number.isFinite(timestamp)) {
+    throw new RangeError('Expected a valid Date.')
+  }
+
+  const date = new Date(timestamp)
+  return date.setUTCHours(
+    0,
+    0,
+    0,
+    0,
+  )
+}
