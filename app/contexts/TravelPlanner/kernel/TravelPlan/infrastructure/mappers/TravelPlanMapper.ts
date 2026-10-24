@@ -22,13 +22,13 @@ export const TravelPlanMapper = {
    */
   toCreateRequest(content: TravelPlanContent, placeIdsToVisit: readonly PlaceId[]): TravelPlanCreateRequest {
     return {
-      ...(Object.hasOwn(content, 'description') ? { description: content.description ?? null } : {}),
+      plan_title: content.title,
       destination: content.destination,
+      start_date: content.startDate,
       end_date: content.endDate,
+      ...(Object.hasOwn(content, 'description') ? { description: content.description ?? null } : {}),
       highlights: [...content.highlights],
       place_ids_to_visit: [...placeIdsToVisit],
-      plan_title: content.title,
-      start_date: content.startDate,
     }
   },
 
@@ -39,17 +39,17 @@ export const TravelPlanMapper = {
   toDomain(response: TravelPlanResponse): TravelPlan {
     const id = TravelPlanId.parse(response.id)
     return TravelPlan.create({
+      id,
+      status: response.status,
+      title: TravelPlanTitle.parse(response.title),
+      destination: response.destination,
+      startDate: response.start_date,
+      endDate: response.end_date,
       ...(Object.hasOwn(response, 'description')
         ? { description: response.description ?? undefined }
         : {}),
-      destination: response.destination,
-      endDate: response.end_date,
       highlights: response.highlights,
-      id,
       visits: response.visits.map(visit => TravelPlanVisitMapper.toDomain(id, visit)),
-      startDate: response.start_date,
-      status: response.status,
-      title: TravelPlanTitle.parse(response.title),
     })
   },
 
@@ -68,13 +68,13 @@ export const TravelPlanMapper = {
    */
   toUpdateRequest(content: TravelPlanContent, placeIdsToVisit: readonly PlaceId[]): TravelPlanUpdateRequest {
     return {
-      description: content.description ?? null,
+      plan_title: content.title,
       destination: content.destination,
+      start_date: content.startDate,
       end_date: content.endDate,
+      description: content.description ?? null,
       highlights: [...content.highlights],
       place_ids_to_visit: [...placeIdsToVisit],
-      plan_title: content.title,
-      start_date: content.startDate,
     }
   },
 } as const

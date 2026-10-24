@@ -540,6 +540,16 @@ Formatter と継続的に衝突する Formatting Rule を作らない。
 
 ## 10. Return object readability
 
+### Property order
+
+interface / type / object literal の property は、アルファベット順ではなく意味・重要度・関連性で並べる。
+ID / status 等の識別・状態情報をまとめ、開始日 / 終了日のような関連項目は隣接させる。
+Form の入力項目は画面の表示順を基本とし、対応する Domain / Application Input / DTO / Mapper も
+意味が対応する範囲で順序を揃える。既存の無関係な object まで一括で並べ替える必要はない。
+副作用を持つ property の評価順序や spread による上書きの意味は変更しない。
+
+### Factory return values
+
 複数 member を返す Architecture Factory では、return object を Public API Shape として読みやすく保つ。
 
 Substantial logic を return object 内へ直接記述しない。

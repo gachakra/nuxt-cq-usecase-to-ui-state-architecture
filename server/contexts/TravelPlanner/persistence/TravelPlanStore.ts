@@ -40,14 +40,14 @@ export const TravelPlanStore = {
     }
 
     const plan: StoredTravelPlan = {
-      ...(Object.hasOwn(request, 'description') ? { description: request.description } : {}),
-      destination: request.destination,
-      end_date: request.end_date,
-      highlights: [...request.highlights],
       id,
-      start_date: request.start_date,
       status: StoredTravelPlanStatus.Draft,
       title: request.plan_title,
+      destination: request.destination,
+      start_date: request.start_date,
+      end_date: request.end_date,
+      ...(Object.hasOwn(request, 'description') ? { description: request.description } : {}),
+      highlights: [...request.highlights],
       visits: request.place_ids_to_visit.map(place_id => ({ place_id })),
     }
     return commit(plan)
@@ -90,12 +90,12 @@ export const TravelPlanStore = {
 
     const updatedPlan: StoredTravelPlan = {
       ...plan,
-      description: request.description,
-      destination: request.destination,
-      end_date: request.end_date,
-      highlights: [...request.highlights],
-      start_date: request.start_date,
       title: request.plan_title,
+      destination: request.destination,
+      start_date: request.start_date,
+      end_date: request.end_date,
+      description: request.description,
+      highlights: [...request.highlights],
       visits: request.place_ids_to_visit.map(place_id => ({ place_id })),
     }
     return commit(updatedPlan)

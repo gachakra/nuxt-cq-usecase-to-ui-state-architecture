@@ -13,19 +13,19 @@ import type { PlaceId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/P
  */
 export interface TravelPlanContentForm {
 
-  description: string
+  title: string
 
   destination: string
 
+  startDate: string
+
   endDate: string
+
+  description: string
 
   highlights: string[]
 
   placeIdsToVisit: PlaceId[]
-
-  startDate: string
-
-  title: string
 }
 
 /**
@@ -40,13 +40,13 @@ export const TravelPlanContentForm = {
    */
   new(): TravelPlanContentForm {
     return {
-      description: '',
+      title: '',
       destination: '',
+      startDate: '',
       endDate: '',
+      description: '',
       highlights: [],
       placeIdsToVisit: [],
-      startDate: '',
-      title: '',
     }
   },
 
@@ -63,13 +63,13 @@ export const TravelPlanContentForm = {
     }
 
     return {
-      description: plan.description ?? '',
+      title: plan.title,
       destination: plan.destination,
+      startDate: plan.startDate,
       endDate: plan.endDate,
+      description: plan.description ?? '',
       highlights: [...plan.highlights],
       placeIdsToVisit: plan.visits.map(visit => visit.placeId),
-      startDate: plan.startDate,
-      title: plan.title,
     }
   },
 
@@ -112,13 +112,13 @@ export const TravelPlanContentForm = {
    */
   toInput(form: TravelPlanContentForm): TravelPlanInput {
     return {
-      description: Strings.toUndefinedIfEmpty(form.description),
+      title: form.title,
       destination: form.destination,
+      startDate: form.startDate,
       endDate: form.endDate,
+      description: Strings.toUndefinedIfEmpty(form.description),
       highlights: [...form.highlights],
       placeIdsToVisit: [...form.placeIdsToVisit],
-      startDate: form.startDate,
-      title: form.title,
     }
   },
 } as const

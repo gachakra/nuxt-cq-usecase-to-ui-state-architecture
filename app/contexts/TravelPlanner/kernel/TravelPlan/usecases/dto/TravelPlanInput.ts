@@ -9,17 +9,17 @@ import type { PlaceId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/P
  */
 export interface TravelPlanInput {
 
-  readonly description?: string | undefined
+  readonly title: string
 
   readonly destination: string
 
+  readonly startDate: string
+
   readonly endDate: string
+
+  readonly description?: string | undefined
 
   readonly highlights: readonly string[]
 
   readonly placeIdsToVisit: readonly PlaceId[]
-
-  readonly startDate: string
-
-  readonly title: string
 }

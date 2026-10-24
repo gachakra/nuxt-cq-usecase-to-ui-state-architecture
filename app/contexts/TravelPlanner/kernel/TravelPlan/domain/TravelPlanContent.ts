@@ -8,15 +8,15 @@ import type { TravelPlanTitle } from '~/contexts/TravelPlanner/kernel/TravelPlan
  */
 export interface TravelPlanContent {
 
-  readonly description?: string | undefined
+  readonly title: TravelPlanTitle
 
   readonly destination: string
 
-  readonly endDate: string
-
-  readonly highlights: readonly string[]
-
   readonly startDate: string
 
-  readonly title: TravelPlanTitle
+  readonly endDate: string
+
+  readonly description?: string | undefined
+
+  readonly highlights: readonly string[]
 }
