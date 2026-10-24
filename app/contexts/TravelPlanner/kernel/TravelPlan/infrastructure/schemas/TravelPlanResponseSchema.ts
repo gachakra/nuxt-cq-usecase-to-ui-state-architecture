@@ -2,6 +2,7 @@ import { z } from 'zod'
 
 import { TravelPlanStatus } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/enums/TravelPlanStatus'
 import { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
+import { TravelPlanVisitResponseSchema } from './TravelPlanVisitResponseSchema'
 
 /**
  * 旅行プランの Response contract。description の absence / null / 文字列を受理する。
@@ -19,6 +20,7 @@ export const TravelPlanResponseSchema = z.object({
     TravelPlanStatus.Ready,
   ]),
   title: z.string().min(1).max(80),
+  visits: z.array(TravelPlanVisitResponseSchema),
 }).strict()
 
 /**

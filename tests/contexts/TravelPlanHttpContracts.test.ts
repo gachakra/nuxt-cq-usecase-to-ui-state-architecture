@@ -24,7 +24,7 @@ let server: Server
 let baseURL: string
 const log = vi.spyOn(Loggers, 'error').mockImplementation(() => {})
 const path = `/api/travel-plans/${TravelPlanDemoIds.Naoshima}`
-const body = { plan_title: '新しい旅', destination: '京都', start_date: '2027-05-01', end_date: '2027-05-03', description: '旅のメモ', highlights: ['美術館'] }
+const body = { plan_title: '新しい旅', destination: '京都', start_date: '2027-05-01', end_date: '2027-05-03', description: '旅のメモ', highlights: ['美術館'], place_ids_to_visit: [] }
 
 beforeAll(async () => {
   const router = createRouter()
@@ -67,14 +67,14 @@ describe('独立した POST / PUT / PATCH の実 HTTP contract', () => {
     const count = TravelPlanStore.list().length
     const result = await $fetch(path, { baseURL, method: 'PUT', body: { ...body, description, highlights: [] } })
     const updated = TravelPlanResponseSchema.parse(result)
-    const { plan_title, ...content } = body
-    expect(updated).toEqual({ ...content, title: plan_title, description, highlights: [], id: before.id, status: before.status })
+    const { plan_title, place_ids_to_visit, ...content } = body
+    expect(updated).toEqual({ ...content, title: plan_title, description, highlights: [], id: before.id, status: before.status, visits: [] })
     expect(Object.hasOwn(updated, 'description')).toBe(true)
     expect(TravelPlanStore.list()).toHaveLength(count)
     expect(await $fetch(path, { baseURL })).toEqual(updated)
   })
 
-  it.each(['plan_title', 'destination', 'start_date', 'end_date', 'description', 'highlights'])('PUT の %s 省略は422で保存値を変えない', async (field) => {
+  it.each(['plan_title', 'destination', 'start_date', 'end_date', 'description', 'highlights', 'place_ids_to_visit'])('PUT の %s 省略は422で保存値を変えない', async (field) => {
     const snapshot = TravelPlanStore.list()
     const invalid = { ...body } as Record<string, unknown>
     delete invalid[field]
@@ -106,10 +106,10 @@ describe('独立した POST / PUT / PATCH の実 HTTP contract', () => {
       ...description,
     }
 
-    const updated = await repository.update(TravelPlanId.parse(before.id), content)
+    const updated = await repository.update(TravelPlanId.parse(before.id), content, [])
     expect(before.description).toBe('更新前の説明')
     expect(requestBody).toHaveProperty('description', content.description ?? null)
-    expect(updated).toEqual({ ...content, description: content.description, id: before.id, status: before.status })
+    expect(updated).toEqual({ ...content, description: content.description, id: before.id, status: before.status, visits: [] })
     expect(TravelPlanStore.findById(before.id)!.description).toBe(content.description ?? null)
     expect(await $fetch(path, { baseURL })).toMatchObject({ description: content.description ?? null })
   })
@@ -153,7 +153,7 @@ describe('独立した POST / PUT / PATCH の実 HTTP contract', () => {
 
   it('Store の全 Content 置換は request / response と保存配列を共有しない', () => {
     const request = { ...body, highlights: ['保存値'] }
-    const updated = TravelPlanStore.replaceContent(TravelPlanDemoIds.Naoshima, request)!
+    const updated = TravelPlanStore.replacePlan(TravelPlanDemoIds.Naoshima, request)!
     request.highlights.push('request の後続変更')
     updated.highlights.push('response の後続変更')
     expect(TravelPlanStore.findById(TravelPlanDemoIds.Naoshima)!.highlights).toEqual(['保存値'])

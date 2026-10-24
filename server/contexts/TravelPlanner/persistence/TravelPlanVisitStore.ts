@@ -1,8 +1,6 @@
 import { PlaceStore } from './PlaceStore'
 import { TravelPlanStore } from './TravelPlanStore'
 
-const visits = new Map<string, Set<string>>()
-
 /**
  * 同期保存の結果。HTTP status / Error object は HTTP boundary が所有する。
  */
@@ -27,9 +25,9 @@ export const TravelPlanVisitRemoveResult = {
 export type TravelPlanVisitRemoveResult = typeof TravelPlanVisitRemoveResult[keyof typeof TravelPlanVisitRemoveResult]
 
 /**
- * Plan と Place の一意な組だけを保存する process-local prototype persistence。
- * 両本体の Store へ back-reference を書かず、Content PUT / Rename と独立して保持する。
- * DB / 複数 process の transaction 保証ではない。再起動時に訪問予定は失われる。
+ * TravelPlanStore の同じ保存レコードへ個別 Visit 操作を提供する facade。
+ * 独立した Relation Map は持たず、全体 PUT と個別 POST / DELETE の読取・書込先を統一する。
+ * Plan Content / Place 本体は変更しない。process restart で保存値は失われる。
  */
 export const TravelPlanVisitStore = {
   /**
@@ -37,10 +35,11 @@ export const TravelPlanVisitStore = {
    */
   list(planId: string): string[] | undefined {
 
-    if (TravelPlanStore.findById(planId) === undefined) {
+    const plan = TravelPlanStore.findById(planId)
+    if (plan === undefined) {
       return undefined
     }
-    return [...(visits.get(planId) ?? [])]
+    return plan.visits.map(visit => visit.place_id)
   },
 
   /**
@@ -57,17 +56,12 @@ export const TravelPlanVisitStore = {
       return TravelPlanVisitAddResult.PlaceNotFound
     }
 
-    const placeIds = visits.get(planId)
-    if (placeIds?.has(placeId)) {
+    const placeIds = TravelPlanVisitStore.list(planId)!
+    if (placeIds.includes(placeId)) {
       return TravelPlanVisitAddResult.Duplicate
     }
 
-    if (placeIds === undefined) {
-      visits.set(planId, new Set([placeId]))
-    }
-    else {
-      placeIds.add(placeId)
-    }
+    TravelPlanStore.replaceVisits(planId, [...placeIds, placeId])
     return TravelPlanVisitAddResult.Added
   },
 
@@ -84,11 +78,8 @@ export const TravelPlanVisitStore = {
       return TravelPlanVisitRemoveResult.PlaceNotFound
     }
 
-    const placeIds = visits.get(planId)
-    placeIds?.delete(placeId)
-    if (placeIds?.size === 0) {
-      visits.delete(planId)
-    }
+    const placeIds = TravelPlanVisitStore.list(planId)!
+    TravelPlanStore.replaceVisits(planId, placeIds.filter(id => id !== placeId))
     return TravelPlanVisitRemoveResult.Removed
   },
 } as const

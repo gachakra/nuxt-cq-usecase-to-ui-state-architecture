@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { TravelPlanVisitResponseSchema } from './TravelPlanVisitResponseSchema'
 
 import { StoredTravelPlanStatus } from '../../persistence/StoredTravelPlanStatus'
 import { TravelPlanIdSchema } from './TravelPlanIdSchema'
@@ -16,4 +17,5 @@ export const TravelPlanResponseSchema = z.object({
   description: z.string().nullable().optional(),
   highlights: z.array(z.string().min(1)),
   status: z.enum([StoredTravelPlanStatus.Draft, StoredTravelPlanStatus.Ready]),
+  visits: z.array(TravelPlanVisitResponseSchema),
 }).strict()

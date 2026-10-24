@@ -6,6 +6,8 @@ import type { TravelPlanRenameRequest } from '~/contexts/TravelPlanner/kernel/Tr
 import type { TravelPlanResponse } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/schemas/TravelPlanResponseSchema'
 import type { TravelPlanUpdateRequest } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/schemas/TravelPlanUpdateRequestSchema'
 import type { TravelPlanCreateRequest } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/schemas/TravelPlanCreateRequestSchema'
+import type { PlaceId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/PlaceId'
+import { TravelPlanVisitMapper } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/mappers/TravelPlanVisitMapper'
 
 /**
  * 検証済み transport DTO と TravelPlan Domain value の相互 mapping を所有する。
@@ -16,24 +18,26 @@ import type { TravelPlanCreateRequest } from '~/contexts/TravelPlanner/kernel/Tr
 export const TravelPlanMapper = {
 
   /**
-   * ID / status を持たない作成候補を transport へ写す。absence は保持し、値なしは null にする。
+   * 基本情報と Place ID から、ID / status を持たない作成候補を transport へ写す。absence は保持し、値なしは null にする。
    */
-  toCreateRequest(content: TravelPlanContent): TravelPlanCreateRequest {
+  toCreateRequest(content: TravelPlanContent, placeIdsToVisit: readonly PlaceId[]): TravelPlanCreateRequest {
     return {
       ...(Object.hasOwn(content, 'description') ? { description: content.description ?? null } : {}),
       destination: content.destination,
       end_date: content.endDate,
       highlights: [...content.highlights],
+      place_ids_to_visit: [...placeIdsToVisit],
       plan_title: content.title,
       start_date: content.startDate,
     }
   },
 
   /**
-   * 検証済み response から TravelPlan を構成する。
+   * 検証済み response から TravelPlan を構成する。親 ID は外側の Plan ID から各 Visit へ補う。
    * description の own property があるときだけ生成し、null は内部の undefined に写す。
    */
   toDomain(response: TravelPlanResponse): TravelPlan {
+    const id = TravelPlanId.parse(response.id)
     return TravelPlan.create({
       ...(Object.hasOwn(response, 'description')
         ? { description: response.description ?? undefined }
@@ -41,7 +45,8 @@ export const TravelPlanMapper = {
       destination: response.destination,
       endDate: response.end_date,
       highlights: response.highlights,
-      id: TravelPlanId.parse(response.id),
+      id,
+      visits: response.visits.map(visit => TravelPlanVisitMapper.toDomain(id, visit)),
       startDate: response.start_date,
       status: response.status,
       title: TravelPlanTitle.parse(response.title),
@@ -58,15 +63,16 @@ export const TravelPlanMapper = {
   },
 
   /**
-   * 既存 Plan の全 Content 置換 request を作る。description の省略 / undefined は説明なしを意味する。
+   * 既存 Plan の全 Content / Visit 置換 request を作る。description の省略 / undefined は説明なしを意味する。
    * 必ず description を出力し、値なしは null に写す。JSON serialization で消去対象が落ちるのを防ぐ。
    */
-  toUpdateRequest(content: TravelPlanContent): TravelPlanUpdateRequest {
+  toUpdateRequest(content: TravelPlanContent, placeIdsToVisit: readonly PlaceId[]): TravelPlanUpdateRequest {
     return {
       description: content.description ?? null,
       destination: content.destination,
       end_date: content.endDate,
       highlights: [...content.highlights],
+      place_ids_to_visit: [...placeIdsToVisit],
       plan_title: content.title,
       start_date: content.startDate,
     }

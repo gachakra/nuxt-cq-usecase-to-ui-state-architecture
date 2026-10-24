@@ -55,4 +55,4 @@ export const TravelPlanSeeds: readonly StoredTravelPlan[] = [
     highlights: ['市場の朝ごはん'],
     status: StoredTravelPlanStatus.Draft,
   },
-]
+].map(plan => ({ ...plan, visits: [] }))

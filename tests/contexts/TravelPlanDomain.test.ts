@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import { TravelPlan } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlan'
+import { TravelPlan, TravelPlanInvariantCode } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlan'
+import { PlaceId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/PlaceId'
+import { DomainInvariantError } from '~/contexts/TravelPlanner/shared/errors/DomainInvariantError'
+import { AppError } from '~/framework/error/AppError'
 import { TravelPlanStatus } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/enums/TravelPlanStatus'
 import { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
 import { TravelPlanTitle } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/value-objects/TravelPlanTitle'
@@ -13,9 +16,38 @@ const values: TravelPlan = {
   startDate: '2026-10-11',
   endDate: '2026-10-14',
   highlights: ['美術館'],
+  visits: [],
 }
 
 describe('TravelPlan の値構築', () => {
+  const placeId = PlaceId.parse('01a16700-0000-7000-8000-000000000001')
+
+  it('Visit の配列と各 object をコピーし、呼び出し元の変更から Domain 値を隔離する', () => {
+    const visit = { travelPlanId: values.id, placeId }
+    const source = { ...values, visits: [visit] }
+    const created = TravelPlan.create(source)
+    expect(created.visits).toEqual(source.visits)
+    expect(created.visits).not.toBe(source.visits)
+    expect(created.visits[0]).not.toBe(visit)
+    source.visits.pop()
+    visit.placeId = PlaceId.parse('01a16700-0000-7000-8000-000000000002')
+    expect(created.visits).toEqual([{ travelPlanId: values.id, placeId }])
+  })
+
+  it.each([
+    { visits: [{ travelPlanId: TravelPlanId.parse('01a162e1-5b05-71f7-8d1f-cf8f4a2dc8af'), placeId }], code: TravelPlanInvariantCode.VisitParentMismatch },
+    { visits: [{ travelPlanId: values.id, placeId }, { travelPlanId: values.id, placeId }], code: TravelPlanInvariantCode.DuplicateVisit },
+  ])('親の不一致と現在の Visit identity の重複を code $code で区別する', ({ visits, code }) => {
+    const failure = (() => {
+      try { TravelPlan.create({ ...values, visits }) }
+      catch (error) { return error }
+    })()
+    expect(failure).toBeInstanceOf(DomainInvariantError)
+    expect(failure).toBeInstanceOf(AppError)
+    expect(failure).toMatchObject({ code })
+    expect(failure).not.toHaveProperty('userMessage')
+  })
+
   it.each([{}, { description: undefined }, { description: '補足' }])('create は %j の presence を保ち、配列を共有しない', (description) => {
     const source = Object.freeze({ ...values, ...description, highlights: Object.freeze(['美術館']) })
     const created = TravelPlan.create(source)

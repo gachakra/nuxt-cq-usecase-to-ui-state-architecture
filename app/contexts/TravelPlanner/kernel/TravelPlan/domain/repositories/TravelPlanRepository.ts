@@ -2,6 +2,7 @@ import type { TravelPlanTitle } from '~/contexts/TravelPlanner/kernel/TravelPlan
 import type { TravelPlan } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlan'
 import type { TravelPlanContent } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/TravelPlanContent'
 import type { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
+import type { PlaceId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/PlaceId'
 
 /**
  * UseCase と Infrastructure の間にある Domain vocabulary の保存・取得契約。
@@ -15,18 +16,24 @@ export interface TravelPlanRepository {
   list(): Promise<readonly TravelPlan[]>
 
   /**
-   * ID / 初期 status を Server が決める新規作成。入力には identity を含めない。
+   * Content と訪問予定を一保存単位で作成する。Server が ID / 初期 status を決める。
+   * Place ID は全値を渡し、Plan ID は入力に含めない。
    */
-  create(content: TravelPlanContent): Promise<TravelPlan>
+  create(content: TravelPlanContent, placeIdsToVisit: readonly PlaceId[]): Promise<TravelPlan>
 
   findById(id: TravelPlanId): Promise<TravelPlan>
 
   rename(id: TravelPlanId, title: TravelPlanTitle): Promise<TravelPlan>
 
   /**
-   * 既存 Plan の全 Content を置換する。description の省略 / undefined はいずれも説明を消去する。
+   * 既存 Plan の全 Content と訪問予定を一保存単位で置換する。
+   * placeIdsToVisit は置換後の全値であり、[] は全関係の削除を意味する。description の省略 / undefined はいずれも説明を消去する。
    * 一部項目だけを変更する操作ではなく、渡した Content を置換後の全値として扱う。ID / status は保持する。
    * 未知 ID は失敗し、Create / upsert は行わない。version 条件のない全体置換なので競合防止は保証しない。
    */
-  update(id: TravelPlanId, content: TravelPlanContent): Promise<TravelPlan>
+  update(
+    id: TravelPlanId,
+    content: TravelPlanContent,
+    placeIdsToVisit: readonly PlaceId[],
+  ): Promise<TravelPlan>
 }

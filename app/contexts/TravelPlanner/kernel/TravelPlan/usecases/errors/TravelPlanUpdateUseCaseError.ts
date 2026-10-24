@@ -6,28 +6,31 @@ import { TravelPlanUseCaseErrorDefinitions } from '~/contexts/TravelPlanner/kern
 import { UseCaseError } from '~/framework/error/UseCaseError'
 import type { UseCaseErrorOptions } from '~/framework/error/UseCaseErrorOptions'
 import { Errors } from '~/support/Error/Errors'
+import { DomainInvariantError } from '~/contexts/TravelPlanner/shared/errors/DomainInvariantError'
+import { TravelPlanInvariantCode } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlan'
 
 /**
- * 共通定義から選ぶ、基本情報保存が公開する browser-safe な Application failure category。
+ * 共通定義から選ぶ、基本情報と訪問予定の保存が公開する browser-safe な Application failure category。
  */
 export const TravelPlanUpdateUseCaseErrorCode = {
   Conflict: TravelPlanUseCaseErrorDefinitions.Conflict.code,
   InvalidInformation: TravelPlanUseCaseErrorDefinitions.InvalidInformation.code,
   InvalidTitle: TravelPlanUseCaseErrorDefinitions.InvalidTitle.code,
   NotFound: TravelPlanUseCaseErrorDefinitions.NotFound.code,
+  PlaceNotFound: TravelPlanUseCaseErrorDefinitions.PlaceNotFound.code,
   Unavailable: TravelPlanUseCaseErrorDefinitions.SaveUnavailable.code,
   Unexpected: TravelPlanUseCaseErrorDefinitions.UpdateUnexpected.code,
 } as const
 
 /**
- * 基本情報保存の failure category の literal union。
+ * 基本情報と訪問予定の保存の failure category の literal union。
  */
 export type TravelPlanUpdateUseCaseErrorCode = typeof TravelPlanUpdateUseCaseErrorCode[
   keyof typeof TravelPlanUpdateUseCaseErrorCode
 ]
 
 /**
- * 基本情報保存固有の Application Error。元の cause chain を保持し、UI 用の安全な文言を与える。
+ * 基本情報と訪問予定の保存固有の Application Error。元の cause chain を保持し、UI 用の安全な文言を与える。
  */
 export class TravelPlanUpdateUseCaseError extends UseCaseError<TravelPlanUpdateUseCaseErrorCode> {
 
@@ -41,6 +44,21 @@ export class TravelPlanUpdateUseCaseError extends UseCaseError<TravelPlanUpdateU
   public static from(error: unknown): TravelPlanUpdateUseCaseError {
 
     const traceId = Errors.extractTraceId(error)
+
+    if (error instanceof DomainInvariantError && error.code === TravelPlanInvariantCode.DuplicateVisit) {
+      return new TravelPlanUpdateUseCaseError({
+        ...TravelPlanUseCaseErrorDefinitions.DuplicateVisitInput,
+        cause: error,
+        traceId,
+      })
+    }
+    if (error instanceof TravelPlanRepositoryError && error.code === TravelPlanRepositoryErrorCode.PlaceNotFound) {
+      return new TravelPlanUpdateUseCaseError({
+        ...TravelPlanUseCaseErrorDefinitions.PlaceNotFound,
+        cause: error,
+        traceId,
+      })
+    }
 
     if (error instanceof RangeError) {
       return new TravelPlanUpdateUseCaseError({

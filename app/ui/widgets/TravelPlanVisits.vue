@@ -5,7 +5,6 @@ import { RouterLink } from 'vue-router'
 import { usePlaceListUseCase } from '~/contexts/TravelPlanner/kernel/Place/usecases/usePlaceListUseCase'
 import type { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
 import { useTravelPlanVisitAddUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanVisitAddUseCase'
-import { useTravelPlanVisitListUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanVisitListUseCase'
 import { useTravelPlanVisitRemoveUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanVisitRemoveUseCase'
 import type { TravelPlanVisit } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/TravelPlanVisit'
 import { createCommandExecution } from '~/framework/cq-execution/command/createCommandExecution'
@@ -15,20 +14,20 @@ import { ButtonVariant } from '~/ui/components/ButtonVariant'
 import LoadingOverlay from '~/ui/components/LoadingOverlay.vue'
 
 /**
- * Detail / Edit のプラン内容に埋め込む訪問予定の表示・追加・削除 UI。
- * 各 Widget instance が Query / Command / selection を所有し、Page 間で state を共有しない。
+ * Detail の即時保存 UI。Visit の表示元は親 Page の TravelPlan Query に限定する。
+ * Widget は Place Query / 個別 Command / selection を所有し、Page 間で state を共有しない。
  * caller は ID ごとの Page key と明示的な Query key を与え、ID 変更時に instance を作り直す。
  * Content Form とは別の関係操作であり、成功通知の reaction は Page へ委ねる。
  */
 const props = withDefaults(defineProps<{
   planId: TravelPlanId
   placesQueryKey: string
-  visitsQueryKey: string
+  visits: readonly TravelPlanVisit[]
   disabled?: boolean
   headingLevel?: 'h2' | 'h3'
 }>(), { disabled: false, headingLevel: 'h3' })
 
-const emit = defineEmits<{ added: [], removed: [] }>()
+const emit = defineEmits<{ added: [], removed: [], refresh: [] }>()
 
 
 /* ===== Command / Query Executions ===== */
@@ -37,12 +36,6 @@ const placeQuery = createQueryExecution(
   props.placesQueryKey,
   usePlaceListUseCase(),
   () => undefined,
-  { initial: 'server' },
-)
-const visitQuery = createQueryExecution(
-  props.visitsQueryKey,
-  useTravelPlanVisitListUseCase(),
-  () => props.planId,
   { initial: 'server' },
 )
 const addVisitCommand = createCommandExecution(useTravelPlanVisitAddUseCase())
@@ -60,15 +53,11 @@ const placesById = computed(() => new Map(placeQuery.data
     .value
     ?.map(place => [place.id, place])))
 
-const hasVisitData = computed(() => (
-  placeQuery.hasData.value
-  && visitQuery.hasData.value
-))
+const hasVisitData = computed(() => placeQuery.hasData.value)
 
 const hasUnknownPlace = computed(() => (
   hasVisitData.value
-  && visitQuery.data
-      .value!
+  && props.visits
       .some(visit => !placesById.value.has(visit.placeId))
 ))
 
@@ -78,14 +67,14 @@ const canDisplayVisits = computed(() => (
   && !hasUnknownPlace.value
 ))
 
-const visitPlaces = computed(() => visitQuery.data.value
-    ?.map(visit => placesById.value.get(visit.placeId))
-    .filter(place => place !== undefined) ?? [])
+const visitPlaces = computed(() => props.visits
+    .map(visit => placesById.value.get(visit.placeId))
+    .filter(place => place !== undefined))
 
 const availablePlaces = computed(() => canDisplayVisits.value
   ? placeQuery.data
         .value!
-        .filter(place => !visitQuery.data.value!
+        .filter(place => !props.visits
         .some(visit => visit.placeId === place.id))
   : [])
 
@@ -96,7 +85,6 @@ const isAdding = computed(() => addVisitCommand.isPending.value)
 
 const isPending = computed(() => (
   placeQuery.isPending.value
-  || visitQuery.isPending.value
   || isAdding.value
   || removeVisitCommand.isPending.value
 ))
@@ -106,7 +94,6 @@ const isLoading = computed(() => isPending.value && !hasVisitData.value)
 const canChange = computed(() => (
   !props.disabled
   && placeQuery.isSuccess.value
-  && visitQuery.isSuccess.value
   && !isPending.value
   && !queryErrorMessage.value
   && !hasUnknownPlace.value
@@ -120,15 +107,10 @@ const canAdd = computed(() => (
 
 /* ===== Synchronization / Reactions ===== */
 
-// 二つの Query をまとめて再取得する Actions が表示メッセージを解除する。
-// 一方の data 更新だけで他方の failure message を消さない。
 placeQuery.watch({
-  onFailure(error) {
-    queryErrorMessage.value = error.userMessage
+  onDataUpdated() {
+    queryErrorMessage.value = undefined
   },
-})
-
-visitQuery.watch({
   onFailure(error) {
     queryErrorMessage.value = error.userMessage
   },
@@ -138,7 +120,6 @@ addVisitCommand.watch({
   onSuccess() {
     selectedPlaceId.value = ''
     emit('added')
-    void visitQuery.refresh()
   },
   onFailure(error) {
     visitCommandErrorMessage.value = error.userMessage
@@ -148,7 +129,6 @@ addVisitCommand.watch({
 removeVisitCommand.watch({
   onSuccess() {
     emit('removed')
-    void visitQuery.refresh()
   },
   onFailure(error) {
     visitCommandErrorMessage.value = error.userMessage
@@ -161,7 +141,8 @@ removeVisitCommand.watch({
 async function refreshVisits(): Promise<void> {
   if (!props.disabled && !isPending.value) {
     queryErrorMessage.value = undefined
-    await Promise.all([placeQuery.refresh(), visitQuery.refresh()])
+    emit('refresh')
+    await placeQuery.refresh()
   }
 }
 
@@ -182,7 +163,7 @@ async function removeVisit(placeId: TravelPlanVisit['placeId']): Promise<void> {
 
   // 未取得 / 保存中 / 既に一覧にない関係への直接呼び出しも抑止する。
   if (!canChange.value
-      || !visitQuery.data.value?.some(visit => visit.placeId === placeId)) {
+      || !props.visits.some(visit => visit.placeId === placeId)) {
     return
   }
 

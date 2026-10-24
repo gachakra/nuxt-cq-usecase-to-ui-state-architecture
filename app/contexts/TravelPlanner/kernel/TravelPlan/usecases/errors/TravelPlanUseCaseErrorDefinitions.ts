@@ -4,6 +4,7 @@ const errorCode = {
   InvalidInformation: 'INVALID_TRAVEL_PLAN_INFORMATION',
   InvalidTitle: 'INVALID_TITLE',
   NotFound: 'TRAVEL_PLAN_NOT_FOUND',
+  PlaceNotFound: 'TRAVEL_PLAN_PLACE_NOT_FOUND',
   Unavailable: 'TRAVEL_PLAN_UNAVAILABLE',
   Unexpected: 'UNEXPECTED',
 } as const
@@ -30,7 +31,17 @@ export const TravelPlanUseCaseErrorDefinitions = {
   InvalidInformation: {
     code: errorCode.InvalidInformation,
     message: 'The requested travel plan information is invalid.',
-    userMessage: '行き先・日程・ハイライトの入力内容を確認してください。',
+    userMessage: '基本情報と訪問予定の入力内容を確認してください。',
+  },
+  DuplicateVisitInput: {
+    code: errorCode.InvalidInformation,
+    message: 'Duplicate places are not allowed in the current visit model.',
+    userMessage: '訪問予定に同じ場所を複数指定できません。',
+  },
+  PlaceNotFound: {
+    code: errorCode.PlaceNotFound,
+    message: 'A selected place was not found.',
+    userMessage: '選択された場所が見つかりません。場所の一覧を読み直してください。',
   },
   IncompleteInformation: {
     code: errorCode.InvalidInformation,

@@ -20,6 +20,7 @@ const response = {
   destination: '直島',
   end_date: '2026-10-14',
   highlights: ['美術館'],
+  visits: [],
   id: '01a162e1-5b04-708d-b034-8f69ae651789',
   start_date: '2026-10-11',
   status: TravelPlanStatus.Draft,
@@ -52,11 +53,11 @@ describe('TravelPlanHttpApi', () => {
       endDate: '2027-05-02',
       description: undefined,
       highlights: [],
-    })
+    }, [])
     expect(created.id).toBe(planId)
     expect(transport).toHaveBeenCalledWith('/api/travel-plans', {
       method: HttpMethod.Post,
-      body: { plan_title: '新しい旅', destination: '京都', start_date: '2027-05-01', end_date: '2027-05-02', description: null, highlights: [] },
+      body: { plan_title: '新しい旅', destination: '京都', start_date: '2027-05-01', end_date: '2027-05-02', description: null, highlights: [], place_ids_to_visit: [] },
     })
   })
 
@@ -66,7 +67,7 @@ describe('TravelPlanHttpApi', () => {
     await expect(repository.create({
       title: TravelPlanTitle.parse('旅'), destination: '京都',
       startDate: '2027-05-02', endDate: '2027-05-01', highlights: [],
-    })).rejects.toMatchObject({ code: TravelPlanRepositoryErrorCode.InvalidRequest })
+    }, [])).rejects.toMatchObject({ code: TravelPlanRepositoryErrorCode.InvalidRequest })
     expect(transport).not.toHaveBeenCalled()
   })
 
@@ -76,7 +77,7 @@ describe('TravelPlanHttpApi', () => {
     const id = TravelPlanId.parse(rawId)
     const plan = await repository.findById(id)
     await repository.rename(id, plan.title)
-    await repository.update(id, plan)
+    await repository.update(id, plan, [])
 
     expect(transport).toHaveBeenCalledTimes(3)
     for (const [path] of transport.mock.calls) {

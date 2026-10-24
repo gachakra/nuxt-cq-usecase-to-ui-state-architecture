@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+import { PlaceIdSchema } from './PlaceIdSchema'
+
 /**
  * 新規作成専用の Server ingress contract。PATCH の省略可能な基本情報は流用しない。
  * description は省略なら absence、null は明示的な値なし。空 highlights は許可する。
@@ -12,6 +14,8 @@ export const TravelPlanCreateRequestSchema = z.object({
   end_date: z.iso.date(),
   description: z.string().nullable().optional(),
   highlights: z.array(z.string().min(1)),
+  place_ids_to_visit: z.array(PlaceIdSchema)
+    .refine(ids => new Set(ids).size === ids.length, 'Duplicate places are not allowed.'),
 }).strict().refine(value => value.start_date <= value.end_date, {
   message: 'End date must not precede start date.',
   path: ['end_date'],

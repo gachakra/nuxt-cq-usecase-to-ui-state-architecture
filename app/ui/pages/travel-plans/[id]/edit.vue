@@ -3,6 +3,7 @@ import { definePageMeta, navigateTo, useHead, useRoute } from '#imports'
 import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
+import { usePlaceListUseCase } from '~/contexts/TravelPlanner/kernel/Place/usecases/usePlaceListUseCase'
 import { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
 import { TravelPlanContentForm } from '~/contexts/TravelPlanner/kernel/TravelPlan/presentation/view-models/TravelPlanContentForm'
 import { useTravelPlanFindUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanFindUseCase'
@@ -13,7 +14,7 @@ import Button from '~/ui/components/Button.vue'
 import { ButtonVariant } from '~/ui/components/ButtonVariant'
 import LoadingOverlay from '~/ui/components/LoadingOverlay.vue'
 import { Toast } from '~/ui/feedback/Toast'
-import TravelPlanVisits from '~/ui/widgets/TravelPlanVisits.vue'
+import TravelPlanVisitInput from '~/ui/widgets/TravelPlanVisitInput.vue'
 
 
 /* ===== Meta ===== */
@@ -48,6 +49,12 @@ const findQuery = createQueryExecution(
   { initial: 'server' },
 )
 const updateCommand = createCommandExecution(updateUseCase)
+const placeQuery = createQueryExecution(
+  `travel-plan:edit:places:${planId}`,
+  usePlaceListUseCase(),
+  () => undefined,
+  { initial: 'server' },
+)
 
 
 /* ===== View Model / Derived State ===== */
@@ -56,6 +63,7 @@ const updateCommand = createCommandExecution(updateUseCase)
 // 取得 data の反映は Query watcher が行う。Form の存在は取得成功や保存可否を意味しない。
 const form = ref(TravelPlanContentForm.fromPlan(findQuery.data.value))
 const errorMessage = ref<string>()
+const placeQueryErrorMessage = ref<string>()
 
 const isFetching = computed(() => findQuery.isPending.value)
 const isSaving = computed(() => updateCommand.isPending.value)
@@ -73,10 +81,24 @@ const canEdit = computed(() => (
   && !isSaving.value
   && !updateCommand.isSuccess.value
 ))
-const canSave = computed(() => canEdit.value && TravelPlanContentForm.isValid(form.value))
+const canSave = computed(() => (
+  canEdit.value
+  && placeQuery.isSuccess.value
+  && TravelPlanContentForm.isValid(form.value)
+  && form.value.placeIdsToVisit.every(id => placeQuery.data.value?.some(place => place.id === id))
+))
 
 
 /* ===== Synchronization / Reactions ===== */
+
+placeQuery.watch({
+  onDataUpdated() {
+    placeQueryErrorMessage.value = undefined
+  },
+  onFailure(error) {
+    placeQueryErrorMessage.value = error.userMessage
+  },
+})
 
 findQuery.watch({
   onDataUpdated(data) {
@@ -132,13 +154,6 @@ function orderDates(): void {
   form.value = TravelPlanContentForm.orderDates(form.value)
 }
 
-function notifyVisitAdded(): void {
-  toast.success('訪問予定に追加しました。')
-}
-
-function notifyVisitRemoved(): void {
-  toast.success('訪問予定から削除しました。')
-}
 </script>
 
 <template>
@@ -210,15 +225,17 @@ function notifyVisitRemoved(): void {
             </fieldset>
           </form>
         </LoadingOverlay>
-        <TravelPlanVisits
-          v-if="hasPlan"
-          :plan-id="planId"
-          :places-query-key="`travel-plan:edit:places:${planId}`"
-          :visits-query-key="`travel-plan:edit:visits:${planId}`"
-          :disabled="!canEdit"
-          heading-level="h2"
-          @added="notifyVisitAdded"
-          @removed="notifyVisitRemoved"
+        <p v-if="placeQuery.isPending.value" role="status">場所を読み込んでいます…</p>
+        <div v-if="placeQueryErrorMessage" class="message message--error" role="alert">
+          <span>{{ placeQueryErrorMessage }}</span>
+          <Button :busy="placeQuery.isPending.value" @click="placeQuery.refresh()">場所をもう一度読み込む</Button>
+        </div>
+        <TravelPlanVisitInput
+          v-if="hasPlan && placeQuery.hasData.value"
+          v-model="form.placeIdsToVisit"
+          :places="placeQuery.data.value!"
+          :disabled="!canEdit || !placeQuery.isSuccess.value"
+          @refresh="placeQuery.refresh()"
         />
         <div class="edit-form__actions">
           <Button type="submit" form="travel-plan-content-form" :busy="isBusy" :disabled="!canSave">{{ isSaving ? '保存中' : '保存する' }}</Button>

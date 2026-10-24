@@ -15,4 +15,5 @@ export interface StoredTravelPlan {
   readonly start_date: string
   readonly status: StoredTravelPlanStatus
   readonly title: string
+  readonly visits: { readonly place_id: string }[]
 }

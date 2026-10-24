@@ -4,6 +4,8 @@ import { HttpStatus } from '~/support/Http/HttpStatus'
 import { ApiRequestSchemaContractError } from '~/support/Http/errors/ApiRequestSchemaContractError'
 import { ApiResponseSchemaContractError } from '~/support/Http/errors/ApiResponseSchemaContractError'
 import { HttpApiError } from '~/support/Http/errors/HttpApiError'
+import { Objects } from '~/support/Object/Objects'
+import { DomainInvariantError } from '~/contexts/TravelPlanner/shared/errors/DomainInvariantError'
 
 /**
  * TravelPlanRepository adapter が通知する infrastructure failure category。
@@ -14,6 +16,7 @@ export const TravelPlanRepositoryErrorCode = {
   InvalidRequest: 'INVALID_TRAVEL_PLAN_REQUEST',
   InvalidResponse: 'INVALID_TRAVEL_PLAN_RESPONSE',
   NotFound: 'TRAVEL_PLAN_NOT_FOUND',
+  PlaceNotFound: 'TRAVEL_PLAN_PLACE_NOT_FOUND',
   Unavailable: 'TRAVEL_PLAN_UNAVAILABLE',
   Unexpected: 'TRAVEL_PLAN_REPOSITORY_UNEXPECTED',
 } as const
@@ -59,7 +62,9 @@ export class TravelPlanRepositoryError extends AppError {
       return error
     }
 
-    if (error instanceof ApiResponseSchemaContractError || error instanceof RangeError) {
+    if (error instanceof ApiResponseSchemaContractError
+      || error instanceof RangeError
+      || error instanceof DomainInvariantError) {
       return new TravelPlanRepositoryError(
         TravelPlanRepositoryErrorCode.InvalidResponse,
         'The travel plan response did not match the transport contract.',
@@ -68,6 +73,15 @@ export class TravelPlanRepositoryError extends AppError {
     }
 
     if (error instanceof HttpApiError && error.status === HttpStatus.NotFound) {
+      const response = Objects.isRecord(error.cause) ? error.cause.data : undefined
+      const data = Objects.isRecord(response) ? response.data : undefined
+      if (Objects.isRecord(data) && data.code === 'TRAVEL_PLAN_PLACE_NOT_FOUND') {
+        return new TravelPlanRepositoryError(
+          TravelPlanRepositoryErrorCode.PlaceNotFound,
+          'A selected place was not found.',
+          error,
+        )
+      }
       return new TravelPlanRepositoryError(
         TravelPlanRepositoryErrorCode.NotFound,
         'The requested travel plan was not found.',

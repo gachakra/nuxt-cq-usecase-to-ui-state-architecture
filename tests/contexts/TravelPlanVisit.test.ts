@@ -32,7 +32,7 @@ import { UiError } from '~/framework/error/UiError'
 import { HttpApiClient } from '~/support/Http/HttpApiClient'
 import { Loggers } from '~/support/Logging/Loggers'
 
-const content = { plan_title: 'Visit test', destination: '京都', start_date: '2027-05-01', end_date: '2027-05-03', description: null, highlights: [] }
+const content = { plan_title: 'Visit test', destination: '京都', start_date: '2027-05-01', end_date: '2027-05-03', description: null, highlights: [], place_ids_to_visit: [] }
 const unknown = '01a16700-0000-7000-8000-000000000099'
 const placeId = PlaceId.parse(PlaceStore.list()[0]!.id)
 const router = createRouter()
@@ -87,7 +87,7 @@ describe('Visit の実 HTTP / 保存契約', () => {
       expect(TravelPlanVisitStore.list(first.id)).toEqual([otherPlace])
     }
     expect(TravelPlanVisitStore.list(second.id)).toEqual([placeId])
-    expect(TravelPlanStore.findById(first.id)).toEqual(first)
+    expect(TravelPlanStore.findById(first.id)).toEqual({ ...first, visits: [{ place_id: otherPlace }] })
     expect(PlaceStore.list()).toEqual(beforePlaces)
     await $fetch(pathFor(first.id), { baseURL, method: 'POST', body: { place_id: placeId } })
     expect(TravelPlanVisitStore.list(first.id)).toEqual([otherPlace, placeId])
@@ -131,7 +131,7 @@ describe('Visit の実 HTTP / 保存契約', () => {
       expect(result.status).toBe(201)
       expect(result._data).toEqual({ place_id: placeId })
       expect(await $fetch(pathFor(plan.id), { baseURL })).toEqual([{ place_id: placeId }])
-      expect(TravelPlanStore.findById(plan.id)).toEqual(plan)
+      expect(TravelPlanStore.findById(plan.id)).toEqual({ ...plan, visits: [{ place_id: placeId }] })
     }
     expect(PlaceStore.list()).toEqual(beforePlaces)
     const returned = TravelPlanVisitStore.list(first.id)!
@@ -147,7 +147,7 @@ describe('Visit の実 HTTP / 保存契約', () => {
     expect(results.filter(result => result.status === 201)).toHaveLength(1)
     expect(results.filter(result => result.status === 409)).toHaveLength(7)
     expect(TravelPlanVisitStore.list(plan.id)).toEqual([placeId])
-    expect(TravelPlanStore.findById(plan.id)).toEqual(plan)
+    expect(TravelPlanStore.findById(plan.id)).toEqual({ ...plan, visits: [{ place_id: placeId }] })
   })
 
   it('未知 Plan / Place は404、未知 Plan の GET も404とし、全保存値を維持する', async () => {
@@ -204,7 +204,7 @@ describe('Visit の実 HTTP / 保存契約', () => {
   it('Visit 追加後の PUT 全 Content 置換 / title-only PATCH でも関係と ID / status を保つ', async () => {
     const plan = newPlan()
     await $fetch(pathFor(plan.id), { baseURL, method: 'POST', body: { place_id: placeId } })
-    await $fetch(`/api/travel-plans/${plan.id}`, { baseURL, method: 'PUT', body: { ...content, destination: '直島', plan_title: 'PUT 後' } })
+    await $fetch(`/api/travel-plans/${plan.id}`, { baseURL, method: 'PUT', body: { ...content, destination: '直島', plan_title: 'PUT 後', place_ids_to_visit: [placeId] } })
     await $fetch(`/api/travel-plans/${plan.id}`, { baseURL, method: 'PATCH', body: { plan_title: 'Rename 後' } })
     const saved = TravelPlanStore.findById(plan.id)!
     expect(saved).toMatchObject({ id: plan.id, status: plan.status, destination: '直島', title: 'Rename 後' })

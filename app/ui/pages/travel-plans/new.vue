@@ -3,12 +3,15 @@ import { definePageMeta, navigateTo, useHead } from '#imports'
 import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
+import { usePlaceListUseCase } from '~/contexts/TravelPlanner/kernel/Place/usecases/usePlaceListUseCase'
 import { TravelPlanContentForm } from '~/contexts/TravelPlanner/kernel/TravelPlan/presentation/view-models/TravelPlanContentForm'
 import { useTravelPlanCreateUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanCreateUseCase'
 import { createCommandExecution } from '~/framework/cq-execution/command/createCommandExecution'
+import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
 import Button from '~/ui/components/Button.vue'
 import { ButtonVariant } from '~/ui/components/ButtonVariant'
 import LoadingOverlay from '~/ui/components/LoadingOverlay.vue'
+import TravelPlanVisitInput from '~/ui/widgets/TravelPlanVisitInput.vue'
 
 
 /* ===== Meta ===== */
@@ -17,22 +20,42 @@ definePageMeta({ name: 'travel-plan-create' })
 useHead({ title: '旅行プランを作成 — Michi' })
 
 
-/* ===== Command Execution ===== */
+/* ===== Command / Query Executions ===== */
 
 const createCommand = createCommandExecution(useTravelPlanCreateUseCase())
+const placeQuery = createQueryExecution(
+  'travel-plan:create:places',
+  usePlaceListUseCase(),
+  () => undefined,
+  { initial: 'server' },
+)
 
 
 /* ===== View Model / Derived State ===== */
 
 const form = ref(TravelPlanContentForm.new())
 const errorMessage = ref<string>()
+const placeQueryErrorMessage = ref<string>()
 // 作成成功後は navigation 完了を待つ間も再送しない。別の完了済み flag は持たない。
 const canCreate = computed(() => (
-  !createCommand.isPending.value && !createCommand.isSuccess.value && TravelPlanContentForm.isValid(form.value)
+  !createCommand.isPending.value
+  && !createCommand.isSuccess.value
+  && placeQuery.isSuccess.value
+  && TravelPlanContentForm.isValid(form.value)
+  && form.value.placeIdsToVisit.every(id => placeQuery.data.value?.some(place => place.id === id))
 ))
 
 
 /* ===== Synchronization / Reactions ===== */
+
+placeQuery.watch({
+  onDataUpdated() {
+    placeQueryErrorMessage.value = undefined
+  },
+  onFailure(error) {
+    placeQueryErrorMessage.value = error.userMessage
+  },
+})
 
 createCommand.watch({
   onSuccess(created) {
@@ -109,8 +132,24 @@ function orderDates(): void {
               </div>
               <Button type="button" :variant="ButtonVariant.Secondary" @click="form.highlights.push('')">ハイライトを追加</Button>
             </div>
-            <Button type="submit" :disabled="!canCreate" :busy="createCommand.isPending.value">作成する</Button>
           </fieldset>
+          <p v-if="placeQuery.isPending.value" role="status">場所を読み込んでいます…</p>
+          <div v-if="placeQueryErrorMessage" class="message message--error" role="alert">
+            <span>{{ placeQueryErrorMessage }}</span>
+            <Button :busy="placeQuery.isPending.value" @click="placeQuery.refresh()">場所をもう一度読み込む</Button>
+          </div>
+          <TravelPlanVisitInput
+            v-if="placeQuery.hasData.value"
+            v-model="form.placeIdsToVisit"
+            :places="placeQuery.data.value!"
+            :disabled="
+              !placeQuery.isSuccess.value
+              || createCommand.isPending.value
+              || createCommand.isSuccess.value
+            "
+            @refresh="placeQuery.refresh()"
+          />
+          <Button class="create-form__submit" type="submit" :disabled="!canCreate" :busy="createCommand.isPending.value">作成する</Button>
         </form>
       </section>
     </div>
@@ -151,6 +190,10 @@ fieldset {
 
 .create-form {
   margin-top: 32px;
+}
+
+.create-form__submit {
+  margin-top: 24px;
 }
 
 .field {

@@ -6,6 +6,7 @@ import { createTracedHttpError } from '../../contexts/TravelPlanner/http/createT
 import { TravelPlanHttpErrorCode } from '../../contexts/TravelPlanner/http/TravelPlanHttpErrorCode'
 import { TravelPlanStore } from '../../contexts/TravelPlanner/persistence/TravelPlanStore'
 import { assertTravelPlanCollectionPath } from '../../contexts/TravelPlanner/http/assertTravelPlanCollectionPath'
+import { TravelPlanPlaceNotFoundError } from '../../contexts/TravelPlanner/persistence/TravelPlanPlaceNotFoundError'
 
 /**
  * 入力を完全に検証した後だけ ID を発行・保存する。invalid POST は Map を変更しない。
@@ -25,8 +26,22 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  const created = TravelPlanStore.create(parsed.data)
-  const response = TravelPlanResponseSchema.parse(created)
-  setResponseStatus(event, 201)
-  return response
+  try {
+    const created = TravelPlanStore.create(parsed.data)
+    const response = TravelPlanResponseSchema.parse(created)
+    setResponseStatus(event, 201)
+    return response
+  }
+  catch (error) {
+    if (error instanceof TravelPlanPlaceNotFoundError) {
+      throw createTracedHttpError(event, {
+        code: TravelPlanHttpErrorCode.PlaceNotFound,
+        error,
+        publicMessage: 'A selected place was not found.',
+        statusCode: 404,
+        statusMessage: 'Place not found',
+      })
+    }
+    throw error
+  }
 })

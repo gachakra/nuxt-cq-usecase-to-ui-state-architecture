@@ -6,6 +6,8 @@ import { TravelPlanUseCaseErrorDefinitions } from '~/contexts/TravelPlanner/kern
 import { UseCaseError } from '~/framework/error/UseCaseError'
 import type { UseCaseErrorOptions } from '~/framework/error/UseCaseErrorOptions'
 import { Errors } from '~/support/Error/Errors'
+import { DomainInvariantError } from '~/contexts/TravelPlanner/shared/errors/DomainInvariantError'
+import { TravelPlanInvariantCode } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlan'
 
 /**
  * 共通定義から選ぶ、作成操作が公開する browser-safe な failure category。
@@ -13,6 +15,7 @@ import { Errors } from '~/support/Error/Errors'
 export const TravelPlanCreateUseCaseErrorCode = {
   InvalidInformation: TravelPlanUseCaseErrorDefinitions.InvalidInformation.code,
   InvalidTitle: TravelPlanUseCaseErrorDefinitions.InvalidTitle.code,
+  PlaceNotFound: TravelPlanUseCaseErrorDefinitions.PlaceNotFound.code,
   Unavailable: TravelPlanUseCaseErrorDefinitions.CreateUnavailable.code,
   Unexpected: TravelPlanUseCaseErrorDefinitions.CreateUnexpected.code,
 } as const
@@ -42,6 +45,21 @@ export class TravelPlanCreateUseCaseError extends UseCaseError<TravelPlanCreateU
       return error
     }
     const traceId = Errors.extractTraceId(error)
+
+    if (error instanceof DomainInvariantError && error.code === TravelPlanInvariantCode.DuplicateVisit) {
+      return new TravelPlanCreateUseCaseError({
+        ...TravelPlanUseCaseErrorDefinitions.DuplicateVisitInput,
+        cause: error,
+        traceId,
+      })
+    }
+    if (error instanceof TravelPlanRepositoryError && error.code === TravelPlanRepositoryErrorCode.PlaceNotFound) {
+      return new TravelPlanCreateUseCaseError({
+        ...TravelPlanUseCaseErrorDefinitions.PlaceNotFound,
+        cause: error,
+        traceId,
+      })
+    }
 
     if (error instanceof RangeError) {
       return new TravelPlanCreateUseCaseError({
