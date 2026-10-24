@@ -513,6 +513,11 @@ Command result を `query.data` へ 場当たり的に直接代入すること�
 
 `QueryExecution.data` 専用の client-side mutation mechanism は [Query Data Mutation](planned/query-data-mutation.md) で Planned specification として検討する。現在の Architecture Rule として確定した API ではない。
 
+Query 再取得の入口（`QueryExecution.refresh()` と Nuxt の `refreshNuxtData()`）、
+TravelPlanner での手動更新 UI の必要性、Error Toast と `errorMessage` 派生 API の案は
+[Query 再取得と Error Feedback](planned/query-refresh-and-error-feedback.md) に
+**Proposal / Under Review** として整理する。既存 Execution semantics は変更しない。
+
 ## Server-side concurrency（サーバー側の並行制御）
 
 CommandExecution は サーバー側の順序 / 並行制御 を所有しない。

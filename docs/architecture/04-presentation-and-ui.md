@@ -248,6 +248,11 @@ Nuxt の `app:data:refresh` 等が Page action 外から同じ Query を回復�
 Edit の Find / Update 共通表示は最後の failure を表し、次の Find / Update 開始で解除する。
 Place Query の再試行・回復はその Place 用 feedback だけを対象とし、未保存 Form と保存 failure は保持する。
 
+この節は現行の PR #44 実装での Feedback Lifecycle を記述する。
+`refreshNuxtData` の原則不使用、手動更新 UI の削減、Query / Command 共通の Error Toast、
+read-only `errorMessage` API は [Query 再取得と Error Feedback](planned/query-refresh-and-error-feedback.md) に
+**未決の提案**として分離する。現行の `onFailure -> ref` を直ちに禁止するものではない。
+
 ## UI feedback（Loading / Toast）
 
 共通 Component は role で命名し、`App` prefix は必須にしない。`Button.vue` / `ButtonVariant.ts` は
