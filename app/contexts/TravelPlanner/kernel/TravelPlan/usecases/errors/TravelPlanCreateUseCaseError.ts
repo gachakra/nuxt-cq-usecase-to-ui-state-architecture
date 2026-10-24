@@ -6,8 +6,7 @@ import { TravelPlanUseCaseErrorDefinitions } from '~/contexts/TravelPlanner/kern
 import { UseCaseError } from '~/framework/error/UseCaseError'
 import type { UseCaseErrorOptions } from '~/framework/error/UseCaseErrorOptions'
 import { Errors } from '~/support/Error/Errors'
-import { DomainInvariantError } from '~/contexts/TravelPlanner/shared/errors/DomainInvariantError'
-import { TravelPlanInvariantCode } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlan'
+import { TravelPlanInvariantError, TravelPlanInvariantErrorCode } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/errors/TravelPlanInvariantError'
 
 /**
  * 共通定義から選ぶ、作成操作が公開する browser-safe な failure category。
@@ -46,7 +45,7 @@ export class TravelPlanCreateUseCaseError extends UseCaseError<TravelPlanCreateU
     }
     const traceId = Errors.extractTraceId(error)
 
-    if (error instanceof DomainInvariantError && error.code === TravelPlanInvariantCode.DuplicateVisit) {
+    if (error instanceof TravelPlanInvariantError && error.code === TravelPlanInvariantErrorCode.DuplicateVisit) {
       return new TravelPlanCreateUseCaseError({
         ...TravelPlanUseCaseErrorDefinitions.DuplicateVisitInput,
         cause: error,

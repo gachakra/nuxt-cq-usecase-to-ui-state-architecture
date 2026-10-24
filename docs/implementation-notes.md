@@ -14,7 +14,7 @@ Architecture Specification へ昇格していない項目を含む。実際の V
 6基本項目の `TravelPlanContent` は維持し、Application `TravelPlanInput` と未保存 Form に
 `placeIdsToVisit` を追加した。Create 前は Plan ID を要求しない。Domain factory は全 Visit の親一致と
 現行の `(travelPlanId, placeId)` identity による重複禁止を検査し、配列・各 Visit object をコピーする。
-Context 共通の実験的 `DomainInvariantError` の code により、重複入力と内部の親不一致を区別する。
+Context 共通の実験的 `DomainInvariantError` を継承した `TravelPlanInvariantError` が固有 code と固定診断 message を所有し、重複入力と内部の親不一致を区別する。Repository Error は Context shared の `RepositoryError` 基底型で original cause / trace を共有し、個別の分類は各 Concrete RepositoryError に残す。
 不正 response の invariant failure は Repository の InvalidResponse を経由し、入力不備へ誤分類しない。
 
 Create / Edit は一 Command・一 POST / PUT で基本情報と全 Place ID を保存する。

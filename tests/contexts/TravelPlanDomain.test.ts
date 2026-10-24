@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { TravelPlan, TravelPlanInvariantCode } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlan'
+import { TravelPlan } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlan'
+import { TravelPlanInvariantError, TravelPlanInvariantErrorCode } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/errors/TravelPlanInvariantError'
 import { PlaceId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/PlaceId'
 import { DomainInvariantError } from '~/contexts/TravelPlanner/shared/errors/DomainInvariantError'
 import { AppError } from '~/framework/error/AppError'
@@ -35,16 +36,22 @@ describe('TravelPlan の値構築', () => {
   })
 
   it.each([
-    { visits: [{ travelPlanId: TravelPlanId.parse('01a162e1-5b05-71f7-8d1f-cf8f4a2dc8af'), placeId }], code: TravelPlanInvariantCode.VisitParentMismatch },
-    { visits: [{ travelPlanId: values.id, placeId }, { travelPlanId: values.id, placeId }], code: TravelPlanInvariantCode.DuplicateVisit },
+    { visits: [{ travelPlanId: TravelPlanId.parse('01a162e1-5b05-71f7-8d1f-cf8f4a2dc8af'), placeId }], code: TravelPlanInvariantErrorCode.VisitParentMismatch },
+    { visits: [{ travelPlanId: values.id, placeId }, { travelPlanId: values.id, placeId }], code: TravelPlanInvariantErrorCode.DuplicateVisit },
   ])('親の不一致と現在の Visit identity の重複を code $code で区別する', ({ visits, code }) => {
     const failure = (() => {
       try { TravelPlan.create({ ...values, visits }) }
       catch (error) { return error }
     })()
+    expect(failure).toBeInstanceOf(TravelPlanInvariantError)
     expect(failure).toBeInstanceOf(DomainInvariantError)
     expect(failure).toBeInstanceOf(AppError)
-    expect(failure).toMatchObject({ code })
+    expect(failure).toMatchObject({ code }) 
+    expect((failure as TravelPlanInvariantError).message).toBe(
+      code === TravelPlanInvariantErrorCode.DuplicateVisit
+        ? 'A place must occur only once in the current visit model.'
+        : 'A visit must belong to its parent plan.',
+    )
     expect(failure).not.toHaveProperty('userMessage')
   })
 

@@ -213,7 +213,7 @@ interface TravelPlanInput {
 - Create / Update Input は `placeIdsToVisit` を持ち、Create 時に Plan ID は不要。Create UI でも Visit を選べる。Create / Edit は **各一 Command・HTTP Request・Server-side 一保存単位**。全体 Update は Visit の置換後全リストを送り、空配列は全削除。title-only PATCH の意味は維持する。
 - Detail の Visit Add / Remove は個別 Command / POST / DELETE で即時反映する。個別保存が可能なことは別 Aggregate という意味ではない。Client の Content PUT + Visit API 連続送信を「一括保存」にしない。
 - Server は基本情報・全 Place を確定前に検証して、二つの Store があっても部分保存を起こさない。現行 Visit 重複 POST 409、全体 Create / PUT の重複 input 422、その他404等、raw path guard と Error cause を整合させる。
-- `app/contexts/TravelPlanner/shared/errors/DomainInvariantError.ts` を Context 共有 `AppError` 派生として実験導入。Domain で invariant を判定し、Concrete UseCaseError で意味変換。`AppError / UseCaseError / UiError` は CQ Execution の一貫した Error Handling Framework に留める。
+- `app/contexts/TravelPlanner/shared/errors/DomainInvariantError.ts` を Context 共有 `AppError` 派生として実験導入し、`kernel/TravelPlan/domain/errors/TravelPlanInvariantError.ts` が固有 code と固定診断 message を所有。`TravelPlan.ts` は違反を判断し、UseCaseError は Concrete Domain Error を分類する。`shared/errors/RepositoryError.ts` は Repository Error に共通の cause / trace 継承だけを担い、各具体 RepositoryError の `from()` を共通化しない。Domain で invariant を判定し、Concrete UseCaseError で意味変換。`AppError / UseCaseError / UiError` は CQ Execution の一貫した Error Handling Framework に留める。
 - Query / Execution State を別 Ref へ二重保持せず、Create / Edit の未保存入力は Form として保持。Plan Output に visits を含め、Find / List / 個別 Visit Query の refresh / stale state と Reviewer の遅延 Visit 操作 → Save / navigation 競合を回帰テスト。
 
 Source of Truth: `docs/architecture/02-contexts-and-domain.md` / `05-transport-and-api-boundary.md` / `docs/plans/place-vertical-slice.md`。新たな Kernel 間依存や PR #43 Proposal の全面採用を無断で行わない。

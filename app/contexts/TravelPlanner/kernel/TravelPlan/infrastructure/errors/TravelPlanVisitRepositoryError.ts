@@ -1,5 +1,4 @@
-import { AppError } from '~/framework/error/AppError'
-import { Errors } from '~/support/Error/Errors'
+import { RepositoryError } from '~/contexts/TravelPlanner/shared/errors/RepositoryError'
 import { ApiRequestSchemaContractError } from '~/support/Http/errors/ApiRequestSchemaContractError'
 import { ApiResponseSchemaContractError } from '~/support/Http/errors/ApiResponseSchemaContractError'
 import { HttpApiError } from '~/support/Http/errors/HttpApiError'
@@ -21,14 +20,11 @@ export type TravelPlanVisitRepositoryErrorCode = typeof TravelPlanVisitRepositor
 /**
  * HTTP / Schema failure を Visit Repository の意味へ変換し、cause chain と trace を保持する。
  */
-export class TravelPlanVisitRepositoryError extends AppError {
-
-  public readonly code: TravelPlanVisitRepositoryErrorCode
+export class TravelPlanVisitRepositoryError extends RepositoryError<TravelPlanVisitRepositoryErrorCode> {
 
   private constructor(code: TravelPlanVisitRepositoryErrorCode, cause: unknown) {
 
-    super({ message: `Travel plan visit repository failure: ${code}`, cause, traceId: Errors.extractTraceId(cause) })
-    this.code = code
+    super(code, `Travel plan visit repository failure: ${code}`, cause)
   }
 
   public static from(error: unknown): TravelPlanVisitRepositoryError {

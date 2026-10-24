@@ -18,7 +18,7 @@ import { PlaceStore } from '../../server/contexts/TravelPlanner/persistence/Plac
 import { TravelPlanStore } from '../../server/contexts/TravelPlanner/persistence/TravelPlanStore'
 import { TravelPlanVisitStore } from '../../server/contexts/TravelPlanner/persistence/TravelPlanVisitStore'
 import { PlaceId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/PlaceId'
-import { TravelPlanInvariantCode } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlan'
+import { TravelPlanInvariantError, TravelPlanInvariantErrorCode } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/errors/TravelPlanInvariantError'
 import { TravelPlanMapper } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/mappers/TravelPlanMapper'
 import { TravelPlanHttpApi } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/repositories/TravelPlanHttpApi'
 import { TravelPlanCreateRequestSchema } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/schemas/TravelPlanCreateRequestSchema'
@@ -30,7 +30,6 @@ import { TravelPlanContentForm } from '~/contexts/TravelPlanner/kernel/TravelPla
 import { registerTravelPlanRepository } from '~/contexts/TravelPlanner/kernel/TravelPlan/providers/travelPlanRepository'
 import { useTravelPlanCreateUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanCreateUseCase'
 import { useTravelPlanUpdateUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanUpdateUseCase'
-import { DomainInvariantError } from '~/contexts/TravelPlanner/shared/errors/DomainInvariantError'
 import { UiError } from '~/framework/error/UiError'
 import { HttpApiClient } from '~/support/Http/HttpApiClient'
 import { Loggers } from '~/support/Logging/Loggers'
@@ -202,14 +201,14 @@ describe('Domain invariant の Application meaning', () => {
     [TravelPlanCreateUseCaseError, TravelPlanCreateUseCaseErrorCode],
     [TravelPlanUpdateUseCaseError, TravelPlanUpdateUseCaseErrorCode],
   ])('重複入力と内部の親不一致を区別し、cause / trace を保持する', (errorType, codes) => {
-    const duplicate = Object.assign(new DomainInvariantError(TravelPlanInvariantCode.DuplicateVisit, 'internal duplicate diagnostic'), { traceId: 'invariant-trace' })
-    const mismatch = new DomainInvariantError(TravelPlanInvariantCode.VisitParentMismatch, 'internal parent diagnostic')
+    const duplicate = Object.assign(new TravelPlanInvariantError(TravelPlanInvariantErrorCode.DuplicateVisit), { traceId: 'invariant-trace' })
+    const mismatch = new TravelPlanInvariantError(TravelPlanInvariantErrorCode.VisitParentMismatch)
     const inputFailure = errorType.from(duplicate)
     expect(inputFailure.code).toBe(codes.InvalidInformation)
     expect(inputFailure.cause).toBe(duplicate)
     expect(inputFailure.traceId).toBe('invariant-trace')
     expect(errorType.from(mismatch).code).toBe(codes.Unexpected)
-    expect(errorType.from(mismatch).userMessage).not.toContain('internal parent diagnostic')
+    expect(errorType.from(mismatch).userMessage).not.toContain('A visit must belong to its parent plan.')
     const responseFailure = TravelPlanRepositoryError.from(mismatch)
     expect(responseFailure.code).toBe(TravelPlanRepositoryErrorCode.InvalidResponse)
     expect(errorType.from(responseFailure).code).toBe(codes.Unexpected)
@@ -222,7 +221,7 @@ describe('Domain invariant の Application meaning', () => {
     await expect(repository.list()).rejects.toMatchObject({ code: TravelPlanRepositoryErrorCode.InvalidResponse })
     const failure = await repository.findById(TravelPlanMapper.toDomain(TravelPlanResponseSchema.parse(TravelPlanStore.create(body))).id).catch(error => error)
     expect(failure.code).toBe(TravelPlanRepositoryErrorCode.InvalidResponse)
-    expect(failure.cause).toMatchObject({ code: TravelPlanInvariantCode.DuplicateVisit })
+    expect(failure.cause).toMatchObject({ code: TravelPlanInvariantErrorCode.DuplicateVisit })
     expect(TravelPlanCreateRequestSchema.safeParse({ ...body, place_ids_to_visit: [placeIds[0], placeIds[0]] }).success).toBe(false)
   })
 })

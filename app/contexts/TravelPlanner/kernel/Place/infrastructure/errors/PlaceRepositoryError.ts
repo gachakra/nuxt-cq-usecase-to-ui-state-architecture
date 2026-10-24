@@ -1,5 +1,4 @@
-import { AppError } from '~/framework/error/AppError'
-import { Errors } from '~/support/Error/Errors'
+import { RepositoryError } from '~/contexts/TravelPlanner/shared/errors/RepositoryError'
 import { ApiResponseSchemaContractError } from '~/support/Http/errors/ApiResponseSchemaContractError'
 import { HttpApiError } from '~/support/Http/errors/HttpApiError'
 
@@ -17,14 +16,11 @@ export type PlaceRepositoryErrorCode = typeof PlaceRepositoryErrorCode[keyof typ
 /**
  * 場所の取得失敗を保持し、Application で安全な意味へ変換できるよう cause / trace を残す。
  */
-export class PlaceRepositoryError extends AppError {
-
-  public readonly code: PlaceRepositoryErrorCode
+export class PlaceRepositoryError extends RepositoryError<PlaceRepositoryErrorCode> {
 
   private constructor(code: PlaceRepositoryErrorCode, cause: unknown) {
 
-    super({ message: `Place repository failure: ${code}`, cause, traceId: Errors.extractTraceId(cause) })
-    this.code = code
+    super(code, `Place repository failure: ${code}`, cause)
   }
 
   public static from(error: unknown): PlaceRepositoryError {

@@ -3,15 +3,7 @@ import type { TravelPlanStatus } from '~/contexts/TravelPlanner/kernel/TravelPla
 import type { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
 import type { TravelPlanVisit } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/TravelPlanVisit'
 import type { PlaceId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/PlaceId'
-import { DomainInvariantError } from '~/contexts/TravelPlanner/shared/errors/DomainInvariantError'
-
-/**
- * この Domain が所有する不変条件の識別子。親不一致と現在の Visit identity による重複を区別する。
- */
-export const TravelPlanInvariantCode = {
-  VisitParentMismatch: 'TRAVEL_PLAN_VISIT_PARENT_MISMATCH',
-  DuplicateVisit: 'DUPLICATE_TRAVEL_PLAN_VISIT',
-} as const
+import { TravelPlanInvariantError, TravelPlanInvariantErrorCode } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/errors/TravelPlanInvariantError'
 
 /**
  * TravelPlanner Context で共有する、成立済み旅行プランの canonical representation。
@@ -40,9 +32,8 @@ export const TravelPlan = {
         .visits
         .some(visit => visit.travelPlanId !== plan.id)) {
 
-      throw new DomainInvariantError(
-          TravelPlanInvariantCode.VisitParentMismatch,
-          'A visit must belong to its parent plan.')
+      throw new TravelPlanInvariantError(
+          TravelPlanInvariantErrorCode.VisitParentMismatch)
     }
 
     TravelPlan.assertUniquePlaces(
@@ -67,9 +58,8 @@ export const TravelPlan = {
 
     if (new Set(placeIds).size !== placeIds.length) {
 
-      throw new DomainInvariantError(
-          TravelPlanInvariantCode.DuplicateVisit,
-          'A place must occur only once in the current visit model.')
+      throw new TravelPlanInvariantError(
+          TravelPlanInvariantErrorCode.DuplicateVisit)
     }
   },
 } as const

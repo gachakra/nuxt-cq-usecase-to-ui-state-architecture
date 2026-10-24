@@ -1,5 +1,4 @@
-import { AppError } from '~/framework/error/AppError'
-import { Errors } from '~/support/Error/Errors'
+import { RepositoryError } from '~/contexts/TravelPlanner/shared/errors/RepositoryError'
 import { HttpStatus } from '~/support/Http/HttpStatus'
 import { ApiRequestSchemaContractError } from '~/support/Http/errors/ApiRequestSchemaContractError'
 import { ApiResponseSchemaContractError } from '~/support/Http/errors/ApiResponseSchemaContractError'
@@ -32,9 +31,7 @@ export type TravelPlanRepositoryErrorCode = typeof TravelPlanRepositoryErrorCode
  * TravelPlanRepository adapter の failure。HTTP / Schema の詳細をここで閉じ込め、
  * Concrete UseCase が Repository vocabulary に Application meaning を与える。
  */
-export class TravelPlanRepositoryError extends AppError {
-
-  public readonly code: TravelPlanRepositoryErrorCode
+export class TravelPlanRepositoryError extends RepositoryError<TravelPlanRepositoryErrorCode> {
 
   protected constructor(
     code: TravelPlanRepositoryErrorCode,
@@ -42,12 +39,7 @@ export class TravelPlanRepositoryError extends AppError {
     cause: unknown,
   ) {
 
-    super({
-      cause,
-      message,
-      traceId: Errors.extractTraceId(cause),
-    })
-    this.code = code
+    super(code, message, cause)
   }
 
   /**

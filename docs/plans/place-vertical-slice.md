@@ -60,6 +60,12 @@ export interface TravelPlanInput {
 
 ---
 
+### Error 抽象の具体化（2026-10-25、Architect 引き継ぎ）
+
+- `TravelPlanInvariantError` を `kernel/TravelPlan/domain/errors/` に追加し、`TravelPlanInvariantErrorCode` と内部診断 Message の対応を一か所で固定。Entity はこの Error を発生させ、Create / Update の Concrete UseCaseError は Error module を直接参照する。汎用 `DomainInvariantError` 自体は Context shared に残す。
+- `RepositoryError` を `TravelPlanner/shared/errors/` に置き、Repository に共通する original cause / traceId 保持のみ担当する。HTTP / Schema / status の解釈、個別 Error Code、`from()` は各 Concrete RepositoryError から動かさない。両基底型を Framework に移さず、CQ Execution / Error Handling の `AppError / UseCaseError / UiError` は Framework に維持する。
+- この変更は Architect が Developer から引き継いで同じ PR 上で実施する。Domain Error の Code / Message 整合、具体型の `instanceof`、Repository Error の `cause` / `traceId` 保持を回帰検証する。
+
 ## 目的とユーザー体験
 
 既存の TravelPlan と独立した **Place（訪問可能な場所）** を TravelPlanner Context の第2 Kernel として導入する。まずアプリ内に登録された Place を一覧表示し、続いて旅行プラン詳細画面で場所を「訪問予定」に追加・表示できるようにする。

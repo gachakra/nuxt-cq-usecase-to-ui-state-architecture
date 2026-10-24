@@ -23,7 +23,9 @@ Application-defined Error は `AppError` を継承し、`instanceof AppError` �
 
 `AppError` / `UseCaseError` / `UiError` は CQ UseCase 契約・Execution と一貫した Error Handling をライブラリとして提供するため **`framework/error/` に維持する**。ただし、Repository / Domain 固有の失敗意味を Framework が所有するわけではない。
 
-PR #44 では `app/contexts/TravelPlanner/shared/errors/DomainInvariantError.ts` を**実験的な Context 共有 Error** として導入する。`AppError` を継承し、親 Visit ID 不一致・現在の重複制約を判定するのは `TravelPlan` Domain、原因の Application Meaning への変換は Concrete `XxxUseCaseError.from()` が担当する。元 Error の `cause` を保ち、ユーザー入力の重複と内部的な親 ID 不一致を機械的に同じ UI failure にしない。必要なら安定した違反識別情報を Domain が提供し、message 文字列の解析による分岐は避ける。Shared Error を作っても Domain Rule を Framework へ移さない。
+PR #44 では `app/contexts/TravelPlanner/shared/errors/DomainInvariantError.ts` を**実験的な Context 共有 Error** として導入する。具体的な `TravelPlanInvariantError` は `kernel/TravelPlan/domain/errors/` に置き、`TravelPlanInvariantErrorCode` と対応する内部診断 Message を同じファイルで所有する。Entity は違反の判定と Error 発生だけを担い、UseCaseError は Entity file ではなく具体的な Error file を参照する。`AppError` を継承し、親 Visit ID 不一致・現在の重複制約を判定するのは `TravelPlan` Domain、原因の Application Meaning への変換は Concrete `XxxUseCaseError.from()` が担当する。元 Error の `cause` を保ち、ユーザー入力の重複と内部的な親 ID 不一致を機械的に同じ UI failure にしない。必要なら安定した違反識別情報を Domain が提供し、message 文字列の解析による分岐は避ける。Shared Error を作っても Domain Rule を Framework へ移さない。
+
+`app/contexts/TravelPlanner/shared/errors/RepositoryError.ts` も Context 内の基底型として導入する。下位 failure の `cause` / `traceId` の継承だけを所有し、個別の `TravelPlanRepositoryError`、`TravelPlanVisitRepositoryError`、`PlaceRepositoryError` は固有の code と `from(error)` による HTTP / Schema 意味変換を引き続き所有する。Framework の `AppError` / `UseCaseError` / `UiError` はそのまま維持する。
 
 ## Application Error vs technical Error（アプリケーションエラーと技術的エラー）
 
