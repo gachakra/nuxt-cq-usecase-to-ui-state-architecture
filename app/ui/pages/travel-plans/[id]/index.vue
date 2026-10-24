@@ -56,6 +56,8 @@ const isPlanReady = computed(() => planQuery.isSuccess.value)
 const isInitialLoading = computed(() => isPlanPending.value && !planQuery.hasData.value)
 const isRefreshing = computed(() => isPlanPending.value && planQuery.hasData.value)
 
+const canRefreshPlan = computed(() => !isPlanPending.value)
+
 
 /* ===== Synchronization / Reactions ===== */
 
@@ -72,7 +74,7 @@ planQuery.watch({
 /* ===== Actions ===== */
 
 async function refreshPlan(): Promise<void> {
-  if (isPlanPending.value) {
+  if (!canRefreshPlan.value) {
     return
   }
   errorMessage.value = undefined
@@ -114,6 +116,8 @@ function notifyVisitRemoved(): void {
         <span>{{ errorMessage }}</span>
         <Button
           :variant="ButtonVariant.Secondary"
+          :disabled="!canRefreshPlan"
+          :busy="isPlanPending"
           @click="refreshPlan"
         >
           もう一度読み込む
@@ -147,6 +151,7 @@ function notifyVisitRemoved(): void {
       <div v-if="plan" class="detail-page__footer">
         <Button
           :variant="ButtonVariant.Secondary"
+          :disabled="!canRefreshPlan"
           :busy="isPlanPending"
           @click="refreshPlan"
         >

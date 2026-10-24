@@ -219,6 +219,97 @@ function findButton(page: VueWrapper, label: string) {
   return button!
 }
 
+describe('操作可否と handler guard', () => {
+  it.each([
+    ['Plan 一覧', ListPage, '最新の状態を読む'],
+    ['Place 一覧', PlacePage, '場所の一覧を更新'],
+    ['Detail', DetailPage, '最新の状態を読む'],
+  ] as const)('%s は DOM の disabled 反映前の連続クリックでも再取得を一度だけ開始する', async (_label, component, label) => {
+    const page = mountPage(component)
+    await flushPromises()
+    const retry = Promise.withResolvers<void>()
+    if (component === ListPage) {
+      vi.mocked(repository.list).mockImplementationOnce(async () => {
+        await retry.promise
+        return [stored]
+      })
+    }
+    else if (component === PlacePage) {
+      vi.mocked(placeRepository.list).mockImplementationOnce(async () => {
+        await retry.promise
+        return places
+      })
+    }
+    else {
+      vi.mocked(repository.findById).mockImplementationOnce(async () => {
+        await retry.promise
+        return stored
+      })
+    }
+    const operation = component === ListPage ? repository.list
+      : component === PlacePage ? placeRepository.list
+        : repository.findById
+    const button = findButton(page, label)
+
+    // 同一 tick 内なので、二回目の click 時点でも DOM の disabled はまだ false。
+    button.element.click()
+    expect(button.element.disabled).toBe(false)
+    button.element.click()
+    expect(operation).toHaveBeenCalledTimes(2)
+    await flushPromises()
+    expect(button.element.disabled).toBe(true)
+
+    retry.resolve()
+    await flushPromises()
+    expect(button.element.disabled).toBe(false)
+  })
+
+  it('Edit は Plan / Place の両方が失敗していても Place 単独の Retry を許し、入力は停止する', async () => {
+    vi.mocked(repository.findById).mockRejectedValueOnce(new Error('private plan failure'))
+    vi.mocked(placeRepository.list).mockRejectedValueOnce(new Error('private places failure'))
+    const page = mountPage(EditPage)
+    await flushPromises()
+    expect(page.get('form.edit-form > fieldset').attributes('disabled')).toBeDefined()
+    const button = findButton(page, '場所をもう一度読み込む')
+    expect(button.element.disabled).toBe(false)
+    await button.trigger('click')
+    await flushPromises()
+    expect(placeRepository.list).toHaveBeenCalledTimes(2)
+    expect(repository.findById).toHaveBeenCalledOnce()
+    expect(page.find('#visit-place').exists()).toBe(false)
+    expect(page.get('form.edit-form > fieldset').attributes('disabled')).toBeDefined()
+    expect(findButton(page, '保存する').element.disabled).toBe(true)
+    expect(page.get('[role="alert"]').text()).toContain('旅行プランの読み込みに失敗しました。')
+  })
+
+  it('Overview の空タイトルは直接 submit でも送信せず、有効な再入力後も同一 tick の多重保存を止める', async () => {
+    const page = mountPage(OverviewPage)
+    await flushPromises()
+    await page.get('#plan-title').setValue('   ')
+    expect(findButton(page, '保存する').element.disabled).toBe(true)
+    await page.get('.rename-form').trigger('submit')
+    expect(repository.rename).not.toHaveBeenCalled()
+
+    const save = Promise.withResolvers<TravelPlan>()
+    vi.mocked(repository.rename).mockImplementationOnce(() => save.promise)
+    await page.get('#plan-title').setValue('保存したい名前')
+    const form = page.get('.rename-form')
+    form.element.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    form.element.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    expect(repository.rename).toHaveBeenCalledOnce()
+    await flushPromises()
+    expect(page.get<HTMLInputElement>('#plan-title').element.disabled).toBe(true)
+    expect(findButton(page, '保存中').element.disabled).toBe(true)
+
+    save.reject(new Error('private rename failure'))
+    await flushPromises()
+    expect(page.get<HTMLInputElement>('#plan-title').element.disabled).toBe(false)
+    expect(page.get<HTMLInputElement>('#plan-title').element.value).toBe('保存したい名前')
+    expect(findButton(page, '保存する').element.disabled).toBe(false)
+    expect(notifications.success).not.toHaveBeenCalled()
+  })
+})
+
 describe('TravelPlan List / Create Page', () => {
   it('List の初回 pending / 空状態を Query から描画し、Create への導線を持つ', async () => {
     let resolveList!: (value: readonly TravelPlan[]) => void

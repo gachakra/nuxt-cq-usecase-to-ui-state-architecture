@@ -197,6 +197,7 @@ Context-specific Presentation の詳細は `docs/agent/presentation-rules.md` �
 - 共通 Component への `App` prefix は必須ではない。`Button` / `ButtonVariant` のように role で命名する。
 - Loading は Execution の `isPending` から template / computed で導出し、同じ意味の `ref` を追加しない。
 - Overlay の範囲は操作禁止にする UI 範囲で決める。Full-screen は pointer / keyboard / focus / scroll を実際に抑止し、handler guard / Form の `canSave` も維持する。
+- 操作可否は Page / Widget が `canSave` / `canRefreshPlaces` 等の意味を持つ derived state として一度定義し、template の `disabled` と handler の guard から同じ判定を参照する。DOM 更新前の再呼び出しも handler で抑止する。入力・保存・再取得では必要な条件が異なるため、一つの汎用 disabled 条件へまとめない。項目ごとの操作可否は対象を受け取る predicate として同じように共有する。
 - Toast は Page / PageModel の completion reaction から UI adapter を利用する。UseCase / Repository / Execution 内で通知しない。Error は `UiError.userMessage` を使用する。
 - `Toast.use()` は setup 等の有効な Vue injection context で取得し、completion callback は取得済み API を利用する。未登録は SSR だけ stateless no-op、client では構成不備を表す native `Error` とする。正常な SSR fallback で未登録 warning を出さない。
 - Global Toast の identity / queue / lifecycle / rendering を library が所有できる場合、自前 Store / Host / Toast state を重ねない。Browser 初期化は client boundary に限定し、SSR request 間で通知 state を共有しない。

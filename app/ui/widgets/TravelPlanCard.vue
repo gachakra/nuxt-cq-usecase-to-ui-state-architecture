@@ -11,6 +11,8 @@ import { UtcMonthDayFormatter } from '~/ui/formatters/UtcMonthDayFormatter'
 const props = defineProps<{
   form: TravelPlanRenameForm
   isSaving: boolean
+  canEditTitle: boolean
+  canSaveTitle: boolean
   plan: TravelPlan
 }>()
 
@@ -48,9 +50,10 @@ function updateTitle(event: Event): void {
 }
 
 function submit(): void {
-  if (!props.isSaving) {
-    emit('save')
+  if (!props.canSaveTitle) {
+    return
   }
+  emit('save')
 }
 </script>
 
@@ -84,6 +87,7 @@ function submit(): void {
           <input
             id="plan-title"
             :value="form.title"
+            :disabled="!canEditTitle"
             maxlength="80"
             autocomplete="off"
             @input="updateTitle"
@@ -91,7 +95,7 @@ function submit(): void {
           <Button
             type="submit"
             :busy="isSaving"
-            :disabled="form.title.trim().length === 0"
+            :disabled="!canSaveTitle"
           >
             {{ isSaving ? '保存中' : '保存する' }}
           </Button>

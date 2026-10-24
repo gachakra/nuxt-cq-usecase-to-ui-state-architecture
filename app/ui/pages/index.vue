@@ -65,7 +65,13 @@ const isFetching = computed(() => findQuery.isPending.value)
 const isSaving = computed(() => renameCommand.isPending.value)
 const isLoading = computed(() => isFetching.value || isSaving.value)
 
-const canRetry = computed(() => findQuery.isError.value)
+const canRefreshPlan = computed(() => !isLoading.value)
+const canEditTitle = computed(() => (
+  findQuery.isSuccess.value
+  && findQuery.hasData.value
+  && !isLoading.value
+))
+const canSaveTitle = computed(() => canEditTitle.value && renameForm.value.title.trim().length > 0)
 
 
 /* ===== Synchronization / Reactions ===== */
@@ -95,7 +101,7 @@ renameCommand.watch({
 /* ===== Actions ===== */
 
 async function refreshPlan(): Promise<void> {
-  if (isLoading.value) {
+  if (!canRefreshPlan.value) {
     return
   }
   errorMessage.value = null
@@ -104,7 +110,7 @@ async function refreshPlan(): Promise<void> {
 }
 
 async function saveTitle(): Promise<void> {
-  if (isLoading.value) {
+  if (!canSaveTitle.value) {
     return
   }
 
@@ -155,7 +161,7 @@ function focusAlert(): void {
           <p class="kicker">YOUR NEXT JOURNEY</p>
           <h2 id="workspace-title">次の旅</h2>
         </div>
-        <button class="text-button" type="button" :disabled="isLoading" @click="refreshPlan">
+        <button class="text-button" type="button" :disabled="!canRefreshPlan" @click="refreshPlan">
           最新の状態を読む
           <span aria-hidden="true">↗</span>
         </button>
@@ -170,8 +176,10 @@ function focusAlert(): void {
       >
         <span>{{ errorMessage }}</span>
         <Button
-          v-if="canRetry"
+          v-if="findQuery.isError.value"
           :variant="ButtonVariant.Secondary"
+          :disabled="!canRefreshPlan"
+          :busy="isLoading"
           @click="refreshPlan"
         >
           もう一度試す
@@ -191,6 +199,8 @@ function focusAlert(): void {
           :plan="plan"
           :form="renameForm"
           :is-saving="isSaving"
+          :can-edit-title="canEditTitle"
+          :can-save-title="canSaveTitle"
           @update:form="renameForm = $event"
           @save="saveTitle"
         />

@@ -721,6 +721,20 @@ document の inert semantics を利用する。Tab / Escape で解除せず、CS
 inactive / unmount で dialog を終了する。`canEdit` / `canSave`、直接 submit の guard、Button の
 `busy` は Overlay と独立して保持する。独立 spinner の利用要件がなければ分離しない。
 
+操作可否は、その workflow を所有する Page / Widget が `canSave` / `canRefreshPlaces` 等の
+意味を持つ computed として一度定義する。template は `:disabled="!canSave"`、handler は
+`if (!canSave.value) return` のように同じ判定を参照し、同じ条件式を別々に記述しない。
+`disabled` は利用者へ操作不可を示し、handler guard は DOM 更新前の再呼び出しや
+直接 submit 等でも操作を開始しないために保持する。単純な field 入力のすべてへ
+機械的に guard を追加することは要求しない。
+
+入力・保存・再取得の条件は区別する。例えば Place の入力は取得成功を要するが、再取得は
+失敗状態でも許可する。子 Widget へ委譲するときも、この二つを別の可否として渡す。
+項目の削除等、対象によって条件が変わる場合は `canRemoveVisit(placeId)` のような
+predicate を template と handler で共有する。`busy` は処理中の表示も担うため、
+明示的な操作可否と併用してよい。これは UI の実行方針であり、CommandExecution 全体の
+多重実行を禁止したり Server の競合制御を代替したりするものではない。
+
 Toast は Page / PageModel が `watchCommandExecution(...).onSuccess` 等から追加する imperative
 UI reaction。Application / Infrastructure / Execution / Context Presenter 内で直接操作しない。
 Error 通知は `UiError.userMessage` を使い、Query failure の持続的な Error / Retry UI を残す。

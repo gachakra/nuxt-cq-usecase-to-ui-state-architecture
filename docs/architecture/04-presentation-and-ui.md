@@ -266,6 +266,11 @@ Full-screen は browser の native modal dialog で pointer / keyboard / focus �
 inactive / unmount で UI blocking を解除する。Operation の cancel / ordering / 多重実行は所有せず、
 既存の handler guard / `canSave` / Button `busy` を維持する。
 
+操作可否は Page / Widget が `canSave` / `canRefreshPlaces` 等として一度定義し、
+template の disabled と handler の guard で同じ判定を利用する。DOM 更新前の再呼び出しも
+handler で抑止する。入力・保存・再取得は別の操作であり、取得失敗からの再取得を
+入力不可と混同しない。項目ごとの操作では対象を受け取る predicate を共有してよい。
+
 Global Toast の state owner はライブラリでよい。現在は `vue3-toastify` 0.2.9 を採用し、
 `app/ui/feedback/Toast` が UI 用の薄い API / DI boundary を提供する。
 独自 ToastStore / ToastHost / Toast component は追加しない。`app/plugins/toast.client.ts` が browser で

@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
+import type { Place } from '~/contexts/TravelPlanner/kernel/Place/domain/entities/Place'
 import { usePlaceListUseCase } from '~/contexts/TravelPlanner/kernel/Place/usecases/usePlaceListUseCase'
 import type { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
 import { useTravelPlanVisitAddUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanVisitAddUseCase'
@@ -91,7 +92,7 @@ const isPending = computed(() => (
 
 const isLoading = computed(() => isPending.value && !hasVisitData.value)
 
-const canChange = computed(() => (
+const canEditVisits = computed(() => (
   !props.disabled
   && placeQuery.isSuccess.value
   && !isPending.value
@@ -99,10 +100,15 @@ const canChange = computed(() => (
   && !hasUnknownPlace.value
 ))
 
-const canAdd = computed(() => (
-  canChange.value
-  && selectedPlace.value !== undefined
-))
+const canRefreshVisits = computed(() => !props.disabled && !isPending.value)
+
+function canAddVisit(place: Place | undefined): place is Place {
+  return canEditVisits.value && place !== undefined
+}
+
+function canRemoveVisit(placeId: TravelPlanVisit['placeId']): boolean {
+  return canEditVisits.value && props.visits.some(visit => visit.placeId === placeId)
+}
 
 
 /* ===== Synchronization / Reactions ===== */
@@ -139,18 +145,18 @@ removeVisitCommand.watch({
 /* ===== Actions ===== */
 
 async function refreshVisits(): Promise<void> {
-  if (!props.disabled && !isPending.value) {
-    queryErrorMessage.value = undefined
-    emit('refresh')
-    await placeQuery.refresh()
+  if (!canRefreshVisits.value) {
+    return
   }
+  queryErrorMessage.value = undefined
+  emit('refresh')
+  await placeQuery.refresh()
 }
 
 async function addVisit(): Promise<void> {
 
-  // DOM disabled を迂回した submit でも、未取得 / refresh 中 / 既登録の候補を送信しない。
   const place = selectedPlace.value
-  if (!canAdd.value || place === undefined) {
+  if (!canAddVisit(place)) {
     return
   }
   visitCommandErrorMessage.value = undefined
@@ -160,10 +166,7 @@ async function addVisit(): Promise<void> {
 }
 
 async function removeVisit(placeId: TravelPlanVisit['placeId']): Promise<void> {
-
-  // 未取得 / 保存中 / 既に一覧にない関係への直接呼び出しも抑止する。
-  if (!canChange.value
-      || !props.visits.some(visit => visit.placeId === placeId)) {
+  if (!canRemoveVisit(placeId)) {
     return
   }
 
@@ -183,7 +186,7 @@ async function removeVisit(placeId: TravelPlanVisit['placeId']): Promise<void> {
     </header>
     <div v-if="queryErrorMessage || hasUnknownPlace" class="message message--error" role="alert">
       <span>{{ queryErrorMessage ?? '訪問予定に対応する場所が見つかりません。最新の状態を読み直してください。' }}</span>
-      <Button :busy="isPending" :disabled="disabled" @click="refreshVisits">場所と訪問予定をもう一度読み込む</Button>
+      <Button :busy="isPending" :disabled="!canRefreshVisits" @click="refreshVisits">場所と訪問予定をもう一度読み込む</Button>
     </div>
     <p v-if="isLoading" role="status">場所と訪問予定を読み込んでいます…</p>
     <LoadingOverlay :active="isPending && canDisplayVisits" label="訪問予定を更新しています…">
@@ -196,20 +199,14 @@ async function removeVisit(placeId: TravelPlanVisit['placeId']): Promise<void> {
               class="plan-visits__remove"
               type="button"
               :aria-label="`${place.name}を訪問予定から削除`"
-              :disabled="!canChange"
+              :disabled="!canRemoveVisit(place.id)"
               @click="removeVisit(place.id)"
             ><span aria-hidden="true">×</span></button>
           </li>
         </ul>
       </template>
       <form class="visit-form" @submit.prevent="addVisit">
-        <fieldset
-          :disabled="
-            disabled
-            || isPending
-            || !canDisplayVisits
-          "
-        >
+        <fieldset :disabled="!canEditVisits">
           <label for="visit-place">訪問予定に追加する場所</label>
           <select id="visit-place" v-model="selectedPlaceId" required aria-describedby="visit-add-help">
             <option value="" disabled>場所を選択してください</option>
@@ -217,12 +214,12 @@ async function removeVisit(placeId: TravelPlanVisit['placeId']): Promise<void> {
           </select>
           <p id="visit-add-help" class="plan-visits__help">追加・削除は、訪問予定にすぐ反映されます。</p>
           <p v-if="canDisplayVisits && availablePlaces.length === 0">登録された場所はすべて訪問予定に追加されています。</p>
-          <Button type="submit" :disabled="!canAdd" :busy="isAdding">訪問予定に追加</Button>
+          <Button type="submit" :disabled="!canAddVisit(selectedPlace)" :busy="isAdding">訪問予定に追加</Button>
         </fieldset>
       </form>
     </LoadingOverlay>
     <div v-if="visitCommandErrorMessage" class="message message--error" role="alert">{{ visitCommandErrorMessage }}</div>
-    <Button :variant="ButtonVariant.Secondary" :busy="isPending" :disabled="disabled" @click="refreshVisits">訪問予定を更新</Button>
+    <Button :variant="ButtonVariant.Secondary" :busy="isPending" :disabled="!canRefreshVisits" @click="refreshVisits">訪問予定を更新</Button>
   </section>
 </template>
 

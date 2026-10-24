@@ -36,6 +36,8 @@ const isLoading = computed(() => isPending.value && !listQuery.hasData.value)
 const isRefreshing = computed(() => isPending.value && listQuery.hasData.value)
 const isEmpty = computed(() => listQuery.isSuccess.value && plans.value?.length === 0)
 
+const canRefreshPlans = computed(() => !isPending.value)
+
 
 /* ===== Synchronization / Reactions ===== */
 
@@ -52,7 +54,7 @@ listQuery.watch({
 /* ===== Actions ===== */
 
 async function refreshPlans(): Promise<void> {
-  if (isPending.value) {
+  if (!canRefreshPlans.value) {
     return
   }
   errorMessage.value = undefined
@@ -71,7 +73,7 @@ async function refreshPlans(): Promise<void> {
       </header>
       <div v-if="errorMessage" class="message message--error" role="alert">
         <span>{{ errorMessage }}</span>
-        <Button @click="refreshPlans">もう一度読み込む</Button>
+        <Button :disabled="!canRefreshPlans" :busy="isPending" @click="refreshPlans">もう一度読み込む</Button>
       </div>
       <p v-if="isLoading" role="status">旅行プランを読み込んでいます…</p>
       <LoadingOverlay :active="isRefreshing" label="一覧を再取得しています…">
@@ -85,7 +87,7 @@ async function refreshPlans(): Promise<void> {
           </li>
         </ul>
       </LoadingOverlay>
-      <Button :busy="isPending" @click="refreshPlans">最新の状態を読む</Button>
+      <Button :disabled="!canRefreshPlans" :busy="isPending" @click="refreshPlans">最新の状態を読む</Button>
     </section>
   </div>
 </template>

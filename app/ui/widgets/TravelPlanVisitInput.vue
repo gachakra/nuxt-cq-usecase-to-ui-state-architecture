@@ -8,11 +8,13 @@ import Button from '~/ui/components/Button.vue'
 /**
  * Create / Edit の未保存 Visit 入力。取得と保存は Page が所有し、この Component は通信しない。
  * 選択変更は親 Form へ返し、基本情報と同じ保存操作で確定する。
+ * 入力と再取得の可否は Page が別々に所有し、取得失敗を再試行不可と混同しない。
  */
 const props = defineProps<{
   modelValue: readonly PlaceId[]
   places: readonly Place[]
-  disabled: boolean
+  canEdit: boolean
+  canRefresh: boolean
 }>()
 
 const emit = defineEmits<{
@@ -30,19 +32,36 @@ const selectedPlace = computed(() => availablePlaces.value
 const visitPlaces = computed(() => props.modelValue
   .map(id => ({ id, name: props.places.find(place => place.id === id)?.name })))
 
+function canAddVisit(place: Place | undefined): place is Place {
+  return props.canEdit && place !== undefined
+}
+
+function canRemoveVisit(placeId: PlaceId): boolean {
+  return props.canEdit && props.modelValue.includes(placeId)
+}
+
 function addVisit(): void {
-  if (props.disabled || selectedPlace.value === undefined) {
+
+  const place = selectedPlace.value
+  if (!canAddVisit(place)) {
     return
   }
-  emit('update:modelValue', [...props.modelValue, selectedPlace.value.id])
+  emit('update:modelValue', [...props.modelValue, place.id])
   selectedPlaceId.value = ''
 }
 
 function removeVisit(placeId: PlaceId): void {
-  if (props.disabled) {
+  if (!canRemoveVisit(placeId)) {
     return
   }
   emit('update:modelValue', props.modelValue.filter(id => id !== placeId))
+}
+
+function refreshPlaces(): void {
+  if (!props.canRefresh) {
+    return
+  }
+  emit('refresh')
 }
 </script>
 
@@ -56,7 +75,7 @@ function removeVisit(placeId: PlaceId): void {
         <span>{{ place.name ?? '取得できない場所' }}</span>
         <button
           type="button"
-          :disabled="disabled"
+          :disabled="!canRemoveVisit(place.id)"
           :aria-label="`${place.name ?? '取得できない場所'}を訪問予定から削除`"
           @click="removeVisit(place.id)"
         ><span aria-hidden="true">×</span></button>
@@ -64,15 +83,15 @@ function removeVisit(placeId: PlaceId): void {
     </ul>
     <div v-if="visitPlaces.some(place => place.name === undefined)" class="message message--error" role="alert">
       <span>訪問予定に対応する場所が見つかりません。場所を読み直してください。</span>
-      <Button :disabled="disabled" @click="emit('refresh')">場所をもう一度読み込む</Button>
+      <Button :disabled="!canRefresh" @click="refreshPlaces">場所をもう一度読み込む</Button>
     </div>
     <div class="visit-input__add">
       <label for="visit-place">訪問予定に追加する場所</label>
-      <select id="visit-place" v-model="selectedPlaceId" :disabled="disabled" aria-describedby="visit-input-help">
+      <select id="visit-place" v-model="selectedPlaceId" :disabled="!canEdit" aria-describedby="visit-input-help">
         <option value="" disabled>場所を選択してください</option>
         <option v-for="place in availablePlaces" :key="place.id" :value="place.id">{{ place.name }}（{{ place.locality }}）</option>
       </select>
-      <Button :disabled="disabled || !selectedPlace" @click="addVisit">訪問予定に追加</Button>
+      <Button :disabled="!canAddVisit(selectedPlace)" @click="addVisit">訪問予定に追加</Button>
     </div>
   </section>
 </template>

@@ -36,6 +36,8 @@ const isLoading = computed(() => isPending.value && !listQuery.hasData.value)
 const isRefreshing = computed(() => isPending.value && listQuery.hasData.value)
 const isEmpty = computed(() => listQuery.isSuccess.value && places.value?.length === 0)
 
+const canRefreshPlaces = computed(() => !isPending.value)
+
 
 /* ===== Synchronization / Reactions ===== */
 
@@ -52,7 +54,7 @@ listQuery.watch({
 /* ===== Actions ===== */
 
 async function refreshPlaces(): Promise<void> {
-  if (isPending.value) {
+  if (!canRefreshPlaces.value) {
     return
   }
   errorMessage.value = undefined
@@ -71,7 +73,7 @@ async function refreshPlaces(): Promise<void> {
       </header>
       <div v-if="errorMessage" class="message message--error" role="alert">
         <span>{{ errorMessage }}</span>
-        <Button :busy="isPending" @click="refreshPlaces">場所をもう一度読み込む</Button>
+        <Button :disabled="!canRefreshPlaces" :busy="isPending" @click="refreshPlaces">場所をもう一度読み込む</Button>
       </div>
       <p v-if="isLoading" role="status">場所を読み込んでいます…</p>
       <LoadingOverlay :active="isRefreshing" label="場所の一覧を再取得しています…">
@@ -83,7 +85,7 @@ async function refreshPlaces(): Promise<void> {
           </li>
         </ul>
       </LoadingOverlay>
-      <Button :busy="isPending" @click="refreshPlaces">場所の一覧を更新</Button>
+      <Button :disabled="!canRefreshPlaces" :busy="isPending" @click="refreshPlaces">場所の一覧を更新</Button>
     </section>
   </div>
 </template>

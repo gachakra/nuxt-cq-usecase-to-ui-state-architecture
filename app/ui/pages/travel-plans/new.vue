@@ -22,7 +22,6 @@ useHead({ title: '旅行プランを作成 — Michi' })
 
 /* ===== Command / Query Executions ===== */
 
-const createCommand = createCommandExecution(useTravelPlanCreateUseCase())
 const placeQuery = createQueryExecution(
   'travel-plan:create:places',
   usePlaceListUseCase(),
@@ -30,17 +29,29 @@ const placeQuery = createQueryExecution(
   { initial: 'server' },
 )
 
+const createCommand = createCommandExecution(useTravelPlanCreateUseCase())
+
 
 /* ===== View Model / Derived State ===== */
 
 const form = ref(TravelPlanContentForm.new())
 const errorMessage = ref<string>()
 const placeQueryErrorMessage = ref<string>()
+
+const isCreating = computed(() => createCommand.isPending.value)
+
 // 作成成功後は navigation 完了を待つ間も再送しない。別の完了済み flag は持たない。
-const canCreate = computed(() => (
-  !createCommand.isPending.value
+const canEdit = computed(() => (
+  !isCreating.value
   && !createCommand.isSuccess.value
-  && placeQuery.isSuccess.value
+))
+const canEditVisits = computed(() => canEdit.value && placeQuery.isSuccess.value)
+
+// 入力と異なり、取得失敗後も再試行できる。
+const canRefreshPlaces = computed(() => canEdit.value && !placeQuery.isPending.value)
+
+const canCreate = computed(() => (
+  canEditVisits.value
   && TravelPlanContentForm.isValid(form.value)
   && form.value.placeIdsToVisit.every(id => placeQuery.data.value?.some(place => place.id === id))
 ))
@@ -84,9 +95,7 @@ async function createPlan(): Promise<void> {
 }
 
 async function refreshPlaces(): Promise<void> {
-  if (placeQuery.isPending.value
-    || createCommand.isPending.value
-    || createCommand.isSuccess.value) {
+  if (!canRefreshPlaces.value) {
     return
   }
   placeQueryErrorMessage.value = undefined
@@ -99,7 +108,7 @@ function orderDates(): void {
 </script>
 
 <template>
-  <LoadingOverlay :active="createCommand.isPending.value" full-screen label="旅行プランを作成しています…">
+  <LoadingOverlay :active="isCreating" full-screen label="旅行プランを作成しています…">
     <div class="page create-page">
       <RouterLink class="text-button" :to="{ name: 'travel-plan-list' }">← 旅行プラン一覧へ戻る</RouterLink>
       <section class="workspace" aria-labelledby="create-title">
@@ -108,7 +117,7 @@ function orderDates(): void {
         <p>旅の基本情報を入力してください。</p>
         <div v-if="errorMessage" class="message message--error" role="alert">{{ errorMessage }}</div>
         <form class="create-form" @submit.prevent="createPlan">
-          <fieldset :disabled="createCommand.isPending.value || createCommand.isSuccess.value">
+          <fieldset :disabled="!canEdit">
             <legend class="sr-only">新しい旅行プランの基本情報</legend>
             <div class="field">
               <label for="create-plan-title">プラン名</label>
@@ -147,20 +156,17 @@ function orderDates(): void {
           <p v-if="placeQuery.isPending.value" role="status">場所を読み込んでいます…</p>
           <div v-if="placeQueryErrorMessage" class="message message--error" role="alert">
             <span>{{ placeQueryErrorMessage }}</span>
-            <Button :busy="placeQuery.isPending.value" @click="refreshPlaces">場所をもう一度読み込む</Button>
+            <Button :disabled="!canRefreshPlaces" :busy="placeQuery.isPending.value" @click="refreshPlaces">場所をもう一度読み込む</Button>
           </div>
           <TravelPlanVisitInput
             v-if="placeQuery.hasData.value"
             v-model="form.placeIdsToVisit"
             :places="placeQuery.data.value!"
-            :disabled="
-              !placeQuery.isSuccess.value
-              || createCommand.isPending.value
-              || createCommand.isSuccess.value
-            "
+            :can-edit="canEditVisits"
+            :can-refresh="canRefreshPlaces"
             @refresh="refreshPlaces"
           />
-          <Button class="create-form__submit" type="submit" :disabled="!canCreate" :busy="createCommand.isPending.value">作成する</Button>
+          <Button class="create-form__submit" type="submit" :disabled="!canCreate" :busy="isCreating">作成する</Button>
         </form>
       </section>
     </div>

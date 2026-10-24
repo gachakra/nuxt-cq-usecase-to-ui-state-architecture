@@ -83,9 +83,19 @@ const canEdit = computed(() => (
   && !isSaving.value
   && !updateCommand.isSuccess.value
 ))
+const canEditVisits = computed(() => canEdit.value && placeQuery.isSuccess.value)
+
+const canRefreshPlan = computed(() => !isBusy.value && !updateCommand.isSuccess.value)
+
+// Plan の取得失敗中でも Place 単独の再試行を許す。保存・遷移中は再取得しない。
+const canRefreshPlaces = computed(() => (
+  !placeQuery.isPending.value
+  && !isSaving.value
+  && !updateCommand.isSuccess.value
+))
+
 const canSave = computed(() => (
-  canEdit.value
-  && placeQuery.isSuccess.value
+  canEditVisits.value
   && TravelPlanContentForm.isValid(form.value)
   && form.value.placeIdsToVisit.every(id => placeQuery.data.value?.some(place => place.id === id))
 ))
@@ -145,7 +155,7 @@ async function savePlan(): Promise<void> {
 }
 
 async function refreshPlan(): Promise<void> {
-  if (isBusy.value) {
+  if (!canRefreshPlan.value) {
     return
   }
   errorMessage.value = undefined
@@ -153,9 +163,7 @@ async function refreshPlan(): Promise<void> {
 }
 
 async function refreshPlaces(): Promise<void> {
-  if (placeQuery.isPending.value
-    || isSaving.value
-    || updateCommand.isSuccess.value) {
+  if (!canRefreshPlaces.value) {
     return
   }
   placeQueryErrorMessage.value = undefined
@@ -184,7 +192,7 @@ function orderDates(): void {
 
         <div v-if="errorMessage" class="message message--error" role="alert">
           <span>{{ errorMessage }}</span>
-          <Button v-if="findQuery.isError.value" :busy="isBusy" @click="refreshPlan">
+          <Button v-if="findQuery.isError.value" :disabled="!canRefreshPlan" :busy="isBusy" @click="refreshPlan">
             もう一度読み込む
           </Button>
         </div>
@@ -241,13 +249,14 @@ function orderDates(): void {
         <p v-if="placeQuery.isPending.value" role="status">場所を読み込んでいます…</p>
         <div v-if="placeQueryErrorMessage" class="message message--error" role="alert">
           <span>{{ placeQueryErrorMessage }}</span>
-          <Button :busy="placeQuery.isPending.value" @click="refreshPlaces">場所をもう一度読み込む</Button>
+          <Button :disabled="!canRefreshPlaces" :busy="placeQuery.isPending.value" @click="refreshPlaces">場所をもう一度読み込む</Button>
         </div>
         <TravelPlanVisitInput
           v-if="hasPlan && placeQuery.hasData.value"
           v-model="form.placeIdsToVisit"
           :places="placeQuery.data.value!"
-          :disabled="!canEdit || !placeQuery.isSuccess.value"
+          :can-edit="canEditVisits"
+          :can-refresh="canRefreshPlaces"
           @refresh="refreshPlaces"
         />
         <div class="edit-form__actions">
