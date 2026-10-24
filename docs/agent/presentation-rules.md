@@ -140,7 +140,8 @@ export const TravelPlanRenameForm = {
 ```
 
 上記は title 一項目の Rename Form の生成例である。`TravelPlanContentForm` は別の Form で、
-title / destination / startDate / endDate / description / highlights の6項目を持ち、ID / status を含めない。
+title / destination / startDate / endDate / description / highlights の6基本項目と
+`placeIdsToVisit` を持ち、ID / status を含めない。基本情報と訪問予定は一回の保存まで未確定入力として保持する。
 `TravelPlanRenameForm.copy(source, title)` は元 Form を変更せず新しい Form を返す。
 title は必須の raw string として受け取り、空文字を保持し、trim / validation は行わない。
 
@@ -687,6 +688,20 @@ Query Data
 
 Query の `onDataUpdated` は current runtime の data synchronization / Presentation adaptation に利用できる。Command の `onSuccess` と両 watcher の `onFailure` は imperative reaction / Presentation projection に利用できる。browser-only operation は callback 側で runtime guard を行う。
 
+Execution の Error を表示用 `errorMessage` へ適応する場合は `ref` を用意し、
+`query.watch()` / `command.watch()` の `onFailure(error)` が渡す `error.userMessage` を設定する。
+Page / Widget の computed で Execution Error に `UiError.from()` を繰り返し適用しない。
+再試行開始・data 更新時のメッセージ解除は、その UI の lifecycle に合わせて所有する。
+複数 Query の failure を表示する場合、一方の data 更新だけで他方の failure を隠さない。
+
+現在の Create / Edit / Detail では、明示的な execute / refresh の直前に対応する feedback を解除する。
+表示を消すためだけに Query.clear() を呼ばず、data / status を保つ。Command の前回 error を
+保持する lifecycle と、画面の feedback 消去 timing は一致する必要がない。
+同じ Query が Nuxt の app:data:refresh 等で Page action 外から回復する場合は、onDataUpdated で
+その Query の feedback を解除してよい。Form への data synchronization とも区別する。
+Edit の Find / Update 共通 feedback は最後の failure を表示し、次の Find / Update 開始で解除する。
+Place Query の回復・再試行では、この保存・取得 feedback を解除しない。
+
 Execution State から template / computed で直接導出できるだけの loading / status 等を watcher で別 state に複製しない。
 
 ## 13. UI feedback
@@ -705,6 +720,20 @@ focus を抑止し、領域外は操作できる。Full-screen は native `dialo
 document の inert semantics を利用する。Tab / Escape で解除せず、CSS で document scroll を止める。
 inactive / unmount で dialog を終了する。`canEdit` / `canSave`、直接 submit の guard、Button の
 `busy` は Overlay と独立して保持する。独立 spinner の利用要件がなければ分離しない。
+
+操作可否は、その workflow を所有する Page / Widget が `canSave` / `canRefreshPlaces` 等の
+意味を持つ computed として一度定義する。template は `:disabled="!canSave"`、handler は
+`if (!canSave.value) return` のように同じ判定を参照し、同じ条件式を別々に記述しない。
+`disabled` は利用者へ操作不可を示し、handler guard は DOM 更新前の再呼び出しや
+直接 submit 等でも操作を開始しないために保持する。単純な field 入力のすべてへ
+機械的に guard を追加することは要求しない。
+
+入力・保存・再取得の条件は区別する。例えば Place の入力は取得成功を要するが、再取得は
+失敗状態でも許可する。子 Widget へ委譲するときも、この二つを別の可否として渡す。
+項目の削除等、対象によって条件が変わる場合は `canRemoveVisit(placeId)` のような
+predicate を template と handler で共有する。`busy` は処理中の表示も担うため、
+明示的な操作可否と併用してよい。これは UI の実行方針であり、CommandExecution 全体の
+多重実行を禁止したり Server の競合制御を代替したりするものではない。
 
 Toast は Page / PageModel が `watchCommandExecution(...).onSuccess` 等から追加する imperative
 UI reaction。Application / Infrastructure / Execution / Context Presenter 内で直接操作しない。
@@ -732,8 +761,9 @@ library が identity / timer / rendering を所有する。`support/` / `framewo
 この browser-only factory を `Toast.use()` から呼ばず、API の取得で library を再初期化しない。
 通知ごとの設定 `ToastNotificationOptions` と `ui/feedback/` の ownership は維持する。
 
-標準は Close Button による明示終了、自動消去なし、本文 click で閉じない。
-通知ごとの時間指定は最低 15 秒、Hover で timer を停止する。表示件数の制限を設けず、
+標準は success が2500msで自動消去、error は自動消去なし。両方で Close Button と本文 click による終了を有効にする。
+通知ごとの `autoClose: false` は自動消去なし、正の有限値は指定時間（ms）を使い、0以下 / 非有限値は自動消去なしとする。
+Hover / window focus loss では library の timer を停止する。表示件数の制限を設けず、
 `limit` は指定しない。件数による Queue 待機や押し出しは行わず、新しい通知を上へ追加する。
 同じ type / message でも呼び出しごとに独立した通知を追加し、
 2 回の Command completion を文言の一致だけで 1 件へまとめない。

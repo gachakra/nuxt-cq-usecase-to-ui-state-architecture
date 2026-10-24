@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { definePageMeta, useHead, useRoute } from '#imports'
+import { definePageMeta, navigateTo, useHead, useRoute } from '#imports'
 import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
+import { usePlaceListUseCase } from '~/contexts/TravelPlanner/kernel/Place/usecases/usePlaceListUseCase'
 import { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
 import { TravelPlanContentForm } from '~/contexts/TravelPlanner/kernel/TravelPlan/presentation/view-models/TravelPlanContentForm'
 import { useTravelPlanFindUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanFindUseCase'
@@ -13,6 +14,7 @@ import Button from '~/ui/components/Button.vue'
 import { ButtonVariant } from '~/ui/components/ButtonVariant'
 import LoadingOverlay from '~/ui/components/LoadingOverlay.vue'
 import { Toast } from '~/ui/feedback/Toast'
+import TravelPlanVisitInput from '~/ui/widgets/TravelPlanVisitInput.vue'
 
 
 /* ===== Meta ===== */
@@ -47,6 +49,12 @@ const findQuery = createQueryExecution(
   { initial: 'server' },
 )
 const updateCommand = createCommandExecution(updateUseCase)
+const placeQuery = createQueryExecution(
+  `travel-plan:edit:places:${planId}`,
+  usePlaceListUseCase(),
+  () => undefined,
+  { initial: 'server' },
+)
 
 
 /* ===== View Model / Derived State ===== */
@@ -54,7 +62,10 @@ const updateCommand = createCommandExecution(updateUseCase)
 // ページ内だけの未保存入力。取得前から blank Form を表示し、SSR / hydration を含む
 // 取得 data の反映は Query watcher が行う。Form の存在は取得成功や保存可否を意味しない。
 const form = ref(TravelPlanContentForm.fromPlan(findQuery.data.value))
+// Find / Update の最後の failure を表示し、次の明示的な取得・保存開始で解除する。
+// Place の取得・再試行はこの feedback を変更しない。
 const errorMessage = ref<string>()
+const placeQueryErrorMessage = ref<string>()
 
 const isFetching = computed(() => findQuery.isPending.value)
 const isSaving = computed(() => updateCommand.isPending.value)
@@ -66,15 +77,45 @@ const isBusy = computed(() => isFetching.value || isSaving.value)
 const formDataReady = computed(() => (
   findQuery.isSuccess.value && findQuery.hasData.value
 ))
-const canEdit = computed(() => formDataReady.value && !isSaving.value)
-const canSave = computed(() => canEdit.value && TravelPlanContentForm.isValid(form.value))
+const hasPlan = computed(() => findQuery.hasData.value)
+const canEdit = computed(() => (
+  formDataReady.value
+  && !isSaving.value
+  && !updateCommand.isSuccess.value
+))
+const canEditVisits = computed(() => canEdit.value && placeQuery.isSuccess.value)
+
+const canRefreshPlan = computed(() => !isBusy.value && !updateCommand.isSuccess.value)
+
+// Plan の取得失敗中でも Place 単独の再試行を許す。保存・遷移中は再取得しない。
+const canRefreshPlaces = computed(() => (
+  !placeQuery.isPending.value
+  && !isSaving.value
+  && !updateCommand.isSuccess.value
+))
+
+const canSave = computed(() => (
+  canEditVisits.value
+  && TravelPlanContentForm.isValid(form.value)
+  && form.value.placeIdsToVisit.every(id => placeQuery.data.value?.some(place => place.id === id))
+))
 
 
 /* ===== Synchronization / Reactions ===== */
 
+placeQuery.watch({
+  // Nuxt の app:data:refresh 等、Page action 外から同じ Query が回復した場合も解除する。
+  onDataUpdated() {
+    placeQueryErrorMessage.value = undefined
+  },
+  onFailure(error) {
+    placeQueryErrorMessage.value = error.userMessage
+  },
+})
+
 findQuery.watch({
   onDataUpdated(data) {
-    // 初期取得・保存後・ボタン操作による再取得の data で Form を置き換える。
+    // 初期取得・ボタン操作による再取得の data で Form を置き換える。
     form.value = TravelPlanContentForm.fromPlan(data)
   },
   onFailure(error) {
@@ -84,10 +125,14 @@ findQuery.watch({
 
 updateCommand.watch({
   onSuccess() {
-    // Update の成功は refresh failure でも保持する。復旧は Query の再取得で行う。
-    // Form 更新は Query watcher に集約し、refresh 中・失敗中の入力は canEdit で停止する。
     toast.success('保存しました。')
-    void refreshPlan()
+
+    if (import.meta.server) {
+      return
+    }
+
+    // 保存後は詳細へ戻る。遷移完了までは Command の success state で再送を抑止する。
+    void navigateTo({ name: 'travel-plan-detail', params: { id: planId } })
   },
   onFailure(error) {
     errorMessage.value = error.userMessage
@@ -101,7 +146,6 @@ async function savePlan(): Promise<void> {
   if (!canSave.value) {
     return
   }
-
   errorMessage.value = undefined
 
   await updateCommand.execute(
@@ -111,18 +155,26 @@ async function savePlan(): Promise<void> {
 }
 
 async function refreshPlan(): Promise<void> {
-  if (isBusy.value) {
+  if (!canRefreshPlan.value) {
     return
   }
-
   errorMessage.value = undefined
   await findQuery.refresh()
+}
+
+async function refreshPlaces(): Promise<void> {
+  if (!canRefreshPlaces.value) {
+    return
+  }
+  placeQueryErrorMessage.value = undefined
+  await placeQuery.refresh()
 }
 
 function orderDates(): void {
   // 通常の v-model は input で同期され、その後の change で最新の Form を調整する。
   form.value = TravelPlanContentForm.orderDates(form.value)
 }
+
 </script>
 
 <template>
@@ -140,14 +192,14 @@ function orderDates(): void {
 
         <div v-if="errorMessage" class="message message--error" role="alert">
           <span>{{ errorMessage }}</span>
-          <Button v-if="findQuery.isError.value" :busy="isBusy" @click="refreshPlan">
+          <Button v-if="findQuery.isError.value" :disabled="!canRefreshPlan" :busy="isBusy" @click="refreshPlan">
             もう一度読み込む
           </Button>
         </div>
         <p v-if="isFetching" role="status">旅行プランを読み込んでいます…</p>
 
         <LoadingOverlay :active="isFetching && findQuery.hasData.value" label="旅行プランを読み込んでいます…">
-          <form class="edit-form" @submit.prevent="savePlan">
+          <form id="travel-plan-content-form" class="edit-form" @submit.prevent="savePlan">
             <fieldset :disabled="!canEdit">
               <legend class="visually-hidden">編集可能な基本情報</legend>
 
@@ -191,12 +243,25 @@ function orderDates(): void {
                 </Button>
               </fieldset>
 
-              <div class="edit-form__actions">
-                <Button type="submit" :busy="isBusy" :disabled="!canSave">{{ isSaving ? '保存中' : '保存する' }}</Button>
-              </div>
             </fieldset>
           </form>
         </LoadingOverlay>
+        <p v-if="placeQuery.isPending.value" role="status">場所を読み込んでいます…</p>
+        <div v-if="placeQueryErrorMessage" class="message message--error" role="alert">
+          <span>{{ placeQueryErrorMessage }}</span>
+          <Button :disabled="!canRefreshPlaces" :busy="placeQuery.isPending.value" @click="refreshPlaces">場所をもう一度読み込む</Button>
+        </div>
+        <TravelPlanVisitInput
+          v-if="hasPlan && placeQuery.hasData.value"
+          v-model="form.placeIdsToVisit"
+          :places="placeQuery.data.value!"
+          :can-edit="canEditVisits"
+          :can-refresh="canRefreshPlaces"
+          @refresh="refreshPlaces"
+        />
+        <div class="edit-form__actions">
+          <Button type="submit" form="travel-plan-content-form" :busy="isBusy" :disabled="!canSave">{{ isSaving ? '保存中' : '保存する' }}</Button>
+        </div>
       </section>
     </div>
   </LoadingOverlay>

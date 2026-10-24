@@ -33,6 +33,7 @@ const plan = TravelPlan.create({
   destination: '直島',
   endDate: '2026-10-14',
   highlights: ['美術館'],
+  visits: [],
   id: TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651789'),
   startDate: '2026-10-11',
   status: TravelPlanStatus.Draft,
@@ -149,7 +150,7 @@ function repositoryStub(
     create: async information => TravelPlan.create({ ...plan, ...information }),
     findById: async () => plan,
     rename: async (_id, title) => TravelPlan.create({ ...plan, title }),
-    update: async (_id, content) => TravelPlan.create({ ...content, id: plan.id, status: plan.status }),
+    update: async (_id, content, placeIds) => TravelPlan.create({ ...content, id: plan.id, status: plan.status, visits: placeIds.map(placeId => ({ travelPlanId: plan.id, placeId })) }),
     ...overrides,
   }
 }

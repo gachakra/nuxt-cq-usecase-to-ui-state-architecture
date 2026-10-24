@@ -24,8 +24,8 @@ import { useTravelPlanListUseCase } from '~/contexts/TravelPlanner/kernel/Travel
 import { HttpApiClient } from '~/support/Http/HttpApiClient'
 import { Loggers } from '~/support/Logging/Loggers'
 
-const body = { plan_title: '新しい旅行', destination: '東京', start_date: '2027-04-01', end_date: '2027-04-02', highlights: [] }
-const input: TravelPlanInput = { description: undefined, title: body.plan_title, destination: body.destination, startDate: body.start_date, endDate: body.end_date, highlights: [] }
+const body = { plan_title: '新しい旅行', destination: '東京', start_date: '2027-04-01', end_date: '2027-04-02', highlights: [], place_ids_to_visit: [] }
+const input: TravelPlanInput = { description: undefined, title: body.plan_title, destination: body.destination, startDate: body.start_date, endDate: body.end_date, highlights: [], placeIdsToVisit: [] }
 let server: Server
 let baseURL: string
 let repository: TravelPlanHttpApi

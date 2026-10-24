@@ -27,5 +27,6 @@ export const TravelPlanContentFormValidation = {
       && DateTimes.isValidYmd(form.endDate)
       && form.startDate <= form.endDate
       && form.highlights.every(highlight => highlight.length >= 1)
+      && new Set(form.placeIdsToVisit).size === form.placeIdsToVisit.length
   },
 } as const

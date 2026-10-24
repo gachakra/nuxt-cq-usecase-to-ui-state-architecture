@@ -1,4 +1,4 @@
-import type { TravelPlan } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlan'
+import { TravelPlan } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlan'
 import type { TravelPlanRepository } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/repositories/TravelPlanRepository'
 import { TravelPlanTitle } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/value-objects/TravelPlanTitle'
 import { useTravelPlanRepository } from '~/contexts/TravelPlanner/kernel/TravelPlan/providers/travelPlanRepository'
@@ -9,7 +9,7 @@ import { DateTimes } from '~/support/DateTime/DateTimes'
 
 /**
  * 旅行プランを作成する stateless な Application Operation。ID を生成せず、
- * 検証した基本情報を Repository へ渡して、Server が確定した結果を返す。
+ * 検証した基本情報と Place ID を Repository へ渡して、一括確定した結果を返す。
  */
 class TravelPlanCreateUseCase implements CommandUseCase<[input: TravelPlanInput], TravelPlan> {
 
@@ -21,7 +21,10 @@ class TravelPlanCreateUseCase implements CommandUseCase<[input: TravelPlanInput]
    */
   public async execute(input: TravelPlanInput): Promise<TravelPlan> {
     try {
+      const { placeIdsToVisit, ...content } = input
+
       const title = TravelPlanTitle.parse(input.title)
+      TravelPlan.assertUniquePlaces(placeIdsToVisit)
 
       if (input.destination.length === 0
         || !DateTimes.isValidYmd(input.startDate)
@@ -31,7 +34,7 @@ class TravelPlanCreateUseCase implements CommandUseCase<[input: TravelPlanInput]
         throw new TypeError('Invalid travel plan creation information.')
       }
 
-      return await this.repository.create({ ...input, title })
+      return await this.repository.create({ ...content, title }, placeIdsToVisit)
     }
     catch (error) {
       throw TravelPlanCreateUseCaseError.from(error)

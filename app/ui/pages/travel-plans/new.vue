@@ -3,12 +3,15 @@ import { definePageMeta, navigateTo, useHead } from '#imports'
 import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
+import { usePlaceListUseCase } from '~/contexts/TravelPlanner/kernel/Place/usecases/usePlaceListUseCase'
 import { TravelPlanContentForm } from '~/contexts/TravelPlanner/kernel/TravelPlan/presentation/view-models/TravelPlanContentForm'
 import { useTravelPlanCreateUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanCreateUseCase'
 import { createCommandExecution } from '~/framework/cq-execution/command/createCommandExecution'
+import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
 import Button from '~/ui/components/Button.vue'
 import { ButtonVariant } from '~/ui/components/ButtonVariant'
 import LoadingOverlay from '~/ui/components/LoadingOverlay.vue'
+import TravelPlanVisitInput from '~/ui/widgets/TravelPlanVisitInput.vue'
 
 
 /* ===== Meta ===== */
@@ -17,7 +20,14 @@ definePageMeta({ name: 'travel-plan-create' })
 useHead({ title: '旅行プランを作成 — Michi' })
 
 
-/* ===== Command Execution ===== */
+/* ===== Command / Query Executions ===== */
+
+const placeQuery = createQueryExecution(
+  'travel-plan:create:places',
+  usePlaceListUseCase(),
+  () => undefined,
+  { initial: 'server' },
+)
 
 const createCommand = createCommandExecution(useTravelPlanCreateUseCase())
 
@@ -26,13 +36,38 @@ const createCommand = createCommandExecution(useTravelPlanCreateUseCase())
 
 const form = ref(TravelPlanContentForm.new())
 const errorMessage = ref<string>()
+const placeQueryErrorMessage = ref<string>()
+
+const isCreating = computed(() => createCommand.isPending.value)
+
 // 作成成功後は navigation 完了を待つ間も再送しない。別の完了済み flag は持たない。
+const canEdit = computed(() => (
+  !isCreating.value
+  && !createCommand.isSuccess.value
+))
+const canEditVisits = computed(() => canEdit.value && placeQuery.isSuccess.value)
+
+// 入力と異なり、取得失敗後も再試行できる。
+const canRefreshPlaces = computed(() => canEdit.value && !placeQuery.isPending.value)
+
 const canCreate = computed(() => (
-  !createCommand.isPending.value && !createCommand.isSuccess.value && TravelPlanContentForm.isValid(form.value)
+  canEditVisits.value
+  && TravelPlanContentForm.isValid(form.value)
+  && form.value.placeIdsToVisit.every(id => placeQuery.data.value?.some(place => place.id === id))
 ))
 
 
 /* ===== Synchronization / Reactions ===== */
+
+placeQuery.watch({
+  // Nuxt の app:data:refresh 等、Page action 外から同じ Query が回復した場合も解除する。
+  onDataUpdated() {
+    placeQueryErrorMessage.value = undefined
+  },
+  onFailure(error) {
+    placeQueryErrorMessage.value = error.userMessage
+  },
+})
 
 createCommand.watch({
   onSuccess(created) {
@@ -52,12 +87,19 @@ createCommand.watch({
 /* ===== Actions ===== */
 
 async function createPlan(): Promise<void> {
-
   if (!canCreate.value) {
     return
   }
   errorMessage.value = undefined
   await createCommand.execute(TravelPlanContentForm.toInput(form.value))
+}
+
+async function refreshPlaces(): Promise<void> {
+  if (!canRefreshPlaces.value) {
+    return
+  }
+  placeQueryErrorMessage.value = undefined
+  await placeQuery.refresh()
 }
 
 function orderDates(): void {
@@ -66,7 +108,7 @@ function orderDates(): void {
 </script>
 
 <template>
-  <LoadingOverlay :active="createCommand.isPending.value" full-screen label="旅行プランを作成しています…">
+  <LoadingOverlay :active="isCreating" full-screen label="旅行プランを作成しています…">
     <div class="page create-page">
       <RouterLink class="text-button" :to="{ name: 'travel-plan-list' }">← 旅行プラン一覧へ戻る</RouterLink>
       <section class="workspace" aria-labelledby="create-title">
@@ -75,7 +117,7 @@ function orderDates(): void {
         <p>旅の基本情報を入力してください。</p>
         <div v-if="errorMessage" class="message message--error" role="alert">{{ errorMessage }}</div>
         <form class="create-form" @submit.prevent="createPlan">
-          <fieldset :disabled="createCommand.isPending.value || createCommand.isSuccess.value">
+          <fieldset :disabled="!canEdit">
             <legend class="sr-only">新しい旅行プランの基本情報</legend>
             <div class="field">
               <label for="create-plan-title">プラン名</label>
@@ -110,8 +152,21 @@ function orderDates(): void {
               </div>
               <Button type="button" :variant="ButtonVariant.Secondary" @click="form.highlights.push('')">ハイライトを追加</Button>
             </div>
-            <Button type="submit" :disabled="!canCreate" :busy="createCommand.isPending.value">作成する</Button>
           </fieldset>
+          <p v-if="placeQuery.isPending.value" role="status">場所を読み込んでいます…</p>
+          <div v-if="placeQueryErrorMessage" class="message message--error" role="alert">
+            <span>{{ placeQueryErrorMessage }}</span>
+            <Button :disabled="!canRefreshPlaces" :busy="placeQuery.isPending.value" @click="refreshPlaces">場所をもう一度読み込む</Button>
+          </div>
+          <TravelPlanVisitInput
+            v-if="placeQuery.hasData.value"
+            v-model="form.placeIdsToVisit"
+            :places="placeQuery.data.value!"
+            :can-edit="canEditVisits"
+            :can-refresh="canRefreshPlaces"
+            @refresh="refreshPlaces"
+          />
+          <Button class="create-form__submit" type="submit" :disabled="!canCreate" :busy="isCreating">作成する</Button>
         </form>
       </section>
     </div>
@@ -152,6 +207,10 @@ fieldset {
 
 .create-form {
   margin-top: 32px;
+}
+
+.create-form__submit {
+  margin-top: 24px;
 }
 
 .field {

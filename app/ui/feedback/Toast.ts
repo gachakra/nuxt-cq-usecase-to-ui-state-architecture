@@ -4,7 +4,8 @@ import type { App, InjectionKey } from 'vue'
 import type { UiError } from '~/framework/error/UiError'
 
 /**
- * 通知ごとの消去時間。省略 / false は明示 Close、時間指定は最低 15 秒とする。
+ * 通知ごとの消去時間。省略時は success が2500ms、error は自動消去しない。
+ * false は自動消去なし、正の有限値はその時間（ms）で消去する。
  */
 export interface ToastNotificationOptions {
   readonly autoClose?: false | number

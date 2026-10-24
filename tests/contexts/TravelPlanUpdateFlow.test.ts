@@ -144,6 +144,7 @@ describe('TravelPlanContentForm の blank 生成', () => {
       destination: '',
       endDate: '',
       highlights: [],
+      placeIdsToVisit: [],
       startDate: '',
       title: '',
     })

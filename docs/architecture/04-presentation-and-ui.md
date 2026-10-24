@@ -241,6 +241,18 @@ Query Data
 
 Feedback message、Form、selection は Execution State の重複 ではなく purpose-specific state。
 
+現在の Create / Edit / Detail の Error 文言は watcher の `onFailure` から受け取り、
+次の対応する明示 execute / refresh の直前に消す。Query の data / status は表示消去のために reset しない。
+Nuxt の `app:data:refresh` 等が Page action 外から同じ Query を回復させた場合は、
+`onDataUpdated` でもその Query の古い feedback を解除する。data 更新だけで別操作の failure を隠さない。
+Edit の Find / Update 共通表示は最後の failure を表し、次の Find / Update 開始で解除する。
+Place Query の再試行・回復はその Place 用 feedback だけを対象とし、未保存 Form と保存 failure は保持する。
+
+この節は現行の PR #44 実装での Feedback Lifecycle を記述する。
+`refreshNuxtData` の原則不使用、手動更新 UI の削減、Query / Command 共通の Error Toast、
+read-only `errorMessage` API は [Query 再取得と Error Feedback](planned/query-refresh-and-error-feedback.md) に
+**未決の提案**として分離する。現行の `onFailure -> ref` を直ちに禁止するものではない。
+
 ## UI feedback（Loading / Toast）
 
 共通 Component は role で命名し、`App` prefix は必須にしない。`Button.vue` / `ButtonVariant.ts` は
@@ -258,6 +270,11 @@ Full-screen は browser の native modal dialog で pointer / keyboard / focus �
 `role="status"` と label を提供し、Tab / Escape を抑止、document scroll を CSS で lock する。
 inactive / unmount で UI blocking を解除する。Operation の cancel / ordering / 多重実行は所有せず、
 既存の handler guard / `canSave` / Button `busy` を維持する。
+
+操作可否は Page / Widget が `canSave` / `canRefreshPlaces` 等として一度定義し、
+template の disabled と handler の guard で同じ判定を利用する。DOM 更新前の再呼び出しも
+handler で抑止する。入力・保存・再取得は別の操作であり、取得失敗からの再取得を
+入力不可と混同しない。項目ごとの操作では対象を受け取る predicate を共有してよい。
 
 Global Toast の state owner はライブラリでよい。現在は `vue3-toastify` 0.2.9 を採用し、
 `app/ui/feedback/Toast` が UI 用の薄い API / DI boundary を提供する。
@@ -281,10 +298,10 @@ cleanup 登録を伴う。`Toast.use()` は登録済み API の取得に留め�
 
 | 設定 | 現在の方針 / library option |
 | --- | --- |
-| Close | `closeButton: true`、本文 click では閉じない (`closeOnClick: false`) |
-| 標準の時間 | `autoClose: false`、明示的に閉じる |
-| 通知ごとの時間 | adapter の `autoClose` に最低 15 秒を指定可能 |
-| Hover | `pauseOnHover: true`、CSS timer を停止する |
+| Close | `closeButton: true`、success / error とも本文 click でも閉じる (`closeOnClick: true`) |
+| 標準の時間 | success は2500ms、error は `false` で明示的に閉じる |
+| 通知ごとの時間 | `false` または正の有限値（ms）で上書き可能。0以下 / 非有限値は自動消去しない |
+| Hover | `pauseOnHover: true` / `pauseOnFocusLoss: true`、Hover / window focus loss 中は CSS timer を停止する |
 | 件数 | `multiple: true`、`limit` を指定しない。全件を表示対象とし、件数による待機・押し出しは行わない |
 | 並び順 | `newestOnTop: true`、新しい通知を上へ追加する |
 | 表示領域 | viewport 内に収まる高さと縦スクロール。古い通知も直接閲覧・個別 Close できる |
@@ -292,13 +309,16 @@ cleanup 登録を伴う。`Toast.use()` は登録済み API の取得に留め�
 | 内容 | `dangerouslyHTMLString: false`、Error は `UiError.userMessage` だけを渡す |
 | Lifetime | `clearOnUrlChange: false`、SPA navigation をまたぐ。full browser reload で復元しない |
 
-同じ成功 message でも、2 回送信して成功したら 2 件通知する。原則、利用者が × を押すまで残す。
+同じ成功 message でも、2 回送信して成功したら 2 件通知する。それぞれの通知が独立した timer / Close を持つ。
 表示件数の制限、独自の重複排除・件数管理・通知の押し出し処理は設けない。
 画面を占有しすぎる等の UX 問題が実際に生じた時点で再検討する。
 
 TravelPlan Rename / Update の成功は watcher から Toast に通知し、同じ内容の Page-local success
-message は重複表示しない。Update success 後の Query refresh failure は保存の取り消しを意味せず、
-成功 Toast を保持して既存の Query Error / Retry UI で復旧する。
+message は重複表示しない。Edit の Update success 後は詳細へ SPA 遷移し、遷移完了までは
+Command の success state から再編集・再保存を抑止する。離脱する Edit Query は refresh せず、
+Detail が独立した Query で保存済み data を取得する。Detail の取得失敗は保存の取り消しを意味せず、
+Update を再送せずに Detail の Query Error / Retry UI で復旧する。
+Toast 自体は設定された時間で終了する。
 UseCase / Repository / Infrastructure / Execution は Toast API を知らない。
 
 保証対象は「Command completion で表示済みの Toast が SPA navigation 後も残る」まで。

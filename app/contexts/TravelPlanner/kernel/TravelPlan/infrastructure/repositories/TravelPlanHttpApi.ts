@@ -12,6 +12,7 @@ import { HttpApiClient } from '~/support/Http/HttpApiClient'
 import { HttpMethod } from '~/support/Http/HttpMethod'
 import { TravelPlanCreateRequestSchema } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/schemas/TravelPlanCreateRequestSchema'
 import { TravelPlanListResponseSchema } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/schemas/TravelPlanListResponseSchema'
+import type { PlaceId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/PlaceId'
 
 /**
  * TravelPlanRepository port を HTTP API で直接実現する Context Infrastructure adapter。
@@ -44,10 +45,10 @@ export class TravelPlanHttpApi implements TravelPlanRepository {
   /**
    * ID を指定せず作成する。Server が発行した ID を含む response を Domain として返す。
    */
-  public async create(content: TravelPlanContent): Promise<TravelPlan> {
+  public async create(content: TravelPlanContent, placeIdsToVisit: readonly PlaceId[]): Promise<TravelPlan> {
     try {
       const response = await this.httpClient.request('/api/travel-plans', {
-        body: TravelPlanMapper.toCreateRequest(content),
+        body: TravelPlanMapper.toCreateRequest(content, placeIdsToVisit),
         method: HttpMethod.Post,
         requestSchema: TravelPlanCreateRequestSchema,
         responseSchema: TravelPlanResponseSchema,
@@ -100,16 +101,17 @@ export class TravelPlanHttpApi implements TravelPlanRepository {
   }
 
   /**
-   * 既存 Plan の全 Content を PUT で置換する。Rename の title-only PATCH とは区別する。
+   * 既存 Plan の全 Content / 訪問予定を一回の PUT で置換する。Rename の PATCH とは区別する。
    * description の省略 / undefined も Mapper が明示 null にし、既存の説明を消去する。
    * parse timing は HttpApiClient が所有する。
    */
-  public async update(id: TravelPlanId,
-                      content: TravelPlanContent)
-      : Promise<TravelPlan> {
-
+  public async update(
+    id: TravelPlanId,
+    content: TravelPlanContent,
+    placeIdsToVisit: readonly PlaceId[],
+  ): Promise<TravelPlan> {
     try {
-      const request = TravelPlanMapper.toUpdateRequest(content)
+      const request = TravelPlanMapper.toUpdateRequest(content, placeIdsToVisit)
 
       const response = await this.httpClient.request(
           this.pathFor(id), {

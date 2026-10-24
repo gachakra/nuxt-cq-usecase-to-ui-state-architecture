@@ -26,7 +26,7 @@ TravelPlan の基本情報編集で、次を concrete Vertical Slice として�
 - Form の description の空入力を present + undefined に変換し、Server 適用・再取得まで値なしを保持する。
 - whitespace を含む description と、highlights の [] をそのまま保存・再取得する。
 - PATCH は strict title-only Rename に限定し、全 Content 編集は PUT へ分離する。PUT の省略 / 不正値 / unknown ID は保存しない。
-- 保存後の再取得失敗では Form と復旧導線を保持し、再取得成功時に Form を最新データへ置換する。
+- 保存成功後は詳細へ SPA 遷移する。遷移先の取得失敗は保存と区別し、Detail の Retry で復旧する。
 
 現在の実装と検証経路は [Implementation Notes](../../implementation-notes.md#travelplanner--contentform--http-operationpr-41) を参照する。
 HTTP / JSON / Server apply は `tests/contexts/TravelPlanUpdateFlow.test.ts`、画面の復旧操作と Query identity は

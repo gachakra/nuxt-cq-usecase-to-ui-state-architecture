@@ -520,7 +520,11 @@ const isSaving = computed(() => updateCommand.isPending.value)
 const formDataReady = computed(() => (
   findQuery.isSuccess.value && findQuery.hasData.value
 ))
-const canEdit = computed(() => formDataReady.value && !isSaving.value)
+const canEdit = computed(() => (
+  formDataReady.value
+  && !isSaving.value
+  && !updateCommand.isSuccess.value
+))
 const canSave = computed(() => canEdit.value && TravelPlanContentForm.isValid(form.value))
 ```
 
@@ -532,16 +536,17 @@ retained Form の存在とは別に判断し、provenance / baseline 用の別 `
 | --- | --- | --- | --- |
 | 初回 Query 未取得・pending | blank Form を表示 | false | false |
 | 初回 Query failure | blank Form を保持 | false | false |
-| Query success、invalid Form、Command は実行中でない | 取得値または現在の入力を表示 | true | false |
-| Query success、valid Form、Command は実行中でない | 取得値または現在の入力を表示 | true | true |
+| Query success、invalid Form、Command は idle / failure | 取得値または現在の入力を表示 | true | false |
+| Query success、valid Form、Command は idle / failure | 取得値または現在の入力を表示 | true | true |
 | refresh pending | 現在の Form を保持 | false | false |
 | refresh failure | 現在の Form を保持 | false | false |
 | Update Command pending | 現在の Form を保持 | false | false |
 | Update Command failure、Query は success | 入力を保持して再編集可能 | true | Form validity に応じる |
+| Update Command success、詳細への遷移中 | 離脱まで現在の Form を保持 | false | false |
 
 fieldset は `!canEdit`、保存ボタンは `!canSave` で disable する。invalid Form でも入力を修正できるよう、
 fieldset の条件に `canSave` を使わない。`savePlan()` の入口も同じ `canSave` で guard し、
-直接 submit された場合や Command pending 中の二重送信も抑止する。dirty は保存条件に含めない。
+直接 submit された場合や Command pending 中・成功後の遷移中の二重送信も抑止する。dirty は保存条件に含めない。
 
 ### Data synchronization / refresh / recovery
 
@@ -550,16 +555,17 @@ Form は初回取得前から常時表示する。SSR / hydration を含む取�
 同期 callback は data 更新後、status が success になる前に呼ばれ得るため、
 callback 内に `isSuccess` / `canSave` の guard を加えない。
 
-再取得は保存成功後と取得失敗時のボタン操作で行い、編集中の自動 refresh は導入していない。
+Edit Query の再取得は取得失敗時のボタン操作で行い、編集中の自動 refresh は導入していない。
 `refreshPlan()` は Query / Command が実行中の間だけ抑止し、`canEdit` / `canSave` や Form validity を
 再取得の前提にしない。failure でも Form と error feedback / 再取得導線を保持し、
 recovery の data で Form を置換して、最新の lifecycle と validity から操作可否を導出する。
 
-Update success は Global Toast で「保存しました。」を表示し、関連 Query を refresh する synchronization point とする。
-その後の GET failure でも保存成功 feedback と Form を保持し、取得失敗の feedback と
-再取得ボタンを表示する。復旧のために Update を再送せず、Query だけを refresh する。
+Update success は Global Toast で「保存しました。」を表示し、詳細へ SPA 遷移する synchronization point とする。
+Edit Query は refresh せず、Detail が独立した Query で保存済み data を取得する。
+その GET failure は保存の取り消しを意味しない。復旧のために Update を再送せず、
+Detail の取得失敗の feedback と再取得ボタンから Query だけを refresh する。
 保存開始時と再取得開始時に前回の Page-local error feedback を解除する。
-成功 Toast は利用者が閉じるまで SPA navigation を含めて保持する。保存中は `isSaving` から導出した
+成功 Toast は SPA navigation をまたぎ、2500ms の timer または click / Close で終了する。保存中は `isSaving` から導出した
 Full-screen Loading Overlay、retained Query data の再取得中は Local Overlay を表示する。
 Overlay は既存の `canEdit` / `canSave` / 直接 submit guard を置き換えない。
 
@@ -600,7 +606,8 @@ Form 全体の validity は前提にしない。編集用の入力表現を調�
 - `tests/contexts/TravelPlanPresentation.test.ts` / `tests/support/DateTimes.test.ts`: content validity、
   pure な日付交換、実在性・format・閏年・月末等の境界条件。
 - `tests/ui/TravelPlanPages.test.ts`: 実 Page / Button と DOM event による操作抑止、直接 submit、
-  invalid Form の修正、Query recovery、二重送信抑止、Update success と GET failure の区別、両日付の input → change。
+  invalid Form の修正、Query recovery、保存中・詳細への遷移中の二重送信抑止、
+  Update success と遷移先 Detail の GET failure / Retry の区別、両日付の input → change。
 - `tests/contexts/TravelPlanUpdateFlow.test.ts`: HTTP / JSON を含む既存 Update・Value Semantics・Rename の回帰。
 
 これらは Nuxt AsyncData を test double で代替する unit / page / HTTP flow test。

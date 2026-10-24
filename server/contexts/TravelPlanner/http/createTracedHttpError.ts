@@ -15,6 +15,8 @@ interface TracedHttpErrorOptions {
   readonly statusCode: number
 
   readonly statusMessage: string
+
+  readonly subject?: 'TravelPlan' | 'Place' | 'TravelPlanVisit'
 }
 
 /**
@@ -33,7 +35,7 @@ export function createTracedHttpError(
     ?? TraceId.parse('missing-trace-id')
 
   const logError = new Error(
-    `[TravelPlanner/TravelPlan] ${options.code} (traceId: ${traceId})`,
+    `[TravelPlanner/${options.subject ?? 'TravelPlan'}] ${options.code} (traceId: ${traceId})`,
     { cause: options.error },
   )
 

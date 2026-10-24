@@ -170,10 +170,10 @@ app/
 
 複数箇所から使われること自体は `framework/` へ移す理由にならない。
 
+
 ## 3. Context boundary
 
-現在の Context は `TravelPlanner`、Kernel は `TravelPlan`。Client は
-`app/contexts/TravelPlanner/kernel/TravelPlan/` に配置する。
+最上位の Domain Boundary は Context。現在の Context は `TravelPlanner`、Kernel は `TravelPlan` / `Place`。
 
 ```text
 Context
@@ -182,25 +182,41 @@ Context
 └─ shared/
 ```
 
-- Kernel は Context 内の irreducible Core Domain。
-- Domain / Repository / UseCase 等の responsibility が単一 Kernel の Domain vocabulary だけで意味を説明できるなら Kernel に置く。
-- 同一 Context 内の別 Kernel の Domain concept を組み合わせないと responsibility が成立しない場合のみ Capability を導入する。
-- 単なる technical utility import / reuse を Capability 導入理由にしない。
-- `Capability → Kernel` のみ許可する。
-- `Kernel → Capability` は禁止する。
-- Kernel / Capability は Layer 名ではない。
+Kernel は Bounded Context と同義ではなく、Context 内で基本 Domain Concept を所有する。複数 Kernel の Concept を含んでも基本的な意味なら Kernel のままにできる。現行の Capability は複数 Kernel を組み合わせる**独立業務目的**が必要になったときに導入する。`Capability → Kernel` は許可、`Kernel → Capability` は禁止。単一 Kernel Capability / Capability → Capability は Planned Proposal のまま。
 
-Kernel / Capability は必要に応じて次を持てる。
+Kernel → Kernel は他 Kernel が所有する**必要な Domain Concept**への依存を意味・主従・循環から個別に判断する。**可能なら ID だけを参照する**のが望ましいが、ID のみを公開可能な Domain Contract の上限とはしない。Provider / Infrastructure / 内部実装へ直接依存しない。新規の依存範囲はレビューする。Kernel / Capability は必要な `domain/` / `usecases/` / `providers/` / `infrastructure/` / `presentation/` のみを持ち、top-level Layer へ機械的に再配置しない。
 
-```text
-providers/
-usecases/
-domain/
-infrastructure/
-presentation/
+### 3.1 Place / Visit — PR #44 の実装契約
+
+**既に実証した範囲**は TravelPlan → Place `PlaceId` 型と `parse/isValid` の Schema / Mapper 参照。Place → TravelPlan の逆依存と実行時循環は作らない。
+
+**2026-10-25 合意に基づく Domain / Application contract:**
+
+```ts
+interface TravelPlanVisit {
+  readonly travelPlanId: TravelPlanId
+  readonly placeId: PlaceId
+}
+type TravelPlan = TravelPlanContent & {
+  readonly id: TravelPlanId
+  readonly status: TravelPlanStatus
+  readonly visits: readonly TravelPlanVisit[]
+}
+interface TravelPlanInput {
+  // title / destination / startDate / endDate / description? / highlights ...
+  readonly placeIdsToVisit: readonly PlaceId[]
+}
 ```
 
-これらを Context より上位へ取り出して generic layer-first structure へ変更しない。
+- `TravelPlanContent` は6基本情報を維持。`TravelPlan` が一つのプランの全訪問予定を所有。`TravelPlanVisit` を独立 Aggregate / Capability としない。現行 identity は `(travelPlanId, placeId)`。
+- `TravelPlan.create(values: TravelPlan)` が各 Visit の親 ID 一致と、現 identity に限る同一 Place 重複禁止を検査して defensive copy。重複禁止は複数回訪問を将来永久禁止する規則ではない。raw title は UseCase 側で `TravelPlanTitle.parse(input.title)` を呼び出せる。
+- Create / Update Input は `placeIdsToVisit` を持ち、Create 時に Plan ID は不要。Create UI でも Visit を選べる。Create / Edit は **各一 Command・HTTP Request・Server-side 一保存単位**。全体 Update は Visit の置換後全リストを送り、空配列は全削除。title-only PATCH の意味は維持する。
+- Detail の Visit Add / Remove は個別 Command / POST / DELETE で即時反映する。個別保存が可能なことは別 Aggregate という意味ではない。Client の Content PUT + Visit API 連続送信を「一括保存」にしない。
+- Server は基本情報・全 Place を確定前に検証して、二つの Store があっても部分保存を起こさない。現行 Visit 重複 POST 409、全体 Create / PUT の重複 input 422、その他404等、raw path guard と Error cause を整合させる。
+- `app/contexts/TravelPlanner/shared/errors/DomainInvariantError.ts` を Context 共有 `AppError` 派生として実験導入し、`kernel/TravelPlan/domain/errors/TravelPlanInvariantError.ts` が固有 code と固定診断 message を所有。`TravelPlan.ts` は違反を判断し、UseCaseError は Concrete Domain Error を分類する。`shared/errors/RepositoryError.ts` は Repository Error に共通の cause / trace 継承だけを担い、各具体 RepositoryError の `from()` を共通化しない。Domain で invariant を判定し、Concrete UseCaseError で意味変換。`AppError / UseCaseError / UiError` は CQ Execution の一貫した Error Handling Framework に留める。
+- Query / Execution State を別 Ref へ二重保持せず、Create / Edit の未保存入力は Form として保持。Plan Output に visits を含め、Find / List / 個別 Visit Query の refresh / stale state と Reviewer の遅延 Visit 操作 → Save / navigation 競合を回帰テスト。
+
+Source of Truth: `docs/architecture/02-contexts-and-domain.md` / `05-transport-and-api-boundary.md` / `docs/plans/place-vertical-slice.md`。新たな Kernel 間依存や PR #43 Proposal の全面採用を無断で行わない。
 
 ## 4. CQ UseCases
 
@@ -548,7 +564,7 @@ status を含むため、Repository の Content 更新や HTTP PATCH の入力�
 本番の具体的な用途がない Domain の汎用部分更新 operation は、参考例だけのために先回りで追加しない。
 
 TravelPlan Repository は Create と既存 Content 全体の Update を分離する。
-`update(id, content: TravelPlanContent)` は渡した Content を置換後の全値として扱い、
+`update(id, content: TravelPlanContent, placeIdsToVisit)` は渡した Content と全 Place ID を置換後の全値として扱い、
 description の省略 / undefined は既存の説明を消去する。部分変更の意味で Update を呼ばない。
 Infrastructure は必ず PUT body に description を出力して null / string へ写す。HTTP PUT の省略拒否は維持する。
 共通の `TravelPlanInput.description` も optional とし、UseCase / Mapper で own-property presence を要求しない。

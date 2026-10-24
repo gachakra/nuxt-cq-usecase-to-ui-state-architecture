@@ -5,6 +5,8 @@ import type { TravelPlanCreateRequest } from '../http/schemas/TravelPlanCreateRe
 import type { StoredTravelPlan } from './StoredTravelPlan'
 import { StoredTravelPlanStatus } from './StoredTravelPlanStatus'
 import type { TravelPlanUpdateRequest } from '../http/schemas/TravelPlanUpdateRequestSchema'
+import { PlaceStore } from './PlaceStore'
+import { TravelPlanPlaceNotFoundError } from './TravelPlanPlaceNotFoundError'
 
 const plans = new Map<string, StoredTravelPlan>(
   TravelPlanSeeds.map(plan => [plan.id, structuredClone(plan)]),
@@ -31,23 +33,24 @@ export const TravelPlanStore = {
    */
   create(request: TravelPlanCreateRequest): StoredTravelPlan {
 
+    assertPlaces(request.place_ids_to_visit)
     const id = v7()
     if (plans.has(id)) {
       throw new Error('Generated TravelPlan ID already exists.')
     }
 
     const plan: StoredTravelPlan = {
-      ...(Object.hasOwn(request, 'description') ? { description: request.description } : {}),
-      destination: request.destination,
-      end_date: request.end_date,
-      highlights: [...request.highlights],
       id,
-      start_date: request.start_date,
       status: StoredTravelPlanStatus.Draft,
       title: request.plan_title,
+      destination: request.destination,
+      start_date: request.start_date,
+      end_date: request.end_date,
+      ...(Object.hasOwn(request, 'description') ? { description: request.description } : {}),
+      highlights: [...request.highlights],
+      visits: request.place_ids_to_visit.map(place_id => ({ place_id })),
     }
-    plans.set(id, plan)
-    return structuredClone(plan)
+    return commit(plan)
   },
 
   /**
@@ -69,31 +72,68 @@ export const TravelPlanStore = {
       return undefined
     }
     const renamed = { ...plan, title }
-    plans.set(id, renamed)
-    return structuredClone(renamed)
+    return commit(renamed)
   },
 
   /**
-   * 検証済み Content 全体を置換する。未知 ID なら保存せず、ID / status は既存値を保つ。
+   * 検証済み Content / 訪問予定の全体を一レコードで置換する。未知 ID なら保存しない。
+   * 置換前の Visit を暗黙に残さず、ID / status は既存値を保つ。
    * 同時編集の version 検査はない。Server restart で消える prototype の保存契約に留める。
    */
-  replaceContent(id: string, request: TravelPlanUpdateRequest): StoredTravelPlan | undefined {
+  replacePlan(id: string, request: TravelPlanUpdateRequest): StoredTravelPlan | undefined {
 
     const plan = plans.get(id)
     if (plan === undefined) {
       return undefined
     }
+    assertPlaces(request.place_ids_to_visit)
 
     const updatedPlan: StoredTravelPlan = {
       ...plan,
-      description: request.description,
-      destination: request.destination,
-      end_date: request.end_date,
-      highlights: [...request.highlights],
-      start_date: request.start_date,
       title: request.plan_title,
+      destination: request.destination,
+      start_date: request.start_date,
+      end_date: request.end_date,
+      description: request.description,
+      highlights: [...request.highlights],
+      visits: request.place_ids_to_visit.map(place_id => ({ place_id })),
     }
-    plans.set(id, updatedPlan)
-    return structuredClone(updatedPlan)
+    return commit(updatedPlan)
+  },
+
+  /**
+   * Detail の個別操作も同じレコードを更新する。別の Relation Map に状態を重ねない。
+   * 存在確認と候補の構築から確定まで同期的に行い、基本情報を変更しない。
+   */
+  replaceVisits(id: string, placeIds: readonly string[]): StoredTravelPlan | undefined {
+    const plan = plans.get(id)
+    if (plan === undefined) {
+      return undefined
+    }
+    assertPlaces(placeIds)
+    return commit({ ...plan, visits: placeIds.map(place_id => ({ place_id })) })
   },
 } as const
+
+function assertPlaces(placeIds: readonly string[]): void {
+  if (new Set(placeIds).size !== placeIds.length) {
+    throw new RangeError('Duplicate places are not allowed in the current visit model.')
+  }
+  for (const placeId of placeIds) {
+    if (PlaceStore.findById(placeId) === undefined) {
+      throw new TravelPlanPlaceNotFoundError(placeId)
+    }
+  }
+}
+
+/**
+ * Content / Visits は一つの確定用レコード。clone 等の失敗し得る処理を全て先に済ませ、
+ * 一回の Map.set だけで確定する。例外時に片方だけを復元する transaction mechanism は不要。
+ * process 内の同期保存保証であり、DB / 複数 process / 通信結果の保証ではない。
+ */
+function commit(candidate: StoredTravelPlan): StoredTravelPlan {
+  const stored = structuredClone(candidate)
+  const result = structuredClone(stored)
+  plans.set(stored.id, stored)
+  return result
+}

@@ -10,6 +10,8 @@ import Button from '~/ui/components/Button.vue'
 import { ButtonVariant } from '~/ui/components/ButtonVariant'
 import LoadingOverlay from '~/ui/components/LoadingOverlay.vue'
 import TravelPlanDetails from '~/ui/widgets/TravelPlanDetails.vue'
+import TravelPlanVisits from '~/ui/widgets/TravelPlanVisits.vue'
+import { Toast } from '~/ui/feedback/Toast'
 
 /**
  * Route parameter が変わった場合も、新しい ID の Query を持つ Page instance を構築する。
@@ -31,14 +33,14 @@ const planId = TravelPlanId.parse(useRoute().params.id as string)
 
 /* ===== Dependencies ===== */
 
-const planFindUseCase = useTravelPlanFindUseCase()
+const toast = Toast.use()
 
 
 /* ===== Query Execution ===== */
 
-const planFindQuery = createQueryExecution(
+const planQuery = createQueryExecution(
   `travel-plan:detail:${planId}`,
-  planFindUseCase,
+  useTravelPlanFindUseCase(),
   () => planId,
   { initial: 'server' },
 )
@@ -46,15 +48,20 @@ const planFindQuery = createQueryExecution(
 
 /* ===== View / Derived State ===== */
 
-const plan = computed(() => planFindQuery.data.value)
-const isInitialLoading = computed(() => planFindQuery.isPending.value && !planFindQuery.hasData.value)
-const isRefreshing = computed(() => planFindQuery.isPending.value && planFindQuery.hasData.value)
+const plan = computed(() => planQuery.data.value)
 const errorMessage = ref<string>()
+
+const isPlanPending = computed(() => planQuery.isPending.value)
+const isPlanReady = computed(() => planQuery.isSuccess.value)
+const isInitialLoading = computed(() => isPlanPending.value && !planQuery.hasData.value)
+const isRefreshing = computed(() => isPlanPending.value && planQuery.hasData.value)
+
+const canRefreshPlan = computed(() => !isPlanPending.value)
 
 
 /* ===== Synchronization / Reactions ===== */
 
-planFindQuery.watch({
+planQuery.watch({
   onDataUpdated() {
     errorMessage.value = undefined
   },
@@ -67,12 +74,21 @@ planFindQuery.watch({
 /* ===== Actions ===== */
 
 async function refreshPlan(): Promise<void> {
-  if (planFindQuery.isPending.value) {
+  if (!canRefreshPlan.value) {
     return
   }
-
   errorMessage.value = undefined
-  await planFindQuery.refresh()
+  await planQuery.refresh()
+}
+
+function notifyVisitAdded(): void {
+  toast.success('訪問予定に追加しました。')
+  void refreshPlan()
+}
+
+function notifyVisitRemoved(): void {
+  toast.success('訪問予定から削除しました。')
+  void refreshPlan()
 }
 </script>
 
@@ -81,14 +97,14 @@ async function refreshPlan(): Promise<void> {
     <RouterLink class="text-button" to="/">← 次の旅へ戻る</RouterLink>
     <RouterLink class="text-button" :to="{ name: 'travel-plan-list' }">旅行プラン一覧へ</RouterLink>
 
-    <section class="workspace" aria-labelledby="detail-page-title" :aria-busy="planFindQuery.isPending.value">
+    <section class="workspace" aria-labelledby="detail-page-title" :aria-busy="isPlanPending">
       <header class="detail-page__heading">
         <div>
           <p class="kicker">YOUR JOURNEY</p>
           <h1 id="detail-page-title">旅行プラン詳細</h1>
         </div>
         <RouterLink
-          v-if="plan && planFindQuery.isSuccess.value"
+          v-if="plan && isPlanReady"
           class="detail-page__edit-link"
           :to="{ name: 'travel-plan-edit', params: { id: plan.id } }"
         >
@@ -99,8 +115,9 @@ async function refreshPlan(): Promise<void> {
       <div v-if="errorMessage" class="message message--error" role="alert">
         <span>{{ errorMessage }}</span>
         <Button
-          v-if="planFindQuery.isError.value"
           :variant="ButtonVariant.Secondary"
+          :disabled="!canRefreshPlan"
+          :busy="isPlanPending"
           @click="refreshPlan"
         >
           もう一度読み込む
@@ -116,19 +133,33 @@ async function refreshPlan(): Promise<void> {
         :active="isRefreshing"
         label="旅行プランを再取得しています…"
       >
-        <TravelPlanDetails :plan="plan" />
+        <TravelPlanDetails :plan="plan">
+          <template #visits>
+            <TravelPlanVisits
+              :plan-id="planId"
+              :places-query-key="`travel-plan:detail:places:${planId}`"
+              :visits="plan.visits"
+              :disabled="!isPlanReady"
+              @added="notifyVisitAdded"
+              @removed="notifyVisitRemoved"
+              @refresh="refreshPlan"
+            />
+          </template>
+        </TravelPlanDetails>
       </LoadingOverlay>
 
       <div v-if="plan" class="detail-page__footer">
         <Button
           :variant="ButtonVariant.Secondary"
-          :busy="planFindQuery.isPending.value"
+          :disabled="!canRefreshPlan"
+          :busy="isPlanPending"
           @click="refreshPlan"
         >
           最新の状態を読む
         </Button>
       </div>
     </section>
+
   </div>
 </template>
 
@@ -189,4 +220,5 @@ async function refreshPlan(): Promise<void> {
   justify-content: flex-end;
   margin-top: 24px;
 }
+
 </style>

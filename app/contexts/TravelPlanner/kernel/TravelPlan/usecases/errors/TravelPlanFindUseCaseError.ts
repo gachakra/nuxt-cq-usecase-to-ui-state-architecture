@@ -4,17 +4,18 @@ import {
   TravelPlanRepositoryError,
   TravelPlanRepositoryErrorCode,
 } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/errors/TravelPlanRepositoryError'
+import { TravelPlanUseCaseErrorDefinitions } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/errors/TravelPlanUseCaseErrorDefinitions'
 import { Errors } from '~/support/Error/Errors'
 
 /**
- * TravelPlanFindUseCase が公開する Application failure category。
+ * 共通定義から選ぶ、TravelPlanFindUseCase が公開する Application failure category。
  */
 export const TravelPlanFindUseCaseErrorCode = {
 
-  InvalidData: 'INVALID_TRAVEL_PLAN_DATA',
-  NotFound: 'TRAVEL_PLAN_NOT_FOUND',
-  Unavailable: 'TRAVEL_PLAN_UNAVAILABLE',
-  Unexpected: 'UNEXPECTED',
+  InvalidData: TravelPlanUseCaseErrorDefinitions.InvalidData.code,
+  NotFound: TravelPlanUseCaseErrorDefinitions.NotFound.code,
+  Unavailable: TravelPlanUseCaseErrorDefinitions.FindUnavailable.code,
+  Unexpected: TravelPlanUseCaseErrorDefinitions.FindUnexpected.code,
 } as const
 
 /**
@@ -42,44 +43,38 @@ export class TravelPlanFindUseCaseError extends UseCaseError<TravelPlanFindUseCa
    */
   public static from(error: unknown): TravelPlanFindUseCaseError {
 
+    const traceId = Errors.extractTraceId(error)
+
     if (error instanceof TravelPlanRepositoryError) {
       if (error.code === TravelPlanRepositoryErrorCode.NotFound) {
         return new TravelPlanFindUseCaseError({
+          ...TravelPlanUseCaseErrorDefinitions.NotFound,
           cause: error,
-          code: TravelPlanFindUseCaseErrorCode.NotFound,
-          message: 'The requested travel plan does not exist.',
-          traceId: error.traceId,
-          userMessage: '対象の旅行プランが見つかりません。',
+          traceId,
         })
       }
 
       if (error.code === TravelPlanRepositoryErrorCode.InvalidResponse) {
         return new TravelPlanFindUseCaseError({
+          ...TravelPlanUseCaseErrorDefinitions.InvalidData,
           cause: error,
-          code: TravelPlanFindUseCaseErrorCode.InvalidData,
-          message: 'The travel plan data could not be read safely.',
-          traceId: error.traceId,
-          userMessage: '旅行プランのデータを正しく読み込めませんでした。',
+          traceId,
         })
       }
 
       if (error.code === TravelPlanRepositoryErrorCode.Unavailable) {
         return new TravelPlanFindUseCaseError({
+          ...TravelPlanUseCaseErrorDefinitions.FindUnavailable,
           cause: error,
-          code: TravelPlanFindUseCaseErrorCode.Unavailable,
-          message: 'The travel plan service is unavailable.',
-          traceId: error.traceId,
-          userMessage: '現在、旅行プランを読み込めません。少し時間をおいてお試しください。',
+          traceId,
         })
       }
     }
 
     return new TravelPlanFindUseCaseError({
+      ...TravelPlanUseCaseErrorDefinitions.FindUnexpected,
       cause: error,
-      code: TravelPlanFindUseCaseErrorCode.Unexpected,
-      message: 'Unexpected failure while getting a travel plan.',
-      traceId: Errors.extractTraceId(error),
-      userMessage: '旅行プランの読み込みに失敗しました。',
+      traceId,
     })
   }
 }

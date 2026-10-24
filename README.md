@@ -440,7 +440,110 @@ UseCase の背後には必要な責務だけを持たせることができ、実
 
 Context / Framework / Support / UI といった大枠の 境界や代表的な責務配置を最初からある程度構造化しておけば、機能ごとに配置をゼロから考える負担を減らし、一貫性と発見しやすさを保ちやすくなります。その大枠が適切に分かれていれば、各機能で Repository / Presenter / ViewModel / PageModel 等を使うかどうかは、必要性や読みやすさに応じて柔軟に選べます。
 
-このため、ミニマルな機能では `Page → Execution → UseCase` のような小さい構成を選べます。一方、Domain やチーム、外部接続、UI の連携処理が増えた場合は、同じ 境界 / 責務の所在の考え方を保ったまま Repository / Infrastructure / Presenter / ViewModel / PageModel 等へ責務を分けていけます。**規模ごとに別の Architecture へ切り替えるのではなく、同じ分類体系の中で必要な粒度を選べること**を狙います。
+このため、ミニマルな機能では `Page → Execution → UseCase` のような小さい構成を選べます。
+
+**最小構成の例**
+
+例えば、HTTP から取得した値を返すだけの単純な QueryUseCase なら、次のような小さい実装でも Architecture の中心となる仕組みを表現できます。
+
+`useGreetingFindUseCase.ts`（Import は省略）:
+
+```ts
+const greetingResponseSchema = z.object({
+    message: z.string(),
+})
+
+class GreetingFindUseCase implements QueryUseCase<string, string> {
+    public async execute(id: string): Promise<string> {
+        // 本来は catch して Application Meaning を持つ Error に変換する。
+        const response = await $fetch<unknown>(`/api/greeting/${id}`)
+        return greetingResponseSchema.parse(response).message
+    }
+}
+
+export function useGreetingFindUseCase(): QueryUseCase<string, string> {
+    return new GreetingFindUseCase()
+}
+```
+
+この UseCase を既存の `createQueryExecution` に渡せば、取得結果と実行状態を Reactive State として UI から宣言的に扱えます。機能固有のファイル構成も、例えば次の程度に抑えられます。
+
+```text
+app/
+├─ contexts/
+│  └─ Demo/
+│     └─ kernel/
+│        └─ Greeting/
+│           └─ usecases/
+│              └─ useGreetingFindUseCase.ts
+└─ ui/
+   └─ pages/
+      └─ greeting.vue
+```
+
+これは **UseCase → Execution → UI の最小の関係を説明する概念例**であり、現行 Transport 規約に沿った推奨実装ではありません。実際の HTTP I/O では Request / Response Schema と通信処理は Context Infrastructure が所有し、UseCase は lower-level Error を Application Meaning に変換します。
+
+**責務を分離した構成の例**
+
+一方、Domain やチーム、外部接続、UI の連携処理が増えた場合は、同じ 境界 / 責務の所在の考え方を保ったまま Repository / Infrastructure / Presenter / ViewModel / PageModel 等へ責務を分けていけます。
+
+例えば同じ Greeting 取得処理を Repository へ分離すると、UseCase は Application Operation と Error の意味変換に集中できます。
+
+`useGreetingFindUseCase.ts`（Import は省略）:
+
+```ts
+class GreetingFindUseCase implements QueryUseCase<GreetingId, string> {
+    public constructor(
+        private readonly repository: GreetingRepository,
+    ) {}
+
+    public async execute(id: GreetingId): Promise<string> {
+        try {
+            return await this.repository.find(id)
+        } catch (error) {
+            throw GreetingFindUseCaseError.from(error)
+        }
+    }
+}
+
+export function useGreetingFindUseCase(): QueryUseCase<GreetingId, string> {
+    const repository = useGreetingRepository()
+    return new GreetingFindUseCase(repository)
+}
+```
+
+`useGreetingFindUseCase()` が Repository を取得して Constructor Injection で渡します。UseCase の `execute()` は DI の仕組みを知らず、注入された Repository の契約を利用します。`GreetingId` は Greeting Kernel が所有する ID であり、HTTP の文字列表現の検証・変換は Transport Boundary が担当します。
+
+```text
+app/
+├─ contexts/
+│  └─ Demo/
+│     └─ kernel/
+│        └─ Greeting/
+│           ├─ domain/
+│           │  ├─ ids/
+│           │  │  └─ GreetingId.ts
+│           │  └─ repositories/
+│           │     └─ GreetingRepository.ts
+│           ├─ usecases/
+│           │  ├─ useGreetingFindUseCase.ts
+│           │  └─ errors/
+│           │     └─ GreetingFindUseCaseError.ts
+│           ├─ providers/
+│           │  └─ greetingRepository.ts
+│           └─ infrastructure/
+│              ├─ repositories/
+│              │  └─ GreetingHttpApi.ts
+│              └─ schemas/
+│                 └─ GreetingResponseSchema.ts
+└─ ui/
+   └─ pages/
+      └─ greeting.vue
+```
+
+Repository を導入しても、UI 側は同じ `createQueryExecution` と Execution State を利用します。Repository / Domain Object / Presenter 等の追加は必須の手順ではなく、実際に意味のある責務が生じたときに選択します。
+
+**規模ごとに別の Architecture へ切り替えるのではなく、同じ分類体系の中で必要な粒度を選べること**を狙います。
 
 Vertical Slice は、その構造や選択が実際のアプリケーションの処理の流れとして自然かを確認し、必要に応じて調整するための有力な方法として利用します。Vertical Slice 自体を常に最初の設計手順として強制することが目的ではありません。
 
@@ -537,7 +640,7 @@ app/ui/pages/index.vue
 
 ## Repository structure（リポジトリ構成）
 
-Client の Context は `app/contexts/TravelPlanner/`、Kernel は `kernel/TravelPlan/`。
+Client の Context は `app/contexts/TravelPlanner/`、Kernel は `kernel/TravelPlan/` / `kernel/Place/`。
 Server は `server/contexts/TravelPlanner/{persistence,seeds,http}/` に整理し、`server/api/` から explicit import で接続する。
 Client / Server の Zod Schema は各 boundary が独立して所有する。`app/support/` は技術的な意味での分類であり、
 Server 利用可否は各 module の runtime contract で判断する。
@@ -551,7 +654,7 @@ ID は小文字 canonical text のみ受理し、`demo`・大文字・余分な�
 - `/travel-plans`: SSR 対応の一覧。旅行開始日昇順、同日は ID 順で表示する。
 - `/travel-plans/new`: 未保存 Create Form。成功した invocation の発行済み ID で詳細へ SPA 遷移する。
 - `/travel-plans/:id`: 読み取り専用の詳細。一覧・編集へ移動できる。
-- `/travel-plans/:id/edit`: 独立した Query で初期化する基本情報編集。保存後は Edit に留まり Toast と Query refresh を行う。
+- `/travel-plans/:id/edit`: 独立した Query で初期化する基本情報・訪問予定の一括編集。保存成功後は Toast を表示して詳細へ SPA 遷移する。
 - `/travel-plan/edit`: 既存 URL 互換の302 redirect。直島の固定 UUID の Edit へ移動する。
 
 直島の ID は `01a162e1-5b04-708d-b034-8f69ae651789`。全 Seed ID の参照元は
@@ -559,10 +662,11 @@ ID は小文字 canonical text のみ受理し、`demo`・大文字・余分な�
 Server / Client が共有するのは immutable なデモ ID metadata のみで、Schema や reactive state は共有しない。
 
 HTTP は `GET /api/travel-plans`（一覧）、`POST /api/travel-plans`（作成）、
-`GET /api/travel-plans/:id`（取得）、`PUT /api/travel-plans/:id`（既存プランの全 Content 置換）、`PATCH /api/travel-plans/:id`（title-only Rename）。
-Create body は `plan_title` / `destination` / `start_date` / `end_date` / `highlights` が必須、
+`GET /api/travel-plans/:id`（取得）、`PUT /api/travel-plans/:id`（既存プランの基本情報・訪問予定の全体置換）、`PATCH /api/travel-plans/:id`（title-only Rename）。
+Create body は `plan_title` / `destination` / `start_date` / `end_date` / `highlights` / `place_ids_to_visit` が必須、
 `description` は省略・null・文字列を区別する。`id` / `status` は受け付けず、初期 status は Draft とする。
-PUT は description を含む全6項目が必須で、null は説明の消去、highlights の [] は全削除を表す。
+PUT は description を含む基本6項目と `place_ids_to_visit` が必須で、null は説明の消去、
+各配列の [] はその項目の全削除を表す。Create / Edit はそれぞれ一 Command・一 HTTP Request で保存する。
 未知 ID は404で upsert せず、ID / status は維持する。PATCH は余分な項目を拒否する。
 Create / Edit は共通の `TravelPlanContentForm` / `TravelPlanInput` を使用するが、Form と Execution は Page ごとに独立する。
 Domain Content / Application Input の description は optional。全 Content 更新では省略 / undefined のどちらも
@@ -572,6 +676,26 @@ Repository の create / update は分離し、部分変更を全値更新へ流�
 
 List / Detail / Edit は Query key / lifecycle を分離し、Query の共通 cache semantics は変更していない。
 Route の不正 ID は Nuxt 404、有効な未知 UUID は画面内 NotFound + Retry。API は不正 ID が400、未知 ID が404。
+
+### Place と訪問予定
+
+`/places` は登録済みの場所（清水寺・伏見稲荷大社・地中美術館）を表示する read-only Page。
+旅行プラン詳細・編集の内容に訪問予定を含め、候補から場所を選んで追加し、各行の × で訪問予定から削除できる。Place は複数 Plan で共有するが、
+同一 Plan の同じ Place は現在の ID の組によるモデルでは二重登録しない。旅全体の `destination` と
+6基本項目の `TravelPlanContent` は維持し、成立済み `TravelPlan` が `visits` を所有する。
+
+`GET /api/places`、`GET / POST /api/travel-plans/:id/visits`、`DELETE /api/travel-plans/:id/visits/:placeId` を使用し、
+追加成功は201、同一組の重複は409、未知 Plan / Place は404、body schema 不正は422。
+削除は関係だけを消し、削除済みでも204。Place 本体と他 Plan の関係は保持する。
+Detail は `TravelPlanVisits` の追加・削除を即時保存し、成功後にその Page の Plan Query を再取得する。
+Create / Edit は通信しない `TravelPlanVisitInput` で未保存の Place ID を編集し、基本情報と一度に確定する。
+Edit の PUT は既存値も含む全 Place ID を送る。保存せず離れると両方の入力を破棄し、Server は変わらない。
+HTTP response の `visits: { place_id }[]` は外側の Plan ID とともに Domain Visit へ写す。
+Server は全入力・Place の存在を検証し、Content と Visit を一つのレコード、一回の Map.set で確定する。
+`TravelPlanVisitStore` は同じレコードを操作する facade であり、独立した Relation Map を持たない。
+古い Edit と他画面の変更の競合検出はなく、全体 PUT が後勝ちで訪問予定も置き換える。version / precondition は未導入。
+Prototype の訪問予定は process restart で失われる。日時・順序・VisitId・Capability は今回追加しない。
+限定的な Kernel 間の公開 ID 依存は [Place / Visit](docs/architecture/02-contexts-and-domain.md#place--visit) を参照する。
 Nuxt / H3 の先行 decode による誤参照を防ぐ raw URL guard / SSR 補正も維持する。
 検証内容は [PR #41 の実装記録](docs/implementation-notes.md#travelplanner--contentform--http-operationpr-41) を参照。
 未保存 Form の破棄確認・Navigation Guard・DB / 認証 / paging は別 scope とする。

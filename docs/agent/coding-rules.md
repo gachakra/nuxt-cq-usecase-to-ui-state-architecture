@@ -181,6 +181,9 @@ useUserDetailPageModel.ts
 
 PageModel は configured Nuxt pages directory（この Repository では `app/ui/pages/`）内で、対応する Nuxt page と同じ route directory に colocate する。
 
+`nuxt.config.ts` の `pages.pattern: '**/*.vue'` により、同居する PageModel の `.ts` file を
+route entrypoint として自動収集しない。PageModel のために別 URL を生成しないこと。
+
 Resource-oriented area では stable identity を中心に resource / identity first route を default とし、route context と UI purpose の両方を PageModel 名へ反映する。
 
 ```text
@@ -238,6 +241,9 @@ app/framework/cq-execution/
 明示 import で HTML element と区別する。現在の button は `Button.vue` / `ButtonVariant.ts`、
 CSS class は `.ui-button` とする。既存 Component の無関係な一括 rename は行わない。
 
+複数の対象を扱う同じ scope では、Execution や feedback の名前から対象・用途を識別できるようにする。
+例: `addVisitCommand` / `removeVisitCommand`、`queryErrorMessage` / `visitCommandErrorMessage`。
+
 ### UseCase naming
 
 UseCase は `Subject + Operation + UseCase`。
@@ -281,6 +287,19 @@ rename(planId: TravelPlanId, title: TravelPlanTitle): Promise<TravelPlan>
 単一 operation の引数を包むだけの `XxxInputs` 型 alias や object Input を機械的に作らない。同じ UseCase の実装・取得関数・test でその型を参照するだけでは、独立した再利用とはみなさない。複数の独立した contract で共有する場合、入力自体に固有の意味・不変条件がある場合、または引数や optional 項目が多く位置引数では読みにくい場合に named Input を検討する。
 
 function / method / constructor の parameter、または呼び出しの argument が3つ以上ある場合は、括弧内を改行し、各 parameter / argument を別の行から記述する。2つ以下でも、式の長さや scanability に応じて改行してよい。
+
+### Array / method chains
+
+`map` / `filter` / `find` / `some` 等、callback を取る配列操作や method chain が続く場合は、
+読みやすさを優先して `.` / `?.` の前で改行し、各操作を別行から記述する。
+短い単独の property access を一律に改行する必要はない。
+callback の中で別の chain を扱う場合も、外側と内側の操作を追えるように改行・indent する。
+
+```ts
+const visitPlaces = computed(() => visitQuery.data.value
+  ?.map(visit => placesById.value.get(visit.placeId))
+  .filter(place => place !== undefined) ?? [])
+```
 
 ## 6. File responsibility
 
@@ -355,9 +374,21 @@ Function declaration / method / constructor では、body が複数 statement / 
 
 opening brace 直後の空行は、その body の直下で処理がどう並ぶかを見て判断する。`try/catch` が関数本体の唯一の top-level processing unit なら、その内側が長いことだけを理由に `try` の前へ空行を入れない。前処理や後続処理がある場合も固定形式にはせず、body 全体の scanability に合わせる。
 
+関数名・parameter 等の宣言が短く、冒頭で短い guard / early return を行う場合は、
+opening brace と `if` の間に空行を入れなくてよい。guard の前後にも機械的な空行を要求しない。
+長い宣言や複雑な guard は、読みやすさに応じて空行・条件式の改行を選ぶ。
+
 ```ts
 export function isReady(): boolean {
   return status.value === ExecutionStatus.Ready
+}
+
+async function refreshPlans(): Promise<void> {
+  if (isPending.value) {
+    return
+  }
+  errorMessage.value = undefined
+  await listQuery.refresh()
 }
 
 export function createCommandExecution<Inputs extends unknown[], Output>(
@@ -407,6 +438,14 @@ section boundary を明瞭にするため、section comment の前には空行�
 このspacingはUI orchestration scopeのtop-level section boundaryに限定し、通常のfunction / object / class内部へ一般化しない。
 
 section内では、同じsemantic groupに属する隣接declarationを詰めて記述する。異なるsubgroupを分ける場合だけ空行を1行置く。
+
+View / Derived State では data projection（`places` / `plans` 等）と表示用 `errorMessage` を隣接させ、
+`isPending` / `isLoading` 等の状態判定との間は空行を1行置く。
+同じ `isPending` を複数の判定・Action・template で使う場合は先に定義し、後続で再利用する。
+複数行の computed や異なる導出責務が続く場合は、declaration 間にも空行を置いて読み分けやすくする。
+
+`&&` / `||` で3つ以上の条件をつなぐ場合、または式が長い場合は、演算子の前で改行し、
+各条件を別行にする。script / template とも同じ方針とする。
 
 基本となるsection候補は次のとおり。
 
@@ -500,6 +539,16 @@ Object literal、object type、control-flow block 等へこの Rule を一般化
 Formatter と継続的に衝突する Formatting Rule を作らない。
 
 ## 10. Return object readability
+
+### Property order
+
+interface / type / object literal の property は、アルファベット順ではなく意味・重要度・関連性で並べる。
+ID / status 等の識別・状態情報をまとめ、開始日 / 終了日のような関連項目は隣接させる。
+Form の入力項目は画面の表示順を基本とし、対応する Domain / Application Input / DTO / Mapper も
+意味が対応する範囲で順序を揃える。既存の無関係な object まで一括で並べ替える必要はない。
+副作用を持つ property の評価順序や spread による上書きの意味は変更しない。
+
+### Factory return values
 
 複数 member を返す Architecture Factory では、return object を Public API Shape として読みやすく保つ。
 

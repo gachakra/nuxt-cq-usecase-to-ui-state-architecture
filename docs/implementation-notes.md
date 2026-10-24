@@ -8,6 +8,110 @@
 
 Architecture Specification へ昇格していない項目を含む。実際の Vertical Slice を通して責務と必要性を確認し、確定したものだけを Architecture Rules / Specification へ反映する。
 
+## Error Feedback の再試行 lifecycle（PR #44）
+
+Architect の Error hierarchy 整理 `71d9206` を取り込み、レビュー訂正に従い watcher の
+`onFailure → UiError.userMessage → ref` は維持した。Create / Edit の Place 再取得は Page の
+`refreshPlaces()` に集約し、対応する feedback を通信開始直前に解除する。
+表示を消すための Query.clear() は使用せず、Execution の error / data / status は変更しない。
+
+`onDataUpdated` による同じ Query の feedback 解除は、Nuxt の `app:data:refresh` 等が
+Page action を経由せず回復させる場合のために残す。Page action 外の Query 更新による回復もテストする。
+Edit の Find / Update 共通表示は最後の failure を表し、次の Find / Update 開始で解除する。
+Place の再試行・回復で保存 failure や未保存 Form を消さない。
+
+31 files / 532 tests、型チェック、production build、diff check が通過。
+追加した8ケースで Query / Command の再試行中の文言解除、Query.clear 不使用、
+Page action 外の Query 回復、別操作の feedback 保持を確認した。
+production build の実ブラウザでは Create / Edit の Place 取得へ503を注入し、Retry Request を
+保留して前回の文言だけが消えることと未保存入力の保持を確認。Create の失敗・再送から
+Detail への移動、Edit の回復後の一括保存と最新 Detail・Toast も確認した。
+これらの操作は初回 Document GET 一回の SPA navigation で、Hydration warning はなかった。
+503は検証用 proxy による意図的な失敗で、解除後の実サーバーへの再送は成功した。
+
+## TravelPlan / Visit の一括保存（PR #44）
+
+2026-10-25 の設計合意に従い、成立済み `TravelPlan` が `visits` を所有する。
+6基本項目の `TravelPlanContent` は維持し、Application `TravelPlanInput` と未保存 Form に
+`placeIdsToVisit` を追加した。Create 前は Plan ID を要求しない。Domain factory は全 Visit の親一致と
+現行の `(travelPlanId, placeId)` identity による重複禁止を検査し、配列・各 Visit object をコピーする。
+Context 共通の実験的 `DomainInvariantError` を継承した `TravelPlanInvariantError` が固有 code と固定診断 message を所有し、重複入力と内部の親不一致を区別する。Repository Error は Context shared の `RepositoryError` 基底型で original cause / trace を共有し、個別の分類は各 Concrete RepositoryError に残す。
+不正 response の invariant failure は Repository の InvalidResponse を経由し、入力不備へ誤分類しない。
+
+Create / Edit は一 Command・一 POST / PUT で基本情報と全 Place ID を保存する。
+必須 `place_ids_to_visit` は全値置換で、`[]` は全削除。Edit の即時 Visit Command を除去し、
+通信しない `TravelPlanVisitInput` が Form へ選択を返す。保存せず離れれば Content / Visit とも Server は不変。
+Place Query の失敗・未取得・不明な選択 ID がある間は保存を抑止し、Place の再取得で未保存 Form を破棄しない。
+保存成功後は Toast と Detail 遷移。遷移中の再保存は Command の success state で抑止する。
+
+Server は `TravelPlanStore` の同じレコードに Content と Visit を保存し、
+全検証と保存用・返却用 clone の完了後、一回の Map.set で確定する。
+独立した Relation Map は廃止し、`TravelPlanVisitStore` は同じレコードへの facade とした。
+故障注入では返却用 clone の失敗まで含め、Create / Update が保存値を残さないことを確認する。
+DB / 汎用 transaction abstraction は追加しない。同一 process の同期保存保証に限定される。
+
+Detail は個別 POST / DELETE と成功 Toast を維持し、Plan Query を refresh する。
+`TravelPlan.visits` 以外の Visit Query を表示元として並行保持しない。関係のみを返す既存
+`TravelPlanVisitListUseCase` / GET visits は射影用 port として残し、現在の Page では使用しない。
+HTTP response は `{ visits: { place_id }[] }` と外側の Plan ID から Domain Visit を構築する。
+Find / List / Create / Update / Rename は同じ関係を返す。
+
+古い Edit Form の全体 PUT は他画面の Detail 操作も上書きし得る。現在は version / precondition を
+導入しておらず後勝ちで置換する。未保存離脱の確認・DB・複数回訪問の VisitId / 日時も別 scope とする。
+
+実ブラウザでは production build と検証用透過 proxy で次を確認した。
+
+- 複数 Place を選んだ Create は POST 一回。作成前に個別 Visit POST / DELETE はない。
+- Edit の追加・削除・未保存離脱では書込なし。再訪しても元の基本情報と Visit を表示する。
+- 個別 POST / DELETE を遅延対象にした Edit でも個別 Request は発生しない。全体 PUT を遅延すると
+  保存 overlay を表示し、完了まで遷移しない。一回の PUT 完了後に新しい title / Visit の Detail と成功 Toast を表示する。
+- 上記 SPA 操作と Detail の個別追加・削除まで Document GET は初回の一回だけ。
+  個別操作は201 / 204で、直後に Plan Query を再取得する。独立 Visit GET は発生しない。
+- Create / Detail / Edit の直接 URL の SSR HTML に Place / Visit を含む。
+  Detail / Edit は直接アクセスでも最新値を表示し、Hydration 後に重複した browser API Request はない。
+  browser warning / error log はなかった。
+
+最終検証は `npm test`（30 files / 520 tests）、`npm run typecheck`、`npm run build`、
+`git diff --check` が通過。遅延した個別 Add / Remove が Edit から開始されない回帰ケース、
+保存成功後の再送抑止、保存失敗時の未保存 Visit 保持と再試行、Place 取得 failure / Retry もテストした。
+
+## TravelPlan Edit 保存後の詳細遷移（PR #44）
+
+2026-10-24 の UX 変更で、Edit の保存成功後は Global Toast を表示して同じ Plan の Detail へ
+named route で SPA 遷移する。離脱する Edit Query は refresh せず、Detail が独立した Query で
+保存済み data を取得する。Command の success state から遷移中の編集・保存・Visit 操作を抑止する。
+Update failure は Edit に留まり、入力と error feedback を保持して再保存できる。
+Detail の GET failure は保存成功と区別し、Update を再送せず Detail の Retry で復旧する。
+
+以下の旧実装・検証記録にある「保存後も Edit に留まり refresh」「保存後の GET failure で Form を保持」は
+当時の仕様であり、この変更で置き換わった。現在の動作は
+[UI Feedback](architecture/04-presentation-and-ui.md) と
+[TravelPlan Edit の実装例](architecture/planned/form-editing-lifecycle.md#current-travelplan-verified-example検証済みの実装例) を参照する。
+
+検証は `npm test`（27 files / 478 tests）、`npm run typecheck`、`npm run build`、
+`git diff --check` を実行した。Page test では遷移中の二重保存・Visit 操作の抑止、
+Update failure 後の再保存、遷移先 Detail の GET failure / Retry を確認した。
+production build の実ブラウザでは Detail → Edit → 保存 → Detail の再訪で新しい title / description が
+表示され、成功 Toast も遷移先へ継続した。検証用透過 proxy の記録は初回の Document GET 1 回、
+Edit の GET、PUT、Detail の GET であり、保存後の Edit refresh と full reload は発生していない。
+browser warning / error log はなかった。
+
+## TravelPlan UseCase Error の共通定義（PR #44）
+
+Create / Update / Rename / Find / List の code / message / userMessage を
+`TravelPlanUseCaseErrorDefinitions` へ集約した。各 operation の Error class / `from()` は保持し、
+原因の分類と instance ごとの cause / traceId を所有する。`XxxUseCaseErrorCode` は各操作が公開する
+category の subset として残し、値は共通定義から参照する。
+作成・保存・名前変更・詳細取得・一覧取得の failure 文言は区別し、Create の不正 Response は Update / Rename と同じ
+`Unexpected` へ分類する。元の Repository / transport failure は cause chain に保持する。
+Find / List の不正 Response は既存の `InvalidData` 分類を維持する。
+
+`tests/contexts/TravelPlanWriteErrors.test.ts` の13テストで、不正 Response の分類、
+操作別の安全な文言、title validation / 404 / 409 / 503 と cause / trace の保持を確認した。
+`tests/contexts/TravelPlanReadErrors.test.ts` の7テストでは、取得系の分類・文言・cause / trace と、
+JSON serialization を介して安全な情報だけを UI へ渡すことを確認する。
+`npm test` は29 files / 498 tests、`npm run typecheck`、`npm run build`、`git diff --check` は通過した。
+
 ## TravelPlanner / ContentForm / HTTP operation（PR #41）
 
 #39 を含む main を取り込み、Context を `TravelPlanner`、Kernel を `TravelPlan` として整理した。

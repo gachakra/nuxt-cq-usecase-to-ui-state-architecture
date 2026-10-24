@@ -1,23 +1,30 @@
-import { TravelPlanRepositoryError, TravelPlanRepositoryErrorCode } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/errors/TravelPlanRepositoryError'
+import {
+  TravelPlanRepositoryError,
+  TravelPlanRepositoryErrorCode,
+} from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/errors/TravelPlanRepositoryError'
+import { TravelPlanUseCaseErrorDefinitions } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/errors/TravelPlanUseCaseErrorDefinitions'
 import { UseCaseError } from '~/framework/error/UseCaseError'
 import type { UseCaseErrorOptions } from '~/framework/error/UseCaseErrorOptions'
 import { Errors } from '~/support/Error/Errors'
+import { TravelPlanInvariantError, TravelPlanInvariantErrorCode } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/errors/TravelPlanInvariantError'
 
 /**
- * 作成操作が公開する browser-safe な failure category。
+ * 共通定義から選ぶ、作成操作が公開する browser-safe な failure category。
  */
 export const TravelPlanCreateUseCaseErrorCode = {
-  InvalidInformation: 'INVALID_TRAVEL_PLAN_INFORMATION',
-  InvalidData: 'INVALID_TRAVEL_PLAN_DATA',
-  Unavailable: 'TRAVEL_PLAN_UNAVAILABLE',
-  Unexpected: 'UNEXPECTED',
-  InvalidTitle: 'INVALID_TITLE',
+  InvalidInformation: TravelPlanUseCaseErrorDefinitions.InvalidInformation.code,
+  InvalidTitle: TravelPlanUseCaseErrorDefinitions.InvalidTitle.code,
+  PlaceNotFound: TravelPlanUseCaseErrorDefinitions.PlaceNotFound.code,
+  Unavailable: TravelPlanUseCaseErrorDefinitions.CreateUnavailable.code,
+  Unexpected: TravelPlanUseCaseErrorDefinitions.CreateUnexpected.code,
 } as const
 
 /**
  * 作成 failure category の literal union。
  */
-export type TravelPlanCreateUseCaseErrorCode = typeof TravelPlanCreateUseCaseErrorCode[keyof typeof TravelPlanCreateUseCaseErrorCode]
+export type TravelPlanCreateUseCaseErrorCode = typeof TravelPlanCreateUseCaseErrorCode[
+  keyof typeof TravelPlanCreateUseCaseErrorCode
+]
 
 /**
  * 作成の失敗を Application の意味と安全な文言へ変換し、元の cause / trace を保持する。
@@ -38,48 +45,51 @@ export class TravelPlanCreateUseCaseError extends UseCaseError<TravelPlanCreateU
     }
     const traceId = Errors.extractTraceId(error)
 
-    if (error instanceof RangeError) {
+    if (error instanceof TravelPlanInvariantError && error.code === TravelPlanInvariantErrorCode.DuplicateVisit) {
       return new TravelPlanCreateUseCaseError({
+        ...TravelPlanUseCaseErrorDefinitions.DuplicateVisitInput,
         cause: error,
-        code: TravelPlanCreateUseCaseErrorCode.InvalidTitle,
-        message: 'Invalid travel plan title.',
-        userMessage: 'プラン名は1〜80文字で入力してください。',
+        traceId,
       })
     }
-    if (error instanceof TypeError || (error instanceof TravelPlanRepositoryError && error.code === TravelPlanRepositoryErrorCode.InvalidRequest)) {
+    if (error instanceof TravelPlanRepositoryError && error.code === TravelPlanRepositoryErrorCode.PlaceNotFound) {
       return new TravelPlanCreateUseCaseError({
+        ...TravelPlanUseCaseErrorDefinitions.PlaceNotFound,
         cause: error,
-        code: TravelPlanCreateUseCaseErrorCode.InvalidInformation,
-        message: 'Invalid travel plan creation information.',
         traceId,
-        userMessage: '行き先・日程・ハイライトの入力内容を確認してください。',
       })
     }
 
-    if (error instanceof TravelPlanRepositoryError && error.code === TravelPlanRepositoryErrorCode.InvalidResponse) {
+    if (error instanceof RangeError) {
       return new TravelPlanCreateUseCaseError({
+        ...TravelPlanUseCaseErrorDefinitions.InvalidTitle,
         cause: error,
-        code: TravelPlanCreateUseCaseErrorCode.InvalidData,
-        message: 'Invalid travel plan response.',
         traceId,
-        userMessage: '旅行プランのデータを正しく読み込めませんでした。',
       })
     }
+    if (
+      error instanceof TypeError
+      || (error instanceof TravelPlanRepositoryError
+        && error.code === TravelPlanRepositoryErrorCode.InvalidRequest)
+    ) {
+      return new TravelPlanCreateUseCaseError({
+        ...TravelPlanUseCaseErrorDefinitions.InvalidInformation,
+        cause: error,
+        traceId,
+      })
+    }
+
     if (error instanceof TravelPlanRepositoryError && error.code === TravelPlanRepositoryErrorCode.Unavailable) {
       return new TravelPlanCreateUseCaseError({
+        ...TravelPlanUseCaseErrorDefinitions.CreateUnavailable,
         cause: error,
-        code: TravelPlanCreateUseCaseErrorCode.Unavailable,
-        message: 'Travel plan service unavailable.',
         traceId,
-        userMessage: '現在、旅行プランを作成できません。少し時間をおいてお試しください。',
       })
     }
     return new TravelPlanCreateUseCaseError({
+      ...TravelPlanUseCaseErrorDefinitions.CreateUnexpected,
       cause: error,
-      code: TravelPlanCreateUseCaseErrorCode.Unexpected,
-      message: 'Unexpected travel plan create failure.',
       traceId,
-      userMessage: '旅行プランの作成に失敗しました。',
     })
   }
 }

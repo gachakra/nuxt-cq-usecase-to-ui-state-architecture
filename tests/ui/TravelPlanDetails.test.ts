@@ -17,6 +17,7 @@ const plan = TravelPlan.create({
   status: TravelPlanStatus.Ready,
   description: '初日は海沿いを散歩する。',
   highlights: ['海岸散歩', '市場散策'],
+  visits: [],
 })
 
 describe('TravelPlanDetails', () => {

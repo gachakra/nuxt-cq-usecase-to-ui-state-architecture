@@ -40,6 +40,7 @@
 | --- | --- | --- |
 | 一覧での部分更新 | Inline Rename 以外の複数 Content field 更新が必要になった時の Repository `patch(id, changes)` と Server PATCH。省略=維持、明示的な消去、変更後の全体検証、空 patch 等を具体化 | #41 は `create/update` 分離と **title-only PATCH** を維持。[#41 の採用判断](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/41#issuecomment-6348645431) |
 | Query Data Mutation | Command 後の Query refresh に加え、取得済み Query snapshot を局所的に置換する用途が本当にあるか。refresh との競合と watcher semantics | [Query Data Mutation](query-data-mutation.md)。Server の部分更新とは別問題 |
+| Query 再取得と Error Feedback | `refreshNuxtData` の例外利用、手動更新・Retry の削減、Query / Command の Error Toast、read-only `errorMessage` API の採否 | [Query 再取得と Error Feedback](query-refresh-and-error-feedback.md) — **Proposal / Under Review**。大規模向け Execution を維持し、個人向けアプリの UI は必要十分にする |
 | Sort / Search / Filter / Pagination | Query input・key・pagination state、filter 変更時の freshness、URL と UI state、Server に委譲する範囲 | [Sample Application Expansion](../../implementation-notes.md#sample-application-expansion) |
 | 複数 Query の Composition | 別々の QueryExecution の state をどう組み合わせるか、Command 完了後の related Query refresh の scope / owner | [Sample Application Expansion](../../implementation-notes.md#sample-application-expansion) |
 | Event 発火と反応 | 複数 Kernel・Context の実要件を通して Application / Domain Event と同期 Port / UI composition の境界を検証 | [Cross-Context Integration](../08-cross-context-integration.md) |

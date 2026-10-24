@@ -3,25 +3,29 @@ import { TravelPlanContentFormValidation } from '~/contexts/TravelPlanner/kernel
 import type { TravelPlanInput } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/dto/TravelPlanInput'
 import { DateTimes } from '~/support/DateTime/DateTimes'
 import { Strings } from '~/support/String/Strings'
+import type { PlaceId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/PlaceId'
 
 /**
- * Create / Edit がそれぞれ local に所有する、6つの Content field の未保存入力。
+ * Create / Edit がそれぞれ local に所有する、6つの基本項目と訪問予定の未保存入力。
+ * Domain Content に Visit を含める意味ではなく、画面の一括保存範囲を表す。
  * ID / status は持たず、Transport DTO / Domain Content / persisted Draft ではない。
  * description は source の absence / undefined にかかわらず入力欄として構築する。
  */
 export interface TravelPlanContentForm {
 
-  description: string
+  title: string
 
   destination: string
 
+  startDate: string
+
   endDate: string
+
+  description: string
 
   highlights: string[]
 
-  startDate: string
-
-  title: string
+  placeIdsToVisit: PlaceId[]
 }
 
 /**
@@ -36,12 +40,13 @@ export const TravelPlanContentForm = {
    */
   new(): TravelPlanContentForm {
     return {
-      description: '',
-      destination: '',
-      endDate: '',
-      highlights: [],
-      startDate: '',
       title: '',
+      destination: '',
+      startDate: '',
+      endDate: '',
+      description: '',
+      highlights: [],
+      placeIdsToVisit: [],
     }
   },
 
@@ -58,12 +63,13 @@ export const TravelPlanContentForm = {
     }
 
     return {
-      description: plan.description ?? '',
-      destination: plan.destination,
-      endDate: plan.endDate,
-      highlights: [...plan.highlights],
-      startDate: plan.startDate,
       title: plan.title,
+      destination: plan.destination,
+      startDate: plan.startDate,
+      endDate: plan.endDate,
+      description: plan.description ?? '',
+      highlights: [...plan.highlights],
+      placeIdsToVisit: plan.visits.map(visit => visit.placeId),
     }
   },
 
@@ -106,12 +112,13 @@ export const TravelPlanContentForm = {
    */
   toInput(form: TravelPlanContentForm): TravelPlanInput {
     return {
-      description: Strings.toUndefinedIfEmpty(form.description),
-      destination: form.destination,
-      endDate: form.endDate,
-      highlights: [...form.highlights],
-      startDate: form.startDate,
       title: form.title,
+      destination: form.destination,
+      startDate: form.startDate,
+      endDate: form.endDate,
+      description: Strings.toUndefinedIfEmpty(form.description),
+      highlights: [...form.highlights],
+      placeIdsToVisit: [...form.placeIdsToVisit],
     }
   },
 } as const

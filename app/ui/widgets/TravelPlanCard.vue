@@ -4,11 +4,15 @@ import { computed } from 'vue'
 import type { TravelPlan } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlan'
 import { TravelPlanStatus } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/enums/TravelPlanStatus'
 import { TravelPlanRenameForm } from '~/contexts/TravelPlanner/kernel/TravelPlan/presentation/view-models/TravelPlanRenameForm'
+import { DateTimes } from '~/support/DateTime/DateTimes'
 import Button from '~/ui/components/Button.vue'
+import { UtcMonthDayFormatter } from '~/ui/formatters/UtcMonthDayFormatter'
 
 const props = defineProps<{
   form: TravelPlanRenameForm
   isSaving: boolean
+  canEditTitle: boolean
+  canSaveTitle: boolean
   plan: TravelPlan
 }>()
 
@@ -17,23 +21,14 @@ const emit = defineEmits<{
   'update:form': [form: TravelPlanRenameForm]
 }>()
 
-const millisecondsPerDay = 86_400_000
-const dateFormatter = new Intl.DateTimeFormat('ja-JP', {
-  day: 'numeric',
-  month: 'short',
-  timeZone: 'UTC',
-})
-
 const schedule = computed(() => {
 
-  const start = new Date(`${props.plan.startDate}T00:00:00Z`)
-  const end = new Date(`${props.plan.endDate}T00:00:00Z`)
-  const days = Math.round(
-    (end.getTime() - start.getTime()) / millisecondsPerDay,
-  ) + 1
+  const start = DateTimes.parseYmdAsUtcDate(props.plan.startDate)
+  const end = DateTimes.parseYmdAsUtcDate(props.plan.endDate)
+  const days = DateTimes.differenceInUtcCalendarDays(start, end) + 1
 
   return {
-    dateRange: `${dateFormatter.format(start)} — ${dateFormatter.format(end)}`,
+    dateRange: `${UtcMonthDayFormatter.format(start)} — ${UtcMonthDayFormatter.format(end)}`,
     durationLabel: `${days}日間`,
   }
 })
@@ -55,9 +50,10 @@ function updateTitle(event: Event): void {
 }
 
 function submit(): void {
-  if (!props.isSaving) {
-    emit('save')
+  if (!props.canSaveTitle) {
+    return
   }
+  emit('save')
 }
 </script>
 
@@ -91,6 +87,7 @@ function submit(): void {
           <input
             id="plan-title"
             :value="form.title"
+            :disabled="!canEditTitle"
             maxlength="80"
             autocomplete="off"
             @input="updateTitle"
@@ -98,7 +95,7 @@ function submit(): void {
           <Button
             type="submit"
             :busy="isSaving"
-            :disabled="form.title.trim().length === 0"
+            :disabled="!canSaveTitle"
           >
             {{ isSaving ? '保存中' : '保存する' }}
           </Button>

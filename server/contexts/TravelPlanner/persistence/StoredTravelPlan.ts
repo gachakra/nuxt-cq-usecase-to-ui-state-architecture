@@ -6,13 +6,13 @@ import type { StoredTravelPlanStatus } from './StoredTravelPlanStatus'
  */
 export interface StoredTravelPlan {
 
-  readonly description?: string | null
-
-  readonly destination: string
-  readonly end_date: string
-  readonly highlights: string[]
   readonly id: string
-  readonly start_date: string
   readonly status: StoredTravelPlanStatus
   readonly title: string
+  readonly destination: string
+  readonly start_date: string
+  readonly end_date: string
+  readonly description?: string | null
+  readonly highlights: string[]
+  readonly visits: { readonly place_id: string }[]
 }
