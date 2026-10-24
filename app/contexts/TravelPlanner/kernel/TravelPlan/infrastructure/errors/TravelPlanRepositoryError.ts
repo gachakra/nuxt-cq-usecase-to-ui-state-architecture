@@ -62,6 +62,8 @@ export class TravelPlanRepositoryError extends AppError {
       return error
     }
 
+    // Response から Domain を復元できない failure は、入力由来の invariant 違反と区別する。
+    // Domain Error を素通しすると、UseCase が不正な応答までユーザー入力の不備と解釈してしまう。
     if (error instanceof ApiResponseSchemaContractError
       || error instanceof RangeError
       || error instanceof DomainInvariantError) {

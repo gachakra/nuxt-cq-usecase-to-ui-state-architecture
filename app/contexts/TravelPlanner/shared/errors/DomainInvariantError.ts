@@ -7,7 +7,7 @@ import { AppError } from '~/framework/error/AppError'
  */
 export class DomainInvariantError extends AppError {
 
-  public readonly code: string
+  public readonly code: string = 'domain-invariant-violation'
 
   public constructor(code: string, message: string) {
     super({ message })

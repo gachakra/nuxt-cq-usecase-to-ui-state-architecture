@@ -22,6 +22,7 @@ class TravelPlanCreateUseCase implements CommandUseCase<[input: TravelPlanInput]
   public async execute(input: TravelPlanInput): Promise<TravelPlan> {
     try {
       const { placeIdsToVisit, ...content } = input
+
       const title = TravelPlanTitle.parse(input.title)
       TravelPlan.assertUniquePlaces(placeIdsToVisit)
 

@@ -34,18 +34,28 @@ export const TravelPlan = {
    * highlights / visits / 各 Visit object を defensive copy し、description の presence は保持する。
    * Server Create や全 Content の runtime validation を意味しない。
    */
-  create(values: TravelPlan): TravelPlan {
-    for (const visit of values.visits) {
-      if (visit.travelPlanId !== values.id) {
-        throw new DomainInvariantError(TravelPlanInvariantCode.VisitParentMismatch, 'A visit must belong to its parent plan.')
-      }
+  create(plan: TravelPlan): TravelPlan {
+
+    if (plan
+        .visits
+        .some(visit => visit.travelPlanId !== plan.id)) {
+
+      throw new DomainInvariantError(
+          TravelPlanInvariantCode.VisitParentMismatch,
+          'A visit must belong to its parent plan.')
     }
-    TravelPlan.assertUniquePlaces(values.visits.map(visit => visit.placeId))
+
+    TravelPlan.assertUniquePlaces(
+        plan
+            .visits
+            .map(visit => visit.placeId))
 
     return {
-      ...values,
-      highlights: [...values.highlights],
-      visits: values.visits.map(visit => ({ ...visit })),
+      ...plan,
+      highlights: [...plan.highlights],
+      visits: plan
+          .visits
+          .map(visit => ({ ...visit })),
     }
   },
 
@@ -54,8 +64,12 @@ export const TravelPlan = {
    * Create 前の入力にも適用できる。将来 VisitId / 日時を導入した場合は再評価する。
    */
   assertUniquePlaces(placeIds: readonly PlaceId[]): void {
+
     if (new Set(placeIds).size !== placeIds.length) {
-      throw new DomainInvariantError(TravelPlanInvariantCode.DuplicateVisit, 'A place must occur only once in the current visit model.')
+
+      throw new DomainInvariantError(
+          TravelPlanInvariantCode.DuplicateVisit,
+          'A place must occur only once in the current visit model.')
     }
   },
 } as const
