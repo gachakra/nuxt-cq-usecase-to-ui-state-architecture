@@ -442,6 +442,26 @@ Context / Framework / Support / UI といった大枠の 境界や代表的な�
 
 このため、ミニマルな機能では `Page → Execution → UseCase` のような小さい構成を選べます。一方、Domain やチーム、外部接続、UI の連携処理が増えた場合は、同じ 境界 / 責務の所在の考え方を保ったまま Repository / Infrastructure / Presenter / ViewModel / PageModel 等へ責務を分けていけます。**規模ごとに別の Architecture へ切り替えるのではなく、同じ分類体系の中で必要な粒度を選べること**を狙います。
 
+例えば、外部通信や永続化が不要な「旅行日数を計算する Query」なら、次のような小さな構成で始められます（**仮想例**。現在の Repository に存在する全ファイル構成を示すものではありません）。
+
+```text
+app/
+├─ contexts/
+│  └─ TravelPlanner/
+│     └─ kernel/
+│        └─ TravelPlan/
+│           └─ usecases/
+│              └─ useTravelPlanDurationCalculateUseCase.ts
+└─ ui/
+   └─ pages/
+      └─ travel-plans/
+         └─ duration.vue
+```
+
+`duration.vue` で `useTravelPlanDurationCalculateUseCase()` を構成し、既存の `createQueryExecution(...)` に渡します。UseCase は日付から旅行日数を計算して結果を返す命令的な Application Operation、Execution はその結果と実行状態を Reactive State に適応し、Page は `data` / `error` / `status` を宣言的に利用します。
+
+ここでは **UseCase と Page が機能固有の最小ファイル**です。`createQueryExecution` 自体は既存の共通機構なので、機能ごとに Execution 実装ファイルを作る必要はありません。また、独立した Domain Rule、Repository、Transport、Presenter、ViewModel 等も、責務が生じるまで先行作成しません。実際に HTTP I/O が必要になった場合は、Context Infrastructure が Zod Schema / Transport 境界を所有する現行規約に従って追加します。
+
 Vertical Slice は、その構造や選択が実際のアプリケーションの処理の流れとして自然かを確認し、必要に応じて調整するための有力な方法として利用します。Vertical Slice 自体を常に最初の設計手順として強制することが目的ではありません。
 
 どのような Architecture でも、適切な Model の抽出と、一貫した責務・配置のルールがなければ、機能の成長とともにプロジェクトは次第に混沌へ向かいます。
