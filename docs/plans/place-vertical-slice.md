@@ -11,7 +11,7 @@
 
 ## 追補（2026-10-25）：実装再レビュー後の合意と実装指示
 
-> **Status: 方針合意・実装 / 検証待ち。** 本文後半の Slice A/B は実装前 Brief とその時点の API 契約の履歴を含む。旧記述「Visit は Plan 外の別 Relation のみ」「Edit の Visit は即時保存」「6 Content PUT は Relation を保持」「Kernel 間参照は PlaceId のみ」を、**以下の改修方針より優先しない**。現在の PR head には実装があり、未実装の Brief のみではない。ただし本追補の内容はまだコードに反映されていない。
+> **Status: 方針合意・実装 / ローカル検証済み・再レビュー待ち。** 本文後半の Slice A/B は実装前 Brief とその時点の API 契約の履歴を含む。旧記述「Visit は Plan 外の別 Relation のみ」「Edit の Visit は即時保存」「6 Content PUT は Relation を保持」「Kernel 間参照は PlaceId のみ」を、**以下の改修方針より優先しない**。現在の PR head には実装があり、未実装の Brief のみではない。本追補の実装と検証内容は [実装記録](../implementation-notes.md#travelplan--visit-の一括保存pr-44) を参照する。Ready / merge は再レビュー後に判断する。
 
 ### Domain と Kernel の Ownership
 

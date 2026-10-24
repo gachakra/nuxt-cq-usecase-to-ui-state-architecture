@@ -185,9 +185,9 @@ User + UserEditDraft --apply--> updated User
 - `Draft<T>` のような 汎用的な抽象 を先回りで作らない。
 
 
-## TravelPlan Content と操作（PR #44 改修方針）
+## TravelPlan Content と操作（PR #44）
 
-> **採用した目標仕様 / 実装待ち（2026-10-25）:** 現行 head はまだ6 Content fields と独立 Visit Relation を中心とする。以下を実装・テストしてから完了とする。
+> **2026-10-25 の設計合意を実装:** Domain、HTTP、Server 保存、UI を同じ Plan / Visit 状態へ統合する。再レビューと Ready / merge は別の判断とする。
 
 `TravelPlanContent` は title / destination / startDate / endDate / description / highlights の**6基本項目**のまま。成立済み `TravelPlan` が ID / status と訪問予定を持つ。
 
@@ -227,7 +227,9 @@ Place は TravelPlanner の独立 Kernel。`PlaceId` は小文字 canonical UUID
 
 `TravelPlanVisit` は TravelPlan Kernel が所有する「一つの訪問予定」。Domain 側の `PlaceId` は type-only import、Transport Schema / Mapper で `PlaceId.parse / isValid` を runtime import できる。**Kernel は Bounded Context ではなく、他 Kernel の Domain Concept を基本モデルへ含めることは自然**。可能なら ID 参照を優先するが、将来の参照を ID 型に固定した一般禁止ではない。Place の Provider / HTTP Adapter へ直接依存せず、不要な逆方向 import と循環を回避し、新たな Kernel 間依存はレビューする。PR #43 の依存表全体・Capability 条件の緩和は Planned のまま。
 
-現在の prototype は独立 Relation Store と Visit GET / POST / DELETE を持つ。これは**改修前の実装契約**で、Detail の個別操作は残すが、最終的な Plan Domain と Create / Update の保存・読取に統合する。独立 Store / DB Table の存在と Client から複数 Request に分割することを混同しない。
+現在の prototype は Content と Visit を `TravelPlanStore` の一つのレコードに保存する。`TravelPlanVisitStore` は同じレコードを射影取得・個別操作する facade で、独立した mutable Relation Map は持たない。HTTP response は `visits: { place_id }[]` とし、Mapper が外側の Plan ID を各 Domain Visit へ補う。
+
+Detail は個別 Command 成功後に Plan Query を再取得し、表示を `TravelPlan.visits` に統一する。`VisitListUseCase` / GET visits は関係のみの射影として維持するが、現在の Page では第二の表示元として併用しない。Create / Edit は未保存 Form の全 Place ID を一括保存する。古い Edit Form の全体 PUT は他画面の Visit 変更も上書きし得る。version / precondition は未導入で、現在は後勝ちの全体置換となる。
 
 `app/contexts/TravelPlanner/shared/errors/DomainInvariantError.ts` を Context 内の Domain invariant 違反 Error として**今回実験的に導入**する。`AppError` を継承するが、Domain Rule の判定は TravelPlan が所有し、Concrete `UseCaseError.from()` が必要に応じ Application Meaning に変換し元の `cause` を保持する。Framework の `AppError / UseCaseError / UiError` は CQ Execution と一貫した Error Handling を提供する Library 側の契約として維持し、Context 固有の Domain invariant を Framework に持ち込まない。
 

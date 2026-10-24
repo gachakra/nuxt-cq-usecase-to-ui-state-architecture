@@ -239,13 +239,13 @@ Client は `app/contexts/TravelPlanner/kernel/{TravelPlan,Place}/` が所有す�
 
 ### Place / Visit の Domain Composition と実装方針（PR #44）
 
-**2026-10-25 の設計合意。以下は改修目標であり、現行 head ですべて実装済みとは扱わない。**
+**2026-10-25 の設計合意と実装契約。実装・検証記録は `docs/implementation-notes.md` を参照し、Ready / merge は独立した再レビュー後に判断する。**
 
 - Kernel は Bounded Context ではない。TravelPlan が他 Kernel の PlaceId に依存し、`visits` を持つのは **Plan 自身の Domain Meaning**。複数 Kernel への Domain 依存だけで Capability に移さない。
 - `TravelPlanContent` は6基本項目、成立済み `TravelPlan` は `id / status / visits: readonly TravelPlanVisit[]` を加える。`TravelPlanVisit` は `travelPlanId` と `placeId`。Create / Update 共通の `TravelPlanInput` は `placeIdsToVisit: readonly PlaceId[]` を持ち、Create UI でも選択可能にする。
 - `TravelPlan.create(values: TravelPlan)` は Visit の親 ID 一致と**現行モデルでの**同一 Place 重複禁止を検査し、配列を defensive copy。将来複数回訪問を扱うなら VisitId 等と共に重複規則を見直す。Title の raw input は UseCase が `TravelPlanTitle.parse(input.title)` で検証してよい。
 - `app/contexts/TravelPlanner/shared/errors/DomainInvariantError.ts` を Context 内の共通 Invariant Error として実験導入。`AppError` を継承し、各 Concrete `UseCaseError.from()` が Application Meaning へ変換。`AppError / UseCaseError / UiError` と CQ Execution は Error Handling を備えたライブラリの Framework 側に維持する。
-- Create / Edit は基本情報と訪問予定を**一 Command / 一 HTTP Request / Server 一確定単位**で保存する。Edit は全 PlaceId を含む置換、Detail は個別 Visit Add / Remove の即時 Command / API を維持。DB Store の分割と Client Request の分割を混同しない。二 Store を一単位で確定する保証をテストし、途中失敗で部分保存しない。
+- Create / Edit は基本情報と訪問予定を**一 Command / 一 HTTP Request / Server 一確定単位**で保存する。Edit は全 PlaceId を含む置換、Detail は個別 Visit Add / Remove の即時 Command / API を維持。DB Store の分割と Client Request の分割を混同しない。保存先が分かれる場合も一単位で確定する保証をテストし、途中失敗で部分保存しない。現在の prototype は同じ保存レコードへ統合し、一回の Map.set で確定する。
 - `TravelPlan` を返す Read / Create / Update の Response / Mapper に visits を持たせ、Context Infrastructure で DTO と Zod を分ける。Query stale state と個別 Visit 操作後の refresh、Create Form、Edit の未保存 Form、保存後ナビゲーションの競合を検証。title-only PATCH と raw pathname guard を維持する。
 - 他 Kernel の必要な Domain Concept は参照可能。ただし**可能なら ID に留める**ことを優先し、内部 Infrastructure / Provider に依存しない。Semantic Ownership / 依存方向 / Runtime Cycle をレビューし、PR #43 の Planned 依存表を無断採用しない。今回の実装済み例は PlaceId の型・`parse/isValid` 参照。
 - 詳細の現行 Visit Add/Remove API 409 / 404 / 204 と、全体 Create / Update の重複 input 422 を混同しない。UI の一括保存に複数の独立 HTTP 呼出しを並べることは禁止。
@@ -254,12 +254,12 @@ Client は `app/contexts/TravelPlanner/kernel/{TravelPlan,Place}/` が所有す�
 
 ## Frontend Domain Object
 
-現在の TravelPlan は `TravelPlanContent & { id; status }` を核とし、Content は Entity として扱わない。
+現在の TravelPlan は `TravelPlanContent & { id; status; visits }` を核とし、Content は Entity として扱わない。
 成立済み Plan の ID / status は必須。Domain の `create(values)` は値構築と defensive copy を所有し、
 Server Create や HTTP PATCH と区別する。Domain の部分更新 operation は具体的な利用場面が生じてから設計する。
 `TravelPlanChanges` は `Partial<Omit<TravelPlan, 'id'>>` として変更候補の値型だけを表し、
 適用 operation、変更権限、省略 / undefined の適用方法や runtime validation を保証しない。
-Repository の `update(id, content)` は全 Content の置換で、description の省略 / undefined はどちらも説明を消去する。
+Repository の `update(id, content, placeIdsToVisit)` は基本情報と全訪問予定の置換で、description の省略 / undefined はどちらも説明を消去する。
 Mapper は PUT body の description を必ず null / string で出力し、HTTP PUT の required nullable は維持する。
 Create / Edit は `TravelPlanContentForm` と Application の `TravelPlanInput` を共有するが、
 Form instance / UseCase / Execution / Page lifecycle は各 Page が独立して所有する。

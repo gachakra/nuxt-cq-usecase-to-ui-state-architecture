@@ -654,7 +654,7 @@ ID は小文字 canonical text のみ受理し、`demo`・大文字・余分な�
 - `/travel-plans`: SSR 対応の一覧。旅行開始日昇順、同日は ID 順で表示する。
 - `/travel-plans/new`: 未保存 Create Form。成功した invocation の発行済み ID で詳細へ SPA 遷移する。
 - `/travel-plans/:id`: 読み取り専用の詳細。一覧・編集へ移動できる。
-- `/travel-plans/:id/edit`: 独立した Query で初期化する基本情報編集。保存成功後は Toast を表示して詳細へ SPA 遷移する。
+- `/travel-plans/:id/edit`: 独立した Query で初期化する基本情報・訪問予定の一括編集。保存成功後は Toast を表示して詳細へ SPA 遷移する。
 - `/travel-plan/edit`: 既存 URL 互換の302 redirect。直島の固定 UUID の Edit へ移動する。
 
 直島の ID は `01a162e1-5b04-708d-b034-8f69ae651789`。全 Seed ID の参照元は
@@ -662,10 +662,11 @@ ID は小文字 canonical text のみ受理し、`demo`・大文字・余分な�
 Server / Client が共有するのは immutable なデモ ID metadata のみで、Schema や reactive state は共有しない。
 
 HTTP は `GET /api/travel-plans`（一覧）、`POST /api/travel-plans`（作成）、
-`GET /api/travel-plans/:id`（取得）、`PUT /api/travel-plans/:id`（既存プランの全 Content 置換）、`PATCH /api/travel-plans/:id`（title-only Rename）。
-Create body は `plan_title` / `destination` / `start_date` / `end_date` / `highlights` が必須、
+`GET /api/travel-plans/:id`（取得）、`PUT /api/travel-plans/:id`（既存プランの基本情報・訪問予定の全体置換）、`PATCH /api/travel-plans/:id`（title-only Rename）。
+Create body は `plan_title` / `destination` / `start_date` / `end_date` / `highlights` / `place_ids_to_visit` が必須、
 `description` は省略・null・文字列を区別する。`id` / `status` は受け付けず、初期 status は Draft とする。
-PUT は description を含む全6項目が必須で、null は説明の消去、highlights の [] は全削除を表す。
+PUT は description を含む基本6項目と `place_ids_to_visit` が必須で、null は説明の消去、
+各配列の [] はその項目の全削除を表す。Create / Edit はそれぞれ一 Command・一 HTTP Request で保存する。
 未知 ID は404で upsert せず、ID / status は維持する。PATCH は余分な項目を拒否する。
 Create / Edit は共通の `TravelPlanContentForm` / `TravelPlanInput` を使用するが、Form と Execution は Page ごとに独立する。
 Domain Content / Application Input の description は optional。全 Content 更新では省略 / undefined のどちらも
@@ -680,13 +681,19 @@ Route の不正 ID は Nuxt 404、有効な未知 UUID は画面内 NotFound + R
 
 `/places` は登録済みの場所（清水寺・伏見稲荷大社・地中美術館）を表示する read-only Page。
 旅行プラン詳細・編集の内容に訪問予定を含め、候補から場所を選んで追加し、各行の × で訪問予定から削除できる。Place は複数 Plan で共有するが、
-同一 Plan の同じ Place は二重登録しない。旅全体の `destination` や既存 Content / Edit の契約は維持する。
+同一 Plan の同じ Place は現在の ID の組によるモデルでは二重登録しない。旅全体の `destination` と
+6基本項目の `TravelPlanContent` は維持し、成立済み `TravelPlan` が `visits` を所有する。
 
 `GET /api/places`、`GET / POST /api/travel-plans/:id/visits`、`DELETE /api/travel-plans/:id/visits/:placeId` を使用し、
 追加成功は201、同一組の重複は409、未知 Plan / Place は404、body schema 不正は422。
 削除は関係だけを消し、削除済みでも204。Place 本体と他 Plan の関係は保持する。
-両 Page は共通の `TravelPlanVisits` Widget を組み込み、Page ごとに独立した Query を computed で結合する。
-Visit 追加 / 削除はその場で反映し、Command 成功後はその Visit Query のみ再取得する。Edit の未保存 Content は保持する。
+Detail は `TravelPlanVisits` の追加・削除を即時保存し、成功後にその Page の Plan Query を再取得する。
+Create / Edit は通信しない `TravelPlanVisitInput` で未保存の Place ID を編集し、基本情報と一度に確定する。
+Edit の PUT は既存値も含む全 Place ID を送る。保存せず離れると両方の入力を破棄し、Server は変わらない。
+HTTP response の `visits: { place_id }[]` は外側の Plan ID とともに Domain Visit へ写す。
+Server は全入力・Place の存在を検証し、Content と Visit を一つのレコード、一回の Map.set で確定する。
+`TravelPlanVisitStore` は同じレコードを操作する facade であり、独立した Relation Map を持たない。
+古い Edit と他画面の変更の競合検出はなく、全体 PUT が後勝ちで訪問予定も置き換える。version / precondition は未導入。
 Prototype の訪問予定は process restart で失われる。日時・順序・VisitId・Capability は今回追加しない。
 限定的な Kernel 間の公開 ID 依存は [Place / Visit](docs/architecture/02-contexts-and-domain.md#place--visit) を参照する。
 Nuxt / H3 の先行 decode による誤参照を防ぐ raw URL guard / SSR 補正も維持する。

@@ -8,6 +8,52 @@
 
 Architecture Specification へ昇格していない項目を含む。実際の Vertical Slice を通して責務と必要性を確認し、確定したものだけを Architecture Rules / Specification へ反映する。
 
+## TravelPlan / Visit の一括保存（PR #44）
+
+2026-10-25 の設計合意に従い、成立済み `TravelPlan` が `visits` を所有する。
+6基本項目の `TravelPlanContent` は維持し、Application `TravelPlanInput` と未保存 Form に
+`placeIdsToVisit` を追加した。Create 前は Plan ID を要求しない。Domain factory は全 Visit の親一致と
+現行の `(travelPlanId, placeId)` identity による重複禁止を検査し、配列・各 Visit object をコピーする。
+Context 共通の実験的 `DomainInvariantError` の code により、重複入力と内部の親不一致を区別する。
+不正 response の invariant failure は Repository の InvalidResponse を経由し、入力不備へ誤分類しない。
+
+Create / Edit は一 Command・一 POST / PUT で基本情報と全 Place ID を保存する。
+必須 `place_ids_to_visit` は全値置換で、`[]` は全削除。Edit の即時 Visit Command を除去し、
+通信しない `TravelPlanVisitInput` が Form へ選択を返す。保存せず離れれば Content / Visit とも Server は不変。
+Place Query の失敗・未取得・不明な選択 ID がある間は保存を抑止し、Place の再取得で未保存 Form を破棄しない。
+保存成功後は Toast と Detail 遷移。遷移中の再保存は Command の success state で抑止する。
+
+Server は `TravelPlanStore` の同じレコードに Content と Visit を保存し、
+全検証と保存用・返却用 clone の完了後、一回の Map.set で確定する。
+独立した Relation Map は廃止し、`TravelPlanVisitStore` は同じレコードへの facade とした。
+故障注入では返却用 clone の失敗まで含め、Create / Update が保存値を残さないことを確認する。
+DB / 汎用 transaction abstraction は追加しない。同一 process の同期保存保証に限定される。
+
+Detail は個別 POST / DELETE と成功 Toast を維持し、Plan Query を refresh する。
+`TravelPlan.visits` 以外の Visit Query を表示元として並行保持しない。関係のみを返す既存
+`TravelPlanVisitListUseCase` / GET visits は射影用 port として残し、現在の Page では使用しない。
+HTTP response は `{ visits: { place_id }[] }` と外側の Plan ID から Domain Visit を構築する。
+Find / List / Create / Update / Rename は同じ関係を返す。
+
+古い Edit Form の全体 PUT は他画面の Detail 操作も上書きし得る。現在は version / precondition を
+導入しておらず後勝ちで置換する。未保存離脱の確認・DB・複数回訪問の VisitId / 日時も別 scope とする。
+
+実ブラウザでは production build と検証用透過 proxy で次を確認した。
+
+- 複数 Place を選んだ Create は POST 一回。作成前に個別 Visit POST / DELETE はない。
+- Edit の追加・削除・未保存離脱では書込なし。再訪しても元の基本情報と Visit を表示する。
+- 個別 POST / DELETE を遅延対象にした Edit でも個別 Request は発生しない。全体 PUT を遅延すると
+  保存 overlay を表示し、完了まで遷移しない。一回の PUT 完了後に新しい title / Visit の Detail と成功 Toast を表示する。
+- 上記 SPA 操作と Detail の個別追加・削除まで Document GET は初回の一回だけ。
+  個別操作は201 / 204で、直後に Plan Query を再取得する。独立 Visit GET は発生しない。
+- Create / Detail / Edit の直接 URL の SSR HTML に Place / Visit を含む。
+  Detail / Edit は直接アクセスでも最新値を表示し、Hydration 後に重複した browser API Request はない。
+  browser warning / error log はなかった。
+
+最終検証は `npm test`（30 files / 520 tests）、`npm run typecheck`、`npm run build`、
+`git diff --check` が通過。遅延した個別 Add / Remove が Edit から開始されない回帰ケース、
+保存成功後の再送抑止、保存失敗時の未保存 Visit 保持と再試行、Place 取得 failure / Retry もテストした。
+
 ## TravelPlan Edit 保存後の詳細遷移（PR #44）
 
 2026-10-24 の UX 変更で、Edit の保存成功後は Global Toast を表示して同じ Plan の Detail へ

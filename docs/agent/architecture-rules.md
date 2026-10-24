@@ -186,11 +186,11 @@ Kernel は Bounded Context と同義ではなく、Context 内で基本 Domain C
 
 Kernel → Kernel は他 Kernel が所有する**必要な Domain Concept**への依存を意味・主従・循環から個別に判断する。**可能なら ID だけを参照する**のが望ましいが、ID のみを公開可能な Domain Contract の上限とはしない。Provider / Infrastructure / 内部実装へ直接依存しない。新規の依存範囲はレビューする。Kernel / Capability は必要な `domain/` / `usecases/` / `providers/` / `infrastructure/` / `presentation/` のみを持ち、top-level Layer へ機械的に再配置しない。
 
-### 3.1 Place / Visit — PR #44 改修目標
+### 3.1 Place / Visit — PR #44 の実装契約
 
 **既に実証した範囲**は TravelPlan → Place `PlaceId` 型と `parse/isValid` の Schema / Mapper 参照。Place → TravelPlan の逆依存と実行時循環は作らない。
 
-**2026-10-25 合意の改修目標（コードは未実装）:**
+**2026-10-25 合意に基づく Domain / Application contract:**
 
 ```ts
 interface TravelPlanVisit {
@@ -564,7 +564,7 @@ status を含むため、Repository の Content 更新や HTTP PATCH の入力�
 本番の具体的な用途がない Domain の汎用部分更新 operation は、参考例だけのために先回りで追加しない。
 
 TravelPlan Repository は Create と既存 Content 全体の Update を分離する。
-`update(id, content: TravelPlanContent)` は渡した Content を置換後の全値として扱い、
+`update(id, content: TravelPlanContent, placeIdsToVisit)` は渡した Content と全 Place ID を置換後の全値として扱い、
 description の省略 / undefined は既存の説明を消去する。部分変更の意味で Update を呼ばない。
 Infrastructure は必ず PUT body に description を出力して null / string へ写す。HTTP PUT の省略拒否は維持する。
 共通の `TravelPlanInput.description` も optional とし、UseCase / Mapper で own-property presence を要求しない。

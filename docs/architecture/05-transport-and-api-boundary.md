@@ -266,7 +266,7 @@ Visit response は URL context の検証済み Plan ID と PlaceId.parse の結�
 
 ## TravelPlan の operation ごとの HTTP 契約
 
-> **採用した改修目標（2026-10-25、コード未反映）:** 以下は現行6 Content fields のみの POST / PUT を変更する次の契約。タイトルのみの PATCH と Detail の個別 Visit endpoint は維持する。
+> **2026-10-25 の実装契約:** Create / Edit は基本情報と全 Place ID を一括保存する。タイトルのみの PATCH と Detail の個別 Visit endpoint は維持する。
 
 | Operation | Body と意味 |
 | --- | --- |
@@ -277,9 +277,19 @@ Visit response は URL context の検証済み Plan ID と PlaceId.parse の結�
 
 `place_ids_to_visit` は省略不可で、`[]` は「訪問予定なし / 全削除」を意味する。現行モデルでは重複 PlaceId を Create / PUT の不正入力（422）として拒否する。既存関係への個別 POST は従来の409。形式が正しい未登録 Place は404とし、**いずれの失敗でも Content / Visit とも保存しない**。この重複拒否は将来の複数回訪問を禁止する恒久規則ではない。
 
-Domain / Application Input は `placeIdsToVisit: PlaceId[]`、Transport は Schema で検証された別の DTO とする。Domain Entity を HTTP DTO として送らない。`description` は Create で省略 / null / string、PUT で required nullable、`highlights: []` は空、`place_ids_to_visit: []` は全 Visit 消去として扱う。
+Application Input は `placeIdsToVisit: readonly PlaceId[]`、成立済み Domain は `visits`、Transport は Schema で検証された別の DTO とする。Domain Entity を HTTP DTO として送らない。`description` は Create で省略 / null / string、PUT で required nullable、`highlights: []` は空、`place_ids_to_visit: []` は全 Visit 消去として扱う。
 
 Server は基本情報、日付順序、PlaceId の形式 / 存在 / 重複を**すべて検証してから**一単位で保存する。DB / Store を複数に分けること自体は許容するが、**一 HTTP Request でも二つの Store 書込は自動的に atomic ではない**。失敗時に一方だけ保存されない具体的な commit / rollback とテストが必要。Client の PUT + 個別 Visit POST / DELETE の逐次複数 Request は採用しない。
 
 Find / List / Create / Update の `TravelPlan` Domain Output は `visits: readonly TravelPlanVisit[]` を持つ。HTTP Response の形は Client / Server 独立 Zod Schema と Mapper で定義し、同じ訪問予定を返す。個別 Visit Command 後の Query refresh と stale Edit による上書きの concurrency は別途 Server-side 契約で扱う。安全な Error payload / cause trace / raw pathname guard を維持する。
 
+
+現在の prototype は Content / Visit を一つの `StoredTravelPlan` レコードに持たせる。
+全入力・参照 Place の検証と保存用・返却用 clone を済ませてから、一回の `Map.set` で確定する。
+返却用 clone の例外を故障注入するテストでも、作成・全体置換とも保存前後の全値が不変となる。
+`TravelPlanVisitStore` は同じレコードへの facade であり、第二の Relation Map を持たない。
+これは同一 process 内の同期保存保証で、DB transaction / 複数 process / 通信結果の保証を意味しない。
+
+Plan response の `visits` は required な `{ place_id }[]`。親 ID は response 外側の `id` を使って
+Mapper が Domain `TravelPlanVisit` へ補う。個別 Visit API と全体 PUT はこの同じ保存値を読む。
+古い Edit の PUT は他画面の変更も上書きし得る。現在は version 条件を持たず、後勝ちで全体置換する。

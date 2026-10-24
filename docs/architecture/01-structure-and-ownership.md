@@ -197,7 +197,7 @@ Kernel → Kernel        # 必要な Domain Concept の意味・所有権・依�
 
 **PR #44 で実装によって検証済みなのは TravelPlan → PlaceId の限定参照のみ。** これを越える新たな参照は必要性と境界を別途レビューする。PR #43 の未採用依存表全体の承認ではない。
 
-TravelPlan が `visits: TravelPlanVisit[]` を所有することは Plan の自然な Domain Meaning として採用する（PR #44 で改修待ち）。Visit の個別追加・削除という Application Operation が別に存在しても、それだけで独立 Capability / Aggregate とはならない。詳細は [Contexts and Domain](02-contexts-and-domain.md#place--visit) を参照する。
+TravelPlan が `visits: TravelPlanVisit[]` を所有することは Plan の自然な Domain Meaning として採用する（PR #44 の Domain Composition）。Visit の個別追加・削除という Application Operation が別に存在しても、それだけで独立 Capability / Aggregate とはならない。詳細は [Contexts and Domain](02-contexts-and-domain.md#place--visit) を参照する。
 
 ### Kernel / Capability are not layers（カーネル / ケイパビリティはレイヤーではない）
 
