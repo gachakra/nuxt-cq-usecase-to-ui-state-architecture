@@ -12,6 +12,9 @@ Validate the renamed `gachakra-cdx-develop[bot]` and new
 `gachakra-cdx-design[bot]` publishing paths through the checked-in
 `cdx-develop*` and `cdx-design*` helpers.
 
+This documentation-only change is the Develop Bot commit/push probe for
+PR #55. Verify the resulting remote commit and workflow before recording success.
+
 ## Checks
 
 - [ ] Develop Bot: post/update/delete a PR conversation comment (already tested separately on PR #45, per owner; optional to repeat here)

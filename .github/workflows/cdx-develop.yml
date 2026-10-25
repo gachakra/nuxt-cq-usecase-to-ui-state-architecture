@@ -418,7 +418,17 @@ jobs:
               exit 66
             fi
 
-            git switch --create "$BRANCH_NAME" --track "origin/${BRANCH_NAME}"
+            # --ref と公開先が同じ場合、checkout が既にこの local branch を作っている。
+            if git show-ref --verify --quiet "refs/heads/${BRANCH_NAME}"; then
+              git switch "$BRANCH_NAME"
+              if [[ "$(git rev-parse HEAD)" != "$SOURCE_SHA" ]]; then
+                echo 'Local target branch does not match the submitted source SHA.' >&2
+                exit 66
+              fi
+              git branch --set-upstream-to "origin/${BRANCH_NAME}" "$BRANCH_NAME"
+            else
+              git switch --create "$BRANCH_NAME" --track "origin/${BRANCH_NAME}"
+            fi
           else
             if [[ -n "$MERGE_MAIN_SHA" ]]; then
               echo 'Main merge requires an existing target branch.' >&2
