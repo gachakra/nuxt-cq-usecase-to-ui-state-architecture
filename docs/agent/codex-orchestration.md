@@ -37,10 +37,10 @@ Designer の UX 評価基準・Visual Identity の維持・Interaction / Navigat
 
 ## Reviewer の Sandbox と実行時権限
 
-Reviewer の `.codex/agents/reviewer.toml` には `sandbox_mode = "read-only"` を設定します。これは Codex の Custom Agent 設定でサポートされる指定です。ただし、**親 Coordinator の実行時 Sandbox / Approval の override がサブエージェントへ再適用されることがあり、設定ファイルだけで常に OS レベルの読み取り専用を保証するものではありません**。
+Codex の Custom Agent は、**親 Coordinator の現在の Sandbox / Approval 設定を継承します**。`.codex/agents/reviewer.toml` に `sandbox_mode` を記述しても親の権限設定は上書きされず、Reviewer 専用の Read-only Sandbox は成立しません。そのため Reviewer TOML から `sandbox_mode` を削除し、レビュー中に編集しないことを **行動上の指示**として明示します。
 
 - Consultation-only および通常の Review では、実際の Sandbox 設定に関係なく、Reviewer にソース編集・Commit・Push・PR mutation を行わせない。これは Agent への行動指示であり、技術的な書き込み権限の遮断と混同しない。
-- 強制された読み取り専用を必要とする運用では、親 Turn の権限モード・実行経路を含めて制限し、使用する Codex クライアントで実効 Sandbox を検証する。
+- **OS / Sandbox レベルで書き込みを禁止する必要がある場合**は、親 Session / Turn 自体を Read-only にするか、Reviewer を独立した読み取り専用の実行経路へ分離する。書き込み可能な Coordinator から起動した Reviewer だけを TOML で強制隔離することはできない。利用する Codex クライアントで実効権限を検証する。
 - Review 投稿が許可された場合でも、別 Identity や個人 Token で代替せず、専用の GitHub App Workflow に委譲する。Sandbox のために実行できない場合は失敗を報告する。
 
 参考：[Codex Subagents — Approvals and sandbox controls](https://learn.chatgpt.com/docs/agent-configuration/subagents#approvals-and-sandbox-controls) / [Custom agent file schema](https://learn.chatgpt.com/docs/agent-configuration/subagents#custom-agent-file-schema)。Codex 実機による検証は導入時の未完了項目です。
