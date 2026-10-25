@@ -603,4 +603,6 @@ Coordinator / Developer / Reviewer / Designer の責務、独立検討、相談�
 
 ## Agent workflow effectiveness metrics
 
-For optional passive GitHub/Codex evaluation use `node scripts/codex-metrics.mjs` and `docs/agent/codex-metrics.md`. This is local development tooling: no added UseCases, no model calls, no mandatory per-PR scorecards, and no publishing of raw Codex logs.
+Multi-Agent 開発体制の効果測定は [Codex の定量計測](docs/agent/codex-metrics.md) を参照する。既存の Codex Session JSONL / GitHub 履歴の読み取りのみを行い、開発・Review Workflow に新しい AI 推論を追加しない。毎 PR の手動採点や Raw Session の公開は不要であり、禁止する。役割別のトークン数や Review 品質を、取得できないデータから推測で確定値として提示しない。
+
+[Codex Agent 文書の入口](docs/agent/README.md) / [Coordinator 運用](docs/agent/codex-orchestration.md) / [GitHub App 移行](docs/agent/codex-github-app-migration.md) を参照する。

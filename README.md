@@ -636,7 +636,9 @@ app/ui/pages/index.vue
 
 - [Architecture Motivation](docs/architecture-motivation.md) — なぜこの Architecture が必要なのか
 - [Architecture Specification](docs/architecture/README.md) — 構造 / Context / CQ Execution / Presentation / Transport / Error / Logging などの 現在の仕様
-- [AGENTS.md](AGENTS.md) / [docs/agent/](docs/agent/) — 実装時の 実装時の運用ルール
+- [AGENTS.md](AGENTS.md) / [Agent 運用ドキュメント](docs/agent/README.md) — 実装規則、Codex の役割分担・GitHub Bot 運用
+- [Codex Multi-Agent 運用](docs/agent/codex-orchestration.md) — Coordinator と Developer / Reviewer / Designer の協働・レビュー方針
+- [Codex の定量計測](docs/agent/codex-metrics.md) — トークン・PR・Review・CI の追加推論を伴わない集計方法
 
 ## Repository structure（リポジトリ構成）
 

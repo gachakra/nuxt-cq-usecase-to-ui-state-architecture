@@ -1,30 +1,105 @@
-# Codex Multi-Agent coordination
+# Codex Multi-Agent 運用
 
-The existing Architecture Specification and AGENTS.md are authoritative. The ChatGPT Architect retains the final design/merge judgment. A Codex Coordinator delegates to peer Developer, Reviewer and Designer specialists, reconciles work and reports unresolved issues; it does not silently redefine architecture or receive a separate GitHub writing identity.
+## 目的と位置づけ
 
-## Peer roles
+この文書は、Codex の1つの Coordinator チャットから Developer・Reviewer・Designer を専門サブエージェントとして協働させるための運用規則です。
 
-- Developer owns application operations, UseCase/Execution, Domain, Infrastructure, ViewModel/Presenter, Vue behavior and tests. Challenge proposals when justified.
-- Reviewer independently evaluates design, correctness, security, errors, concurrency, dependency boundaries, tests, regression and past design rationale; it is not a Developer subordinate.
-- Designer evaluates visual hierarchy, semantic HTML, accessibility, responsive layouts and UX; may implement CSS, Vue template/style and presentational components, but must propose Application Semantics changes to Developer.
+目標は単に Agent の人数や自動レビュー回数を増やすことではありません。**独立した設計判断とレビュー品質を維持しながら、Agent 間の連絡・修正・再レビュー・ユーザーによる進行管理の負担を減らすこと**です。
 
-For material architectural decisions, collect independent first opinions before sharing proposals between specialists. Avoid manufactured objections/consensus. Do not automatically spawn all three roles. Serialize edits to the same Vue SFC. Re-review changed code; escalate material unresolved disagreements to Architect. No autonomous merge.
+アプリケーション側の確定仕様は [Architecture Specification](../architecture/README.md)、Repository の Agent 共通規則は [AGENTS.md](../../AGENTS.md) が優先します。Multi-Agent 導入を理由に Context / Kernel / Capability、CQ UseCase、Execution State、Presentation の責務を変更しません。
 
-## Consultation and long-term context
+## 体制と責務
 
-Consultation-only means read-only: no file changes, commits, PRs, GitHub reviews or comments. Route only to requested specialist. Keep prior design PR discussions and formal documentation as historical source of truth. Project custom-agent TOML files persist, but do **not guarantee** long-lived subagent thread continuity across PRs. Verify thread reuse, browser/tool availability, independence and workspace conflicts in the actual Codex client; preserve existing standalone chats until verified.
+\`\`\`text
+ChatGPT Architect ── 方針提示・重要な判断・最終レビュー
+        │
+        ▼
+Codex Coordinator ── 委譲・議論調整・進捗管理・引き継ぎ
+        ├── Developer ── 実装・テスト・技術的意見
+        ├── Reviewer  ── 独立した設計／コードレビュー
+        └── Designer  ── UI/UX 検討・UI 修正・表示検証
+        │
+        ▼
+Architect ── 未解決論点の裁定・最終マージ判断
+\`\`\`
 
-## Identity, credentials and authorization
+| 役割 | 主な責務 | 行わないこと |
+|---|---|---|
+| Architect（ChatGPT） | 設計方針、未解決論点の判断、最終レビュー・マージ判断 | Coordinator から直接起動できるサブエージェントであるとは見なさない |
+| Coordinator（Codex 親チャット） | 担当振り分け、独立意見の収集、修正と再レビューの調整、結果の集約 | Architecture Contract の独断変更、専門 Agent の意見の捏造、任意の Bot identity での書き込み |
+| Developer | UseCase / Execution / Domain / Infrastructure、Vue の動作、ViewModel / Presenter、テストとドキュメント整合 | Reviewer の意見を無批判に追認すること |
+| Reviewer | 設計境界、Correctness、Error / Concurrency、Security、Regression、Test Coverage を独立評価 | Developer の配下での形式的セルフレビュー |
+| Designer | UI/UX、Accessibility、Semantic HTML、CSS、Vue template / style、画面の検証・改善 | Application Semantics の独断変更 |
 
-Standalone chats retain their declared Bot identity. Coordinator is an explicit, controlled exception: the delegated specialist's named operation must use only that role's dedicated workflow, without arbitrary API calls or switching to a different identity.
-- Developer: `gachakra-cdx-develop[bot]`, `cdx-develop.yml` and `scripts/cdx-develop*.sh`. Legacy `gachakra-cdx-dev[bot]` / `cdx-dev*` paths remain temporarily for in-flight PRs.
-- Reviewer: `gachakra-cdx-review[bot]`, `cdx-review.yml`, `scripts/cdx-review*.sh`.
-- Designer: `gachakra-cdx-design[bot]`, `cdx-design.yml`, `scripts/cdx-design*.sh`, COMMENT-only `cdx-design-review.sh`.
+3専門 Agent は担当範囲を分担しますが、**設計に意見を持つ権利・責任は同格**です。合理的な根拠があれば担当領域を越えて問題を指摘できます。一方、無理に反論を作ったり、形式上の全員一致を演出したりしません。
 
-GitHub App private keys stay only in Actions Secrets. Per-PR explicit commit/push authorization remains mandatory. Never fall back to the connected personal account to bypass Bot identity. Named PR operations require branch/head SHA validation; no merge/approve/arbitrary API operations. Close/reopen only when explicitly asked or unambiguously required; Ready for review requires actual readiness. Designer workflow refuses mutation of `.github/`, `.codex/`, `scripts/`, root `AGENTS.md` and `docs/agent/`.
+## 相談と実装は別の Operation
 
-Coordinator final handoff includes actual PR links, commits, tests, UI observations, independent opinions, disagreements, decisions and outstanding Architect questions. See `docs/agent/codex-github-app-migration.md` for setup and migration.
+「Reviewer の意見だけ聞きたい」「Designer に UI 改善案だけ出してほしい」などは **Consultation-only（読み取り専用）**です。この場合はコード編集・Commit / Push・PR 作成・GitHub Comment / Review 投稿・仕様の自動確定を行いません。指名された役割だけを呼び出します。
 
-## Evidence-based adoption check
+独立した初回評価が必要な設計議論では、Developer と Reviewer が互いの結論を読む前にそれぞれ判断を形成します。得られた意見は Coordinator が根拠とともに提示します。
 
-Compare the independent-chat baseline with Coordinator pilot using the optional read-only collector described in `docs/agent/codex-metrics.md`. Neither specialist consults nor Bot publishing should trigger new inference for telemetry. Do not infer review correctness from comment counts, or attribute session tokens to individual PRs without verified linkages.
+通常の進め方：
+
+1. 設計案・実装要件を整理し、必要な役割だけ委譲する。
+2. Developer が実装・検証し、UI 改善が必要なら Designer が参加する。
+3. Reviewer が独立レビューする。UI を伴う場合は Designer も UX / Accessibility を確認する。
+4. 指摘に対して担当 Agent が修正または根拠ある反論を行い、必要な範囲を再レビューする。
+5. Coordinator が採用した判断、未解決の異論、テスト結果、PR リンクを整理する。
+6. 重要な契約変更や合意に至らない問題は Architect へ戻し、**最終確認前に自動マージしない**。
+
+すべてのタスクに3 Agent 全員を参加させません。単純な作業に不要な委譲を増やさず、重要な独立性・検証は省略しない方針です。
+
+## Designer の編集範囲と実画面検証
+
+| 対象 | 原則 |
+|---|---|
+| CSS / SCSS、Vue \`<style>\`、Semantic HTML、ARIA | 編集可 |
+| Vue \`<template>\`、Layout、Presentational Component | 編集可 |
+| \`v-if\` / \`v-for\` / \`v-model\`、Component の組み合わせ | **Application Semantics を変えない範囲**で編集可 |
+| Vue \`<script setup>\`、Presenter、ViewModel | 原則 Developer が担当 |
+| UseCase / Execution / Domain / Infrastructure / HTTP Schema | Designer は独断変更しない |
+
+Designer が UX 上必要な動作変更に気づいた場合、問題点・提案・理由を共有し、Developer と実装を調整します。Command 実行条件、Form Validation の意味、Execution Lifecycle、Error Semantics、状態の二重管理は禁止事項として維持します。
+
+Browser を使える場合は Desktop / Mobile、Keyboard / Focus、レスポンシブ、Loading / Error / Empty 表示、長文、Overflow、コントラストなどを確認します。**実際に観測していない画面検証を「実施済み」とは報告しません。**
+
+同じ Vue SFC を Developer と Designer が同時に編集すると競合するため、同一ファイルは原則として作業順序を調整します。独立ファイルなら並列化できます。
+
+## GitHub 操作と Bot Identity
+
+Agent の会話 Thread と GitHub の投稿 identity は別です。専用の helper → \`workflow_dispatch\` → Actions 内で GitHub App installation token を発行する経路を使用します。
+
+| 役割 | Bot | 主要な経路 |
+|---|---|---|
+| Developer | \`gachakra-cdx-develop[bot]\` | \`cdx-develop.yml\`、\`scripts/cdx-develop*.sh\` |
+| Reviewer | \`gachakra-cdx-review[bot]\` | \`cdx-review.yml\`、\`scripts/cdx-review*.sh\` |
+| Designer | \`gachakra-cdx-design[bot]\` | \`cdx-design.yml\`、\`scripts/cdx-design*.sh\` |
+
+Developer は移行中、旧 \`gachakra-cdx-dev[bot]\` と \`cdx-dev*\` の経路が併存します。詳細な順序は [Bot 移行手順](codex-github-app-migration.md) を参照してください。
+
+独立した従来の Codex チャットでは、開始時の役割を固定します。**Coordinator 運用に限り、明示的に委譲した役割に応じて専用経路を呼び分けます。** Coordinator 自身に任意の Bot なりすまし権限を与える設計ではありません。
+
+- GitHub App Private Key を Agent に渡さず、Actions Secrets だけで管理する。
+- Commit / Push は、**対象 PR ごとにユーザーの明示的な許可**を必要とする。相談や実装依頼だけでは許可と見なさない。
+- Workflow が対象 PR / Branch / HEAD SHA と許可済み Operation を検証する。Merge、APPROVE、REQUEST_CHANGES、任意 API 書き込みは追加しない。
+- Bot の操作が失敗しても、別 identity や個人 token へ勝手に切り替えない。
+- Designer 用 Workflow は \`.github/\`、\`.codex/\`、\`scripts/\`、ルート \`AGENTS.md\`、\`docs/agent/\` への変更を投稿できないようにする。これはレビューの代替ではない。
+
+## 議論・履歴・継続コンテキスト
+
+履歴は次の3か所に分けて保持します。
+
+1. **Agent Thread**：調査や議論の途中経過、判断形成のための情報。
+2. **GitHub PR Discussion**：重要な反論、レビュー結果、修正理由、設計案・代替案。
+3. **Architecture / Agent Documentation**：確定した、継続的に適用する規則。
+
+設計議論 PR と後続の実装 PR はリンクして、なぜその判断に至ったかを追えるようにします。Coordinator の要約だけを唯一の履歴にはしません。
+
+\`.codex/agents/*.toml\` は**役割定義の永続化**であり、**サブエージェントの会話 Thread が PR をまたいで自動的に継続される保証ではありません**。実際に使用する Codex クライアントで再利用・スレッド閲覧・Browser/Tool 利用・共有 Workspace を検証し、確認できるまでは独立チャットも運用可能なまま維持します。
+
+## Coordinator から Architect への引き継ぎ
+
+最終報告には、PR / Commit リンク、実施したテスト、Browser で実際に確認した内容、各 Agent の独立した評価、採用した修正・代替案、残った異論、Architect の判断が必要な点を含めます。
+
+導入前後の効果は [Codex / GitHub の定量計測](codex-metrics.md) に従って比較します。計測のためだけに追加の Agent を起動したり、品質指標を単なるコメント件数だけで評価したりしません。

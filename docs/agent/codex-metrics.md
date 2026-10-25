@@ -1,47 +1,94 @@
-# Codex multi-agent effectiveness metrics
+# Codex Multi-Agent 開発体制の定量計測
 
-## Purpose
+## 目的と方針
 
-Measure the migration to Coordinator + Developer / Reviewer / Designer against the existing independent chat workflow **without manual scorecards or additional model inference**. This collector is a development-operations tool, not an application-layer CQ UseCase, and does not alter production behavior or GitHub Bot workflows.
+従来の **独立した Developer / Reviewer チャット**と、**Coordinator + Developer / Reviewer / Designer** の運用を比較し、導入による変化を把握します。
 
-The script is passive: it reads existing Codex JSONL session files locally and uses authenticated **read-only** GitHub API calls through gh CLI. No OTel server, paid monitoring product, npm package, AI classifier or additional Codex run is required. Parsing files and API access still cost minor CPU, disk and network resources.
+毎回の主観評価や手入力のスコアは採用しません。既存の Codex セッションログと GitHub の PR 履歴を**読み取って自動集計**します。計測のためのモデル呼び出しは行わないため、**集計処理自体による追加 AI 推論トークンは基本的に発生しません**。ただし、ローカル CPU / ディスクや GitHub API 通信の負荷はゼロではありません。AI に集計結果を分析させた場合、その推論は別途トークンを消費します。
 
-## Running it on your Mac
+この計測はアプリケーションの CQ UseCase ではなく開発運用の補助機能です。現時点では Developer / Reviewer / Designer の Workflow に計測用 Hook を挟まず、**必要なときにローカルコマンドを実行する方式**です。常時監視や自動スケジュールは設定していません。
 
-Prerequisites: Node.js >=22, GitHub CLI gh authenticated with read access to the repository, Codex session files accessible to the local user.
+## 現在の実装とデータ元
 
-~~~sh
+| 項目 | 自動集計する内容 | データ元 |
+|---|---|---|
+| Token Usage | Input / Cached Input / Output / Reasoning Output、UTC日別・総計 | ローカル Codex JSONL |
+| PR Lifecycle | 作成日時、マージ日時、マージまでの経過時間 | GitHub API |
+| Review | Review 投稿回数、Reviewer 人数 | GitHub API |
+| 修正活動 | Commit 数、最初の Review 以降の Commit 数 | GitHub API |
+| コメント | PR 通常コメントの人間 / Bot 件数、役割別 Bot 活動 | GitHub API |
+| CI | PR と関連付けられた実行の完了数・失敗数 | GitHub Actions API（取得可能な範囲） |
+
+**測定しない／精度を保証しないこと：** レビュー指摘が正しい確率、重大な見逃し、実際の設計品質、実装者の純粋な作業時間、チャット内での人間の介入回数、個々の PR や専門 Agent に紐づく正確なトークン消費量。レビュー件数やコメント数は「活動量」であり、そのまま「レビュー品質」ではありません。
+
+### Codex の集計上の注意
+
+\`scripts/codex-metrics.mjs\` は \`session_meta.payload.cwd\` によって対象リポジトリのセッションを選び、\`event_msg\` / \`token_count\` の**累積値の差分**を集計します。全イベントの累積値を単純加算しません。Cached Input は Input の内数、Reasoning Output は Output の内数として扱い、二重計上しません。
+
+同じ Session ID の重複はできる範囲で除外しますが、Fork / Archive、別の Working Tree、欠損ログ、非標準クライアントなどで不完全になる場合があります。Subagent ごとの利用量を正確に分割できる保証はありません。
+
+## 実行方法（macOS ローカル）
+
+**前提条件：** Node.js 22 以上、対象リポジトリを読み取れる認証済み GitHub CLI（\`gh\`）、アクセス可能な Codex セッションログ。
+
+リポジトリのルートで実行します。
+
+\`\`\`bash
+# 直近90日・最大40 PR と、対象 Repository の Codex セッションを集計
 node scripts/codex-metrics.mjs --repo-dir "$PWD"
-node scripts/codex-metrics.mjs --since 2026-09-01 --limit 30 --json \
+
+# 日付と件数を指定し、結果をローカル JSON に保存
+node scripts/codex-metrics.mjs --since 2026-09-01 --limit 30 \
   --output .codex-metrics/report.json
-node scripts/codex-metrics.mjs --since 2026-09-01 \
-  --cutover 2026-11-01 --output .codex-metrics/report.json
+
+# JSON を標準出力にも表示
+node scripts/codex-metrics.mjs --since 2026-09-01 --json
+
+# GitHub へ接続せず Codex のみ集計
 node scripts/codex-metrics.mjs --local-only --json
+
+# 実装の単体テスト
 node --test scripts/tests/codex-metrics.test.mjs
-~~~
+\`\`\`
 
-Run periodically, or schedule this same command on your Mac after validating the output. GitHub history is read again each time, so no per-PR form entry or persistent database is needed. The default cutoff is the last 90 days and the default PR limit is 40. The report is written **only** when --output is specified; its default folder is ignored by Git. Do not publish raw report files without checking them.
+デフォルトでは現在の作業ディレクトリを対象とします。\`--repo-dir\` で別ディレクトリを指定でき、\`--extra-repo-dir\` を繰り返して別 Worktree を追加できます。\`CODEX_HOME\` が設定されていればそこを、それ以外では \`~/.codex/sessions\` と \`~/.codex/archived_sessions\` を参照します。
 
-Use --repo-dir to select the repository directory; --extra-repo-dir may be repeated for additional known local worktrees. By default the current directory is used. If CODEX_HOME is set, it is respected; otherwise ~/.codex/sessions and ~/.codex/archived_sessions are scanned.
+\`--output\` を指定したときだけファイルへ保存します。\`.codex-metrics/\` は \`.gitignore\` 対象です。GitHub の履歴は実行ごとに再取得するため、毎 PR の手入力も、初期段階でのデータベース運用も不要です。
 
-## Comparing before/after
+## 導入前と導入後の比較
 
-The **one-time** cutover date (--cutover or CODEX_METRICS_CUTOVER) must be the date the Coordinator workflow actually became operational, **not merely the PR creation date**. Do not silently label all PRs after #47 as new-system work before activation. PRs are assigned by creation date; long-lived PRs that straddle the cutover still require interpretation.
+実際に Coordinator 体制の運用を開始した日を、一度だけ \`--cutover\` で指定します。**PR #47 の作成日やマージ日を機械的に導入日とはしません。**
 
-Until this date is known, output uses "unclassified". After cutover, the report groups GitHub PR activity as baseline versus pilot and lists token usage **by UTC day**, not per PR. It is not valid to divide total Codex session tokens by number of PRs and claim a precise cost per PR without verified attribution.
+\`\`\`bash
+# YYYY-MM-DD を、実際の運用開始日へ置き換える
+node scripts/codex-metrics.mjs \
+  --since 2026-09-01 \
+  --cutover YYYY-MM-DD \
+  --output .codex-metrics/report.json
+\`\`\`
 
-GitHub counts include PR review submissions (excluding PENDING), unique reviewers, commits after the first review submission, human/Bot conversation comments, and CI runs associated by PR number where Actions read access is available. Elapsed-to-merge includes waits and draft time, **not active implementation time**. Review submission count and follow-up commit count are proxies; they do not demonstrate review quality, defect detection, causation, or human effort in Codex chat.
+環境変数 \`CODEX_METRICS_CUTOVER\` でも指定できます。\`--cutover\` がなければ分類は \`unclassified\`、指定した場合は GitHub PR の**作成日**を基準に \`baseline\`（開始前）と \`pilot\`（開始以降）を集計します。切替日をまたいで継続した PR は両方式が混ざり得るため、単純に一方の成果とは断定できません。
 
-Codex is read from session_meta.payload.cwd and cumulative event_msg/token_count information. The per-session difference between cumulative records is counted once; cached input is part of input and reasoning output is part of output, never counted twice. Each delta is assigned to the record's UTC calendar day. The collector deliberately does not read/write prompt text or upload tool outputs.
+Codex のトークンは**各イベントの UTC 日付**で集計します。現行実装では Session → PR → Role の完全な対応付けを保証していません。したがって「総トークン ÷ PR 数」を精密な PR 単価として扱ったり、特定 Agent のトークン削減率を断定したりしません。
 
-## Coverage limitations and safety
+数値の読み方：
 
-- Sessions with unavailable cwd, sessions executed in unlisted worktrees, deleted records, non-standard Codex clients that do not write local JSONL, and logging format changes produce incomplete measurements.
-- Subagent threads may have separate rollouts or different cwd; the collector counts only those that can be independently identified as belonging to this repo and cannot reliably break out token use by role. Avoid declaring Coordinator improvements on this basis alone.
-- A forked or archived session may duplicate historical usage records across files; the parser deduplicates a matching session id but cannot guarantee all fork copies are identifiable.
-- GitHub comments only approximate user interventions. Review correctness and developer/Architect time spent outside GitHub cannot be measured from these counts.
-- The GitHub Actions run list and GitHub API results may be paginated; this tool requests all available pages. Actions metrics are null when read access is unavailable.
-- Run the script in a trusted local environment; never put GitHub credentials, PEM secrets or raw Codex transcripts into public artifacts. .codex-metrics/ is Git-ignored.
-- Enabling Codex OpenTelemetry is **not required** for this first measurement. If chosen later, [otel] must be configured in user-level ~/.codex/config.toml; project .codex/config.toml ignores otel settings.
+- PR の経過時間には Draft 期間、待機・人間のレビュー待ちが含まれ、実作業時間とは異なる。
+- Review 回数や Review 後の Commit は、手戻りの代理指標にはなるが、指摘の有効性は分からない。
+- GitHub の人間コメント件数は、チャット上のユーザー介入回数の代わりにはならない。
+- CI の関連付けやアクセス権が不足する場合は、CI 指標を取得できないことがある。
+- Baseline / Pilot は PR 規模・作業種別が異なるため、単純平均の差を因果的な改善率と断定しない。
 
-To avoid delaying the application project, this implementation is **explicitly an opt-in local command**, not a background process added to development/Review/Design workflows. It adds no AI model calls and requires no data labeling. Future dashboard improvements should be driven by measured need.
+## 費用・プライバシー・導入上の制限
+
+この最小構成では追加の npm パッケージ、外部の有料監視サービス、OTel サーバー、AI による自動ラベリングは必要ありません。GitHub CLI は認証済み API を**読み取り専用**で使用します。
+
+生の Prompt、ツール結果、GitHub App Private Key はレポートに含めず、セッションログ自体をアップロードしません。ただし、レポートの PR タイトルなどにも非公開情報が含まれる可能性があるため、集計結果はまずローカルで管理し、公開前に内容を確認してください。
+
+Codex の OpenTelemetry は**現段階では不要**です。後から有効にする場合、利用する Codex クライアントと設定スコープを確認してください。少なくともこのプロジェクトの \`.codex/config.toml\` に計測設定を置いたからといって、必ず全 Session のテレメトリーが取得できるとは見なしません。
+
+### 導入後に確認すべきこと
+
+最初の複数 PR で、ログが存在するか、GitHub の過去データが取得できるか、Subagent Thread がどのように記録されるかを確認します。必要になって初めて、Agent / PR 相関、スケジューリング、ダッシュボードを検討します。**測定のために本来の実装とレビューを遅くしないこと**を優先します。
+
+関連文書：[Multi-Agent 運用](codex-orchestration.md) / [Bot 移行](codex-github-app-migration.md)。
