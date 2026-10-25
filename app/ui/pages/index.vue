@@ -14,6 +14,7 @@ import Button from '~/ui/components/Button.vue'
 import { ButtonVariant } from '~/ui/components/ButtonVariant'
 import LoadingOverlay from '~/ui/components/LoadingOverlay.vue'
 import { Toast } from '~/ui/feedback/Toast'
+import { RouteName } from '~/ui/navigation/RouteName'
 import TravelPlanCard from '~/ui/widgets/TravelPlanCard.vue'
 
 
@@ -185,10 +186,10 @@ async function saveTitle(): Promise<void> {
         />
       </LoadingOverlay>
 
-      <RouterLink v-if="plan" class="text-button" :to="{ name: 'travel-plan-detail', params: { id: plan.id } }">
+      <RouterLink v-if="plan" class="text-button" :to="{ name: RouteName.TravelPlanDetail, params: { id: plan.id } }">
         旅行プランの詳細を見る ↗
       </RouterLink>
-      <RouterLink class="text-button" :to="{ name: 'travel-plan-list' }">すべての旅行プランを見る ↗</RouterLink>
+      <RouterLink class="text-button" :to="{ name: RouteName.TravelPlanList }">すべての旅行プランを見る ↗</RouterLink>
     </section>
 
     <section class="flow-strip" aria-label="Architecture flow">

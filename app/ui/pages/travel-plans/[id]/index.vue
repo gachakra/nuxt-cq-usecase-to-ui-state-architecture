@@ -11,6 +11,7 @@ import RefreshButton from '~/ui/components/RefreshButton.vue'
 import TravelPlanDetails from '~/ui/widgets/TravelPlanDetails.vue'
 import TravelPlanVisits from '~/ui/widgets/TravelPlanVisits.vue'
 import { Toast } from '~/ui/feedback/Toast'
+import { RouteName } from '~/ui/navigation/RouteName'
 
 /**
  * Route parameter が変わった場合も、新しい ID の Query を持つ Page instance を構築する。
@@ -91,8 +92,8 @@ function notifyVisitRemoved(): void {
 
 <template>
   <div class="page detail-page">
-    <RouterLink class="text-button" to="/">← 次の旅へ戻る</RouterLink>
-    <RouterLink class="text-button" :to="{ name: 'travel-plan-list' }">旅行プラン一覧へ</RouterLink>
+    <RouterLink class="text-button" :to="{ name: RouteName.Home }">← 次の旅へ戻る</RouterLink>
+    <RouterLink class="text-button" :to="{ name: RouteName.TravelPlanList }">旅行プラン一覧へ</RouterLink>
 
     <section class="workspace" aria-labelledby="detail-page-title" :aria-busy="isPlanPending">
       <header class="detail-page__heading">
@@ -104,7 +105,7 @@ function notifyVisitRemoved(): void {
           <RouterLink
             v-if="plan && isPlanReady"
             class="detail-page__edit-link"
-            :to="{ name: 'travel-plan-edit', params: { id: plan.id } }"
+            :to="{ name: RouteName.TravelPlanEdit, params: { id: plan.id } }"
           >
             編集する <span aria-hidden="true">↗</span>
           </RouterLink>

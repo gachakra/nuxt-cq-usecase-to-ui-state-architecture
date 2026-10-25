@@ -8,6 +8,7 @@ import { useTravelPlanListUseCase } from '~/contexts/TravelPlanner/kernel/Travel
 import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
 import RefreshButton from '~/ui/components/RefreshButton.vue'
 import { Toast } from '~/ui/feedback/Toast'
+import { RouteName } from '~/ui/navigation/RouteName'
 
 
 /* ===== Meta ===== */
@@ -65,13 +66,13 @@ async function refreshPlans(): Promise<void> {
 
 <template>
   <div class="page list-page">
-    <RouterLink class="text-button" to="/">← 次の旅へ戻る</RouterLink>
-    <RouterLink class="text-button" :to="{ name: 'place-list' }">場所の一覧を見る</RouterLink>
+    <RouterLink class="text-button" :to="{ name: RouteName.Home }">← 次の旅へ戻る</RouterLink>
+    <RouterLink class="text-button" :to="{ name: RouteName.PlaceList }">場所の一覧を見る</RouterLink>
     <section class="workspace" aria-labelledby="list-title" :aria-busy="isPending">
       <header class="list-heading">
         <div><p class="kicker">YOUR JOURNEYS</p><h1 id="list-title">旅行プラン一覧</h1></div>
         <div class="list-heading__actions">
-          <RouterLink class="text-button" :to="{ name: 'travel-plan-create' }">新しいプランを作成 ↗</RouterLink>
+          <RouterLink class="text-button" :to="{ name: RouteName.TravelPlanCreate }">新しいプランを作成 ↗</RouterLink>
           <RefreshButton label="旅行プラン一覧を更新" :disabled="!canRefreshPlans" :busy="isPending" @click="refreshPlans" />
         </div>
       </header>
@@ -83,7 +84,7 @@ async function refreshPlans(): Promise<void> {
       <ul v-if="plans?.length" class="plan-list" aria-label="旅行プラン">
         <li v-for="plan in plans" :key="plan.id" class="plan-item">
           <span class="status-pill">{{ plan.status === TravelPlanStatus.Ready ? '準備完了' : '下書き' }}</span>
-          <h2><RouterLink :to="{ name: 'travel-plan-detail', params: { id: plan.id } }">{{ plan.title }}</RouterLink></h2>
+          <h2><RouterLink :to="{ name: RouteName.TravelPlanDetail, params: { id: plan.id } }">{{ plan.title }}</RouterLink></h2>
           <p>{{ plan.destination }}</p>
           <p class="plan-dates">{{ plan.startDate }} — {{ plan.endDate }}</p>
         </li>

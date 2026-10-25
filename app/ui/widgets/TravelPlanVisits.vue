@@ -13,6 +13,7 @@ import { createQueryExecution } from '~/framework/cq-execution/query/createQuery
 import Button from '~/ui/components/Button.vue'
 import LoadingOverlay from '~/ui/components/LoadingOverlay.vue'
 import { Toast } from '~/ui/feedback/Toast'
+import { RouteName } from '~/ui/navigation/RouteName'
 
 /**
  * Detail の即時保存 UI。Visit の表示元は親 Page の TravelPlan Query に限定する。
@@ -178,7 +179,7 @@ async function removeVisit(placeId: TravelPlanVisit['placeId']): Promise<void> {
   <section class="plan-visits" aria-labelledby="visit-title" :aria-busy="isPending">
     <header class="plan-visits__heading">
       <component :is="headingLevel" id="visit-title">訪問予定の場所</component>
-      <RouterLink class="text-button" :to="{ name: 'place-list' }">場所の一覧を見る</RouterLink>
+      <RouterLink class="text-button" :to="{ name: RouteName.PlaceList }">場所の一覧を見る</RouterLink>
     </header>
     <div v-if="placeQuery.isError.value || hasUnknownPlace" class="message message--error" role="alert">
       <span>{{ hasUnknownPlace ? '訪問予定に対応する場所を確認できません。場所を読み直してください。' : '場所の一覧を読み込めませんでした。' }}</span>
