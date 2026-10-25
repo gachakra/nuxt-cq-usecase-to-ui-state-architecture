@@ -124,12 +124,12 @@ gh "${workflow_args[@]}"
 
 case "$operation" in
   comment)
-    echo "Dispatched CDX Dev comment for PR #$pull_request_number."
+    echo "Dispatched CDX Design comment for PR #$pull_request_number."
     ;;
   update-comment)
-    echo "Dispatched CDX Dev comment update for PR #$pull_request_number, comment #$comment_id."
+    echo "Dispatched CDX Design comment update for PR #$pull_request_number, comment #$comment_id."
     ;;
   delete-comment)
-    echo "Dispatched CDX Dev comment deletion for PR #$pull_request_number, comment #$comment_id."
+    echo "Dispatched CDX Design comment deletion for PR #$pull_request_number, comment #$comment_id."
     ;;
 esac

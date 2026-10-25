@@ -75,7 +75,7 @@ on:
         required: false
         type: string
       comment_id:
-        description: Existing dev Bot comment ID when updating or deleting
+        description: Existing Design Bot comment ID when updating or deleting
         required: false
         type: string
       comment_body:
@@ -118,8 +118,8 @@ jobs:
     timeout-minutes: 5
 
     steps:
-      - name: Create dev GitHub App token
-        id: dev-token
+      - name: Create Design GitHub App token
+        id: design-token
         uses: actions/create-github-app-token@v3
         with:
           client-id: ${{ vars.CDX_DESIGN_CLIENT_ID }}
@@ -127,10 +127,10 @@ jobs:
           permission-contents: write
           permission-pull-requests: write
 
-      - name: Verify dev bot identity and repository access
+      - name: Verify Design Bot identity and repository access
         env:
-          APP_SLUG: ${{ steps.dev-token.outputs.app-slug }}
-          GH_TOKEN: ${{ steps.dev-token.outputs.token }}
+          APP_SLUG: ${{ steps.design-token.outputs.app-slug }}
+          GH_TOKEN: ${{ steps.design-token.outputs.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
@@ -274,25 +274,25 @@ jobs:
           EXPECTED_BRANCH='feature/cdx-design-test' \
           EXPECTED_BASE='main' \
           EXPECTED_SOURCE_SHA="$(git rev-parse HEAD)" \
-          EXPECTED_COMMIT_MESSAGE='test: verify cdx dev helper' \
+          EXPECTED_COMMIT_MESSAGE='test: verify cdx design helper' \
           EXPECTED_CREATE_PR='false' \
           EXPECTED_PR_TITLE='' \
           EXPECTED_PR_BODY='' \
             bash scripts/cdx-design.sh \
               feature/cdx-design-test \
-              'test: verify cdx dev helper'
+              'test: verify cdx design helper'
 
           EXPECTED_BRANCH='feature/cdx-design-pr-test' \
           EXPECTED_BASE='main' \
           EXPECTED_SOURCE_SHA="$(git rev-parse HEAD)" \
-          EXPECTED_COMMIT_MESSAGE='test: verify cdx dev helper pr' \
+          EXPECTED_COMMIT_MESSAGE='test: verify cdx design helper pr' \
           EXPECTED_CREATE_PR='true' \
-          EXPECTED_PR_TITLE='test: cdx dev helper' \
+          EXPECTED_PR_TITLE='test: cdx design helper' \
           EXPECTED_PR_BODY=$'line 1\nline 2' \
             bash scripts/cdx-design.sh \
               feature/cdx-design-pr-test \
-              'test: verify cdx dev helper pr' \
-              --pr-title 'test: cdx dev helper' \
+              'test: verify cdx design helper pr' \
+              --pr-title 'test: cdx design helper' \
               --pr-body $'line 1\nline 2'
 
           rm cdx-design-helper-verification.txt
@@ -303,8 +303,8 @@ jobs:
     timeout-minutes: 10
 
     steps:
-      - name: Create dev GitHub App token
-        id: dev-token
+      - name: Create Design GitHub App token
+        id: design-token
         uses: actions/create-github-app-token@v3
         with:
           client-id: ${{ vars.CDX_DESIGN_CLIENT_ID }}
@@ -312,14 +312,14 @@ jobs:
           permission-contents: write
           permission-pull-requests: write
 
-      - name: Validate inputs and dev bot identity
+      - name: Validate inputs and Design Bot identity
         env:
-          APP_SLUG: ${{ steps.dev-token.outputs.app-slug }}
+          APP_SLUG: ${{ steps.design-token.outputs.app-slug }}
           BASE_BRANCH: ${{ inputs.base_branch }}
           BRANCH_NAME: ${{ inputs.branch_name }}
           COMMIT_MESSAGE: ${{ inputs.commit_message }}
           CREATE_PULL_REQUEST: ${{ inputs.create_pull_request }}
-          GH_TOKEN: ${{ steps.dev-token.outputs.token }}
+          GH_TOKEN: ${{ steps.design-token.outputs.token }}
           PR_TITLE: ${{ inputs.pull_request_title }}
           SOURCE_SHA: ${{ inputs.source_sha }}
           MERGE_MAIN_SHA: ${{ inputs.merge_main_sha }}
@@ -370,7 +370,7 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v6
         with:
-          token: ${{ steps.dev-token.outputs.token }}
+          token: ${{ steps.design-token.outputs.token }}
           fetch-depth: 0
           persist-credentials: false
 
@@ -378,7 +378,7 @@ jobs:
         env:
           BASE_BRANCH: ${{ inputs.base_branch }}
           BRANCH_NAME: ${{ inputs.branch_name }}
-          GH_TOKEN: ${{ steps.dev-token.outputs.token }}
+          GH_TOKEN: ${{ steps.design-token.outputs.token }}
           GH_REPO: ${{ github.repository }}
           SOURCE_SHA: ${{ inputs.source_sha }}
           MERGE_MAIN_SHA: ${{ inputs.merge_main_sha }}
@@ -425,7 +425,17 @@ jobs:
               exit 66
             fi
 
-            git switch --create "$BRANCH_NAME" --track "origin/${BRANCH_NAME}"
+            # --ref と公開先が同じ場合、checkout が既にこの local branch を作っている。
+            if git show-ref --verify --quiet "refs/heads/${BRANCH_NAME}"; then
+              git switch "$BRANCH_NAME"
+              if [[ "$(git rev-parse HEAD)" != "$SOURCE_SHA" ]]; then
+                echo 'Local target branch does not match the submitted source SHA.' >&2
+                exit 66
+              fi
+              git branch --set-upstream-to "origin/${BRANCH_NAME}" "$BRANCH_NAME"
+            else
+              git switch --create "$BRANCH_NAME" --track "origin/${BRANCH_NAME}"
+            fi
           else
             if [[ -n "$MERGE_MAIN_SHA" ]]; then
               echo 'Main merge requires an existing target branch.' >&2
@@ -470,11 +480,11 @@ jobs:
             exit 65
           fi
 
-      - name: Configure dev bot Git identity
+      - name: Configure Design Bot Git identity
         id: bot-user
         env:
-          APP_SLUG: ${{ steps.dev-token.outputs.app-slug }}
-          GH_TOKEN: ${{ steps.dev-token.outputs.token }}
+          APP_SLUG: ${{ steps.design-token.outputs.app-slug }}
+          GH_TOKEN: ${{ steps.design-token.outputs.token }}
         run: |
           set -euo pipefail
 
@@ -493,7 +503,7 @@ jobs:
           SOURCE_SHA: ${{ inputs.source_sha }}
           MERGE_MAIN_SHA: ${{ inputs.merge_main_sha }}
           EXPECTED_TREE_SHA: ${{ inputs.expected_tree_sha }}
-          GH_TOKEN: ${{ steps.dev-token.outputs.token }}
+          GH_TOKEN: ${{ steps.design-token.outputs.token }}
         run: |
           set -euo pipefail
 
@@ -528,7 +538,7 @@ jobs:
         env:
           BASE_BRANCH: ${{ inputs.base_branch }}
           BRANCH_NAME: ${{ inputs.branch_name }}
-          GH_TOKEN: ${{ steps.dev-token.outputs.token }}
+          GH_TOKEN: ${{ steps.design-token.outputs.token }}
           GH_REPO: ${{ github.repository }}
           PR_BODY: ${{ inputs.pull_request_body }}
           PR_TITLE: ${{ inputs.pull_request_title }}
@@ -559,7 +569,7 @@ jobs:
           PR_URL: ${{ steps.pull-request.outputs.url }}
         run: |
           {
-            echo "### CDX Dev"
+            echo "### CDX Design"
             echo
             echo "- Bot: \`$BOT_LOGIN\`"
             echo "- Branch: \`$BRANCH_NAME\`"
@@ -616,21 +626,21 @@ jobs:
       - name: Validate management inputs before issuing credentials
         run: bash scripts/cdx-design-pr-apply.sh --validate-only
 
-      - name: Create dev GitHub App token for pull request management
-        id: dev-token
+      - name: Create Design GitHub App token for pull request management
+        id: design-token
         uses: actions/create-github-app-token@v3
         with:
           client-id: ${{ vars.CDX_DESIGN_CLIENT_ID }}
           private-key: ${{ secrets.CDX_DESIGN_PRIVATE_KEY }}
           permission-pull-requests: write
-          # 他 author の PR の stage 変更は GitHub が repository write を要求する。
-          # 既存 App permission 内で、Ready / Draft の token にだけ付与する。
-          permission-contents: ${{ (inputs.operation == 'ready-for-review' || inputs.operation == 'convert-to-draft') && 'write' || '' }}
+          # create の refs 参照には read、他 author の Ready / Draft 変更には write が必要。
+          # 既存 App permission 内で operation ごとに絞り、他の管理操作には付与しない。
+          permission-contents: ${{ inputs.operation == 'create' && 'read' || (inputs.operation == 'ready-for-review' || inputs.operation == 'convert-to-draft') && 'write' || '' }}
 
       - name: Apply task-associated pull request operation
         env:
-          APP_SLUG: ${{ steps.dev-token.outputs.app-slug }}
-          GH_TOKEN: ${{ steps.dev-token.outputs.token }}
+          APP_SLUG: ${{ steps.design-token.outputs.app-slug }}
+          GH_TOKEN: ${{ steps.design-token.outputs.token }}
           # create の branch SHA 検証だけに job の既存 Contents read を使う。
           # PR mutation は上記の App token に限定し、App permission は増やさない。
           BRANCH_READ_TOKEN: ${{ github.token }}
@@ -698,8 +708,8 @@ jobs:
     timeout-minutes: 5
 
     steps:
-      - name: Create dev GitHub App token
-        id: dev-token
+      - name: Create Design GitHub App token
+        id: design-token
         uses: actions/create-github-app-token@v3
         with:
           client-id: ${{ vars.CDX_DESIGN_CLIENT_ID }}
@@ -708,12 +718,12 @@ jobs:
 
       - name: Post pull request conversation comment
         env:
-          APP_SLUG: ${{ steps.dev-token.outputs.app-slug }}
+          APP_SLUG: ${{ steps.design-token.outputs.app-slug }}
           COMMENT_BODY: ${{ inputs.comment_body }}
           COMMENT_ID: ${{ inputs.comment_id }}
           COMMENT_OPERATION: ${{ inputs.operation }}
           GH_REPO: ${{ github.repository }}
-          GH_TOKEN: ${{ steps.dev-token.outputs.token }}
+          GH_TOKEN: ${{ steps.design-token.outputs.token }}
           PR_NUMBER: ${{ inputs.comment_pull_request_number }}
         run: |
           set -euo pipefail
@@ -776,7 +786,7 @@ jobs:
                 --raw-field body="$COMMENT_BODY" \
                 --jq .html_url
             )"
-            echo "Posted dev bot comment: $comment_url"
+            echo "Posted Design Bot comment: $comment_url"
           else
             comment_json="$(gh api "repos/${GH_REPO}/issues/comments/${COMMENT_ID}")"
             comment_owner="$(jq -r '.user.login' <<< "$comment_json")"
@@ -801,13 +811,13 @@ jobs:
                   --raw-field body="$COMMENT_BODY" \
                   --jq .html_url
               )"
-              echo "Updated dev bot comment: $comment_url"
+              echo "Updated Design Bot comment: $comment_url"
             else
               gh api \
                 --method DELETE \
                 "repos/${GH_REPO}/issues/comments/${COMMENT_ID}" \
                 --silent
-              echo "Deleted dev bot comment: $comment_url"
+              echo "Deleted Design Bot comment: $comment_url"
             fi
           fi
 

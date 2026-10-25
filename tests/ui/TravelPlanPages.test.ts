@@ -29,6 +29,7 @@ import DetailPage from '~/ui/pages/travel-plans/[id]/index.vue'
 import EditPage from '~/ui/pages/travel-plans/[id]/edit.vue'
 import PlacePage from '~/ui/pages/places/index.vue'
 import { Toast } from '~/ui/feedback/Toast'
+import { RouteName } from '~/ui/navigation/RouteName'
 
 interface TestAsyncDataState {
 
@@ -1025,7 +1026,7 @@ describe('TravelPlan の実ページにおける取得・編集 lifecycle', () =
     expect(detail.get('#travel-plan-title').text()).toBe('初期のプラン')
     expect(detail.find('form.edit-form').exists()).toBe(false)
     expect(detail.find('form.visit-form').exists()).toBe(true)
-    expect(detail.getComponent(RouterLinkStub).props('to')).toBe('/')
+    expect(detail.getComponent(RouterLinkStub).props('to')).toEqual({ name: RouteName.Home })
     expect(detail.findAllComponents(RouterLinkStub)[2]!.props('to')).toEqual({ name: 'travel-plan-edit', params: { id: '01a162e1-5b04-708d-b034-8f69ae651789' } })
 
     vi.mocked(repository.findById).mockRejectedValueOnce(new Error('Edit の取得失敗'))

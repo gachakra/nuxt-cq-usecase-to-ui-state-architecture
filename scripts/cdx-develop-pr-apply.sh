@@ -86,7 +86,7 @@ fi
 if [[ "${1:-}" == '--validate-only' ]]; then
   exit 0
 fi
-if [[ "${APP_SLUG:-}" != 'gachakra-cdx-develop' && "${APP_SLUG:-}" != 'gachakra-cdx-dev' ]]; then
+if [[ "${APP_SLUG:-}" != 'gachakra-cdx-develop' ]]; then
   echo "Unexpected GitHub App slug: ${APP_SLUG:-}" >&2
   exit 65
 fi
@@ -95,8 +95,8 @@ fi
 summary='{url: .html_url, title: .title, state: .state, draft: .draft, author: .user.login}'
 if [[ "$PR_OPERATION" == 'create' ]]; then
   encoded_ref="$(jq -rn --arg ref "$EXPECTED_HEAD_REF" '$ref | @uri')"
-  # branch 参照は Contents read を要する。checkout と同じ job token の read 権限を
-  # この GET にだけ使い、PR mutation 用 App token の permission は広げない。
+  # branch SHA の検証には checkout と同じ job token をこの GET にだけ使う。
+  # 後続の PR 作成は、refs 参照用の Contents read を持つ create 専用 App token が所有する。
   head_sha="$(GH_TOKEN="${BRANCH_READ_TOKEN:?Actions branch read token is required.}" \
     gh api --method GET "repos/${GH_REPO}/branches/${encoded_ref}" --jq '.commit.sha')"
   if [[ -n "$EXPECTED_HEAD_SHA" && "$head_sha" != "$EXPECTED_HEAD_SHA" ]]; then

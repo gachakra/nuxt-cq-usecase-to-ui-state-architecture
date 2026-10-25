@@ -10,9 +10,9 @@ Usage:
   bash scripts/cdx-develop-comment.sh <pull-request-number> [--ref <branch>] --delete-comment-id <comment-id>
   printf '%s\n' "<comment body>" | bash scripts/cdx-develop-comment.sh <pull-request-number> [--comment-id <comment-id>]
 
-Without a comment ID option, posts a new pull request conversation comment as gachakra-cdx-developelop[bot].
-With --comment-id, updates an existing conversation comment owned by gachakra-cdx-developelop[bot].
-With --delete-comment-id, deletes an existing conversation comment owned by gachakra-cdx-developelop[bot].
+Without a comment ID option, posts a new pull request conversation comment as gachakra-cdx-develop[bot].
+With --comment-id, updates an existing conversation comment owned by gachakra-cdx-develop[bot].
+With --delete-comment-id, deletes an existing conversation comment owned by gachakra-cdx-develop[bot].
 The workflow ref defaults to main. Use --ref for an unmerged workflow change.
 EOF
 }
@@ -124,12 +124,12 @@ gh "${workflow_args[@]}"
 
 case "$operation" in
   comment)
-    echo "Dispatched CDX Dev comment for PR #$pull_request_number."
+    echo "Dispatched CDX Develop comment for PR #$pull_request_number."
     ;;
   update-comment)
-    echo "Dispatched CDX Dev comment update for PR #$pull_request_number, comment #$comment_id."
+    echo "Dispatched CDX Develop comment update for PR #$pull_request_number, comment #$comment_id."
     ;;
   delete-comment)
-    echo "Dispatched CDX Dev comment deletion for PR #$pull_request_number, comment #$comment_id."
+    echo "Dispatched CDX Develop comment deletion for PR #$pull_request_number, comment #$comment_id."
     ;;
 esac
