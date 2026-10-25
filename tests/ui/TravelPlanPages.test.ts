@@ -224,7 +224,8 @@ function mountPage(page: Component): VueWrapper {
 
 function findButton(page: VueWrapper, label: string) {
 
-  const button = page.findAll<HTMLButtonElement>('button').find(candidate => candidate.text() === label)
+  const button = page.findAll<HTMLButtonElement>('button')
+    .find(candidate => (candidate.attributes('aria-label') ?? candidate.text()) === label)
   expect(button, `Button: ${label}`).toBeDefined()
   return button!
 }
@@ -237,12 +238,43 @@ function lastErrorMessage(): string {
 
 describe('操作可否と handler guard', () => {
   it.each([
-    ['Overview', OverviewPage], ['List', ListPage], ['Place', PlacePage],
-    ['Detail', DetailPage], ['Edit', EditPage], ['Create', CreatePage],
+    ['Overview', OverviewPage], ['Edit', EditPage], ['Create', CreatePage],
   ] as const)('%s の通常表示では不要な常設 refresh / retry を提供しない', async (_label, component) => {
     const page = mountPage(component)
     await flushPromises()
+    expect(page.find('.refresh-button').exists()).toBe(false)
     expect(page.findAll('button').some(button => /もう一度|最新の状態|一覧を更新|訪問予定を更新/.test(button.text()))).toBe(false)
+  })
+
+  it.each([
+    ['Plan 一覧', ListPage, '旅行プラン一覧を更新'],
+    ['Place 一覧', PlacePage, '場所の一覧を更新'],
+    ['Detail', DetailPage, '旅行プランを更新'],
+  ] as const)('%s は手動更新を一つ提供し、DOM 更新前の連打でも一度だけ取得する', async (_label, component, label) => {
+    const page = mountPage(component)
+    await flushPromises()
+    const operation = component === ListPage ? repository.list
+      : component === PlacePage ? placeRepository.list
+        : repository.findById
+    const refresh = Promise.withResolvers<never>()
+    vi.mocked(operation).mockImplementationOnce(() => refresh.promise)
+    expect(page.findAll('.refresh-button')).toHaveLength(1)
+    const button = findButton(page, label)
+
+    button.element.click()
+    expect(button.element.disabled).toBe(false)
+    button.element.click()
+    expect(operation).toHaveBeenCalledTimes(2)
+    await flushPromises()
+    expect(button.element.disabled).toBe(true)
+    expect(button.attributes('aria-busy')).toBe('true')
+
+    refresh.reject(new Error('private manual refresh failure'))
+    await flushPromises()
+    expect(button.element.disabled).toBe(false)
+    expect(page.find('[role="alert"]').exists()).toBe(true)
+    expect(notifications.error).toHaveBeenCalledOnce()
+    expect(lastErrorMessage()).not.toContain('private manual refresh failure')
   })
 
   it.each([['Create', CreatePage], ['Edit', EditPage]] as const)('%s の保存は失敗した invocation ごとに一件ずつ Error Toast を通知する', async (_label, component) => {
@@ -265,9 +297,9 @@ describe('操作可否と handler guard', () => {
   })
 
   it.each([
-    ['Plan 一覧', ListPage, 'もう一度読み込む'],
-    ['Place 一覧', PlacePage, '場所をもう一度読み込む'],
-    ['Detail', DetailPage, 'もう一度読み込む'],
+    ['Plan 一覧', ListPage, '旅行プラン一覧を更新'],
+    ['Place 一覧', PlacePage, '場所の一覧を更新'],
+    ['Detail', DetailPage, '旅行プランを更新'],
   ] as const)('%s は初回失敗の Retry を DOM 更新前に連打しても一度だけ再取得する', async (_label, component, label) => {
     const initialFailure = new Error('private initial failure')
     if (component === ListPage) vi.mocked(repository.list).mockRejectedValueOnce(initialFailure)
@@ -380,7 +412,7 @@ describe('TravelPlan List / Create Page', () => {
     const page = mountPage(ListPage)
     await flushPromises()
     expect(page.get('[role="alert"]').text()).not.toContain('internal list failure')
-    await findButton(page, 'もう一度読み込む').trigger('click')
+    await findButton(page, '旅行プラン一覧を更新').trigger('click')
     await flushPromises()
     expect(page.find('[role="alert"]').exists()).toBe(false)
     expect(page.text()).toContain(stored.title)
@@ -457,6 +489,23 @@ async function fillCreate(page: VueWrapper): Promise<void> {
 }
 
 describe('Place 一覧と Detail の Visit composition', () => {
+  it('Detail の一つの更新操作で Content と Visit[] を同じ Plan GET から置き換える', async () => {
+    const page = mountPage(DetailPage)
+    await flushPromises()
+    stored = TravelPlan.create({ ...stored, title: TravelPlanTitle.parse('更新後のプラン') })
+    storedVisits.set(stored.id, [{ travelPlanId: stored.id, placeId: places[0]!.id }])
+
+    await findButton(page, '旅行プランを更新').trigger('click')
+    await flushPromises()
+
+    expect(page.get('#travel-plan-title').text()).toBe('更新後のプラン')
+    expect(page.get('[aria-label="訪問予定"]').text()).toContain('清水寺')
+    expect(page.findAll('.refresh-button')).toHaveLength(1)
+    expect(repository.findById).toHaveBeenCalledTimes(2)
+    expect(visitRepository.list).not.toHaveBeenCalled()
+    expect(placeRepository.list).toHaveBeenCalledOnce()
+  })
+
   it.each(['add', 'remove'] as const)('%s 成功後の Plan 同期を pending の旧 GET で捨てず、遅い旧 snapshot でも保存済み Visit を表示する', async (operation) => {
     const visit = { travelPlanId: stored.id, placeId: places[0]!.id }
     if (operation === 'remove') storedVisits.set(stored.id, [visit])
@@ -479,8 +528,7 @@ describe('Place 一覧と Detail の Visit composition', () => {
     const oldSnapshot = TravelPlan.create({ ...stored, visits: storedVisits.get(stored.id) ?? [] })
     const oldGet = Promise.withResolvers<TravelPlan>()
     vi.mocked(repository.findById).mockReturnValueOnce(oldGet.promise)
-    // 常設更新 UI を除去後も、進行中の旧 GET を fixture で作り、成功後同期を検証する。
-    void queries.get(`travel-plan:detail:${stored.id}`)!.refresh()
+    await findButton(page, '旅行プランを更新').trigger('click')
     await flushPromises()
     storedVisits.set(stored.id, operation === 'add' ? [visit] : [])
     mutation.resolve()
@@ -705,7 +753,7 @@ describe('Place 一覧と Detail の Visit composition', () => {
     expect(notifications.success).toHaveBeenCalledOnce()
     expect(page.get('[role="alert"]').exists()).toBe(true)
     expect(page.text()).not.toContain('訪問予定はまだありません')
-    await findButton(page, 'もう一度読み込む').trigger('click')
+    await findButton(page, '旅行プランを更新').trigger('click')
     await flushPromises()
     expect(page.text()).toContain('訪問予定はまだありません')
     expect(page.find('[role="alert"]').exists()).toBe(false)
@@ -855,7 +903,7 @@ describe('Place 一覧と Detail の Visit composition', () => {
     expect(lastErrorMessage()).not.toContain('private place failure')
     expect(page.text()).not.toContain('登録された場所はまだありません')
     vi.mocked(placeRepository.list).mockResolvedValueOnce([])
-    await findButton(page, '場所をもう一度読み込む').trigger('click')
+    await findButton(page, '場所の一覧を更新').trigger('click')
     await flushPromises()
     expect(page.find('[role="alert"]').exists()).toBe(false)
     expect(page.text()).toContain('登録された場所はまだありません')
@@ -943,7 +991,7 @@ describe('Place 一覧と Detail の Visit composition', () => {
     expect(notifications.success).toHaveBeenCalledOnce()
     expect(page.get('[role="alert"]').text()).not.toContain('private refresh failure')
     expect(page.text()).not.toContain('訪問予定はまだありません')
-    await findButton(page, 'もう一度読み込む').trigger('click')
+    await findButton(page, '旅行プランを更新').trigger('click')
     await flushPromises()
     expect(page.get('[aria-label="訪問予定"]').text()).toContain('清水寺')
     expect(page.find('[role="alert"]').exists()).toBe(false)
@@ -998,7 +1046,7 @@ describe('TravelPlan の実ページにおける取得・編集 lifecycle', () =
     expect(page.get('[role="alert"]').text()).not.toContain('private server detail')
     expect(page.find('#travel-plan-title').exists()).toBe(false)
 
-    await findButton(page, 'もう一度読み込む').trigger('click')
+    await findButton(page, '旅行プランを更新').trigger('click')
     await flushPromises()
     expect(page.find('[role="alert"]').exists()).toBe(false)
     expect(page.get('#travel-plan-title').text()).toBe('初期のプラン')
@@ -1181,7 +1229,7 @@ describe('TravelPlan の実ページにおける取得・編集 lifecycle', () =
     expect(repository.update).toHaveBeenCalledOnce()
     expect(repository.findById).toHaveBeenCalledTimes(2)
 
-    await findButton(detail, 'もう一度読み込む').trigger('click')
+    await findButton(detail, '旅行プランを更新').trigger('click')
     await flushPromises()
     expect(detail.find('[role="alert"]').exists()).toBe(false)
     expect(detail.get('#travel-plan-title').text()).toBe('保存したプラン')

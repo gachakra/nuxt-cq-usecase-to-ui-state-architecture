@@ -5,7 +5,7 @@ import { RouterLink } from 'vue-router'
 
 import { usePlaceListUseCase } from '~/contexts/TravelPlanner/kernel/Place/usecases/usePlaceListUseCase'
 import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
-import Button from '~/ui/components/Button.vue'
+import RefreshButton from '~/ui/components/RefreshButton.vue'
 import { Toast } from '~/ui/feedback/Toast'
 
 
@@ -39,7 +39,7 @@ const isPending = computed(() => listQuery.isPending.value)
 const isLoading = computed(() => isPending.value && !listQuery.hasData.value)
 const isEmpty = computed(() => listQuery.isSuccess.value && places.value?.length === 0)
 
-const canRetryPlaces = computed(() => listQuery.isError.value)
+const canRefreshPlaces = computed(() => !isPending.value)
 
 
 /* ===== Synchronization / Reactions ===== */
@@ -56,8 +56,8 @@ listQuery.watch({
 
 /* ===== Actions ===== */
 
-async function retryPlaces(): Promise<void> {
-  if (!canRetryPlaces.value) {
+async function refreshPlaces(): Promise<void> {
+  if (!canRefreshPlaces.value) {
     return
   }
   await listQuery.refresh()
@@ -68,14 +68,16 @@ async function retryPlaces(): Promise<void> {
   <div class="page place-page">
     <RouterLink class="text-button" :to="{ name: 'travel-plan-list' }">← 旅行プラン一覧へ</RouterLink>
     <section class="workspace" aria-labelledby="place-list-title" :aria-busy="isPending">
-      <header>
-        <p class="kicker">PLACES TO VISIT</p>
-        <h1 id="place-list-title">場所の一覧</h1>
-        <p>気になる場所を見つけたら、旅行プランの詳細画面で訪問予定に追加できます。</p>
+      <header class="place-heading">
+        <div>
+          <p class="kicker">PLACES TO VISIT</p>
+          <h1 id="place-list-title">場所の一覧</h1>
+          <p>気になる場所を見つけたら、旅行プランの詳細画面で訪問予定に追加できます。</p>
+        </div>
+        <RefreshButton label="場所の一覧を更新" :disabled="!canRefreshPlaces" :busy="isPending" @click="refreshPlaces" />
       </header>
       <div v-if="listQuery.isError.value" class="message message--error" role="alert">
-        <span>場所の一覧を読み込めませんでした。</span>
-        <Button :disabled="!canRetryPlaces" @click="retryPlaces">場所をもう一度読み込む</Button>
+        <span>場所の一覧を読み込めませんでした。右上の更新ボタンから再試行できます。</span>
       </div>
       <p v-if="isLoading" role="status">場所を読み込んでいます…</p>
       <p v-if="isEmpty">登録された場所はまだありません。</p>
@@ -97,6 +99,17 @@ async function retryPlaces(): Promise<void> {
 
 .workspace {
   margin-top: 28px;
+}
+
+.place-heading {
+  align-items: flex-start;
+  display: flex;
+  gap: 20px;
+  justify-content: space-between;
+}
+
+.place-heading > div {
+  min-width: 0;
 }
 
 h1 {

@@ -137,7 +137,7 @@ async function updatePlan(): Promise<void> {
 
 Query は Nuxt AsyncData-backed、Command は custom CommandExecution として別々に実装します。UseCase 自身は Vue / Nuxt の Reactive API を知りません。
 
-上の比較例は独立した Feedback ref を持つ UI も表現しています。現在の TravelPlanner は Query / Command の `onFailure` から Error Toast を通知し、データ不在の Query failure を `isError` / `hasData` による Inline / 局所 Retry でも示します。常設の手動更新は持たず、保存成功後の必須 Query 同期は pending guard で捨てません。採用済みの UI Policy は [Presentation and UI](docs/architecture/04-presentation-and-ui.md#travelplanner-の再取得-ui) を参照してください。
+上の比較例は独立した Feedback ref を持つ UI も表現しています。現在の TravelPlanner は Query / Command の `onFailure` から Error Toast を通知し、データ不在の Query failure を `isError` / `hasData` による Inline / Retry でも示します。旅行プラン一覧・場所一覧・詳細は右上の共通更新アイコンで再取得し、詳細の Content と Visit[] は同じ Plan Query から更新します。保存成功後の必須 Query 同期は pending guard で捨てません。採用済みの UI Policy は [Presentation and UI](docs/architecture/04-presentation-and-ui.md#travelplanner-の再取得-ui) を参照してください。
 
 取得結果や loading は Execution State から `computed` で導出し、編集用 State は ViewModel として分離します。Query の `onDataUpdated` は 現在の data を Presentation へ同期し、Command の 成功 / 失敗 などに対する imperative UI 操作 は 反応 として接続します。
 

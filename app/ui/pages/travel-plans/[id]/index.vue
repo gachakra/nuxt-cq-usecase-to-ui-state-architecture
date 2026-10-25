@@ -6,8 +6,8 @@ import { RouterLink } from 'vue-router'
 import { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
 import { useTravelPlanFindUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanFindUseCase'
 import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
-import Button from '~/ui/components/Button.vue'
 import LoadingOverlay from '~/ui/components/LoadingOverlay.vue'
+import RefreshButton from '~/ui/components/RefreshButton.vue'
 import TravelPlanDetails from '~/ui/widgets/TravelPlanDetails.vue'
 import TravelPlanVisits from '~/ui/widgets/TravelPlanVisits.vue'
 import { Toast } from '~/ui/feedback/Toast'
@@ -54,7 +54,7 @@ const isPlanReady = computed(() => planQuery.isSuccess.value)
 const isInitialLoading = computed(() => isPlanPending.value && !planQuery.hasData.value)
 const isRefreshing = computed(() => isPlanPending.value && planQuery.hasData.value)
 
-const canRetryPlan = computed(() => planQuery.isError.value)
+const canRefreshPlan = computed(() => !isPlanPending.value)
 
 
 /* ===== Synchronization / Reactions ===== */
@@ -71,8 +71,8 @@ planQuery.watch({
 
 /* ===== Actions ===== */
 
-async function retryPlan(): Promise<void> {
-  if (!canRetryPlan.value) {
+async function refreshPlan(): Promise<void> {
+  if (!canRefreshPlan.value) {
     return
   }
   await planQuery.refresh()
@@ -101,23 +101,20 @@ function notifyVisitRemoved(): void {
           <p class="kicker">YOUR JOURNEY</p>
           <h1 id="detail-page-title">旅行プラン詳細</h1>
         </div>
-        <RouterLink
-          v-if="plan && isPlanReady"
-          class="detail-page__edit-link"
-          :to="{ name: 'travel-plan-edit', params: { id: plan.id } }"
-        >
-          編集する <span aria-hidden="true">↗</span>
-        </RouterLink>
+        <div class="detail-page__actions">
+          <RouterLink
+            v-if="plan && isPlanReady"
+            class="detail-page__edit-link"
+            :to="{ name: 'travel-plan-edit', params: { id: plan.id } }"
+          >
+            編集する <span aria-hidden="true">↗</span>
+          </RouterLink>
+          <RefreshButton label="旅行プランを更新" :disabled="!canRefreshPlan" :busy="isPlanPending" @click="refreshPlan" />
+        </div>
       </header>
 
       <div v-if="planQuery.isError.value" class="message message--error" role="alert">
-        <span>旅行プランの読み込みに失敗しました。表示を復旧するには再試行してください。</span>
-        <Button
-          :disabled="!canRetryPlan"
-          @click="retryPlan"
-        >
-          もう一度読み込む
-        </Button>
+        <span>旅行プランの読み込みに失敗しました。表示を復旧するには右上の更新ボタンから再試行してください。</span>
       </div>
 
       <div v-if="isInitialLoading" class="detail-page__loading" role="status">
@@ -177,6 +174,13 @@ function notifyVisitRemoved(): void {
   font-size: clamp(1.9rem, 4vw, 2.8rem);
   font-weight: 500;
   margin: 0;
+}
+
+.detail-page__actions {
+  align-items: center;
+  display: flex;
+  gap: 16px;
+  margin-left: auto;
 }
 
 .detail-page__edit-link {

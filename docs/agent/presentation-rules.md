@@ -706,8 +706,10 @@ client hydration では同じ watcher の初期観測から一件の Error Toast
 `errorMessage` の Execution API は未採用であり、この UI Policy を理由に追加しない。
 
 TravelPlanner の Query 再取得は `QueryExecution.refresh()` を入口とする。
-常設の更新ボタンは置かず、初回失敗・保存後の表示同期失敗の Retry、Create/Edit の入力を
-保持する Place Retry を残す。編集中の Plan を手動で再取得して Form を上書きしない。
+Plan 一覧・Place 一覧・詳細は、右上の共通更新アイコンを平常時の手動更新と取得失敗時の再試行に使う。
+詳細は一つの Plan Query から Content と Visit[] を同時更新し、Widget に別の常設更新を置かない。
+Overview / Create / Edit の常設更新は置かず、初回失敗・Create/Edit の入力を保持する Place Retry を残す。
+編集中の Plan を手動で再取得して Form を上書きしない。
 Detail Widget の Place Retry は Place Query のみ、Visit 成功後の Page 同期は Plan Query のみを
 再取得する。後者は pending guard で捨てず Nuxt の dedupe `cancel` に旧 GET を委ねる。
 `refreshNuxtData` / `app:data:refresh` を TravelPlanner の通常動線に使わず、将来の例外は

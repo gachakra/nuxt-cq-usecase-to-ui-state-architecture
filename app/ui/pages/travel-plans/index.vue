@@ -6,7 +6,7 @@ import { RouterLink } from 'vue-router'
 import { TravelPlanStatus } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/enums/TravelPlanStatus'
 import { useTravelPlanListUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanListUseCase'
 import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
-import Button from '~/ui/components/Button.vue'
+import RefreshButton from '~/ui/components/RefreshButton.vue'
 import { Toast } from '~/ui/feedback/Toast'
 
 
@@ -39,7 +39,7 @@ const isPending = computed(() => listQuery.isPending.value)
 const isLoading = computed(() => isPending.value && !listQuery.hasData.value)
 const isEmpty = computed(() => listQuery.isSuccess.value && plans.value?.length === 0)
 
-const canRetryPlans = computed(() => listQuery.isError.value)
+const canRefreshPlans = computed(() => !isPending.value)
 
 
 /* ===== Synchronization / Reactions ===== */
@@ -56,8 +56,8 @@ listQuery.watch({
 
 /* ===== Actions ===== */
 
-async function retryPlans(): Promise<void> {
-  if (!canRetryPlans.value) {
+async function refreshPlans(): Promise<void> {
+  if (!canRefreshPlans.value) {
     return
   }
   await listQuery.refresh()
@@ -71,11 +71,13 @@ async function retryPlans(): Promise<void> {
     <section class="workspace" aria-labelledby="list-title" :aria-busy="isPending">
       <header class="list-heading">
         <div><p class="kicker">YOUR JOURNEYS</p><h1 id="list-title">旅行プラン一覧</h1></div>
-        <RouterLink class="text-button" :to="{ name: 'travel-plan-create' }">新しいプランを作成 ↗</RouterLink>
+        <div class="list-heading__actions">
+          <RouterLink class="text-button" :to="{ name: 'travel-plan-create' }">新しいプランを作成 ↗</RouterLink>
+          <RefreshButton label="旅行プラン一覧を更新" :disabled="!canRefreshPlans" :busy="isPending" @click="refreshPlans" />
+        </div>
       </header>
       <div v-if="listQuery.isError.value" class="message message--error" role="alert">
-        <span>旅行プランの読み込みに失敗しました。</span>
-        <Button :disabled="!canRetryPlans" @click="retryPlans">もう一度読み込む</Button>
+        <span>旅行プランの読み込みに失敗しました。右上の更新ボタンから再試行できます。</span>
       </div>
       <p v-if="isLoading" role="status">旅行プランを読み込んでいます…</p>
       <p v-if="isEmpty" class="empty-message">旅行プランはまだありません。最初の旅を作成してください。</p>
@@ -112,6 +114,13 @@ async function retryPlans(): Promise<void> {
   gap: 24px;
   flex-wrap: wrap;
   margin-bottom: 28px;
+}
+
+.list-heading__actions {
+  align-items: center;
+  display: flex;
+  gap: 16px;
+  margin-left: auto;
 }
 
 h1 {

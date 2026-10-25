@@ -15,14 +15,20 @@ PR #44 の事後レビューで、Visit の成功後同期が手動 refresh の 
 `cancel` が旧 GET の result を新しい state へ確定しないことを unit と production browser で確認した。
 HTTP の強制停止、Server の競合制御、汎用 Queue / revision は追加しない。
 
-P2 の browser 検証は、常設更新 UI を除去する前の最小修正で Add / Remove の両方を実行した。
+P2 の初回 browser 検証は、常設更新 UI を除去する前の最小修正で Add / Remove の両方を実行した。
 mutation を Server 到達前、旧 snapshot GET を応答前で独立して保留し、mutation 成功後の
-新 GET を表示してから旧 GET を解放しても表示が巻き戻らないことを確認した。最終 UI では
-常設更新を除去し、回帰テストが同じ順序を Query fixture で制御する。mock は最新 request の
+新 GET を表示してから旧 GET を解放しても表示が巻き戻らないことを確認した。回帰テストも
+同じ順序を制御する。mock は最新 request の
 state 所有だけを再現し、実際の HTTP abort / hydration を再現するものではない。
 
-通常の手動更新ボタンと Visit Input の refresh props / emit を除去する。失敗時の取得 Retry と
+当初は常設更新ボタンを除去したが、最新の Architect 追補 `ffa096b` に合わせ、Plan 一覧・Place 一覧・詳細に右上の共通更新アイコンを戻した。
+同じアイコンを平常時の手動更新と失敗時の再試行に使い、詳細は Content と Visit[] を一度の Plan GET で更新する。
+Detail Widget の常設更新と Visit Input の refresh props / emit は追加しない。失敗時の取得 Retry と
 保存の再送は保持し、Place Retry は Place Query のみ、Visit 成功後の同期は Plan Query のみとする。
+旅行プラン一覧・詳細の desktop 配置、詳細の390px幅での配置、取得中の操作抑止を
+production browser で確認した。詳細の手動更新は Plan GET 一回で、Place Query を再実行しない。
+最新追補に合わせた Place 一覧でも、Tab によるフォーカス表示、Enter による一回の再取得、
+取得中の操作抑止と完了後の復帰を production browser で確認した。
 Query / Command の failure は watcher から安全な Error Toast、取得不能状態は state から Inline に
 表示する。単なる Error 文言の ref、事前 clear、外部 refresh 想定の `onDataUpdated` 消去は不要になった。
 SSR は Inline を描画し、Toast の browser-only guard を維持する。`errorMessage` API は未採用。

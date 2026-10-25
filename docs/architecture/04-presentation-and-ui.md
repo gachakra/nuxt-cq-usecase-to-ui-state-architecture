@@ -257,13 +257,16 @@ Feedback ref 自体は禁止せず、今回不要になった ref と `onDataUpd
 
 | 対象 | 取得・回復の入口 |
 | --- | --- |
-| Overview / Plan List / Place List | 初回取得と失敗時 Retry。Overview の Rename 成功後は Plan のみ同期 |
-| Detail | 初回取得、Visit Add / Remove 成功後の必須 Plan 同期、取得不能時 Retry |
+| Overview | 初回取得と失敗時 Retry。Rename 成功後は Plan のみ同期 |
+| Plan List / Place List | 初回取得と右上の共通更新アイコン。取得失敗時も同じアイコンで再試行 |
+| Detail | 右上に一つの更新アイコン。Content と Visit[] を同じ Plan Query から更新。Visit Add / Remove 成功後の必須同期も維持 |
 | Create / Edit | 初回 Plan / Place 取得（Create は Place のみ）、入力を保持する Place Retry、失敗後の保存再送 |
 | Edit の Plan | 初回失敗時だけ Retry。編集中の手動 refresh は提供しない |
 | Detail Visit Widget | Place の取得失敗・未知 Place の Retry。親 Plan を無条件に再取得しない |
 
-平常時の常設更新 UI と Visit Input の refresh props / emit は持たない。Create / Edit の
+旅行プラン一覧・場所一覧・詳細の更新アイコンは共通の `RefreshButton` を使い、再取得中は処理中表示と操作抑止を行う。
+Page の handler guard と Command 成功後の必須同期は区別し、後者を pending guard で捨てない。
+Overview / Create / Edit と Visit Widget に平常時の常設更新 UI は持たず、Visit Input の refresh props / emit も追加しない。Create / Edit の
 未知 Place の選択を暗黙に消去せず、利用者による明示削除後に保存を許す。
 Query 再取得の通常入口は対象の `QueryExecution.refresh()`。`refreshNuxtData` / `app:data:refresh`
 の未使用経路への防御を各 Page に追加しない。例外が必要になれば key・発火元・Form 上書き方針を明示する。
