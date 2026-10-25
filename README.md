@@ -660,7 +660,8 @@ ID は小文字 canonical text のみ受理し、`demo`・大文字・余分な�
 - `/travel-plans/new`: 未保存 Create Form。成功した invocation の発行済み ID で詳細へ SPA 遷移する。
 - `/travel-plans/:id`: 読み取り専用の詳細。一覧・編集へ移動できる。
 - `/travel-plans/:id/edit`: 独立した Query で初期化する基本情報・訪問予定の一括編集。保存成功後は Toast を表示して詳細へ SPA 遷移する。
-- `/travel-plan/edit`: 既存 URL 互換の302 redirect。直島の固定 UUID の Edit へ移動する。
+旧 `/travel-plan/edit` は廃止済みで、アクセスすると 404 になります。
+編集画面は `/travel-plans/:id/edit` を使用してください（旧 URL からの自動転送はありません）。
 
 直島の ID は `01a162e1-5b04-708d-b034-8f69ae651789`。全 Seed ID の参照元は
 [TravelPlanDemoIds](shared/demo/TravelPlanDemoIds.ts)、値は [TravelPlanSeeds](server/contexts/TravelPlanner/seeds/TravelPlanSeeds.ts) にある。

@@ -101,7 +101,7 @@
 | 早期の開発・UX 検証 | Dev-only API response latency injection → 実際の Loading / navigation UX 観測 | Default disabled / production-safe。SPA navigation が止まる場合は Query ごとの `lazy: true` を検討。SSR 最初の HTML を速くする別契約とは区別 |
 | 早期の表記整理 | 4-space indent・Template attribute wrapping・EditorConfig / IntelliJ | `indent_size=4`、chain continuation 2-space の限界、formatter 設定・CI 再現性を検証。Code style だけの PR で差分を隔離 |
 | UI Vertical Slice | UI 調整・改善（Loading/Empty/Error、レスポンシブ、Navigation） | 通信遅延検証から見つかった実際の違和感を優先。Context / Execution をむやみに変更しない |
-| Dependency / 整理 | H3 2 系と Dependabot、旧 `/travel-plan/edit` path の撤去 | H3 は互換な Nuxt / Nitro 組合せで別 PR の移行実験。Dependabot は独立に安全なものから解消。Legacy redirect は外部リンクと SSR の互換性確認後に削除 |
+| Dependency / 整理 | H3 2 系と Dependabot | H3 は互換な Nuxt / Nitro 組合せで別 PR の移行実験。Dependabot は独立に安全なものから解消 |
 | Architecture の新 Vertical Slice | **複数 Kernel を本当に使う Capability** と第2 Context（Analytics 候補） | Place / TravelPlan は既に Kernel として存在。表示の join だけで Capability を追加しない。Analytics Context も Domain Events / metrics の意味から最小構成で設計 |
 | 要件が生じたら | Query Data Mutation | 一覧の favorite / state flag 等 **Command success 後に取得済み一覧の1 item だけを反映したい**場面が候補。Query refresh を既定とし、明確な latency / UX 価値と refresh overlap policy が必要になったら導入 |
 
