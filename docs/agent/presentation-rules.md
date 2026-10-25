@@ -1,5 +1,7 @@
 # Presentation Rules for Coding Agents
 
+UI の操作性・Navigation・Visual Consistency の評価指針は [DESIGN.md](../../DESIGN.md) を参照する。この文書が定義する Presentation の Ownership / Lifecycle / State / Dependency Boundary は DESIGN.md によって変更されない。
+
 この文書は、Context Presentation と App UI coordination の責務を分けるための規約である。
 
 ## 1. Presentation ownership

@@ -7,6 +7,7 @@
 - Architecture / boundary / CQ / Error: `docs/agent/architecture-rules.md`
 - Framework ownership / placement: `docs/agent/framework-rules.md`
 - Presentation / Form / ViewModel / PageModel / State scope: `docs/agent/presentation-rules.md`
+- Designer Agent の Interaction / User Flow / Visual Consistency / UX 評価方針: `DESIGN.md`
 - TypeScript / Vue / Nuxt の記述、命名、Formatting、Module Design: `docs/agent/coding-rules.md`
 
 関連領域を変更する場合は、実装前に該当文書を確認すること。
@@ -505,25 +506,26 @@ commit / push は、ユーザーが対象の変更について明示的に指示
 - 対象 PR の commit / push についてユーザーの明示指示がある場合は、その指示を上記の原則より優先し、許可された範囲で実行する。
 - commit / push の許可は PR ごとに扱い、新しい PR へ着手する際にリセットする。同じチャットや branch を継続していても、別 PR で得た許可を持ち越さない。新しい PR も含む明示指示がある場合のみ、その範囲で実行できる。
 
-GitHub への書き込みに使う Bot は、チャット開始時にユーザーが指定した役割に合わせ、そのチャット内で一貫させる。
+GitHub への書き込みに使う Bot は、独立したチャットでは最初にユーザーが指定した役割に固定する。Codex Coordinator では明示した delegated role の専用 workflow/helper に限って GitHub 書き込みを行う。Coordinator 自体に書き込み identity は持たせない。詳細は `docs/agent/codex-orchestration.md`。
 
-- dev / 実装者のチャットでは、commit / push、Pull Request 作成、通常の Pull Request コメントを `gachakra-cdx-dev[bot]` で行う。
+- dev / 実装者のチャットでは、commit / push、Pull Request 作成、通常の Pull Request コメントを `gachakra-cdx-develop[bot]` で行う。
 - reviewer / レビュアーのチャットでは、Pull Request review を `gachakra-cdx-review[bot]` で行う。通常の Pull Request コメントが必要な場合も dev Bot へ切り替えず、review Bot 用の投稿経路がなければその旨を報告する。
-- 役割が明示されていないチャットで GitHub へ書き込む必要がある場合は、先に役割を確認する。操作の種類だけを理由に、チャット中に Bot identity を切り替えない。
+- 役割が不明な独立チャットは確認する。Coordinator も delegated role を明示し、他 identity を任意に使用しない。
+- Designer の実装・UIレビュー・議論は `gachakra-cdx-design[bot]` と `scripts/cdx-design.sh` / `scripts/cdx-design-pr.sh` / `scripts/cdx-design-comment.sh` / `scripts/cdx-design-review.sh` を使用する。CSS / HTML / Vue template/style の変更は認めるが Application Semantics は Developer と調整する。
 
-Code / documentation / configuration の変更を commit / push し、必要に応じて Pull Request を作成する場合は、Repository の `.github/workflows/cdx-dev.yml` を使用し、`gachakra-cdx-dev[bot]` identity から操作する。
+Code / documentation / configuration の変更を commit / push し、必要に応じて Pull Request を作成する場合は、Repository の `.github/workflows/cdx-develop.yml` を使用し、`gachakra-cdx-develop[bot]` identity から操作する。
 
-- Coding Agent / Codex は `CDX_DEV_PRIVATE_KEY` を直接扱わない。
+- Coding Agent / Codex は `CDX_DEVELOP_PRIVATE_KEY` を直接扱わない。
 - GitHub App private key を prompt、comment、log、artifact、repository file に出力しない。
-- Development operation は `scripts/cdx-dev.sh` から workflow_dispatch する。
+- Development operation は `scripts/cdx-develop.sh` から workflow_dispatch する。
 - `main` / `master` へ直接 commit / push しない。
 - branch name は Repository の Branch naming rule に従う。
-- Commit / push のみ行う場合は `bash scripts/cdx-dev.sh <BRANCH_NAME> "<COMMIT_MESSAGE>"` を使用する。
-- Pull Request まで作成する場合は `bash scripts/cdx-dev.sh <BRANCH_NAME> "<COMMIT_MESSAGE>" --pr-title "<PR_TITLE>" --pr-body "<PR_BODY>"` を使用する。
+- Commit / push のみ行う場合は `bash scripts/cdx-develop.sh <BRANCH_NAME> "<COMMIT_MESSAGE>"` を使用する。
+- Pull Request まで作成する場合は `bash scripts/cdx-develop.sh <BRANCH_NAME> "<COMMIT_MESSAGE>" --pr-title "<PR_TITLE>" --pr-body "<PR_BODY>"` を使用する。
 - Pull Request の base が `main` 以外の場合は `--base <BASE_BRANCH>` を明示する。
 - helper は current working tree の変更を temporary Git index から patch 化して dispatch する。通常の staging area を development operation の credential handoff に利用しない。
 - workflow は patch 生成元の commit SHA と target branch の current head を照合し、branch が移動している場合は stale patch を適用しない。
-- 既存 branch へ差分を伴う最新 main を取り込む場合は、local で `git merge --no-commit --no-ff origin/main` の conflict を解消し、`scripts/cdx-dev.sh ... --merge-main-sha <MAIN_SHA>` を使用する。helper は一致する `MERGE_HEAD` と解消済み tree を要求し、workflow は最新 main / target head / tree を照合して Bot identity の二親 commit を通常 push する。base は main、target は既存 branch に限定する。通常の development publication の ancestry guard は維持する。
+- 既存 branch へ差分を伴う最新 main を取り込む場合は、local で `git merge --no-commit --no-ff origin/main` の conflict を解消し、`scripts/cdx-develop.sh ... --merge-main-sha <MAIN_SHA>` を使用する。helper は一致する `MERGE_HEAD` と解消済み tree を要求し、workflow は最新 main / target head / tree を照合して Bot identity の二親 commit を通常 push する。base は main、target は既存 branch に限定する。通常の development publication の ancestry guard は維持する。
 - development helper の `--ref <BRANCH_NAME>` は workflow revision を選ぶ。未 merge の workflow を検証するときに使い、対象 branch / main の SHA 検証や credential boundary は変更しない。
 - helper / workflow が失敗した場合、別 identity で直接 commit / push / Pull Request 作成して迂回しない。失敗理由を報告する。
 - Pull Request review の投稿・編集は development operation に含めず、後述の `gachakra-cdx-review[bot]` workflow を使用する。
@@ -536,12 +538,12 @@ Pull Request の通常コメントは、現在のチャットで指定された 
 - dev / 実装者は push 前の PR コメントを原則行わず、質問・意見・議論・実装判断に必要な確認を例外とする。未 commit / 未 push の実装状況や検証結果は、このチャットで報告する。
 - コメントの投稿時期についてユーザーの明示指示がある場合は、その指示を優先する。
 
-dev role では `scripts/cdx-dev-comment.sh` から `.github/workflows/cdx-dev.yml` を dispatch し、`gachakra-cdx-dev[bot]` を使用する。
+dev role では `scripts/cdx-develop-comment.sh` から `.github/workflows/cdx-develop.yml` を dispatch し、`gachakra-cdx-develop[bot]` を使用する。
 
-- 新規投稿は `bash scripts/cdx-dev-comment.sh <PR_NUMBER> "<COMMENT_BODY>"` を使用する。
-- 既存コメントの編集は `bash scripts/cdx-dev-comment.sh <PR_NUMBER> --comment-id <COMMENT_ID> "<COMMENT_BODY>"` を使用する。
-- 既存コメントの削除は `bash scripts/cdx-dev-comment.sh <PR_NUMBER> --delete-comment-id <COMMENT_ID>` を使用する。
-- 編集・削除できるのは `gachakra-cdx-dev[bot]` 自身が投稿し、かつ指定 PR に属する conversation comment のみ。workflow は mutation 前に owner と PR association を検証する。
+- 新規投稿は `bash scripts/cdx-develop-comment.sh <PR_NUMBER> "<COMMENT_BODY>"` を使用する。
+- 既存コメントの編集は `bash scripts/cdx-develop-comment.sh <PR_NUMBER> --comment-id <COMMENT_ID> "<COMMENT_BODY>"` を使用する。
+- 既存コメントの削除は `bash scripts/cdx-develop-comment.sh <PR_NUMBER> --delete-comment-id <COMMENT_ID>` を使用する。
+- 編集・削除できるのは `gachakra-cdx-develop[bot]` 自身が投稿し、かつ指定 PR に属する conversation comment のみ。workflow は mutation 前に owner と PR association を検証する。
 
 reviewer role で通常コメントが必要な場合は `scripts/cdx-review-comment.sh` から `.github/workflows/cdx-review.yml` を dispatch し、`gachakra-cdx-review[bot]` を使用する。
 
@@ -580,15 +582,15 @@ GitHub の Draft / Ready / Merged は Pull Request の状態で表現する。
 
 ## GitHub development task pull request lifecycle
 
-現在の development task に紐づく PR の lifecycle は `scripts/cdx-dev-pr.sh` から `.github/workflows/cdx-dev.yml` を dispatch し、`gachakra-cdx-dev[bot]` として管理する。
+現在の development task に紐づく PR の lifecycle は `scripts/cdx-develop-pr.sh` から `.github/workflows/cdx-develop.yml` を dispatch し、`gachakra-cdx-develop[bot]` として管理する。
 
 ```text
 Development task → branch / commits → task-associated PR
-→ gachakra-cdx-dev[bot] による lifecycle 管理 → Ready for review
+→ gachakra-cdx-develop[bot] による lifecycle 管理 → Ready for review
 → gachakra-cdx-review[bot] による review
 ```
 
-- named operation は `create` / `update-title` / `update-body` / `ready-for-review` / `convert-to-draft` / `close` / `reopen` のみ。create は `--draft` による draft PR 作成に対応する。commit / push と同時に PR を作成する既存の `scripts/cdx-dev.sh --pr-title ...` 経路も維持する。
+- named operation は `create` / `update-title` / `update-body` / `ready-for-review` / `convert-to-draft` / `close` / `reopen` のみ。create は `--draft` による draft PR 作成に対応する。commit / push と同時に PR を作成する既存の `scripts/cdx-develop.sh --pr-title ...` 経路も維持する。
 - PR author は操作条件にしない。ユーザーが GitHub UI から作成し、同じ development task で実装を継続する PR も対象に含める。
 - 対象 PR は操作前にこの chat の task と紐づくことを確認する。helper は current branch / HEAD を expected head ref / SHA として既定で渡す。別 ref の関連 PR を扱う場合は、task 内で根拠を確認して `--expected-head-ref` / `--expected-head-sha` を明示する。
 - Workflow は current repository のみを対象にし、既存 PR では明示された PR number、head / base repository、および渡された expected ref / SHA を検証する。task association の anchor として ref / SHA の少なくとも一方を要求し、helper は原則として双方を渡す。author の一致で task association を代替しない。
@@ -615,3 +617,19 @@ Pull request review を GitHub へ投稿・編集する場合は、Repository �
 - helper が GitHub CLI の未認証・権限不足等で dispatch できない場合、別 identity で直接 review を投稿・編集して迂回しない。失敗理由を報告する。
 - 現在の review workflow は `COMMENT` review の作成と本文編集のみを許可する。
 - `APPROVE` / `REQUEST_CHANGES` を自動化する場合は、別途明示的な設計判断と workflow 変更を行う。
+
+## Designer の UX 方針
+
+Designer は UI/UX の評価・提案・実装前にルートの [DESIGN.md](DESIGN.md) を読む。現在の Visual Identity を起点に Interaction / Navigation / Consistency を優先し、根拠なく全面リデザインしない。Application Semantics、Presentation の実装境界、GitHub Bot の権限・操作許可は本書と `docs/agent/` の既存規則に従い、`DESIGN.md` で上書きしない。
+
+## Codex Multi-Agent と Bot 移行
+
+Coordinator / Developer / Reviewer / Designer の責務、独立検討、相談専用モード、GitHub write boundary は `docs/agent/codex-orchestration.md` を参照する。GitHub App rename と Setup は `docs/agent/codex-github-app-migration.md`。
+
+新しい作業は `cdx-develop*` を使用し、進行中 PR のために legacy `cdx-dev*` は当面残す。既存の PR ごとの明示的 commit/push 許可は緩和しない。
+
+## Multi-Agent 開発体制の効果測定
+
+Multi-Agent 開発体制の効果測定は [Codex の定量計測](docs/agent/codex-metrics.md) を参照する。既存の Codex Session JSONL / GitHub 履歴の読み取りのみを行い、開発・Review Workflow に新しい AI 推論を追加しない。毎 PR の手動採点は要求せず、Raw Session を公開しない。役割別のトークン数や Review 品質を、取得できないデータから推測で確定値として提示しない。
+
+[Codex Agent 文書の入口](docs/agent/README.md) / [Coordinator 運用](docs/agent/codex-orchestration.md) / [GitHub App 移行](docs/agent/codex-github-app-migration.md) を参照する。
