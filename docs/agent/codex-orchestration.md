@@ -24,3 +24,7 @@ Standalone chats retain their declared Bot identity. Coordinator is an explicit,
 GitHub App private keys stay only in Actions Secrets. Per-PR explicit commit/push authorization remains mandatory. Never fall back to the connected personal account to bypass Bot identity. Named PR operations require branch/head SHA validation; no merge/approve/arbitrary API operations. Close/reopen only when explicitly asked or unambiguously required; Ready for review requires actual readiness. Designer workflow refuses mutation of `.github/`, `.codex/`, `scripts/`, root `AGENTS.md` and `docs/agent/`.
 
 Coordinator final handoff includes actual PR links, commits, tests, UI observations, independent opinions, disagreements, decisions and outstanding Architect questions. See `docs/agent/codex-github-app-migration.md` for setup and migration.
+
+## Evidence-based adoption check
+
+Compare the independent-chat baseline with Coordinator pilot using the optional read-only collector described in `docs/agent/codex-metrics.md`. Neither specialist consults nor Bot publishing should trigger new inference for telemetry. Do not infer review correctness from comment counts, or attribute session tokens to individual PRs without verified linkages.

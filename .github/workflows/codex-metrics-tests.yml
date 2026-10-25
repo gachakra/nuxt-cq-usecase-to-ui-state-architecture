@@ -1,0 +1,28 @@
+name: Codex Metrics Tests
+
+on:
+  pull_request:
+    paths:
+      - 'scripts/codex-metrics.mjs'
+      - 'scripts/tests/codex-metrics.test.mjs'
+      - '.github/workflows/codex-metrics-tests.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run collector unit tests
+        run: node --test scripts/tests/codex-metrics.test.mjs
+      - name: Validate JavaScript syntax
+        run: node --check scripts/codex-metrics.mjs

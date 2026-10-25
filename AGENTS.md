@@ -600,3 +600,7 @@ Pull request review を GitHub へ投稿・編集する場合は、Repository �
 Coordinator / Developer / Reviewer / Designer の責務、独立検討、相談専用モード、GitHub write boundary は `docs/agent/codex-orchestration.md` を参照する。GitHub App rename と Setup は `docs/agent/codex-github-app-migration.md`。
 
 新しい作業は `cdx-develop*` を使用し、進行中 PR のために legacy `cdx-dev*` は当面残す。既存の PR ごとの明示的 commit/push 許可は緩和しない。
+
+## Agent workflow effectiveness metrics
+
+For optional passive GitHub/Codex evaluation use `node scripts/codex-metrics.mjs` and `docs/agent/codex-metrics.md`. This is local development tooling: no added UseCases, no model calls, no mandatory per-PR scorecards, and no publishing of raw Codex logs.
