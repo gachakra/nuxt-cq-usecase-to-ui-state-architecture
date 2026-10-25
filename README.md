@@ -8,7 +8,7 @@ UseCase は Query と Command に分かれますが、どちらも Reactive Stat
 
 ## Core idea（中心となる考え方）
 
-Query と Command では、求められる キャッシュ / 再利用 / 実行特性 が異なります。それぞれに適した実行方式を維持しながら、`data` / `error` / `status` / `pending` を持つ Reactive State として UI へ接続します。
+Query と Command では、求められる キャッシュ / 再利用 / 実行特性 が異なります。それぞれに適した実行方式を維持しながら、`data` / `error` / `status` / `isPending` を持つ Reactive State として UI へ接続します。
 
 ```text
 Communication / Transport / DTO Schemas
@@ -63,21 +63,21 @@ const planUpdateCommand = createCommandExecution(planUpdateUseCase)
 
 /* ===== View Model / Derived State ===== */
 
-const form = ref<TravelPlanEditForm>(TravelPlanEditForm.new())
+const form = ref<TravelPlanContentForm>(TravelPlanContentForm.new())
 const errorMessage = ref<string>()
 
 const plan = computed(() => planFindQuery.data.value)
 
-const isFetching = computed(() => planFindQuery.pending.value)
-const isSaving = computed(() => planUpdateCommand.pending.value)
+const isFetching = computed(() => planFindQuery.isPending.value)
+const isSaving = computed(() => planUpdateCommand.isPending.value)
 const isLoading = computed(() => isFetching.value || isSaving.value)
 
 
 /* ===== Synchronization / Reactions ===== */
 
-watchQueryExecution(planFindQuery, {
+planFindQuery.watch({
   onDataUpdated(plan) {
-    form.value = TravelPlanEditForm.fromPlan(plan)
+    form.value = TravelPlanContentForm.fromPlan(plan)
     // DOM 操作を伴う場合は import.meta.client で guard し、hydration 後など必要に応じて DOM 更新を待つ
   },
   onFailure(error) {
@@ -85,7 +85,7 @@ watchQueryExecution(planFindQuery, {
   },
 })
 
-watchCommandExecution(planUpdateCommand, {
+planUpdateCommand.watch({
   onSuccess() {
     toast.success('更新しました。')
     void planFindQuery.refresh() // 再取得
@@ -102,7 +102,7 @@ async function updatePlan(): Promise<void> {
   errorMessage.value = undefined
 
   await planUpdateCommand.execute(
-    TravelPlanEditForm.toUpdateInput(form.value),
+    TravelPlanContentForm.toInput(form.value),
   )
 }
 </script>
@@ -136,6 +136,8 @@ async function updatePlan(): Promise<void> {
 ```
 
 Query は Nuxt AsyncData-backed、Command は custom CommandExecution として別々に実装します。UseCase 自身は Vue / Nuxt の Reactive API を知りません。
+
+上の比較例は独立した Feedback ref を持つ UI も表現しています。現在の TravelPlanner は Query / Command の `onFailure` から Error Toast を通知し、データ不在の Query failure を `isError` / `hasData` による Inline / Retry でも示します。旅行プラン一覧・場所一覧・詳細は右上の共通更新アイコンで再取得し、詳細の Content と Visit[] は同じ Plan Query から更新します。保存成功後の必須 Query 同期は pending guard で捨てません。採用済みの UI Policy は [Presentation and UI](docs/architecture/04-presentation-and-ui.md#travelplanner-の再取得-ui) を参照してください。
 
 取得結果や loading は Execution State から `computed` で導出し、編集用 State は ViewModel として分離します。Query の `onDataUpdated` は 現在の data を Presentation へ同期し、Command の 成功 / 失敗 などに対する imperative UI 操作 は 反応 として接続します。
 
@@ -301,7 +303,7 @@ async function updatePlan(): Promise<void> {
 
   try {
     await planUpdateUseCase.execute(
-      TravelPlanEditForm.toUpdateInput(form.value),
+      TravelPlanContentForm.toInput(form.value),
     )
 
     toast.success('更新しました。')
@@ -328,7 +330,7 @@ Query は Reactive State として扱えても Command だけ命令的な 状態
 <sub>コードを表示</sub>
 </summary>
 
-Query / Command をそれぞれの実行特性に適した Execution へ接続すると、[冒頭の canonical sample](#what-this-looks-like-in-ui) の形になります。
+Query / Command をそれぞれの実行特性に適した Execution へ接続すると、[冒頭の canonical sample](#what-this-looks-like-in-uiui-でどう見えるか) の形になります。
 
 ```ts
 // 例3: 冒頭のサンプルとほとんど同じコード template は省略
@@ -349,28 +351,28 @@ const planUpdateCommand = createCommandExecution(planUpdateUseCase)
 
 /* ===== View Model / Derived State ===== */
 
-const form = ref<TravelPlanEditForm>(TravelPlanEditForm.new())
+const form = ref<TravelPlanContentForm>(TravelPlanContentForm.new())
 const errorMessage = ref<string>()
 
 const plan = computed(() => planFindQuery.data.value)
 
 const isLoading = computed(
-  () => planFindQuery.pending.value || planUpdateCommand.pending.value,
+  () => planFindQuery.isPending.value || planUpdateCommand.isPending.value,
 )
 
 
 /* ===== Synchronization / Reactions ===== */
 
-watchQueryExecution(planFindQuery, {
+planFindQuery.watch({
   onDataUpdated(plan) {
-    form.value = TravelPlanEditForm.fromPlan(plan)
+    form.value = TravelPlanContentForm.fromPlan(plan)
   },
   onFailure(error) {
     errorMessage.value = error.userMessage
   },
 })
 
-watchCommandExecution(planUpdateCommand, {
+planUpdateCommand.watch({
   onSuccess() {
     toast.success('更新しました。')
     void planFindQuery.refresh() // 再取得
@@ -387,7 +389,7 @@ async function updatePlan(): Promise<void> {
   errorMessage.value = undefined
 
   await planUpdateCommand.execute(
-    TravelPlanEditForm.toUpdateInput(form.value),
+    TravelPlanContentForm.toInput(form.value),
   )
 }
 ```
@@ -440,7 +442,110 @@ UseCase の背後には必要な責務だけを持たせることができ、実
 
 Context / Framework / Support / UI といった大枠の 境界や代表的な責務配置を最初からある程度構造化しておけば、機能ごとに配置をゼロから考える負担を減らし、一貫性と発見しやすさを保ちやすくなります。その大枠が適切に分かれていれば、各機能で Repository / Presenter / ViewModel / PageModel 等を使うかどうかは、必要性や読みやすさに応じて柔軟に選べます。
 
-このため、ミニマルな機能では `Page → Execution → UseCase` のような小さい構成を選べます。一方、Domain やチーム、外部接続、UI の連携処理が増えた場合は、同じ 境界 / 責務の所在の考え方を保ったまま Repository / Infrastructure / Presenter / ViewModel / PageModel 等へ責務を分けていけます。**規模ごとに別の Architecture へ切り替えるのではなく、同じ分類体系の中で必要な粒度を選べること**を狙います。
+このため、ミニマルな機能では `Page → Execution → UseCase` のような小さい構成を選べます。
+
+**最小構成の例**
+
+例えば、HTTP から取得した値を返すだけの単純な QueryUseCase なら、次のような小さい実装でも Architecture の中心となる仕組みを表現できます。
+
+`useGreetingFindUseCase.ts`（Import は省略）:
+
+```ts
+const greetingResponseSchema = z.object({
+    message: z.string(),
+})
+
+class GreetingFindUseCase implements QueryUseCase<string, string> {
+    public async execute(id: string): Promise<string> {
+        // 本来は catch して Application Meaning を持つ Error に変換する。
+        const response = await $fetch<unknown>(`/api/greeting/${id}`)
+        return greetingResponseSchema.parse(response).message
+    }
+}
+
+export function useGreetingFindUseCase(): QueryUseCase<string, string> {
+    return new GreetingFindUseCase()
+}
+```
+
+この UseCase を既存の `createQueryExecution` に渡せば、取得結果と実行状態を Reactive State として UI から宣言的に扱えます。機能固有のファイル構成も、例えば次の程度に抑えられます。
+
+```text
+app/
+├─ contexts/
+│  └─ Demo/
+│     └─ kernel/
+│        └─ Greeting/
+│           └─ usecases/
+│              └─ useGreetingFindUseCase.ts
+└─ ui/
+   └─ pages/
+      └─ greeting.vue
+```
+
+これは **UseCase → Execution → UI の最小の関係を説明する概念例**であり、現行 Transport 規約に沿った推奨実装ではありません。実際の HTTP I/O では Request / Response Schema と通信処理は Context Infrastructure が所有し、UseCase は lower-level Error を Application Meaning に変換します。
+
+**責務を分離した構成の例**
+
+一方、Domain やチーム、外部接続、UI の連携処理が増えた場合は、同じ 境界 / 責務の所在の考え方を保ったまま Repository / Infrastructure / Presenter / ViewModel / PageModel 等へ責務を分けていけます。
+
+例えば同じ Greeting 取得処理を Repository へ分離すると、UseCase は Application Operation と Error の意味変換に集中できます。
+
+`useGreetingFindUseCase.ts`（Import は省略）:
+
+```ts
+class GreetingFindUseCase implements QueryUseCase<GreetingId, string> {
+    public constructor(
+        private readonly repository: GreetingRepository,
+    ) {}
+
+    public async execute(id: GreetingId): Promise<string> {
+        try {
+            return await this.repository.find(id)
+        } catch (error) {
+            throw GreetingFindUseCaseError.from(error)
+        }
+    }
+}
+
+export function useGreetingFindUseCase(): QueryUseCase<GreetingId, string> {
+    const repository = useGreetingRepository()
+    return new GreetingFindUseCase(repository)
+}
+```
+
+`useGreetingFindUseCase()` が Repository を取得して Constructor Injection で渡します。UseCase の `execute()` は DI の仕組みを知らず、注入された Repository の契約を利用します。`GreetingId` は Greeting Kernel が所有する ID であり、HTTP の文字列表現の検証・変換は Transport Boundary が担当します。
+
+```text
+app/
+├─ contexts/
+│  └─ Demo/
+│     └─ kernel/
+│        └─ Greeting/
+│           ├─ domain/
+│           │  ├─ ids/
+│           │  │  └─ GreetingId.ts
+│           │  └─ repositories/
+│           │     └─ GreetingRepository.ts
+│           ├─ usecases/
+│           │  ├─ useGreetingFindUseCase.ts
+│           │  └─ errors/
+│           │     └─ GreetingFindUseCaseError.ts
+│           ├─ providers/
+│           │  └─ greetingRepository.ts
+│           └─ infrastructure/
+│              ├─ repositories/
+│              │  └─ GreetingHttpApi.ts
+│              └─ schemas/
+│                 └─ GreetingResponseSchema.ts
+└─ ui/
+   └─ pages/
+      └─ greeting.vue
+```
+
+Repository を導入しても、UI 側は同じ `createQueryExecution` と Execution State を利用します。Repository / Domain Object / Presenter 等の追加は必須の手順ではなく、実際に意味のある責務が生じたときに選択します。
+
+**規模ごとに別の Architecture へ切り替えるのではなく、同じ分類体系の中で必要な粒度を選べること**を狙います。
 
 Vertical Slice は、その構造や選択が実際のアプリケーションの処理の流れとして自然かを確認し、必要に応じて調整するための有力な方法として利用します。Vertical Slice 自体を常に最初の設計手順として強制することが目的ではありません。
 
@@ -468,7 +573,7 @@ AI が必要なコードを特定しやすくなり、不要な探索や Context
 
 そのため、短いコードでの簡潔さや一般的な Frontend の慣習 への適合だけではなく、規模が大きくなったときの 意味の一貫性、責務分離、明示的な依存関係、IDE での発見しやすさ を重視しています。
 
-同じ理由から、小規模な内部 Domain / Application API では、細粒度の tree-shaking を常に最優先にはしていません。例えば Concept に自然に属する操作 は、細かなバンドル最適化 のためだけに 独立した関数 へ分解せず、`TravelPlan.new()` や `UserId.parse()` のように 概念上の名前空間、可読性、IDE での発見しやすさ、意味的な凝集性を優先します。
+同じ理由から、小規模な内部 Domain / Application API では、細粒度の tree-shaking を常に最優先にはしていません。例えば Concept に自然に属する操作 は、細かなバンドル最適化 のためだけに 独立した関数 へ分解せず、`TravelPlan.create()` や `UserId.parse()` のように 概念上の名前空間、可読性、IDE での発見しやすさ、意味的な凝集性を優先します。
 
 一方で、大きな任意依存 や実際に バンドルサイズ へ影響する境界では、モジュール境界、ESM、動的 import、コード分割、副作用、実測した バンドルサイズ を重視します。
 
@@ -524,7 +629,7 @@ app/ui/pages/index.vue
 → createQueryExecution / createCommandExecution
 → TravelPlan UseCase
 → provider-scoped TravelPlanRepository
-→ /api/travel-plans/demo
+→ /api/travel-plans/:id
 ```
 
 現在の旅行プラン領域は仮実装です。Context / Kernel の境界を保ったまま、実際のプロダクト定義に応じて Kernel や Capability を追加します。
@@ -533,13 +638,72 @@ app/ui/pages/index.vue
 
 - [Architecture Motivation](docs/architecture-motivation.md) — なぜこの Architecture が必要なのか
 - [Architecture Specification](docs/architecture/README.md) — 構造 / Context / CQ Execution / Presentation / Transport / Error / Logging などの 現在の仕様
-- [AGENTS.md](AGENTS.md) / [docs/agent/](docs/agent/) — 実装時の 実装時の運用ルール
+- [AGENTS.md](AGENTS.md) / [Agent 運用ドキュメント](docs/agent/README.md) — 実装規則、Codex の役割分担・GitHub Bot 運用
+- [DESIGN.md — UX 方針](DESIGN.md) — Designer の Interaction・画面遷移・Visual Consistency・UX Audit の判断基準
+- [Codex Multi-Agent 運用](docs/agent/codex-orchestration.md) — Coordinator と Developer / Reviewer / Designer の協働・レビュー方針
+- [Codex の定量計測](docs/agent/codex-metrics.md) — トークン・PR・Review・CI の追加推論を伴わない集計方法
 
 ## Repository structure（リポジトリ構成）
 
-このリポジトリでは、例えば次のように責務を配置しています。
+Client の Context は `app/contexts/TravelPlanner/`、Kernel は `kernel/TravelPlan/` / `kernel/Place/`。
+Server は `server/contexts/TravelPlanner/{persistence,seeds,http}/` に整理し、`server/api/` から explicit import で接続する。
+Client / Server の Zod Schema は各 boundary が独立して所有する。`app/support/` は技術的な意味での分類であり、
+Server 利用可否は各 module の runtime contract で判断する。
 
-Pending.
+## Demo routes（デモ画面）
+
+旅行プランは固定 UUID v7 を持つ5件の Seed を利用し、新規作成時は Server が UUID v7 を発行します。
+ID は小文字 canonical text のみ受理し、`demo`・大文字・余分な空白・他 version は拒否します。
+
+- `/`: 既存の Overview / プラン名変更。直島の固定プランを使い、一覧への導線を持つ。
+- `/travel-plans`: SSR 対応の一覧。旅行開始日昇順、同日は ID 順で表示する。
+- `/travel-plans/new`: 未保存 Create Form。成功した invocation の発行済み ID で詳細へ SPA 遷移する。
+- `/travel-plans/:id`: 読み取り専用の詳細。一覧・編集へ移動できる。
+- `/travel-plans/:id/edit`: 独立した Query で初期化する基本情報・訪問予定の一括編集。保存成功後は Toast を表示して詳細へ SPA 遷移する。
+- `/travel-plan/edit`: 既存 URL 互換の302 redirect。直島の固定 UUID の Edit へ移動する。
+
+直島の ID は `01a162e1-5b04-708d-b034-8f69ae651789`。全 Seed ID の参照元は
+[TravelPlanDemoIds](shared/demo/TravelPlanDemoIds.ts)、値は [TravelPlanSeeds](server/contexts/TravelPlanner/seeds/TravelPlanSeeds.ts) にある。
+Server / Client が共有するのは immutable なデモ ID metadata のみで、Schema や reactive state は共有しない。
+
+HTTP は `GET /api/travel-plans`（一覧）、`POST /api/travel-plans`（作成）、
+`GET /api/travel-plans/:id`（取得）、`PUT /api/travel-plans/:id`（既存プランの基本情報・訪問予定の全体置換）、`PATCH /api/travel-plans/:id`（title-only Rename）。
+Create body は `plan_title` / `destination` / `start_date` / `end_date` / `highlights` / `place_ids_to_visit` が必須、
+`description` は省略・null・文字列を区別する。`id` / `status` は受け付けず、初期 status は Draft とする。
+PUT は description を含む基本6項目と `place_ids_to_visit` が必須で、null は説明の消去、
+各配列の [] はその項目の全削除を表す。Create / Edit はそれぞれ一 Command・一 HTTP Request で保存する。
+未知 ID は404で upsert せず、ID / status は維持する。PATCH は余分な項目を拒否する。
+Create / Edit は共通の `TravelPlanContentForm` / `TravelPlanInput` を使用するが、Form と Execution は Page ごとに独立する。
+Domain Content / Application Input の description は optional。全 Content 更新では省略 / undefined のどちらも
+説明の消去として扱い、Mapper が必ず PUT の null へ写す。Form の空欄も明示 undefined として同じ経路を通す。
+Repository の create / update は分離し、部分変更を全値更新へ流用しない。
+保存は process 内 Map に限り、新規作成・編集結果は再起動で失われる。Seed の ID / 初期値は再起動後も一定。
+
+List / Detail / Edit は Query key / lifecycle を分離し、Query の共通 cache semantics は変更していない。
+Route の不正 ID は Nuxt 404、有効な未知 UUID は画面内 NotFound + Retry。API は不正 ID が400、未知 ID が404。
+
+### Place と訪問予定
+
+`/places` は登録済みの場所（清水寺・伏見稲荷大社・地中美術館）を表示する read-only Page。
+旅行プラン詳細・編集の内容に訪問予定を含め、候補から場所を選んで追加し、各行の × で訪問予定から削除できる。Place は複数 Plan で共有するが、
+同一 Plan の同じ Place は現在の ID の組によるモデルでは二重登録しない。旅全体の `destination` と
+6基本項目の `TravelPlanContent` は維持し、成立済み `TravelPlan` が `visits` を所有する。
+
+`GET /api/places`、`GET / POST /api/travel-plans/:id/visits`、`DELETE /api/travel-plans/:id/visits/:placeId` を使用し、
+追加成功は201、同一組の重複は409、未知 Plan / Place は404、body schema 不正は422。
+削除は関係だけを消し、削除済みでも204。Place 本体と他 Plan の関係は保持する。
+Detail は `TravelPlanVisits` の追加・削除を即時保存し、成功後にその Page の Plan Query を再取得する。
+Create / Edit は通信しない `TravelPlanVisitInput` で未保存の Place ID を編集し、基本情報と一度に確定する。
+Edit の PUT は既存値も含む全 Place ID を送る。保存せず離れると両方の入力を破棄し、Server は変わらない。
+HTTP response の `visits: { place_id }[]` は外側の Plan ID とともに Domain Visit へ写す。
+Server は全入力・Place の存在を検証し、Content と Visit を一つのレコード、一回の Map.set で確定する。
+`TravelPlanVisitStore` は同じレコードを操作する facade であり、独立した Relation Map を持たない。
+古い Edit と他画面の変更の競合検出はなく、全体 PUT が後勝ちで訪問予定も置き換える。version / precondition は未導入。
+Prototype の訪問予定は process restart で失われる。日時・順序・VisitId・Capability は今回追加しない。
+限定的な Kernel 間の公開 ID 依存は [Place / Visit](docs/architecture/02-contexts-and-domain.md#place--visit) を参照する。
+Nuxt / H3 の先行 decode による誤参照を防ぐ raw URL guard / SSR 補正も維持する。
+検証内容は [PR #41 の実装記録](docs/implementation-notes.md#travelplanner--contentform--http-operationpr-41) を参照。
+未保存 Form の破棄確認・Navigation Guard・DB / 認証 / paging は別 scope とする。
 
 ## Setup（セットアップ）
 

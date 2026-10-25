@@ -16,7 +16,7 @@ import { UiError } from '~/framework/error/UiError'
  * watcher自体はruntimeをclient-onlyにしない。DOM / focus / toast等のbrowser-only
  * operationはcallback利用側が`import.meta.client`等でguardする。
  *
- * loading / pending / statusはExecution Stateを宣言的に利用するため、
+ * loading / isPending / pendingCount / statusはExecution Stateを宣言的に利用するため、
  * started / settled callbackはこのcontractに含めない。
  */
 export interface CommandExecutionWatcher<Data> {
@@ -24,7 +24,7 @@ export interface CommandExecutionWatcher<Data> {
   /**
    * 成功した各 invocation の Output を受け取る。
    *
-   * 共有 state の更新後に通知する。他の invocation が未完了なら hasSucceeded は
+   * 共有 state の更新後に通知する。他の invocation が未完了なら isSuccess は
    * false のままでも呼ばれるため、受け取った data を reaction の根拠とする。
    */
   readonly onSuccess?: (data: Data) => void
@@ -32,7 +32,7 @@ export interface CommandExecutionWatcher<Data> {
   /**
    * 失敗した各 invocation の Error を安全な UiError へ変換して受け取る。
    *
-   * 共有 state の更新後に通知する。他の invocation が未完了なら hasFailed は
+   * 共有 state の更新後に通知する。他の invocation が未完了なら isError は
    * false のままでも呼ばれるため、受け取った error を reaction の根拠とする。
    */
   readonly onFailure?: (error: UiError) => void

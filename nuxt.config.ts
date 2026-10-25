@@ -16,9 +16,14 @@ export default defineNuxtConfig({
     pages: 'ui/pages',
   },
 
+  // PageModel を Page と colocate できるよう、route entrypoint は Vue SFC だけを収集する。
+  pages: {
+    pattern: '**/*.vue',
+  },
+
   components: {
     dirs: [],
   },
 
-  css: ['~/ui/assets/styles/main.css'],
+  css: ['vue3-toastify/dist/index.css', '~/ui/assets/styles/main.css'],
 })

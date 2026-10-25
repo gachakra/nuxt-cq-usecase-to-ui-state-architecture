@@ -38,6 +38,14 @@ on:
         description: Commit SHA the submitted patch was generated against
         required: false
         type: string
+      merge_main_sha:
+        description: Exact latest main commit for a resolved two-parent development merge
+        required: false
+        type: string
+      expected_tree_sha:
+        description: Exact resolved tree; required only with merge_main_sha
+        required: false
+        type: string
       commit_message:
         description: Commit message
         required: false
@@ -104,8 +112,8 @@ jobs:
         id: dev-token
         uses: actions/create-github-app-token@v3
         with:
-          client-id: ${{ vars.CDX_DEV_CLIENT_ID }}
-          private-key: ${{ secrets.CDX_DEV_PRIVATE_KEY }}
+          client-id: ${{ vars.CDX_DEVELOP_CLIENT_ID || vars.CDX_DEV_CLIENT_ID }}
+          private-key: ${{ secrets.CDX_DEVELOP_PRIVATE_KEY || secrets.CDX_DEV_PRIVATE_KEY }}
           permission-contents: write
           permission-issues: write
           permission-pull-requests: write
@@ -119,7 +127,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          if [[ "$APP_SLUG" != 'gachakra-cdx-dev' ]]; then
+          if [[ "$APP_SLUG" != 'gachakra-cdx-dev' && "$APP_SLUG" != 'gachakra-cdx-develop' ]]; then
             echo "Unexpected GitHub App slug: $APP_SLUG" >&2
             exit 65
           fi
@@ -290,8 +298,8 @@ jobs:
         id: dev-token
         uses: actions/create-github-app-token@v3
         with:
-          client-id: ${{ vars.CDX_DEV_CLIENT_ID }}
-          private-key: ${{ secrets.CDX_DEV_PRIVATE_KEY }}
+          client-id: ${{ vars.CDX_DEVELOP_CLIENT_ID || vars.CDX_DEV_CLIENT_ID }}
+          private-key: ${{ secrets.CDX_DEVELOP_PRIVATE_KEY || secrets.CDX_DEV_PRIVATE_KEY }}
           permission-contents: write
           permission-issues: write
           permission-pull-requests: write
@@ -307,10 +315,12 @@ jobs:
           GH_TOKEN: ${{ steps.dev-token.outputs.token }}
           PR_TITLE: ${{ inputs.pull_request_title }}
           SOURCE_SHA: ${{ inputs.source_sha }}
+          MERGE_MAIN_SHA: ${{ inputs.merge_main_sha }}
+          EXPECTED_TREE_SHA: ${{ inputs.expected_tree_sha }}
         run: |
           set -euo pipefail
 
-          if [[ "$APP_SLUG" != 'gachakra-cdx-dev' ]]; then
+          if [[ "$APP_SLUG" != 'gachakra-cdx-dev' && "$APP_SLUG" != 'gachakra-cdx-develop' ]]; then
             echo "Unexpected GitHub App slug: $APP_SLUG" >&2
             exit 65
           fi
@@ -330,6 +340,16 @@ jobs:
 
           if [[ -z "${COMMIT_MESSAGE//[[:space:]]/}" ]]; then
             echo "commit_message must not be empty." >&2
+            exit 64
+          fi
+
+          if [[ -n "$MERGE_MAIN_SHA" ]]; then
+            if [[ "$BASE_BRANCH" != main || ! "$MERGE_MAIN_SHA" =~ ^[0-9a-f]{40}$ || ! "$EXPECTED_TREE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+              echo 'Main merge requires base main, an exact main SHA, and an exact resolved tree SHA.' >&2
+              exit 64
+            fi
+          elif [[ -n "$EXPECTED_TREE_SHA" ]]; then
+            echo 'expected_tree_sha is only accepted with merge_main_sha.' >&2
             exit 64
           fi
 
@@ -354,6 +374,7 @@ jobs:
           GH_TOKEN: ${{ steps.dev-token.outputs.token }}
           GH_REPO: ${{ github.repository }}
           SOURCE_SHA: ${{ inputs.source_sha }}
+          MERGE_MAIN_SHA: ${{ inputs.merge_main_sha }}
         run: |
           set -euo pipefail
 
@@ -370,7 +391,17 @@ jobs:
             exit 65
           fi
 
-          if ! git merge-base --is-ancestor "origin/${BASE_BRANCH}" "$SOURCE_SHA"; then
+          if [[ -n "$MERGE_MAIN_SHA" ]]; then
+            if [[ "$(git rev-parse origin/main)" != "$MERGE_MAIN_SHA" ]]; then
+              echo 'Main moved since the merge was resolved.' >&2
+              exit 66
+            fi
+            git merge-base "$SOURCE_SHA" "$MERGE_MAIN_SHA" >/dev/null
+            if git merge-base --is-ancestor "$MERGE_MAIN_SHA" "$SOURCE_SHA"; then
+              echo 'Source already includes this main commit.' >&2
+              exit 65
+            fi
+          elif ! git merge-base --is-ancestor "origin/${BASE_BRANCH}" "$SOURCE_SHA"; then
             echo "source_sha $SOURCE_SHA is not based on origin/$BASE_BRANCH." >&2
             exit 65
           fi
@@ -389,6 +420,10 @@ jobs:
 
             git switch --create "$BRANCH_NAME" --track "origin/${BRANCH_NAME}"
           else
+            if [[ -n "$MERGE_MAIN_SHA" ]]; then
+              echo 'Main merge requires an existing target branch.' >&2
+              exit 65
+            fi
             git switch --create "$BRANCH_NAME" "$SOURCE_SHA"
           fi
 
@@ -438,13 +473,34 @@ jobs:
         env:
           BRANCH_NAME: ${{ inputs.branch_name }}
           COMMIT_MESSAGE: ${{ inputs.commit_message }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
+          MERGE_MAIN_SHA: ${{ inputs.merge_main_sha }}
+          EXPECTED_TREE_SHA: ${{ inputs.expected_tree_sha }}
           GH_TOKEN: ${{ steps.dev-token.outputs.token }}
         run: |
           set -euo pipefail
 
           gh auth setup-git
 
-          git commit -m "$COMMIT_MESSAGE"
+          if [[ -n "$MERGE_MAIN_SHA" ]]; then
+            # Conflict 解決済みの tree をそのまま Bot identity の二親 commit にする。
+            # Remote head の照合と通常 push は維持し、force push は行わない。
+            git fetch origin "+refs/heads/main:refs/remotes/origin/main"
+            if [[ "$(git rev-parse origin/main)" != "$MERGE_MAIN_SHA" ]]; then
+              echo 'Main moved before merge commit creation.' >&2
+              exit 66
+            fi
+            resolved_tree="$(git write-tree)"
+            if [[ "$resolved_tree" != "$EXPECTED_TREE_SHA" || "$(git rev-parse HEAD)" != "$SOURCE_SHA" ]]; then
+              echo 'Resolved tree or source changed before merge commit creation.' >&2
+              exit 66
+            fi
+            merge_commit="$(git commit-tree "$resolved_tree" -p "$SOURCE_SHA" -p "$MERGE_MAIN_SHA" -m "$COMMIT_MESSAGE")"
+            [[ "$(git show -s --format=%P "$merge_commit")" == "$SOURCE_SHA $MERGE_MAIN_SHA" ]]
+            git update-ref "refs/heads/${BRANCH_NAME}" "$merge_commit" "$SOURCE_SHA"
+          else
+            git commit -m "$COMMIT_MESSAGE"
+          fi
           git push --set-upstream origin "HEAD:${BRANCH_NAME}"
 
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
@@ -520,6 +576,8 @@ jobs:
       BRANCH_NAME: ${{ inputs.branch_name }}
       BASE_BRANCH: ${{ inputs.base_branch }}
       SOURCE_SHA: ${{ inputs.source_sha }}
+      MERGE_MAIN_SHA: ${{ inputs.merge_main_sha }}
+      EXPECTED_TREE_SHA: ${{ inputs.expected_tree_sha }}
       COMMIT_MESSAGE: ${{ inputs.commit_message }}
       PATCH_GZIP_BASE64: ${{ inputs.patch_gzip_base64 }}
       CREATE_PULL_REQUEST: ${{ inputs.create_pull_request }}
@@ -542,8 +600,8 @@ jobs:
         id: dev-token
         uses: actions/create-github-app-token@v3
         with:
-          client-id: ${{ vars.CDX_DEV_CLIENT_ID }}
-          private-key: ${{ secrets.CDX_DEV_PRIVATE_KEY }}
+          client-id: ${{ vars.CDX_DEVELOP_CLIENT_ID || vars.CDX_DEV_CLIENT_ID }}
+          private-key: ${{ secrets.CDX_DEVELOP_PRIVATE_KEY || secrets.CDX_DEV_PRIVATE_KEY }}
           permission-pull-requests: write
           # 他 author の PR の stage 変更は GitHub が repository write を要求する。
           # 既存 App permission 内で、Ready / Draft の token にだけ付与する。
@@ -572,8 +630,8 @@ jobs:
         id: dev-token
         uses: actions/create-github-app-token@v3
         with:
-          client-id: ${{ vars.CDX_DEV_CLIENT_ID }}
-          private-key: ${{ secrets.CDX_DEV_PRIVATE_KEY }}
+          client-id: ${{ vars.CDX_DEVELOP_CLIENT_ID || vars.CDX_DEV_CLIENT_ID }}
+          private-key: ${{ secrets.CDX_DEVELOP_PRIVATE_KEY || secrets.CDX_DEV_PRIVATE_KEY }}
           permission-issues: write
           permission-pull-requests: write
 
@@ -589,7 +647,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          if [[ "$APP_SLUG" != 'gachakra-cdx-dev' ]]; then
+          if [[ "$APP_SLUG" != 'gachakra-cdx-dev' && "$APP_SLUG" != 'gachakra-cdx-develop' ]]; then
             echo "Unexpected GitHub App slug: $APP_SLUG" >&2
             exit 65
           fi
@@ -654,7 +712,7 @@ jobs:
             comment_issue_url="$(jq -r '.issue_url' <<< "$comment_json")"
             comment_url="$(jq -r '.html_url' <<< "$comment_json")"
 
-            if [[ "$comment_owner" != 'gachakra-cdx-dev[bot]' ]]; then
+            if [[ "$comment_owner" != "${APP_SLUG}[bot]" ]]; then
               echo "Refusing to modify comment #${COMMENT_ID}: owned by ${comment_owner}." >&2
               exit 65
             fi

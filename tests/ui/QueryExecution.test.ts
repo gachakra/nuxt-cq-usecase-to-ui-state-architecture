@@ -39,15 +39,17 @@ describe('watchQueryExecution', () => {
       }
     })
     const execution: QueryExecution<{ title: string }> = {
+      watch: watcher => watchQueryExecution(execution, watcher),
       clear: () => undefined,
       data,
       error: ref(),
       execute: async () => undefined,
       hasData: computed(() => data.value !== undefined),
-      hasFailed: computed(() => false),
-      hasSucceeded: computed(() => true),
+      isIdle: computed(() => false),
+      isError: computed(() => false),
+      isSuccess: computed(() => true),
       key: 'travel-plan:hydrated',
-      pending: computed(() => false),
+      isPending: computed(() => false),
       refresh: async () => undefined,
       status: ref(ExecutionStatus.Success),
     }
@@ -63,27 +65,29 @@ describe('watchQueryExecution', () => {
     stop()
   })
 
-  it('synchronizes data before status becomes success without requiring hasSucceeded', () => {
+  it('synchronizes data before status becomes success without requiring isSuccess', () => {
     const data = ref<string>()
     const status = ref<ExecutionStatus>(ExecutionStatus.Pending)
     const execution: QueryExecution<string> = {
+      watch: watcher => watchQueryExecution(execution, watcher),
       clear: () => undefined,
       data,
       error: ref(),
       execute: async () => undefined,
       hasData: computed(() => data.value !== undefined),
-      hasFailed: computed(() => status.value === ExecutionStatus.Error),
-      hasSucceeded: computed(() => status.value === ExecutionStatus.Success),
+      isIdle: computed(() => false),
+      isError: computed(() => status.value === ExecutionStatus.Error),
+      isSuccess: computed(() => status.value === ExecutionStatus.Success),
       key: 'travel-plan:data-before-status',
-      pending: computed(() => status.value === ExecutionStatus.Pending),
+      isPending: computed(() => status.value === ExecutionStatus.Pending),
       refresh: async () => undefined,
       status,
     }
     const form = ref<string>()
     const onDataUpdated = vi.fn((source: string) => {
-      expect(execution.pending.value).toBe(true)
+      expect(execution.isPending.value).toBe(true)
       expect(execution.hasData.value).toBe(true)
-      expect(execution.hasSucceeded.value).toBe(false)
+      expect(execution.isSuccess.value).toBe(false)
       form.value = source
     })
     const stop = watchQueryExecution(execution, { onDataUpdated })
@@ -93,7 +97,7 @@ describe('watchQueryExecution', () => {
     expect(form.value).toBe('saved plan')
 
     status.value = ExecutionStatus.Success
-    expect(execution.hasSucceeded.value).toBe(true)
+    expect(execution.isSuccess.value).toBe(true)
     expect(onDataUpdated).toHaveBeenCalledExactlyOnceWith('saved plan')
     stop()
   })
@@ -104,15 +108,17 @@ describe('watchQueryExecution', () => {
     )
     const onFailure = vi.fn()
     const execution: QueryExecution<string> = {
+      watch: watcher => watchQueryExecution(execution, watcher),
       clear: () => undefined,
       data: ref(),
       error,
       execute: async () => undefined,
       hasData: computed(() => false),
-      hasFailed: computed(() => true),
-      hasSucceeded: computed(() => false),
+      isIdle: computed(() => false),
+      isError: computed(() => true),
+      isSuccess: computed(() => false),
       key: 'travel-plan:hydrated-failure',
-      pending: computed(() => false),
+      isPending: computed(() => false),
       refresh: async () => undefined,
       status: ref(ExecutionStatus.Error),
     }
@@ -132,15 +138,17 @@ describe('watchQueryExecution', () => {
     const data = shallowRef(initial)
     const onDataUpdated = vi.fn()
     const execution: QueryExecution<{ title: string }> = {
+      watch: watcher => watchQueryExecution(execution, watcher),
       clear: () => undefined,
       data,
       error: ref(),
       execute: async () => undefined,
       hasData: computed(() => data.value !== undefined),
-      hasFailed: computed(() => false),
-      hasSucceeded: computed(() => true),
+      isIdle: computed(() => false),
+      isError: computed(() => false),
+      isSuccess: computed(() => true),
       key: 'travel-plan:updated',
-      pending: computed(() => false),
+      isPending: computed(() => false),
       refresh: async () => undefined,
       status: ref(ExecutionStatus.Success),
     }
@@ -192,15 +200,17 @@ describe('watchQueryExecution', () => {
     const error = ref<Error>()
     const onFailure = vi.fn()
     const execution: QueryExecution<string> = {
+      watch: watcher => watchQueryExecution(execution, watcher),
       clear: () => undefined,
       data: ref(),
       error,
       execute: async () => undefined,
       hasData: computed(() => false),
-      hasFailed: computed(() => true),
-      hasSucceeded: computed(() => false),
+      isIdle: computed(() => false),
+      isError: computed(() => true),
+      isSuccess: computed(() => false),
       key: 'travel-plan:failure',
-      pending: computed(() => false),
+      isPending: computed(() => false),
       refresh: async () => undefined,
       status: ref(ExecutionStatus.Error),
     }
@@ -227,15 +237,17 @@ describe('watchQueryExecution', () => {
     const error = shallowRef<Error>()
     const onFailure = vi.fn()
     const execution: QueryExecution<string> = {
+      watch: watcher => watchQueryExecution(execution, watcher),
       clear: () => undefined,
       data: ref(),
       error,
       execute: async () => undefined,
       hasData: computed(() => false),
-      hasFailed: computed(() => true),
-      hasSucceeded: computed(() => false),
+      isIdle: computed(() => false),
+      isError: computed(() => true),
+      isSuccess: computed(() => false),
       key: 'travel-plan:repeated-failure',
-      pending: computed(() => false),
+      isPending: computed(() => false),
       refresh: async () => undefined,
       status: ref(ExecutionStatus.Error),
     }
@@ -256,15 +268,17 @@ describe('watchQueryExecution', () => {
     const error = ref<Error>()
     const onFailure = vi.fn()
     const execution: QueryExecution<string> = {
+      watch: watcher => watchQueryExecution(execution, watcher),
       clear: () => undefined,
       data: ref(),
       error,
       execute: async () => undefined,
       hasData: computed(() => false),
-      hasFailed: computed(() => true),
-      hasSucceeded: computed(() => false),
+      isIdle: computed(() => false),
+      isError: computed(() => true),
+      isSuccess: computed(() => false),
       key: 'travel-plan:unexpected-failure',
-      pending: computed(() => false),
+      isPending: computed(() => false),
       refresh: async () => undefined,
       status: ref(ExecutionStatus.Error),
     }

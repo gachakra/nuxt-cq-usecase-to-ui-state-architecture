@@ -8,13 +8,42 @@ export default defineConfig({
     alias: {
       '#imports': fileURLToPath(new URL('./tests/stubs/nuxtImports.ts', import.meta.url)),
       '~': fileURLToPath(new URL('./app', import.meta.url)),
+      '#shared': fileURLToPath(new URL('./shared', import.meta.url)),
     },
   },
   test: {
     coverage: {
       reporter: ['text', 'html'],
     },
-    environment: 'node',
-    include: ['tests/**/*.test.ts'],
+    // UI / SSR の Nuxt compile-time flag を明示する。
+    // 通常の Node unit test へ client flag を波及させず、technical utility の runtime fixture を保つ。
+    projects: [
+      {
+        define: { 'import.meta.server': false },
+        test: {
+          name: 'unit',
+          environment: 'node',
+          include: ['tests/**/*.test.ts'],
+          exclude: ['tests/ui/**'],
+        },
+      },
+      {
+        define: { 'import.meta.server': false, 'import.meta.client': true },
+        test: {
+          name: 'ui',
+          environment: 'node',
+          include: ['tests/ui/**/*.test.ts'],
+          exclude: ['tests/ui/ToastSsr.test.ts', 'tests/ui/TravelPlannerFeedbackSsr.test.ts'],
+        },
+      },
+      {
+        define: { 'import.meta.server': true, 'import.meta.client': false },
+        test: {
+          name: 'ssr',
+          environment: 'node',
+          include: ['tests/ui/ToastSsr.test.ts', 'tests/ui/TravelPlannerFeedbackSsr.test.ts'],
+        },
+      },
+    ],
   },
 })

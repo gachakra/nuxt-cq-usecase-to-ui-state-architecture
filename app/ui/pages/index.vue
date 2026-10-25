@@ -1,18 +1,19 @@
 <script setup lang="ts">
 import { useHead } from '#imports'
-import { computed, nextTick, ref } from 'vue'
+import { TravelPlanDemoIds } from '#shared/demo/TravelPlanDemoIds'
+import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
-import { TravelPlanId } from '~/contexts/Travel/kernel/TravelPlan/domain/ids/TravelPlanId'
-import { TravelPlanRenameForm } from '~/contexts/Travel/kernel/TravelPlan/presentation/view-models/TravelPlanRenameForm'
-import { useTravelPlanFindUseCase } from '~/contexts/Travel/kernel/TravelPlan/usecases/useTravelPlanFindUseCase'
-import { useTravelPlanRenameUseCase } from '~/contexts/Travel/kernel/TravelPlan/usecases/useTravelPlanRenameUseCase'
+import { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
+import { TravelPlanRenameForm } from '~/contexts/TravelPlanner/kernel/TravelPlan/presentation/view-models/TravelPlanRenameForm'
+import { useTravelPlanFindUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanFindUseCase'
+import { useTravelPlanRenameUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanRenameUseCase'
 import { createCommandExecution } from '~/framework/cq-execution/command/createCommandExecution'
-import { watchCommandExecution } from '~/framework/cq-execution/command/watchCommandExecution'
 import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
-import { watchQueryExecution } from '~/framework/cq-execution/query/watchQueryExecution'
-import AppButton from '~/ui/components/AppButton.vue'
-import { AppButtonVariant } from '~/ui/components/AppButtonVariant'
+import Button from '~/ui/components/Button.vue'
+import { ButtonVariant } from '~/ui/components/ButtonVariant'
+import LoadingOverlay from '~/ui/components/LoadingOverlay.vue'
+import { Toast } from '~/ui/feedback/Toast'
 import TravelPlanCard from '~/ui/widgets/TravelPlanCard.vue'
 
 
@@ -31,13 +32,14 @@ useHead({
 
 /* ===== Inputs ===== */
 
-const planId = TravelPlanId.parse('demo')
+const planId = TravelPlanId.parse(TravelPlanDemoIds.Naoshima)
 
 
 /* ===== Dependencies ===== */
 
 const findUseCase = useTravelPlanFindUseCase()
 const renameUseCase = useTravelPlanRenameUseCase()
+const toast = Toast.use()
 
 
 /* ===== Command / Query Executions ===== */
@@ -55,65 +57,66 @@ const renameCommand = createCommandExecution(renameUseCase)
 /* ===== View Model / Derived State ===== */
 
 const renameForm = ref<TravelPlanRenameForm>(TravelPlanRenameForm.new())
-const errorMessage = ref<string | null>(null)
 
 const plan = computed(() => findQuery.data.value)
 
-const isFetching = computed(() => findQuery.pending.value)
-const isSaving = computed(() => renameCommand.pending.value)
+const isFetching = computed(() => findQuery.isPending.value)
+const isSaving = computed(() => renameCommand.isPending.value)
 const isLoading = computed(() => isFetching.value || isSaving.value)
 
-const canRetry = computed(() => findQuery.hasFailed.value)
+const canRetryPlan = computed(() => findQuery.isError.value && !isSaving.value)
+const canEditTitle = computed(() => (
+  findQuery.isSuccess.value
+  && findQuery.hasData.value
+  && !isLoading.value
+))
+const canSaveTitle = computed(() => canEditTitle.value && renameForm.value.title.trim().length > 0)
 
 
 /* ===== Synchronization / Reactions ===== */
 
-watchQueryExecution(findQuery, {
+findQuery.watch({
   onDataUpdated(output) {
     renameForm.value = TravelPlanRenameForm.fromPlan(output)
   },
   onFailure(error) {
-    errorMessage.value = error.userMessage
-    focusAlert()
+    if (import.meta.client) {
+      toast.error(error)
+    }
   },
 })
 
-watchCommandExecution(renameCommand, {
+renameCommand.watch({
   onSuccess() {
-    void refreshPlan()
+    toast.success('プラン名を保存しました。')
+    void findQuery.refresh()
   },
   onFailure(error) {
-    errorMessage.value = error.userMessage
-    focusAlert()
+    if (import.meta.client) {
+      toast.error(error)
+    }
   },
 })
 
 
 /* ===== Actions ===== */
 
-async function refreshPlan(): Promise<void> {
-  errorMessage.value = null
-
+async function retryPlan(): Promise<void> {
+  if (!canRetryPlan.value) {
+    return
+  }
   await findQuery.refresh()
 }
 
 async function saveTitle(): Promise<void> {
-  errorMessage.value = null
+  if (!canSaveTitle.value) {
+    return
+  }
 
   await renameCommand.execute(
     planId,
     renameForm.value.title,
   )
-}
-
-function focusAlert(): void {
-  if (!import.meta.client) {
-    return
-  }
-
-  void nextTick(() => {
-    document.querySelector<HTMLElement>('[data-message]')?.focus()
-  })
 }
 </script>
 
@@ -145,49 +148,47 @@ function focusAlert(): void {
           <p class="kicker">YOUR NEXT JOURNEY</p>
           <h2 id="workspace-title">次の旅</h2>
         </div>
-        <button class="text-button" type="button" @click="refreshPlan">
-          最新の状態を読む
-          <span aria-hidden="true">↗</span>
-        </button>
       </div>
 
       <div
-        v-if="errorMessage"
+        v-if="findQuery.isError.value"
         class="message message--error"
-        data-message
         role="alert"
-        tabindex="-1"
       >
-        <span>{{ errorMessage }}</span>
-        <AppButton
-          v-if="canRetry"
-          :variant="AppButtonVariant.Secondary"
-          @click="refreshPlan"
+        <span>旅行プランの読み込みに失敗しました。</span>
+        <Button
+          :variant="ButtonVariant.Secondary"
+          :disabled="!canRetryPlan"
+          @click="retryPlan"
         >
           もう一度試す
-        </AppButton>
+        </Button>
       </div>
 
       <div
-        v-if="isFetching"
+        v-if="isFetching && !plan"
         class="plan-skeleton"
         aria-live="polite"
       >
         <span>旅程を読み込んでいます…</span>
       </div>
 
-      <TravelPlanCard
-        v-else-if="plan"
-        :plan="plan"
-        :form="renameForm"
-        :is-saving="isSaving"
-        @update:form="renameForm = $event"
-        @save="saveTitle"
-      />
+      <LoadingOverlay v-if="plan" :active="isFetching" label="旅行プランを読み込んでいます…">
+        <TravelPlanCard
+          :plan="plan"
+          :form="renameForm"
+          :is-saving="isSaving"
+          :can-edit-title="canEditTitle"
+          :can-save-title="canSaveTitle"
+          @update:form="renameForm = $event"
+          @save="saveTitle"
+        />
+      </LoadingOverlay>
 
-      <RouterLink v-if="plan" class="text-button" to="/travel-plan/edit">
-        旅行プランの基本情報を編集 ↗
+      <RouterLink v-if="plan" class="text-button" :to="{ name: 'travel-plan-detail', params: { id: plan.id } }">
+        旅行プランの詳細を見る ↗
       </RouterLink>
+      <RouterLink class="text-button" :to="{ name: 'travel-plan-list' }">すべての旅行プランを見る ↗</RouterLink>
     </section>
 
     <section class="flow-strip" aria-label="Architecture flow">

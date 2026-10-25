@@ -51,13 +51,16 @@ CommandUseCase
 data
 error
 status
-hasFailed
-hasSucceeded
+isIdle
+isError
+isSuccess
 hasData  # Query only: current data snapshot の存在
-pending
+isPending
+pendingCount  # Command only: 未完了 invocation 件数
 execute
 clear
 refresh  # Query only
+watch
 ```
 
 ## Reading order（読み進める順序）
@@ -81,10 +84,23 @@ refresh  # Query only
 9. [Coding and Module Conventions](09-coding-and-module-conventions.md)
    - 明示 import、composables 非採用、命名、ファイル責務、ドキュメント
 
+採用済み API の検討経緯は [CQ Execution Public API](planned/execution-public-api.md) に残す。
+現在の契約は [CQ UseCases and Execution](03-cq-usecases-and-execution.md) を参照する。
+
+採用済みの Toast API / Provider 契約の検討経緯は [Toast Feedback API](planned/toast-feedback-api.md) に残す。
+現在の契約は [Presentation and UI](04-presentation-and-ui.md#ui-feedbackloading--toast) を参照する。
+
 ## Planned specifications（策定予定の仕様）
 
 次は重要な設計テーマだが、まだ 現在の仕様 として確定していない。
 
+横断的な疑問・実装候補・既存議論へのリンクは [Planned Topics Inventory](planned/topics-inventory.md) に集約する。
+この一覧は優先順位や採用決定ではなく、個別の Planned 文書と現在の Specification を置き換えない。
+
+- [Kernel / Capability の意味境界と進化パターン](planned/kernel-capability-boundaries-and-evolution.md)
+  - Context 内の意味的 Ownership、依存規則、Capability-first / Kernel-first、責務の進化と命名の検討
+- [UseCase 契約の配置と Frontend Domain Rule の責務](planned/usecase-contracts-and-frontend-domain-rules.md)
+  - CQ の契約と Directory 分割、Application I/O、Domain Model / Policy、Validation と Server Authorization の検討
 - [API Value Semantics](planned/api-value-semantics.md)
   - `undefined` / `null` / プロパティなし / `[]` / `''` / `false` 等の 契約上の意味
 - [API Schema DSL](planned/api-schema-dsl.md)

@@ -54,13 +54,13 @@ Form は Query data の存在に依存せず、blank state でも成立できる
 例:
 
 ```ts
-const form = ref(TravelPlanEditForm.new())
+const form = ref(TravelPlanContentForm.new())
 ```
 
 `new()` は「編集元 data を取得した」ことを意味せず、入力 UI として必要な shape を構築する operation。
 
 ```text
-TravelPlanEditForm.new()
+TravelPlanContentForm.new()
 → blank Form representation
 
 Form exists
@@ -90,8 +90,8 @@ Form にとって標準的かつ一意な生成は、Named Concept 自身が所�
 現在の TravelPlan Edit が公開する API:
 
 ```ts
-TravelPlanEditForm.new()
-TravelPlanEditForm.fromPlan(plan)
+TravelPlanContentForm.new()
+TravelPlanContentForm.fromPlan(plan)
 ```
 
 `new()` は blank Form の明示的生成を表す。
@@ -100,11 +100,11 @@ TravelPlanEditForm.fromPlan(plan)
 
 ### Optional source の扱い
 
-現在の `TravelPlanEditForm.fromPlan(plan: TravelPlan | undefined)` は optional source を受け取り、
+現在の `TravelPlanContentForm.fromPlan(plan: TravelPlan | undefined)` は optional source を受け取り、
 常に Form を返す。Page の初期化は次の実装を利用する。
 
 ```ts
-const form = ref(TravelPlanEditForm.fromPlan(findQuery.data.value))
+const form = ref(TravelPlanContentForm.fromPlan(findQuery.data.value))
 ```
 
 contract は次のとおり。
@@ -114,7 +114,7 @@ TravelPlan
 → TravelPlan を反映した Form
 
 undefined
-→ TravelPlanEditForm.new()
+→ TravelPlanContentForm.new()
 → blank Form
 ```
 
@@ -167,7 +167,7 @@ Query success
 となる。
 
 この由来を Page-local state として保持する必要が生じても、それは current Query の
-`data / error / status / pending` を別 ref へ mirror することとは意味が異なる。
+`data / error / status / isPending` を別 ref へ mirror することとは意味が異なる。
 
 ```text
 Query data
@@ -202,13 +202,13 @@ Form 自身が判断してよいのは、Form content 自体の Presentation-lev
 例えば Form 固有で一意な rule なら、companion operation が所有してよい。
 
 ```ts
-TravelPlanEditForm.isValid(form)
+TravelPlanContentForm.isValid(form)
 ```
 
 将来 field-level feedback 等が必要になれば、
 
 ```ts
-TravelPlanEditForm.validate(form)
+TravelPlanContentForm.validate(form)
 ```
 
 のような operation も検討できる。
@@ -319,7 +319,7 @@ Query data の更新を Form へ反映することは Presentation projection。
 
 ```text
 Query Data
-→ TravelPlanEditForm.fromPlan(...)
+→ TravelPlanContentForm.fromPlan(...)
 → current Form
 ```
 
@@ -440,7 +440,7 @@ reusable editing lifecycle across consumers
 候補:
 
 ```ts
-const editForm = useAsTravelPlanEditForm(source)
+const editForm = useAsTravelPlanContentForm(source)
 ```
 
 これは、
@@ -500,26 +500,15 @@ Edit
 → Update UseCase
 ```
 
-ただし、将来の reuse だけを理由に current Form / Widget / UseCase を先に一般化しない。
-
-実際に Create Vertical Slice が成立した際に、
-
-- Form shape が本当に同じか
-- validation が同じか
-- component / Widget の共通化が自然か
-- `TravelPlanEditForm` という名前が引き続き目的に合うか
-- Create / Edit operation availability の違いをどこが所有するか
-
-を検証する。
-
-例えば Create / Edit の双方で「基本情報入力」という同じ UI purpose が成立した場合、
-将来 `TravelPlanBasicInformationForm` のような名前が自然になる可能性はあるが、
-anticipated reuse だけで先に rename しない。
+#39 の Create slice で同じ6項目の入力・validation・変換が実証されたため、#41 では
+`TravelPlanContentForm` と `TravelPlanInput` を共通化する。型・pure conversion の共有であり、
+Create / Edit の Form instance、Query、Command、feedback、navigation は Page-local のままである。
+Widget / Layout の共通化、dirty guard、generic Form framework は導入していない。
 
 ## Current TravelPlan verified example（検証済みの実装例）
 
 [PR #25 の実装レビュー](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/25#pullrequestreview-5468068117)で
-確認した、`app/ui/pages/travel-plan/edit.vue` の現在の実装例。以下は TravelPlan Edit の具体 policy であり、
+確認した、`app/ui/pages/travel-plans/[id]/edit.vue` へ引き継いだ現在の実装例。以下は TravelPlan Edit の具体 policy であり、
 Planned Document 全体や他の Form の設計候補を共通規則へ昇格させるものではない。
 
 ### Page-local operation availability
@@ -527,12 +516,16 @@ Planned Document 全体や他の Form の設計候補を共通規則へ昇格さ
 既存の `findQuery` / `updateCommand` に対し、Page は次の computed を構成する。
 
 ```ts
-const isSaving = computed(() => updateCommand.pending.value)
+const isSaving = computed(() => updateCommand.isPending.value)
 const formDataReady = computed(() => (
-  findQuery.hasSucceeded.value && findQuery.hasData.value
+  findQuery.isSuccess.value && findQuery.hasData.value
 ))
-const canEdit = computed(() => formDataReady.value && !isSaving.value)
-const canSave = computed(() => canEdit.value && TravelPlanEditForm.isValid(form.value))
+const canEdit = computed(() => (
+  formDataReady.value
+  && !isSaving.value
+  && !updateCommand.isSuccess.value
+))
+const canSave = computed(() => canEdit.value && TravelPlanContentForm.isValid(form.value))
 ```
 
 `formDataReady` は最新 Query の success と current data の存在を組み合わせる。
@@ -543,40 +536,45 @@ retained Form の存在とは別に判断し、provenance / baseline 用の別 `
 | --- | --- | --- | --- |
 | 初回 Query 未取得・pending | blank Form を表示 | false | false |
 | 初回 Query failure | blank Form を保持 | false | false |
-| Query success、invalid Form、Command は実行中でない | 取得値または現在の入力を表示 | true | false |
-| Query success、valid Form、Command は実行中でない | 取得値または現在の入力を表示 | true | true |
+| Query success、invalid Form、Command は idle / failure | 取得値または現在の入力を表示 | true | false |
+| Query success、valid Form、Command は idle / failure | 取得値または現在の入力を表示 | true | true |
 | refresh pending | 現在の Form を保持 | false | false |
 | refresh failure | 現在の Form を保持 | false | false |
 | Update Command pending | 現在の Form を保持 | false | false |
 | Update Command failure、Query は success | 入力を保持して再編集可能 | true | Form validity に応じる |
+| Update Command success、詳細への遷移中 | 離脱まで現在の Form を保持 | false | false |
 
 fieldset は `!canEdit`、保存ボタンは `!canSave` で disable する。invalid Form でも入力を修正できるよう、
 fieldset の条件に `canSave` を使わない。`savePlan()` の入口も同じ `canSave` で guard し、
-直接 submit された場合や Command pending 中の二重送信も抑止する。dirty は保存条件に含めない。
+直接 submit された場合や Command pending 中・成功後の遷移中の二重送信も抑止する。dirty は保存条件に含めない。
 
 ### Data synchronization / refresh / recovery
 
 Form は初回取得前から常時表示する。SSR / hydration を含む取得 data の観測時は
 `watchQueryExecution(...).onDataUpdated(data)` から `fromPlan(data)` で置換する。
 同期 callback は data 更新後、status が success になる前に呼ばれ得るため、
-callback 内に `hasSucceeded` / `canSave` の guard を加えない。
+callback 内に `isSuccess` / `canSave` の guard を加えない。
 
-再取得は保存成功後と取得失敗時のボタン操作で行い、編集中の自動 refresh は導入していない。
+Edit Query の再取得は取得失敗時のボタン操作で行い、編集中の自動 refresh は導入していない。
 `refreshPlan()` は Query / Command が実行中の間だけ抑止し、`canEdit` / `canSave` や Form validity を
 再取得の前提にしない。failure でも Form と error feedback / 再取得導線を保持し、
 recovery の data で Form を置換して、最新の lifecycle と validity から操作可否を導出する。
 
-Update success は「保存しました。」を表示し、関連 Query を refresh する synchronization point とする。
-その後の GET failure でも保存成功 feedback と Form を保持し、取得失敗の feedback と
-再取得ボタンを表示する。復旧のために Update を再送せず、Query だけを refresh する。
-保存開始時は前回の error / success feedback、再取得開始時は前回の error feedback を解除する。
+Update success は Global Toast で「保存しました。」を表示し、詳細へ SPA 遷移する synchronization point とする。
+Edit Query は refresh せず、Detail が独立した Query で保存済み data を取得する。
+その GET failure は保存の取り消しを意味しない。復旧のために Update を再送せず、
+Detail の取得失敗の feedback と再取得ボタンから Query だけを refresh する。
+保存開始時と再取得開始時に前回の Page-local error feedback を解除する。
+成功 Toast は SPA navigation をまたぎ、2500ms の timer または click / Close で終了する。保存中は `isSaving` から導出した
+Full-screen Loading Overlay、retained Query data の再取得中は Local Overlay を表示する。
+Overlay は既存の `canEdit` / `canSave` / 直接 submit guard を置き換えない。
 
 専用の破棄・復元ボタンと `canDiscard` は現在の UI に設けず、ページ離脱で local Form の lifetime を終える。
 
 ### Content validity / date adjustment
 
-公開 API は `TravelPlanEditForm.isValid(form)`。検証の実体は
-`presentation/validations/TravelPlanEditFormValidation.ts` に委譲する pure / non-mutating な boolean 判定。
+公開 API は `TravelPlanContentForm.isValid(form)`。検証の実体は
+`presentation/validations/TravelPlanContentFormValidation.ts` に委譲する pure / non-mutating な boolean 判定。
 Validation は Form を `import type` だけで参照し、runtime cycle を作らない。
 
 | 項目 | 現在の Presentation-level 条件 |
@@ -592,12 +590,12 @@ default の `YmdFormat.Hyphen` は `YYYY-MM-DD`、第2引数では `YmdFormat.Sl
 `YmdFormat.Compact`（`YYYYMMDD`）も指定できる。年 0001〜9999・月日各 2 桁の Gregorian calendar を
 timezone や JavaScript Date の繰り上がりに依存せず検査し、日付間の順序は扱わない。
 
-`TravelPlanEditForm.orderDates(form)` は両日付がそれぞれ有効で逆順のときだけ、交換した新しい Form を返す。
+`TravelPlanContentForm.orderDates(form)` は両日付がそれぞれ有効で逆順のときだけ、交換した新しい Form を返す。
 元の Form を mutate せず、他 field の値・参照を保持する。空欄・不正日付・同日・昇順では元の参照を返し、
 Form 全体の validity は前提にしない。編集用の入力表現を調整する Form-owned operation とする。
 
 実行 timing は Page が所有し、両 date input の `change` で通常の `v-model` の `input` 更新後に適用する。
-`fromPlan` / `isValid` / `toUpdateInput` には暗黙の swap を入れない。
+`fromPlan` / `isValid` / `toInput` には暗黙の swap を入れない。
 取得した日付が逆転していた場合も元の値を表示し、Query success 後は `canEdit=true` / `canSave=false`。
 ユーザーが日付の変更を確定したときだけ調整し、確定前の逆順入力からの submit は validity guard で止める。
 
@@ -607,12 +605,16 @@ Form 全体の validity は前提にしない。編集用の入力表現を調�
   hydration 相当の初期値、retained refresh / failure / recovery / clear、falsy Output。
 - `tests/contexts/TravelPlanPresentation.test.ts` / `tests/support/DateTimes.test.ts`: content validity、
   pure な日付交換、実在性・format・閏年・月末等の境界条件。
-- `tests/ui/TravelPlanPages.test.ts`: 実 Page / AppButton と DOM event による操作抑止、直接 submit、
-  invalid Form の修正、Query recovery、二重送信抑止、Update success と GET failure の区別、両日付の input → change。
+- `tests/ui/TravelPlanPages.test.ts`: 実 Page / Button と DOM event による操作抑止、直接 submit、
+  invalid Form の修正、Query recovery、保存中・詳細への遷移中の二重送信抑止、
+  Update success と遷移先 Detail の GET failure / Retry の区別、両日付の input → change。
 - `tests/contexts/TravelPlanUpdateFlow.test.ts`: HTTP / JSON を含む既存 Update・Value Semantics・Rename の回帰。
 
 これらは Nuxt AsyncData を test double で代替する unit / page / HTTP flow test。
 実 Nuxt browser E2E による SSR / hydration / focus の確認を実施済みとはしない。
+UI Feedback の変更では production build を Chrome で手動確認している。
+自動 E2E suite の追加とは区別し、具体的な検証範囲は
+[UI Feedback の検証](../../implementation-notes.md#ui-feedback-loading--global-toast)を参照する。
 dirty / baseline、編集中の自動 refresh による未保存入力の保護、server-side version check、
 generic Form / validation framework、Create operation、PageModel / Presenter の追加は今回の scope 外。
 

@@ -1,13 +1,16 @@
 import { computed, shallowRef } from 'vue'
+import type { WatchStopHandle } from 'vue'
 
 import { CommandExecutionCompletionType } from '~/framework/cq-execution/command/CommandExecution'
 import type { CommandExecution, CommandExecutionCompletion } from '~/framework/cq-execution/command/CommandExecution'
+import { watchCommandExecution } from '~/framework/cq-execution/command/watchCommandExecution'
+import type { CommandExecutionWatcher } from '~/framework/cq-execution/command/watchCommandExecution'
 import { ExecutionStatus } from '~/framework/cq-execution/shared/ExecutionStatus'
 import { ExecutionLogger } from '~/framework/cq-execution/shared/ExecutionLogger'
 import type { CommandUseCase } from '~/framework/cq-execution/usecases/CommandUseCase'
 
 /**
- * UIに公開するdata / error / statusの一時点をまとめて保持する。
+ * UIに公開する件数 / data / error / statusの一時点をまとめて保持する。
  *
  * data / errorは直近の完了結果、statusは実行全体の状態なので、
  * 重複実行中はdataやerrorが存在してもstatusはpendingになり得る。
@@ -17,6 +20,8 @@ interface CommandState<Output> {
   readonly data: Output | undefined
 
   readonly error: Error | undefined
+
+  readonly pendingCount: number
 
   readonly status: ExecutionStatus
 }
@@ -33,7 +38,7 @@ interface CommandState<Output> {
  * 先発が最後に完了した時点で件数は1→0となり、statusがsuccess / errorへ移る。
  * どちらの完了も、それぞれ一度ずつ通知する。
  *
- * data / errorは直近の完了結果、status / pendingは実行全体の状態を表す。
+ * data / errorは直近の完了結果、status / isPendingは実行全体の状態を表す。
  * UseCase Output / ErrorはPresentation変換せずに保持する。
  * 共有stateを一つのsnapshotとして更新し、その後に元の実行によるstate更新をしないため、
  * flush: 'sync'のwatcherがexecute() / clear()へ再入しても新しい状態を上書きしない。
@@ -46,15 +51,12 @@ export function createCommandExecution<Inputs extends unknown[], Output>(
   const state = shallowRef<CommandState<Output>>({
     data: undefined,
     error: undefined,
+    pendingCount: 0,
     status: ExecutionStatus.Idle,
   })
 
   // 個別の完了eventは内部refから発行し、公開時はcomputedでread-onlyにする。
   const completionEvent = shallowRef<CommandExecutionCompletion<Output>>()
-
-  // 開始済みでまだsettleしていないexecute()の件数。clear()では減らさない。
-  // 1件でも残る間は、途中の成功・失敗後も共有statusをpendingに保つ。
-  let inFlightCount = 0
 
   // correlation only。Execution instance 内の連番を clear() で再利用しない。
   let invocationSequence = 0
@@ -62,13 +64,15 @@ export function createCommandExecution<Inputs extends unknown[], Output>(
   const completion = computed(() => completionEvent.value)
   const data = computed(() => state.value.data)
   const error = computed(() => state.value.error)
+  const pendingCount = computed(() => state.value.pendingCount)
   const status = computed(() => state.value.status)
 
   // 結果がdata / errorに残っていても、実行中の成功・失敗flagは立てない。
   // 個別の完了callbackは他の実行が残っていても呼ばれるため、flagを追加条件にしない。
-  const pending = computed(() => status.value === ExecutionStatus.Pending)
-  const hasFailed = computed(() => status.value === ExecutionStatus.Error)
-  const hasSucceeded = computed(() => status.value === ExecutionStatus.Success)
+  const isError = computed(() => status.value === ExecutionStatus.Error)
+  const isIdle = computed(() => status.value === ExecutionStatus.Idle)
+  const isPending = computed(() => status.value === ExecutionStatus.Pending)
+  const isSuccess = computed(() => status.value === ExecutionStatus.Success)
 
   /**
    * 1回のCommand実行を開始し、その呼び出し自身の結果を返す。
@@ -86,10 +90,10 @@ export function createCommandExecution<Inputs extends unknown[], Output>(
     const invocationId = ++invocationSequence
 
     // まずこの呼び出しを未完了に加え、前回のdata / errorは次の完了まで保持する。
-    inFlightCount += 1
     state.value = {
       data: state.value.data,
       error: state.value.error,
+      pendingCount: state.value.pendingCount + 1,
       status: ExecutionStatus.Pending,
     }
 
@@ -135,15 +139,15 @@ export function createCommandExecution<Inputs extends unknown[], Output>(
    */
   function settle(event: CommandExecutionCompletion<Output>): void {
 
-    // 1. この呼び出しだけを未完了件数から除く。
-    inFlightCount -= 1
+    // 件数も同じsnapshotが所有する。代入前に別refだけを減算する中間状態を作らない。
+    const remainingCount = state.value.pendingCount - 1
 
-    // 2. 直近結果とaggregateなstatusを一つのsnapshotで公開する。
+    // 直近結果とaggregateな件数 / statusを一つのsnapshotで公開する。
     const statusAfterAllComplete = event.type === CommandExecutionCompletionType.Success
       ? ExecutionStatus.Success
       : ExecutionStatus.Error
 
-    const nextStatus = inFlightCount > 0
+    const nextStatus = remainingCount > 0
       ? ExecutionStatus.Pending
       : statusAfterAllComplete
 
@@ -151,15 +155,17 @@ export function createCommandExecution<Inputs extends unknown[], Output>(
       ? {
           data: event.data,
           error: undefined,
+          pendingCount: remainingCount,
           status: nextStatus,
         }
       : {
           data: undefined,
           error: event.error,
+          pendingCount: remainingCount,
           status: nextStatus,
         }
 
-    // 3. 共有statusがpendingのままでも、今回の完了を個別に通知する。
+    // 共有statusがpendingのままでも、今回の完了を個別に通知する。
     // stateの同期watcherが次のexecute() / clear()を呼んでも、この通知は失わない。
     completionEvent.value = event
   }
@@ -175,22 +181,36 @@ export function createCommandExecution<Inputs extends unknown[], Output>(
     state.value = {
       data: undefined,
       error: undefined,
-      status: inFlightCount > 0 ? ExecutionStatus.Pending : ExecutionStatus.Idle,
+      pendingCount: state.value.pendingCount,
+      status: state.value.pendingCount > 0 ? ExecutionStatus.Pending : ExecutionStatus.Idle,
     }
 
     // 過去の完了eventだけを消す。進行中の実行は後で新しいeventを発行できる。
     completionEvent.value = undefined
   }
 
-  return {
+  /**
+   * 呼び出し時のactive effect scopeへ同期的に登録する。
+   * 通知・UiError変換・stopはStandalone Watcherに委譲し、生成元scopeへ固定しない。
+   */
+  function watch(watcher: CommandExecutionWatcher<Output>): WatchStopHandle {
+    return watchCommandExecution(execution, watcher)
+  }
+
+  const execution: CommandExecution<Output, Inputs> = {
     clear,
     completion,
     data,
     error,
     execute,
-    hasFailed,
-    hasSucceeded,
-    pending,
+    isError,
+    isIdle,
+    isPending,
+    isSuccess,
+    pendingCount,
     status,
+    watch,
   }
+
+  return execution
 }

@@ -38,6 +38,78 @@ Router / toast / modal / focus 等の UI 操作 を UseCase が所有しない�
 
 具体的な UseCase は Context が所有し、Architecture 共通の `QueryUseCase` / `CommandUseCase` 契約 は `app/framework/cq-execution/` が所有する。
 
+## 最小実装例：UseCase → Execution → UI
+
+この Architecture の核は **Imperative CQ UseCases → Reactive Execution State → Declarative UI** である。小さな機能でもこの境界を維持する一方、`domain/`、Repository、専用の Input / Output 型、独立した Adapter 等を一式そろえる必要はない。
+
+次の例では、**HTTP で値を取得し、Zod で検証した結果を QueryExecution 経由で表示する**。最小の関係を分かりやすくするため、`$fetch` と `parse()` を UseCase 内にまとめている。これは **Architecture の成立を示す概念例であり、HTTP Schema / Mapper を Context Infrastructure が所有する現行 Transport 規約に沿った配置の推奨例ではない**。実際のアプリでは [Transport and API Boundary](05-transport-and-api-boundary.md) に従う。ここで示したいのは、追加の Domain / Repository 等がなくても UseCase と Execution の接続が成立する、という点である。
+
+`server/api/greeting.get.ts`（サンプル用の HTTP endpoint）:
+
+```ts
+import { defineEventHandler } from 'h3'
+
+export default defineEventHandler(() => ({ message: 'Hello!' }))
+```
+
+`app/contexts/Demo/kernel/Greeting/usecases/useGreetingFindUseCase.ts`:
+
+```ts
+import { $fetch } from '#imports'
+import { z } from 'zod'
+
+import type { QueryUseCase } from '~/framework/cq-execution/usecases/QueryUseCase'
+
+const greetingResponseSchema = z.object({
+  message: z.string(),
+})
+
+/**
+ * QueryUseCase は Promise で結果を返し、Vue の Reactive API を使用しない。
+ * この概念例では HTTP 通信と検証を一か所にまとめている。
+ * （本来は catch して Application Meaning を持つ Error に変換）
+ */
+class GreetingFindUseCase implements QueryUseCase<void, string> {
+  public async execute(_query: void): Promise<string> {
+    const response = await $fetch<unknown>('/api/greeting')
+    return greetingResponseSchema.parse(response).message
+  }
+}
+
+export function useGreetingFindUseCase(): QueryUseCase<void, string> {
+  return new GreetingFindUseCase()
+}
+```
+
+`app/ui/pages/greeting.vue`:
+
+```vue
+<script setup lang="ts">
+import { useGreetingFindUseCase } from '~/contexts/Demo/kernel/Greeting/usecases/useGreetingFindUseCase'
+import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
+
+const greetingFindUseCase = useGreetingFindUseCase()
+const greetingFindQuery = createQueryExecution(
+  'demo-greeting-find',
+  greetingFindUseCase,
+  () => undefined,
+)
+
+// Ref を取り出しているだけで、Execution State を別 ref にコピーしていない。
+const { data, hasData, isError, isPending } = greetingFindQuery
+</script>
+
+<template>
+  <p v-if="isPending">Loading...</p>
+  <p v-else-if="isError">取得に失敗しました</p>
+  <p v-else-if="hasData">{{ data }}</p>
+</template>
+```
+
+`QueryUseCase<void, string>` は入力や専用 Domain Entity を必要とせず、`string` を Output にできる。HTTP Response として受け取った `unknown` は検証してから利用し、Execution は UseCase の戻り値を `data` として UI に公開する。実際の業務要件に応じて Domain / Repository / Infrastructure の責務を個別に追加できる。Command では同じ境界の下で `createCommandExecution` と Custom CommandExecution を使い、Query の AsyncData を流用しない。
+
+**template 内の Ref**：トップレベルに取り出した `isPending` / `data` / `hasData` 等は自動アンラップされる。一方、`greetingFindQuery` は通常のオブジェクトであり、その内部の `isPending` は Ref のままなので、分割代入しない場合は `v-if="greetingFindQuery.isPending.value"` とする。`v-if="greetingFindQuery.isPending"` では Ref オブジェクトそのものが truthy となり、意図した loading 判定にならない。
+
 ## QueryExecution（クエリの実行状態）
 
 ```text
@@ -75,23 +147,25 @@ data
 error
 status
 hasData
-hasFailed
-hasSucceeded
-pending
+isIdle
+isError
+isSuccess
+isPending
 key
 execute
 clear
 refresh
+watch
 ```
 
 `hasData` は `ComputedRef<boolean>` として、current data snapshot が `undefined` 以外かだけを
 `computed(() => data.value !== undefined)` から導出する。Output 型に含まれる `null` / `false` /
 `0` / 空文字も値ありとし、truthiness で判定しない。
 
-`hasSucceeded` は最新 Query lifecycle の success 判定であり、data の存在とは別の意味を持つ。
+`isSuccess` は最新 Query lifecycle の success 判定であり、data の存在とは別の意味を持つ。
 現在の factory は AsyncData の default 値を指定しないため、状態の関係は次のようになる。
 
-| 状態 | current data | hasData | hasSucceeded |
+| 状態 | current data | hasData | isSuccess |
 | --- | --- | --- | --- |
 | cache がない初回未取得・取得中 | `undefined` | false | false |
 | success で Output がある | Output（falsy 値も含む） | true | true |
@@ -144,7 +218,7 @@ same key
 → 状態共有 の意図を持つ
 ```
 
-同じ key が共有するのは `data` だけではない。現在の QueryExecution は Nuxt AsyncData を backing mechanism とするため、`error` / `status` / `pending` を含む Query lifecycle も同じ State identity として共有する。
+同じ key が共有するのは `data` だけではない。現在の QueryExecution は Nuxt AsyncData を backing mechanism とするため、`error` / `status` / `isPending` を含む Query lifecycle も同じ State identity として共有する。
 
 したがって、同じ Domain resource / UseCase / input を読むことだけでは same key の十分条件にならない。
 
@@ -207,14 +281,26 @@ Command は 呼び出し自体に意味がある 操作単位の ライフサイ
 data
 error
 status
-hasFailed
-hasSucceeded
-pending
+isIdle
+isError
+isSuccess
+isPending
+pendingCount
 execute
 clear
+watch
 ```
 
 Query 固有の `refresh` / キャッシュ規則 を対称性のためだけに持ち込まない。
+
+両 Execution の `isIdle` / `isSuccess` / `isError` は、それぞれ現在の `status` が
+`Idle` / `Success` / `Error` かを表す。`isIdle` は未実行履歴ではなく、clear 後にも true に
+なり得る。`error` オブジェクトの存在と `isError` は異なり、Query の `hasData` は
+current data snapshot の存在判定として維持する。`hasError` は公開しない。
+
+Query の `isPending` は Nuxt AsyncData の pending Ref をそのまま公開する。Nuxt が所有する
+data / error / status / pending の更新順序を変更しない。Command の `isPending` は
+aggregate status から導出する。旧 Status Boolean の恒久 alias は設けない。
 
 ## Command concurrency semantics（コマンドの並行実行セマンティクス）
 
@@ -223,7 +309,7 @@ Query 固有の `refresh` / キャッシュ規則 を対称性のためだけに
 ```text
 completion       → invocation-specific event
 data / error     → latest completed 結果スナップショット
-status / pending → 実行全体のライフサイクル
+status / isPending → 実行全体のライフサイクル
 ```
 
 ### Invariants（不変条件）
@@ -231,7 +317,9 @@ status / pending → 実行全体のライフサイクル
 - 各 invocation は success / failure completion を1回通知する。
 - 後発 invocation が先に完了しても、先発 completion を クライアント側 revision 等で無効化しない。
 - 未完了 invocation が1件以上あれば `status = pending`。
-- `pending === (status === Pending)` を維持する。
+- `isPending === (status === Pending)` を維持する。
+- `pendingCount: ComputedRef<number>` は未完了件数で、常に0以上。`pendingCount > 0` と `isPending` が一致する。
+- 開始ごとに +1、各 completion で -1。件数 / data / error / status は単一 reactive snapshot で所有し、別の件数変数と二重管理しない。
 - `data / error` は最後に完了した invocation の 結果スナップショット。
 - 新しい execution 開始時に既存 `data / error` を自動 clear しない。
 
@@ -248,7 +336,7 @@ Failure
 したがって次は正当な state。
 
 ```text
-pending = true
+isPending = true
 data != undefined
 ```
 
@@ -267,6 +355,9 @@ clear()
 ```
 
 実行中 invocation は継続し、その completion は後から通常どおり反映される。
+`pendingCount` は変更せず、件数が残る間は `isPending` も true を維持する。
+count / data / status 等の同期 watcher から `execute()` / `clear()` へ再入しても、元の
+処理は新しい snapshot を上書きしない。snapshot 更新後に個別 completion を発行する。
 
 ### Invocation identity（呼び出しの識別）
 
@@ -300,8 +391,8 @@ Execution State を UI State の 主要な情報源 とする。
 
 ```ts
 const plan = computed(() => planFindQuery.data.value)
-const isFetching = computed(() => planFindQuery.pending.value)
-const isSaving = computed(() => planUpdateCommand.pending.value)
+const isFetching = computed(() => planFindQuery.isPending.value)
+const isSaving = computed(() => planUpdateCommand.isPending.value)
 const isLoading = computed(() => isFetching.value || isSaving.value)
 ```
 
@@ -310,16 +401,42 @@ UI 上の意味を持つ `computed` は Execution State の 二重管理 では�
 避ける形:
 
 ```text
-Execution.pending
+Execution.isPending
 → watcher
 → another ref isLoading
 ```
 
-Execution が既に所有する `data / error / status / pending` を同じ意味の別 `ref` に mirror しない。
+Execution が既に所有する `data / error / status / isPending` を同じ意味の別 `ref` に mirror しない。
 
 ## Execution watchers（実行状態の監視）
 
 `watchQueryExecution` / `watchCommandExecution` は Vue `watch` を CQ 語彙 へ構造化する 仕組み。
+
+Execution 自身の `.watch(callbacks)` からも同じ購読を登録できる。
+
+```ts
+findQuery.watch({
+  onDataUpdated(data) {
+    form.value = TravelPlanContentForm.fromPlan(data)
+  },
+  onFailure(error) {
+    errorMessage.value = error.userMessage
+  },
+})
+
+updateCommand.watch({
+  onSuccess() {
+    notifications.success('保存しました。')
+    void findQuery.refresh()
+  },
+})
+```
+
+Method は対応する Standalone Watcher へ同期的に委譲する。UiError 変換、Logger、
+flush policy を重複実装しない。購読は `.watch()` 呼び出し時の active effect scope に属し、
+Execution の生成時の scope へ固定しない。scope 外では返された stop handle で caller が
+解除する。各呼び出しは独立した購読で、Method と Standalone の二重登録も統合しない。
+引数なし `.watch()` overload、Factory callback option、独自 registry / lifecycle は持たない。
 
 ```text
 Execution State / Completion
@@ -341,7 +458,7 @@ Command
 - onFailure
 ```
 
-`pending` / `status` / `hasFailed` / `hasSucceeded` は 宣言的に利用するため、`onStarted` / `onSettled` は 具体的な必要性 が出るまで追加しない。
+`isPending` / `status` / `isError` / `isSuccess` は 宣言的に利用するため、`onStarted` / `onSettled` は 具体的な必要性 が出るまで追加しない。
 
 ### Query watcher（クエリの監視）
 
@@ -350,12 +467,13 @@ Command
 `immediate: true` の意味規則 により、SSR 中に取得した data、hydration 時点ですでに利用可能な data も 現在の実行環境での初回観測 として通知され得る。
 
 Form / ViewModel への synchronization はここで行ってよい。
+これは SSR と hydration の両方で行う。browser-only の guard を Form 同期へ一律に付けない。
 
 `onDataUpdated` は `undefined` を通知しない。同期 watcher は AsyncData の data 更新時、
 status が success になる前に呼ばれ得るため、callback の data を根拠に反映し、
-`hasSucceeded` を追加 guard にしない。data の存在と操作可否の判定は別に導出する。
+`isSuccess` を追加 guard にしない。data の存在と操作可否の判定は別に導出する。
 同様に `onFailure` は error 更新時、status が error になる前に呼ばれ得るため、
-callback の error を利用し、`hasFailed` を追加 guard にしない。
+callback の error を利用し、`isError` を追加 guard にしない。
 
 ### Command watcher（コマンドの監視）
 
@@ -394,6 +512,15 @@ Command result を `query.data` へ 場当たり的に直接代入すること�
 楽観的更新や取得済み Query data の直接同期が具体的な要件になった場合のみ、QueryExecution-owned な明示的 mechanism を Vertical Slice で設計する。
 
 `QueryExecution.data` 専用の client-side mutation mechanism は [Query Data Mutation](planned/query-data-mutation.md) で Planned specification として検討する。現在の Architecture Rule として確定した API ではない。
+
+Query 再取得の入口（`QueryExecution.refresh()` と Nuxt の `refreshNuxtData()`）、
+TravelPlanner での手動更新 UI の必要性、Error Toast と `errorMessage` 派生 API の案は
+[Query 再取得と Error Feedback](planned/query-refresh-and-error-feedback.md) に
+比較案と保留案を整理する。TravelPlanner で採用した UI Policy は
+[Presentation and UI](04-presentation-and-ui.md#travelplanner-の再取得-ui) を参照する。
+保存成功後の必須同期は手動操作の pending guard で捨てず、現在の Nuxt default dedupe `cancel`
+により旧 GET の result が新しい Query state を上書きしない。HTTP の停止は別であり、
+既存 Execution semantics を変更したり、Queue / revision / invalidation framework を追加したりしない。
 
 ## Server-side concurrency（サーバー側の並行制御）
 

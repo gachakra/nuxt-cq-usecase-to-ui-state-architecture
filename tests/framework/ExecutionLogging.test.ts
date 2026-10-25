@@ -109,7 +109,7 @@ describe('Execution failure logging', () => {
     await expect(execution.execute()).resolves.toBeUndefined()
 
     expect(execution.error.value).toBe(original)
-    expect(execution.pending.value).toBe(false)
+    expect(execution.isPending.value).toBe(false)
     expect(execution.status.value).toBe(ExecutionStatus.Error)
     expect(execution.completion.value).toEqual({ type: 'failure', error: original })
     expect(onFailure).toHaveBeenCalledOnce()
@@ -132,13 +132,13 @@ describe('Execution failure logging', () => {
 
     rejectors[1]!(secondError)
     await second
-    expect(execution.pending.value).toBe(true)
+    expect(execution.isPending.value).toBe(true)
     expect(execution.error.value).toBe(secondError)
 
     execution.clear()
     rejectors[0]!(firstError)
     await first
-    expect(execution.pending.value).toBe(false)
+    expect(execution.isPending.value).toBe(false)
     expect(execution.error.value).toBe(firstError)
     expect(onFailure).toHaveBeenCalledTimes(2)
     expect(logger.mock.calls.map(call => call[1]?.metadata?.invocationId)).toEqual([2, 1])
@@ -250,7 +250,7 @@ describe('Watcher dispatch logging', () => {
     await expect(execution.execute()).resolves.toBe('saved')
 
     expect(order).toEqual(['dispatch', 'callback'])
-    expect(execution.pending.value).toBe(false)
+    expect(execution.isPending.value).toBe(false)
     expect(console.error).not.toHaveBeenCalled()
     stop()
   })

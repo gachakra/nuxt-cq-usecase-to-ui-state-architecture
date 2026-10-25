@@ -43,7 +43,7 @@ Query / Domain Data
 例えば `useAsXxxForm` は reactive adaptation / editing ライフサイクル を所有する Presenter。
 
 ```text
-presentation/presenters/useAsTravelPlanEditForm.ts
+presentation/presenters/useAsTravelPlanContentForm.ts
 ```
 
 `useAsXxxForm` に QueryExecution object 全体を渡すことを 既定 にせず、原則として `query.data` 等の リアクティブな source / value を入力にする。Presentation が Execution 仕組み 自体へ不必要に結合しないため。
@@ -79,9 +79,12 @@ UserEditDraft
 ViewModel / Form にとって 標準的かつ一意な 純粋な変換 は 同名の companion object が所有してよい。
 
 ```text
-TravelPlanEditForm.fromPlan(...)
-TravelPlanEditForm.toUpdateInput(...)
+TravelPlanContentForm.fromPlan(...)
+TravelPlanContentForm.toInput(...)
 ```
+
+title 一項目の Rename Form は `TravelPlanRenameForm.copy(source, title)` で新しい Form を返す。
+現在の入力は必須の raw string とし、partial object や trim / validation をここへ持ち込まない。
 
 Pure conversion が独立 責務 になった場合だけ `presentation/converters/` へ分離する。
 
@@ -143,7 +146,7 @@ Reusable Interaction Mode
 ```text
 component 内のローカル状態
 page 固有の連携処理
-Execution data / error / status / pending の mirror
+Execution data / error / status / isPending の mirror
 Application / Domain → UI adaptation mechanism
 application 全体の共有状態
 Repository / HTTP
@@ -182,33 +185,33 @@ Frontend の状態は stale になり得るため、Presentation の検証 を �
 Form 固有で一意な 純粋な検証 は Form companion が所有してよい。
 
 ```text
-TravelPlanEditForm.isValid(form)
+TravelPlanContentForm.isValid(form)
 ```
 
 Rule 数や 方針 が増え、独立 責務 になった場合だけ `validations/` へ分離する。
 
-現在の TravelPlan Edit は、複数 field にまたがる独立した validation policy の具体例。
+現在の TravelPlan Create / Edit は、複数 field にまたがる独立した validation policy を共有する具体例。
 Page が利用する concept-owned API は Form companion に残し、検証の実体へ薄く委譲する。
 
 ```text
 Page
-→ TravelPlanEditForm.isValid(form)
-  → presentation/validations/TravelPlanEditFormValidation.isValid(form)
+→ TravelPlanContentForm.isValid(form)
+  → presentation/validations/TravelPlanContentFormValidation.isValid(form)
     → support/DateTime/DateTimes.isValidYmd(date)
 ```
 
-Validation は Form を `import type` だけで参照する。runtime dependency は Form → Validation とし、
+Validation は Create / Edit の入力 field の構造だけを受け取る。runtime dependency は Form → Validation とし、
 Validation から Form companion を呼び戻す cycle を作らない。これは独立 policy が成立したときの
 配置例であり、すべての Form に専用 Validation file を要求するものではない。
 
 | Owner | TravelPlan Edit で所有する責務 |
 | --- | --- |
 | Support の `DateTimes.isValidYmd` | 指定形式の年月日の実在性。default は `YYYY-MM-DD`、対応形式は `YmdFormat` が列挙し、日付間の順序や Form の規則は知らない |
-| `TravelPlanEditFormValidation` | 日付の実在性を利用し、`startDate <= endDate` と他 field の Form content validity を判定する。入力は変更しない |
-| `TravelPlanEditForm.orderDates` | 両日付が有効で逆順のときだけ、新しい Form を返す pure / non-mutating な入力表現の調整 |
+| `TravelPlanContentFormValidation` | 日付の実在性を利用し、`startDate <= endDate` と他 field の Form content validity を判定する。入力は変更しない |
+| `TravelPlanContentForm.orderDates` | 両日付が有効で逆順のときだけ、新しい Form を返す pure / non-mutating な入力表現の調整 |
 | Page | 両 date input の `change` 後に調整を実行する timing と、Execution lifecycle を含む `canEdit` / `canSave` |
 
-`orderDates` は Form 全体の validity を前提にせず、`fromPlan` / `isValid` / `toUpdateInput` から
+`orderDates` は Form 全体の validity を前提にせず、`fromPlan` / `isValid` / `toInput` から
 暗黙には呼ばない。具体的な入力・保存 policy と検証範囲は
 [TravelPlan Edit の検証済み例](planned/form-editing-lifecycle.md#current-travelplan-verified-example検証済みの実装例)を参照する。
 
@@ -221,7 +224,7 @@ Execution
 - data
 - error
 - status
-- pending
+- isPending
 ```
 
 一方、別の UI 上の意味への投影 は許可する。
@@ -237,6 +240,112 @@ Query Data
 ```
 
 Feedback message、Form、selection は Execution State の重複 ではなく purpose-specific state。
+
+現在の TravelPlanner は Query / Command の `watch.onFailure(error)` から `Toast.error(error)` を
+呼ぶ。Command success も Toast で通知し、最新 Error 文言の mirror ref と事前 clear を持たない。
+データを表示できない Query failure は `isError` / `hasData` に基づく Inline と局所 Retry を残す。
+Inline は取得不能と回復操作を示す短い固定文言、Toast は `UiError` の安全な詳細とし、
+内部 message / cause / trace を公開しない。Validation は Form / Field に残す。
+
+Toast は callback で browser-only guard し、SSR でも同じ Query state から Inline を描画する。
+SSR では Toast を生成せず、hydration 時の既存 Error の初期観測は一件の通知として扱う。
+Command の並行 invocation ごとの failure は watcher によりそれぞれ通知する。
+Form は独立した未保存入力であり、失敗後の再送でも保持する。独立した UI lifecycle を持つ
+Feedback ref 自体は禁止せず、今回不要になった ref と `onDataUpdated` の消去処理のみ除去した。
+
+### TravelPlanner の再取得 UI
+
+| 対象 | 取得・回復の入口 |
+| --- | --- |
+| Overview | 初回取得と失敗時 Retry。Rename 成功後は Plan のみ同期 |
+| Plan List / Place List | 初回取得と右上の共通更新アイコン。取得失敗時も同じアイコンで再試行 |
+| Detail | 右上に一つの更新アイコン。Content と Visit[] を同じ Plan Query から更新。Visit Add / Remove 成功後の必須同期も維持 |
+| Create / Edit | 初回 Plan / Place 取得（Create は Place のみ）、入力を保持する Place Retry、失敗後の保存再送 |
+| Edit の Plan | 初回失敗時だけ Retry。編集中の手動 refresh は提供しない |
+| Detail Visit Widget | Place の取得失敗・未知 Place の Retry。親 Plan を無条件に再取得しない |
+
+旅行プラン一覧・場所一覧・詳細の更新アイコンは共通の `RefreshButton` を使い、再取得中は処理中表示と操作抑止を行う。
+Page の handler guard と Command 成功後の必須同期は区別し、後者を pending guard で捨てない。
+Overview / Create / Edit と Visit Widget に平常時の常設更新 UI は持たず、Visit Input の refresh props / emit も追加しない。Create / Edit の
+未知 Place の選択を暗黙に消去せず、利用者による明示削除後に保存を許す。
+Query 再取得の通常入口は対象の `QueryExecution.refresh()`。`refreshNuxtData` / `app:data:refresh`
+の未使用経路への防御を各 Page に追加しない。例外が必要になれば key・発火元・Form 上書き方針を明示する。
+Nuxt の keyed state / dedupe、Command の invocation semantics は変更しない。
+
+read-only `errorMessage` API と将来の比較案は
+[Query 再取得と Error Feedback](planned/query-refresh-and-error-feedback.md) に Planned として残す。
+
+## UI feedback（Loading / Toast）
+
+共通 Component は role で命名し、`App` prefix は必須にしない。`Button.vue` / `ButtonVariant.ts` は
+native button の type / click / submit / disabled / busy / slot を保ち、CSS は `.ui-button` とする。
+
+```text
+Execution.isPending → computed / template → LoadingOverlay.active
+Command completion → watchCommandExecution → setup で取得した Toast → library
+```
+
+Loading の別 state を作らず、操作禁止にする UI 範囲に応じて表示範囲を選ぶ。
+初回 Query は Inline / Skeleton、領域の再取得は Local、Form 保存は Full-screen を積極的に使ってよい。
+`LoadingOverlay.vue` は default slot の対象領域を `inert` にする。Local は領域外を操作可能に保ち、
+Full-screen は browser の native modal dialog で pointer / keyboard / focus を全体で抑止する。
+`role="status"` と label を提供し、Tab / Escape を抑止、document scroll を CSS で lock する。
+inactive / unmount で UI blocking を解除する。Operation の cancel / ordering / 多重実行は所有せず、
+既存の handler guard / `canSave` / Button `busy` を維持する。
+
+操作可否は Page / Widget が `canSave` / `canRefreshPlaces` 等として一度定義し、
+template の disabled と handler の guard で同じ判定を利用する。DOM 更新前の再呼び出しも
+handler で抑止する。入力・保存・再取得は別の操作であり、取得失敗からの再取得を
+入力不可と混同しない。項目ごとの操作では対象を受け取る predicate を共有してよい。
+
+Global Toast の state owner はライブラリでよい。現在は `vue3-toastify` 0.2.9 を採用し、
+`app/ui/feedback/Toast` が UI 用の薄い API / DI boundary を提供する。
+独自 ToastStore / ToastHost / Toast component は追加しない。`app/plugins/toast.client.ts` が browser で
+生成・初期化・登録し、library 自身が body に rendering container を作る。`app.vue` に ToastContainer は置かない。
+SSR の provider 未登録は stateless no-op とし、server runtime では library を初期化しない。
+新しい browser app の初期化と app unmount で library の通知を終了し、空の state で始める。
+
+`Toast` は interface / companion object の同名 concept とし、Page setup 等の有効な injection context で
+`const toast = Toast.use()` を取得する。非同期 completion は取得済みの `toast.success(...)` /
+`toast.error(uiError)` を利用し、callback 内で `Toast.use()` を呼び直さない。
+登録済みなら SSR / client ともその app の adapter 自体を返す。未登録は SSR だけ warning なしの
+stateless no-op、client では `Error('Toast provider is not registered in the client app.')` とする。
+`inject(key, undefined)` により正常な SSR の未登録 warning を抑え、context 外の利用の warning は
+隠さない。Error は app の配線ミスを表す native `Error`。通知ごとの `ToastNotificationOptions` は維持し、
+旧 `ToastNotifications` alias は公開しない。
+
+`app/ui/feedback/createToastAdapter.ts` は `vue3-toastify` を `Toast` contract へ適応する実装を生成する。
+browser app 初期化時に一度だけ呼び、既存通知の終了、`app.use` による初期化、`app.onUnmount` の
+cleanup 登録を伴う。`Toast.use()` は登録済み API の取得に留め、factory を呼ばない。
+
+| 設定 | 現在の方針 / library option |
+| --- | --- |
+| Close | `closeButton: true`、success / error とも本文 click でも閉じる (`closeOnClick: true`) |
+| 標準の時間 | success は2500ms、error は `false` で明示的に閉じる |
+| 通知ごとの時間 | `false` または正の有限値（ms）で上書き可能。0以下 / 非有限値は自動消去しない |
+| Hover | `pauseOnHover: true` / `pauseOnFocusLoss: true`、Hover / window focus loss 中は CSS timer を停止する |
+| 件数 | `multiple: true`、`limit` を指定しない。全件を表示対象とし、件数による待機・押し出しは行わない |
+| 並び順 | `newestOnTop: true`、新しい通知を上へ追加する |
+| 表示領域 | viewport 内に収まる高さと縦スクロール。古い通知も直接閲覧・個別 Close できる |
+| 通知単位 | 文言由来の固定 `toastId` や独自の重複排除を使わず、library が発生ごとの identity を生成する |
+| 内容 | `dangerouslyHTMLString: false`、Error は `UiError.userMessage` だけを渡す |
+| Lifetime | `clearOnUrlChange: false`、SPA navigation をまたぐ。full browser reload で復元しない |
+
+同じ成功 message でも、2 回送信して成功したら 2 件通知する。それぞれの通知が独立した timer / Close を持つ。
+表示件数の制限、独自の重複排除・件数管理・通知の押し出し処理は設けない。
+画面を占有しすぎる等の UX 問題が実際に生じた時点で再検討する。
+
+TravelPlan Rename / Update の成功は watcher から Toast に通知し、同じ内容の Page-local success
+message は重複表示しない。Edit の Update success 後は詳細へ SPA 遷移し、遷移完了までは
+Command の success state から再編集・再保存を抑止する。離脱する Edit Query は refresh せず、
+Detail が独立した Query で保存済み data を取得する。Detail の取得失敗は保存の取り消しを意味せず、
+Update を再送せずに Detail の Query Error / Retry UI で復旧する。
+Toast 自体は設定された時間で終了する。
+UseCase / Repository / Infrastructure / Execution は Toast API を知らない。
+
+保証対象は「Command completion で表示済みの Toast が SPA navigation 後も残る」まで。
+Page 破棄後の completion 通知保証、Modal flow / invocation identity、reload 後の outcome recovery は
+PR #27 の別論点として残す。採用評価と検証範囲は [Implementation Notes](../implementation-notes.md#ui-feedback-loading--global-toast) を参照する。
 
 ## PageModel（ページ単位の処理調整）
 

@@ -1,9 +1,11 @@
 import { useAsyncData } from '#imports'
 import { createError } from 'h3'
 import { computed } from 'vue'
-import type { Ref } from 'vue'
+import type { Ref, WatchStopHandle } from 'vue'
 
 import type { QueryExecution } from '~/framework/cq-execution/query/QueryExecution'
+import { watchQueryExecution } from '~/framework/cq-execution/query/watchQueryExecution'
+import type { QueryExecutionWatcher } from '~/framework/cq-execution/query/watchQueryExecution'
 import { ExecutionStatus } from '~/framework/cq-execution/shared/ExecutionStatus'
 import { ExecutionLogger } from '~/framework/cq-execution/shared/ExecutionLogger'
 import type { QueryUseCase } from '~/framework/cq-execution/usecases/QueryUseCase'
@@ -111,22 +113,25 @@ export function createQueryExecution<Query, Output>(
   const clear = asyncData.clear
   const data = asyncData.data as Ref<Output | undefined>
   const error = asyncData.error as Ref<Error | undefined>
-  const pending = asyncData.pending
+  // Nuxtが所有する実行中Refをそのまま公開し、statusとの更新順序を変更しない。
+  const isPending = asyncData.pending
   const status = asyncData.status as Ref<ExecutionStatus>
 
   const hasData = computed(() => data.value !== undefined)
 
   // error 更新時の同期 watcher ではまだ false の場合があるため、
   // error の存在ではなく status による lifecycle の判定として公開する。
-  const hasFailed = computed(
+  const isError = computed(
     () => status.value === ExecutionStatus.Error,
   )
 
   // AsyncData は data と status を別々に更新する。data 更新時の同期 watcher では
   // まだ false の場合があるため、data の利用可否ではなく lifecycle の判定として公開する。
-  const hasSucceeded = computed(
+  const isSuccess = computed(
     () => status.value === ExecutionStatus.Success,
   )
+
+  const isIdle = computed(() => status.value === ExecutionStatus.Idle)
 
   const execute = async (): Promise<void> => {
     await asyncData.execute()
@@ -136,19 +141,31 @@ export function createQueryExecution<Query, Output>(
     await asyncData.refresh()
   }
 
-  return {
+  /**
+   * 呼び出し時のactive effect scopeへ同期的に登録する。
+   * 初期観測とUiError変換はStandalone Watcherと共有し、独自の購読lifecycleを持たない。
+   */
+  function watch(watcher: QueryExecutionWatcher<Output>): WatchStopHandle {
+    return watchQueryExecution(execution, watcher)
+  }
+
+  const execution: QueryExecution<Output> = {
     clear,
     data,
     error,
     execute,
     key,
     hasData,
-    hasFailed,
-    hasSucceeded,
-    pending,
+    isError,
+    isIdle,
+    isPending,
+    isSuccess,
     refresh,
     status,
+    watch,
   }
+
+  return execution
 }
 
 const executionErrorMessage = 'QueryUseCase execution failed.'

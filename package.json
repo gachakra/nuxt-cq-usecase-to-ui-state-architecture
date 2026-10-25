@@ -13,13 +13,16 @@
     "preview": "nuxt preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "nuxt typecheck"
+    "test:types": "vue-tsc --noEmit --project tests/types/tsconfig.json",
+    "typecheck": "nuxt typecheck && npm run test:types"
   },
   "dependencies": {
     "h3": "^1.15.11",
     "nuxt": "^4.5.2",
+    "uuid": "14.0.3",
     "vue": "^3.5.42",
     "vue-router": "^5.3.1",
+    "vue3-toastify": "0.2.9",
     "zod": "^4.5.4"
   },
   "devDependencies": {

@@ -53,7 +53,7 @@ Execution は UI-side adapter だが Component / Page そのものではない�
 
 Reusable Architecture Mechanism として `app/framework/cq-execution/` が所有する。
 
-Query / Command は implementation を同一化するのではなく、`data` / `error` / `status` / `hasFailed` / `hasSucceeded` / `pending` / `execute` / `clear` 等の UI vocabulary を可能な範囲で対称に保つ。
+Query / Command は implementation を同一化するのではなく、`data` / `error` / `status` / `isError` / `isSuccess` / `isPending` / `execute` / `clear` 等の UI vocabulary を可能な範囲で対称に保つ。
 
 ### 1.4 UI
 
@@ -131,7 +131,7 @@ CommandUseCase (状態変更の UseCase)
 
 CommandExecution は単なる Promise helper ではなく、Command の pending / data / error / status lifecycle を UI-side Reactive State へ適応する mechanism とする。Page / Component は Command execution lifecycle を `try/catch` と独自 state で再実装しない。
 
-Command は開始した各 invocation の完了を通知し、未完了の invocation が1件以上なら aggregate な `status = pending` / `pending = true` を保つ。`data` / `error` は実行中でも直近に完了した結果を表し、新しい実行の開始だけでは消さない。したがって pending 中に data または error が存在しても、`hasSucceeded` / `hasFailed` は false となる。`clear()` は表示用 state を reset するが、実行や通知を取り消さない。各 completion に対する navigation、focus、feedback、related Query refresh 等の imperative reaction / Presentation projection が必要な場合に `watchCommandExecution` を使用する。
+Command は開始した各 invocation の完了を通知し、未完了の invocation が1件以上なら aggregate な `status = pending` / `isPending = true` を保つ。`data` / `error` は実行中でも直近に完了した結果を表し、新しい実行の開始だけでは消さない。したがって pending 中に data または error が存在しても、`isSuccess` / `isError` は false となる。`clear()` は表示用 state を reset するが、実行や通知を取り消さない。各 completion に対する navigation、focus、feedback、related Query refresh 等の imperative reaction / Presentation projection が必要な場合に `watchCommandExecution` を使用する。
 
 ### 1.7 Structural baseline and optional expansion
 
@@ -170,7 +170,10 @@ app/
 
 複数箇所から使われること自体は `framework/` へ移す理由にならない。
 
+
 ## 3. Context boundary
+
+最上位の Domain Boundary は Context。現在の Context は `TravelPlanner`、Kernel は `TravelPlan` / `Place`。
 
 ```text
 Context
@@ -179,25 +182,41 @@ Context
 └─ shared/
 ```
 
-- Kernel は Context 内の irreducible Core Domain。
-- Domain / Repository / UseCase 等の responsibility が単一 Kernel の Domain vocabulary だけで意味を説明できるなら Kernel に置く。
-- 同一 Context 内の別 Kernel の Domain concept を組み合わせないと responsibility が成立しない場合のみ Capability を導入する。
-- 単なる technical utility import / reuse を Capability 導入理由にしない。
-- `Capability → Kernel` のみ許可する。
-- `Kernel → Capability` は禁止する。
-- Kernel / Capability は Layer 名ではない。
+Kernel は Bounded Context と同義ではなく、Context 内で基本 Domain Concept を所有する。複数 Kernel の Concept を含んでも基本的な意味なら Kernel のままにできる。現行の Capability は複数 Kernel を組み合わせる**独立業務目的**が必要になったときに導入する。`Capability → Kernel` は許可、`Kernel → Capability` は禁止。単一 Kernel Capability / Capability → Capability は Planned Proposal のまま。
 
-Kernel / Capability は必要に応じて次を持てる。
+Kernel → Kernel は他 Kernel が所有する**必要な Domain Concept**への依存を意味・主従・循環から個別に判断する。**可能なら ID だけを参照する**のが望ましいが、ID のみを公開可能な Domain Contract の上限とはしない。Provider / Infrastructure / 内部実装へ直接依存しない。新規の依存範囲はレビューする。Kernel / Capability は必要な `domain/` / `usecases/` / `providers/` / `infrastructure/` / `presentation/` のみを持ち、top-level Layer へ機械的に再配置しない。
 
-```text
-providers/
-usecases/
-domain/
-infrastructure/
-presentation/
+### 3.1 Place / Visit — PR #44 の実装契約
+
+**既に実証した範囲**は TravelPlan → Place `PlaceId` 型と `parse/isValid` の Schema / Mapper 参照。Place → TravelPlan の逆依存と実行時循環は作らない。
+
+**2026-10-25 合意に基づく Domain / Application contract:**
+
+```ts
+interface TravelPlanVisit {
+  readonly travelPlanId: TravelPlanId
+  readonly placeId: PlaceId
+}
+type TravelPlan = TravelPlanContent & {
+  readonly id: TravelPlanId
+  readonly status: TravelPlanStatus
+  readonly visits: readonly TravelPlanVisit[]
+}
+interface TravelPlanInput {
+  // title / destination / startDate / endDate / description? / highlights ...
+  readonly placeIdsToVisit: readonly PlaceId[]
+}
 ```
 
-これらを Context より上位へ取り出して generic layer-first structure へ変更しない。
+- `TravelPlanContent` は6基本情報を維持。`TravelPlan` が一つのプランの全訪問予定を所有。`TravelPlanVisit` を独立 Aggregate / Capability としない。現行 identity は `(travelPlanId, placeId)`。
+- `TravelPlan.create(values: TravelPlan)` が各 Visit の親 ID 一致と、現 identity に限る同一 Place 重複禁止を検査して defensive copy。重複禁止は複数回訪問を将来永久禁止する規則ではない。raw title は UseCase 側で `TravelPlanTitle.parse(input.title)` を呼び出せる。
+- Create / Update Input は `placeIdsToVisit` を持ち、Create 時に Plan ID は不要。Create UI でも Visit を選べる。Create / Edit は **各一 Command・HTTP Request・Server-side 一保存単位**。全体 Update は Visit の置換後全リストを送り、空配列は全削除。title-only PATCH の意味は維持する。
+- Detail の Visit Add / Remove は個別 Command / POST / DELETE で即時反映する。個別保存が可能なことは別 Aggregate という意味ではない。Client の Content PUT + Visit API 連続送信を「一括保存」にしない。
+- Server は基本情報・全 Place を確定前に検証して、二つの Store があっても部分保存を起こさない。現行 Visit 重複 POST 409、全体 Create / PUT の重複 input 422、その他404等、raw path guard と Error cause を整合させる。
+- `app/contexts/TravelPlanner/shared/errors/DomainInvariantError.ts` を Context 共有 `AppError` 派生として実験導入し、`kernel/TravelPlan/domain/errors/TravelPlanInvariantError.ts` が固有 code と固定診断 message を所有。`TravelPlan.ts` は違反を判断し、UseCaseError は Concrete Domain Error を分類する。`shared/errors/RepositoryError.ts` は Repository Error に共通の cause / trace 継承だけを担い、各具体 RepositoryError の `from()` を共通化しない。Domain で invariant を判定し、Concrete UseCaseError で意味変換。`AppError / UseCaseError / UiError` は CQ Execution の一貫した Error Handling Framework に留める。
+- Query / Execution State を別 Ref へ二重保持せず、Create / Edit の未保存入力は Form として保持。Plan Output に visits を含め、Find / List / 個別 Visit Query の refresh / stale state と Reviewer の遅延 Visit 操作 → Save / navigation 競合を回帰テスト。
+
+Source of Truth: `docs/architecture/02-contexts-and-domain.md` / `05-transport-and-api-boundary.md` / `docs/plans/place-vertical-slice.md`。新たな Kernel 間依存や PR #43 Proposal の全面採用を無断で行わない。
 
 ## 4. CQ UseCases
 
@@ -274,18 +293,20 @@ data
 error
 status
 hasData
-hasFailed
-hasSucceeded
-pending
+isIdle
+isError
+isSuccess
+isPending
 key
 execute
 clear
 refresh
+watch
 ```
 
 `hasData: ComputedRef<boolean>` は `computed(() => data.value !== undefined)` による
 current snapshot の存在判定とする。Output 型に含まれる `null` / `false` / `0` / 空文字も true とし、
-truthiness に置き換えない。`hasSucceeded` は最新 Query lifecycle の success 判定であり、非同義とする。
+truthiness に置き換えない。`isSuccess` は最新 Query lifecycle の success 判定であり、非同義とする。
 
 現在の factory は AsyncData の default 値を指定しない。cache がない初回未取得・取得中は false、
 retained data がある refresh pending では true、failure / `clear()` によって data が
@@ -296,7 +317,7 @@ retained data がある refresh pending では true、failure / `clear()` によ
 AsyncData の handler output / payload reuse policy も変更しない。
 
 Query の同期 watcher では data / error が status より先に更新される場合がある。
-`onDataUpdated` 内で `hasSucceeded`、`onFailure` 内で `hasFailed` を追加 guard にせず、
+`onDataUpdated` 内で `isSuccess`、`onFailure` 内で `isError` を追加 guard にせず、
 受け取った data / error を reaction / Presentation projection の根拠にする。
 
 ### 4.3 Command
@@ -316,14 +337,23 @@ CommandExecution に AsyncData を流用しない。Command は invocation ご�
 data
 error
 status
-hasFailed
-hasSucceeded
-pending
+isIdle
+isError
+isSuccess
+isPending
+pendingCount
 execute
 clear
+watch
 ```
 
 Query 固有 API を Command へ無理に持ち込まない。
+
+`pendingCount: ComputedRef<number>` は未完了 invocation 件数とする。件数 / data / error /
+status は単一 reactive snapshot が所有し、件数の通常変数や別 Ref と二重管理しない。
+件数は常に0以上で、`pendingCount > 0` と `isPending` / `status === Pending` が一致する。
+`clear()` は件数を減らさず、開始した invocation の completion も抑制しない。
+同期 watcher から `execute()` / `clear()` へ再入しても古い snapshot を再代入しない。
 
 ## 5. UseCase boundary
 
@@ -394,10 +424,10 @@ UI templateではExecutionのreactive member chainを直接参照せず、UI上�
 
 ```ts
 const plan = computed(() => findQuery.data.value)
-const isFetching = computed(() => findQuery.pending.value)
-const isSaving = computed(() => renameCommand.pending.value)
+const isFetching = computed(() => findQuery.isPending.value)
+const isSaving = computed(() => renameCommand.isPending.value)
 const isLoading = computed(() => isFetching.value || isSaving.value)
-const canRetry = computed(() => findQuery.hasFailed.value)
+const canRetry = computed(() => findQuery.isError.value)
 ```
 
 computedによる命名はExecution Stateの複製ではない。Executionが持つstateを別の`ref`へmirrorしない。
@@ -405,6 +435,12 @@ computedによる命名はExecution Stateの複製ではない。Executionが持
 ## 8. Execution watchers
 
 `watchQueryExecution` / `watchCommandExecution` は通常の Vue `watch` を CQ Execution 向けの callback vocabulary へ構造化する mechanism とする。
+
+`QueryExecution.watch(callbacks)` / `CommandExecution.watch(callbacks)` はそれぞれの
+Standalone Watcher へ同期的に委譲する入口とする。callback、UiError 変換、Logger、
+flush policy を重複実装しない。各呼び出しは独立した購読で、呼び出した時点の active effect
+scope に属する。scope 外では返された stop handle による解除を caller が所有する。
+引数なし `.watch()` overload、Factory callback option、独自 registry / lifecycle は追加しない。
 
 最小 contract:
 
@@ -418,11 +454,16 @@ Command
 - onFailure
 ```
 
-`pending` / `hasFailed` / `hasSucceeded` / `status` は Execution State を template / computed から declarative に利用する。`onStarted` / `onSettled` は具体的な必要性が生じるまで追加しない。
+`isPending` / `isError` / `isSuccess` / `status` は Execution State を template / computed から declarative に利用する。`onStarted` / `onSettled` は具体的な必要性が生じるまで追加しない。
 
 Query の `onDataUpdated` は data synchronization hook とする。`immediate: true` の Vue watch semantics により、SSR 中に取得した data や hydration 時に既に利用可能な data も current runtime の initial observation として扱える。Form / ViewModel への imperative adaptation はここで行ってよい。
 
-`hasFailed` / `hasSucceeded` は履歴を保持するflagではなく、現在の `status` がそれぞれ `error` / `success` かを表す computed state とする。これらはmessage lifetimeを所有しない。`errorMessage`等の独立したPresentation stateを表示・clearするtimingは、UI interaction policyとして明示する。
+`isError` / `isSuccess` は履歴を保持するflagではなく、現在の `status` がそれぞれ `error` / `success` かを表す computed state とする。これらはmessage lifetimeを所有しない。`errorMessage`等の独立したPresentation stateを表示・clearするtimingは、UI interaction policyとして明示する。
+
+`isIdle` も `status === Idle` の predicate とし、clear 後も true になり得る。
+Query の `isPending` は AsyncData の既存 pending Ref をそのまま公開し、Nuxt が所有する
+data / error / status / pending の更新順序を変更しない。旧 Status Boolean の alias や
+`hasError` は追加せず、Query の `hasData` は snapshot presence として維持する。
 
 Watcher は SSR / client runtime を隠蔽しない。DOM、focus、toast、navigation、scroll 等の browser-only operation を callback 内で行う場合は、利用側が `import.meta.client` 等で明示的に guard する。
 
@@ -517,6 +558,17 @@ Repository は Architecture core の必須 abstraction ではない。導入す�
 
 Generic `Repository<Entity, Id>` 等へ Domain semantics を押し込めない。
 
+現在の `TravelPlanChanges` は `Partial<Omit<TravelPlan, 'id'>>` として、ID 以外の変更候補の値型を表す。
+適用 operation / 変更権限 / runtime validation / 省略・undefined の適用方法は利用側の契約であり、この型だけでは保証しない。
+status を含むため、Repository の Content 更新や HTTP PATCH の入力へ直接流用しない。
+本番の具体的な用途がない Domain の汎用部分更新 operation は、参考例だけのために先回りで追加しない。
+
+TravelPlan Repository は Create と既存 Content 全体の Update を分離する。
+`update(id, content: TravelPlanContent, placeIdsToVisit)` は渡した Content と全 Place ID を置換後の全値として扱い、
+description の省略 / undefined は既存の説明を消去する。部分変更の意味で Update を呼ばない。
+Infrastructure は必ず PUT body に description を出力して null / string へ写す。HTTP PUT の省略拒否は維持する。
+共通の `TravelPlanInput.description` も optional とし、UseCase / Mapper で own-property presence を要求しない。
+
 ### 10.1 Persisted work-in-progress Draft
 
 この Repository で server-side に永続化し、再開 / autosave / ownership / expiration / cleanup 等の独立 lifecycle を持つ作業途中データは、成立済み Entity の単なる `Draft` status として扱わず、purpose を持つ WIP snapshot として modeling する。
@@ -595,6 +647,10 @@ Domain / Architecture Meaning を持たない generic Zod helper は `support/` 
 複数 Context が従う共通 transport envelope / trace contract 等が実際に成立した場合のみ `app/framework/transport/` への抽出を検討する。先回りで作らない。
 
 ### 11.1 Nitro server boundary
+
+現在の prototype Server は `server/contexts/TravelPlanner/{persistence,seeds,http}/` が所有する。
+`server/api/` は薄い route entrypoint。Client の Kernel / Layer tree を機械的に複製しない。
+固定 seed data は `seeds/` とし、汎用 Seeder framework や `server/utils/` に置かない。
 
 Nitro server の request ingress / response egress schema は server boundary が所有する。
 
@@ -735,10 +791,10 @@ Domain / Application / Presentation policy は caller が所有する。
 
 ```text
 Strings.toUndefinedIfEmpty(value) → '' のみを undefined に変換
-TravelPlanEditForm.toUpdateInput(form) → description に適用するかを決定
+TravelPlanContentForm.toInput(form) → description に適用するかを決定
 
 DateTimes.isValidYmd(date) → 年月日の実在性を検査
-TravelPlanEditFormValidation.isValid(form) → 日付の順序など Form の条件を決定
+TravelPlanContentFormValidation.isValid(form) → 日付の順序など Form の条件を決定
 ```
 
 Domain / Application Meaning、特定 field の UI policy、Architecture-specific concept を

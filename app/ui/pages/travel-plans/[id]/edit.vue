@@ -1,0 +1,367 @@
+<script setup lang="ts">
+import { definePageMeta, navigateTo, useHead, useRoute } from '#imports'
+import { computed, ref } from 'vue'
+import { RouterLink } from 'vue-router'
+
+import { usePlaceListUseCase } from '~/contexts/TravelPlanner/kernel/Place/usecases/usePlaceListUseCase'
+import { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
+import { TravelPlanContentForm } from '~/contexts/TravelPlanner/kernel/TravelPlan/presentation/view-models/TravelPlanContentForm'
+import { useTravelPlanFindUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanFindUseCase'
+import { useTravelPlanUpdateUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanUpdateUseCase'
+import { createCommandExecution } from '~/framework/cq-execution/command/createCommandExecution'
+import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
+import Button from '~/ui/components/Button.vue'
+import { ButtonVariant } from '~/ui/components/ButtonVariant'
+import LoadingOverlay from '~/ui/components/LoadingOverlay.vue'
+import { Toast } from '~/ui/feedback/Toast'
+import TravelPlanVisitInput from '~/ui/widgets/TravelPlanVisitInput.vue'
+
+
+/* ===== Meta ===== */
+
+definePageMeta({
+  name: 'travel-plan-edit',
+  key: route => `travel-plan:edit:${String(route.params.id)}`,
+  validate: route => TravelPlanId.isValid(route.params.id),
+})
+
+useHead({ title: '旅行プランを編集 — Michi' })
+
+
+/* ===== Inputs ===== */
+
+const planId = TravelPlanId.parse(useRoute().params.id as string)
+
+
+/* ===== Dependencies ===== */
+
+const findUseCase = useTravelPlanFindUseCase()
+const updateUseCase = useTravelPlanUpdateUseCase()
+const toast = Toast.use()
+
+
+/* ===== Command / Query Executions ===== */
+
+const findQuery = createQueryExecution(
+  `travel-plan:edit:${planId}`,
+  findUseCase,
+  () => planId,
+  { initial: 'server' },
+)
+const updateCommand = createCommandExecution(updateUseCase)
+const placeQuery = createQueryExecution(
+  `travel-plan:edit:places:${planId}`,
+  usePlaceListUseCase(),
+  () => undefined,
+  { initial: 'server' },
+)
+
+
+/* ===== View Model / Derived State ===== */
+
+// ページ内だけの未保存入力。取得前から blank Form を表示し、SSR / hydration を含む
+// 取得 data の反映は Query watcher が行う。Form の存在は取得成功や保存可否を意味しない。
+const form = ref(TravelPlanContentForm.fromPlan(findQuery.data.value))
+
+const isFetching = computed(() => findQuery.isPending.value)
+const isSaving = computed(() => updateCommand.isPending.value)
+const isBusy = computed(() => isFetching.value || isSaving.value)
+
+// 取得 Query が成功し、編集元のプランを利用できる間だけ編集・保存を許す、この画面の UX policy。
+// retained Form / data があっても refresh pending / failure では操作を止める。
+// 取得したプランの freshness や server-side lost update の防止は保証しない。
+const formDataReady = computed(() => (
+  findQuery.isSuccess.value && findQuery.hasData.value
+))
+const hasPlan = computed(() => findQuery.hasData.value)
+const canEdit = computed(() => (
+  formDataReady.value
+  && !isSaving.value
+  && !updateCommand.isSuccess.value
+))
+const canEditVisits = computed(() => canEdit.value && placeQuery.isSuccess.value)
+
+// 初回取得失敗の復旧に限定し、編集中の Form を手動再取得で置き換えない。
+const canRetryPlan = computed(() => (
+  findQuery.isError.value
+  && !isSaving.value
+  && !updateCommand.isSuccess.value
+))
+
+// Plan の取得失敗中でも Place 単独の再試行を許す。保存・遷移中は再取得しない。
+const canRetryPlaces = computed(() => (
+  placeQuery.isError.value
+  && !isSaving.value
+  && !updateCommand.isSuccess.value
+))
+
+const canSave = computed(() => (
+  canEditVisits.value
+  && TravelPlanContentForm.isValid(form.value)
+  && form.value.placeIdsToVisit.every(id => placeQuery.data.value?.some(place => place.id === id))
+))
+
+
+/* ===== Synchronization / Reactions ===== */
+
+placeQuery.watch({
+  onFailure(error) {
+    if (import.meta.client) {
+      toast.error(error)
+    }
+  },
+})
+
+findQuery.watch({
+  onDataUpdated(data) {
+    // 初回取得と初回失敗からの Retry data で初期化する。編集中の手動 refresh は提供しない。
+    form.value = TravelPlanContentForm.fromPlan(data)
+  },
+  onFailure(error) {
+    if (import.meta.client) {
+      toast.error(error)
+    }
+  },
+})
+
+updateCommand.watch({
+  onSuccess() {
+    toast.success('保存しました。')
+
+    if (import.meta.server) {
+      return
+    }
+
+    // 保存後は詳細へ戻る。遷移完了までは Command の success state で再送を抑止する。
+    void navigateTo({ name: 'travel-plan-detail', params: { id: planId } })
+  },
+  onFailure(error) {
+    if (import.meta.client) {
+      toast.error(error)
+    }
+  },
+})
+
+
+/* ===== Actions ===== */
+
+async function savePlan(): Promise<void> {
+  if (!canSave.value) {
+    return
+  }
+  await updateCommand.execute(
+    planId,
+    TravelPlanContentForm.toInput(form.value),
+  )
+}
+
+async function retryPlan(): Promise<void> {
+  if (!canRetryPlan.value) {
+    return
+  }
+  await findQuery.refresh()
+}
+
+async function retryPlaces(): Promise<void> {
+  if (!canRetryPlaces.value) {
+    return
+  }
+  await placeQuery.refresh()
+}
+
+function orderDates(): void {
+  // 通常の v-model は input で同期され、その後の change で最新の Form を調整する。
+  form.value = TravelPlanContentForm.orderDates(form.value)
+}
+
+</script>
+
+<template>
+  <LoadingOverlay :active="isSaving" full-screen label="旅行プランを保存しています…">
+    <div class="page edit-page">
+      <RouterLink class="text-button" :to="{ name: 'travel-plan-detail', params: { id: planId } }">← 旅行プラン詳細へ戻る</RouterLink>
+
+      <section class="workspace" aria-labelledby="edit-title" :aria-busy="isBusy">
+        <div class="section-heading">
+          <div>
+            <p class="kicker">PLAN YOUR JOURNEY</p>
+            <h1 id="edit-title">旅行プランを編集</h1>
+          </div>
+        </div>
+
+        <div v-if="findQuery.isError.value" class="message message--error" role="alert">
+          <span>旅行プランの読み込みに失敗しました。</span>
+          <Button :disabled="!canRetryPlan" @click="retryPlan">
+            もう一度読み込む
+          </Button>
+        </div>
+        <p v-if="isFetching" role="status">旅行プランを読み込んでいます…</p>
+
+        <LoadingOverlay :active="isFetching && findQuery.hasData.value" label="旅行プランを読み込んでいます…">
+          <form id="travel-plan-content-form" class="edit-form" @submit.prevent="savePlan">
+            <fieldset :disabled="!canEdit">
+              <legend class="visually-hidden">編集可能な基本情報</legend>
+
+              <label for="edit-plan-title">プラン名</label>
+              <input id="edit-plan-title" v-model="form.title" required maxlength="80">
+
+              <label for="edit-destination">行き先</label>
+              <input id="edit-destination" v-model="form.destination" required>
+
+              <div class="edit-form__dates">
+                <div>
+                  <label for="edit-start-date">出発日</label>
+                  <input id="edit-start-date" v-model="form.startDate" type="date" required @change="orderDates">
+                </div>
+                <div>
+                  <label for="edit-end-date">帰着日</label>
+                  <input id="edit-end-date" v-model="form.endDate" type="date" required @change="orderDates">
+                </div>
+              </div>
+
+              <label for="edit-description">旅程の補足説明</label>
+              <textarea id="edit-description" v-model="form.description" rows="4" aria-describedby="description-help" />
+              <p id="description-help" class="edit-form__help">空欄で保存すると、補足説明を解除します。</p>
+
+              <fieldset class="edit-form__highlights">
+                <legend>旅のハイライト</legend>
+                <p v-if="form.highlights.length === 0" class="edit-form__help">ハイライトはありません。</p>
+                <div v-for="(_, index) in form.highlights" :key="index" class="edit-form__highlight">
+                  <label :for="`edit-highlight-${index}`" class="visually-hidden">ハイライト {{ index + 1 }}</label>
+                  <input :id="`edit-highlight-${index}`" v-model="form.highlights[index]" required>
+                  <Button
+                    :variant="ButtonVariant.Secondary"
+                    :aria-label="`ハイライト ${index + 1} を削除`"
+                    @click="form.highlights.splice(index, 1)"
+                  >
+                    削除
+                  </Button>
+                </div>
+                <Button :variant="ButtonVariant.Secondary" @click="form.highlights.push('')">
+                  ハイライトを追加
+                </Button>
+              </fieldset>
+
+            </fieldset>
+          </form>
+        </LoadingOverlay>
+        <p v-if="placeQuery.isPending.value" role="status">場所を読み込んでいます…</p>
+        <div v-if="placeQuery.isError.value" class="message message--error" role="alert">
+          <span>場所の一覧を読み込めませんでした。入力を保持したまま再試行できます。</span>
+          <Button :disabled="!canRetryPlaces" @click="retryPlaces">場所をもう一度読み込む</Button>
+        </div>
+        <TravelPlanVisitInput
+          v-if="hasPlan && placeQuery.hasData.value"
+          v-model="form.placeIdsToVisit"
+          :places="placeQuery.data.value!"
+          :can-edit="canEditVisits"
+        />
+        <div class="edit-form__actions">
+          <Button type="submit" form="travel-plan-content-form" :busy="isBusy" :disabled="!canSave">{{ isSaving ? '保存中' : '保存する' }}</Button>
+        </div>
+      </section>
+    </div>
+  </LoadingOverlay>
+</template>
+
+<style scoped>
+.edit-page {
+  max-width: 900px;
+  padding: 32px 0 64px;
+}
+
+.edit-page > a {
+  display: inline-block;
+  margin-bottom: 24px;
+}
+
+h1 {
+  font-family: 'Noto Serif JP', serif;
+  font-size: clamp(1.8rem, 4vw, 2.7rem);
+  font-weight: 500;
+  margin: 0;
+}
+
+.edit-form fieldset {
+  border: 0;
+  margin: 0;
+  min-width: 0;
+  padding: 0;
+}
+
+.edit-form label,
+.edit-form legend {
+  display: block;
+  font-weight: 600;
+  margin: 18px 0 8px;
+}
+
+.edit-form input,
+.edit-form textarea {
+  background: var(--cream);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--ink);
+  font: inherit;
+  min-width: 0;
+  padding: 12px 14px;
+  width: 100%;
+}
+
+.edit-form textarea {
+  resize: vertical;
+}
+
+.edit-form input:focus-visible,
+.edit-form textarea:focus-visible {
+  outline: 2px solid var(--moss);
+  outline-offset: 2px;
+}
+
+.edit-form__dates {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.edit-form__help {
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+  line-height: 1.6;
+  margin: 8px 0 16px;
+}
+
+.edit-form__highlight,
+.edit-form__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 12px 0;
+}
+
+.edit-form__highlight input {
+  flex: 1;
+}
+
+.edit-form__actions {
+  border-top: 1px solid var(--line);
+  margin-top: 28px;
+  padding-top: 24px;
+}
+
+.visually-hidden {
+  clip-path: inset(50%);
+  height: 1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}
+
+@media (max-width: 560px) {
+  .edit-form__dates {
+    gap: 0;
+    grid-template-columns: 1fr;
+  }
+}
+</style>

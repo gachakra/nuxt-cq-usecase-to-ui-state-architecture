@@ -1,11 +1,13 @@
-import { defineEventHandler, getRouterParam } from 'h3'
+import { defineEventHandler } from 'h3'
 
-import { TravelPlanStore } from '../../utils/TravelPlanStore'
-import { TravelPlanHttpErrorCode } from '../../utils/TravelPlanHttpErrorCode'
-import { createTracedHttpError } from '../../utils/createTracedHttpError'
+import { TravelPlanStore } from '../../contexts/TravelPlanner/persistence/TravelPlanStore'
+import { TravelPlanHttpErrorCode } from '../../contexts/TravelPlanner/http/TravelPlanHttpErrorCode'
+import { createTracedHttpError } from '../../contexts/TravelPlanner/http/createTracedHttpError'
+import { getTravelPlanRouteId } from '../../contexts/TravelPlanner/http/getTravelPlanRouteId'
+import { TravelPlanResponseSchema } from '../../contexts/TravelPlanner/http/schemas/TravelPlanResponseSchema'
 
 export default defineEventHandler((event) => {
-  const id = getRouterParam(event, 'id') ?? ''
+  const id = getTravelPlanRouteId(event)
   const plan = TravelPlanStore.findById(id)
 
   if (plan === undefined) {
@@ -18,5 +20,5 @@ export default defineEventHandler((event) => {
     })
   }
 
-  return plan
+  return TravelPlanResponseSchema.parse(plan)
 })

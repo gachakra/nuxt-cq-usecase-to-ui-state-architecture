@@ -10,6 +10,8 @@ import unittest
 REPOSITORY = Path(__file__).resolve().parents[2]
 HELPER = REPOSITORY / "scripts/cdx-dev-pr.sh"
 APPLY = REPOSITORY / "scripts/cdx-dev-pr-apply.sh"
+DEVELOP_APPLY = REPOSITORY / "scripts/cdx-develop-pr-apply.sh"
+DEVELOP_HELPER = REPOSITORY / "scripts/cdx-develop-pr.sh"
 OPERATIONS = ("create", "update-title", "update-body", "ready-for-review", "convert-to-draft", "close", "reopen")
 SHA = "a" * 40
 SUMMARY = "{url: .html_url, title: .title, state: .state, draft: .draft, author: .user.login}"
@@ -23,7 +25,7 @@ with open(os.environ["TEST_CALLS"], "a") as output:
     output.write(json.dumps(args) + "\\n")
 if args == ["auth", "status"]:
     sys.exit(int(os.environ.get("TEST_AUTH_STATUS", "0")))
-if args[:3] == ["workflow", "run", "cdx-dev.yml"]:
+if args[:3] in (["workflow", "run", "cdx-dev.yml"], ["workflow", "run", "cdx-develop.yml"]):
     sys.exit(int(os.environ.get("TEST_DISPATCH_STATUS", "0")))
 path = Path(os.environ["TEST_SNAPSHOT"])
 snapshot = json.loads(path.read_text())
@@ -78,7 +80,7 @@ class DevPullRequestOperationsTest(unittest.TestCase):
         self.environment = os.environ.copy()
         for name in (
             "PR_OPERATION", "PR_NUMBER", "PR_TITLE", "PR_BODY", "PR_DRAFT", "APP_SLUG", "BRANCH_NAME",
-            "BASE_BRANCH", "SOURCE_SHA", "COMMIT_MESSAGE", "PATCH_GZIP_BASE64", "CREATE_PULL_REQUEST",
+            "BASE_BRANCH", "SOURCE_SHA", "MERGE_MAIN_SHA", "EXPECTED_TREE_SHA", "COMMIT_MESSAGE", "PATCH_GZIP_BASE64", "CREATE_PULL_REQUEST",
             "COMMENT_PR_NUMBER", "COMMENT_BODY", "EXPECTED_HEAD_REF", "EXPECTED_HEAD_SHA", "GH_TOKEN", "GITHUB_TOKEN",
             "BRANCH_READ_TOKEN", "TEST_AUTH_STATUS", "TEST_DISPATCH_STATUS",
         ):
@@ -258,9 +260,37 @@ class DevPullRequestOperationsTest(unittest.TestCase):
             self.assertEqual(self.invoke(APPLY, env={"PR_OPERATION": operation}).returncode, 65)
             self.assertEqual(len(self.calls()), 1)
 
+
+    def test_develop_helper_dispatches_canonical_workflow(self):
+        """新名称の helper は既存 dev workflow に戻らない。"""
+        result = self.invoke(DEVELOP_HELPER, "close", "20")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.calls()[0], ["auth", "status"])
+        self.assertEqual(self.calls()[1][:3], ["workflow", "run", "cdx-develop.yml"])
+
+    def test_develop_apply_accepts_both_transition_slugs_and_rejects_other_apps(self):
+        """--validate-only と実操作の差分を含めて slug guard を回帰検証する。"""
+        for slug in ("gachakra-cdx-dev", "gachakra-cdx-develop"):
+            with self.subTest(slug=slug):
+                payload = {"APP_SLUG": slug, "PR_OPERATION": "update-title", "PR_TITLE": "updated"}
+                validation = self.invoke(DEVELOP_APPLY, "--validate-only", env=payload)
+                self.assertEqual(validation.returncode, 0, validation.stderr)
+                self.assertEqual(self.calls(), [])
+                result = self.invoke(DEVELOP_APPLY, env=payload)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(len(self.calls()), 2)
+                self.assertEqual(self.calls()[0][:3], ["api", "--method", "GET"])
+                self.assertEqual(self.calls()[1][:3], ["api", "--method", "PATCH"])
+        refused = self.invoke(DEVELOP_APPLY, env={
+            "APP_SLUG": "other-app", "PR_OPERATION": "update-title", "PR_TITLE": "updated",
+        })
+        self.assertEqual(refused.returncode, 65, refused.stderr)
+        self.assertIn("Unexpected GitHub App slug", refused.stderr)
+        self.assertEqual(self.calls(), [])
+
     def test_workflow_validation_refuses_generic_payloads_and_unanchored_tasks(self):
         for env in (
-            {"BRANCH_NAME": "other"}, {"SOURCE_SHA": "sha"}, {"COMMIT_MESSAGE": "message"},
+            {"BRANCH_NAME": "other"}, {"SOURCE_SHA": "sha"}, {"MERGE_MAIN_SHA": SHA}, {"EXPECTED_TREE_SHA": SHA}, {"COMMIT_MESSAGE": "message"},
             {"PATCH_GZIP_BASE64": "patch"}, {"COMMENT_PR_NUMBER": "19"}, {"COMMENT_BODY": "comment"},
             {"CREATE_PULL_REQUEST": "true"}, {"PR_TITLE": "title"}, {"PR_BODY": "body"},
             {"BASE_BRANCH": "develop"}, {"PR_DRAFT": "true"}, {"GH_REPO": "acme/demo/extra"},
