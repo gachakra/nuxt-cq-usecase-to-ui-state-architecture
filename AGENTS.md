@@ -559,6 +559,25 @@ reviewer role で通常コメントが必要な場合は `scripts/cdx-review-com
 - 他 identity の comment ID を指定しても編集・削除しない。
 - Pull Request review と通常の conversation comment は別 operation として扱う。
 
+## Pull Request 本文と進捗の記録
+
+Pull Request の本文は、**変更の目的・設計意図・対象範囲・受け入れ条件・長期的に残す判断や既知の制約**を記載する。
+「Draft / 実装前」「変更は文書のみ」「テスト未実行」「現在のコミット件数」「最新 head のテスト件数」など、
+実装やレビューのたびに古くなる **進行状態・暫定情報は本文に固定しない**。
+GitHub の Draft / Ready / Merged は Pull Request の状態で表現する。
+
+- 実装内容・PR の目的や範囲が変わったときは、必要な箇所だけ本文を改訂する。
+- 実装途中の経過、commit SHA、特定の head に対する test / typecheck / build / Browser の結果、
+  Reviewer への依頼・回答、Ready 判断は **PR conversation / review コメントで時系列に記録**する。
+  検証結果は対象 commit SHA と実際に実行した環境を明記し、過去 head の実績を後続 head へ流用しない。
+- PR 本文から記録を案内したい場合は、具体的な review / コメントへのリンクまたは Conversation を参照先として示す。
+  繰り返し「最新の結果」と書き換えなければならない本文にはしない。
+- **PR 本文に存在しない検証結果を捏造しない**。レビューは差分と関連コメントの実績を合わせて評価する。
+
+この原則は Development PR 作成・本文更新の双方に適用する。長い実装指示は必要に応じて
+`docs/plans/` へ置いてよいが、その文書にも GitHub の Draft / Ready と競合する一時的な状態を
+本文見出しとして重複管理しない。
+
 ## GitHub development task pull request lifecycle
 
 現在の development task に紐づく PR の lifecycle は `scripts/cdx-dev-pr.sh` から `.github/workflows/cdx-dev.yml` を dispatch し、`gachakra-cdx-dev[bot]` として管理する。

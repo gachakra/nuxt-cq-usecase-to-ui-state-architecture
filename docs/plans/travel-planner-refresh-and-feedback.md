@@ -1,6 +1,6 @@
 # TravelPlanner Refresh / Feedback Simplification — Implementation Brief
 
-> **Status: Implementation Brief / Draft PR** — based on main at `e6b74d50` (PR #44 merge).
+> **Implementation brief for PR #45** — baseline: main `e6b74d50` (PR #44 merge). This document records the implementation intent and acceptance criteria, not the live GitHub PR state.
 >
 > この文書は次の Vertical Slice の **実装指示**。PR #44 の確定 Domain / Error / Execution contract を変更する意図はない。
 > [Query 再取得と Error Feedback の UI Policy](../architecture/planned/query-refresh-and-error-feedback.md) は背景と比較案を記録した Proposal。実装後に採用した部分だけを現行 Specification / Agent Rules と同期する。
