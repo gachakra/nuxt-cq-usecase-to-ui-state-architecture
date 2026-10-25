@@ -2,7 +2,7 @@
 
 ## 現行経路
 
-PR #47 で Developer App の `dev → develop` リネーム互換と独立した Designer App を導入し、PR #55 で Coordinator から役割別に実操作を委譲して検証した。この revision では旧 `.github/workflows/cdx-dev.yml` / `scripts/cdx-dev*.sh`、`CDX_DEV_*` fallback、実操作での旧 slug 受け入れを廃止している。main への反映と最終マージはユーザーの判断を待つ。
+PR #47 で Developer App の `dev → develop` リネーム互換と独立した Designer App を導入し、PR #55 で Coordinator から役割別に実操作を委譲して検証した。この revision では旧 `.github/workflows/cdx-dev.yml` / `scripts/cdx-dev*.sh`、`CDX_DEV_*` fallback、実操作での旧 slug 受け入れを廃止している。main への反映には最終レビューとユーザーのマージ判断を必要とする。
 
 | 役割 | App / Bot | Workflow / helper | Actions Variable / Secret |
 |---|---|---|---|
@@ -82,6 +82,6 @@ Branch protection の required-check API と ruleset API はアカウントプ�
 
 今回の Design 新規 PR 作成や Ready / Draft / Reopen の全 lifecycle を実操作済みとは扱わない。PR 管理、token scope、task association、stale HEAD、merged PR 拒否、main 取込みの二親 / tree、Designer の rename / deletion guard は関連ローカルテストで維持する。
 
-一時 CSS は未 import のコメントだけで、Browser の画面検証は実施していない。テスト用の文書 / CSS は最終 PR 差分から除去する。Subagent Thread の複数 PR をまたぐ継続、クライアント別 Browser / Tool 提供、効果測定の有効性は別の未検証事項として残す。Reviewer の読み取り専用指示を、親と異なる OS Sandbox が成立した証拠にしない。
+一時 CSS は未 import のコメントだけで、Browser の画面検証は実施していない。テスト用の文書 / CSS は最終 PR 差分に含めていない。Subagent Thread の複数 PR をまたぐ継続、クライアント別 Browser / Tool 提供、効果測定の有効性は別の未検証事項として残す。Reviewer の読み取り専用指示を、親と異なる OS Sandbox が成立した証拠にしない。
 
 関連文書：[Multi-Agent 運用](codex-orchestration.md) / [Agent 文書の入口](README.md) / [効果測定](codex-metrics.md)。
