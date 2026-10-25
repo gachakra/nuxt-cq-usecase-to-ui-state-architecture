@@ -125,6 +125,29 @@ Navigation の例に大規模 Enterprise Product が登場しても、現在の�
 
 Apple HIG と Material Design 3 の外観・ルールを、文脈なく混合しません。既存アプリの Visual Identity を前提に、必要な原則を選択します。
 
+### 問題別に参照する追加の実務資料
+
+以下は Pencil & Paper の代替でも、毎回すべて読む必須課題でもありません。**観察した問題に合わせて、最も直接的な資料を1〜2件選ぶ**ための入口です。リンク先の内容・公開範囲・更新時点を確認し、確定した Architecture / UX Decision と照らし合わせます。
+
+| 問題・検討タイミング | 参照先 | 主に確認すること |
+| --- | --- | --- |
+| Create / Edit の入力、保存、Validation、Recovery、画面間のタスクフローを検討するとき | [GOV.UK Design System — Patterns](https://design-system.service.gov.uk/patterns/) / [Recover from validation errors](https://design-system.service.gov.uk/patterns/validation/) | 入力を保持した復旧、エラーメッセージ、必要な Action と Focus |
+| 初回 Query、再取得、Command Pending、Success / Error 通知の表現を検討するとき | [IBM Carbon — Loading](https://www.carbondesignsystem.com/building-blocks/core/patterns/loading) / [Notifications](https://www.carbondesignsystem.com/building-blocks/core/patterns/notifications) | 局所 / 全画面 Loading、Skeleton、Inline / Toast の役割分担 |
+| Button の視覚的優先順位、余白、Typography、画面間の一貫性を調整するとき | [Refactoring UI](https://refactoringui.com/) | Hierarchy / Spacing / Contrast 等の実践的な判断。**書籍等の有料コンテンツを前提にしない** |
+| Dialog、Menu、Tabs、複合 Widget のキーボード操作や Focus を設計・検証するとき | [W3C WAI-ARIA Authoring Practices Guide](https://www.w3.org/WAI/ARIA/apg/) / [Keyboard Interface](https://www.w3.org/WAI/ARIA/apg/practices/keyboard-interface/) | Semantic HTML を優先したうえで、Keyboard、Focus 移動、Accessible Interaction の実装条件 |
+| 入力途中の Validation、エラー解除のタイミングに具体的な疑問が出たとき | [Baymard Institute — Inline Form Validation](https://baymard.com/research-articles/inline-form-validation) | 実際のユーザビリティ研究と Early Validation の副作用。**EC 向け知見の適用範囲**を確認 |
+| 独自 Component の Markup、Notification、Menu Button 等のアクセシビリティを深掘りするとき | [Inclusive Components](https://inclusive-components.design/) | Inclusive な Component 設計、HTML Semantics、操作と通知の関係 |
+
+#### Designer の参考資料選択手順
+
+1. **Observe**：画面・User Flow・利用者への影響を確認し、最初に「何が問題か」を言語化する。
+2. **Select**：この表と Pencil & Paper から、課題に直接関係する記事だけを選ぶ。一般的な見た目の変更なら Refactoring UI、保存・Validation の復旧なら GOV.UK、非同期 Feedback なら Carbon、Keyboard / Focus なら W3C APG を優先候補とする。
+3. **Compare**：記事の目的・対象利用者・前提を確認する。たとえば Baymard と GOV.UK の Validation Timing が異なる場合、どちらかを無条件に正解とせず、TravelPlanner の Form と既存 Validation / 保存契約を基に判断する。
+4. **Adapt**：既存の Visual Identity と CQ / Execution Semantics を維持できる案を提案する。参照記事の秒数、Component Pattern、Navigation の規模をそのままコピーしない。
+5. **Explain**：採用した判断と理由、比較した代替案、実際に検証した内容を PR に残す。参考サイトを読んだことを、UX の改善効果を実証したことと混同しない。
+
+初回の UX Audit では、**Pencil & Paper を基本**とし、Navigation / Form Flow には GOV.UK、Visual Hierarchy / Consistency には Refactoring UI を必要に応じて併用します。Loading / Notification の問題が観察されれば Carbon、具体的な Accessibility の実装判断が必要なら W3C APG、入力検証の問題なら Baymard、独自 Widget の場合は Inclusive Components へ進みます。**資料を集めるために UX 改善や実装を遅らせません。**
+
 ## 8. 実際の User Journey と非同期 UX
 
 ### TravelPlanner の観察候補
