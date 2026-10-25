@@ -23,17 +23,17 @@
 
 ### Codex の集計上の注意
 
-\`scripts/codex-metrics.mjs\` は \`session_meta.payload.cwd\` によって対象リポジトリのセッションを選び、\`event_msg\` / \`token_count\` の**累積値の差分**を集計します。全イベントの累積値を単純加算しません。Cached Input は Input の内数、Reasoning Output は Output の内数として扱い、二重計上しません。
+`scripts/codex-metrics.mjs` は `session_meta.payload.cwd` によって対象リポジトリのセッションを選び、`event_msg` / `token_count` の**累積値の差分**を集計します。全イベントの累積値を単純加算しません。Cached Input は Input の内数、Reasoning Output は Output の内数として扱い、二重計上しません。
 
 同じ Session ID の重複はできる範囲で除外しますが、Fork / Archive、別の Working Tree、欠損ログ、非標準クライアントなどで不完全になる場合があります。Subagent ごとの利用量を正確に分割できる保証はありません。
 
 ## 実行方法（macOS ローカル）
 
-**前提条件：** Node.js 22 以上、対象リポジトリを読み取れる認証済み GitHub CLI（\`gh\`）、アクセス可能な Codex セッションログ。
+**前提条件：** Node.js 22 以上、対象リポジトリを読み取れる認証済み GitHub CLI（`gh`）、アクセス可能な Codex セッションログ。
 
 リポジトリのルートで実行します。
 
-\`\`\`bash
+```bash
 # 直近90日・最大40 PR と、対象 Repository の Codex セッションを集計
 node scripts/codex-metrics.mjs --repo-dir "$PWD"
 
@@ -49,25 +49,25 @@ node scripts/codex-metrics.mjs --local-only --json
 
 # 実装の単体テスト
 node --test scripts/tests/codex-metrics.test.mjs
-\`\`\`
+```
 
-デフォルトでは現在の作業ディレクトリを対象とします。\`--repo-dir\` で別ディレクトリを指定でき、\`--extra-repo-dir\` を繰り返して別 Worktree を追加できます。\`CODEX_HOME\` が設定されていればそこを、それ以外では \`~/.codex/sessions\` と \`~/.codex/archived_sessions\` を参照します。
+デフォルトでは現在の作業ディレクトリを対象とします。`--repo-dir` で別ディレクトリを指定でき、`--extra-repo-dir` を繰り返して別 Worktree を追加できます。`CODEX_HOME` が設定されていればそこを、それ以外では `~/.codex/sessions` と `~/.codex/archived_sessions` を参照します。
 
-\`--output\` を指定したときだけファイルへ保存します。\`.codex-metrics/\` は \`.gitignore\` 対象です。GitHub の履歴は実行ごとに再取得するため、毎 PR の手入力も、初期段階でのデータベース運用も不要です。
+`--output` を指定したときだけファイルへ保存します。`.codex-metrics/` は `.gitignore` 対象です。GitHub の履歴は実行ごとに再取得するため、毎 PR の手入力も、初期段階でのデータベース運用も不要です。
 
 ## 導入前と導入後の比較
 
-実際に Coordinator 体制の運用を開始した日を、一度だけ \`--cutover\` で指定します。**PR #47 の作成日やマージ日を機械的に導入日とはしません。**
+実際に Coordinator 体制の運用を開始した日を、一度だけ `--cutover` で指定します。**PR #47 の作成日やマージ日を機械的に導入日とはしません。**
 
-\`\`\`bash
+```bash
 # YYYY-MM-DD を、実際の運用開始日へ置き換える
 node scripts/codex-metrics.mjs \
   --since 2026-09-01 \
   --cutover YYYY-MM-DD \
   --output .codex-metrics/report.json
-\`\`\`
+```
 
-環境変数 \`CODEX_METRICS_CUTOVER\` でも指定できます。\`--cutover\` がなければ分類は \`unclassified\`、指定した場合は GitHub PR の**作成日**を基準に \`baseline\`（開始前）と \`pilot\`（開始以降）を集計します。切替日をまたいで継続した PR は両方式が混ざり得るため、単純に一方の成果とは断定できません。
+環境変数 `CODEX_METRICS_CUTOVER` でも指定できます。`--cutover` がなければ分類は `unclassified`、指定した場合は GitHub PR の**作成日**を基準に `baseline`（開始前）と `pilot`（開始以降）を集計します。切替日をまたいで継続した PR は両方式が混ざり得るため、単純に一方の成果とは断定できません。
 
 Codex のトークンは**各イベントの UTC 日付**で集計します。現行実装では Session → PR → Role の完全な対応付けを保証していません。したがって「総トークン ÷ PR 数」を精密な PR 単価として扱ったり、特定 Agent のトークン削減率を断定したりしません。
 
@@ -85,7 +85,7 @@ Codex のトークンは**各イベントの UTC 日付**で集計します。�
 
 生の Prompt、ツール結果、GitHub App Private Key はレポートに含めず、セッションログ自体をアップロードしません。ただし、レポートの PR タイトルなどにも非公開情報が含まれる可能性があるため、集計結果はまずローカルで管理し、公開前に内容を確認してください。
 
-Codex の OpenTelemetry は**現段階では不要**です。後から有効にする場合、利用する Codex クライアントと設定スコープを確認してください。少なくともこのプロジェクトの \`.codex/config.toml\` に計測設定を置いたからといって、必ず全 Session のテレメトリーが取得できるとは見なしません。
+Codex の OpenTelemetry は**現段階では不要**です。後から有効にする場合、利用する Codex クライアントと設定スコープを確認してください。少なくともこのプロジェクトの `.codex/config.toml` に計測設定を置いたからといって、必ず全 Session のテレメトリーが取得できるとは見なしません。
 
 ### 導入後に確認すべきこと
 

@@ -10,7 +10,7 @@
 
 ## 体制と責務
 
-\`\`\`text
+```text
 ChatGPT Architect ── 方針提示・重要な判断・最終レビュー
         │
         ▼
@@ -21,7 +21,7 @@ Codex Coordinator ── 委譲・議論調整・進捗管理・引き継ぎ
         │
         ▼
 Architect ── 未解決論点の裁定・最終マージ判断
-\`\`\`
+```
 
 | 役割 | 主な責務 | 行わないこと |
 |---|---|---|
@@ -54,10 +54,10 @@ Architect ── 未解決論点の裁定・最終マージ判断
 
 | 対象 | 原則 |
 |---|---|
-| CSS / SCSS、Vue \`<style>\`、Semantic HTML、ARIA | 編集可 |
-| Vue \`<template>\`、Layout、Presentational Component | 編集可 |
-| \`v-if\` / \`v-for\` / \`v-model\`、Component の組み合わせ | **Application Semantics を変えない範囲**で編集可 |
-| Vue \`<script setup>\`、Presenter、ViewModel | 原則 Developer が担当 |
+| CSS / SCSS、Vue `<style>`、Semantic HTML、ARIA | 編集可 |
+| Vue `<template>`、Layout、Presentational Component | 編集可 |
+| `v-if` / `v-for` / `v-model`、Component の組み合わせ | **Application Semantics を変えない範囲**で編集可 |
+| Vue `<script setup>`、Presenter、ViewModel | 原則 Developer が担当 |
 | UseCase / Execution / Domain / Infrastructure / HTTP Schema | Designer は独断変更しない |
 
 Designer が UX 上必要な動作変更に気づいた場合、問題点・提案・理由を共有し、Developer と実装を調整します。Command 実行条件、Form Validation の意味、Execution Lifecycle、Error Semantics、状態の二重管理は禁止事項として維持します。
@@ -68,15 +68,15 @@ Browser を使える場合は Desktop / Mobile、Keyboard / Focus、レスポン
 
 ## GitHub 操作と Bot Identity
 
-Agent の会話 Thread と GitHub の投稿 identity は別です。専用の helper → \`workflow_dispatch\` → Actions 内で GitHub App installation token を発行する経路を使用します。
+Agent の会話 Thread と GitHub の投稿 identity は別です。専用の helper → `workflow_dispatch` → Actions 内で GitHub App installation token を発行する経路を使用します。
 
 | 役割 | Bot | 主要な経路 |
 |---|---|---|
-| Developer | \`gachakra-cdx-develop[bot]\` | \`cdx-develop.yml\`、\`scripts/cdx-develop*.sh\` |
-| Reviewer | \`gachakra-cdx-review[bot]\` | \`cdx-review.yml\`、\`scripts/cdx-review*.sh\` |
-| Designer | \`gachakra-cdx-design[bot]\` | \`cdx-design.yml\`、\`scripts/cdx-design*.sh\` |
+| Developer | `gachakra-cdx-develop[bot]` | `cdx-develop.yml`、`scripts/cdx-develop*.sh` |
+| Reviewer | `gachakra-cdx-review[bot]` | `cdx-review.yml`、`scripts/cdx-review*.sh` |
+| Designer | `gachakra-cdx-design[bot]` | `cdx-design.yml`、`scripts/cdx-design*.sh` |
 
-Developer は移行中、旧 \`gachakra-cdx-dev[bot]\` と \`cdx-dev*\` の経路が併存します。詳細な順序は [Bot 移行手順](codex-github-app-migration.md) を参照してください。
+Developer は移行中、旧 `gachakra-cdx-dev[bot]` と `cdx-dev*` の経路が併存します。詳細な順序は [Bot 移行手順](codex-github-app-migration.md) を参照してください。
 
 独立した従来の Codex チャットでは、開始時の役割を固定します。**Coordinator 運用に限り、明示的に委譲した役割に応じて専用経路を呼び分けます。** Coordinator 自身に任意の Bot なりすまし権限を与える設計ではありません。
 
@@ -84,7 +84,7 @@ Developer は移行中、旧 \`gachakra-cdx-dev[bot]\` と \`cdx-dev*\` の経�
 - Commit / Push は、**対象 PR ごとにユーザーの明示的な許可**を必要とする。相談や実装依頼だけでは許可と見なさない。
 - Workflow が対象 PR / Branch / HEAD SHA と許可済み Operation を検証する。Merge、APPROVE、REQUEST_CHANGES、任意 API 書き込みは追加しない。
 - Bot の操作が失敗しても、別 identity や個人 token へ勝手に切り替えない。
-- Designer 用 Workflow は \`.github/\`、\`.codex/\`、\`scripts/\`、ルート \`AGENTS.md\`、\`docs/agent/\` への変更を投稿できないようにする。これはレビューの代替ではない。
+- Designer 用 Workflow は `.github/`、`.codex/`、`scripts/`、ルート `AGENTS.md`、`docs/agent/` への変更を投稿できないようにする。これはレビューの代替ではない。
 
 ## 議論・履歴・継続コンテキスト
 
@@ -96,7 +96,7 @@ Developer は移行中、旧 \`gachakra-cdx-dev[bot]\` と \`cdx-dev*\` の経�
 
 設計議論 PR と後続の実装 PR はリンクして、なぜその判断に至ったかを追えるようにします。Coordinator の要約だけを唯一の履歴にはしません。
 
-\`.codex/agents/*.toml\` は**役割定義の永続化**であり、**サブエージェントの会話 Thread が PR をまたいで自動的に継続される保証ではありません**。実際に使用する Codex クライアントで再利用・スレッド閲覧・Browser/Tool 利用・共有 Workspace を検証し、確認できるまでは独立チャットも運用可能なまま維持します。
+`.codex/agents/*.toml` は**役割定義の永続化**であり、**サブエージェントの会話 Thread が PR をまたいで自動的に継続される保証ではありません**。実際に使用する Codex クライアントで再利用・スレッド閲覧・Browser/Tool 利用・共有 Workspace を検証し、確認できるまでは独立チャットも運用可能なまま維持します。
 
 ## Coordinator から Architect への引き継ぎ
 
