@@ -454,7 +454,8 @@ jobs:
           git apply --binary --check "$patch_file"
           git apply --binary "$patch_file"
           git add -A
-          # Prevent the Design App from publishing credential/agent automation changes.
+          # Do not detect renames: inspect both the deleted source and added target.
+          # A protected policy file renamed outside its directory must still be denied.
           while IFS= read -r -d '' path; do
             case "$path" in
               .github/*|.codex/*|scripts/*|AGENTS.md|docs/agent/*)
@@ -462,7 +463,7 @@ jobs:
                 exit 65
                 ;;
             esac
-          done < <(git diff --cached --name-only -z)
+          done < <(git diff --cached --no-renames --name-only -z)
 
           if git diff --cached --quiet; then
             echo "Patch produced no staged changes." >&2

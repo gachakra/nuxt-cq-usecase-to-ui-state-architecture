@@ -83,6 +83,32 @@ test('GitHub metrics count human comments, reviews and commits after review', ()
   assert.equal(summarizePhases([row]).baseline.median_elapsed_to_merge_hours, 48);
 });
 
+
+test('phase median is correct for zero, odd and even merged PR counts', () => {
+  const record = (hours) => ({
+    phase: 'pilot', merged: true, elapsed_to_merge_hours: hours,
+    review_submissions: 0, commits_after_first_review: 0, human_comments: 0, ci_failed_runs: 0,
+  });
+  assert.equal(summarizePhases([]).pilot.median_elapsed_to_merge_hours, null);
+  assert.equal(summarizePhases([record(5)]).pilot.median_elapsed_to_merge_hours, 5);
+  assert.equal(summarizePhases([record(10), record(2)]).pilot.median_elapsed_to_merge_hours, 6);
+  assert.equal(summarizePhases([record(8), record(2), record(4)]).pilot.median_elapsed_to_merge_hours, 4);
+  assert.equal(summarizePhases([record(10), record(2), record(4), record(6)]).pilot.median_elapsed_to_merge_hours, 5);
+});
+
+test('phase CI metrics preserve unknown values instead of reporting zero failures', () => {
+  const row = (failures) => ({
+    phase: 'baseline', merged: false, elapsed_to_merge_hours: null,
+    review_submissions: 0, commits_after_first_review: 0, human_comments: 0,
+    ci_failed_runs: failures,
+  });
+  assert.equal(summarizePhases([row(0)]).baseline.failed_ci_runs, 0);
+  assert.equal(summarizePhases([row(2), row(1)]).baseline.failed_ci_runs, 3);
+  assert.equal(summarizePhases([row(null)]).baseline.failed_ci_runs, null);
+  assert.equal(summarizePhases([row(0), row(null)]).baseline.failed_ci_runs, null);
+  assert.equal(summarizePhases([]).baseline.failed_ci_runs, 0);
+});
+
 test('invalid limit/date is rejected; local-only requires no GitHub connection', () => {
   assert.throws(() => parseArgs(['--limit', 'not-a-number']));
   assert.throws(() => parseArgs(['--since', 'today']));

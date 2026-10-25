@@ -33,6 +33,16 @@ Architect ── 未解決論点の裁定・最終マージ判断
 
 3専門 Agent は担当範囲を分担しますが、**設計に意見を持つ権利・責任は同格**です。合理的な根拠があれば担当領域を越えて問題を指摘できます。一方、無理に反論を作ったり、形式上の全員一致を演出したりしません。
 
+## Reviewer の Sandbox と実行時権限
+
+Reviewer の `.codex/agents/reviewer.toml` には `sandbox_mode = "read-only"` を設定します。これは Codex の Custom Agent 設定でサポートされる指定です。ただし、**親 Coordinator の実行時 Sandbox / Approval の override がサブエージェントへ再適用されることがあり、設定ファイルだけで常に OS レベルの読み取り専用を保証するものではありません**。
+
+- Consultation-only および通常の Review では、実際の Sandbox 設定に関係なく、Reviewer にソース編集・Commit・Push・PR mutation を行わせない。これは Agent への行動指示であり、技術的な書き込み権限の遮断と混同しない。
+- 強制された読み取り専用を必要とする運用では、親 Turn の権限モード・実行経路を含めて制限し、使用する Codex クライアントで実効 Sandbox を検証する。
+- Review 投稿が許可された場合でも、別 Identity や個人 Token で代替せず、専用の GitHub App Workflow に委譲する。Sandbox のために実行できない場合は失敗を報告する。
+
+参考：[Codex Subagents — Approvals and sandbox controls](https://learn.chatgpt.com/docs/agent-configuration/subagents#approvals-and-sandbox-controls) / [Custom agent file schema](https://learn.chatgpt.com/docs/agent-configuration/subagents#custom-agent-file-schema)。Codex 実機による検証は導入時の未完了項目です。
+
 ## 相談と実装は別の Operation
 
 「Reviewer の意見だけ聞きたい」「Designer に UI 改善案だけ出してほしい」などは **Consultation-only（読み取り専用）**です。この場合はコード編集・Commit / Push・PR 作成・GitHub Comment / Review 投稿・仕様の自動確定を行いません。指名された役割だけを呼び出します。

@@ -185,11 +185,17 @@ export function summarizePhases(prs) {
     output[phase] = {
       prs: rows.length,
       merged_prs: merged.length,
-      median_elapsed_to_merge_hours: ordered.length ? ordered[Math.floor((ordered.length - 1) / 2)] : null,
+      median_elapsed_to_merge_hours: ordered.length
+        ? (ordered[Math.floor((ordered.length - 1) / 2)] + ordered[Math.floor(ordered.length / 2)]) / 2
+        : null,
       review_submissions: rows.reduce((n, r) => n + r.review_submissions, 0),
       commits_after_first_review: rows.reduce((n, r) => n + r.commits_after_first_review, 0),
       human_comments: rows.reduce((n, r) => n + r.human_comments, 0),
-      failed_ci_runs: rows.reduce((n, r) => n + r.ci_failed_runs, 0),
+      // A missing CI history is not evidence of zero failures. Keep phase metrics unknown
+      // even when only some PRs have unavailable Actions access.
+      failed_ci_runs: rows.some((r) => r.ci_failed_runs == null)
+        ? null
+        : rows.reduce((n, r) => n + r.ci_failed_runs, 0),
     };
   }
   return output;
