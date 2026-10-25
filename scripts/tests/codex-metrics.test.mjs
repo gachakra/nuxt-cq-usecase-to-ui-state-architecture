@@ -84,6 +84,16 @@ test('GitHub metrics count human comments, reviews and commits after review', ()
 });
 
 
+test('historical Dev and current Develop actors retain the same analytics role', () => {
+  const comments = ['gachakra-cdx-dev[bot]', 'gachakra-cdx-develop[bot]']
+    .map((login) => ({ user: { login, type: 'Bot' } }));
+  const row = summarizePullRequest({
+    pr: { number: 55 }, reviews: [], comments, commits: [], runs: [], cutover: '2026-10-26',
+  });
+  assert.equal(row.bot_activity.developer, 2);
+  assert.equal(row.human_comments, 0);
+});
+
 test('phase median is correct for zero, odd and even merged PR counts', () => {
   const record = (hours) => ({
     phase: 'pilot', merged: true, elapsed_to_merge_hours: hours,

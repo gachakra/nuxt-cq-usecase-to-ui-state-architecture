@@ -86,7 +86,7 @@ fi
 if [[ "${1:-}" == '--validate-only' ]]; then
   exit 0
 fi
-if [[ "${APP_SLUG:-}" != 'gachakra-cdx-develop' && "${APP_SLUG:-}" != 'gachakra-cdx-dev' ]]; then
+if [[ "${APP_SLUG:-}" != 'gachakra-cdx-develop' ]]; then
   echo "Unexpected GitHub App slug: ${APP_SLUG:-}" >&2
   exit 65
 fi
