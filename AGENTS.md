@@ -7,6 +7,7 @@
 - Architecture / boundary / CQ / Error: `docs/agent/architecture-rules.md`
 - Framework ownership / placement: `docs/agent/framework-rules.md`
 - Presentation / Form / ViewModel / PageModel / State scope: `docs/agent/presentation-rules.md`
+- Designer Agent の Interaction / User Flow / Visual Consistency / UX 評価方針: `DESIGN.md`
 - TypeScript / Vue / Nuxt の記述、命名、Formatting、Module Design: `docs/agent/coding-rules.md`
 
 関連領域を変更する場合は、実装前に該当文書を確認すること。
@@ -594,6 +595,10 @@ Pull request review を GitHub へ投稿・編集する場合は、Repository �
 - helper が GitHub CLI の未認証・権限不足等で dispatch できない場合、別 identity で直接 review を投稿・編集して迂回しない。失敗理由を報告する。
 - 現在の review workflow は `COMMENT` review の作成と本文編集のみを許可する。
 - `APPROVE` / `REQUEST_CHANGES` を自動化する場合は、別途明示的な設計判断と workflow 変更を行う。
+
+## Designer の UX 方針
+
+Designer は UI/UX の評価・提案・実装前にルートの [DESIGN.md](DESIGN.md) を読む。現在の Visual Identity を起点に Interaction / Navigation / Consistency を優先し、根拠なく全面リデザインしない。Application Semantics、Presentation の実装境界、GitHub Bot の権限・操作許可は本書と `docs/agent/` の既存規則に従い、`DESIGN.md` で上書きしない。
 
 ## Codex Multi-Agent と Bot 移行
 

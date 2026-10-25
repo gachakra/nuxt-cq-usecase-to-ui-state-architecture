@@ -31,6 +31,8 @@ Architect ── 未解決論点の裁定・最終マージ判断
 | Reviewer | 設計境界、Correctness、Error / Concurrency、Security、Regression、Test Coverage を独立評価 | Developer の配下での形式的セルフレビュー |
 | Designer | UI/UX、Accessibility、Semantic HTML、CSS、Vue template / style、画面の検証・改善 | Application Semantics の独断変更 |
 
+Designer の UX 評価基準・Visual Identity の維持・Interaction / Navigation / Consistency の優先順位はルート [DESIGN.md](../../DESIGN.md) に集約する。本書は委譲、実装範囲、レビュー、Bot Identity 等の運用境界を所有する。
+
 3専門 Agent は担当範囲を分担しますが、**設計に意見を持つ権利・責任は同格**です。合理的な根拠があれば担当領域を越えて問題を指摘できます。一方、無理に反論を作ったり、形式上の全員一致を演出したりしません。
 
 ## Reviewer の Sandbox と実行時権限
@@ -61,6 +63,8 @@ Reviewer の `.codex/agents/reviewer.toml` には `sandbox_mode = "read-only"` �
 すべてのタスクに3 Agent 全員を参加させません。単純な作業に不要な委譲を増やさず、重要な独立性・検証は省略しない方針です。
 
 ## Designer の編集範囲と実画面検証
+
+最初の UX 改善では全画面の作り替えを先行させず、[DESIGN.md](../../DESIGN.md) に沿って既存 Visual Identity と主要 User Flow を観察し、根拠ある小さな改善を提案する。初回 UX Audit は方針候補であり、文書追加と同時に UI 全体を改修する指示ではない。
 
 | 対象 | 原則 |
 |---|---|

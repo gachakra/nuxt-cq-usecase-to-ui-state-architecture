@@ -6,6 +6,7 @@
 
 | 文書 | 内容 | 主な読者 |
 |---|---|---|
+| [Design Principles / UX Guidelines](../../DESIGN.md) | 既存ビジュアルを活かした Interaction・User Flow・Visual Consistency の判断と UX Audit | Designer・Developer・Architect |
 | [Codex Multi-Agent 運用](codex-orchestration.md) | Coordinator / Developer / Reviewer / Designer の責務、相談と実装の区別、議論・レビュー・履歴の扱い | Architect・全 Agent |
 | [GitHub App / Bot 移行](codex-github-app-migration.md) | Developer Bot の `dev → develop` リネーム、Designer Bot の準備、Actions 設定と移行順序 | Repository 管理者・Coordinator |
 | [開発体制の定量計測](codex-metrics.md) | 追加の AI 推論を使わない Codex / GitHub 集計、実行コマンド、比較方法、計測の限界 | Architect・運用担当 |
@@ -14,7 +15,7 @@
 | [Presentation Rules](presentation-rules.md) | UI / Presentation の責務と状態利用 | Developer・Designer |
 | [Coding Rules](coding-rules.md) | 命名、Import、実装規約 | 実装担当 |
 
-共通の入口はリポジトリ直下の [AGENTS.md](../../AGENTS.md) です。アプリケーションの確定した設計仕様は [Architecture Specification](../architecture/README.md) を参照します。**本ディレクトリの運用文書は、確定済みのアーキテクチャ契約を上書きしません。**
+共通の入口はリポジトリ直下の [AGENTS.md](../../AGENTS.md) です。 Designer の UX 判断基準はルートの [DESIGN.md](../../DESIGN.md) に集約し、Codex の役割 / GitHub 権限と Presentation の実装規約とは分離します。アプリケーションの確定した設計仕様は [Architecture Specification](../architecture/README.md) を参照します。**本ディレクトリの運用文書は、確定済みのアーキテクチャ契約を上書きしません。**
 
 ## 導入状態
 

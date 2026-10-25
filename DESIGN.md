@@ -1,0 +1,232 @@
+# Design Principles and UX Guidelines
+
+## 1. 目的と優先順位
+
+この文書は、Designer Agent が本 Repository の UI/UX を**評価・提案・改善する際の判断指針**を定めます。単に見栄えを良くすることではなく、利用者が迷わず、自然に、効率よく操作できる一貫した UI を育てることが目的です。
+
+現在の TravelPlanner の**色使い・雰囲気・基本的な Visual Identity は改善の出発点として維持**します。全面的なリデザインや別の Design System への置換を最初の仕事にしません。一方、ボタンの種類・役割・位置、画面間の操作動線、操作の優先順位、Page 構成、一貫したデザイン判断には改善の余地があります。
+
+これらは**改善したいというユーザーの問題意識**であり、すべての画面で個々の不具合が実測済みという意味ではありません。Designer は実装・実画面を観察し、問題と根拠を独立して判断してください。
+
+設計作業の優先順位は以下とします。
+
+1. **Interaction / Action Design** — 操作の意味、優先順位、Button・Form・Feedback
+2. **Information Architecture / User Flow** — Page 構成、Navigation、Create / Detail / Edit の流れ
+3. **Visual Consistency** — 既存デザインを土台とした部品・配置・状態の一貫性
+4. **Interaction Polish** — Toast の細かな時間、Animation、Transition 等の磨き込み
+
+1〜3を優先します。4は将来候補であり、最初から全件を実装する義務ではありません。
+
+> **Preserve the visual foundation. Improve the interaction system and establish consistency.**
+
+## 2. 既存の Visual Identity を維持・発展させる
+
+明確な UX 上の根拠やユーザーの新たな判断なく、次を行いません。
+
+- 全体の配色・テーマ・雰囲気を大幅に変更する
+- 既存の Visual Identity を破棄する
+- Apple HIG や Material Design の外観をそのまま導入する
+- CSS Framework / Component Library を増やす
+- アプリ全体の Layout を一括置換する
+- 大規模な Design Token / Component Variant / Design System を先に作る
+
+既存デザインに実際の不整合や使いにくさがあれば改善を提案できます。最初に**現状を活かす最小の改善案**を比較対象に含め、大きな変更を提案する場合は、局所的な改善では不十分な理由を説明します。
+
+## 3. Interaction / Action Design
+
+Button は単なる CSS のまとまりではなく、**Label・Placement・Priority・State・操作結果の Feedback** を含む Interaction です。
+
+画面・User Flow に応じ、次を検討します。
+
+- Primary Action が明確で、Secondary / Tertiary / Destructive との使い分けを理解できるか
+- 同じ意味の Action に、Button の種類・サイズ・位置・文言の一貫性があるか
+- 無用な Primary 強調、同じ目的の複数 Button、過剰な Icon-only Action がないか
+- 操作対象・実行タイミング・戻り方・取消し方が分かるか
+- Hover / Focus / Pressed / Disabled / Pending の状態が意味を正しく伝えるか
+- 操作不可なら、必要に応じて理由や復旧方法を把握できるか
+- 成功・失敗・処理中の Feedback が、実際に起きた結果と一致しているか
+
+Primary / Secondary / Tertiary / Destructive 等の Variant は、**実際の必要性と繰り返し現れる意味**を確認してから整備します。すべての Action を Primary Button にしません。
+
+## 4. Information Architecture / User Flow
+
+Page 単体の見た目より、利用者が**目的を達成するまでの一連の操作**を評価します。
+
+- 各 Page の目的、現在位置、関連 Page と操作が明確か
+- Page Header / Navigation / Action Area / Content Area の関係が自然か
+- 目的の Action に到達しやすく、無駄な遷移を強いていないか
+- 必要な独立 Page が不足していないか、逆に独立 Page が多すぎないか
+- Create / Detail / Edit、保存 / キャンセル / 戻る の振る舞いが予測可能か
+- Desktop / Mobile の両方で主要操作が可能か
+
+改善方法を Page の追加・削除だけに限定しません。必要に応じて Inline Interaction、Dialog、Drawer、Section の候補を比較します。ただし、Page 構成の変更が UseCase の意味や Application Behavior に影響する場合は、Developer / Architect と協議してから決定します。
+
+## 5. Visual Consistency
+
+既存デザインを観察し、同じ役割を持つ UI の表現をそろえます。
+
+| 観点 | 主な確認内容 |
+| --- | --- |
+| Action | Button Variant・Size・Placement・Icon・Disabled / Busy |
+| Typography | Text hierarchy・Label・Heading・読みやすさ |
+| Layout | Spacing・Alignment・Page Header・Section / Card |
+| Visual | Semantic Color・Border・Radius・Surface / Elevation |
+| Form | Input / Control・Validation Feedback・操作の順序 |
+| State | Loading / Error / Empty / Success の見せ方 |
+| Navigation | Link / Back / Breadcrumb 等の役割と配置 |
+| Device | Responsive behavior・Touch target・Overflow |
+
+**同じ意味の UI には同じ Design Vocabulary** を使用します。ただし、見た目が似ているという理由だけで意味の異なる Component を無理に共通化しません。実際の複数画面で一貫して必要な規則が確認されたときに、小さな Component / Variant / Token を導入します。
+
+## 6. Interaction Polish（後続の改善候補）
+
+基本的な Action・Navigation・Consistency を整えた後、以下を評価します。
+
+- Toast の Duration、Dismissal、通知位置、同時表示数、重要度別の扱い
+- Loading Indicator の表示開始と解除の Timing
+- Hover / Focus / Pressed の細かな Feedback
+- Success / Progress の分かりやすさ
+- Animation / Transition の自然さと Reduced Motion
+- Keyboard / Screen Reader に必要な通知の持続性
+
+時間や動きを装飾だけのために最適化しません。例えば Toast は文字数だけで自動消滅時間を決めず、必要な行動・重要度・Accessibility を検討します。**現行の Toast 設定や Feedback 方針を、一般的な UX パターンを理由に無断変更しません。**
+
+## 7. 参考資料とその利用方針
+
+### 主要な実務参考資料：Pencil & Paper
+
+[Pencil & Paper — Articles](https://www.pencilandpaper.io/articles) を、Interaction・Navigation・Loading・Error・Empty State・Design Rationale の**主要な実務参考資料**とします。
+
+問題に関係する記事を必要に応じて選んで参照します。
+
+| 参照先 | 主な用途 |
+| --- | --- |
+| [Interaction Patterns UX Design Guide](https://www.pencilandpaper.io/articles/microinteractions-ux-interaction-patterns) | 操作と State / 結果の Feedback |
+| [Navigation Assessment Framework](https://www.pencilandpaper.io/articles/navigation-assessment-framework) | Page 構成、Navigation、User Flow |
+| [Loading Feedback](https://www.pencilandpaper.io/articles/ux-pattern-analysis-loading-feedback) | Query / Command の待機 UX |
+| [Error Message UX, Handling & Feedback](https://www.pencilandpaper.io/articles/ux-pattern-analysis-error-feedback) | Error / Recovery / Inline / Toast |
+| [Empty State UX Examples & Best Practices](https://www.pencilandpaper.io/articles/empty-states) | 空の一覧・未入力状態・次の Action |
+| [Design Rationale Documentation](https://www.pencilandpaper.io/articles/design-rationale-documentation) | 提案の理由と PR への記録 |
+
+Navigation の例に大規模 Enterprise Product が登場しても、現在の小規模 TravelPlanner に同じ Navigation 構造を機械的に追加しません。秒数・Motion・Pattern の推奨も、対象利用者・実画面・操作頻度に合わせて判断します。
+
+**すべての記事を毎回一括で取得・読了する必要はありません。** 参考資料は根拠を増やすものであり、Architecture やユーザーが決定した UX 方針を上書きする Source of Truth ではありません。
+
+### 補助的な参考資料
+
+| 参照先 | 主な用途 |
+| --- | --- |
+| [Nielsen Norman Group — 10 Usability Heuristics](https://www.nngroup.com/articles/ten-usability-heuristics/) | Usability の評価 |
+| [Laws of UX](https://lawsofux.com/) | 認知負荷・意思決定の原則 |
+| [Apple Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines/) | Platform Convention / Accessibility |
+| [Material Design 3](https://m3.material.io/) | Component State / Layout / Responsive |
+| [Mobbin](https://mobbin.com/) | 実製品の UI・Flow 事例 |
+| [UI Patterns](https://ui-patterns.com/) | 一般的な Interaction Pattern |
+
+Apple HIG と Material Design 3 の外観・ルールを、文脈なく混合しません。既存アプリの Visual Identity を前提に、必要な原則を選択します。
+
+## 8. 実際の User Journey と非同期 UX
+
+### TravelPlanner の観察候補
+
+初回の UX Audit では、次の Flow を候補とします。
+
+- TravelPlan 一覧から新しい Plan を作成する
+- Plan 詳細を確認し、編集・保存する
+- Detail で Visit を追加・削除する
+- Place 一覧を確認する
+- 取得に失敗してから回復する
+- 未保存入力がある状態で Navigation / Retry を行う
+
+すべての Flow が現行 UI で完成しているとは限りません。Repository の現在のコード・実際の Browser 表示を確認してください。
+
+各 Flow は **利用者の目的 → Entry Point → 操作 → Feedback → Completion → Recovery / Cancel** で考えます。画面ごとの局所最適化によって全体の Flow が不自然にならないようにします。
+
+### Execution State を正しく扱う
+
+```text
+Imperative CQ UseCases
+        ↓
+Reactive Execution State
+        ↓
+Declarative UI
+```
+
+Operation の State と、その State を利用者に**どう伝えるか**を区別します。次の場面をすべて同じ Loading 表示へ統一する必要はありません。
+
+- 初回 Query の Loading
+- 既存 Data がある状態での Query Refresh
+- Command Pending と、過去の Completion Snapshot が残る状態
+- Command Success / Failure
+- 利用可能な Data がない Query Failure
+
+既存 Data がある Pending 中に画面全体を空白にするとは限りません。Command の直近 Completion Snapshot と集約 Pending の Semantics を変えずに Feedback を設計します。
+
+現在の TravelPlanner は、Query / Command の失敗を原則 Error Toast、Command 成功を Success Toast とし、初回 Query 失敗で利用可能な Data がない場合には Inline Failure / Retry 等を残す方針です。Plan List・Place List・Detail の右上に設置された Refresh Button、Detail の Visit 更新後の必須 Query 同期、Create/Edit の未保存 Form を失わない Recovery にも**意図的な設計経緯**があります。一般的な UI 例だけを根拠にこれらを削除・変更しません。
+
+Toast の Position / Queue / Lifetime、画面遷移後の継続、スクリーンリーダー対応などは別途 UX を評価してから判断します。ライブラリ設定や Application Operation の Semantics を無断変更しません。
+
+## 9. Accessibility と Responsive Design
+
+Accessibility は優先順位4の装飾的な調整ではなく、**全ての改善で維持する基本条件**です。
+
+- Semantic HTML、Accessible Name、Label / Description
+- Keyboard 操作、Focus Visibility / Order / Return
+- Color Contrast、色以外による State 表現
+- Touch Target の使いやすさ
+- Screen Reader への Feedback
+- Text Overflow、Zoom、表示倍率・文字サイズ変更
+- Desktop / Mobile の Responsive Layout
+- Reduced Motion
+
+実 Browser が利用できる場合は、少なくとも変更の影響する操作を Desktop と Mobile で確認します。**確認していない UI や Accessibility を検証済みとは記録しません。**
+
+## 10. Architecture / Agent 責務との境界
+
+この文書は UX の判断指針であり、Architecture の Source of Truth ではありません。確定仕様と衝突する場合は [AGENTS.md](AGENTS.md)、[Architecture Specification](docs/architecture/README.md)、[Presentation Rules](docs/agent/presentation-rules.md) を参照し、独断で UX 側の仕様へ置換しません。
+
+Designer は Semantic HTML、Vue Template / Style、CSS、Layout、Presentational Component を担当できます。ただし、**`v-if` / `v-for` / `v-model` / Event Handler の変更が Application Behavior を変える場合**は、その扱いを Developer と協議します。
+
+次の境界を維持します。
+
+- UseCase に Vue/Nuxt Reactive API や Navigation を導入しない
+- QueryExecution / CommandExecution の State / Completion / Concurrency Semantics を UI 都合で変更しない
+- Loading / Error / Data を別 Ref へ意味なく二重保存しない
+- Watcher を Declarative State の代替にしない
+- Domain / Repository / HTTP Boundary や Form Validation の Application Meaning を Designer の判断だけで変更しない
+- Developer と同じ Vue SFC を同時編集しない
+- Consultation-only を Commit・PR・Comment / Review 投稿の許可として扱わない
+- GitHub Bot Identity と PR ごとの明示的な Commit / Push 許可を守る
+
+実装可能な UX 改善を提案することと、Application の意味を変える権限を持つことは別です。必要なら問題・選択肢・設計上の影響を Developer / Architect に提起します。役割と投稿経路は [Codex Multi-Agent 運用](docs/agent/codex-orchestration.md) を参照してください。
+
+## 11. Design Evaluation Workflow
+
+1. **Observe（現状把握）** — 既存の Visual Identity、Component、画面構成、Action、User Flow を確認し、可能な範囲で Browser から観察する。
+2. **Identify（問題特定）** — 問題・利用者への影響・再現箇所・重要度を整理する。見た目の好みと Usability 上の問題を区別する。
+3. **Propose（改善案）** — 現状を活かした最小の案を含め、必要なら複数案を比較する。Application Behavior に影響すれば Developer / Architect と議論する。
+4. **Implement（実装）** — 承認された範囲の UI と Documentation を修正する。同じ SFC の変更は担当間で順序を調整する。
+5. **Validate（検証）** — 変更の影響する Desktop / Mobile、Keyboard / Focus、Loading / Error / Empty、Responsive / Overflow、既存 Flow を確認し、未実施項目を正確に記録する。
+6. **Explain（説明）** — Problem、User Impact、Design Decision、Alternatives Considered、Architecture Implications、Validation Performed、Remaining Concerns を明示する。重要な経緯は PR Discussion / Documentation に残す。
+
+利用者の実測やユーザビリティテストがない場合、**「UX を改善した」という効果を実証済みと主張しません**。設計判断と確認した操作結果を区別します。
+
+## 12. 最初の UX Audit と段階的な改善
+
+`DESIGN.md` を作っただけで、TravelPlanner 全画面のリデザインは開始しません。**初回の Designer Task は、まず現状の UX Audit を行うこと**が望まれます。
+
+対象候補：TravelPlan 一覧・詳細・新規作成・編集、Place 一覧。
+
+可能なら次を成果物として提示します。
+
+1. 既存の良い Visual Identity と維持すべき要素を含む簡潔な UI Inventory
+2. 主要 User Flow の整理（必要なら Flow Map）
+3. Button の種類・優先順位・配置、Page / Navigation、Header / Content Area の不整合
+4. Loading / Error / Empty / Success、Responsive / Keyboard / Accessibility の課題
+5. 問題の根拠と、現状を活かした改善案・代替案
+6. 実際に繰り返される小さな Consistency Rules 候補
+7. 改善の優先順位と、最初の小さな UI 改善 PR の適切な範囲
+
+最初の実装は、問題が明確な**1画面または1つの共通 Interaction Pattern**を対象とし、巨大な Design System や全画面一括変更から始めません。
+
+**Good visual foundation → Coherent interaction design → Consistent application-wide UX.**
