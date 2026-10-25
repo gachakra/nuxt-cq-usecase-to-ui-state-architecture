@@ -62,10 +62,6 @@ const placeQuery = createQueryExecution(
 // ページ内だけの未保存入力。取得前から blank Form を表示し、SSR / hydration を含む
 // 取得 data の反映は Query watcher が行う。Form の存在は取得成功や保存可否を意味しない。
 const form = ref(TravelPlanContentForm.fromPlan(findQuery.data.value))
-// Find / Update の最後の failure を表示し、次の明示的な取得・保存開始で解除する。
-// Place の取得・再試行はこの feedback を変更しない。
-const errorMessage = ref<string>()
-const placeQueryErrorMessage = ref<string>()
 
 const isFetching = computed(() => findQuery.isPending.value)
 const isSaving = computed(() => updateCommand.isPending.value)
@@ -85,11 +81,16 @@ const canEdit = computed(() => (
 ))
 const canEditVisits = computed(() => canEdit.value && placeQuery.isSuccess.value)
 
-const canRefreshPlan = computed(() => !isBusy.value && !updateCommand.isSuccess.value)
+// 初回取得失敗の復旧に限定し、編集中の Form を手動再取得で置き換えない。
+const canRetryPlan = computed(() => (
+  findQuery.isError.value
+  && !isSaving.value
+  && !updateCommand.isSuccess.value
+))
 
 // Plan の取得失敗中でも Place 単独の再試行を許す。保存・遷移中は再取得しない。
-const canRefreshPlaces = computed(() => (
-  !placeQuery.isPending.value
+const canRetryPlaces = computed(() => (
+  placeQuery.isError.value
   && !isSaving.value
   && !updateCommand.isSuccess.value
 ))
@@ -104,22 +105,22 @@ const canSave = computed(() => (
 /* ===== Synchronization / Reactions ===== */
 
 placeQuery.watch({
-  // Nuxt の app:data:refresh 等、Page action 外から同じ Query が回復した場合も解除する。
-  onDataUpdated() {
-    placeQueryErrorMessage.value = undefined
-  },
   onFailure(error) {
-    placeQueryErrorMessage.value = error.userMessage
+    if (import.meta.client) {
+      toast.error(error)
+    }
   },
 })
 
 findQuery.watch({
   onDataUpdated(data) {
-    // 初期取得・ボタン操作による再取得の data で Form を置き換える。
+    // 初回取得と初回失敗からの Retry data で初期化する。編集中の手動 refresh は提供しない。
     form.value = TravelPlanContentForm.fromPlan(data)
   },
   onFailure(error) {
-    errorMessage.value = error.userMessage
+    if (import.meta.client) {
+      toast.error(error)
+    }
   },
 })
 
@@ -135,7 +136,9 @@ updateCommand.watch({
     void navigateTo({ name: 'travel-plan-detail', params: { id: planId } })
   },
   onFailure(error) {
-    errorMessage.value = error.userMessage
+    if (import.meta.client) {
+      toast.error(error)
+    }
   },
 })
 
@@ -146,27 +149,23 @@ async function savePlan(): Promise<void> {
   if (!canSave.value) {
     return
   }
-  errorMessage.value = undefined
-
   await updateCommand.execute(
     planId,
     TravelPlanContentForm.toInput(form.value),
   )
 }
 
-async function refreshPlan(): Promise<void> {
-  if (!canRefreshPlan.value) {
+async function retryPlan(): Promise<void> {
+  if (!canRetryPlan.value) {
     return
   }
-  errorMessage.value = undefined
   await findQuery.refresh()
 }
 
-async function refreshPlaces(): Promise<void> {
-  if (!canRefreshPlaces.value) {
+async function retryPlaces(): Promise<void> {
+  if (!canRetryPlaces.value) {
     return
   }
-  placeQueryErrorMessage.value = undefined
   await placeQuery.refresh()
 }
 
@@ -190,9 +189,9 @@ function orderDates(): void {
           </div>
         </div>
 
-        <div v-if="errorMessage" class="message message--error" role="alert">
-          <span>{{ errorMessage }}</span>
-          <Button v-if="findQuery.isError.value" :disabled="!canRefreshPlan" :busy="isBusy" @click="refreshPlan">
+        <div v-if="findQuery.isError.value" class="message message--error" role="alert">
+          <span>旅行プランの読み込みに失敗しました。</span>
+          <Button :disabled="!canRetryPlan" @click="retryPlan">
             もう一度読み込む
           </Button>
         </div>
@@ -247,17 +246,15 @@ function orderDates(): void {
           </form>
         </LoadingOverlay>
         <p v-if="placeQuery.isPending.value" role="status">場所を読み込んでいます…</p>
-        <div v-if="placeQueryErrorMessage" class="message message--error" role="alert">
-          <span>{{ placeQueryErrorMessage }}</span>
-          <Button :disabled="!canRefreshPlaces" :busy="placeQuery.isPending.value" @click="refreshPlaces">場所をもう一度読み込む</Button>
+        <div v-if="placeQuery.isError.value" class="message message--error" role="alert">
+          <span>場所の一覧を読み込めませんでした。入力を保持したまま再試行できます。</span>
+          <Button :disabled="!canRetryPlaces" @click="retryPlaces">場所をもう一度読み込む</Button>
         </div>
         <TravelPlanVisitInput
           v-if="hasPlan && placeQuery.hasData.value"
           v-model="form.placeIdsToVisit"
           :places="placeQuery.data.value!"
           :can-edit="canEditVisits"
-          :can-refresh="canRefreshPlaces"
-          @refresh="refreshPlaces"
         />
         <div class="edit-form__actions">
           <Button type="submit" form="travel-plan-content-form" :busy="isBusy" :disabled="!canSave">{{ isSaving ? '保存中' : '保存する' }}</Button>

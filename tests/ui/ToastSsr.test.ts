@@ -14,6 +14,7 @@ vi.mock('vue3-toastify', () => {
 describe('UI feedback SSR boundary', () => {
   it('未登録の複数 SSR request では warning なしの no-op、Overlay は安全に描画される', async () => {
     expect(import.meta.server).toBe(true)
+    expect(import.meta.client).toBe(false)
     expect(typeof window).toBe('undefined')
     const warning = vi.fn()
     const render = () => {

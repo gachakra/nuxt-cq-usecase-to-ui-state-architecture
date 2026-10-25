@@ -8,18 +8,16 @@ import Button from '~/ui/components/Button.vue'
 /**
  * Create / Edit の未保存 Visit 入力。取得と保存は Page が所有し、この Component は通信しない。
  * 選択変更は親 Form へ返し、基本情報と同じ保存操作で確定する。
- * 入力と再取得の可否は Page が別々に所有し、取得失敗を再試行不可と混同しない。
+ * 取得失敗からの Retry は Page が所有し、この入力 Widget は通信操作を公開しない。
  */
 const props = defineProps<{
   modelValue: readonly PlaceId[]
   places: readonly Place[]
   canEdit: boolean
-  canRefresh: boolean
 }>()
 
 const emit = defineEmits<{
   'update:modelValue': [value: PlaceId[]]
-  refresh: []
 }>()
 const selectedPlaceId = ref('')
 
@@ -57,12 +55,6 @@ function removeVisit(placeId: PlaceId): void {
   emit('update:modelValue', props.modelValue.filter(id => id !== placeId))
 }
 
-function refreshPlaces(): void {
-  if (!props.canRefresh) {
-    return
-  }
-  emit('refresh')
-}
 </script>
 
 <template>
@@ -82,8 +74,7 @@ function refreshPlaces(): void {
       </li>
     </ul>
     <div v-if="visitPlaces.some(place => place.name === undefined)" class="message message--error" role="alert">
-      <span>訪問予定に対応する場所が見つかりません。場所を読み直してください。</span>
-      <Button :disabled="!canRefresh" @click="refreshPlaces">場所をもう一度読み込む</Button>
+      <span>訪問予定に対応する場所が見つかりません。該当する選択を削除してから保存してください。</span>
     </div>
     <div class="visit-input__add">
       <label for="visit-place">訪問予定に追加する場所</label>

@@ -7,6 +7,7 @@ import { Toast } from '~/ui/feedback/Toast'
 describe('Toast client provider contract', () => {
   it('client の provider 未登録は native Error として検出する', () => {
     expect(import.meta.server).toBe(false)
+    expect(import.meta.client).toBe(true)
     const app = createApp({})
     const warning = vi.fn()
     app.config.warnHandler = warning

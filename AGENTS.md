@@ -88,6 +88,8 @@ UseCase boundary ですでに Query / Command を分けておくことは、将�
 
 Command 成功によって Query が stale になった場合は、`watchCommandExecution(...).onSuccess` を synchronization point として関連 Query の `refresh()` を行うことを default とする。Command result を `query.data` へ直接代入することは default にせず、直接 cache synchronization が必要になった場合のみ Query lifecycle を所有する explicit API を設計する。
 
+この必須同期を手動操作の pending guard で捨てない。TravelPlanner の Visit 成功後は関連 Plan Query を直接 refresh し、旧 GET の結果の無効化は Nuxt AsyncData の default dedupe `cancel` に委ねる。HTTP 自体の停止や Server concurrency を保証するものではない。
+
 ### Consistent UI programming model
 
 Query / Command で backing lifecycle を分けても、UI から見た非同期 Application Operation の programming model は可能な範囲で揃える。
@@ -198,7 +200,8 @@ Context-specific Presentation の詳細は `docs/agent/presentation-rules.md` �
 - Loading は Execution の `isPending` から template / computed で導出し、同じ意味の `ref` を追加しない。
 - Overlay の範囲は操作禁止にする UI 範囲で決める。Full-screen は pointer / keyboard / focus / scroll を実際に抑止し、handler guard / Form の `canSave` も維持する。
 - 操作可否は Page / Widget が `canSave` / `canRefreshPlaces` 等の意味を持つ derived state として一度定義し、template の `disabled` と handler の guard から同じ判定を参照する。DOM 更新前の再呼び出しも handler で抑止する。入力・保存・再取得では必要な条件が異なるため、一つの汎用 disabled 条件へまとめない。項目ごとの操作可否は対象を受け取る predicate として同じように共有する。
-- Toast は Page / PageModel の completion reaction から UI adapter を利用する。UseCase / Repository / Execution 内で通知しない。Error は `UiError.userMessage` を使用する。
+- Toast は Page / PageModel / Widget の Command completion と Query failure reaction から UI adapter を利用する。UseCase / Repository / Execution 内で通知しない。Error は watcher が渡す `UiError` を `Toast.error` へ渡し、安全な `userMessage` を表示する。TravelPlanner は Query / Command の failure を原則 Error Toast、データを表示できない Query failure を declarative な Inline / Retry とする。Browser-only reaction は runtime guard し、SSR は Inline を描画する。
+- TravelPlanner の Plan 一覧・Place 一覧・詳細には右上に一つの共通更新アイコンを置き、失敗時の再試行にも使う。詳細は一回の Plan Query 再取得で Content と Visit[] を同時更新し、Widget に別の常設更新を置かない。Overview / Create / Edit は初回取得、Command 成功後の必須同期、入力を保護する局所 Retry を使う。Query の入口は対象の `QueryExecution.refresh()` とし、`refreshNuxtData()` / `app:data:refresh` の未使用経路への防御を Page ごとに追加しない。将来の例外は対象 key / 発火元 / Form への影響を明示する。
 - `Toast.use()` は setup 等の有効な Vue injection context で取得し、completion callback は取得済み API を利用する。未登録は SSR だけ stateless no-op、client では構成不備を表す native `Error` とする。正常な SSR fallback で未登録 warning を出さない。
 - Global Toast の identity / queue / lifecycle / rendering を library が所有できる場合、自前 Store / Host / Toast state を重ねない。Browser 初期化は client boundary に限定し、SSR request 間で通知 state を共有しない。
 - SPA navigation 後の表示継続と、Page 破棄後の Command completion 通知保証を区別する。後者を保証するためだけに Execution / watcher を app-wide 化しない。
@@ -555,6 +558,25 @@ reviewer role で通常コメントが必要な場合は `scripts/cdx-review-com
 - helper / workflow が失敗した場合、別 identity で投稿・編集・削除して迂回しない。失敗理由を報告する。
 - 他 identity の comment ID を指定しても編集・削除しない。
 - Pull Request review と通常の conversation comment は別 operation として扱う。
+
+## Pull Request 本文と進捗の記録
+
+Pull Request の本文は、**変更の目的・設計意図・対象範囲・受け入れ条件・長期的に残す判断や既知の制約**を記載する。
+「Draft / 実装前」「変更は文書のみ」「テスト未実行」「現在のコミット件数」「最新 head のテスト件数」など、
+実装やレビューのたびに古くなる **進行状態・暫定情報は本文に固定しない**。
+GitHub の Draft / Ready / Merged は Pull Request の状態で表現する。
+
+- 実装内容・PR の目的や範囲が変わったときは、必要な箇所だけ本文を改訂する。
+- 実装途中の経過、commit SHA、特定の head に対する test / typecheck / build / Browser の結果、
+  Reviewer への依頼・回答、Ready 判断は **PR conversation / review コメントで時系列に記録**する。
+  検証結果は対象 commit SHA と実際に実行した環境を明記し、過去 head の実績を後続 head へ流用しない。
+- PR 本文から記録を案内したい場合は、具体的な review / コメントへのリンクまたは Conversation を参照先として示す。
+  繰り返し「最新の結果」と書き換えなければならない本文にはしない。
+- **PR 本文に存在しない検証結果を捏造しない**。レビューは差分と関連コメントの実績を合わせて評価する。
+
+この原則は Development PR 作成・本文更新の双方に適用する。長い実装指示は必要に応じて
+`docs/plans/` へ置いてよいが、その文書にも GitHub の Draft / Ready と競合する一時的な状態を
+本文見出しとして重複管理しない。
 
 ## GitHub development task pull request lifecycle
 

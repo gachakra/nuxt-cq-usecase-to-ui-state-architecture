@@ -15,7 +15,8 @@ export default defineConfig({
     coverage: {
       reporter: ['text', 'html'],
     },
-    // Nuxt の compile-time flag を明示し、DOM の有無と runtime contract を混同しない。
+    // UI / SSR の Nuxt compile-time flag を明示する。
+    // 通常の Node unit test へ client flag を波及させず、technical utility の runtime fixture を保つ。
     projects: [
       {
         define: { 'import.meta.server': false },
@@ -23,15 +24,24 @@ export default defineConfig({
           name: 'unit',
           environment: 'node',
           include: ['tests/**/*.test.ts'],
-          exclude: ['tests/ui/ToastSsr.test.ts'],
+          exclude: ['tests/ui/**'],
         },
       },
       {
-        define: { 'import.meta.server': true },
+        define: { 'import.meta.server': false, 'import.meta.client': true },
+        test: {
+          name: 'ui',
+          environment: 'node',
+          include: ['tests/ui/**/*.test.ts'],
+          exclude: ['tests/ui/ToastSsr.test.ts', 'tests/ui/TravelPlannerFeedbackSsr.test.ts'],
+        },
+      },
+      {
+        define: { 'import.meta.server': true, 'import.meta.client': false },
         test: {
           name: 'ssr',
           environment: 'node',
-          include: ['tests/ui/ToastSsr.test.ts'],
+          include: ['tests/ui/ToastSsr.test.ts', 'tests/ui/TravelPlannerFeedbackSsr.test.ts'],
         },
       },
     ],

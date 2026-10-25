@@ -8,7 +8,42 @@
 
 Architecture Specification へ昇格していない項目を含む。実際の Vertical Slice を通して責務と必要性を確認し、確定したものだけを Architecture Rules / Specification へ反映する。
 
-## Error Feedback の再試行 lifecycle（PR #44）
+## Refresh / Feedback の整理（PR #45）
+
+PR #44 の事後レビューで、Visit の成功後同期が手動 refresh の pending guard により欠落することが
+判明した。Add / Remove 成功後は関連 `planQuery.refresh()` を直接呼び、Nuxt の default dedupe
+`cancel` が旧 GET の result を新しい state へ確定しないことを unit と production browser で確認した。
+HTTP の強制停止、Server の競合制御、汎用 Queue / revision は追加しない。
+
+P2 の初回 browser 検証は、常設更新 UI を除去する前の最小修正で Add / Remove の両方を実行した。
+mutation を Server 到達前、旧 snapshot GET を応答前で独立して保留し、mutation 成功後の
+新 GET を表示してから旧 GET を解放しても表示が巻き戻らないことを確認した。回帰テストも
+同じ順序を制御する。mock は最新 request の
+state 所有だけを再現し、実際の HTTP abort / hydration を再現するものではない。
+
+当初は常設更新ボタンを除去したが、最新の Architect 追補 `ffa096b` に合わせ、Plan 一覧・Place 一覧・詳細に右上の共通更新アイコンを戻した。
+同じアイコンを平常時の手動更新と失敗時の再試行に使い、詳細は Content と Visit[] を一度の Plan GET で更新する。
+Detail Widget の常設更新と Visit Input の refresh props / emit は追加しない。失敗時の取得 Retry と
+保存の再送は保持し、Place Retry は Place Query のみ、Visit 成功後の同期は Plan Query のみとする。
+旅行プラン一覧・詳細の desktop 配置、詳細の390px幅での配置、取得中の操作抑止を
+production browser で確認した。詳細の手動更新は Plan GET 一回で、Place Query を再実行しない。
+最新追補に合わせた Place 一覧でも、Tab によるフォーカス表示、Enter による一回の再取得、
+取得中の操作抑止と完了後の復帰を production browser で確認した。
+Query / Command の failure は watcher から安全な Error Toast、取得不能状態は state から Inline に
+表示する。単なる Error 文言の ref、事前 clear、外部 refresh 想定の `onDataUpdated` 消去は不要になった。
+SSR は Inline を描画し、Toast の browser-only guard を維持する。`errorMessage` API は未採用。
+
+production browser で Create / Visit の失敗後の入力保持と再送、保存成功後の Plan GET 失敗を
+Query だけの Retry で復旧すること、Edit の Place Retry で未保存 Form が保持されることを確認した。
+Edit の PUT を一度失敗させても基本情報と訪問予定は保持され、再送成功後は SPA 遷移した
+Detail に最新の内容が表示された。保存は失敗と成功の計二回で、遷移による document 再取得はなかった。
+直接 URL の取得失敗では SSR HTML に Inline が含まれ、hydration 後の Error Toast は一件、
+余分な Plan GET と hydration warning はなかった。SSR の Toast 抑止は各 Page / Widget のテストでも検証する。
+
+採用済みの方針は [Presentation and UI](architecture/04-presentation-and-ui.md#travelplanner-の再取得-ui)
+と `docs/agent/presentation-rules.md` に記載する。以下の PR #44 の節は変更前の履歴である。
+
+## Error Feedback の再試行 lifecycle（PR #44・履歴）
 
 Architect の Error hierarchy 整理 `71d9206` を取り込み、レビュー訂正に従い watcher の
 `onFailure → UiError.userMessage → ref` は維持した。Create / Edit の Place 再取得は Page の

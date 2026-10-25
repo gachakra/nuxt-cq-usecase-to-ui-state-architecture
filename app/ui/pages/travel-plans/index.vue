@@ -1,19 +1,24 @@
 <script setup lang="ts">
 import { definePageMeta, useHead } from '#imports'
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import { TravelPlanStatus } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/enums/TravelPlanStatus'
 import { useTravelPlanListUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanListUseCase'
 import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
-import Button from '~/ui/components/Button.vue'
-import LoadingOverlay from '~/ui/components/LoadingOverlay.vue'
+import RefreshButton from '~/ui/components/RefreshButton.vue'
+import { Toast } from '~/ui/feedback/Toast'
 
 
 /* ===== Meta ===== */
 
 definePageMeta({ name: 'travel-plan-list' })
 useHead({ title: '旅行プラン一覧 — Michi' })
+
+
+/* ===== Dependencies ===== */
+
+const toast = Toast.use()
 
 
 /* ===== Query Execution ===== */
@@ -29,11 +34,9 @@ const listQuery = createQueryExecution(
 /* ===== View / Derived State ===== */
 
 const plans = computed(() => listQuery.data.value)
-const errorMessage = ref<string>()
 
 const isPending = computed(() => listQuery.isPending.value)
 const isLoading = computed(() => isPending.value && !listQuery.hasData.value)
-const isRefreshing = computed(() => isPending.value && listQuery.hasData.value)
 const isEmpty = computed(() => listQuery.isSuccess.value && plans.value?.length === 0)
 
 const canRefreshPlans = computed(() => !isPending.value)
@@ -42,11 +45,10 @@ const canRefreshPlans = computed(() => !isPending.value)
 /* ===== Synchronization / Reactions ===== */
 
 listQuery.watch({
-  onDataUpdated() {
-    errorMessage.value = undefined
-  },
   onFailure(error) {
-    errorMessage.value = error.userMessage
+    if (import.meta.client) {
+      toast.error(error)
+    }
   },
 })
 
@@ -57,7 +59,6 @@ async function refreshPlans(): Promise<void> {
   if (!canRefreshPlans.value) {
     return
   }
-  errorMessage.value = undefined
   await listQuery.refresh()
 }
 </script>
@@ -69,25 +70,24 @@ async function refreshPlans(): Promise<void> {
     <section class="workspace" aria-labelledby="list-title" :aria-busy="isPending">
       <header class="list-heading">
         <div><p class="kicker">YOUR JOURNEYS</p><h1 id="list-title">旅行プラン一覧</h1></div>
-        <RouterLink class="text-button" :to="{ name: 'travel-plan-create' }">新しいプランを作成 ↗</RouterLink>
+        <div class="list-heading__actions">
+          <RouterLink class="text-button" :to="{ name: 'travel-plan-create' }">新しいプランを作成 ↗</RouterLink>
+          <RefreshButton label="旅行プラン一覧を更新" :disabled="!canRefreshPlans" :busy="isPending" @click="refreshPlans" />
+        </div>
       </header>
-      <div v-if="errorMessage" class="message message--error" role="alert">
-        <span>{{ errorMessage }}</span>
-        <Button :disabled="!canRefreshPlans" :busy="isPending" @click="refreshPlans">もう一度読み込む</Button>
+      <div v-if="listQuery.isError.value" class="message message--error" role="alert">
+        <span>旅行プランの読み込みに失敗しました。右上の更新ボタンから再試行できます。</span>
       </div>
       <p v-if="isLoading" role="status">旅行プランを読み込んでいます…</p>
-      <LoadingOverlay :active="isRefreshing" label="一覧を再取得しています…">
-        <p v-if="isEmpty" class="empty-message">旅行プランはまだありません。最初の旅を作成してください。</p>
-        <ul v-if="plans?.length" class="plan-list" aria-label="旅行プラン">
-          <li v-for="plan in plans" :key="plan.id" class="plan-item">
-            <span class="status-pill">{{ plan.status === TravelPlanStatus.Ready ? '準備完了' : '下書き' }}</span>
-            <h2><RouterLink :to="{ name: 'travel-plan-detail', params: { id: plan.id } }">{{ plan.title }}</RouterLink></h2>
-            <p>{{ plan.destination }}</p>
-            <p class="plan-dates">{{ plan.startDate }} — {{ plan.endDate }}</p>
-          </li>
-        </ul>
-      </LoadingOverlay>
-      <Button :disabled="!canRefreshPlans" :busy="isPending" @click="refreshPlans">最新の状態を読む</Button>
+      <p v-if="isEmpty" class="empty-message">旅行プランはまだありません。最初の旅を作成してください。</p>
+      <ul v-if="plans?.length" class="plan-list" aria-label="旅行プラン">
+        <li v-for="plan in plans" :key="plan.id" class="plan-item">
+          <span class="status-pill">{{ plan.status === TravelPlanStatus.Ready ? '準備完了' : '下書き' }}</span>
+          <h2><RouterLink :to="{ name: 'travel-plan-detail', params: { id: plan.id } }">{{ plan.title }}</RouterLink></h2>
+          <p>{{ plan.destination }}</p>
+          <p class="plan-dates">{{ plan.startDate }} — {{ plan.endDate }}</p>
+        </li>
+      </ul>
     </section>
   </div>
 </template>
@@ -113,6 +113,13 @@ async function refreshPlans(): Promise<void> {
   gap: 24px;
   flex-wrap: wrap;
   margin-bottom: 28px;
+}
+
+.list-heading__actions {
+  align-items: center;
+  display: flex;
+  gap: 16px;
+  margin-left: auto;
 }
 
 h1 {

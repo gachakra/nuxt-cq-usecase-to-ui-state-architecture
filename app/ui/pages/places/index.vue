@@ -1,18 +1,23 @@
 <script setup lang="ts">
 import { definePageMeta, useHead } from '#imports'
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import { usePlaceListUseCase } from '~/contexts/TravelPlanner/kernel/Place/usecases/usePlaceListUseCase'
 import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
-import Button from '~/ui/components/Button.vue'
-import LoadingOverlay from '~/ui/components/LoadingOverlay.vue'
+import RefreshButton from '~/ui/components/RefreshButton.vue'
+import { Toast } from '~/ui/feedback/Toast'
 
 
 /* ===== Meta ===== */
 
 definePageMeta({ name: 'place-list' })
 useHead({ title: '場所の一覧 — Michi' })
+
+
+/* ===== Dependencies ===== */
+
+const toast = Toast.use()
 
 
 /* ===== Query Execution ===== */
@@ -29,11 +34,9 @@ const listQuery = createQueryExecution(
 /* ===== View / Derived State ===== */
 
 const places = computed(() => listQuery.data.value)
-const errorMessage = ref<string>()
 
 const isPending = computed(() => listQuery.isPending.value)
 const isLoading = computed(() => isPending.value && !listQuery.hasData.value)
-const isRefreshing = computed(() => isPending.value && listQuery.hasData.value)
 const isEmpty = computed(() => listQuery.isSuccess.value && places.value?.length === 0)
 
 const canRefreshPlaces = computed(() => !isPending.value)
@@ -42,11 +45,10 @@ const canRefreshPlaces = computed(() => !isPending.value)
 /* ===== Synchronization / Reactions ===== */
 
 listQuery.watch({
-  onDataUpdated() {
-    errorMessage.value = undefined
-  },
   onFailure(error) {
-    errorMessage.value = error.userMessage
+    if (import.meta.client) {
+      toast.error(error)
+    }
   },
 })
 
@@ -57,7 +59,6 @@ async function refreshPlaces(): Promise<void> {
   if (!canRefreshPlaces.value) {
     return
   }
-  errorMessage.value = undefined
   await listQuery.refresh()
 }
 </script>
@@ -66,26 +67,25 @@ async function refreshPlaces(): Promise<void> {
   <div class="page place-page">
     <RouterLink class="text-button" :to="{ name: 'travel-plan-list' }">← 旅行プラン一覧へ</RouterLink>
     <section class="workspace" aria-labelledby="place-list-title" :aria-busy="isPending">
-      <header>
-        <p class="kicker">PLACES TO VISIT</p>
-        <h1 id="place-list-title">場所の一覧</h1>
-        <p>気になる場所を見つけたら、旅行プランの詳細画面で訪問予定に追加できます。</p>
+      <header class="place-heading">
+        <div>
+          <p class="kicker">PLACES TO VISIT</p>
+          <h1 id="place-list-title">場所の一覧</h1>
+          <p>気になる場所を見つけたら、旅行プランの詳細画面で訪問予定に追加できます。</p>
+        </div>
+        <RefreshButton label="場所の一覧を更新" :disabled="!canRefreshPlaces" :busy="isPending" @click="refreshPlaces" />
       </header>
-      <div v-if="errorMessage" class="message message--error" role="alert">
-        <span>{{ errorMessage }}</span>
-        <Button :disabled="!canRefreshPlaces" :busy="isPending" @click="refreshPlaces">場所をもう一度読み込む</Button>
+      <div v-if="listQuery.isError.value" class="message message--error" role="alert">
+        <span>場所の一覧を読み込めませんでした。右上の更新ボタンから再試行できます。</span>
       </div>
       <p v-if="isLoading" role="status">場所を読み込んでいます…</p>
-      <LoadingOverlay :active="isRefreshing" label="場所の一覧を再取得しています…">
-        <p v-if="isEmpty">登録された場所はまだありません。</p>
-        <ul v-if="places?.length" class="place-list" aria-label="登録された場所">
-          <li v-for="place in places" :key="place.id">
-            <h2>{{ place.name }}</h2>
-            <p>{{ place.locality }}</p>
-          </li>
-        </ul>
-      </LoadingOverlay>
-      <Button :disabled="!canRefreshPlaces" :busy="isPending" @click="refreshPlaces">場所の一覧を更新</Button>
+      <p v-if="isEmpty">登録された場所はまだありません。</p>
+      <ul v-if="places?.length" class="place-list" aria-label="登録された場所">
+        <li v-for="place in places" :key="place.id">
+          <h2>{{ place.name }}</h2>
+          <p>{{ place.locality }}</p>
+        </li>
+      </ul>
     </section>
   </div>
 </template>
@@ -98,6 +98,17 @@ async function refreshPlaces(): Promise<void> {
 
 .workspace {
   margin-top: 28px;
+}
+
+.place-heading {
+  align-items: flex-start;
+  display: flex;
+  gap: 20px;
+  justify-content: space-between;
+}
+
+.place-heading > div {
+  min-width: 0;
 }
 
 h1 {

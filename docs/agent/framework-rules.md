@@ -113,17 +113,17 @@ option、独自 registry / lifecycle は導入しない。
 SSR で初回 Query が失敗した場合、この Repository では次の経路を想定する。
 
 ```text
-server: Query failure → error 更新 → onFailure → errorMessage 更新 → alert を SSR HTML に描画
-        focusAlert() は import.meta.client の guard で DOM 操作を行わない
+server: Query failure → error / status 更新 → isError から取得不能の alert を SSR HTML に描画
+        onFailure は browser-only guard により Toast を生成しない
 
 browser: Nuxt payload の Error から新しい Execution / watcher を構成
-         immediate: true で現在の Error を観測 → onFailure → errorMessage 更新
-         focusAlert() は nextTick 後に alert を focus する
+         immediate: true で現在の Error を観測 → onFailure → 安全な Error Toast を一件表示
+         取得不能の Inline は同じ Query state から描画する
 ```
 
-この `onFailure` は server と browser でそれぞれ呼ばれ得るが、hydration のために Query を再通信することを意味しない。`nextTick` が待つのは Vue の DOM 更新であり、Nuxt アプリ全体の hydration 完了ではない。`onNuxtReady` は初期化完了の通知であって、各 Query failure に伴う DOM 更新を待つためのものではない。
+この `onFailure` は server と browser でそれぞれ呼ばれ得るが、hydration のために Query を再通信することを意味しない。Toast や focus 等の browser-only reaction は caller が guard する。`nextTick` が待つのは Vue の DOM 更新であり、Nuxt アプリ全体の hydration 完了ではない。`onNuxtReady` は初期化完了の通知であって、各 Query failure に伴う DOM 更新を待つためのものではない。
 
-将来の検証課題: SSR 初回 Query failure を発生させる browser E2E test を追加し、SSR HTML の alert、hydration 後の安全な message と focus、hydration mismatch の有無、および不要な client-side 再取得がないことを確認する。現時点の unit test は Error payload の復元と watcher の通知を検証しているが、hydration 中の focus までは検証していない。
+`TravelPlannerFeedbackSsr.test.ts` は各 Page / Detail Widget の SSR failure で Inline を描画し、登録済み adapter にも Toast を送らないことを検証する。実際の Nuxt payload / hydration、不要な再取得、Toast の重複は production browser でも確認する。独自の通知 state / deduplication registry を追加しない。
 
 CommandExecution に AsyncData を流用しない主な理由は、Query 向け cache / payload reuse semantics を mutation lifecycle へ持ち込まないためである。
 
