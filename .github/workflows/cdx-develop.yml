@@ -72,7 +72,7 @@ on:
         required: false
         type: string
       comment_id:
-        description: Existing dev Bot comment ID when updating or deleting
+        description: Existing Develop Bot comment ID when updating or deleting
         required: false
         type: string
       comment_body:
@@ -100,7 +100,7 @@ on:
 permissions: {}
 
 jobs:
-  verify-dev-bot:
+  verify-develop-bot:
     if: >-
       github.event_name == 'pull_request' &&
       github.event.pull_request.head.repo.full_name == github.repository
@@ -108,8 +108,8 @@ jobs:
     timeout-minutes: 5
 
     steps:
-      - name: Create dev GitHub App token
-        id: dev-token
+      - name: Create Develop GitHub App token
+        id: develop-token
         uses: actions/create-github-app-token@v3
         with:
           client-id: ${{ vars.CDX_DEVELOP_CLIENT_ID || vars.CDX_DEV_CLIENT_ID }}
@@ -119,10 +119,10 @@ jobs:
           permission-pull-requests: write
           permission-workflows: write
 
-      - name: Verify dev bot identity and repository access
+      - name: Verify Develop Bot identity and repository access
         env:
-          APP_SLUG: ${{ steps.dev-token.outputs.app-slug }}
-          GH_TOKEN: ${{ steps.dev-token.outputs.token }}
+          APP_SLUG: ${{ steps.develop-token.outputs.app-slug }}
+          GH_TOKEN: ${{ steps.develop-token.outputs.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
@@ -265,25 +265,25 @@ jobs:
           EXPECTED_BRANCH='feature/cdx-develop-test' \
           EXPECTED_BASE='main' \
           EXPECTED_SOURCE_SHA="$(git rev-parse HEAD)" \
-          EXPECTED_COMMIT_MESSAGE='test: verify cdx dev helper' \
+          EXPECTED_COMMIT_MESSAGE='test: verify cdx develop helper' \
           EXPECTED_CREATE_PR='false' \
           EXPECTED_PR_TITLE='' \
           EXPECTED_PR_BODY='' \
             bash scripts/cdx-develop.sh \
               feature/cdx-develop-test \
-              'test: verify cdx dev helper'
+              'test: verify cdx develop helper'
 
           EXPECTED_BRANCH='feature/cdx-develop-pr-test' \
           EXPECTED_BASE='main' \
           EXPECTED_SOURCE_SHA="$(git rev-parse HEAD)" \
-          EXPECTED_COMMIT_MESSAGE='test: verify cdx dev helper pr' \
+          EXPECTED_COMMIT_MESSAGE='test: verify cdx develop helper pr' \
           EXPECTED_CREATE_PR='true' \
-          EXPECTED_PR_TITLE='test: cdx dev helper' \
+          EXPECTED_PR_TITLE='test: cdx develop helper' \
           EXPECTED_PR_BODY=$'line 1\nline 2' \
             bash scripts/cdx-develop.sh \
               feature/cdx-develop-pr-test \
-              'test: verify cdx dev helper pr' \
-              --pr-title 'test: cdx dev helper' \
+              'test: verify cdx develop helper pr' \
+              --pr-title 'test: cdx develop helper' \
               --pr-body $'line 1\nline 2'
 
           rm cdx-develop-helper-verification.txt
@@ -294,8 +294,8 @@ jobs:
     timeout-minutes: 10
 
     steps:
-      - name: Create dev GitHub App token
-        id: dev-token
+      - name: Create Develop GitHub App token
+        id: develop-token
         uses: actions/create-github-app-token@v3
         with:
           client-id: ${{ vars.CDX_DEVELOP_CLIENT_ID || vars.CDX_DEV_CLIENT_ID }}
@@ -305,14 +305,14 @@ jobs:
           permission-pull-requests: write
           permission-workflows: write
 
-      - name: Validate inputs and dev bot identity
+      - name: Validate inputs and Develop Bot identity
         env:
-          APP_SLUG: ${{ steps.dev-token.outputs.app-slug }}
+          APP_SLUG: ${{ steps.develop-token.outputs.app-slug }}
           BASE_BRANCH: ${{ inputs.base_branch }}
           BRANCH_NAME: ${{ inputs.branch_name }}
           COMMIT_MESSAGE: ${{ inputs.commit_message }}
           CREATE_PULL_REQUEST: ${{ inputs.create_pull_request }}
-          GH_TOKEN: ${{ steps.dev-token.outputs.token }}
+          GH_TOKEN: ${{ steps.develop-token.outputs.token }}
           PR_TITLE: ${{ inputs.pull_request_title }}
           SOURCE_SHA: ${{ inputs.source_sha }}
           MERGE_MAIN_SHA: ${{ inputs.merge_main_sha }}
@@ -363,7 +363,7 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v6
         with:
-          token: ${{ steps.dev-token.outputs.token }}
+          token: ${{ steps.develop-token.outputs.token }}
           fetch-depth: 0
           persist-credentials: false
 
@@ -371,7 +371,7 @@ jobs:
         env:
           BASE_BRANCH: ${{ inputs.base_branch }}
           BRANCH_NAME: ${{ inputs.branch_name }}
-          GH_TOKEN: ${{ steps.dev-token.outputs.token }}
+          GH_TOKEN: ${{ steps.develop-token.outputs.token }}
           GH_REPO: ${{ github.repository }}
           SOURCE_SHA: ${{ inputs.source_sha }}
           MERGE_MAIN_SHA: ${{ inputs.merge_main_sha }}
@@ -453,11 +453,11 @@ jobs:
             exit 65
           fi
 
-      - name: Configure dev bot Git identity
+      - name: Configure Develop Bot Git identity
         id: bot-user
         env:
-          APP_SLUG: ${{ steps.dev-token.outputs.app-slug }}
-          GH_TOKEN: ${{ steps.dev-token.outputs.token }}
+          APP_SLUG: ${{ steps.develop-token.outputs.app-slug }}
+          GH_TOKEN: ${{ steps.develop-token.outputs.token }}
         run: |
           set -euo pipefail
 
@@ -476,7 +476,7 @@ jobs:
           SOURCE_SHA: ${{ inputs.source_sha }}
           MERGE_MAIN_SHA: ${{ inputs.merge_main_sha }}
           EXPECTED_TREE_SHA: ${{ inputs.expected_tree_sha }}
-          GH_TOKEN: ${{ steps.dev-token.outputs.token }}
+          GH_TOKEN: ${{ steps.develop-token.outputs.token }}
         run: |
           set -euo pipefail
 
@@ -511,7 +511,7 @@ jobs:
         env:
           BASE_BRANCH: ${{ inputs.base_branch }}
           BRANCH_NAME: ${{ inputs.branch_name }}
-          GH_TOKEN: ${{ steps.dev-token.outputs.token }}
+          GH_TOKEN: ${{ steps.develop-token.outputs.token }}
           GH_REPO: ${{ github.repository }}
           PR_BODY: ${{ inputs.pull_request_body }}
           PR_TITLE: ${{ inputs.pull_request_title }}
@@ -542,7 +542,7 @@ jobs:
           PR_URL: ${{ steps.pull-request.outputs.url }}
         run: |
           {
-            echo "### CDX Dev"
+            echo "### CDX Develop"
             echo
             echo "- Bot: \`$BOT_LOGIN\`"
             echo "- Branch: \`$BRANCH_NAME\`"
@@ -596,8 +596,8 @@ jobs:
       - name: Validate management inputs before issuing credentials
         run: bash scripts/cdx-develop-pr-apply.sh --validate-only
 
-      - name: Create dev GitHub App token for pull request management
-        id: dev-token
+      - name: Create Develop GitHub App token for pull request management
+        id: develop-token
         uses: actions/create-github-app-token@v3
         with:
           client-id: ${{ vars.CDX_DEVELOP_CLIENT_ID || vars.CDX_DEV_CLIENT_ID }}
@@ -609,8 +609,8 @@ jobs:
 
       - name: Apply task-associated pull request operation
         env:
-          APP_SLUG: ${{ steps.dev-token.outputs.app-slug }}
-          GH_TOKEN: ${{ steps.dev-token.outputs.token }}
+          APP_SLUG: ${{ steps.develop-token.outputs.app-slug }}
+          GH_TOKEN: ${{ steps.develop-token.outputs.token }}
           # create の branch SHA 検証だけに job の既存 Contents read を使う。
           # PR mutation は上記の App token に限定し、App permission は増やさない。
           BRANCH_READ_TOKEN: ${{ github.token }}
@@ -626,8 +626,8 @@ jobs:
     timeout-minutes: 5
 
     steps:
-      - name: Create dev GitHub App token
-        id: dev-token
+      - name: Create Develop GitHub App token
+        id: develop-token
         uses: actions/create-github-app-token@v3
         with:
           client-id: ${{ vars.CDX_DEVELOP_CLIENT_ID || vars.CDX_DEV_CLIENT_ID }}
@@ -637,12 +637,12 @@ jobs:
 
       - name: Post pull request conversation comment
         env:
-          APP_SLUG: ${{ steps.dev-token.outputs.app-slug }}
+          APP_SLUG: ${{ steps.develop-token.outputs.app-slug }}
           COMMENT_BODY: ${{ inputs.comment_body }}
           COMMENT_ID: ${{ inputs.comment_id }}
           COMMENT_OPERATION: ${{ inputs.operation }}
           GH_REPO: ${{ github.repository }}
-          GH_TOKEN: ${{ steps.dev-token.outputs.token }}
+          GH_TOKEN: ${{ steps.develop-token.outputs.token }}
           PR_NUMBER: ${{ inputs.comment_pull_request_number }}
         run: |
           set -euo pipefail
@@ -705,7 +705,7 @@ jobs:
                 --raw-field body="$COMMENT_BODY" \
                 --jq .html_url
             )"
-            echo "Posted dev bot comment: $comment_url"
+            echo "Posted Develop Bot comment: $comment_url"
           else
             comment_json="$(gh api "repos/${GH_REPO}/issues/comments/${COMMENT_ID}")"
             comment_owner="$(jq -r '.user.login' <<< "$comment_json")"
@@ -730,13 +730,13 @@ jobs:
                   --raw-field body="$COMMENT_BODY" \
                   --jq .html_url
               )"
-              echo "Updated dev bot comment: $comment_url"
+              echo "Updated Develop Bot comment: $comment_url"
             else
               gh api \
                 --method DELETE \
                 "repos/${GH_REPO}/issues/comments/${COMMENT_ID}" \
                 --silent
-              echo "Deleted dev bot comment: $comment_url"
+              echo "Deleted Develop Bot comment: $comment_url"
             fi
           fi
 

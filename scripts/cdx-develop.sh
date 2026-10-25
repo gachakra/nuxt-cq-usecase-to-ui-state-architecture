@@ -41,7 +41,7 @@ staging area.
 
 The generated patch is dispatched to .github/workflows/cdx-develop.yml on --ref.
 The workflow, not this script, owns the GitHub App credential boundary.
-Commits and optional pull requests are created as gachakra-cdx-developelop[bot].
+Commits and optional pull requests are created as gachakra-cdx-develop[bot].
 EOF
 }
 
@@ -228,7 +228,7 @@ fi
 
 gh "${workflow_args[@]}"
 
-echo "Dispatched CDX Dev for branch ${branch_name}."
+echo "Dispatched CDX Develop for branch ${branch_name}."
 
 if [[ "$create_pull_request" == 'true' ]]; then
   echo "The workflow will create or reuse a pull request into ${base_branch}."
