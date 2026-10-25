@@ -595,14 +595,14 @@ Pull request review を GitHub へ投稿・編集する場合は、Repository �
 - 現在の review workflow は `COMMENT` review の作成と本文編集のみを許可する。
 - `APPROVE` / `REQUEST_CHANGES` を自動化する場合は、別途明示的な設計判断と workflow 変更を行う。
 
-## Codex multi-agent and Bot migration
+## Codex Multi-Agent と Bot 移行
 
 Coordinator / Developer / Reviewer / Designer の責務、独立検討、相談専用モード、GitHub write boundary は `docs/agent/codex-orchestration.md` を参照する。GitHub App rename と Setup は `docs/agent/codex-github-app-migration.md`。
 
 新しい作業は `cdx-develop*` を使用し、進行中 PR のために legacy `cdx-dev*` は当面残す。既存の PR ごとの明示的 commit/push 許可は緩和しない。
 
-## Agent workflow effectiveness metrics
+## Multi-Agent 開発体制の効果測定
 
-Multi-Agent 開発体制の効果測定は [Codex の定量計測](docs/agent/codex-metrics.md) を参照する。既存の Codex Session JSONL / GitHub 履歴の読み取りのみを行い、開発・Review Workflow に新しい AI 推論を追加しない。毎 PR の手動採点や Raw Session の公開は不要であり、禁止する。役割別のトークン数や Review 品質を、取得できないデータから推測で確定値として提示しない。
+Multi-Agent 開発体制の効果測定は [Codex の定量計測](docs/agent/codex-metrics.md) を参照する。既存の Codex Session JSONL / GitHub 履歴の読み取りのみを行い、開発・Review Workflow に新しい AI 推論を追加しない。毎 PR の手動採点は要求せず、Raw Session を公開しない。役割別のトークン数や Review 品質を、取得できないデータから推測で確定値として提示しない。
 
 [Codex Agent 文書の入口](docs/agent/README.md) / [Coordinator 運用](docs/agent/codex-orchestration.md) / [GitHub App 移行](docs/agent/codex-github-app-migration.md) を参照する。
