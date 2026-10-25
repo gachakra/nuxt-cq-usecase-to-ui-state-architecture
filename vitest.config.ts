@@ -23,7 +23,7 @@ export default defineConfig({
           name: 'unit',
           environment: 'node',
           include: ['tests/**/*.test.ts'],
-          exclude: ['tests/ui/ToastSsr.test.ts'],
+          exclude: ['tests/ui/ToastSsr.test.ts', 'tests/ui/TravelPlannerFeedbackSsr.test.ts'],
         },
       },
       {
@@ -31,7 +31,7 @@ export default defineConfig({
         test: {
           name: 'ssr',
           environment: 'node',
-          include: ['tests/ui/ToastSsr.test.ts'],
+          include: ['tests/ui/ToastSsr.test.ts', 'tests/ui/TravelPlannerFeedbackSsr.test.ts'],
         },
       },
     ],

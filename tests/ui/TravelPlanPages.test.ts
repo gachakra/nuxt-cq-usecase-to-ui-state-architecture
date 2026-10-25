@@ -53,7 +53,8 @@ const { queries, route } = vi.hoisted(() => ({
 }))
 
 // 同じ Nuxt app 内の Query cache を代替する。same key は failure / data を含む state を再利用する。
-// 初回取得と data / error / status の更新順を再現するが、scope 破棄時の cache purge は再現しない。
+// Nuxt の dedupe: cancel と同じく、最新 request だけが state を確定する。
+// HTTP abort / payload hydration / scope 破棄時の cache purge は再現しない。
 // SPA 再訪・SSR / hydration の freshness は production build の実ブラウザで別途検証する。
 vi.mock('#imports', async () => {
   const { computed, shallowRef } = await import('vue')
@@ -77,22 +78,31 @@ vi.mock('#imports', async () => {
       const data = shallowRef<unknown>()
       const error = shallowRef<Error>()
       const status = shallowRef<TestAsyncDataState['status']['value']>('idle')
-      const execute = async () => {
+      let currentRequest: Promise<void> | undefined
+      const execute = (): Promise<void> => {
         status.value = 'pending'
-
-        try {
-          data.value = await handler()
-          error.value = undefined
-          status.value = 'success'
-        }
-        catch (thrown) {
-          error.value = thrown as Error
-          data.value = undefined
-          status.value = 'error'
-        }
+        const request = handler()
+          .then((result) => {
+            if (currentRequest !== request) return
+            data.value = result
+            error.value = undefined
+            status.value = 'success'
+          })
+          .catch((thrown) => {
+            if (currentRequest !== request) return
+            error.value = thrown as Error
+            data.value = undefined
+            status.value = 'error'
+          })
+          .finally(() => {
+            if (currentRequest === request) currentRequest = undefined
+          })
+        currentRequest = request
+        return request
       }
       const state: TestAsyncDataState = {
         clear() {
+          currentRequest = undefined
           data.value = undefined
           error.value = undefined
           status.value = 'idle'
@@ -219,12 +229,50 @@ function findButton(page: VueWrapper, label: string) {
   return button!
 }
 
+function lastErrorMessage(): string {
+  const error = vi.mocked(notifications.error).mock.lastCall?.[0]
+  expect(error).toBeDefined()
+  return error!.userMessage
+}
+
 describe('操作可否と handler guard', () => {
   it.each([
-    ['Plan 一覧', ListPage, '最新の状態を読む'],
-    ['Place 一覧', PlacePage, '場所の一覧を更新'],
-    ['Detail', DetailPage, '最新の状態を読む'],
-  ] as const)('%s は DOM の disabled 反映前の連続クリックでも再取得を一度だけ開始する', async (_label, component, label) => {
+    ['Overview', OverviewPage], ['List', ListPage], ['Place', PlacePage],
+    ['Detail', DetailPage], ['Edit', EditPage], ['Create', CreatePage],
+  ] as const)('%s の通常表示では不要な常設 refresh / retry を提供しない', async (_label, component) => {
+    const page = mountPage(component)
+    await flushPromises()
+    expect(page.findAll('button').some(button => /もう一度|最新の状態|一覧を更新|訪問予定を更新/.test(button.text()))).toBe(false)
+  })
+
+  it.each([['Create', CreatePage], ['Edit', EditPage]] as const)('%s の保存は失敗した invocation ごとに一件ずつ Error Toast を通知する', async (_label, component) => {
+    const operation = component === CreatePage ? repository.create : repository.update
+    vi.mocked(operation).mockRejectedValue(new Error('private repeated save failure'))
+    const page = mountPage(component)
+    await flushPromises()
+    if (component === CreatePage) await fillCreate(page)
+    const form = component === CreatePage ? '.create-form' : '.edit-form'
+    await page.get(form).trigger('submit')
+    await flushPromises()
+    await page.get(form).trigger('submit')
+    await flushPromises()
+    expect(notifications.error).toHaveBeenCalledTimes(2)
+    expect(notifications.success).not.toHaveBeenCalled()
+    expect(lastErrorMessage()).not.toContain('private repeated save failure')
+    expect(page.find('[role="alert"]').exists()).toBe(false)
+    expect(page.get<HTMLInputElement>(component === CreatePage ? '#create-plan-title' : '#edit-plan-title').element.value)
+      .toBe(component === CreatePage ? '新しい旅' : '初期のプラン')
+  })
+
+  it.each([
+    ['Plan 一覧', ListPage, 'もう一度読み込む'],
+    ['Place 一覧', PlacePage, '場所をもう一度読み込む'],
+    ['Detail', DetailPage, 'もう一度読み込む'],
+  ] as const)('%s は初回失敗の Retry を DOM 更新前に連打しても一度だけ再取得する', async (_label, component, label) => {
+    const initialFailure = new Error('private initial failure')
+    if (component === ListPage) vi.mocked(repository.list).mockRejectedValueOnce(initialFailure)
+    else if (component === PlacePage) vi.mocked(placeRepository.list).mockRejectedValueOnce(initialFailure)
+    else vi.mocked(repository.findById).mockRejectedValueOnce(initialFailure)
     const page = mountPage(component)
     await flushPromises()
     const retry = Promise.withResolvers<void>()
@@ -257,11 +305,12 @@ describe('操作可否と handler guard', () => {
     button.element.click()
     expect(operation).toHaveBeenCalledTimes(2)
     await flushPromises()
-    expect(button.element.disabled).toBe(true)
+    expect(page.find('[role="alert"]').exists()).toBe(false)
 
     retry.resolve()
     await flushPromises()
-    expect(button.element.disabled).toBe(false)
+    expect(page.find('[role="alert"]').exists()).toBe(false)
+    expect(notifications.error).toHaveBeenCalledOnce()
   })
 
   it('Edit は Plan / Place の両方が失敗していても Place 単独の Retry を許し、入力は停止する', async () => {
@@ -388,7 +437,8 @@ describe('TravelPlan List / Create Page', () => {
     await fillCreate(page)
     await page.get('form.create-form').trigger('submit')
     await flushPromises()
-    expect(page.get('[role="alert"]').text()).not.toContain('private create failure')
+    expect(lastErrorMessage()).not.toContain('private create failure')
+    expect(page.find('[role="alert"]').exists()).toBe(false)
     expect(page.get<HTMLInputElement>('#create-plan-title').element.value).toBe('新しい旅')
     expect(page.get<HTMLInputElement>('#create-destination').element.value).toBe('京都')
     expect(navigateTo).not.toHaveBeenCalled()
@@ -407,6 +457,46 @@ async function fillCreate(page: VueWrapper): Promise<void> {
 }
 
 describe('Place 一覧と Detail の Visit composition', () => {
+  it.each(['add', 'remove'] as const)('%s 成功後の Plan 同期を pending の旧 GET で捨てず、遅い旧 snapshot でも保存済み Visit を表示する', async (operation) => {
+    const visit = { travelPlanId: stored.id, placeId: places[0]!.id }
+    if (operation === 'remove') storedVisits.set(stored.id, [visit])
+    const page = mountPage(DetailPage)
+    await flushPromises()
+    const mutation = Promise.withResolvers<void>()
+    if (operation === 'add') {
+      vi.mocked(visitRepository.add).mockImplementationOnce(async () => {
+        await mutation.promise
+        return visit
+      })
+      await page.get('#visit-place').setValue(places[0]!.id)
+      await page.get('.visit-form').trigger('submit')
+    }
+    else {
+      vi.mocked(visitRepository.remove).mockReturnValueOnce(mutation.promise)
+      await page.get('button[aria-label="清水寺を訪問予定から削除"]').trigger('click')
+    }
+
+    const oldSnapshot = TravelPlan.create({ ...stored, visits: storedVisits.get(stored.id) ?? [] })
+    const oldGet = Promise.withResolvers<TravelPlan>()
+    vi.mocked(repository.findById).mockReturnValueOnce(oldGet.promise)
+    // 常設更新 UI を除去後も、進行中の旧 GET を fixture で作り、成功後同期を検証する。
+    void queries.get(`travel-plan:detail:${stored.id}`)!.refresh()
+    await flushPromises()
+    storedVisits.set(stored.id, operation === 'add' ? [visit] : [])
+    mutation.resolve()
+    await flushPromises()
+    oldGet.resolve(oldSnapshot)
+    await flushPromises()
+
+    const query = queries.get(`travel-plan:detail:${stored.id}`)!
+    expect((query.data.value as TravelPlan).visits).toEqual(operation === 'add' ? [visit] : [])
+    expect(page.find('[aria-label="訪問予定"]').exists()).toBe(operation === 'add')
+    if (operation === 'add') expect(page.get('[aria-label="訪問予定"]').text()).toContain('清水寺')
+    else expect(page.text()).toContain('訪問予定はまだありません')
+    expect(repository.findById).toHaveBeenCalledTimes(3)
+    expect(notifications.success).toHaveBeenCalledOnce()
+  })
+
   it.each([['Create', CreatePage], ['Edit', EditPage]] as const)('%s の Place Retry は通信完了前に feedback だけを消し、Query を clear しない', async (_label, component) => {
     vi.mocked(placeRepository.list).mockRejectedValueOnce(new Error('private places failure'))
     const page = mountPage(component)
@@ -429,22 +519,21 @@ describe('Place 一覧と Detail の Visit composition', () => {
     expect(page.find('[role="alert"]').exists()).toBe(false)
   })
 
-  it.each([['Create', CreatePage], ['Edit', EditPage], ['Detail', DetailPage]] as const)('%s は Page action 外の Place Query 更新で回復した場合も古い feedback を残さない', async (_label, component) => {
+  it.each([['Create', CreatePage], ['Edit', EditPage], ['Detail', DetailPage]] as const)('%s の Place 失敗は一件の Toast と Inline で示し、Retry 成功で Inline だけを解除する', async (_label, component) => {
     vi.mocked(placeRepository.list).mockRejectedValueOnce(new Error('private places failure'))
     const page = mountPage(component)
     await flushPromises()
     expect(page.find('[role="alert"]').exists()).toBe(true)
-    const key = component === CreatePage
-      ? 'travel-plan:create:places'
-      : `travel-plan:${component === EditPage ? 'edit' : 'detail'}:places:${stored.id}`
-    // Nuxt app:data:refresh 等は Page の明示 retry action を経由せず Query を再実行できる。
-    await queries.get(key)!.refresh()
+    expect(notifications.error).toHaveBeenCalledOnce()
+    expect(lastErrorMessage()).not.toContain('private places failure')
+    await findButton(page, '場所をもう一度読み込む').trigger('click')
     await flushPromises()
     expect(page.find('[role="alert"]').exists()).toBe(false)
     expect(page.text()).toContain('訪問予定はまだありません')
+    expect(notifications.error).toHaveBeenCalledOnce()
   })
 
-  it.each([['Create', CreatePage], ['Edit', EditPage]] as const)('%s の Command 再送は完了前に前回 feedback を消す', async (_label, component) => {
+  it.each([['Create', CreatePage], ['Edit', EditPage]] as const)('%s の保存失敗は Toast だけで通知し、Form を保持して再送できる', async (_label, component) => {
     const operation = component === CreatePage ? repository.create : repository.update
     vi.mocked(operation).mockRejectedValueOnce(new Error('private save failure'))
     const page = mountPage(component)
@@ -453,7 +542,9 @@ describe('Place 一覧と Detail の Visit composition', () => {
     const form = component === CreatePage ? '.create-form' : '.edit-form'
     await page.get(form).trigger('submit')
     await flushPromises()
-    expect(page.find('[role="alert"]').exists()).toBe(true)
+    expect(page.find('[role="alert"]').exists()).toBe(false)
+    expect(notifications.error).toHaveBeenCalledOnce()
+    expect(lastErrorMessage()).not.toContain('private save failure')
 
     const retry = Promise.withResolvers<TravelPlan>()
     vi.mocked(operation).mockImplementationOnce(() => retry.promise)
@@ -464,18 +555,21 @@ describe('Place 一覧と Detail の Visit composition', () => {
     await flushPromises()
     expect(page.find('[role="alert"]').exists()).toBe(false)
     expect(navigateTo).toHaveBeenCalledOnce()
+    expect(notifications.error).toHaveBeenCalledOnce()
   })
 
-  it('Edit の Place Query の更新は、最後に失敗した保存操作の feedback を消さない', async () => {
+  it('Edit の保存失敗通知を Place の更新で再通知せず、未保存入力も保持する', async () => {
     vi.mocked(repository.update).mockRejectedValueOnce(new Error('private save failure'))
     const page = mountPage(EditPage)
     await flushPromises()
     await page.get('.edit-form').trigger('submit')
     await flushPromises()
-    const message = page.get('[role="alert"]').text()
+    const message = lastErrorMessage()
     await queries.get(`travel-plan:edit:places:${stored.id}`)!.refresh()
     await flushPromises()
-    expect(page.get('[role="alert"]').text()).toBe(message)
+    expect(lastErrorMessage()).toBe(message)
+    expect(notifications.error).toHaveBeenCalledOnce()
+    expect(page.get<HTMLInputElement>('#edit-plan-title').element.value).toBe('初期のプラン')
   })
 
   it('Create で複数の Place を未保存選択し、一つの作成 Command へ全 ID を渡す', async () => {
@@ -534,7 +628,7 @@ describe('Place 一覧と Detail の Visit composition', () => {
     expect(findButton(page, component === CreatePage ? '作成する' : '保存する').element.disabled).toBe(false)
   })
 
-  it('Edit は既存 Visit の Place が未取得のとき消去して保存せず、再取得で復旧する', async () => {
+  it('Edit は対応する Place のない Visit を勝手に消去せず、利用者の明示削除後に保存を許す', async () => {
     storedVisits.set(stored.id, [{ travelPlanId: stored.id, placeId: places[0]!.id }])
     vi.mocked(placeRepository.list).mockResolvedValueOnce([])
     const page = mountPage(EditPage)
@@ -543,10 +637,11 @@ describe('Place 一覧と Detail の Visit composition', () => {
     expect(findButton(page, '保存する').element.disabled).toBe(true)
     await page.get('.edit-form').trigger('submit')
     expect(repository.update).not.toHaveBeenCalled()
-    // Form 自体の値は失われず、Place Query の再取得で名前だけを復旧できる。
-    await findButton(page, '場所をもう一度読み込む').trigger('click')
+    expect(page.get('[aria-label="訪問予定"]').text()).toContain('取得できない場所')
+    await page.get('button[aria-label="取得できない場所を訪問予定から削除"]').trigger('click')
     await flushPromises()
-    expect(page.get('[aria-label="訪問予定"]').text()).toContain('清水寺')
+    expect(page.text()).toContain('訪問予定はまだありません')
+    expect(repository.update).not.toHaveBeenCalled()
     expect(findButton(page, '保存する').element.disabled).toBe(false)
   })
 
@@ -587,8 +682,9 @@ describe('Place 一覧と Detail の Visit composition', () => {
     expect(visitRepository.add).not.toHaveBeenCalled()
     pending.reject(new Error('private delete failure'))
     await flushPromises()
-    expect(page.get('[role="alert"]').text()).toContain('削除に失敗')
-    expect(page.get('[role="alert"]').text()).not.toContain('private delete failure')
+    expect(lastErrorMessage()).toContain('削除に失敗')
+    expect(lastErrorMessage()).not.toContain('private delete failure')
+    expect(page.find('[role="alert"]').exists()).toBe(false)
     expect(page.get('[aria-label="訪問予定"]').text()).toContain('清水寺')
     expect(notifications.success).not.toHaveBeenCalled()
     expect(visitRepository.list).not.toHaveBeenCalled()
@@ -753,19 +849,17 @@ describe('Place 一覧と Detail の Visit composition', () => {
     await flushPromises()
     expect(page.text()).toContain('場所を読み込んでいます')
     expect(page.text()).not.toContain('登録された場所はまだありません')
-    pending.resolve([])
-    await flushPromises()
-    expect(page.text()).toContain('登録された場所はまだありません')
-
-    vi.mocked(placeRepository.list).mockRejectedValueOnce(new Error('private place failure'))
-    await findButton(page, '場所の一覧を更新').trigger('click')
+    pending.reject(new Error('private place failure'))
     await flushPromises()
     expect(page.get('[role="alert"]').text()).not.toContain('private place failure')
+    expect(lastErrorMessage()).not.toContain('private place failure')
     expect(page.text()).not.toContain('登録された場所はまだありません')
+    vi.mocked(placeRepository.list).mockResolvedValueOnce([])
     await findButton(page, '場所をもう一度読み込む').trigger('click')
     await flushPromises()
     expect(page.find('[role="alert"]').exists()).toBe(false)
-    expect(page.get('[aria-label="登録された場所"]').text()).toContain('清水寺')
+    expect(page.text()).toContain('登録された場所はまだありません')
+    expect(notifications.error).toHaveBeenCalledOnce()
   })
 
   it('一部 Query 未取得時は空一覧と偽装せず直接 submit も停止する', async () => {
@@ -791,12 +885,12 @@ describe('Place 一覧と Detail の Visit composition', () => {
     expect(page.get('[role="alert"]').text()).not.toContain('private failure')
     expect(page.text()).not.toContain('訪問予定はまだありません')
     expect(findButton(page, '訪問予定に追加').element.disabled).toBe(true)
-    await findButton(page, '場所と訪問予定をもう一度読み込む').trigger('click')
+    await findButton(page, '場所をもう一度読み込む').trigger('click')
     await flushPromises()
     expect(page.find('[role="alert"]').exists()).toBe(false)
     expect(page.text()).toContain('訪問予定はまだありません')
     expect(placeRepository.list).toHaveBeenCalledTimes(2)
-    expect(repository.findById).toHaveBeenCalledTimes(2)
+    expect(repository.findById).toHaveBeenCalledOnce()
     expect(visitRepository.list).not.toHaveBeenCalled()
   })
 
@@ -832,7 +926,8 @@ describe('Place 一覧と Detail の Visit composition', () => {
     expect(visitRepository.add).toHaveBeenCalledOnce()
     pending.reject(TravelPlanVisitRepositoryError.from(new HttpApiError(new Error('private duplicate'), 409)))
     await flushPromises()
-    expect(page.get('[role="alert"]').text()).toContain('すでに')
+    expect(lastErrorMessage()).toContain('すでに')
+    expect(page.find('[role="alert"]').exists()).toBe(false)
     expect(page.get<HTMLSelectElement>('#visit-place').element.value).toBe(places[0]!.id)
     expect(notifications.success).not.toHaveBeenCalled()
     expect(visitRepository.list).not.toHaveBeenCalled()
@@ -1133,7 +1228,7 @@ describe('TravelPlan の実ページにおける取得・編集 lifecycle', () =
     update.reject(new Error('Update failed'))
     await flushPromises()
     expect(page.get<HTMLInputElement>('#edit-plan-title').element.value).toBe('保存したいプラン')
-    expect(page.get('[role="alert"]').text()).toContain('旅行プランの保存に失敗しました。')
+    expect(lastErrorMessage()).toContain('旅行プランの保存に失敗しました。')
     expect(page.findAll('dialog').some(dialog => dialog.element.open)).toBe(false)
     expect(notifications.success).not.toHaveBeenCalled()
     expect(navigateTo).not.toHaveBeenCalled()
@@ -1142,11 +1237,11 @@ describe('TravelPlan の実ページにおける取得・編集 lifecycle', () =
     expect(page.findAll('button').some(button => button.text() === 'もう一度読み込む')).toBe(false)
     expect(repository.findById).toHaveBeenCalledOnce()
 
-    // invalid submit は既存の failure feedback を消さず、Command も開始しない。
+    // invalid submit は追加通知せず、Command も開始しない。
     await page.get('#edit-plan-title').setValue('')
     await page.get('form.edit-form').trigger('submit')
     expect(repository.update).toHaveBeenCalledOnce()
-    expect(page.get('[role="alert"]').text()).toContain('旅行プランの保存に失敗しました。')
+    expect(notifications.error).toHaveBeenCalledOnce()
 
     await page.get('#edit-plan-title').setValue('保存したいプラン')
     await page.get('form.edit-form').trigger('submit')

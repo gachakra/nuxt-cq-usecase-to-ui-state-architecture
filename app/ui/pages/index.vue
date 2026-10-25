@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useHead } from '#imports'
 import { TravelPlanDemoIds } from '#shared/demo/TravelPlanDemoIds'
-import { computed, nextTick, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
@@ -57,7 +57,6 @@ const renameCommand = createCommandExecution(renameUseCase)
 /* ===== View Model / Derived State ===== */
 
 const renameForm = ref<TravelPlanRenameForm>(TravelPlanRenameForm.new())
-const errorMessage = ref<string | null>(null)
 
 const plan = computed(() => findQuery.data.value)
 
@@ -65,7 +64,7 @@ const isFetching = computed(() => findQuery.isPending.value)
 const isSaving = computed(() => renameCommand.isPending.value)
 const isLoading = computed(() => isFetching.value || isSaving.value)
 
-const canRefreshPlan = computed(() => !isLoading.value)
+const canRetryPlan = computed(() => findQuery.isError.value && !isSaving.value)
 const canEditTitle = computed(() => (
   findQuery.isSuccess.value
   && findQuery.hasData.value
@@ -81,31 +80,33 @@ findQuery.watch({
     renameForm.value = TravelPlanRenameForm.fromPlan(output)
   },
   onFailure(error) {
-    errorMessage.value = error.userMessage
-    focusAlert()
+    if (import.meta.server) {
+      return
+    }
+    toast.error(error)
   },
 })
 
 renameCommand.watch({
   onSuccess() {
     toast.success('プラン名を保存しました。')
-    void refreshPlan()
+    void findQuery.refresh()
   },
   onFailure(error) {
-    errorMessage.value = error.userMessage
-    focusAlert()
+    if (import.meta.server) {
+      return
+    }
+    toast.error(error)
   },
 })
 
 
 /* ===== Actions ===== */
 
-async function refreshPlan(): Promise<void> {
-  if (!canRefreshPlan.value) {
+async function retryPlan(): Promise<void> {
+  if (!canRetryPlan.value) {
     return
   }
-  errorMessage.value = null
-
   await findQuery.refresh()
 }
 
@@ -114,22 +115,10 @@ async function saveTitle(): Promise<void> {
     return
   }
 
-  errorMessage.value = null
-
   await renameCommand.execute(
     planId,
     renameForm.value.title,
   )
-}
-
-function focusAlert(): void {
-  if (!import.meta.client) {
-    return
-  }
-
-  void nextTick(() => {
-    document.querySelector<HTMLElement>('[data-message]')?.focus()
-  })
 }
 </script>
 
@@ -161,26 +150,18 @@ function focusAlert(): void {
           <p class="kicker">YOUR NEXT JOURNEY</p>
           <h2 id="workspace-title">次の旅</h2>
         </div>
-        <button class="text-button" type="button" :disabled="!canRefreshPlan" @click="refreshPlan">
-          最新の状態を読む
-          <span aria-hidden="true">↗</span>
-        </button>
       </div>
 
       <div
-        v-if="errorMessage"
+        v-if="findQuery.isError.value"
         class="message message--error"
-        data-message
         role="alert"
-        tabindex="-1"
       >
-        <span>{{ errorMessage }}</span>
+        <span>旅行プランの読み込みに失敗しました。</span>
         <Button
-          v-if="findQuery.isError.value"
           :variant="ButtonVariant.Secondary"
-          :disabled="!canRefreshPlan"
-          :busy="isLoading"
-          @click="refreshPlan"
+          :disabled="!canRetryPlan"
+          @click="retryPlan"
         >
           もう一度試す
         </Button>

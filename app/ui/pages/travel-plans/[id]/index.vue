@@ -1,13 +1,12 @@
 <script setup lang="ts">
 import { definePageMeta, useHead, useRoute } from '#imports'
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
 import { useTravelPlanFindUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanFindUseCase'
 import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
 import Button from '~/ui/components/Button.vue'
-import { ButtonVariant } from '~/ui/components/ButtonVariant'
 import LoadingOverlay from '~/ui/components/LoadingOverlay.vue'
 import TravelPlanDetails from '~/ui/widgets/TravelPlanDetails.vue'
 import TravelPlanVisits from '~/ui/widgets/TravelPlanVisits.vue'
@@ -49,46 +48,45 @@ const planQuery = createQueryExecution(
 /* ===== View / Derived State ===== */
 
 const plan = computed(() => planQuery.data.value)
-const errorMessage = ref<string>()
 
 const isPlanPending = computed(() => planQuery.isPending.value)
 const isPlanReady = computed(() => planQuery.isSuccess.value)
 const isInitialLoading = computed(() => isPlanPending.value && !planQuery.hasData.value)
 const isRefreshing = computed(() => isPlanPending.value && planQuery.hasData.value)
 
-const canRefreshPlan = computed(() => !isPlanPending.value)
+const canRetryPlan = computed(() => planQuery.isError.value)
 
 
 /* ===== Synchronization / Reactions ===== */
 
 planQuery.watch({
-  onDataUpdated() {
-    errorMessage.value = undefined
-  },
   onFailure(error) {
-    errorMessage.value = error.userMessage
+    if (import.meta.server) {
+      return
+    }
+    toast.error(error)
   },
 })
 
 
 /* ===== Actions ===== */
 
-async function refreshPlan(): Promise<void> {
-  if (!canRefreshPlan.value) {
+async function retryPlan(): Promise<void> {
+  if (!canRetryPlan.value) {
     return
   }
-  errorMessage.value = undefined
   await planQuery.refresh()
 }
 
 function notifyVisitAdded(): void {
   toast.success('訪問予定に追加しました。')
-  void refreshPlan()
+  // 保存後の必須同期は pending guard で捨てない。Nuxt の dedupe: cancel に旧 GET を委ねる。
+  void planQuery.refresh()
 }
 
 function notifyVisitRemoved(): void {
   toast.success('訪問予定から削除しました。')
-  void refreshPlan()
+  void planQuery.refresh()
 }
 </script>
 
@@ -112,13 +110,11 @@ function notifyVisitRemoved(): void {
         </RouterLink>
       </header>
 
-      <div v-if="errorMessage" class="message message--error" role="alert">
-        <span>{{ errorMessage }}</span>
+      <div v-if="planQuery.isError.value" class="message message--error" role="alert">
+        <span>旅行プランの読み込みに失敗しました。表示を復旧するには再試行してください。</span>
         <Button
-          :variant="ButtonVariant.Secondary"
-          :disabled="!canRefreshPlan"
-          :busy="isPlanPending"
-          @click="refreshPlan"
+          :disabled="!canRetryPlan"
+          @click="retryPlan"
         >
           もう一度読み込む
         </Button>
@@ -142,22 +138,11 @@ function notifyVisitRemoved(): void {
               :disabled="!isPlanReady"
               @added="notifyVisitAdded"
               @removed="notifyVisitRemoved"
-              @refresh="refreshPlan"
             />
           </template>
         </TravelPlanDetails>
       </LoadingOverlay>
 
-      <div v-if="plan" class="detail-page__footer">
-        <Button
-          :variant="ButtonVariant.Secondary"
-          :disabled="!canRefreshPlan"
-          :busy="isPlanPending"
-          @click="refreshPlan"
-        >
-          最新の状態を読む
-        </Button>
-      </div>
     </section>
 
   </div>
@@ -213,12 +198,6 @@ function notifyVisitRemoved(): void {
   color: var(--ink-soft);
   padding: 90px 24px;
   text-align: center;
-}
-
-.detail-page__footer {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 24px;
 }
 
 </style>

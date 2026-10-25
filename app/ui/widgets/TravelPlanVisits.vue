@@ -11,8 +11,8 @@ import type { TravelPlanVisit } from '~/contexts/TravelPlanner/kernel/TravelPlan
 import { createCommandExecution } from '~/framework/cq-execution/command/createCommandExecution'
 import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
 import Button from '~/ui/components/Button.vue'
-import { ButtonVariant } from '~/ui/components/ButtonVariant'
 import LoadingOverlay from '~/ui/components/LoadingOverlay.vue'
+import { Toast } from '~/ui/feedback/Toast'
 
 /**
  * Detail の即時保存 UI。Visit の表示元は親 Page の TravelPlan Query に限定する。
@@ -28,7 +28,8 @@ const props = withDefaults(defineProps<{
   headingLevel?: 'h2' | 'h3'
 }>(), { disabled: false, headingLevel: 'h3' })
 
-const emit = defineEmits<{ added: [], removed: [], refresh: [] }>()
+const emit = defineEmits<{ added: [], removed: [] }>()
+const toast = Toast.use()
 
 
 /* ===== Command / Query Executions ===== */
@@ -47,9 +48,6 @@ const removeVisitCommand = createCommandExecution(useTravelPlanVisitRemoveUseCas
 
 const selectedPlaceId = ref('')
 
-const queryErrorMessage = ref<string>()
-const visitCommandErrorMessage = ref<string>()
-
 const placesById = computed(() => new Map(placeQuery.data
     .value
     ?.map(place => [place.id, place])))
@@ -64,7 +62,7 @@ const hasUnknownPlace = computed(() => (
 
 const canDisplayVisits = computed(() => (
   hasVisitData.value
-  && !queryErrorMessage.value
+  && !placeQuery.isError.value
   && !hasUnknownPlace.value
 ))
 
@@ -96,11 +94,15 @@ const canEditVisits = computed(() => (
   !props.disabled
   && placeQuery.isSuccess.value
   && !isPending.value
-  && !queryErrorMessage.value
   && !hasUnknownPlace.value
 ))
 
-const canRefreshVisits = computed(() => !props.disabled && !isPending.value)
+// Place の復旧だけを担当し、親 Plan Query の同期を無条件には要求しない。
+const canRetryPlaces = computed(() => (
+  !props.disabled
+  && !isPending.value
+  && (placeQuery.isError.value || hasUnknownPlace.value)
+))
 
 function canAddVisit(place: Place | undefined): place is Place {
   return canEditVisits.value && place !== undefined
@@ -114,11 +116,11 @@ function canRemoveVisit(placeId: TravelPlanVisit['placeId']): boolean {
 /* ===== Synchronization / Reactions ===== */
 
 placeQuery.watch({
-  onDataUpdated() {
-    queryErrorMessage.value = undefined
-  },
   onFailure(error) {
-    queryErrorMessage.value = error.userMessage
+    if (import.meta.server) {
+      return
+    }
+    toast.error(error)
   },
 })
 
@@ -128,7 +130,10 @@ addVisitCommand.watch({
     emit('added')
   },
   onFailure(error) {
-    visitCommandErrorMessage.value = error.userMessage
+    if (import.meta.server) {
+      return
+    }
+    toast.error(error)
   },
 })
 
@@ -137,19 +142,20 @@ removeVisitCommand.watch({
     emit('removed')
   },
   onFailure(error) {
-    visitCommandErrorMessage.value = error.userMessage
+    if (import.meta.server) {
+      return
+    }
+    toast.error(error)
   },
 })
 
 
 /* ===== Actions ===== */
 
-async function refreshVisits(): Promise<void> {
-  if (!canRefreshVisits.value) {
+async function retryPlaces(): Promise<void> {
+  if (!canRetryPlaces.value) {
     return
   }
-  queryErrorMessage.value = undefined
-  emit('refresh')
   await placeQuery.refresh()
 }
 
@@ -159,9 +165,6 @@ async function addVisit(): Promise<void> {
   if (!canAddVisit(place)) {
     return
   }
-  visitCommandErrorMessage.value = undefined
-  addVisitCommand.clear()
-  removeVisitCommand.clear()
   await addVisitCommand.execute(props.planId, place.id)
 }
 
@@ -170,10 +173,6 @@ async function removeVisit(placeId: TravelPlanVisit['placeId']): Promise<void> {
     return
   }
 
-  visitCommandErrorMessage.value = undefined
-
-  addVisitCommand.clear()
-  removeVisitCommand.clear()
   await removeVisitCommand.execute(props.planId, placeId)
 }
 </script>
@@ -184,9 +183,9 @@ async function removeVisit(placeId: TravelPlanVisit['placeId']): Promise<void> {
       <component :is="headingLevel" id="visit-title">訪問予定の場所</component>
       <RouterLink class="text-button" :to="{ name: 'place-list' }">場所の一覧を見る</RouterLink>
     </header>
-    <div v-if="queryErrorMessage || hasUnknownPlace" class="message message--error" role="alert">
-      <span>{{ queryErrorMessage ?? '訪問予定に対応する場所が見つかりません。最新の状態を読み直してください。' }}</span>
-      <Button :busy="isPending" :disabled="!canRefreshVisits" @click="refreshVisits">場所と訪問予定をもう一度読み込む</Button>
+    <div v-if="placeQuery.isError.value || hasUnknownPlace" class="message message--error" role="alert">
+      <span>{{ hasUnknownPlace ? '訪問予定に対応する場所を確認できません。場所を読み直してください。' : '場所の一覧を読み込めませんでした。' }}</span>
+      <Button :disabled="!canRetryPlaces" @click="retryPlaces">場所をもう一度読み込む</Button>
     </div>
     <p v-if="isLoading" role="status">場所と訪問予定を読み込んでいます…</p>
     <LoadingOverlay :active="isPending && canDisplayVisits" label="訪問予定を更新しています…">
@@ -218,8 +217,6 @@ async function removeVisit(placeId: TravelPlanVisit['placeId']): Promise<void> {
         </fieldset>
       </form>
     </LoadingOverlay>
-    <div v-if="visitCommandErrorMessage" class="message message--error" role="alert">{{ visitCommandErrorMessage }}</div>
-    <Button :variant="ButtonVariant.Secondary" :busy="isPending" :disabled="!canRefreshVisits" @click="refreshVisits">訪問予定を更新</Button>
   </section>
 </template>
 
