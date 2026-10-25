@@ -8,7 +8,7 @@
 ## 目的と境界
 
 1. **必須 P2**: Visit Add / Remove 成功直後に、古い Plan GET が pending であっても、保存済み Visit に表示を必ず追いつかせる。
-2. **TravelPlanner UI の適量化**: 一覧・詳細の手動更新は残し、その他の不要な更新導線や重複 Loading を減らす。詳細は Content と Visit[] を一つの Plan Query から取得する更新ボタンを一つだけ持つ。
+2. **TravelPlanner UI の適量化**: 旅行プラン一覧・Place 一覧・旅行プラン詳細の手動更新は残し、その他の不要な更新導線や重複 Loading を減らす。詳細は Content と Visit[] を一つの Plan Query から取得する更新ボタンを一つだけ持つ。
 3. **通知の統一**: Query / Command の failure は両方の watcher の onFailure から原則 Error Toast。Command success は既存の Success Toast。取得データ不在時の declarative fallback と Form Validation は別責務とする。
 
 **Architecture は大規模アプリ向けの実行・再取得能力を維持する。** 現状の個人向け TravelPlanner に、未来の共同編集・外部 refresh・自動同期の UI をすべて先回り実装しない。
@@ -55,20 +55,20 @@ UI 削減は **Capability や QueryExecution.refresh() の削除ではない**�
 
 ### 更新 UI の確定方針（2026-10-25）
 
-- **旅行プラン一覧（TravelPlan List）と旅行プラン詳細には手動更新を残す。** 各画面一つだけ、右上寄りの位置に配置する。Place 一覧については今回の「一覧と詳細」という決定の範囲を勝手に広げず、従来の個別検討候補のままとする。
+- **旅行プラン一覧（TravelPlan List）・場所一覧（Place List）・旅行プラン詳細には手動更新を残す。** 各画面一つだけ、右上寄りの位置に配置し、同じ丸矢印アイコンと操作感に揃える。
 - 更新は **円形の矢印（refresh / reload）アイコンの Button** とする。右上の見通しのよい位置に置き、`aria-label`（例: 「旅行プランを更新」）と必要な `title` 等を用意し、マウス・キーボード・スクリーンリーダーで識別できるようにする。処理中の多重クリックは UI と handler の両側で防ぐ。
 - **詳細の一つの更新ボタンは `planQuery.refresh()` に接続する**。TravelPlan の Query Result が基本情報（Content）と `visits: TravelPlanVisit[]` を合わせて返すため、**一回の Plan 再取得で両方が同じ snapshot として更新される**。Content 用と Visit 用にボタンや取得元を分けない。
 - 詳細 Page 下部の「最新の状態を読む」、Visit Widget の常設「訪問予定を更新」など、**詳細画面内の重複する平常時 refresh UI は撤去する**。必要な Place seed Query の取得失敗時の復旧は別問題として最小限の例外を評価し、常設更新ボタンを増やさない。
 - Visit Add/Remove 成功時の **自動 Plan refresh は必須**。右上ボタンの handler guard に妨げられないよう独立した同期経路を使う。二重の Query Source of Truth を作らない。
 - アイコンの実装に際しては既存の UI / SVG 実装規約に従い、円形矢印のためだけに新しい大きなアイコンライブラリや汎用コンポーネント体系を追加しない。
 
-この節は以前の「一覧・詳細の常設更新は削除候補」という未決 Proposal に優先する**今回の UX 決定**である。
+この節は以前の「一覧・詳細の常設更新は削除候補」という未決 Proposal に優先する**今回の UX 決定**である。Place 一覧も一覧 UI の一貫性を理由に更新アイコンを残す。
 
 | 対象 | 基本方針 | 必須 / 例外 |
 | --- | --- | --- |
 | Overview の Plan 表示 / Rename | 常設「最新の状態を読む」は削除候補 | Rename 成功で stale な Plan を同期する処理は維持 |
 | TravelPlan List | **手動更新を残す。右上の円形矢印アイコン一つ** | 初回取得、データなし失敗時の案内は維持。`listQuery.refresh()` を呼ぶ |
-| Place List | read-only seed の常設更新は従来どおり個別検討候補 | 今回確定した TravelPlan List / Detail の UX 方針を機械的に波及させない。初回取得、失敗時の案内は維持 |
+| Place List | **手動更新を残す。右上の円形矢印アイコン一つ** | 一覧 UI の操作感を TravelPlan List と揃える。Place Query の `refresh()` を呼び、初回取得・失敗時の案内も維持 |
 | Create | Place の平常時更新を提供しない | Place 初回取得に失敗して入力が塞がれる場合、**入力を消さない Place 専用 Retry** は維持 |
 | Edit | **編集中の Plan 手動 refresh は削除**。Form の意図しない上書きを避ける | Plan / Place 初回取得、Place 失敗の **局所 Retry**、未保存 Form 保護、保存後 Detail 遷移を維持 |
 | Detail | **手動更新を画面右上の円形矢印アイコン一つに統合する** | 一回の `planQuery.refresh()` で Content と Visit[] を一緒に更新。**Visit 成功後の Plan refresh は別の必須同期**。失敗時の復旧 UX もこの一つの操作を優先して考える |
@@ -106,7 +106,7 @@ Nuxt AsyncData の status と Error の更新順は watcher 内と template 時�
 ## 5. 実装順と検証
 
 1. **P2 修正＋再現テストを先行**。動作が旧 GET の完了順に依存しなくなることを示す。
-2. **一覧・詳細の右上 refresh アイコンを実装**し、詳細は Content と Visit[] を一回の `planQuery.refresh()` で更新する。Detail の重複 refresh UI / Widget emit を除去。残す局所 Retry と mutation success refresh の責務を分ける。
+2. **TravelPlan 一覧・Place 一覧・TravelPlan 詳細の右上 refresh アイコンを統一して実装**し、詳細は Content と Visit[] を一回の `planQuery.refresh()` で更新する。Detail の重複 refresh UI / Widget emit を除去。残す局所 Retry と mutation success refresh の責務を分ける。
 3. Query / Command の failure を Toast 中心へ移行し、データ不在時の Inline と Form Validation を維持。必要がなくなった watcher->feedback `ref` / clear 処理を撤去。
 4. 変更を反映したテスト、**npm test / npm run typecheck / npm run build / git diff --check** を実行。SSR / hydration、SPA navigation、Form 保持、Toast、GET/POST/DELETE の遅延競合を production build の Browser でも確認。
 5. **採用した UI Policy だけ** `docs/architecture/04-presentation-and-ui.md`、`docs/agent/presentation-rules.md` 等に同期。Planned 全体を既定ルールへ格上げしない。
@@ -116,7 +116,7 @@ Nuxt AsyncData の status と Error の更新順は watcher 内と template 時�
 - Reviewer's P2（Add / Remove 両方）の最終表示が修正される。
 - Command success 後に stale Query synchronization を pending guard で捨てない。
 - 前回の Edit 一括保存・Place 初期取得・Validation・Form 保護・Error hierarchy・HTTP DTO / Domain boundary・Command completion は維持する。
-- 一覧と詳細の右上に更新アイコンがあり、詳細の常設更新は一つのみ。Content と Visit[] が同じ Plan Query snapshot から一緒に更新され、必要な失敗回復の経路も破壊しない。
+- TravelPlan 一覧・Place 一覧・TravelPlan 詳細の右上に同じ更新アイコンが各一つあり、詳細の常設更新は一つのみ。Content と Visit[] が同じ Plan Query snapshot から一緒に更新され、必要な失敗回復の経路も破壊しない。
 - Query / Command 双方の error Toast（browser-only）と、データなし Query 失敗時の宣言的表示を検証。
 - Tests / typecheck / build の結果は **実行した head SHA** とともに報告する。CDX helper/bot CI は application tests の代替ではない。
 
