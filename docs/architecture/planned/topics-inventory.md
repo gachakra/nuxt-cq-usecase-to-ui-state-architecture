@@ -31,7 +31,7 @@
 | --- | --- | --- |
 | UI 調整 | Top・List・Detail・Edit の使いやすさ、共通 Layout、レスポンシブ表示、Loading / Error / Empty、必要なら独立 NotFound Page | 具体的な画面要件から着手する |
 | 4-space formatting / `.editorconfig` | TS / Vue / Template の基本 4-space と、`v-if` / `v-for` / `:key` / `v-model` / `@event` 等を含む複数属性の見通しを改善。IntelliJ の format、他 Editor と CI の整合を調べる。method chain のみ 2-space continuation を正確に指定できるか検証する | **早期候補**。`.editorconfig` は共通 indent を定義できるが、continuation indent は chain 限定ではないため個別 IDE 設定を含む実証が必要。既存全ファイルの巨大な format diff は別 PR / 段階対応 |
-| Developer / Designer subagents | Designer Bot の追加と Dev Bot rename、Coordinator 連携、各役割の書込・レビュー ownership と GitHub App / workflow の移行を検証 | [PR #47](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/47) で独立進行中。PR #45 マージ後に継続。ここから二重 PR を起こさない |
+| Developer / Designer subagents | Designer Bot / Developer Bot rename、Coordinator 連携、各役割の書込・レビュー ownership と GitHub App / workflow の導入・検証 | [PR #47](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/47) の Agent・Bot 投稿経路のコードと設定文書はマージ済み。GitHub App の設定・rename、認証付き投稿、Coordinator / Subagent の実機動作は別途確認する。コードのマージを移行完了とみなさず、重複実装もしない |
 | Vue Template の属性改行 | 一律に全タグ・全属性を改行するのではなく、複数属性を持つタグの見通しを改善する。特に `v-if` / `v-else-if` / `v-for`、`:key`、`v-model`、`@...` などの Event Handler を持つタグは、属性ごとの改行と配置を検討する | **Formatting 改善候補（未決）**。可読性と差分の扱いやすさ、既存 ESLint / Formatter 設定との整合を確認してから適用。現時点で規約変更・一括整形はしない |
 | PageModel の実利用 | Page が持つ複数 Query / Command、Form、validation、Toast、navigation の調整が複雑になった場面で、PageModel にどこまで集約するか | [Presentation and UI](../04-presentation-and-ui.md) に規約あり。導入自体は未決 |
 | Modal / Dialog | 複数ステップ・戻る/閉じる・pending Command・Page 離脱、Toast の Page をまたぐ寿命、reload 中の結果不明状態 | [Draft PR #27](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/27) が議論中 |
@@ -59,8 +59,8 @@
 | --- | --- | --- |
 | UseCase 契約配置と Frontend Domain Rule | CQ 契約と Filesystem、共有 Application Input / Output、`useXxxUseCase.ts` の一ファイル構成、`domain/models` の要否、Domain Rule / Validation / Server Authorization の境界を検証する | [UseCase 契約の配置と Frontend Domain Rule の責務](usecase-contracts-and-frontend-domain-rules.md) は **Proposal / Under Review**。現行規約・実装はまだ変更しない |
 | Kernel / Capability の意味境界と進化 | Concept / Purpose の Ownership、Capability-first / Kernel-first、単一 Kernel の Capability、Kernel 間・Capability 間の依存、Find / Search / Repository の帰属、機能拡張・命名のパターンをレビューする | [Kernel / Capability の意味境界と進化パターン](kernel-capability-boundaries-and-evolution.md) は **Proposal / Under Review**。現行の実装規則はまだ変更しない |
-| 第2 Kernel と Capability | `TravelPlan` に加えて `Place` 等を Kernel として持てるか。`RelatedPlace` を独立 Kernel にすべきか、それとも Place の関係・TravelPlan 側の概念か。**複数 Kernel の組み合わせが実際に必要な操作**から Capability を導入する | [Contexts and Domain](../02-contexts-and-domain.md) の Kernel / Capability 境界を維持 |
-| Place を使った実機能 | Plan への訪問先紐付け、地図表示、Place 検索等から、小さい Vertical Slice と外部 API 依存の範囲を決める | Provider 課金・API 連携・保存形式は未決。外部サービス実装を前提化しない |
+| 実装済み Kernel と Capability の拡張 | `TravelPlan` と `Place` は独立 Kernel として実装済みで、`TravelPlanVisit` は TravelPlan が所有する。`RelatedPlace` 等の新たな概念が必要かは具体的な用途から判断し、**複数 Kernel を横断する Application Operation が実際に必要な場合**に Capability を検討する | [Contexts and Domain](../02-contexts-and-domain.md) の実装済み Place / Visit と Kernel / Capability 境界を維持 |
+| Place / Visit の追加機能 | Place 一覧取得、Plan への Visit 紐付け、Create / Edit 時の一括保存、Detail での Visit 追加・削除は実装済み。今後は地図表示・Place 検索等の未実装要件から小さい Vertical Slice と外部 API 依存の範囲を決める | [Contexts and Domain](../02-contexts-and-domain.md) の既存仕様を参照。外部 Provider の課金・API 連携・保存形式は未決で、導入を前提化しない |
 | Analytics Context | Page view / Application Event / Product usage を Context の意味からどう表すか | [Implementation Notes](../../implementation-notes.md#additional-contexts) |
 | Auth Context | Session、Authentication、Authorization、UI visibility と Server-side enforcement の分離 | [Cross-Context Integration](../08-cross-context-integration.md)、[Implementation Notes](../../implementation-notes.md#additional-contexts) |
 | Observability / Sentry 系 | Error reporting・Tracing・Metrics・Telemetry をどこで収集し、technical Logger とどう分けるか。Context を作る必要自体も実要件で判断 | [Logging and Observability](../07-logging-and-observability.md)、[Implementation Notes](../../implementation-notes.md#additional-contexts) |
@@ -96,7 +96,7 @@
 
 | 検討順の目安 | テーマ | 関係・検証ポイント |
 | --- | --- | --- |
-| 並行進行 | Designer Bot / Developer Bot rename / Subagent orchestration | [PR #47](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/47) が進行中。PR #45 マージ済みなので独立して継続可能 |
+| 導入・検証 | Designer Bot / Developer Bot rename / Subagent orchestration | [PR #47](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/47) のコード・文書はマージ済み。GitHub App 設定・rename、Bot 認証付き投稿と Coordinator / Subagent の実機確認は別の導入作業として扱い、確認前に完了としない |
 | 早期の小規模設計 | Route Name の共通語彙と Query Key identity の整理 | Page 名は navigation での発見性向上が目的。Query Key は Cache / Execution ownership であり Page と 1:1 にしない。Nuxt `definePageMeta` の compiler macro 制約を動作検証 |
 | 早期の開発・UX 検証 | Dev-only API response latency injection → 実際の Loading / navigation UX 観測 | Default disabled / production-safe。SPA navigation が止まる場合は Query ごとの `lazy: true` を検討。SSR 最初の HTML を速くする別契約とは区別 |
 | 早期の表記整理 | 4-space indent・Template attribute wrapping・EditorConfig / IntelliJ | `indent_size=4`、chain continuation 2-space の限界、formatter 設定・CI 再現性を検証。Code style だけの PR で差分を隔離 |
