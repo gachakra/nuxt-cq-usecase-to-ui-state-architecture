@@ -241,17 +241,36 @@ Query Data
 
 Feedback message、Form、selection は Execution State の重複 ではなく purpose-specific state。
 
-現在の Create / Edit / Detail の Error 文言は watcher の `onFailure` から受け取り、
-次の対応する明示 execute / refresh の直前に消す。Query の data / status は表示消去のために reset しない。
-Nuxt の `app:data:refresh` 等が Page action 外から同じ Query を回復させた場合は、
-`onDataUpdated` でもその Query の古い feedback を解除する。data 更新だけで別操作の failure を隠さない。
-Edit の Find / Update 共通表示は最後の failure を表し、次の Find / Update 開始で解除する。
-Place Query の再試行・回復はその Place 用 feedback だけを対象とし、未保存 Form と保存 failure は保持する。
+現在の TravelPlanner は Query / Command の `watch.onFailure(error)` から `Toast.error(error)` を
+呼ぶ。Command success も Toast で通知し、最新 Error 文言の mirror ref と事前 clear を持たない。
+データを表示できない Query failure は `isError` / `hasData` に基づく Inline と局所 Retry を残す。
+Inline は取得不能と回復操作を示す短い固定文言、Toast は `UiError` の安全な詳細とし、
+内部 message / cause / trace を公開しない。Validation は Form / Field に残す。
 
-この節は現行の PR #44 実装での Feedback Lifecycle を記述する。
-`refreshNuxtData` の原則不使用、手動更新 UI の削減、Query / Command 共通の Error Toast、
-read-only `errorMessage` API は [Query 再取得と Error Feedback](planned/query-refresh-and-error-feedback.md) に
-**未決の提案**として分離する。現行の `onFailure -> ref` を直ちに禁止するものではない。
+Toast は callback で browser-only guard し、SSR でも同じ Query state から Inline を描画する。
+SSR では Toast を生成せず、hydration 時の既存 Error の初期観測は一件の通知として扱う。
+Command の並行 invocation ごとの failure は watcher によりそれぞれ通知する。
+Form は独立した未保存入力であり、失敗後の再送でも保持する。独立した UI lifecycle を持つ
+Feedback ref 自体は禁止せず、今回不要になった ref と `onDataUpdated` の消去処理のみ除去した。
+
+### TravelPlanner の再取得 UI
+
+| 対象 | 取得・回復の入口 |
+| --- | --- |
+| Overview / Plan List / Place List | 初回取得と失敗時 Retry。Overview の Rename 成功後は Plan のみ同期 |
+| Detail | 初回取得、Visit Add / Remove 成功後の必須 Plan 同期、取得不能時 Retry |
+| Create / Edit | 初回 Plan / Place 取得（Create は Place のみ）、入力を保持する Place Retry、失敗後の保存再送 |
+| Edit の Plan | 初回失敗時だけ Retry。編集中の手動 refresh は提供しない |
+| Detail Visit Widget | Place の取得失敗・未知 Place の Retry。親 Plan を無条件に再取得しない |
+
+平常時の常設更新 UI と Visit Input の refresh props / emit は持たない。Create / Edit の
+未知 Place の選択を暗黙に消去せず、利用者による明示削除後に保存を許す。
+Query 再取得の通常入口は対象の `QueryExecution.refresh()`。`refreshNuxtData` / `app:data:refresh`
+の未使用経路への防御を各 Page に追加しない。例外が必要になれば key・発火元・Form 上書き方針を明示する。
+Nuxt の keyed state / dedupe、Command の invocation semantics は変更しない。
+
+read-only `errorMessage` API と将来の比較案は
+[Query 再取得と Error Feedback](planned/query-refresh-and-error-feedback.md) に Planned として残す。
 
 ## UI feedback（Loading / Toast）
 

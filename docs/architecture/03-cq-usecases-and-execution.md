@@ -516,7 +516,11 @@ Command result を `query.data` へ 場当たり的に直接代入すること�
 Query 再取得の入口（`QueryExecution.refresh()` と Nuxt の `refreshNuxtData()`）、
 TravelPlanner での手動更新 UI の必要性、Error Toast と `errorMessage` 派生 API の案は
 [Query 再取得と Error Feedback](planned/query-refresh-and-error-feedback.md) に
-**Proposal / Under Review** として整理する。既存 Execution semantics は変更しない。
+比較案と保留案を整理する。TravelPlanner で採用した UI Policy は
+[Presentation and UI](04-presentation-and-ui.md#travelplanner-の再取得-ui) を参照する。
+保存成功後の必須同期は手動操作の pending guard で捨てず、現在の Nuxt default dedupe `cancel`
+により旧 GET の result が新しい Query state を上書きしない。HTTP の停止は別であり、
+既存 Execution semantics を変更したり、Queue / revision / invalidation framework を追加したりしない。
 
 ## Server-side concurrency（サーバー側の並行制御）
 

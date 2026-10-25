@@ -88,6 +88,8 @@ UseCase boundary ですでに Query / Command を分けておくことは、将�
 
 Command 成功によって Query が stale になった場合は、`watchCommandExecution(...).onSuccess` を synchronization point として関連 Query の `refresh()` を行うことを default とする。Command result を `query.data` へ直接代入することは default にせず、直接 cache synchronization が必要になった場合のみ Query lifecycle を所有する explicit API を設計する。
 
+この必須同期を手動操作の pending guard で捨てない。TravelPlanner の Visit 成功後は関連 Plan Query を直接 refresh し、旧 GET の結果の無効化は Nuxt AsyncData の default dedupe `cancel` に委ねる。HTTP 自体の停止や Server concurrency を保証するものではない。
+
 ### Consistent UI programming model
 
 Query / Command で backing lifecycle を分けても、UI から見た非同期 Application Operation の programming model は可能な範囲で揃える。
@@ -198,7 +200,8 @@ Context-specific Presentation の詳細は `docs/agent/presentation-rules.md` �
 - Loading は Execution の `isPending` から template / computed で導出し、同じ意味の `ref` を追加しない。
 - Overlay の範囲は操作禁止にする UI 範囲で決める。Full-screen は pointer / keyboard / focus / scroll を実際に抑止し、handler guard / Form の `canSave` も維持する。
 - 操作可否は Page / Widget が `canSave` / `canRefreshPlaces` 等の意味を持つ derived state として一度定義し、template の `disabled` と handler の guard から同じ判定を参照する。DOM 更新前の再呼び出しも handler で抑止する。入力・保存・再取得では必要な条件が異なるため、一つの汎用 disabled 条件へまとめない。項目ごとの操作可否は対象を受け取る predicate として同じように共有する。
-- Toast は Page / PageModel の completion reaction から UI adapter を利用する。UseCase / Repository / Execution 内で通知しない。Error は `UiError.userMessage` を使用する。
+- Toast は Page / PageModel / Widget の Command completion と Query failure reaction から UI adapter を利用する。UseCase / Repository / Execution 内で通知しない。Error は watcher が渡す `UiError` を `Toast.error` へ渡し、安全な `userMessage` を表示する。TravelPlanner は Query / Command の failure を原則 Error Toast、データを表示できない Query failure を declarative な Inline / Retry とする。Browser-only reaction は runtime guard し、SSR は Inline を描画する。
+- TravelPlanner の常設手動更新 UI は置かず、初回取得、Command 成功後の必須同期、失敗時に入力を保護して復旧する局所 Retry を使う。Query の入口は対象の `QueryExecution.refresh()` とし、`refreshNuxtData()` / `app:data:refresh` の未使用経路への防御を Page ごとに追加しない。将来の例外は対象 key / 発火元 / Form への影響を明示する。
 - `Toast.use()` は setup 等の有効な Vue injection context で取得し、completion callback は取得済み API を利用する。未登録は SSR だけ stateless no-op、client では構成不備を表す native `Error` とする。正常な SSR fallback で未登録 warning を出さない。
 - Global Toast の identity / queue / lifecycle / rendering を library が所有できる場合、自前 Store / Host / Toast state を重ねない。Browser 初期化は client boundary に限定し、SSR request 間で通知 state を共有しない。
 - SPA navigation 後の表示継続と、Page 破棄後の Command completion 通知保証を区別する。後者を保証するためだけに Execution / watcher を app-wide 化しない。

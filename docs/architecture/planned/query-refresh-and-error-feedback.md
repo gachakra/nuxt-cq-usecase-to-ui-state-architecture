@@ -1,8 +1,8 @@
 # Query 再取得と Error Feedback の UI Policy — 設計整理
 
-> **Status: Proposal / Under Review（PR #44 の UI 見直し候補）**
+> **Status: Partially adopted / Remaining proposals（PR #45）**
 >
-> ここで列挙した候補は未実装・未確定。現在の仕様は docs/architecture/03-cq-usecases-and-execution.md、docs/architecture/04-presentation-and-ui.md と実装に従う。
+> PR #45 は再取得 UI の削減、対象 QueryExecution からの再取得、Query / Command の Error Toast と局所 Retry を採用。採用範囲は [現行仕様](../04-presentation-and-ui.md#travelplanner-の再取得-ui) と Agent Rules を参照する。以下は比較・判断の背景を含み、特に §4 の `errorMessage` API、横断同期・競合制御は未採用。
 > **大規模アプリにも適用できる Execution の能力と、個人向け TravelPlanner に必要な UI は別々に判断する。**
 
 ## 背景
