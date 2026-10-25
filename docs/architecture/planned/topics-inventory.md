@@ -1,6 +1,6 @@
 # Planned Topics Inventory（検討候補の一覧）
 
-> **Status: Planned / inventory only — 2026-10-23 時点のスナップショット。**
+> **Status: Planned / inventory only — 2026-10-25 時点のスナップショット（PR #45 マージ後）。**
 >
 > 現在の Architecture Specification や実装済み機能を定義する文書ではない。ユーザーが挙げた疑問・実装候補と、既存の `planned/`、`implementation-notes.md`、Open PR に分散した未決事項を見渡すための索引である。
 > **記載順は優先順位ではない。** 各項目の採否・責務・実装時期・PR の単位は未決。既存仕様の根拠は `docs/architecture/`、Coding Agent の実装規約は `AGENTS.md` / `docs/agent/` を参照する。
@@ -18,6 +18,8 @@
 
 | テーマ | 次に確認したいこと | 現状・参照 |
 | --- | --- | --- |
+| Page / Route Name の集約 | `definePageMeta` の `name` / `RouterLink` / `navigateTo` を同じ語彙に揃える。Nuxt の compile-time macro の静的抽出が imported constant を扱えるか、型チェックと route generation を実検証する。必要なら page 側の literal を保持し、navigation のみ定数化／整合テストで確認する | **早期候補**。UI-owned な named constant set。Nuxt `pages:extend` の過剰な導入は避ける。Query Key とは責務を分ける |
+| Query Key の命名整理 | Page Role / ID ごとの Query identity を明示し、cross-page error / data の共有範囲を維持する。Route Name と一対一に対応させない | Page に Query は複数あり得る（Edit Plan + Place, Detail Plan + Place）。Route 定数と同一設定ファイルへ強制統合しない。必要なら同じ近傍の独立責務 file |
 | Legacy `/travel-plan/edit` | 固定 ID の Edit への302リダイレクトをいつまで保持するか。外部リンク・デモ互換性を失わず削除できるか | 現在も legacy Page を実装。`[id]/edit` とは別。[Implementation Notes](../../implementation-notes.md) |
 | TypeScript `exactOptionalPropertyTypes` | 採用する価値と影響範囲。Domain optional、Form/Input、`Partial`、explicit `undefined` と property absence の意味を型と runtime contract でどう扱うか | 現在の optional / PUT replacement の契約を先に確認。設定変更・一括修正は未決 |
 | Repository ライセンス・再利用方針 | Reference Implementation のライセンス、コード再利用の範囲、Framework/Support の別リポジトリ切り出しをどう扱うか | [PR #23 — reuse policy](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/23) が Open。LICENSE の付与は未決 |
@@ -28,6 +30,8 @@
 | テーマ | 次に検証すること | 現状・参照 |
 | --- | --- | --- |
 | UI 調整 | Top・List・Detail・Edit の使いやすさ、共通 Layout、レスポンシブ表示、Loading / Error / Empty、必要なら独立 NotFound Page | 具体的な画面要件から着手する |
+| 4-space formatting / `.editorconfig` | TS / Vue / Template の基本 4-space と、`v-if` / `v-for` / `:key` / `v-model` / `@event` 等を含む複数属性の見通しを改善。IntelliJ の format、他 Editor と CI の整合を調べる。method chain のみ 2-space continuation を正確に指定できるか検証する | **早期候補**。`.editorconfig` は共通 indent を定義できるが、continuation indent は chain 限定ではないため個別 IDE 設定を含む実証が必要。既存全ファイルの巨大な format diff は別 PR / 段階対応 |
+| Developer / Designer subagents | Designer Bot の追加と Dev Bot rename、Coordinator 連携、各役割の書込・レビュー ownership と GitHub App / workflow の移行を検証 | [PR #47](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/47) で独立進行中。PR #45 マージ後に継続。ここから二重 PR を起こさない |
 | Vue Template の属性改行 | 一律に全タグ・全属性を改行するのではなく、複数属性を持つタグの見通しを改善する。特に `v-if` / `v-else-if` / `v-for`、`:key`、`v-model`、`@...` などの Event Handler を持つタグは、属性ごとの改行と配置を検討する | **Formatting 改善候補（未決）**。可読性と差分の扱いやすさ、既存 ESLint / Formatter 設定との整合を確認してから適用。現時点で規約変更・一括整形はしない |
 | PageModel の実利用 | Page が持つ複数 Query / Command、Form、validation、Toast、navigation の調整が複雑になった場面で、PageModel にどこまで集約するか | [Presentation and UI](../04-presentation-and-ui.md) に規約あり。導入自体は未決 |
 | Modal / Dialog | 複数ステップ・戻る/閉じる・pending Command・Page 離脱、Toast の Page をまたぐ寿命、reload 中の結果不明状態 | [Draft PR #27](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/27) が議論中 |
@@ -68,6 +72,7 @@
 
 | テーマ | 次に検証すること | 現状・参照 |
 | --- | --- | --- |
+| 開発時 API latency simulation | localhost の速すぎる応答では見えない Query Pending / Loading / route transition を検証する。`server/middleware/` の **dev-only / opt-in** な `/api/` 限定 Delay（例: 300–800ms）を第一候補とし、Server Rendering / production / CI に既定では影響させない | **早期 UX 検証候補**。Nuxt internal `$fetch` / SSR / SPA の実際の経路で観測。`lazy` は各 Query の UI 要件を観測後に選択し、`server` オプション・SSR 初回取得とは混同しない |
 | H3 2 系への移行 | Nuxt / Nitro / H3 の互換な組合せを選び、raw URL guard・SSR 補正を保持した状態で移行を検証。その後、安全に除去できる補正を個別に判断する | [#41 の H3 議論](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/41#issuecomment-6346397090)、[Reviewer の実測](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/41#issuecomment-6347858478)。現行補正は維持 |
 | Dependabot への対応 | 小さな security/bugfix 更新と framework stack の移行を同じ PR にまとめるべきか。依存競合・lockfile・回帰確認と commit の粒度 | [Open Dependabot PRs](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pulls?q=is%3Apr+is%3Aopen+author%3Aapp%2Fdependabot)。**H3 移行と一括対応することは未決** |
 | 「H2 のアップデート」の指す対象 | ユーザーのメモでは `H2` と表記。#41 で検討したのは `H3 2` 系なので、同一テーマの意図か、別 dependency を指すかを次に扱う際に確認する | 未確認の略称を確定仕様へ置き換えない |
@@ -83,24 +88,28 @@
 
 新たな実装が必要かどうかは、現在の [CQ Specification](../03-cq-usecases-and-execution.md) と [Presentation Specification](../04-presentation-and-ui.md) を起点に判断する。
 
-## 暫定的な着手順（2026-10-23 時点）
+## 早めに取り組みたいこと（2026-10-25 / PR #45 マージ後）
 
-**次の主要な実装テーマは、第2 Kernel（`Place` 候補）と、それを `TravelPlan` と組み合わせる Capability の具体的な Vertical Slice** を第一候補とする。これは #41 完了後の方針として議論したものであり、Repository の小さな整理や UI 調整を必須の前工程とする意図はない。
+> **User-prioritized candidates; not an implementation mandate.**
+> 上のカテゴリ表の網羅性とは別に、近い期間に取り組みたいテーマを記録する。
+> 着手順・PR 粒度・採否は必要な検証と並行作業に応じて決める。
 
-以下は暫定的な候補順であり、承認済みの開発ロードマップや期限ではない。上の分類表そのものは優先順位ではなく、個別 PR の開始時に要件・制約に応じて再検討する。
-
-| 暫定順 | 次の主要実装候補 | 理由と条件 |
+| 検討順の目安 | テーマ | 関係・検証ポイント |
 | --- | --- | --- |
-| 1. 第2 Kernel + Capability | `Place` 等の独立 Kernel の妥当性と、`TravelPlan` と組み合わせた具体的な操作を検証する。必要ならイベント発火や地図表示も小さく含める | いま最も未検証の `Capability → Kernel` 境界を、実アプリの Vertical Slice で検証する。先に `Place` / `RelatedPlace` の責務と機能を決め、Kernel/Capability を数合わせで作らない |
-| 2. UI / Presentation の実機能 | Top / List / Detail / Edit の調整、必要に応じた PageModel、[PR #27](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/27) の Modal、Dirty / Baseline | Kernel/Capability の UI から発見される問題も反映し、具体的な Page の複雑性が現れてから Presenter / PageModel 等を検証する。必要なら第1段階の一部として同時に改善してよい |
-| 3. 一覧と CQ 操作の拡張 | 一覧の部分更新、Repository / Server の Content patch、Sort / Search / Filter / Pagination、関連 Query refresh / Query Data Mutation | 追加 UI 要件で必要となる部分更新と client-side Query State の局所更新を切り分け、汎用 mechanism を先行実装しない |
-| 4. 複数 Context・運用機能の具体化 | Auth、Analytics、Observability/Sentry、Context 間の Port / Event、SSR credential forwarding、Server version / 競合検出 | 実際の Application Operation に沿って Context 境界と同期・非同期連携を検証する。一括生成しない |
+| 並行進行 | Designer Bot / Developer Bot rename / Subagent orchestration | [PR #47](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/47) が進行中。PR #45 マージ済みなので独立して継続可能 |
+| 早期の小規模設計 | Route Name の共通語彙と Query Key identity の整理 | Page 名は navigation での発見性向上が目的。Query Key は Cache / Execution ownership であり Page と 1:1 にしない。Nuxt `definePageMeta` の compiler macro 制約を動作検証 |
+| 早期の開発・UX 検証 | Dev-only API response latency injection → 実際の Loading / navigation UX 観測 | Default disabled / production-safe。SPA navigation が止まる場合は Query ごとの `lazy: true` を検討。SSR 最初の HTML を速くする別契約とは区別 |
+| 早期の表記整理 | 4-space indent・Template attribute wrapping・EditorConfig / IntelliJ | `indent_size=4`、chain continuation 2-space の限界、formatter 設定・CI 再現性を検証。Code style だけの PR で差分を隔離 |
+| UI Vertical Slice | UI 調整・改善（Loading/Empty/Error、レスポンシブ、Navigation） | 通信遅延検証から見つかった実際の違和感を優先。Context / Execution をむやみに変更しない |
+| Dependency / 整理 | H3 2 系と Dependabot、旧 `/travel-plan/edit` path の撤去 | H3 は互換な Nuxt / Nitro 組合せで別 PR の移行実験。Dependabot は独立に安全なものから解消。Legacy redirect は外部リンクと SSR の互換性確認後に削除 |
+| Architecture の新 Vertical Slice | **複数 Kernel を本当に使う Capability** と第2 Context（Analytics 候補） | Place / TravelPlan は既に Kernel として存在。表示の join だけで Capability を追加しない。Analytics Context も Domain Events / metrics の意味から最小構成で設計 |
+| 要件が生じたら | Query Data Mutation | 一覧の favorite / state flag 等 **Command success 後に取得済み一覧の1 item だけを反映したい**場面が候補。Query refresh を既定とし、明確な latency / UX 価値と refresh overlap policy が必要になったら導入 |
 
-**独立して進められる整理・技術検証（上記の必須前工程ではない）**: [PR #23](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/23) のライセンス/再利用方針、Dependabot の個別更新、Legacy `/travel-plan/edit` の必要性、`exactOptionalPropertyTypes` の採否調査、自動 Browser E2E、Nuxt/Nitro と組み合わせた H3 2 系の移行検証。安全性・公開時の要件・互換性・具体的なブロッカーがあれば、主要実装と並行・先行してよい。互いに無関係なものを1 PR にまとめることや、H3 移行と全 Dependabot 対応の一括化は前提にしない。
+**Query Data Mutation を検証する候補:** Plan 一覧でお気に入りの着脱、公開 / 準備状態などの小さな Domain Command と、その完了後の一覧 item 表示を局所更新する操作。失敗前の optimistic update と、成功済み Command result の projection は別契約。現行 Query は `deep: false` が既定で、in-place mutation / root replacement / `onDataUpdated` 反応の違いを [Query Data Mutation](query-data-mutation.md) で扱う。導入のためだけの架空機能は実装しない。
 
-**設計候補の昇格条件**: API Value Semantics は具体的な POST/PUT/PATCH の差異や部分更新を通して更新し、API Schema DSL は意味のある反復が確認できた場合だけ抽出する。Query Data Mutation も実際の Query State 局所更新が必要なときに判断する。「Planned にあるから実装する」は採用理由にならない。
+**H2 / H3 の用語:** 既存メモの「H2 アップデート」は Repository の H3 2 系移行と同じ意図の可能性があるが、正確な対象は着手時に確認する。異なる依存を同一テーマと決めつけない。
 
-**順序を見直すタイミング**: 各実装 PR の開始前、Vertical Slice 完了後、重大な依存更新・セキュリティ修正・公開要件や実装上のブロッカーが生じたとき。順序を変更する場合は理由を添えてこの節を更新する。
+**分割方針:** Formatting、Dev latency、Route Name / Query Key、Dependencies、Capability / Analytics、Query Data Mutation は、独立した責務・検証条件があるため無条件に一 PR へ束ねない。設計変更の根拠・テスト観測を残してから次の Vertical Slice へ進む。
 
 ## 整理・着手の原則
 
