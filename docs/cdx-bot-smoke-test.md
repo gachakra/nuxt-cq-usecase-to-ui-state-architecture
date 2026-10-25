@@ -19,7 +19,7 @@ PR #55. Verify the resulting remote commit and workflow before recording success
 
 - [ ] Develop Bot: post/update/delete a PR conversation comment (already tested separately on PR #45, per owner; optional to repeat here)
 - [ ] Design Bot: post/update/delete a PR conversation comment (already tested separately on PR #45, per owner; optional to repeat here)
-- [ ] Develop Bot: publish a non-UI documentation change using `scripts/cdx-develop.sh`, verify Commit author
+- [x] Develop Bot: publish a non-UI documentation change using `scripts/cdx-develop.sh`, verify Commit author
 - [ ] Design Bot: publish a CSS-only edit to `app/ui/assets/styles/cdx-bot-smoke.css` using `scripts/cdx-design.sh`, verify Commit author
 - [ ] Develop Bot: use `scripts/cdx-develop-pr.sh update-title` on this draft PR; verify operation and identity
 - [ ] Design Bot: post a COMMENT-only review using `scripts/cdx-design-review.sh`
