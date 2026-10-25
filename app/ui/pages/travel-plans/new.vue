@@ -12,6 +12,7 @@ import Button from '~/ui/components/Button.vue'
 import { ButtonVariant } from '~/ui/components/ButtonVariant'
 import LoadingOverlay from '~/ui/components/LoadingOverlay.vue'
 import { Toast } from '~/ui/feedback/Toast'
+import { RouteName } from '~/ui/navigation/RouteName'
 import TravelPlanVisitInput from '~/ui/widgets/TravelPlanVisitInput.vue'
 
 
@@ -79,7 +80,7 @@ createCommand.watch({
       return
     }
     toast.success('旅行プランを作成しました。')
-    void navigateTo({ name: 'travel-plan-detail', params: { id: created.id } })
+    void navigateTo({ name: RouteName.TravelPlanDetail, params: { id: created.id } })
   },
   onFailure(error) {
     if (import.meta.client) {
@@ -113,7 +114,7 @@ function orderDates(): void {
 <template>
   <LoadingOverlay :active="isCreating" full-screen label="旅行プランを作成しています…">
     <div class="page create-page">
-      <RouterLink class="text-button" :to="{ name: 'travel-plan-list' }">← 旅行プラン一覧へ戻る</RouterLink>
+      <RouterLink class="text-button" :to="{ name: RouteName.TravelPlanList }">← 旅行プラン一覧へ戻る</RouterLink>
       <section class="workspace" aria-labelledby="create-title">
         <p class="kicker">A NEW JOURNEY</p>
         <h1 id="create-title">旅行プランを作成</h1>

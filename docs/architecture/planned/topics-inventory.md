@@ -18,9 +18,9 @@
 
 | テーマ | 次に確認したいこと | 現状・参照 |
 | --- | --- | --- |
-| Page / Route Name の集約 | `definePageMeta` の `name` / `RouterLink` / `navigateTo` を同じ語彙に揃える。Nuxt の compile-time macro の静的抽出が imported constant を扱えるか、型チェックと route generation を実検証する。必要なら page 側の literal を保持し、navigation のみ定数化／整合テストで確認する | **早期候補**。UI-owned な named constant set。Nuxt `pages:extend` の過剰な導入は避ける。Query Key とは責務を分ける |
+| Page / Route Name の集約 | Navigation 用の named route と `definePageMeta` の静的 name literal の一致を維持する | **実装済み**。`RouteName` と [Presentation and UI](../04-presentation-and-ui.md) を参照。Query Key は別責務 |
 | Query Key の命名整理 | Page Role / ID ごとの Query identity を明示し、cross-page error / data の共有範囲を維持する。Route Name と一対一に対応させない | Page に Query は複数あり得る（Edit Plan + Place, Detail Plan + Place）。Route 定数と同一設定ファイルへ強制統合しない。必要なら同じ近傍の独立責務 file |
-| Legacy `/travel-plan/edit` | 固定 ID の Edit への302リダイレクトをいつまで保持するか。外部リンク・デモ互換性を失わず削除できるか | 現在も legacy Page を実装。`[id]/edit` とは別。[Implementation Notes](../../implementation-notes.md) |
+| Legacy `/travel-plan/edit` | 旧固定デモ ID redirect の廃止 | **削除済み**。旧 URL は新 Edit へ自動転送しない。現在の Edit は `/travel-plans/[id]/edit` |
 | TypeScript `exactOptionalPropertyTypes` | 採用する価値と影響範囲。Domain optional、Form/Input、`Partial`、explicit `undefined` と property absence の意味を型と runtime contract でどう扱うか | 現在の optional / PUT replacement の契約を先に確認。設定変更・一括修正は未決 |
 | Repository ライセンス・再利用方針 | Reference Implementation のライセンス、コード再利用の範囲、Framework/Support の別リポジトリ切り出しをどう扱うか | [PR #23 — reuse policy](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/23) が Open。LICENSE の付与は未決 |
 | 実装済みの一時 Plan 文書 | `docs/plans/travel-plan-uuidv7-create-list.md` の役割が完了しているか。正式仕様・検証履歴への反映を確認して整理するか | #39 はマージ済み。この文書の削除はまだ決定していない |
@@ -97,11 +97,11 @@
 | 検討順の目安 | テーマ | 関係・検証ポイント |
 | --- | --- | --- |
 | 導入・検証 | Designer Bot / Developer Bot rename / Subagent orchestration | [PR #47](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/47) のコード・文書はマージ済み。GitHub App 設定・rename、Bot 認証付き投稿と Coordinator / Subagent の実機確認は別の導入作業として扱い、確認前に完了としない |
-| 早期の小規模設計 | Route Name の共通語彙と Query Key identity の整理 | Page 名は navigation での発見性向上が目的。Query Key は Cache / Execution ownership であり Page と 1:1 にしない。Nuxt `definePageMeta` の compiler macro 制約を動作検証 |
+| 早期の小規模設計 | Query Key identity の整理 | Route Name は Navigation 用定数として実装済み。Query Key は Cache / Execution ownership であり Page と 1:1 にしない |
 | 早期の開発・UX 検証 | Dev-only API response latency injection → 実際の Loading / navigation UX 観測 | Default disabled / production-safe。SPA navigation が止まる場合は Query ごとの `lazy: true` を検討。SSR 最初の HTML を速くする別契約とは区別 |
 | 早期の表記整理 | 4-space indent・Template attribute wrapping・EditorConfig / IntelliJ | `indent_size=4`、chain continuation 2-space の限界、formatter 設定・CI 再現性を検証。Code style だけの PR で差分を隔離 |
 | UI Vertical Slice | UI 調整・改善（Loading/Empty/Error、レスポンシブ、Navigation） | 通信遅延検証から見つかった実際の違和感を優先。Context / Execution をむやみに変更しない |
-| Dependency / 整理 | H3 2 系と Dependabot、旧 `/travel-plan/edit` path の撤去 | H3 は互換な Nuxt / Nitro 組合せで別 PR の移行実験。Dependabot は独立に安全なものから解消。Legacy redirect は外部リンクと SSR の互換性確認後に削除 |
+| Dependency / 整理 | H3 2 系と Dependabot | H3 は互換な Nuxt / Nitro 組合せで別 PR の移行実験。Dependabot は独立に安全なものから解消 |
 | Architecture の新 Vertical Slice | **複数 Kernel を本当に使う Capability** と第2 Context（Analytics 候補） | Place / TravelPlan は既に Kernel として存在。表示の join だけで Capability を追加しない。Analytics Context も Domain Events / metrics の意味から最小構成で設計 |
 | 要件が生じたら | Query Data Mutation | 一覧の favorite / state flag 等 **Command success 後に取得済み一覧の1 item だけを反映したい**場面が候補。Query refresh を既定とし、明確な latency / UX 価値と refresh overlap policy が必要になったら導入 |
 
