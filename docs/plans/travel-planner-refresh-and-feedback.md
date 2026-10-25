@@ -55,7 +55,7 @@ UI 削減は **Capability や QueryExecution.refresh() の削除ではない**�
 
 ### 更新 UI の確定方針（2026-10-25）
 
-- **一覧（TravelPlan List / Place List）と旅行プラン詳細には手動更新を残す。** 一覧ページではそれぞれ一つ、詳細では画面全体で一つだけ、右上寄りの位置に配置する。
+- **旅行プラン一覧（TravelPlan List）と旅行プラン詳細には手動更新を残す。** 各画面一つだけ、右上寄りの位置に配置する。Place 一覧については今回の「一覧と詳細」という決定の範囲を勝手に広げず、従来の個別検討候補のままとする。
 - 更新は **円形の矢印（refresh / reload）アイコンの Button** とする。右上の見通しのよい位置に置き、`aria-label`（例: 「旅行プランを更新」）と必要な `title` 等を用意し、マウス・キーボード・スクリーンリーダーで識別できるようにする。処理中の多重クリックは UI と handler の両側で防ぐ。
 - **詳細の一つの更新ボタンは `planQuery.refresh()` に接続する**。TravelPlan の Query Result が基本情報（Content）と `visits: TravelPlanVisit[]` を合わせて返すため、**一回の Plan 再取得で両方が同じ snapshot として更新される**。Content 用と Visit 用にボタンや取得元を分けない。
 - 詳細 Page 下部の「最新の状態を読む」、Visit Widget の常設「訪問予定を更新」など、**詳細画面内の重複する平常時 refresh UI は撤去する**。必要な Place seed Query の取得失敗時の復旧は別問題として最小限の例外を評価し、常設更新ボタンを増やさない。
@@ -68,7 +68,7 @@ UI 削減は **Capability や QueryExecution.refresh() の削除ではない**�
 | --- | --- | --- |
 | Overview の Plan 表示 / Rename | 常設「最新の状態を読む」は削除候補 | Rename 成功で stale な Plan を同期する処理は維持 |
 | TravelPlan List | **手動更新を残す。右上の円形矢印アイコン一つ** | 初回取得、データなし失敗時の案内は維持。`listQuery.refresh()` を呼ぶ |
-| Place List | **一覧の手動更新を残す。右上の円形矢印アイコン一つ** | read-only seed でも一覧 UX を統一。初回取得、失敗時の案内は維持 |
+| Place List | read-only seed の常設更新は従来どおり個別検討候補 | 今回確定した TravelPlan List / Detail の UX 方針を機械的に波及させない。初回取得、失敗時の案内は維持 |
 | Create | Place の平常時更新を提供しない | Place 初回取得に失敗して入力が塞がれる場合、**入力を消さない Place 専用 Retry** は維持 |
 | Edit | **編集中の Plan 手動 refresh は削除**。Form の意図しない上書きを避ける | Plan / Place 初回取得、Place 失敗の **局所 Retry**、未保存 Form 保護、保存後 Detail 遷移を維持 |
 | Detail | **手動更新を画面右上の円形矢印アイコン一つに統合する** | 一回の `planQuery.refresh()` で Content と Visit[] を一緒に更新。**Visit 成功後の Plan refresh は別の必須同期**。失敗時の復旧 UX もこの一つの操作を優先して考える |
