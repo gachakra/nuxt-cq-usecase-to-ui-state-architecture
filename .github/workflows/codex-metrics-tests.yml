@@ -4,13 +4,11 @@ on:
   pull_request:
     paths:
       - 'scripts/codex-metrics.mjs'
-      - 'scripts/cdx-develop-pr-apply.sh'
-      - 'scripts/cdx-develop-pr.sh'
-      - '.github/workflows/cdx-design.yml'
-      - '.codex/agents/reviewer.toml'
+      - 'scripts/cdx-*.sh'
+      - '.github/workflows/cdx-*.yml'
+      - '.codex/agents/*.toml'
       - 'docs/agent/codex-orchestration.md'
-      - 'tests/scripts/test_cdx_dev_pr.py'
-      - 'tests/scripts/test_cdx_design_guard.py'
+      - 'tests/scripts/test_cdx_*.py'
       - 'scripts/tests/codex-metrics.test.mjs'
       - '.github/workflows/codex-metrics-tests.yml'
   workflow_dispatch:

@@ -142,4 +142,4 @@ if [[ "$operation" == 'create' || "$operation" == 'update-body' ]]; then
 fi
 
 gh "${workflow_args[@]}"
-echo "Dispatched CDX Dev $operation."
+echo "Dispatched CDX Design $operation."

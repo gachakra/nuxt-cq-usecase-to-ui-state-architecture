@@ -598,8 +598,8 @@ Development task → branch / commits → task-associated PR
 - `--ref <BRANCH_NAME>` は workflow の実行 revision を選ぶ。task の expected head ref とは別概念であり、未 merge の Workflow の検証にも利用できる。
 - `ready-for-review` は実装・検証が完了し、review を実際に受けられる場合のみ使用する。追加作業や blocking issue により review-ready でなくなった場合は `convert-to-draft` を使用できる。
 - `close` / `reopen` はユーザーの明示的な依頼、または task lifecycle 上明確な要求がある場合のみ使用し、推測で行わない。PR / branch の削除は行わず、merged PR の state 変更は拒否する。
-- token 発行前に operation / non-secret input を検証する。installation token と private key は Actions 内だけで扱う。通常の管理 token は既存 App permission 内の `Pull requests: write` のみを要求する。Ready / Draft は GitHub の repository write 要件により、既存の `Contents: write` もその2 operation の token に限って要求する。App permission 自体は追加しない。
-- create 前の branch SHA 参照に必要な `Contents: read` は、checkout 用の Actions job token をその GET に限って使用する。PR mutation は常に App token で行い、read のために App permission を追加しない。
+- token 発行前に operation / non-secret input を検証する。installation token と private key は Actions 内だけで扱う。管理 token は `Pull requests: write` に加え、create の refs 参照には `Contents: read`、Ready / Draft には `Contents: write` をそれぞれの operation に限って要求する。他の管理操作には Contents 権限を付けない。いずれも既存 App permission 内に限定し、App permission 自体は追加しない。
+- create 前の branch SHA の GET は、checkout 用の Actions job token の `Contents: read` をその GET に限って使用する。PR mutation は常に App token で行う。create API 自体にも refs を読む権限が必要なため、create 用 App token の Contents read は省略しない。
 - merge、approve、request-changes、既存 PR の base 変更、generic mutation payload、arbitrary `gh api` は追加しない。review は既存 review Bot 経路が所有する。
 - task association mismatch、dispatch / Workflow 失敗を個人 identity / 別 token で迂回しない。
 
@@ -626,7 +626,7 @@ Designer は UI/UX の評価・提案・実装前にルートの [DESIGN.md](DES
 
 Coordinator / Developer / Reviewer / Designer の責務、独立検討、相談専用モード、GitHub write boundary は `docs/agent/codex-orchestration.md` を参照する。GitHub App rename と Setup は `docs/agent/codex-github-app-migration.md`。
 
-新しい作業は `cdx-develop*` を使用し、進行中 PR のために legacy `cdx-dev*` は当面残す。既存の PR ごとの明示的 commit/push 許可は緩和しない。
+Developer の公開経路は `cdx-develop*` に統一し、旧 `cdx-dev*` workflow / helper と旧設定名への fallback は廃止した。過去のセッションを再開するときも最新 Remote と本書を読み直し、現在の専用経路を使用する。旧 revision の helper / workflow を再利用しない。Actions の旧設定を削除する条件は Migration Guide を参照する。既存の PR ごとの明示的 commit/push 許可は緩和しない。
 
 ## Multi-Agent 開発体制の効果測定
 

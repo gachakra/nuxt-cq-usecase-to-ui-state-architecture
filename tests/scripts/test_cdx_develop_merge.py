@@ -9,8 +9,8 @@ import textwrap
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
-HELPER = ROOT / 'scripts/cdx-dev.sh'
-WORKFLOW = ROOT / '.github/workflows/cdx-dev.yml'
+HELPER = ROOT / 'scripts/cdx-develop.sh'
+WORKFLOW = ROOT / '.github/workflows/cdx-develop.yml'
 
 
 def workflow_step(name):
@@ -33,7 +33,7 @@ class MainMergePublicationTest(unittest.TestCase):
             'GIT_AUTHOR_NAME': 'Fixture', 'GIT_AUTHOR_EMAIL': 'fixture@example.invalid',
             'GIT_COMMITTER_NAME': 'Fixture', 'GIT_COMMITTER_EMAIL': 'fixture@example.invalid',
             'GH_REPO': 'acme/demo', 'BASE_BRANCH': 'main', 'BRANCH_NAME': 'feature/task',
-            'APP_SLUG': 'gachakra-cdx-dev', 'COMMIT_MESSAGE': 'Merge latest main',
+            'APP_SLUG': 'gachakra-cdx-develop', 'COMMIT_MESSAGE': 'Merge latest main',
             'CREATE_PULL_REQUEST': 'false', 'PR_TITLE': '', 'GH_TOKEN': 'fixture-token',
             'GITHUB_OUTPUT': str(self.directory / 'output'),
         }
@@ -140,7 +140,7 @@ class MainMergePublicationTest(unittest.TestCase):
     def test_workflow_rejects_incomplete_merge_input_before_git_writes(self):
         for env in ({'BASE_BRANCH': 'develop'}, {'EXPECTED_TREE_SHA': ''},
                     {'MERGE_MAIN_SHA': ''}, {'MERGE_MAIN_SHA': 'bad'}):
-            result = self.invoke(workflow_step('Validate inputs and dev bot identity'), self.task, **env)
+            result = self.invoke(workflow_step('Validate inputs and Develop Bot identity'), self.task, **env)
             self.assertNotEqual(result.returncode, 0)
 
     def test_commit_rejects_wrong_tree_before_publish(self):

@@ -8,7 +8,7 @@
 |---|---|---|
 | [Design Principles / UX Guidelines](../../DESIGN.md) | 既存ビジュアルを活かした Interaction・User Flow・Visual Consistency の判断と UX Audit | Designer・Developer・Architect |
 | [Codex Multi-Agent 運用](codex-orchestration.md) | Coordinator / Developer / Reviewer / Designer の責務、相談と実装の区別、議論・レビュー・履歴の扱い | Architect・全 Agent |
-| [GitHub App / Bot 移行](codex-github-app-migration.md) | Developer Bot の `dev → develop` リネーム、Designer Bot の準備、Actions 設定と移行順序 | Repository 管理者・Coordinator |
+| [GitHub App / Bot 移行](codex-github-app-migration.md) | Develop / Design の現行経路、実操作の検証記録、旧 Dev 経路の廃止と Actions 設定の後処理 | Repository 管理者・Coordinator |
 | [開発体制の定量計測](codex-metrics.md) | 追加の AI 推論を使わない Codex / GitHub 集計、実行コマンド、比較方法、計測の限界 | Architect・運用担当 |
 | [Architecture Rules](architecture-rules.md) | Domain / Application の設計原則 | 実装担当 |
 | [Framework Rules](framework-rules.md) | Nuxt / Vue に関する規則 | 実装担当 |
@@ -19,10 +19,11 @@
 
 ## 導入状態
 
-Codex のカスタムエージェント定義と GitHub Bot 用 workflow / helper は PR #47 で導入を検討しています。設定ファイルの存在と、実際の Codex クライアントでの振る舞いを混同しないでください。
+Codex のカスタムエージェント定義と GitHub Bot 用 workflow / helper は PR #47 で導入しました。PR #55 では Coordinator から Developer / Designer へ委譲し、実際の GitHub App 操作を確認して旧 Dev 経路を廃止しています。設定ファイルの存在と、未検証のクライアント特性は区別します。
 
-- **準備済みの実装**：3役の Agent 定義、役割別 GitHub 投稿経路、既存 Dev Bot との移行互換、ローカル集計コマンドと単体テスト。
-- **別途実施する設定**：GitHub App の作成・リネーム、Client ID / PEM の Actions 設定、ローカルでの Codex クライアント確認。
-- **未検証の運用特性**：複数 PR をまたぐ Subagent Thread の継続、利用クライアントごとの Browser / Tool 提供、実際の Bot Identity での一連の操作、効果測定の有効性。
+- **実装済み**：3役の Agent 定義、役割別 GitHub 投稿経路、ローカル集計コマンドと単体テスト。Developer は `cdx-develop*` に統一し、旧設定への fallback を持ちません。
+- **実操作を確認済み**：Develop / Design の Commit / Push、Develop の PR タイトル更新・新規 Draft PR 作成・Close、Design の COMMENT Review と保護パス拒否。実行・actor・対象 commit の証拠と、実施していない操作は [移行記録](codex-github-app-migration.md) に記載しています。
+- **管理者の後処理**：Cleanup の main 反映と旧 revision の利用停止を確認してから、不要な旧 Actions 設定を廃止します。Secret 値を Agent に渡しません。
+- **未検証の運用特性**：複数 PR をまたぐ Subagent Thread の継続、利用クライアントごとの Browser / Tool 提供、効果測定の有効性。Reviewer の行動上の読み取り専用指示を OS の書き込み禁止と混同しません。
 
-今回の導入を理由に、既存の独立した Developer / Reviewer チャットを即座に廃止しません。効果測定も最初は**実行を選べるローカル集計**であり、開発時の Agent 実行経路に常時追加される処理ではありません。
+既存の独立した Developer / Reviewer チャットを再開する場合も、最新の役割別 helper と規約を読み直します。効果測定は**実行を選べるローカル集計**であり、開発時の Agent 実行経路に常時追加される処理ではありません。

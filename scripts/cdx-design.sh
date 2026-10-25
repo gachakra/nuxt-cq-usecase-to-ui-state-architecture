@@ -228,7 +228,7 @@ fi
 
 gh "${workflow_args[@]}"
 
-echo "Dispatched CDX Dev for branch ${branch_name}."
+echo "Dispatched CDX Design for branch ${branch_name}."
 
 if [[ "$create_pull_request" == 'true' ]]; then
   echo "The workflow will create or reuse a pull request into ${base_branch}."

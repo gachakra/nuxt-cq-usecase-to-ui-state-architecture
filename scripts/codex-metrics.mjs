@@ -136,6 +136,7 @@ const hours = (start, end) => Number.isFinite(toDate(start)) && Number.isFinite(
   ? Math.round(((toDate(end) - toDate(start)) / 3_600_000) * 10) / 10 : null;
 const roleOf = (login) => {
   if (!login) return null;
+  // Rename 前の履歴も同じ役割へ集計する。GitHub 書き込みの認可には使用しない。
   if (['gachakra-cdx-dev[bot]', 'gachakra-cdx-develop[bot]'].includes(login)) return 'developer';
   if (login === 'gachakra-cdx-review[bot]') return 'reviewer';
   if (login === 'gachakra-cdx-design[bot]') return 'designer';
