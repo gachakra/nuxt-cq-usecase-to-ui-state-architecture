@@ -61,10 +61,9 @@ const canRefreshPlan = computed(() => !isPlanPending.value)
 
 planQuery.watch({
   onFailure(error) {
-    if (import.meta.server) {
-      return
+    if (import.meta.client) {
+      toast.error(error)
     }
-    toast.error(error)
   },
 })
 

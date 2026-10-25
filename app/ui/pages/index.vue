@@ -80,10 +80,9 @@ findQuery.watch({
     renameForm.value = TravelPlanRenameForm.fromPlan(output)
   },
   onFailure(error) {
-    if (import.meta.server) {
-      return
+    if (import.meta.client) {
+      toast.error(error)
     }
-    toast.error(error)
   },
 })
 
@@ -93,10 +92,9 @@ renameCommand.watch({
     void findQuery.refresh()
   },
   onFailure(error) {
-    if (import.meta.server) {
-      return
+    if (import.meta.client) {
+      toast.error(error)
     }
-    toast.error(error)
   },
 })
 

@@ -106,10 +106,9 @@ const canSave = computed(() => (
 
 placeQuery.watch({
   onFailure(error) {
-    if (import.meta.server) {
-      return
+    if (import.meta.client) {
+      toast.error(error)
     }
-    toast.error(error)
   },
 })
 
@@ -119,10 +118,9 @@ findQuery.watch({
     form.value = TravelPlanContentForm.fromPlan(data)
   },
   onFailure(error) {
-    if (import.meta.server) {
-      return
+    if (import.meta.client) {
+      toast.error(error)
     }
-    toast.error(error)
   },
 })
 
@@ -138,10 +136,9 @@ updateCommand.watch({
     void navigateTo({ name: 'travel-plan-detail', params: { id: planId } })
   },
   onFailure(error) {
-    if (import.meta.server) {
-      return
+    if (import.meta.client) {
+      toast.error(error)
     }
-    toast.error(error)
   },
 })
 

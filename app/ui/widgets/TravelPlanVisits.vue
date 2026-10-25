@@ -117,10 +117,9 @@ function canRemoveVisit(placeId: TravelPlanVisit['placeId']): boolean {
 
 placeQuery.watch({
   onFailure(error) {
-    if (import.meta.server) {
-      return
+    if (import.meta.client) {
+      toast.error(error)
     }
-    toast.error(error)
   },
 })
 
@@ -130,10 +129,9 @@ addVisitCommand.watch({
     emit('added')
   },
   onFailure(error) {
-    if (import.meta.server) {
-      return
+    if (import.meta.client) {
+      toast.error(error)
     }
-    toast.error(error)
   },
 })
 
@@ -142,10 +140,9 @@ removeVisitCommand.watch({
     emit('removed')
   },
   onFailure(error) {
-    if (import.meta.server) {
-      return
+    if (import.meta.client) {
+      toast.error(error)
     }
-    toast.error(error)
   },
 })
 

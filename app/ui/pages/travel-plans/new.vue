@@ -65,10 +65,9 @@ const canCreate = computed(() => (
 
 placeQuery.watch({
   onFailure(error) {
-    if (import.meta.server) {
-      return
+    if (import.meta.client) {
+      toast.error(error)
     }
-    toast.error(error)
   },
 })
 
@@ -83,10 +82,9 @@ createCommand.watch({
     void navigateTo({ name: 'travel-plan-detail', params: { id: created.id } })
   },
   onFailure(error) {
-    if (import.meta.server) {
-      return
+    if (import.meta.client) {
+      toast.error(error)
     }
-    toast.error(error)
   },
 })
 

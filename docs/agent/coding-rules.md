@@ -378,6 +378,32 @@ opening brace 直後の空行は、その body の直下で処理がどう並ぶ
 opening brace と `if` の間に空行を入れなくてよい。guard の前後にも機械的な空行を要求しない。
 長い宣言や複雑な guard は、読みやすさに応じて空行・条件式の改行を選ぶ。
 
+条件式とその中の処理が文字数的に短く、見た目にもコンパクトに収まる場合は、処理を `if` 内に直接収めると読みやすい。
+ここでいう「短い」は、単に operation が一つ・処理が一行という意味ではなく、識別子や引数を含めたコードの文字数・見た目の短さを指す。
+
+```ts
+if (import.meta.client) {
+  toast.error(error)
+}
+```
+
+`retryPlan` / `saveTitle` のように操作可否を確認して主処理を実行する Action では、
+冒頭の `can...` guard / early return で「操作可否の確認 → 実行」という流れを揃えると読みやすい。
+後続が一回の呼び出しだけでも、この形を選んでよい。
+
+```ts
+async function retryPlan(): Promise<void> {
+  if (!canRetryPlan.value) {
+    return
+  }
+  await findQuery.refresh()
+}
+```
+
+後続処理が複数・長い場合や、前提を満たさない場合を先に除外すると処理全体を追いやすい場合も、guard / early return を使う。
+固定の文字数・行数・statement 数や、Action / callback 等の分類だけで機械的に決めず、見た目のコンパクトさ・ネスト・処理全体の流れから判断する。
+これは一般的な control flow の読みやすさの目安であり、`import.meta.client` と `import.meta.server` のどちらかを一律に優先する Rule ではない。
+
 ```ts
 export function isReady(): boolean {
   return status.value === ExecutionStatus.Ready

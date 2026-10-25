@@ -46,10 +46,9 @@ const canRefreshPlaces = computed(() => !isPending.value)
 
 listQuery.watch({
   onFailure(error) {
-    if (import.meta.server) {
-      return
+    if (import.meta.client) {
+      toast.error(error)
     }
-    toast.error(error)
   },
 })
 
