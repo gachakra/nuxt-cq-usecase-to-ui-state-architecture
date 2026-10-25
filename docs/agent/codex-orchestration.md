@@ -90,7 +90,7 @@ Agent の会話 Thread と GitHub の投稿 identity は別です。専用の he
 | Reviewer | `gachakra-cdx-review[bot]` | `cdx-review.yml`、`scripts/cdx-review*.sh` |
 | Designer | `gachakra-cdx-design[bot]` | `cdx-design.yml`、`scripts/cdx-design*.sh` |
 
-Developer は移行中、旧 `gachakra-cdx-dev[bot]` と `cdx-dev*` の経路が併存します。詳細な順序は [Bot 移行手順](codex-github-app-migration.md) を参照してください。
+Developer の公開経路は `cdx-develop*` に統一しました。旧 `cdx-dev*` workflow / helper、旧 Actions 設定への fallback、実操作での旧 App slug 受け入れは廃止しています。過去のセッションは最新 Remote と `AGENTS.md` を読み直してから現在の helper を使って再開します。過去の Bot actor 名は履歴集計にだけ残し、公開操作の認可には使用しません。実操作の検証記録とマージ後の Actions 設定廃止手順は [Bot 移行記録](codex-github-app-migration.md) を参照してください。
 
 独立した従来の Codex チャットでは、開始時の役割を固定します。**Coordinator 運用に限り、明示的に委譲した役割に応じて専用経路を呼び分けます。** Coordinator 自身に任意の Bot なりすまし権限を与える設計ではありません。
 
