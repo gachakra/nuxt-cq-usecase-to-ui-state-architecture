@@ -3,7 +3,7 @@
   "type": "module",
   "private": true,
   "engines": {
-    "node": ">=22.0.0"
+    "node": "^22.22.3 || ^24.15.0 || >=26.0.0"
   },
   "scripts": {
     "build": "nuxt build",
@@ -18,7 +18,7 @@
   },
   "dependencies": {
     "h3": "^1.15.11",
-    "nuxt": "^4.5.2",
+    "nuxt": "^4.6.2",
     "uuid": "14.0.3",
     "vue": "^3.5.44",
     "vue-router": "^5.4.0",
