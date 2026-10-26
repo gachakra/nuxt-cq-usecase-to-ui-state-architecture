@@ -63,4 +63,33 @@ describe('TravelPlan の値構築', () => {
     expect(created.highlights).not.toBe(source.highlights)
     expect(Object.hasOwn(created, 'description')).toBe(Object.hasOwn(source, 'description'))
   })
+
+  it('Place を伴う構築は nested Place / Visit / 配列を独立してcopyする', () => {
+    const place = { id: placeId, name: '清水寺', locality: '京都市東山区' }
+    const visit = { travelPlanId: values.id, placeId, place }
+    const source = { ...values, visits: [visit] }
+    const created = TravelPlan.createWithPlaces(source)
+    expect(created.visits[0]).not.toBe(visit)
+    expect(created.visits[0]!.place).not.toBe(place)
+    expect(created.highlights).not.toBe(source.highlights)
+    place.name = '外から変更'
+    source.visits.pop()
+    expect(created.visits).toHaveLength(1)
+    expect(created.visits[0]!.place.name).toBe('清水寺')
+  })
+
+  it.each([
+    { parent: '01a162e1-5b05-71f7-8d1f-cf8f4a2dc8af', duplicate: false, mismatch: false, code: TravelPlanInvariantErrorCode.VisitParentMismatch },
+    { parent: values.id, duplicate: true, mismatch: false, code: TravelPlanInvariantErrorCode.DuplicateVisit },
+    { parent: values.id, duplicate: false, mismatch: true, code: TravelPlanInvariantErrorCode.VisitPlaceMismatch },
+  ])('Place を伴う構築でも invariant $code を維持する', ({ parent, duplicate, mismatch, code }) => {
+    const visit = {
+      travelPlanId: TravelPlanId.parse(parent),
+      placeId,
+      place: { id: mismatch ? PlaceId.parse('01a16700-0000-7000-8000-000000000002') : placeId, name: '清水寺', locality: '京都' },
+    }
+    expect(() => TravelPlan.createWithPlaces({ ...values, visits: duplicate ? [visit, visit] : [visit] }))
+      .toThrow(expect.objectContaining({ code }))
+  })
+
 })

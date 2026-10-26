@@ -187,7 +187,7 @@ User + UserEditDraft --apply--> updated User
 
 ## TravelPlan Content と操作（PR #44）
 
-> **2026-10-25 の設計合意を実装:** Domain、HTTP、Server 保存、UI を同じ Plan / Visit 状態へ統合する。再レビューと Ready / merge は別の判断とする。以下は当時の実装済み Contract の記録であり、後述の 2026-10-27 **派生 Domain 表現による Find 改修方針（未実装）**とは区別する。
+> **2026-10-25 の設計合意を実装:** Domain、HTTP、Server 保存、UI を同じ Plan / Visit 状態へ統合する。再レビューと Ready / merge は別の判断とする。以下は当時の実装済み Contract の記録であり、後述の 2026-10-27 **派生 Domain 表現による Find 契約**とは区別する。
 
 `TravelPlanContent` は title / destination / startDate / endDate / description / highlights の**6基本項目**のまま。成立済み `TravelPlan` が ID / status と訪問予定を持つ。
 
@@ -217,7 +217,7 @@ export type TravelPlan = TravelPlanContent & {
 - **Create:** Create Form から基本情報と訪問予定を一度に指定できる。Create UseCase / 一つの HTTP Request / Server の一確定単位で ID を発行して保存する。
 - **Edit:** 基本情報 + Visit の全置換を、一つの Update Command と一つの HTTP Request で保存する。Form を保存せず破棄すれば両方未適用。Content PUT と複数 Visit API を順次実行して「一括保存」とは呼ばない。
 - **Detail:** 個別 `TravelPlanVisitAddUseCase` / `TravelPlanVisitRemoveUseCase` と POST / DELETE によって即時反映できる。同じ Aggregate の部分状態を独立 Application Operation から更新する自然な業務都合であり、別 Aggregate / Capability を要求しない。
-- **Read（PR #44 実装済み）:** Find / List / Create / Update の `TravelPlan` は `visits` を含む。**今回採用・未実装の次段階**では Find だけ `TravelPlanWithPlaces` へ拡張し、List / Create / Update / Rename の既存戻り値まで変更しない。必要なら独立 Visit Query を残せるが、表示に使用する Source of Truth と refresh を定義し、古い snapshot と矛盾させない。
+- **Read（PR #44 実装済み）:** Find / List / Create / Update の `TravelPlan` は `visits` を含む。**現在は** Find だけ `TravelPlanWithPlaces` へ拡張し、List / Create / Update / Rename の既存戻り値まで変更しない。必要なら独立 Visit Query を残せるが、表示に使用する Source of Truth と refresh を定義し、古い snapshot と矛盾させない。
 
 全体 Create / PUT は HTTP boundary に `place_ids_to_visit` 等の Zod DTO を持ち、Domain Entity / Visit を生 DTO として流用しない。title-only PATCH は維持する。各 Place の形式・存在・重複・基本情報の検証を Server が実施し、**一 Request でも二 Store の書込なら自動的に atomic とはならない**ため、commit / rollback 等の具体的な一括保証を実装・テストする。DB 上の保存形式は分離してよい。古い Edit Input と個別 Visit Command の競合は Server-side version 等で検討し、CommandExecution に completion suppression を追加しない。
 
@@ -227,7 +227,7 @@ Place は TravelPlanner の独立 Kernel。`PlaceId` は小文字 canonical UUID
 
 `TravelPlanVisit` は TravelPlan Kernel が所有する「一つの訪問予定」。Domain 側の `PlaceId` は type-only import、Transport Schema / Mapper で `PlaceId.parse / isValid` を runtime import できる。**Kernel は Bounded Context ではなく、他 Kernel の Domain Concept を基本モデルへ含めることは自然**。可能なら ID 参照を優先するが、将来の参照を ID 型に固定した一般禁止ではない。Place の Provider / HTTP Adapter へ直接依存せず、不要な逆方向 import と循環を回避し、新たな Kernel 間依存はレビューする。PR #43 の依存表全体・Capability 条件の緩和は Planned のまま。
 
-現在の prototype は Content と Visit を `TravelPlanStore` の一つのレコードに保存する。`TravelPlanVisitStore` は同じレコードを射影取得・個別操作する facade で、独立した mutable Relation Map は持たない。HTTP response は `visits: { place_id }[]` とし、Mapper が外側の Plan ID を各 Domain Visit へ補う。
+現在の prototype は Content と Visit を `TravelPlanStore` の一つのレコードに保存する。`TravelPlanVisitStore` は同じレコードを射影取得・個別操作する facade で、独立した mutable Relation Map は持たない。基本 HTTP response は `visits: { place_id }[]` とし、Find だけ関連 Place を必須で含める。Mapper が外側の Plan ID を各 Domain Visit へ補う。
 
 Detail は個別 Command 成功後に Plan Query を再取得し、表示を `TravelPlan.visits` に統一する。`VisitListUseCase` / GET visits は関係のみの射影として維持するが、現在の Page では第二の表示元として併用しない。Create / Edit は未保存 Form の全 Place ID を一括保存する。古い Edit Form の全体 PUT は他画面の Visit 変更も上書きし得る。version / precondition は未導入で、現在は後勝ちの全体置換となる。
 
@@ -235,14 +235,14 @@ Detail は個別 Command 成功後に Plan Query を再取得し、表示を `Tr
 
 訪問予定は Detail では即時反映、Edit / Create では Form の未保存入力として扱う。Capability は独立した VisitPlanning 目的が必要になったときだけ検討する。
 
-### TravelPlan Find：Query Interface vs Domain 拡張（2026-10-27 再決定・未実装）
+### TravelPlan Find：Query Interface vs Domain 拡張（2026-10-27 実装契約）
 
-> **結論:** 今回の Vertical Slice では **派生 Domain Model（`TravelPlanVisitWithPlace` / `TravelPlanWithPlaces`）+ 既存の `TravelPlanRepository`** を採用する。UseCase の公開契約には薄い **`TravelPlanFindOutput = TravelPlanWithPlaces`** 型エイリアスを付けるが、独立した Output shape や `TravelPlanQuery` Interface は導入しない。ただし両案とも有効であり、後者を一般的に否定しない。**Query Interface と Domain 拡張は本来別の設計軸で、将来は併用できる。** この節は採用した実装方針と、比較の経緯・代替案を残す。現行コード/API に反映済みと読み替えない。
+> **結論:** 今回の Vertical Slice では **派生 Domain Model（`TravelPlanVisitWithPlace` / `TravelPlanWithPlaces`）+ 既存の `TravelPlanRepository`** を採用する。UseCase の公開契約には薄い **`TravelPlanFindOutput = TravelPlanWithPlaces`** 型エイリアスを付けるが、独立した Output shape や `TravelPlanQuery` Interface は導入しない。ただし両案とも有効であり、後者を一般的に否定しない。**Query Interface と Domain 拡張は本来別の設計軸で、将来は併用できる。** この節は採用した実装契約と、比較の経緯・未採用の代替案を区別して残す。
 
 #### 今回の具体的課題と変えない前提
 
 - `TravelPlan` は TravelPlan Kernel が所有し、`visits: readonly TravelPlanVisit[]` に Visit 関係を保持する。`TravelPlanVisit` は `travelPlanId` と `placeId` を持つ。Place の canonical object は Place Kernel が所有し、逆向きの Plan 関係は持たない。
-- Detail では Visit の `place.name` / `place.locality` が必要だが、現在は `TravelPlanFindUseCase` が `TravelPlan` を返し、PageModel が別 `PlaceListUseCase` の**全候補**と ID で照合している。そのため候補一覧の失敗が登録済み Visit の表示にも波及する。
+- Detail では Visit の `place.name` / `place.locality` が必要だが、以前は Find が基本 `TravelPlan` を返し、PageModel が別 `PlaceListUseCase` の**全候補**と ID で照合していた。現在は Find の nested Place だけを登録済み Visit の表示元とし、候補一覧の失敗を表示・削除へ波及させない。
 - **A：Detail + PlaceList は維持する。** Detail の `GET /api/travel-plans/:id` が「その Plan に登録済み Visit と対応する Place 情報」を返す。一方、`GET /api/places` / `PlaceListUseCase` は未登録も含む**追加候補一覧**を独立して返す。後者が失敗しても前者の表示を失わせない。
 - `TravelPlanFindUseCase` の名前と QueryUseCase / QueryExecution の分離、Detail / Edit で利用する既存の Find Operation を維持する。未保存 Edit Form、個別 Visit Add / Remove、Command 成功後の Plan refresh の契約は変えない。
 
@@ -269,7 +269,7 @@ export type TravelPlanWithPlaces = Omit<TravelPlan, 'visits'> & {
 `TravelPlan.create(...)` は既存の TravelPlan（Visit を含む）の構築 Operation として保つ。`TravelPlan.createWithPlaces(...)` を追加する場合は、親 Plan ID と全 Visit の一致、現行の Visit 重複禁止、`visit.placeId === visit.place.id`、nested Place / Visit / highlights の defensive copy を保証範囲として明記する。単なる Mapper で十分なケースにまで Factory を必須化しないが、検証・コピーが Domain Invariant なら Concept-owned Operation を優先する。Factory は Place の読み取り I/O を行わない。
 
 ```ts
-// 今回の Find 契約の方向（説明用・未実装）
+// 現在の Find 契約（抜粋）
 interface TravelPlanRepository {
   find(id: TravelPlanId): Promise<TravelPlanWithPlaces>
   // create / update / rename / list 等の既存契約は必要な範囲で維持
@@ -390,13 +390,13 @@ class TravelPlanFindUseCase {
 | Plan の Visit が0件 | 成功した `TravelPlanWithPlaces.visits: []` なら本当の0件。未取得 / Find failure と混同しない |
 | Detail Find 成功・PlaceList 失敗 | `visits[].place` は表示できる。候補 Select / 追加操作だけを停止・再試行する |
 | Detail Find 失敗・PlaceList 成功 | 取得前・失敗の Plan を空一覧と扱わない。Plan refresh を提供する |
-| 登録済み Visit の Place が見つからない | 必須の `place: Place` を生成できない。黙って Visit を filter しない。Find 全体を失敗にするか Error semantics をどうするかは Server / Zod / Mapper 実装前に決める（Partial 型は今回自動導入しない） |
+| 登録済み Visit の Place が見つからない | 必須の `place: Place` を生成できない。黙って Visit を filter しない。Find 全体を HTTP 500 / `TRAVEL_PLAN_VISIT_PLACE_MISSING` で失敗にする。Plan 自体の404と区別し、Repository / Find は Unavailable に意味変換する。Partial 型や silent filter は導入しない |
 | Place 名・所在地が別操作で更新された | Find 結果も Query Output も Snapshot。再取得で反映する |
 | Visit Add / Remove が成功した | 既存 Plan Query refresh により、関係 ID と Place 情報を一緒に再取得する |
 | Edit が取得した Plan を Form に変換する | `TravelPlanWithPlaces` は `TravelPlan` と互換。Form は `placeId` を参照し、PlaceList による候補検証・入力 UX は独立して維持する |
 | Create / Update / Rename / List | 既存の Visit を含む `TravelPlan` の戻り値を維持できる。Find 専用の Place 情報を強制しない |
 
-**移行範囲**：現行 `TravelPlanRepository.findById(): Promise<TravelPlan>` を、Find 専用の `find(id): Promise<TravelPlanWithPlaces>` に変更し、`TravelPlanFindUseCase` の公開契約として `TravelPlanFindOutput = TravelPlanWithPlaces` を追加する方針。Server の `GET /api/travel-plans/:id`、Server / Client Response Zod Schema、Infrastructure Mapper、`TravelPlanFindUseCase`、Detail / Edit の全呼出し元・Tests を合わせて更新する。Server 内部の `TravelPlanStore.findById` は別責務なので改名を強制しない。既存 PageModel は Plan と全 PlaceList を Join している中間実装であり、変更後は登録済み Visit 表示に PlaceList を要求しない。初回・再取得の Overlay と Action Guard を改めて点検する。`TravelPlanQuery` / **別構造の** `TravelPlanFindOutput` / 汎用 `With<>` / 三段階 Domain / 汎用 include パラメータは**今回導入しない**。型エイリアスだけは導入する。
+**実装範囲**：Repository は `find(id): Promise<TravelPlanWithPlaces>`、UseCase は同型の `TravelPlanFindOutput` を公開する。Server の `GET /api/travel-plans/:id`、Server / Client Response Zod Schema、Infrastructure Mapper、`TravelPlanFindUseCase`、Detail / Edit の全呼出し元・Tests を同じ Vertical Slice で整合させている。Server 内部の `TravelPlanStore.findById` は別責務なので改名を強制しない。PageModel は全 PlaceList との Join を持たず、登録済み Visit 表示・削除は Find、Select / Add は Find と PlaceList の成功に依存する。初回・再取得・2 Command の Pending は既存の単一 Overlay と Action Guard で制御する。`TravelPlanQuery` / **別構造の** `TravelPlanFindOutput` / 汎用 `With<>` / 三段階 Domain / 汎用 include パラメータは**今回導入しない**。型エイリアスだけは導入する。
 
 **文書の状態**：前回記録した「`TravelPlanFindOutput = { plan, visitPlaces }` を採用」は、この再決定で**上書き**した。現在の同名 `TravelPlanFindOutput` は `TravelPlanWithPlaces` の型エイリアスであり、従来のラッパー構造ではない。上記 B は捨てた案ではなく、将来の Vertical Slice で採用し得る代替案として保持する。
 

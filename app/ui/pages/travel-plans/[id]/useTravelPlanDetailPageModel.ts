@@ -46,38 +46,15 @@ export function useTravelPlanDetailPageModel(planId: TravelPlanId) {
 
   const visits = computed(() => planQuery.data.value?.visits ?? [])
 
-  const placesById = computed(() => new Map(
-    placeQuery.data.value?.map(place => [place.id, place]),
-  ))
+  // 登録済み Visit は Find の nested Place が所有する。PlaceList は追加候補だけに使う。
+  const availablePlaces = computed(() => {
+    if (!planQuery.hasData.value || !placeQuery.hasData.value || placeQuery.isError.value) {
+      return []
+    }
 
-  const visitPlaces = computed(() => visits.value
-    .map(visit => placesById.value.get(visit.placeId))
-    .filter(place => place !== undefined))
-
-
-  /* ===== Visit Display Availability ===== */
-
-  // 保存済み Visit に対応する Place が欠落しても、空一覧として扱わない。
-  // 欠落を利用者に明示し、Place の再取得を促すため。
-  const hasUnknownPlace = computed(() => (
-    planQuery.hasData.value
-    && placeQuery.hasData.value
-    && visits.value.some(visit => !placesById.value.has(visit.placeId))
-  ))
-
-  // Loading は Pending だけで表す。こちらは「0件と表示してよいか」の判断。
-  // 再取得中も既存データを表示し、未取得や Place 失敗を空一覧と誤認させない。
-  const canDisplayVisits = computed(() => (
-    planQuery.hasData.value
-    && placeQuery.hasData.value
-    && !placeQuery.isError.value
-    && !hasUnknownPlace.value
-  ))
-
-  const availablePlaces = computed(() => canDisplayVisits.value
-    ? placeQuery.data.value!
-      .filter(place => !visits.value.some(visit => visit.placeId === place.id))
-    : [])
+    const registered = new Set(visits.value.map(visit => visit.placeId))
+    return placeQuery.data.value!.filter(place => !registered.has(place.id))
+  })
 
 
   /* ===== Detail Activity ===== */
@@ -94,30 +71,24 @@ export function useTravelPlanDetailPageModel(planId: TravelPlanId) {
 
   /* ===== Operation Availability ===== */
 
-  // データを表示できても、取得の失敗・再取得・Command 進行中は編集を許可しない。
-  // Overlay は UI の入力抑止なので、Action 自身の実行条件も維持する。
-  const canEditVisits = computed(() => (
-    planQuery.isSuccess.value
-    && placeQuery.isSuccess.value
-    && !isTravelPlanDetailPending.value
-    && !hasUnknownPlace.value
+  // 削除は登録済み Find が根拠。追加候補の取得失敗に巻き込まない。
+  const canRemoveVisits = computed(() => (
+    planQuery.isSuccess.value && !isTravelPlanDetailPending.value
   ))
+  const canAddVisits = computed(() => canRemoveVisits.value && placeQuery.isSuccess.value)
 
-  // Plan 自体が失敗していても、Place のみを再取得して回復できる。
-  // ただし Detail 内の他の Operation と同時には開始しない。
   const canRetryPlaces = computed(() => (
-    !isTravelPlanDetailPending.value
-    && (placeQuery.isError.value || hasUnknownPlace.value)
+    !isTravelPlanDetailPending.value && placeQuery.isError.value
   ))
 
   // 選択中の Place が再取得によって候補から消えた場合の古い ID を拒否する。
   function canAddVisit(placeId: PlaceId | undefined): boolean {
-    return canEditVisits.value && availablePlaces.value.some(place => place.id === placeId)
+    return canAddVisits.value && availablePlaces.value.some(place => place.id === placeId)
   }
 
   // すでに削除された Visit への重複送信を拒否する。
   function canRemoveVisit(placeId: PlaceId): boolean {
-    return canEditVisits.value && visits.value.some(visit => visit.placeId === placeId)
+    return canRemoveVisits.value && visits.value.some(visit => visit.placeId === placeId)
   }
 
 
@@ -212,14 +183,11 @@ export function useTravelPlanDetailPageModel(planId: TravelPlanId) {
     planQuery,
     placeQuery,
 
-    visitPlaces,
     availablePlaces,
-    hasUnknownPlace,
-    canDisplayVisits,
 
     isTravelPlanDetailPending,
 
-    canEditVisits,
+    canAddVisits,
     canRetryPlaces,
     canAddVisit,
     canRemoveVisit,

@@ -277,7 +277,7 @@ Feedback ref 自体は禁止せず、今回不要になった ref と `onDataUpd
 | Detail | 右上に一つの更新アイコン。Content と Visit[] を同じ Plan Query から更新。Visit Add / Remove 成功後の必須同期も維持 |
 | Create / Edit | 初回 Plan / Place 取得（Create は Place のみ）、入力を保持する Place Retry、失敗後の保存再送 |
 | Edit の Plan | 初回失敗時だけ Retry。編集中の手動 refresh は提供しない |
-| Detail の Visits Component | PageModel の Place Retry Action を利用。Place の取得失敗・未知 Place の回復は Place Query のみで、Plan を無条件に再取得しない |
+| Detail の Visits Component | PageModel の Place Retry Action を利用。候補一覧の取得失敗は Place Query のみで回復し、Find の登録済み Visit 表示・削除は維持する。登録済み Place の欠落は Find failure として Plan refresh で回復する |
 
 旅行プラン一覧・場所一覧・詳細の更新アイコンは共通の `RefreshButton` を使い、再取得中は処理中表示と操作抑止を行う。
 Page の handler guard と Command 成功後の必須同期は区別し、後者を pending guard で捨てない。

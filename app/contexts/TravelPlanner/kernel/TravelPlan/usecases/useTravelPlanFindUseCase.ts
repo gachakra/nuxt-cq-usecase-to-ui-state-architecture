@@ -1,4 +1,4 @@
-import type { TravelPlan } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlan'
+import type { TravelPlanFindOutput } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/outputs/TravelPlanFindOutput'
 import type { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
 import type { TravelPlanRepository } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/repositories/TravelPlanRepository'
 import { useTravelPlanRepository } from '~/contexts/TravelPlanner/kernel/TravelPlan/providers/travelPlanRepository'
@@ -9,7 +9,7 @@ import type { QueryUseCase } from '~/framework/cq-execution/usecases/QueryUseCas
  * TravelPlan の取得を実行する framework-independent Application Operation。
  * 検索対象は単一の ID だけなので、入力を包む Query DTO は設けず直接受け取る。
  */
-class TravelPlanFindUseCase implements QueryUseCase<TravelPlanId, TravelPlan> {
+class TravelPlanFindUseCase implements QueryUseCase<TravelPlanId, TravelPlanFindOutput> {
 
   public constructor(
     private readonly repository: TravelPlanRepository,
@@ -20,9 +20,9 @@ class TravelPlanFindUseCase implements QueryUseCase<TravelPlanId, TravelPlan> {
    *
    * @throws TravelPlanFindUseCaseError TravelPlan を取得できない場合。
    */
-  public async execute(id: TravelPlanId): Promise<TravelPlan> {
+  public async execute(id: TravelPlanId): Promise<TravelPlanFindOutput> {
     try {
-      return await this.repository.findById(id)
+      return await this.repository.find(id)
     }
     catch (error) {
       throw TravelPlanFindUseCaseError.from(error)
@@ -35,7 +35,7 @@ class TravelPlanFindUseCase implements QueryUseCase<TravelPlanId, TravelPlan> {
  *
  * 呼び出すたびに新しい UseCase instance を返す。instance identity / lifetime は共有しない。
  */
-export function useTravelPlanFindUseCase(): QueryUseCase<TravelPlanId, TravelPlan> {
+export function useTravelPlanFindUseCase(): QueryUseCase<TravelPlanId, TravelPlanFindOutput> {
 
   const repository = useTravelPlanRepository()
   return new TravelPlanFindUseCase(repository)

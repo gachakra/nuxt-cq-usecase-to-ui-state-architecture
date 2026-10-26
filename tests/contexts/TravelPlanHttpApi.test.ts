@@ -8,6 +8,8 @@ import { TravelPlanTitle } from '~/contexts/TravelPlanner/kernel/TravelPlan/doma
 import { TravelPlanHttpApi } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/repositories/TravelPlanHttpApi'
 import { TravelPlanRepositoryError, TravelPlanRepositoryErrorCode } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/errors/TravelPlanRepositoryError'
 import { TravelPlanRenameRequestSchema } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/schemas/TravelPlanRenameRequestSchema'
+import { TravelPlanFindUseCaseError } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/errors/TravelPlanFindUseCaseError'
+import { TravelPlanFindResponseSchema } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/schemas/TravelPlanFindResponseSchema'
 import { TravelPlanResponseSchema } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/schemas/TravelPlanResponseSchema'
 import { HttpApiClient } from '~/support/Http/HttpApiClient'
 import { HttpMethod } from '~/support/Http/HttpMethod'
@@ -75,7 +77,7 @@ describe('TravelPlanHttpApi', () => {
     const transport = vi.fn(async (_path: string) => ({ ...response, id: rawId }))
     const repository = new TravelPlanHttpApi(new HttpApiClient(transport))
     const id = TravelPlanId.parse(rawId)
-    const plan = await repository.findById(id)
+    const plan = await repository.find(id)
     await repository.rename(id, plan.title)
     await repository.update(id, plan, [])
 
@@ -85,16 +87,16 @@ describe('TravelPlanHttpApi', () => {
     }
   })
 
-  it('TravelPlanRepository として findById の endpoint、method、response schema を選ぶ', async () => {
+  it('TravelPlanRepository として find の endpoint、method、response schema を選ぶ', async () => {
     const client = new HttpApiClient(async () => response)
     const request = vi.spyOn(client, 'request')
     const repository: TravelPlanRepository = new TravelPlanHttpApi(client)
 
-    const plan = await repository.findById(planId)
+    const plan = await repository.find(planId)
 
     expect(request).toHaveBeenCalledWith('/api/travel-plans/01a162e1-5b04-708d-b034-8f69ae651789', {
       method: HttpMethod.Get,
-      responseSchema: TravelPlanResponseSchema,
+      responseSchema: TravelPlanFindResponseSchema,
     })
     expect(plan.id).toBe(planId)
     expect(plan.title).toBe(TravelPlanTitle.parse(response.title))
@@ -134,7 +136,7 @@ describe('TravelPlanHttpApi', () => {
     vi.spyOn(client, 'request').mockRejectedValue(technicalError)
     const repository = new TravelPlanHttpApi(client)
 
-    const failure = await repository.findById(planId).catch(error => error)
+    const failure = await repository.find(planId).catch(error => error)
 
     expect(failure).toBeInstanceOf(TravelPlanRepositoryError)
     expect(failure.code).toBe(expectedCode)
@@ -145,7 +147,7 @@ describe('TravelPlanHttpApi', () => {
     const client = new HttpApiClient(async () => ({ ...response, id: '  ' }))
     const repository = new TravelPlanHttpApi(client)
 
-    const failure = await repository.findById(planId).catch(error => error)
+    const failure = await repository.find(planId).catch(error => error)
 
     expect(failure.code).toBe(TravelPlanRepositoryErrorCode.InvalidResponse)
     expect(failure.cause).toBeInstanceOf(ApiResponseSchemaContractError)
@@ -156,4 +158,54 @@ describe('TravelPlanHttpApi', () => {
 
     expect(TravelPlanRepositoryError.from(existing)).toBe(existing)
   })
+
+  it('Find は登録済み Place を必須とし、Create / List の通常 Visit はそのまま受理する', async () => {
+    const visit = { place_id: '01a16700-0000-7000-8000-000000000001' }
+    const basic = { ...response, visits: [visit] }
+    const place = { id: visit.place_id, name: '清水寺', locality: '京都' }
+    const repository = new TravelPlanHttpApi(new HttpApiClient(async () => ({ ...basic, visits: [{ ...visit, place }] })))
+    expect((await repository.find(planId)).visits[0]).toEqual({ travelPlanId: planId, placeId: visit.place_id, place })
+    expect(TravelPlanResponseSchema.safeParse(basic).success).toBe(true)
+    expect(TravelPlanFindResponseSchema.safeParse(basic).success).toBe(false)
+  })
+
+  it.each([
+    undefined,
+    { id: 'invalid', name: '清水寺', locality: '京都' },
+    { id: '01a16700-0000-7000-8000-000000000001', name: '', locality: '京都' },
+    { id: '01a16700-0000-7000-8000-000000000001', name: '清水寺', locality: '', extra: true },
+  ])('Find の不完全な Place は InvalidResponse と schema cause を返す: %j', async (place) => {
+    const repository = new TravelPlanHttpApi(new HttpApiClient(async () => ({
+      ...response,
+      visits: [{ place_id: '01a16700-0000-7000-8000-000000000001', place }],
+    })))
+    const failure = await repository.find(planId).catch(error => error)
+    expect(failure.code).toBe(TravelPlanRepositoryErrorCode.InvalidResponse)
+    expect(failure.cause).toBeInstanceOf(ApiResponseSchemaContractError)
+  })
+
+  it('Find の Place ID 不一致は Domain invariant の cause / trace を保持する', async () => {
+    const repository = new TravelPlanHttpApi(new HttpApiClient(async () => ({
+      ...response,
+      visits: [{
+        place_id: '01a16700-0000-7000-8000-000000000001',
+        place: { id: '01a16700-0000-7000-8000-000000000002', name: '別の場所', locality: '京都' },
+      }],
+    })))
+    const failure = await repository.find(planId).catch(error => error)
+    expect(failure.code).toBe(TravelPlanRepositoryErrorCode.InvalidResponse)
+    expect(failure.cause).toMatchObject({ code: 'TRAVEL_PLAN_VISIT_PLACE_MISMATCH' })
+    const traced = Object.assign(failure.cause, { traceId: 'invalid-place-response' })
+    expect(TravelPlanRepositoryError.from(traced).cause).toBe(traced)
+    expect(TravelPlanFindUseCaseError.from(TravelPlanRepositoryError.from(traced))).toMatchObject({ code: 'INVALID_TRAVEL_PLAN_DATA', traceId: 'invalid-place-response' })
+  })
+
+
+  it.each(['plan', 'visit', 'place'] as const)('Find は %s の unknown key を拒否する', async (level) => {
+    const place = { id: '01a16700-0000-7000-8000-000000000001', name: '清水寺', locality: '京都', ...(level === 'place' ? { extra: true } : {}) }
+    const visit = { place_id: place.id, place, ...(level === 'visit' ? { extra: true } : {}) }
+    const repository = new TravelPlanHttpApi(new HttpApiClient(async () => ({ ...response, visits: [visit], ...(level === 'plan' ? { extra: true } : {}) })))
+    await expect(repository.find(planId)).rejects.toMatchObject({ code: TravelPlanRepositoryErrorCode.InvalidResponse })
+  })
+
 })

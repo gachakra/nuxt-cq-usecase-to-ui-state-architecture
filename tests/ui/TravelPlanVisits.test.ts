@@ -13,12 +13,10 @@ const place = {
 
 function createProps() {
   return {
-    visitPlaces: [],
+    visits: [],
     availablePlaces: [place],
-    canDisplayVisits: true,
     hasPlaceError: false,
-    hasUnknownPlace: false,
-    canEditVisits: true,
+    canAddVisits: true,
     canRetryPlaces: false,
     canAddVisit: (placeId: PlaceId | undefined) => placeId === place.id,
     canRemoveVisit: vi.fn(() => false),
@@ -49,11 +47,11 @@ describe('親の data / state / Action を受け取る TravelPlanVisits', () => 
     wrapper.unmount()
   })
 
-  it('Place 取得失敗では Visit を0件と確定表示しない', () => {
-    const props = { ...createProps(), canDisplayVisits: false, hasPlaceError: true, canEditVisits: false }
+  it('Find 未取得では Visit を0件と確定表示しない', () => {
+    const props = { ...createProps(), visits: undefined, hasPlaceError: true, canAddVisits: false }
     const wrapper = mount(TravelPlanVisits, { props })
 
-    expect(wrapper.text()).toContain('場所の一覧を読み込めませんでした。')
+    expect(wrapper.text()).toContain('追加候補の場所を読み込めませんでした。')
     expect(wrapper.text()).not.toContain('訪問予定はまだありません。')
     wrapper.unmount()
   })
@@ -66,7 +64,7 @@ describe('親の data / state / Action を受け取る TravelPlanVisits', () => 
   })
 
   it('親の availability を Button と直接 submit guard の両方で利用する', async () => {
-    const props = { ...createProps(), canEditVisits: false, canAddVisit: () => false }
+    const props = { ...createProps(), canAddVisits: false, canAddVisit: () => false }
     const wrapper = mount(TravelPlanVisits, {
       props,
     })

@@ -36,14 +36,11 @@ const {
   planQuery,
   placeQuery,
 
-  visitPlaces,
   availablePlaces,
-  hasUnknownPlace,
-  canDisplayVisits,
 
   isTravelPlanDetailPending,
 
-  canEditVisits,
+  canAddVisits,
   canRetryPlaces,
   canAddVisit,
   canRemoveVisit,
@@ -103,12 +100,10 @@ const overview = computed(() => TravelPlanDetailOverview.from(planQuery.data.val
         <TravelPlanDetails :overview="overview" />
 
         <TravelPlanVisits
-          :visit-places="visitPlaces"
+          :visits="plan?.visits"
           :available-places="availablePlaces"
-          :can-display-visits="canDisplayVisits"
           :has-place-error="placeQuery.isError.value"
-          :has-unknown-place="hasUnknownPlace"
-          :can-edit-visits="canEditVisits"
+          :can-add-visits="canAddVisits"
           :can-retry-places="canRetryPlaces"
           :can-add-visit="canAddVisit"
           :can-remove-visit="canRemoveVisit"

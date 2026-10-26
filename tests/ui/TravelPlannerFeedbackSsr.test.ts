@@ -55,7 +55,7 @@ describe('TravelPlanner の Query failure SSR', () => {
     const app = createSSRApp(component)
     Toast.register(app, toast)
     registerTravelPlanRepository(app, {}, {
-      list: vi.fn(), create: vi.fn(), findById: vi.fn(), rename: vi.fn(), update: vi.fn(),
+      list: vi.fn(), create: vi.fn(), find: vi.fn(), rename: vi.fn(), update: vi.fn(),
     })
     registerPlaceRepository(app, {}, { list: vi.fn() })
     registerTravelPlanVisitRepository(app, {}, { list: vi.fn(), add: vi.fn(), remove: vi.fn() })

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import type { TravelPlanVisitWithPlace } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/TravelPlanVisitWithPlace'
 import type { Place } from '~/contexts/TravelPlanner/kernel/Place/domain/entities/Place'
 import type { PlaceId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/PlaceId'
 import Button from '~/ui/parts/Button.vue'
@@ -10,12 +11,10 @@ import Button from '~/ui/parts/Button.vue'
  * 追加成功時の選択解除はその Action の結果に従い、失敗時は選択を維持する。
  */
 const props = withDefaults(defineProps<{
-  visitPlaces: readonly Place[]
+  visits: readonly TravelPlanVisitWithPlace[] | undefined
   availablePlaces: readonly Place[]
-  canDisplayVisits: boolean
   hasPlaceError: boolean
-  hasUnknownPlace: boolean
-  canEditVisits: boolean
+  canAddVisits: boolean
   canRetryPlaces: boolean
   canAddVisit: (placeId: PlaceId | undefined) => boolean
   canRemoveVisit: (placeId: PlaceId) => boolean
@@ -49,28 +48,28 @@ async function addSelectedVisit(): Promise<void> {
     </header>
 
     <div
-      v-if="hasPlaceError || hasUnknownPlace"
+      v-if="hasPlaceError"
       class="message message--error"
       role="alert"
     >
-      <span>{{ hasUnknownPlace ? '訪問予定に対応する場所を確認できません。場所を読み直してください。' : '場所の一覧を読み込めませんでした。' }}</span>
+      <span>追加候補の場所を読み込めませんでした。</span>
       <Button :disabled="!canRetryPlaces" @click="retryPlaces">場所をもう一度読み込む</Button>
     </div>
 
-    <template v-if="canDisplayVisits">
-      <p v-if="visitPlaces.length === 0" class="plan-visits__empty">訪問予定はまだありません。</p>
+    <template v-if="visits">
+      <p v-if="visits.length === 0" class="plan-visits__empty">訪問予定はまだありません。</p>
       <ul v-else class="plan-visits__list" aria-label="訪問予定">
-        <li v-for="place in visitPlaces" :key="place.id">
+        <li v-for="visit in visits" :key="visit.placeId">
           <div class="plan-visits__place">
-            <strong>{{ place.name }}</strong>
-            <span>{{ place.locality }}</span>
+            <strong>{{ visit.place.name }}</strong>
+            <span>{{ visit.place.locality }}</span>
           </div>
           <button
             class="plan-visits__remove"
             type="button"
-            :aria-label="`${place.name}を訪問予定から削除`"
-            :disabled="!canRemoveVisit(place.id)"
-            @click="removeVisit(place.id)"
+            :aria-label="`${visit.place.name}を訪問予定から削除`"
+            :disabled="!canRemoveVisit(visit.placeId)"
+            @click="removeVisit(visit.placeId)"
           >
             <span aria-hidden="true">×</span>
           </button>
@@ -79,7 +78,7 @@ async function addSelectedVisit(): Promise<void> {
     </template>
 
     <form class="visit-form" @submit.prevent="addSelectedVisit">
-      <fieldset :disabled="!canEditVisits">
+      <fieldset :disabled="!canAddVisits">
         <label for="visit-place">訪問予定に追加する場所</label>
         <select
           id="visit-place"
@@ -97,7 +96,7 @@ async function addSelectedVisit(): Promise<void> {
           </option>
         </select>
         <p id="visit-add-help" class="plan-visits__help">追加・削除は、訪問予定にすぐ反映されます。</p>
-        <p v-if="canDisplayVisits && availablePlaces.length === 0">登録された場所はすべて訪問予定に追加されています。</p>
+        <p v-if="canAddVisits && availablePlaces.length === 0">登録された場所はすべて訪問予定に追加されています。</p>
         <Button
           type="submit"
           :disabled="!canAddVisit(selectedPlace?.id)"

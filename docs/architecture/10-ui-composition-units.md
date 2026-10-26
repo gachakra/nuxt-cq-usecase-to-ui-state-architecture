@@ -136,16 +136,16 @@ TravelPlanCard.vue               [Component]
 Detail は次の Ownership とする。
 
 1. Page 近傍の `useTravelPlanDetailPageModel` が、Plan Query / Place Query を同じ setup で独立して構築する。既存の Detail 専用 Query Key と SSR / Hydration の lifecycle を維持する。
-2. PageModel が Visit Add / Remove Command、Query failure / Command completion の Toast、成功後の必須 Plan refresh、Place Retry、Unknown Place と操作可否を所有する。Place の回復は Plan の成功を前提にせず、Plan と Place を個別に再試行できる。各 Command completion を UI selection の事情で捨てない。
-3. `TravelPlanVisits` は表示用 Places / readiness / Action を親から受け取る。選択だけを instance-local に保持し、追加成功時は当該 Action の結果から選択を解除する。取得前の Plan を空 Visit 一覧として確定表示しない。
+2. PageModel が Visit Add / Remove Command、Query failure / Command completion の Toast、成功後の必須 Plan refresh、候補 Place Retry と追加・削除それぞれの操作可否を所有する。Place の回復は Plan の成功を前提にせず、Plan と Place を個別に再試行できる。各 Command completion を UI selection の事情で捨てない。
+3. `TravelPlanVisits` は optional な登録済み `TravelPlanVisitWithPlace[]`、追加候補 / 操作可否 / Action を親から受け取る。選択だけを instance-local に保持し、追加成功時は当該 Action の結果から選択を解除する。取得前の Plan を空 Visit 一覧として確定表示しない。
 4. Context Presentation の **`TravelPlanDetailOverview`** が、状態ラベル・日付の表示表現と未取得時の空表現を pure companion で生成する。Page が Query data から computed で導出し、Details に渡す。Loading / Error は ViewModel で複製しない。
 5. **`TravelPlanDetails` / `TravelPlanVisits` の名称を維持する。** Page で兄弟領域として構成し、Details の Visits slot は持たない。Detail Container 全体を単一の `LoadingOverlay` で覆い、Plan / Place Query と Visit Add / Remove Command の進行中は同じ領域を `inert` にする。遷移リンクは Overlay の外側へ置き、Visit 専用 LoadingOverlay は設けない。
-6. 初回 Pending から両 Component の UI 構造を mount し、再取得時は既存 Data を表示したまま Overlay を利用する。初回と再取得で Loading 文言を分けず、`hasData` / Error / Unknown Place によって未取得・失敗と真の Visit 0件を区別する。Loading / Error / Empty State を watcher から別 `ref` に保存しない。空表現のための Domain Entity / ID / status は生成しない。
+6. 初回 Pending から両 Component の UI 構造を mount し、再取得時は既存 Data を表示したまま Overlay を利用する。初回と再取得で Loading 文言を分けず、Find の data / Error によって未取得・失敗と真の Visit 0件を区別する。候補 PlaceList failure でも Find の登録済み Visit の表示・削除を保ち、Select / Add だけを停止する。Loading / Error / Empty State を watcher から別 `ref` に保存しない。空表現のための Domain Entity / ID / status は生成しない。
 7. **詳細表示 `/travel-plans/:id` と全項目編集 `/travel-plans/:id/edit` は別 URL とし、SPA 遷移する。** 現行の Page ごとの Query / Form lifecycle を維持する。URL 遷移時の再取得を省略する policy や Query / Form の共有は採用していない。後続の判断は [Form Editing Lifecycle](planned/form-editing-lifecycle.md#travelplan-detail--edit-uxとdata-lifecycleの設計方針) に残す。
 
 表示と全項目編集で外観・項目配置を共通化する `TravelPlanDetailContainer` の方向性は保持するが、**今回の実装には導入していない**。Form 切替、inline editing、Dirty / Baseline / 離脱 Modal、Server-side version check / Conflict UI、将来の独立 Visit Widget は別の具体的要求で設計する。UI 分類を理由に CQ Execution / Nuxt Navigation / Server concurrency の契約を変更しない。
 
-**2026-10-27 に再決定した後続の Domain 派生表現方針（未実装）：** `TravelPlanFindUseCase` は `TravelPlanFindOutput = TravelPlanWithPlaces` を公開し、その `visits: TravelPlanVisitWithPlace[]` に登録済み Place 情報を含める。Repository が返す型は Domain `TravelPlanWithPlaces` のままとする。一方、Select の全候補は独立した `PlaceListUseCase` / Server API に残す（A：Detail + PlaceList）。これにより現在の PageModel の Plan / PlaceList Join、`hasUnknownPlace` / `canDisplayVisits` など **旧 Join のためだけの判定は役割を再評価**し、PlaceList failure でも登録済み Visit 表示を守る。今ある Query / Command Execution、二つの Query の独立構築、Action Guard / 必須 refresh、単一 Detail LoadingOverlay は維持する。関連 Place の欠落を暗黙に Visit 0件として扱わず、初回 / Retry / Command 時の Error・Loading・Empty State を回帰確認する。Query Interface と Domain 拡張の比較・**併用コード例**・ケース表は [Contexts and Domain](02-contexts-and-domain.md) を、API / PageModel / UI Support の移行例と回帰項目は [PR #61 一時実装ガイド](../plans/travel-plan-find-with-places-pr61.md) を参照する。
+**2026-10-27 実装契約：** Find UseCase は `TravelPlanFindOutput = TravelPlanWithPlaces` を公開し、Repository / Mapper は Domain `TravelPlanWithPlaces` を返す。登録済み Visit の `place` は必須で、候補 PlaceList との Join、旧 `hasUnknownPlace` / `canDisplayVisits` は持たない。Server 参照欠落は Find failure として扱い、Plan refresh から復旧する。候補 Retry で Find failure を回復したことにはしない。Query Interface と Domain 拡張の独立した2軸・将来の併用例は [Contexts and Domain](02-contexts-and-domain.md)、専用 DTO と Error の実装契約は [Transport](05-transport-and-api-boundary.md) を参照する。
 
 
 ## 8. 曖昧さの扱い
