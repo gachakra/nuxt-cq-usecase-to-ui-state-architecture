@@ -124,9 +124,9 @@ Codex のトークンは**各イベントの UTC 日付**で集計します。�
 - `first_activity_at` / `last_activity_at` および最多観測 Session 数も出力する。
 
 ```bash
-node scripts/codex-metrics.mjs --local-only \\
-  --since 2026-10-20 --timezone Asia/Tokyo \\
-  --cutover-at '2026-10-25T00:00:00+09:00' \\
+node scripts/codex-metrics.mjs --local-only \
+  --since 2026-10-20 --timezone Asia/Tokyo \
+  --cutover-at '2026-10-25T00:00:00+09:00' \
   --output .codex-metrics/report.json
 
 # 時間帯別 Root / Subagent Input（Cached は Input の内数）
