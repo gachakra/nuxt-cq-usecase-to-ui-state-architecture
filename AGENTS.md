@@ -649,6 +649,8 @@ Designer は UI/UX の評価・提案・実装前にルートの [DESIGN.md](DES
 
 Coordinator / Developer / Reviewer / Designer の責務、独立検討、相談専用モード、GitHub write boundary は `docs/agent/codex-orchestration.md` を参照する。GitHub App rename と Setup は `docs/agent/codex-github-app-migration.md`。
 
+Coordinator は Subagent の起動自体を目的とせず、タスクの成果・検証品質・人間の進行負担と、Root / Subagent を含む全体の実行コストを踏まえて委譲を判断する。コード探索は既知の情報を再利用し、必要な範囲に限定する。Reviewer の独立した評価・検証は省略しない。具体的な探索方針は `docs/agent/codex-orchestration.md` を参照する。
+
 Developer の公開経路は `cdx-develop*` に統一し、旧 `cdx-dev*` workflow / helper と旧設定名への fallback は廃止した。過去のセッションを再開するときも最新 Remote と本書を読み直し、現在の専用経路を使用する。旧 revision の helper / workflow を再利用しない。Actions の旧設定を削除する条件は Migration Guide を参照する。既存の PR ごとの明示的 commit/push 許可は緩和しない。
 
 ## Multi-Agent 開発体制の効果測定
