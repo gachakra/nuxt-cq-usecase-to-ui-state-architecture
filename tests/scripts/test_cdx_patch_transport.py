@@ -168,6 +168,29 @@ class PatchTransportTest(unittest.TestCase):
                 (self.repository / "package-lock-like.txt").unlink()
                 self.calls.unlink()
 
+    def test_megabyte_binary_patch_avoids_process_argv_limit(self):
+        """A real 900KB binary must take Blob route before argv-size failure.
+
+        The reviewer's reproduction failed before Fake gh saw a Blob upload.
+        This test exercises both original helpers and retains the raw patch.
+        """
+        for role in ROLES:
+            with self.subTest(role=role):
+                binary = random.Random(173).randbytes(900_000)
+                path = self.repository / "oversized-binary.bin"
+                path.write_bytes(binary)
+                self.calls.unlink(missing_ok=True)
+                result = self.invoke(role)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                calls = self.commands()
+                self.assertEqual([c[0] for c in calls], ["auth", "repo", "api", "workflow"])
+                self.assertIn("patch_blob_sha=" + BLOB_SHA, calls[-1])
+                self.assertFalse(any(x.startswith("patch_gzip_base64=") for x in calls[-1]))
+                self.assertIn(b"GIT binary patch", gzip.decompress(self.blob.read_bytes()))
+                self.assertIn(b"oversized-binary.bin", gzip.decompress(self.blob.read_bytes()))
+                path.unlink()
+                self.calls.unlink()
+
     def test_blob_upload_failure_does_not_dispatch(self):
         self.edit(large=True)
         for setting in ({"TEST_FAIL_UPLOAD": "yes"}, {"TEST_BAD_BLOB_SHA": "yes"}):

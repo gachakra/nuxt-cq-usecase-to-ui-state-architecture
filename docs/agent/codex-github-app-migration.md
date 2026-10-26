@@ -36,6 +36,8 @@ Designer の publication は `.github/`、`.codex/`、`scripts/`、`AGENTS.md`�
 
 `workflow_dispatch` の inputs は合計65,535文字までであり、単純に helper の文字数閾値を増やすことはできない。Develop / Design の公開 helper は、gzip + Base64 が55,000文字以内かつ PR 本文や JSON エスケープを含む入力全体が安全上限（60,000 UTF-8 bytes）以内の場合、従来どおり Workflow input に渡す。いずれかが超える場合は、認証済みのローカル `gh` が `Contents: write` を使用して**参照を持たない Git Blob**へ圧縮データを保存し、`patch_blob_sha` のみを Dispatch する。両経路は排他的とし、Workflow は GitHub App token で同じ Repository の Blob を読み戻す。Blob 方式でもメタデータだけで安全上限を超える場合は、アップロード前に明示的に拒否する。Git の Binary Patch は一時ファイルにそのまま保存して圧縮し、末尾の空行を含むバイト列を保持する。
 
+大容量 Patch のサイズ計測では gzip + Base64 を外部 Process の argv に載せない。55,000文字超では Inline payload の計測を省略し、55,000文字以内では標準入力で渡して JSON の総量を測る。これにより OS の引数サイズ制限が Blob の閾値回避を妨げない。
+
 Blob は Commit / Branch / PR には直接紐付かず、ユーザー Token による Commit / Push を意味しない。最終的な Git の公開、identity、Branch / SHA / ancestry 検査、Designer の保護パス検査は従来どおり Bot Workflow の責務である。ただし**転送用 Git Blob の作成自体はユーザー認証による GitHub 書き込み**である。ローカル `gh` の Repository Contents write 権限が必要であり、GitHub API に残る未参照 Blob の即時削除や保存期間は保証しない。Secret や個人情報を含む patch は、この方式でも送信してはならない。
 
 大型差分でも単一の Bot Commit を作成できるようにするもので、別途データのファイル分割や複数 Workflow Run での結合は行わない。GitHub Blob GET の上限（100 MB）など GitHub 側の API 制限は引き続き適用される。

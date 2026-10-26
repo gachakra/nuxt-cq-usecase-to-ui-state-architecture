@@ -225,9 +225,18 @@ fi
 # Check the *complete serialized input*, including metadata/PR body and
 # JSON escaping. UTF-8 bytes and a 60,000-byte ceiling are conservative.
 input_size_script="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/cdx-workflow-input-size.mjs"
-inline_size="$(node "$input_size_script" "${workflow_args[@]}" -f "patch_gzip_base64=${patch_gzip_base64}")"
+# First check metadata alone; no patch bytes should reach an argv.
+# The large-patch route is known without constructing an inline payload.
 sha_placeholder='aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
 blob_size="$(node "$input_size_script" "${workflow_args[@]}" -f "patch_blob_sha=${sha_placeholder}")"
+inline_size=60001
+if (( ${#patch_gzip_base64} <= 55000 )); then
+  # Bash printf is a builtin. Stream patch data via stdin, never via exec argv.
+  inline_size="$(
+    printf '%s' "$patch_gzip_base64" |
+      node "$input_size_script" "${workflow_args[@]}" --stdin-field patch_gzip_base64
+  )"
+fi
 if (( blob_size > 60000 )); then
   echo "Workflow metadata exceeds the safe input limit, even with Blob transport." >&2
   exit 65

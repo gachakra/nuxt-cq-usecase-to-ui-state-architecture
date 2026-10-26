@@ -5,15 +5,22 @@
  * A safety margin below GitHub's 65,535-character total limit accounts for
  * CLI representation differences. No API call or prompt content is logged.
  */
+import { readFileSync } from 'node:fs';
+
 const argv = process.argv.slice(2);
 if (argv[0] !== 'workflow' || argv[1] !== 'run' || !/^cdx-(develop|design)\.yml$/.test(argv[2] ?? '')) {
   throw new Error('Expected canonical CDX workflow arguments.');
 }
 let ref = null;
+let stdinField = null;
 const inputs = {};
 for (let i = 3; i < argv.length; i++) {
   const arg = argv[i];
-  if (arg === '--ref') {
+  if (arg === '--stdin-field') {
+    if (stdinField !== null) throw new Error('Duplicate stdin field.');
+    stdinField = argv[++i];
+    if (stdinField !== 'patch_gzip_base64') throw new Error('Unexpected stdin field.');
+  } else if (arg === '--ref') {
     if (ref !== null) throw new Error('Duplicate workflow ref.');
     ref = argv[++i];
   } else if (arg === '-f') {
@@ -28,4 +35,8 @@ for (let i = 3; i < argv.length; i++) {
   }
 }
 if (!ref) throw new Error('A workflow ref is required.');
+if (stdinField !== null) {
+  if (Object.hasOwn(inputs, stdinField)) throw new Error('Duplicate input field: ' + stdinField);
+  inputs[stdinField] = readFileSync(0, 'utf8');
+}
 process.stdout.write(String(Buffer.byteLength(JSON.stringify({ ref, inputs }), 'utf8')));
