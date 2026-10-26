@@ -224,7 +224,7 @@ fi
 # GitHub's total workflow_dispatch payload limit is 65,535 characters.
 # Check the *complete serialized input*, including metadata/PR body and
 # JSON escaping. UTF-8 bytes and a 60,000-byte ceiling are conservative.
-input_size_script="scripts/cdx-workflow-input-size.mjs"
+input_size_script="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/cdx-workflow-input-size.mjs"
 inline_size="$(node "$input_size_script" "${workflow_args[@]}" -f "patch_gzip_base64=${patch_gzip_base64}")"
 sha_placeholder='aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
 blob_size="$(node "$input_size_script" "${workflow_args[@]}" -f "patch_blob_sha=${sha_placeholder}")"
