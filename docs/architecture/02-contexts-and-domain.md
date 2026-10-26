@@ -276,7 +276,11 @@ interface TravelPlanRepository {
 }
 ```
 
-`TravelPlanHttpApi` が Find 用の Server Response を Zod で検証し、`TravelPlanWithPlaces` に変換する。**Domain Repository の戻り値は `TravelPlanWithPlaces` のまま、`TravelPlanFindUseCase` の公開戻り値には次の型エイリアスを採用する。**
+`TravelPlanHttpApi` が Find 用の Server Response を Zod で検証し、`TravelPlanWithPlaces` に変換する。
+
+**Output の命名は選択肢であり、Domain 拡張に必須ではない。** 例えば `TravelPlanFindUseCase` は、`QueryUseCase<TravelPlanId, TravelPlanWithPlaces>` として Domain 型を直接公開してもよいし、同じ型に `TravelPlanFindOutput` という Application Operation 側の名前を付けてもよい。どちらも同じ Domain 表現を返し、型エイリアス自体は意味変換・新たなデータ構造・責務分離を追加しない。**実装上の好みや API discoverability に応じて選べるもので、Query UseCase に専用 Output 名を要求する一般規則にはしない。**
+
+現行の PR #61 実装では、Find Operation の公開契約を名前で辿りやすくするため、**次の型エイリアスを選んでいる**。Repository の戻り値は Domain `TravelPlanWithPlaces` のままにする。
 
 ```ts
 // usecases/outputs/TravelPlanFindOutput.ts

@@ -211,7 +211,7 @@ Query と Command の **利用箇所の数だけ**で Domain 化しない。同�
 
 現在 `usecases/dto/TravelPlanInput.ts` は存在し、HTTP DTO とは別の Application Input である。しかしこの Repository では HTTP Request / Response DTO も既に明確な意味を持つため、`dto/` という総称は **Transfer の種類を識別しにくい**。
 
-`inputs/` / `outputs/` は Application Operation から見た Direction を表すため、検討上の第一候補とする。`Input` / `Output` を Application 固有の契約が必要な場合の第一候補とする。今回の `TravelPlanFindUseCase` では Domain 派生表現 `TravelPlanWithPlaces` が目的に合うため、`usecases/outputs/TravelPlanFindOutput.ts` に **`export type TravelPlanFindOutput = TravelPlanWithPlaces`** という命名用エイリアスだけを置き、独立のデータ構造は作らない。他の既存型を一律に改名・移動することはまだ決めない。現在の `dto/` を即座に移動させる決定ではない。
+`inputs/` / `outputs/` は Application Operation から見た Direction を表すため、検討上の第一候補とする。`Input` / `Output` を Application 固有の契約が必要な場合の第一候補とする。今回の `TravelPlanFindUseCase` の実装では Domain 派生表現 `TravelPlanWithPlaces` が目的に合うため、`usecases/outputs/TravelPlanFindOutput.ts` に **`export type TravelPlanFindOutput = TravelPlanWithPlaces`** という命名用エイリアスだけを置き、独立のデータ構造は作らない。**これは任意の命名方法の実装例であり、同じ UseCase が `TravelPlanWithPlaces` を直接公開する構成も有効**。専用 Output 型名の有無は、Query Interface を導入するかどうかとは独立して判断する。他の既存型を一律に改名・移動することはまだ決めない。現在の `dto/` を即座に移動させる決定ではない。
 
 ## 4. `useXxxUseCase.ts` に class と accessor をまとめる理由と代償
 
