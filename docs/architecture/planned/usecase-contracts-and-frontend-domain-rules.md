@@ -187,7 +187,7 @@ interface QueryUseCase<Args extends unknown[], Output> {
 }
 ```
 
-上記は **契約の趣旨を示す説明用擬似コード**であり、実際の Framework Interface と完全に一致する実装の引用ではない。特定の Query の結果が Domain 全体で足りるなら、専用 Output を作らなくてよい。2026-10-27 の TravelPlan Find は登録済み Place の情報が必要だが、再検討の結果、今回の Slice では派生 Domain `TravelPlanWithPlaces` を用い、UseCase 契約名 `TravelPlanFindOutput = TravelPlanWithPlaces` の薄いエイリアスだけを置くと決めた（[Contexts and Domain](../02-contexts-and-domain.md)）。
+上記は **契約の趣旨を示す説明用擬似コード**であり、実際の Framework Interface と完全に一致する実装の引用ではない。特定の Query の結果が Domain 全体で足りるなら、専用 Output を作らなくてよい。2026-10-27 の TravelPlan Find は登録済み Place の情報が必要だが、再検討の結果、今回の Slice では派生 Domain `TravelPlanWithPlaces` を直接返す。`TravelPlanFindOutput = TravelPlanWithPlaces` は任意の命名例としてドキュメントに残し、実装対象には含めないと決めた（[Contexts and Domain](../02-contexts-and-domain.md)）。
 
 他方、検索結果が Summary・Ranking・複合 Projection なら、Application Output として意味を持つ専用 `TravelPlanSearchResult` を定義できる。同じ Content Shape を持つ Query Result と Command Input は、独立した変更理由があるなら無理に同一型へしない。
 
@@ -211,7 +211,7 @@ Query と Command の **利用箇所の数だけ**で Domain 化しない。同�
 
 現在 `usecases/dto/TravelPlanInput.ts` は存在し、HTTP DTO とは別の Application Input である。しかしこの Repository では HTTP Request / Response DTO も既に明確な意味を持つため、`dto/` という総称は **Transfer の種類を識別しにくい**。
 
-`inputs/` / `outputs/` は Application Operation から見た Direction を表すため、検討上の第一候補とする。`Input` / `Output` を Application 固有の契約が必要な場合の第一候補とする。今回の `TravelPlanFindUseCase` の実装では Domain 派生表現 `TravelPlanWithPlaces` が目的に合うため、`usecases/outputs/TravelPlanFindOutput.ts` に **`export type TravelPlanFindOutput = TravelPlanWithPlaces`** という命名用エイリアスだけを置き、独立のデータ構造は作らない。**これは任意の命名方法の実装例であり、同じ UseCase が `TravelPlanWithPlaces` を直接公開する構成も有効**。専用 Output 型名の有無は、Query Interface を導入するかどうかとは独立して判断する。他の既存型を一律に改名・移動することはまだ決めない。現在の `dto/` を即座に移動させる決定ではない。
+`inputs/` / `outputs/` は Application Operation から見た Direction を表すため、検討上の第一候補とする。`Input` / `Output` を Application 固有の契約が必要な場合の第一候補とする。今回の `TravelPlanFindUseCase` は Domain 派生表現 `TravelPlanWithPlaces` を直接公開し、専用の Output ファイルを作らない。比較例として **`export type TravelPlanFindOutput = TravelPlanWithPlaces`** と名前を付ける方法も示すが、**今回の実装指示ではない**。専用 Output 型名の有無は、Query Interface を導入するかどうかとは独立して判断する。他の既存型を一律に改名・移動することはまだ決めない。現在の `dto/` を即座に移動させる決定ではない。
 
 ## 4. `useXxxUseCase.ts` に class と accessor をまとめる理由と代償
 
@@ -454,7 +454,7 @@ export interface TravelPlanFindOutput {
 }
 ```
 
-これは **Permission 拡張が将来必要になった場合の Application Output 案であり、今回の実装仕様ではない**。2026-10-27 の Find Slice は `TravelPlanFindOutput = TravelPlanWithPlaces` のエイリアスを採用するが、ここで例示する `permissions` を持つ専用構造は導入しない。認可情報が必要になればこの例のように Query 固有 Output を改めて検討する。権限情報はその Query の Snapshot であり、`TravelPlan` Domain Entity に User 固有の権限を必須化しない。
+これは **Permission 拡張が将来必要になった場合の Application Output 案であり、今回の実装仕様ではない**。2026-10-27 の Find Slice は `TravelPlanWithPlaces` を直接返す。`TravelPlanFindOutput = TravelPlanWithPlaces` という命名用エイリアスも、この `permissions` を持つ専用構造も、**比較用の別案であり今回は実装しない**。認可情報が必要になればこの例のように Query 固有 Output を改めて検討する。権限情報はその Query の Snapshot であり、`TravelPlan` Domain Entity に User 固有の権限を必須化しない。
 
 ```text
 Server

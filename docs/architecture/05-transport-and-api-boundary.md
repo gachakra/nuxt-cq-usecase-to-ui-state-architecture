@@ -296,7 +296,7 @@ Mapper が Domain `TravelPlanVisit` へ補う。個別 Visit API と全体 PUT �
 
 ### TravelPlan Find の関連 Place 情報（2026-10-27 実装契約）
 
-[Contexts and Domain](02-contexts-and-domain.md#travelplan-findquery-interface-vs-domain-拡張2026-10-27-実装契約) に従い、`GET /api/travel-plans/:id` は Plan に登録済みの Visit と **それぞれに対応する Place** の情報を同梱する。Client は Find 専用 Response を Transport Boundary の Zod Schema で検証し、Domain の `TravelPlanWithPlaces`（`visits: TravelPlanVisitWithPlace[]`）に写す。`TravelPlanFindUseCase` の公開戻り値名には **`TravelPlanFindOutput = TravelPlanWithPlaces` の型エイリアス**を使うが、別構造の Application Output / `TravelPlanQuery` Interface は今回導入しない。
+[Contexts and Domain](02-contexts-and-domain.md#travelplan-findquery-interface-vs-domain-拡張2026-10-27-実装契約) に従い、`GET /api/travel-plans/:id` は Plan に登録済みの Visit と **それぞれに対応する Place** の情報を同梱する。Client は Find 専用 Response を Transport Boundary の Zod Schema で検証し、Domain の `TravelPlanWithPlaces`（`visits: TravelPlanVisitWithPlace[]`）に写す。`TravelPlanFindUseCase` は Domain `TravelPlanWithPlaces` を直接返す。**`TravelPlanFindOutput = TravelPlanWithPlaces` は設計比較にある命名例であり、今回の実装対象ではない。** 別構造の Application Output / `TravelPlanQuery` Interface も今回は導入しない。
 
 - `TravelPlanResponseSchema` は List / Create / PUT / PATCH の基本応答として `visits: { place_id }[]` を保持する。GET Find 専用の `TravelPlanFindResponseSchema` は `visits: { place_id, place: { id, name, locality } }[]` を必須とする。Server / Client は独立した Schema を持つ。
 - Find に必要な Place 情報は専用の GET Response / Server・Client Schema で表現し、Create / Update / Rename / List の Response に一律追加しない。HTTP DTO と Domain Entity を同じ型として流用せず、Client Mapper が `visit.placeId` / `visit.place.id` を一致させて整合性を扱う。

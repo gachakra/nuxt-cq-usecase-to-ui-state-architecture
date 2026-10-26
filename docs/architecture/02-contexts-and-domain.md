@@ -237,7 +237,7 @@ Detail は個別 Command 成功後に Plan Query を再取得し、表示を `Tr
 
 ### TravelPlan Find：Query Interface vs Domain 拡張（2026-10-27 実装契約）
 
-> **結論:** 今回の Vertical Slice では **派生 Domain Model（`TravelPlanVisitWithPlace` / `TravelPlanWithPlaces`）+ 既存の `TravelPlanRepository`** を採用する。UseCase の公開契約には薄い **`TravelPlanFindOutput = TravelPlanWithPlaces`** 型エイリアスを付けるが、独立した Output shape や `TravelPlanQuery` Interface は導入しない。ただし両案とも有効であり、後者を一般的に否定しない。**Query Interface と Domain 拡張は本来別の設計軸で、将来は併用できる。** この節は採用した実装契約と、比較の経緯・未採用の代替案を区別して残す。
+> **結論:** 今回の Vertical Slice では **派生 Domain Model（`TravelPlanVisitWithPlace` / `TravelPlanWithPlaces`）+ 既存の `TravelPlanRepository`** を採用する。Find UseCase も `TravelPlanWithPlaces` を直接返す。**`TravelPlanFindOutput = TravelPlanWithPlaces` はドキュメント内の任意の命名例であり、今回の実装対象ではない。** 独立した Output shape や `TravelPlanQuery` Interface も導入しない。ただし両案とも有効であり、後者を一般的に否定しない。**Query Interface と Domain 拡張は本来別の設計軸で、将来は併用できる。** この節は採用した実装契約と、比較の経緯・未採用の代替案を区別して残す。
 
 #### 今回の具体的課題と変えない前提
 
@@ -280,18 +280,20 @@ interface TravelPlanRepository {
 
 **Output の命名は選択肢であり、Domain 拡張に必須ではない。** 例えば `TravelPlanFindUseCase` は、`QueryUseCase<TravelPlanId, TravelPlanWithPlaces>` として Domain 型を直接公開してもよいし、同じ型に `TravelPlanFindOutput` という Application Operation 側の名前を付けてもよい。どちらも同じ Domain 表現を返し、型エイリアス自体は意味変換・新たなデータ構造・責務分離を追加しない。**実装上の好みや API discoverability に応じて選べるもので、Query UseCase に専用 Output 名を要求する一般規則にはしない。**
 
-現行の PR #61 実装では、Find Operation の公開契約を名前で辿りやすくするため、**次の型エイリアスを選んでいる**。Repository の戻り値は Domain `TravelPlanWithPlaces` のままにする。
+たとえば、Find Operation の公開契約を IDE で辿りやすくしたい場合には、**次のような型エイリアスを選ぶ余地がある（説明用であり、PR #61 の実装指示ではない）**。今回の Repository / Find UseCase はともに Domain `TravelPlanWithPlaces` を直接返す。
 
 ```ts
-// usecases/outputs/TravelPlanFindOutput.ts
+// ドキュメント内の比較例のみ。今回実装しない。
 export type TravelPlanFindOutput = TravelPlanWithPlaces
 
-// usecases/useTravelPlanFindUseCase.ts の契約（抜粋）
+// 仮に採用するなら UseCase の公開型名に利用できる。
 // QueryUseCase<TravelPlanId, TravelPlanFindOutput>
-// execute(id: TravelPlanId): Promise<TravelPlanFindOutput>
+
+// 今回採用する実装は Domain 型を直接返す。
+// QueryUseCase<TravelPlanId, TravelPlanWithPlaces>
 ```
 
-この `Output` は **UseCase を検索・利用するときの明示的な名前**であり、既存 Domain 表現と同じ型を指す。新しい実行時 Object・Wrapper・Mapper・検証層は作らない。TypeScript の型エイリアスなので別の nominal type にもならない。将来 Permission や検索結果など Find 固有の情報が必要になれば、`TravelPlanFindOutput` の**中身を再設計**するが、その際に Domain Repository が Application Output へ逆依存しないよう、UseCase による合成や Query Interface 等の契約を改めて選ぶ。今の Concrete `TravelPlanFindUseCaseError` による Error 意味変換は維持する。HTTP Find Response と他 Operation の Response は別スキーマにしてよく、Create / Update / Rename へ Place 情報の取得・返却を波及させない。
+この例の `Output` は **UseCase を検索・利用するときの明示的な名前**であり、既存 Domain 表現と同じ型を指す。**必須の Application Output 型でも、実装しておくべき将来用インターフェースでもない。**新しい実行時 Object・Wrapper・Mapper・検証層は作らない。TypeScript の型エイリアスなので別の nominal type にもならない。将来 Permission や検索結果など Find 固有の情報が必要になれば、`TravelPlanFindOutput` の**中身を再設計**するが、その際に Domain Repository が Application Output へ逆依存しないよう、UseCase による合成や Query Interface 等の契約を改めて選ぶ。今の Concrete `TravelPlanFindUseCaseError` による Error 意味変換は維持する。HTTP Find Response と他 Operation の Response は別スキーマにしてよく、Create / Update / Rename へ Place 情報の取得・返却を波及させない。
 
 #### B. Query Interface に分ける案：有効な代替・今回は保留
 
@@ -322,7 +324,7 @@ Query 固有の別構造が必要になった場合は、たとえば `TravelPla
 
 #### 比較表（今回の Vertical Slice に対する相対評価）
 
-| 観点 | A. 派生 Domain + 既存 Repository + Output alias（**採用**） | B. Query Interface + 専用 Application Projection（保留例） |
+| 観点 | A. 派生 Domain + 既存 Repository（**採用**） | B. Query Interface + 専用 Application Projection（保留例） |
 | --- | --- | --- |
 | 現行コードとの差分 | **◎**：Find 戻り値・Domain 派生型・HTTP を中心に変更 | **○**：読み取り Interface / DI 等の契約が増える |
 | Read / Write Interface の独立性 | **○**：UseCase は既存 Repository に依存 | **◎**：別 Interface として公開できる |
@@ -346,7 +348,7 @@ Query 固有の別構造が必要になった場合は、たとえば `TravelPla
 
 | 読み取り依存契約 ＼ Find の戻り値 | Domain `TravelPlanWithPlaces`（`TravelPlanFindOutput` alias 可） | 別構造の Application Output（将来 `TravelPlanFindOutput` を変更する場合） |
 | --- | --- | --- |
-| **既存 `TravelPlanRepository`** | **今回採用**：`repository.find(id)` は Domain 派生型、UseCase は同型の `TravelPlanFindOutput` alias を公開 | Domain Repository が専用 Application Output を直接返すと逆依存になるため、そのまま採用しない。UseCase での合成や契約の Ownership を再検討する |
+| **既存 `TravelPlanRepository`** | **今回採用**：Repository / UseCase とも Domain 派生型を直接返す。UseCase 側 alias は任意の例 | Domain Repository が専用 Application Output を直接返すと逆依存になるため、そのまま採用しない。UseCase での合成や契約の Ownership を再検討する |
 | **独立 `TravelPlanQuery`** | **両者を併用する例**：`query.find(id)` が同じ Domain 派生型（alias と互換）を返す | Query 固有情報が必要な場合の例：`query.find(id)` が別構造の Application Output を返す |
 
 特に**中央の「両者を併用する例」**では、Domain 型や HTTP Response を変更せずに、**UseCase の依存 Interface だけ後から分離できる**。
@@ -400,7 +402,7 @@ class TravelPlanFindUseCase {
 | Edit が取得した Plan を Form に変換する | `TravelPlanWithPlaces` は `TravelPlan` と互換。Form は `placeId` を参照し、PlaceList による候補検証・入力 UX は独立して維持する |
 | Create / Update / Rename / List | 既存の Visit を含む `TravelPlan` の戻り値を維持できる。Find 専用の Place 情報を強制しない |
 
-**実装範囲**：Repository は `find(id): Promise<TravelPlanWithPlaces>`、UseCase は同型の `TravelPlanFindOutput` を公開する。Server の `GET /api/travel-plans/:id`、Server / Client Response Zod Schema、Infrastructure Mapper、`TravelPlanFindUseCase`、Detail / Edit の全呼出し元・Tests を同じ Vertical Slice で整合させている。Server 内部の `TravelPlanStore.findById` は別責務なので改名を強制しない。PageModel は全 PlaceList との Join を持たず、登録済み Visit 表示・削除は Find、Select / Add は Find と PlaceList の成功に依存する。初回・再取得・2 Command の Pending は既存の単一 Overlay と Action Guard で制御する。`TravelPlanQuery` / **別構造の** `TravelPlanFindOutput` / 汎用 `With<>` / 三段階 Domain / 汎用 include パラメータは**今回導入しない**。型エイリアスだけは導入する。
+**実装範囲**：Repository は `find(id): Promise<TravelPlanWithPlaces>`、UseCase も `TravelPlanWithPlaces` を直接公開する。Server の `GET /api/travel-plans/:id`、Server / Client Response Zod Schema、Infrastructure Mapper、`TravelPlanFindUseCase`、Detail / Edit の全呼出し元・Tests を同じ Vertical Slice で整合させている。Server 内部の `TravelPlanStore.findById` は別責務なので改名を強制しない。PageModel は全 PlaceList との Join を持たず、登録済み Visit 表示・削除は Find、Select / Add は Find と PlaceList の成功に依存する。初回・再取得・2 Command の Pending は既存の単一 Overlay と Action Guard で制御する。`TravelPlanQuery` / `TravelPlanFindOutput` の型エイリアス・別構造 / 汎用 `With<>` / 三段階 Domain / 汎用 include パラメータは**今回導入しない**。Output alias の例示は、今回の実装指示には含めない。
 
-**文書の状態**：前回記録した「`TravelPlanFindOutput = { plan, visitPlaces }` を採用」は、この再決定で**上書き**した。現在の同名 `TravelPlanFindOutput` は `TravelPlanWithPlaces` の型エイリアスであり、従来のラッパー構造ではない。上記 B は捨てた案ではなく、将来の Vertical Slice で採用し得る代替案として保持する。
+**文書の状態**：前回記録した「`TravelPlanFindOutput = { plan, visitPlaces }` を採用」は、この再決定で**上書き**した。`TravelPlanFindOutput = TravelPlanWithPlaces` は取り得る別の命名方法を示す**ドキュメント上の例**であり、今回は実装対象に含めない。上記 B は捨てた案ではなく、将来の Vertical Slice で採用し得る代替案として保持する。
 
