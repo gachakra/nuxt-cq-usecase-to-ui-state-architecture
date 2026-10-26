@@ -618,6 +618,42 @@ UI Feedback の変更では production build を Chrome で手動確認してい
 dirty / baseline、編集中の自動 refresh による未保存入力の保護、server-side version check、
 generic Form / validation framework、Create operation、PageModel / Presenter の追加は今回の scope 外。
 
+
+## TravelPlan Detail / Edit UXとData lifecycleの設計方針
+
+> Status: **UI / Navigation の方向性は合意済み、取得・Form lifecycle / 競合制御の契約は未決定**（2026-10-26）。  
+> UI 構成単位の分類と命名は [UI Composition Units](../10-ui-composition-units.md#7-travelplanner-への適用方針実装は後続-pr) を参照する。以下は UI 実装済みの事実ではなく、Detail / Edit の後続実装に向けた判断記録である。
+
+### 合意した UX の方向性
+
+- Detail は `/travel-plans/:id`、**全項目を Input に切り替える編集**は `/travel-plans/:id/edit` を使う。Browser の document reload ではなく SPA navigation とする。
+- 詳細と編集で項目の表示位置・共通の外観をなるべく維持する。表示・編集に共通する Style / 外枠は `TravelPlanDetailContainer`（Component）で所有する方向とする。表示は `TravelPlanDetails`、編集は `TravelPlanEditForm` を基本候補とし、現行の Create / Edit フォーム再利用との整合は実装時に確認する。
+- 表示用データは `TravelPlanDetailOverview` ViewModel を用いる方向とし、日付・status 等の UI 表示形式と未取得時の空表現を扱う。Query の `data` / `pending` / `error` を ViewModel で二重管理しない。
+- 一覧の一項目だけを変更する可能性のある **inline editing は別の UI pattern**。通常は URL を変えない想定だが、その具体的な実装は未確定。
+
+### 未決定：再取得と未保存 Form の扱い
+
+現在の Detail と Edit は異なる Page / Query Key を所有している。SPA 遷移は「フルリロードしない」ことを意味するが、**再取得が起こらないことや Vue instance が保持されることを保証しない**。
+
+- 編集ボタン押下時に再取得するか、Detail の現在値をどう利用するか、直接 Edit URL を開いたときの初回取得をどう扱うかは後続実装で決める。**現時点で再取得不要を確定ルールにしない**。
+- Query の再取得中に Form を表示する場合も、Form の存在、入力可否、取得した authoritative data、Loading を分離する。未保存の入力を Query 更新で無条件に置換しない。
+- Page / PageModel に Query / Command をどこまでまとめるか、Route 間の state / Query cache を共有するかは、必要な UX を満たす具体的な Vertical Slice で判断する。
+- 詳細に戻る操作・リロード・他 Route への離脱で dirty Form をどう守るかは [Form Editing Lifecycle の Dirty state / baseline](#dirty-state-and-baseline未保存変更と基準値) および別途検討中の Modal / navigation flow に接続する。
+
+### 未決定：Server-side concurrency / Save-time conflict
+
+編集開始時の再取得を省略する UX は候補だが、**鮮度の保証と保存時の競合検出は別の問題**。
+
+現行の `TravelPlanRepository.update()` は version 条件のない **全体置換**であり、Server による競合検出を保証しない。したがって「編集開始時に再取得しなくても保存時に変更を検出できる」という振る舞いは**現状では成立していない**。
+
+競合検出を導入するなら、Version / ETag / `If-Match` 等の比較対象を Server の更新契約へ取り込み、**検査と更新を原子的に**扱う必要がある。保存直前の追加 GET だけでは、その後に起こる変更を防げない。
+
+- 競合時に Form の入力を保持し、最新値の確認・差分の説明・再編集・再送をどう提供するか
+- Version 情報をどの Domain / Application / Transport 契約に置き、UseCase Error / UiError へどう変換するか
+- Visit 追加・削除 Command と Plan 全体置換の競合をどこまで検出対象とするか
+
+は別途設計・実装する。今回の UI composition ドキュメント PR に Server 契約変更や競合処理を含めない。
+
 ## Questions to decide（今後決めること）
 
 TravelPlan Edit の optional source、入力・保存 policy、boolean `isValid` は上の検証済み例で確定した。
@@ -629,6 +665,7 @@ TravelPlan Edit の optional source、入力・保存 policy、boolean `isValid`
 - dirty / baseline が必要になった時点で Page-local composition を維持できるか、`useAsXxxForm` に昇格すべきか。
 - Create Vertical Slice が成立した際、Edit と同じ Form concept / UI component を共有することが本当に自然か。
 - server-side version check や実 Nuxt browser E2E を導入する際、server contract と検証範囲をどう拡張するか。
+- Detail → Edit の SPA 遷移において、Query の鮮度・Form initialization・data retention・直 URL access の policy をどう組み合わせるか。
 
 ## Design order（設計順序）
 

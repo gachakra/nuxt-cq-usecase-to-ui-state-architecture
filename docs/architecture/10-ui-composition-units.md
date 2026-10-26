@@ -126,7 +126,7 @@ TravelPlanCard.vue               [Component]
 | `app/ui/components/Button.vue` | Part | 汎用のボタン |
 | `app/ui/components/RefreshButton.vue` | Part | 対象を持たない再取得 action UI |
 | `app/ui/components/LoadingOverlay.vue` | Part | 汎用 Loading / interaction lock |
-| `app/ui/widgets/TravelPlanDetails.vue` | Component | Plan の表示・将来の inline edit UI |
+| `app/ui/widgets/TravelPlanDetails.vue` | Component | Plan 詳細表示。全項目編集画面への遷移は一覧での inline editing と区別する |
 | `app/ui/widgets/TravelPlanCard.vue` | Component 寄り | Overview Page の Model と Rename Form を受け取る Card |
 | `app/ui/widgets/TravelPlanVisits.vue` | **Component** | Detail Page が取得した Visits / Places と操作を受け取る UI へ整理 |
 | `app/ui/widgets/TravelPlanVisitInput.vue` | Component 寄り | Create / Edit Page が所有する Form / Places を入力 UI として表現 |
@@ -137,9 +137,12 @@ TravelPlanCard.vue               [Component]
 
 1. Page が Plan Query と Place Query を独立して開始する。必要な Query / Command の同期責務も Page / PageModel へ整理する。
 2. `TravelPlanVisits` は Component とし、親から Visits / Places / readiness 等と操作契約を受け取る。追加・削除機能に独立した Widget を切り出すかは、実際の UI と Ownership が必要になった時点で判断する。
-3. `TravelPlanDetails` は表示目的に応じ optional Plan または ViewModel を受け取り、データ未取得を理由に mount を抑制しない構造を検討する。単純な表示なら optional Plan、日付や複数値の UI 用変換が増えれば purpose-oriented ViewModel を使う。
-4. `LoadingOverlay` の表示は Pending / Fetching によって制御する。`TravelPlanDetails` の Slot に Visits を差し込む必然性がなければ、Page 側で両者を配置する。
-5. この分類を採用するだけで UI の通信方式や Nuxt SSR / Navigation Policy が自動的に変わるわけではない。
+3. `TravelPlanDetails` の表示用 ViewModel として **`TravelPlanDetailOverview`** を導入する方針とする。日付・状態ラベルなどの表示形式を Context Presentation で扱い、未取得時にも空の表示表現を構築できるようにする。Loading / Error は引き続き Execution State が所有する。
+4. **`TravelPlanDetails` / `TravelPlanVisits` の名称を維持する方向**とし、分類を理由に `TravelPlanDetailSection` / `TravelPlanVisitSection` といった `Section` suffix を強制しない。具体的な実装名は UI の役割に従って最終確認する。
+5. 表示と全項目編集で同じ外観・項目配置を保つため、共通枠を `TravelPlanDetailContainer`（Component）が所有する方向とする。共通 Style をこの Container にまとめ、内側に表示用 Details / 編集用 Form を配置する。共有する Field 構造・Style の粒度は実装時に判断する。
+6. `LoadingOverlay` の活性は Pending / Fetching から導出する。`TravelPlanDetails` に Visits を差し込む Slot の必然性がなければ、Page 側で両者を配置する。
+7. **詳細表示 `/travel-plans/:id` と全項目編集 `/travel-plans/:id/edit` は別 URL とし、SPA 遷移する方針**。一覧で行う可能性のある、URL を変えない局所的 inline editing とは区別する。URL 遷移時の再取得や Query / Form の共有・初期化契約は未決定であり、[Form Editing Lifecycle](planned/form-editing-lifecycle.md#travelplan-detail--edit-uxとdata-lifecycleの設計方針) に記録する。
+8. この分類の採用だけで Nuxt SSR / Navigation Policy や server-side concurrency contract が自動的に変わるわけではない。
 
 **この文書の PR では上記の UI 実装変更、ファイル移動、Execution の移管は行わない。**
 
@@ -169,5 +172,8 @@ Component / Widget は strict type hierarchy ではないため、境界例は�
    Component は親から Model / ViewModel / Form を受け取ることが多い。Widget は ID / 設定を起点として内部で必要な取得や状態を所有しやすい。ただし Widget の Model 入力や通信の有無を禁止・必須条件にしない。
 6. **具体例での見直し**  
    一覧 Card、Visit 一覧、Edit Form は Component 寄りと判断した。Favorite Toggle や独立した Visit 追加、固有の Modal は Widget として Component 内に配置できる。この結果、現在の `TravelPlanVisits` も Page が Orchestration を担う Component へ整理する方向となった。
+
+7. **表示／全項目編集の切り替えと命名**  
+   `TravelPlanDetails` と `TravelPlanVisits` は `Section` suffix を揃える必要がないと整理した。表示内容の整形には `TravelPlanDetailOverview` を導入し、共通の見た目は `TravelPlanDetailContainer` で担う方向とした。詳細と編集は URL を分ける一方、一覧の局所的な inline editing は別の UX と捉える。編集開始時の Query 再取得、Form の初期化、Server 側の競合検出はこの分類の確定とは独立して設計する。
 
 設計の要点は、**「Component は分割の結果」「Widget は集合の結果」という傾向を持ちつつ、絶対的な構造制約とはせず、責務・契約・実際の利用目的を優先すること**である。
