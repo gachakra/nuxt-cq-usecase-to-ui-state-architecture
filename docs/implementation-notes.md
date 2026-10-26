@@ -1247,7 +1247,7 @@ Loggers.error(error, {
 - TravelPlan Edit: 保存中は Full-screen、retained data の再取得中は Form の Local Overlay。
   初回取得は Inline 表示、既存の `canEdit` / `canSave` / disabled fieldset / 直接 submit guard を維持する。
   Overview は初回 Skeleton、取得済みカードの refresh 中は Local Overlay とする。
-- `app/ui/feedback/Toast.ts` / `createToastAdapter.ts` と
+- `app/ui/support/feedback/Toast.ts` / `createToastAdapter.ts` と
   `app/plugins/toast.client.ts`: UI feedback の薄い API と browser composition root。
   Library 自身が browser の body に通知を描画し、Page をまたぐ rendering lifetime を持つ。
   Library が identity / timer / rendering を所有し、自前の ToastStore / Host / reactive notification state は

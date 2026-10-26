@@ -7,8 +7,8 @@ import { TravelPlanStatus } from '~/contexts/TravelPlanner/kernel/TravelPlan/dom
 import { useTravelPlanListUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanListUseCase'
 import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
 import RefreshButton from '~/ui/parts/RefreshButton.vue'
-import { Toast } from '~/ui/feedback/Toast'
-import { RouteName } from '~/ui/navigation/RouteName'
+import { Toast } from '~/ui/support/feedback/Toast'
+import { RouteName } from '~/ui/support/navigation/RouteName'
 
 
 /* ===== Meta ===== */

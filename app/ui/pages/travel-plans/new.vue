@@ -11,8 +11,8 @@ import { createQueryExecution } from '~/framework/cq-execution/query/createQuery
 import Button from '~/ui/parts/Button.vue'
 import { ButtonVariant } from '~/ui/parts/ButtonVariant'
 import LoadingOverlay from '~/ui/parts/LoadingOverlay.vue'
-import { Toast } from '~/ui/feedback/Toast'
-import { RouteName } from '~/ui/navigation/RouteName'
+import { Toast } from '~/ui/support/feedback/Toast'
+import { RouteName } from '~/ui/support/navigation/RouteName'
 import TravelPlanVisitInput from '~/ui/components/TravelPlanVisitInput.vue'
 
 

@@ -15,7 +15,7 @@ app/ui/
 ## Route Name と Navigation（ルート名と遷移）
 
 Page / Route の所有者は `app/ui/`。画面遷移の named route は
-`app/ui/navigation/RouteName.ts` の `as const` Object + 同名 Literal Union Type に集約し、
+`app/ui/support/navigation/RouteName.ts` の `as const` Object + 同名 Literal Union Type に集約し、
 `RouterLink` / `NuxtLink` / `navigateTo` から `RouteName.TravelPlanDetail` のように参照する。
 
 Nuxt `definePageMeta({ name: '...' })` の route name は build-time extraction のため、
@@ -314,7 +314,7 @@ handler で抑止する。入力・保存・再取得は別の操作であり、
 入力不可と混同しない。項目ごとの操作では対象を受け取る predicate を共有してよい。
 
 Global Toast の state owner はライブラリでよい。現在は `vue3-toastify` 0.2.9 を採用し、
-`app/ui/feedback/Toast` が UI 用の薄い API / DI boundary を提供する。
+`app/ui/support/feedback/Toast` が UI 用の薄い API / DI boundary を提供する。
 独自 ToastStore / ToastHost / Toast component は追加しない。`app/plugins/toast.client.ts` が browser で
 生成・初期化・登録し、library 自身が body に rendering container を作る。`app.vue` に ToastContainer は置かない。
 SSR の provider 未登録は stateless no-op とし、server runtime では library を初期化しない。
@@ -329,7 +329,7 @@ stateless no-op、client では `Error('Toast provider is not registered in the 
 隠さない。Error は app の配線ミスを表す native `Error`。通知ごとの `ToastNotificationOptions` は維持し、
 旧 `ToastNotifications` alias は公開しない。
 
-`app/ui/feedback/createToastAdapter.ts` は `vue3-toastify` を `Toast` contract へ適応する実装を生成する。
+`app/ui/support/feedback/createToastAdapter.ts` は `vue3-toastify` を `Toast` contract へ適応する実装を生成する。
 browser app 初期化時に一度だけ呼び、既存通知の終了、`app.use` による初期化、`app.onUnmount` の
 cleanup 登録を伴う。`Toast.use()` は登録済み API の取得に留め、factory を呼ばない。
 

@@ -1,7 +1,7 @@
 import { defineNuxtPlugin } from '#imports'
 
-import { createToastAdapter } from '~/ui/feedback/createToastAdapter'
-import { Toast } from '~/ui/feedback/Toast'
+import { createToastAdapter } from '~/ui/support/feedback/createToastAdapter'
+import { Toast } from '~/ui/support/feedback/Toast'
 
 /**
  * browser app の初期化時に Toast adapter を生成し、current app へ一度だけ登録する。

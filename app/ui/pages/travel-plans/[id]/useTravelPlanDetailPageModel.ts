@@ -8,7 +8,7 @@ import { useTravelPlanVisitAddUseCase } from '~/contexts/TravelPlanner/kernel/Tr
 import { useTravelPlanVisitRemoveUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanVisitRemoveUseCase'
 import { createCommandExecution } from '~/framework/cq-execution/command/createCommandExecution'
 import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
-import { Toast } from '~/ui/feedback/Toast'
+import { Toast } from '~/ui/support/feedback/Toast'
 
 /**
  * Detail Page instance 内の2 Query / 2 Command と領域間同期を所有する。

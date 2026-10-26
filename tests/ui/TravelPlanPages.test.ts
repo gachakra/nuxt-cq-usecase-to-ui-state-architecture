@@ -29,8 +29,8 @@ import CreatePage from '~/ui/pages/travel-plans/new.vue'
 import DetailPage from '~/ui/pages/travel-plans/[id]/index.vue'
 import EditPage from '~/ui/pages/travel-plans/[id]/edit.vue'
 import PlacePage from '~/ui/pages/places/index.vue'
-import { Toast } from '~/ui/feedback/Toast'
-import { RouteName } from '~/ui/navigation/RouteName'
+import { Toast } from '~/ui/support/feedback/Toast'
+import { RouteName } from '~/ui/support/navigation/RouteName'
 
 interface TestAsyncDataState {
 

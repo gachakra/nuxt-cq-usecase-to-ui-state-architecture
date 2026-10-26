@@ -757,8 +757,8 @@ Error 通知は watcher が渡す `UiError` を利用し、データ不在の Qu
 Command success と後続 Query refresh failure は別の outcome とする。
 
 Global Toast は app-wide の表示 lifetime を意味し、自前 Store を要求しない。
-現在は `app/ui/feedback/Toast` の薄い UI adapter を通して `vue3-toastify` を利用し、
-library が identity / timer / rendering を所有する。`support/` / `framework/` に置かず、
+現在は `app/ui/support/feedback/Toast` の薄い UI adapter を通して `vue3-toastify` を利用し、
+library が identity / timer / rendering を所有する。Domain / UI 非依存の `app/support/` や `app/framework/` には置かず、
 独自 reactive state と library state を二重管理しない。
 `app/plugins/toast.client.ts` が `createToastAdapter` を app 初期化時に一度だけ呼んで登録し、library 自身が body に
 通知を描画する。自前 Host や root の ToastContainer は追加しない。SSR の未登録は stateless no-op とし、
@@ -772,10 +772,10 @@ library が identity / timer / rendering を所有する。`support/` / `framewo
 `AppError` hierarchy へ追加しない。`inject(key, undefined)` で正常な SSR の未登録 warning を抑えるが、
 有効な injection context 外の利用は隠蔽しない。旧名 `ToastNotifications` の恒久 alias は公開しない。
 
-`app/ui/feedback/createToastAdapter.ts` は `vue3-toastify` を `Toast` contract へ適応する生成・初期化を
+`app/ui/support/feedback/createToastAdapter.ts` は `vue3-toastify` を `Toast` contract へ適応する生成・初期化を
 所有する。既存 library state の終了、`app.use` と `app.onUnmount` による app lifecycle への接続を伴う。
 この browser-only factory を `Toast.use()` から呼ばず、API の取得で library を再初期化しない。
-通知ごとの設定 `ToastNotificationOptions` と `ui/feedback/` の ownership は維持する。
+通知ごとの設定 `ToastNotificationOptions` と `ui/support/feedback/` の ownership は維持する。
 
 標準は success が2500msで自動消去、error は自動消去なし。両方で Close Button と本文 click による終了を有効にする。
 通知ごとの `autoClose: false` は自動消去なし、正の有限値は指定時間（ms）を使い、0以下 / 非有限値は自動消去なしとする。

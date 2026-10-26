@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { createSSRApp, h } from 'vue'
 
 import { UiError } from '~/framework/error/UiError'
-import { Toast } from '~/ui/feedback/Toast'
+import { Toast } from '~/ui/support/feedback/Toast'
 import LoadingOverlay from '~/ui/parts/LoadingOverlay.vue'
 
 // SSR の public contract が browser library を import した場合はテストを失敗させる。

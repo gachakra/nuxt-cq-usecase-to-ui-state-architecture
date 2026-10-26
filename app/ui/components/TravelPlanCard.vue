@@ -6,7 +6,7 @@ import { TravelPlanStatus } from '~/contexts/TravelPlanner/kernel/TravelPlan/dom
 import { TravelPlanRenameForm } from '~/contexts/TravelPlanner/kernel/TravelPlan/presentation/view-models/TravelPlanRenameForm'
 import { DateTimes } from '~/support/DateTime/DateTimes'
 import Button from '~/ui/parts/Button.vue'
-import { UtcMonthDayFormatter } from '~/ui/formatters/UtcMonthDayFormatter'
+import { UtcMonthDayFormatter } from '~/ui/support/formatters/UtcMonthDayFormatter'
 
 const props = defineProps<{
   form: TravelPlanRenameForm

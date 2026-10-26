@@ -148,6 +148,11 @@ Detail は次の Ownership とする。
 **2026-10-27 実装契約：** Find UseCase は `TravelPlanFindOutput = TravelPlanWithPlaces` を公開し、Repository / Mapper は Domain `TravelPlanWithPlaces` を返す。登録済み Visit の `place` は必須で、候補 PlaceList との Join、旧 `hasUnknownPlace` / `canDisplayVisits` は持たない。Server 参照欠落は Find failure として扱い、Plan refresh から復旧する。候補 Retry で Find failure を回復したことにはしない。Query Interface と Domain 拡張の独立した2軸・将来の併用例は [Contexts and Domain](02-contexts-and-domain.md)、専用 DTO と Error の実装契約は [Transport](05-transport-and-api-boundary.md) を参照する。
 
 
+### UI 専用の非描画 Support
+
+`app/ui/support/{feedback,formatters,navigation}/` は Toast API / adapter、表示 formatter、RouteName 等の UI 専用非描画 module を所有する。Domain / UI に依存しない `app/support/` と区別する。
+PageModel は Page の近傍、Parts / Components はそれぞれの UI directory に保ち、TypeScript file という理由だけで support へ移さない。Toast の injection / client-only 初期化・SSR fallback、Formatter の UTC 表示、named route の意味は移動前から維持する。
+
 ## 8. 曖昧さの扱い
 
 Component / Widget は strict type hierarchy ではないため、境界例は残る。

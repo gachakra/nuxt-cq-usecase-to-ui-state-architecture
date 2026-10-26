@@ -7,7 +7,7 @@ import { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/
 import { TravelPlanDetailOverview } from '~/contexts/TravelPlanner/kernel/TravelPlan/presentation/view-models/TravelPlanDetailOverview'
 import TravelPlanDetails from '~/ui/components/TravelPlanDetails.vue'
 import TravelPlanVisits from '~/ui/components/TravelPlanVisits.vue'
-import { RouteName } from '~/ui/navigation/RouteName'
+import { RouteName } from '~/ui/support/navigation/RouteName'
 import { useTravelPlanDetailPageModel } from '~/ui/pages/travel-plans/[id]/useTravelPlanDetailPageModel'
 import LoadingOverlay from '~/ui/parts/LoadingOverlay.vue'
 import RefreshButton from '~/ui/parts/RefreshButton.vue'

@@ -128,9 +128,9 @@ TravelPlanCard の schedule
 
 年月日用の UTC Date は計算・表示のための表現であり、地域における実際の開始時刻を定義しない。
 `DateTimes` の1日分の milliseconds 定数は UTC 暦日計算の内部に閉じ、地域の local day が常に24時間であるとは扱わない。
-現在の共通月日表示は `app/ui/formatters/UtcMonthDayFormatter.ts` に配置している。
+現在の共通月日表示は `app/ui/support/formatters/UtcMonthDayFormatter.ts` に配置している。
 `ja-JP`・月日表示・UTC を一箇所で固定し、アプリの表示方針として各 Widget が再利用する。
-固定 locale 自体を Support 禁止の理由とはせず、この Formatter の配置と汎用処理との境界は PR #44 の議題とする。
+この UI 専用 Formatter は `app/ui/support/formatters/` が所有し、汎用の日付計算・形式検証を所有する `app/support/DateTime/` と分ける。
 
 **Support 化を複数箇所での利用まで待つ必要はないが、初回から必ず抽出する義務もない。**
 単なる重複削減や予測だけで巨大な Utility Namespace / generic framework を先行構築せず、
