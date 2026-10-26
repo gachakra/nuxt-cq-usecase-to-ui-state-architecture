@@ -292,7 +292,7 @@ read-only `errorMessage` API と将来の比較案は
 
 ## UI feedback（Loading / Toast）
 
-共通 Component は role で命名し、`App` prefix は必須にしない。`Button.vue` / `ButtonVariant.ts` は
+共通 Part は role で命名し、`App` prefix は必須にしない。`Button.vue` / `ButtonVariant.ts` は
 native button の type / click / submit / disabled / busy / slot を保ち、CSS は `.ui-button` とする。
 
 ```text
@@ -413,17 +413,16 @@ users/[id]/edit.vue
 
 Dynamic parameter を機械的に `Id` として名前へ含めず、意味上の目的 へ normalize してよい。
 
-## Widget（再利用可能な機能UI）
+## UI composition units（Part / Component / Widget / Page）
 
-Widget は複数の UI 部品を組み合わせた 再利用可能な functional UI unit。
+UI の構成単位の分類・Ownership・命名・境界例は **[UI Composition Units](10-ui-composition-units.md)** を Source of Truth とする。
 
-```text
-app/ui/widgets/
-```
+- **Part**：機能固有の名前を持たない汎用 UI primitive / interaction mechanism。
+- **Component**：Page / Widget の UI を分割し、親の Model / State / Action を受け取って表現することが多い単位。Interaction も持ってよい。
+- **Widget**：名前のある機能を集合・構成し、独立した配置を志向する単位。必要なら WidgetModel / Query / Command を所有するが必須ではない。
+- **Page**：Route 固有の UI composition / orchestration。必要なら PageModel を利用する。
 
-単なる 視覚的な基本部品 は Component。Route-specific orchestration は Page / PageModel。Context 固有の representation / adaptation は Context Presentation が owner。
-
-Widget を Domain / Application logic の新しい逃げ場にしない。UseCase / Execution / Presentation API を利用して UI 構成 を行う。
+Component は分割、Widget は集合の結果となることが多いが、strict hierarchy ではない。UI scope や responsibility を優先し、通信や操作の有無・入力が ID か Model かでは機械的に分類しない。
 
 ## App-wide stores（アプリ全体の共有ストア）
 
