@@ -1,5 +1,9 @@
 import { defineNuxtPlugin } from '#imports'
 
+// Toast は client plugin から起動時に DOM へ mount される。
+// Style も同じ client boundary で読み込み、初回通知から fixed container と icon size を保証する。
+import 'vue3-toastify/dist/index.css'
+
 import { createToastAdapter } from '~/ui/support/feedback/createToastAdapter'
 import { Toast } from '~/ui/support/feedback/Toast'
 
