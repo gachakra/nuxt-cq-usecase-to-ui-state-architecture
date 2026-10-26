@@ -8,10 +8,8 @@ import tempfile
 import unittest
 
 REPOSITORY = Path(__file__).resolve().parents[2]
-HELPER = REPOSITORY / "scripts/cdx-dev-pr.sh"
-APPLY = REPOSITORY / "scripts/cdx-dev-pr-apply.sh"
-DEVELOP_APPLY = REPOSITORY / "scripts/cdx-develop-pr-apply.sh"
-DEVELOP_HELPER = REPOSITORY / "scripts/cdx-develop-pr.sh"
+HELPER = REPOSITORY / "scripts/cdx-develop-pr.sh"
+APPLY = REPOSITORY / "scripts/cdx-develop-pr-apply.sh"
 OPERATIONS = ("create", "update-title", "update-body", "ready-for-review", "convert-to-draft", "close", "reopen")
 SHA = "a" * 40
 SUMMARY = "{url: .html_url, title: .title, state: .state, draft: .draft, author: .user.login}"
@@ -25,7 +23,7 @@ with open(os.environ["TEST_CALLS"], "a") as output:
     output.write(json.dumps(args) + "\\n")
 if args == ["auth", "status"]:
     sys.exit(int(os.environ.get("TEST_AUTH_STATUS", "0")))
-if args[:3] in (["workflow", "run", "cdx-dev.yml"], ["workflow", "run", "cdx-develop.yml"]):
+if args[:3] == ["workflow", "run", "cdx-develop.yml"]:
     sys.exit(int(os.environ.get("TEST_DISPATCH_STATUS", "0")))
 path = Path(os.environ["TEST_SNAPSHOT"])
 snapshot = json.loads(path.read_text())
@@ -49,10 +47,10 @@ print(json.dumps(snapshot))
 '''
 
 
-class DevPullRequestOperationsTest(unittest.TestCase):
+class DevelopPullRequestOperationsTest(unittest.TestCase):
 
     def setUp(self):
-        self.temporary = tempfile.TemporaryDirectory(prefix="cdx-dev-pr-tests-")
+        self.temporary = tempfile.TemporaryDirectory(prefix="cdx-develop-pr-tests-")
         self.addCleanup(self.temporary.cleanup)
         self.directory = Path(self.temporary.name)
         # Actions の PR checkout は detached HEAD になるため、helper の既定値は
@@ -88,7 +86,7 @@ class DevPullRequestOperationsTest(unittest.TestCase):
         self.environment.update({
             "PATH": str(self.directory) + os.pathsep + self.environment["PATH"],
             "TEST_CALLS": str(self.calls_file), "TEST_SNAPSHOT": str(self.snapshot_file),
-            "GH_REPO": "acme/demo", "APP_SLUG": "gachakra-cdx-dev", "PR_NUMBER": "20",
+            "GH_REPO": "acme/demo", "APP_SLUG": "gachakra-cdx-develop", "PR_NUMBER": "20",
             "EXPECTED_HEAD_REF": "feature/task", "EXPECTED_HEAD_SHA": SHA,
             "GH_TOKEN": "fixture-app-token", "BRANCH_READ_TOKEN": "fixture-read-token",
         })
@@ -123,7 +121,7 @@ class DevPullRequestOperationsTest(unittest.TestCase):
                     fields += ["pull_request_body=" + self.body_file.read_text()]
                 result = self.invoke(HELPER, *args)
                 self.assertEqual(result.returncode, 0, result.stderr)
-                expected = ["workflow", "run", "cdx-dev.yml", "--ref", "docs/execution-logging-design"]
+                expected = ["workflow", "run", "cdx-develop.yml", "--ref", "docs/execution-logging-design"]
                 for field in fields:
                     expected += ["-f", field]
                 self.assertEqual(self.calls(), [["auth", "status"], expected])
@@ -177,7 +175,7 @@ class DevPullRequestOperationsTest(unittest.TestCase):
                 self.assertEqual(self.calls(), [])
 
     def test_human_and_bot_authors_can_be_managed_with_fixed_patch_fields(self):
-        for author in ("gachakra", "gachakra-cdx-dev[bot]"):
+        for author in ("gachakra", "gachakra-cdx-develop[bot]", "gachakra-cdx-dev[bot]"):
             self.snapshot["user"]["login"] = author
             for operation, field in (("update-title", "title=new"), ("update-body", "body=new"), ("close", "state=closed"), ("reopen", "state=open")):
                 with self.subTest(author=author, operation=operation):
@@ -262,31 +260,33 @@ class DevPullRequestOperationsTest(unittest.TestCase):
 
 
     def test_develop_helper_dispatches_canonical_workflow(self):
-        """新名称の helper は既存 dev workflow に戻らない。"""
-        result = self.invoke(DEVELOP_HELPER, "close", "20")
+        """現在の helper が専用 Develop workflow を使用する。"""
+        result = self.invoke(HELPER, "close", "20")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.calls()[0], ["auth", "status"])
         self.assertEqual(self.calls()[1][:3], ["workflow", "run", "cdx-develop.yml"])
 
-    def test_develop_apply_accepts_both_transition_slugs_and_rejects_other_apps(self):
+    def test_develop_apply_accepts_only_current_slug_and_rejects_legacy_and_other_apps(self):
         """--validate-only と実操作の差分を含めて slug guard を回帰検証する。"""
-        for slug in ("gachakra-cdx-dev", "gachakra-cdx-develop"):
+        for slug in ("gachakra-cdx-develop",):
             with self.subTest(slug=slug):
                 payload = {"APP_SLUG": slug, "PR_OPERATION": "update-title", "PR_TITLE": "updated"}
-                validation = self.invoke(DEVELOP_APPLY, "--validate-only", env=payload)
+                validation = self.invoke(APPLY, "--validate-only", env=payload)
                 self.assertEqual(validation.returncode, 0, validation.stderr)
                 self.assertEqual(self.calls(), [])
-                result = self.invoke(DEVELOP_APPLY, env=payload)
+                result = self.invoke(APPLY, env=payload)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(len(self.calls()), 2)
                 self.assertEqual(self.calls()[0][:3], ["api", "--method", "GET"])
                 self.assertEqual(self.calls()[1][:3], ["api", "--method", "PATCH"])
-        refused = self.invoke(DEVELOP_APPLY, env={
-            "APP_SLUG": "other-app", "PR_OPERATION": "update-title", "PR_TITLE": "updated",
-        })
-        self.assertEqual(refused.returncode, 65, refused.stderr)
-        self.assertIn("Unexpected GitHub App slug", refused.stderr)
-        self.assertEqual(self.calls(), [])
+        for slug in ("gachakra-cdx-dev", "other-app"):
+            with self.subTest(slug=slug):
+                refused = self.invoke(APPLY, env={
+                    "APP_SLUG": slug, "PR_OPERATION": "update-title", "PR_TITLE": "updated",
+                })
+                self.assertEqual(refused.returncode, 65, refused.stderr)
+                self.assertIn("Unexpected GitHub App slug", refused.stderr)
+                self.assertEqual(self.calls(), [])
 
     def test_workflow_validation_refuses_generic_payloads_and_unanchored_tasks(self):
         for env in (

@@ -27,6 +27,39 @@
 
 同じ Session ID の重複はできる範囲で除外しますが、Fork / Archive、別の Working Tree、欠損ログ、非標準クライアントなどで不完全になる場合があります。Subagent ごとの利用量を正確に分割できる保証はありません。
 
+## セッション別と Coordinator 導入前後の計測
+
+従来の `codex.total` / `codex.by_day`（UTC）は互換維持する。新たに
+`codex.sessions`（Session ごとの Usage / 明示 Role / Root ID / Parent ID）、
+`codex.root_groups`（Root Thread 単位の既知の子を合算）、
+`codex.by_local_day`（指定 Timezone における日付）、
+`codex.comparison`（正確な時刻で baseline / pilot に分割）を出力する。
+
+```bash
+node scripts/codex-metrics.mjs --local-only \
+  --since 2026-10-20 \
+  --timezone Asia/Tokyo \
+  --cutover-at 2026-10-25T00:00:00+09:00 \
+  --output .codex-metrics/report.json
+
+jq '{totals: .codex.total, comparison: .codex.comparison,
+  top_groups: .codex.root_groups[:10],
+  top_sessions: .codex.sessions[:10]}' .codex-metrics/report.json
+```
+
+`--cutover` は従来どおり **PR 作成日**の分類だけに使用する。
+`--cutover-at` は **Codex 使用イベントの時刻**に適用する。運用を切り替えた正確な JST の日時を指定すること。`--timezone` は IANA Timezone 名で、日付の境界表示にのみ使う。
+
+`session_meta.payload.id` が Thread ID、`session_id` が Root Thread ID に当たる場合があるので、同じ Root ID をもつ複数 Subagent を「重複」扱いしない。明示的な `parent_thread_id` / `source.subagent.thread_spawn` / `agent_role` だけを根拠として Role / Parent を表示する。Root の Role が記録されていなくても、Coordinator と推測で名付けない。Role がない場合は `null` のまま保持する。
+
+Root ID が明示されない場合は、読み取り済み全 Session の immediate Parent 連鎖をたどり、確認できた Root にだけ帰属させる。Parent 不明・循環・継承先が欠損した場合は `root_session_id: null` として `codex.unattributed` に残す。基礎の Token 総計には含めるが、`comparison.*.observed_roots` の分母にも `tokens_per_observed_root` の分子にも含めない。`attributed_root_total` は既知 Root に帰属できる使用量のみを示す。
+
+GitHub の詳細 API が部分失敗しても、既に取得済みの PR list の `created_at` / `merged_at` / `merged` / 経過時間は維持する。Phase の `merged_prs` は既知 Merge 実績、`elapsed_to_merge_sample_count` は中央値を計算可能なサンプル数として区別する。
+
+Codex の内部 JSONL Schema は変更され得る。`subagent_history_start_ordinal` が記録されている場合は子にコピーされた親の過去イベントを集計から除外するが、過去の Fork / Archive やログ欠落でなお重複の可能性は残る。`inherited_history_possible`、`duplicate_session_files`、`skipped_inherited_events` を確認すること。Root Group 合計も請求上の正確な課金数量や各 PR の Token 単価ではない。
+
+GitHub API の 502 / 503 / 504 は少数回だけ自動リトライする。403 / 429 は Rate Limit / 権限の可能性があるため盲目的にリトライしない。各 PR の Review / Comment / Commit 取得が最終的に失敗した場合、`github.failed_prs` に対象と理由を残し、行は `incomplete: true`、欠損数値は `null` として他の PR の集計を継続する。403 / 429 の場合は後続 PR へのリクエストも止め、未取得行を明示する。全体の `pulls` 取得失敗ではレポート全体を成功扱いしない。
+
 ## 実行方法（macOS ローカル）
 
 **前提条件：** Node.js 22 以上、対象リポジトリを読み取れる認証済み GitHub CLI（`gh`）、アクセス可能な Codex セッションログ。
@@ -48,7 +81,7 @@ node scripts/codex-metrics.mjs --since 2026-09-01 --json
 node scripts/codex-metrics.mjs --local-only --json
 
 # 実装の単体テスト
-node --test scripts/tests/codex-metrics.test.mjs
+node --test scripts/tests/*.test.mjs
 ```
 
 デフォルトでは現在の作業ディレクトリを対象とします。`--repo-dir` で別ディレクトリを指定でき、`--extra-repo-dir` を繰り返して別 Worktree を追加できます。`CODEX_HOME` が設定されていればそこを、それ以外では `~/.codex/sessions` と `~/.codex/archived_sessions` を参照します。
@@ -79,6 +112,43 @@ Codex のトークンは**各イベントの UTC 日付**で集計します。�
 - CI の関連付けやアクセス権が不足する場合は、CI 指標を取得できないことがある。期間別の `failed_ci_runs` は、対象 PR のいずれかで CI の取得状況が不明な場合 `null` とし、**観測できた失敗0件と混同しない**。
 - `median_elapsed_to_merge_hours` はマージ済み PR の経過時間の中央値。偶数件では中央2値の平均を使用する。
 - Baseline / Pilot は PR 規模・作業種別が異なるため、単純平均の差を因果的な改善率と断定しない。
+
+## 時間帯別の観測活動と並列度（実装済み）
+
+`codex.activity` に、既存 JSONL の Timestamp と累積 Token 差分を用いた **観測指標** を追加した。新しい Agent、外部サービス、常時収集 Hook は必要ない。
+
+- `by_hour`：UTC で区切った1時間ごとの Root / Subagent / Other の Usage。各行の `start_at` は一意な UTC Timestamp、`local_start` は `--timezone` 指定の表示用時刻。同じ `local_start` が夏時間の切替時に重なる場合でも `start_at` で区別する。
+- `by_5minute_bucket`：5分 Bucket ごとの Token Usage と、Usage Event が観測された distinct Session 数 (`observed_sessions`, `observed_root_sessions`, `observed_subagent_sessions`, `observed_other_sessions`)。Role や Root ID が不明な Session を推測で再分類せず、`fork` / `unknown` は `other` とする。
+- `observed_active_minutes`：少なくとも1回 **正の Token 差分** が観測された5分 Bucket の数 × 5。Root / Subagent が同一 Bucket に存在しても時間を二重加算しない。
+- `tokens_per_observed_active_hour`：Input / Cached Input / 非 Cached Input / Output / Reasoning Output を観測活動 Bucket の合計時間で割った参考値。`observed_active_minutes === 0` なら `null`。
+- `first_activity_at` / `last_activity_at` および最多観測 Session 数も出力する。
+
+```bash
+node scripts/codex-metrics.mjs --local-only \
+  --since 2026-10-20 --timezone Asia/Tokyo \
+  --cutover-at '2026-10-25T00:00:00+09:00' \
+  --output .codex-metrics/report.json
+
+# 時間帯別 Root / Subagent Input（Cached は Input の内数）
+jq '[.codex.activity.by_hour[] | {
+  utc: .start_at, local: .local_start,
+  root: .by_kind.root.input_tokens,
+  subagent: .by_kind.subagent.input_tokens,
+  other: .by_kind.other.input_tokens,
+  observed_sessions
+}]' .codex-metrics/report.json
+
+# 観測時間・最多活動数・観測活動時間あたりの使用量
+jq '.codex.activity | {
+  observed_active_minutes, peak_observed_sessions_in_bucket,
+  peak_observed_subagent_sessions_in_bucket,
+  tokens_per_observed_active_hour
+}' .codex-metrics/report.json
+```
+
+**計測上の限界**：Usage Event の発生点しか観測できない。同じ5分 Bucket に複数 Session が現れても実際のモデル実行が同時進行したとは言えず、人間の稼働時間やモデル処理時間も分からない。短い活動を Bucket 全幅とみなす過大評価や、Event が記録されない処理中・待機中の過小評価があり、`tokens_per_observed_active_hour` は請求・利用枠の速度や真の生産性ではない。5分 Bucket は UTC に固定しており、タイムゾーンによっては1時間の境界が現地時刻の正時と一致しない。既存 Collector の Fork / Archive・欠損ログ・履歴継承による集計上の限界も引き継ぐ。
+
+**評価単位** は Root と関連 Subagent の総消費量であり、個々の Agent の Token Usage 増加をそのまま非効率とみなさない。現行の Task / PR への Token 帰属は依然保証されず、`Selected model is at capacity` の頻度・原因もこの測定では明らかにできない。
 
 ## 費用・プライバシー・導入上の制限
 

@@ -35,15 +35,38 @@ Designer の UX 評価基準・Visual Identity の維持・Interaction / Navigat
 
 3専門 Agent は担当範囲を分担しますが、**設計に意見を持つ権利・責任は同格**です。合理的な根拠があれば担当領域を越えて問題を指摘できます。一方、無理に反論を作ったり、形式上の全員一致を演出したりしません。
 
-## Reviewer の Sandbox と実行時権限
+## Reviewer の Read-only、独立検証環境、実行時権限
 
-Codex の Custom Agent は、**親 Coordinator の現在の Sandbox / Approval 設定を継承します**。`.codex/agents/reviewer.toml` に `sandbox_mode` を記述しても親の権限設定は上書きされず、Reviewer 専用の Read-only Sandbox は成立しません。そのため Reviewer TOML から `sandbox_mode` を削除し、レビュー中に編集しないことを **行動上の指示**として明示します。
+Reviewer の **Read-only は Review Target の不変性に対する契約**であり、ローカルのすべての書き込みを禁止するものではない。実効 Sandbox / Approval と、Agent への行動指示を混同しない。
 
-- Consultation-only および通常の Review では、実際の Sandbox 設定に関係なく、Reviewer にソース編集・Commit・Push・PR mutation を行わせない。これは Agent への行動指示であり、技術的な書き込み権限の遮断と混同しない。
-- **OS / Sandbox レベルで書き込みを禁止する必要がある場合**は、親 Session / Turn 自体を Read-only にするか、Reviewer を独立した読み取り専用の実行経路へ分離する。書き込み可能な Coordinator から起動した Reviewer だけを TOML で強制隔離することはできない。利用する Codex クライアントで実効権限を検証する。
-- Review 投稿が許可された場合でも、別 Identity や個人 Token で代替せず、専用の GitHub App Workflow に委譲する。Sandbox のために実行できない場合は失敗を報告する。
+Codex Custom Agent は親 Coordinator の Sandbox / Approval 設定を継承する。`.codex/agents/reviewer.toml` は独自の OS Sandbox を強制する仕組みではないため、行動上の境界を明記する。実際に一時 Worktree / Clone / Build を作成できるかは、利用する Codex Client と親 Session の権限次第であり、この文書の変更だけでは技術的権限は変化しない。
 
-参考：[Codex Subagents — Approvals and sandbox controls](https://learn.chatgpt.com/docs/agent-configuration/subagents#approvals-and-sandbox-controls) / [Custom agent file schema](https://learn.chatgpt.com/docs/agent-configuration/subagents#custom-agent-file-schema)。Codex 実機による検証は導入時の未完了項目です。
+| 操作領域 | Reviewer の契約 |
+|---|---|
+| Review Target（対象 HEAD、既存 Branch、共有 Checkout） | **不変**。ソース編集、既存 Branch の移動、共有 Working Tree の変更を禁止 |
+| 独立した Verification Environment | **書き込み可**。固定 SHA の Detached HEAD、依存インストール、Unit / Component Test、Typecheck、Build、再現実験、生成物の削除 |
+| Consultation-only | 評価・相談のみ。GitHub Review / Comment 投稿、Commit / Push、PR lifecycle mutation は行わない。必要な独立ローカル検証は対象の不変性を守り、指示・Sandbox の範囲で実行してよい |
+| 通常の Review | 独立検証に加え、許可された Reviewer Bot 経路から COMMENT Review / 通常コメントを投稿できる |
+| Remote Code Publication | **禁止**。Developer / Designer の Identity への切替、既存 / main Branch への Commit / Push、PR Merge、Blob Upload は Reviewer の通常権限では実施しない |
+| GitHub Write を伴う E2E | 許可された Developer / Designer が専用 Test Branch で実行し、Reviewer は Workflow / Commit author / Tree / SHA を独立確認する |
+
+### 対象 HEAD を変更しない検証手順
+
+1. 最新の PR HEAD SHA と base を読み取り、**検証対象を SHA で固定**する。レビュー中に HEAD が変わったら結果をそのまま新しい HEAD の成功証拠にしない。
+2. まず独立した一時 Clone を用意して該当 SHA を Detached HEAD で checkout する。または、対象 Commit がローカルにある場合のみ、独立した一時 Worktree を使ってよい。どちらも既存 Branch / 共有 Checkout の HEAD、Staging Area、Working Tree を変更しない。
+3. 必要な `npm ci`、Test、Typecheck、Build、最小限の再現検証を一時環境内で実行する。一時データ・生成物はその環境内に閉じ込める。Review Target のソースを変更して検証した場合は、元のコードを変更した検証と区別する。
+4. 終了時は自身で作った検証環境を削除する。共有 Repo の Git Metadata を変更し得る Worktree の作成・削除は、既存 Worktree / Branch を変えないことを事前確認し、許可された操作だけ実施する。
+5. 作成やコマンドが Sandbox / Approval で拒否された場合は、迂回や無断昇格をせず、独立 Clone 等の許可された代替案を検討し、不可なら未検証として報告する。
+
+`git merge --ff-only origin/<branch>` は Remote を更新しなくても**共有 Checkout の HEAD / Branch を移動させる**ため、Reviewer の対象取得方法として禁止する。`git fetch` も共有 Repository の Remote-tracking refs を変える可能性があるため、原則として独立 Clone 側で実施する。ユーザーの現在の作業ツリーを動かさずに検証する。
+
+### GitHub への書き込みと例外
+
+通常 Review の投稿は `scripts/cdx-review.sh` / `scripts/cdx-review-comment.sh` から `gachakra-cdx-review[bot]` に委ねる。これは **Review / Comment の投稿**であって、Code Publication や汎用 GitHub API 書き込みではない。Consultation-only はこの投稿自体を行わない。
+
+Git Blob Transport の実 E2E（Blob Upload → Dispatch → Bot Commit / Push）は通常 Reviewer の役割外。対象 PR / Branch / Operation に明示的なユーザー許可を得た Developer / Designer が専用 Test Branch で実施し、Reviewer は remote SHA、author / committer、Blob 復元、Tree 一致等の証跡を独立検証する。例外的に Reviewer 自身の Remote Write が必要なら別途ユーザーの明示承認が必要であり、常設の `Contents: write` 権限や別 Bot Identity を与える理由にはしない。
+
+参考：[Codex Subagents — Approvals and sandbox controls](https://learn.chatgpt.com/docs/agent-configuration/subagents#approvals-and-sandbox-controls) / [Custom agent file schema](https://learn.chatgpt.com/docs/agent-configuration/subagents#custom-agent-file-schema)。Reviewer の Sandbox 実効権限は各 Codex Client / Session で実測して記録する。**本変更では実機の Worktree / Clone 作成可否を検証済みとは扱わない。**
 
 ## 相談と実装は別の Operation
 
@@ -61,6 +84,31 @@ Codex の Custom Agent は、**親 Coordinator の現在の Sandbox / Approval �
 6. 重要な契約変更や合意に至らない問題は Architect へ戻し、**最終確認前に自動マージしない**。
 
 すべてのタスクに3 Agent 全員を参加させません。単純な作業に不要な委譲を増やさず、重要な独立性・検証は省略しない方針です。
+
+## コード探索と Subagent 委譲
+
+Coordinator は、変更対象と依存経路が既に明確な場合、不要な全体走査や Subagent 起動を繰り返さない。軽微な確認は Coordinator または担当 Agent が直接行い、独立した探索が有益な場合だけ委譲する。**Explorer の起動も Repository 全体の走査も標準の必須工程ではない。**
+
+- **探索範囲**：調べるべき問い、関連する Context / Kernel / Capability、既知のファイル・Symbol、期待する成果を具体的に指定する。影響範囲が不明な場合も、まず入口から依存をたどり、理由なく全 Repository を読み直さない。
+- **Explorer の利用**：コード探索を独立させる価値がある場合、Codex 組み込みの `explorer` を選択肢とする。探索担当には原則読み取り・報告のみを指示し、ソース編集や GitHub 投稿を委譲しない。追加の Custom Agent / TOML / 常設 Workflow は現時点で導入しない。
+- **結果の引き継ぎ**：関係するファイル・主要 Symbol・依存関係・参照すべき仕様を、確認済みの事実と未確認の推測を区別して簡潔に返す。Coordinator と Developer は探索結果を入口として再利用できるが、実装に必要な契約や変更箇所は自ら確かめる。調査ログ全量をそのまま各 Agent に転送しない。
+- **レビューの独立性**：Reviewer は調査結果やファイルへのポインタを参照してよいが、Explorer / Developer の結論で独立した設計評価や対象コードの検証を置き換えない。既存の Read-only・検証環境・Bot 投稿の契約を維持する。
+- **評価単位**：個別 Subagent の Token Usage ではなく、同等のタスクを終えるまでの Root と関連 Subagent の**総実行コスト**、完了時間、成果・検証品質、人間の介入負担で判断する。Subagent が増えてもタスク全体のコストと品質が改善するなら、それ自体を問題としない。現行の集計では Task / PR ごとの正確な Token 帰属や実作業時間は保証されないため、比較を確定的な因果評価として扱わない。
+
+Explorer を含む Subagent の行動指示は、独立した OS Sandbox や権限制限を新設しない。利用できる機能と実効権限は Codex Client / 親 Session の設定に従う（[Codex Subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents)）。必要性が実測できるまで、Explorer 固有の設定や自動計測 Hook は増やさない。
+
+## 委譲された Reviewer のレビュー完了報告
+
+**この節は Coordinator による Reviewer Subagent 委譲だけの規則**であり、単独 Reviewer チャットでのユーザー指示に応じた都度投稿を変更しない。
+
+1. Reviewer が独立した Review Scope の評価を行い、途中の指摘・反論・Developer / Designer による修正・再レビューを、原則 Agent Thread 内でやり取りする。往復ごとの GitHub Review / Comment 投稿は要求しない。
+2. Scope の検証・修正往復が一区切りついたら、Reviewer が対象 PR に専用 `gachakra-cdx-review[bot]` の **`COMMENT` Review を原則1回**投稿する。指摘なしの場合も報告する。Coordinator や Developer は独立レビューの評価を代筆しない。
+3. 対象 PR / HEAD SHA、担当 Scope、実施した検証、発見した問題と解消経緯、残留リスク・未検証事項、最終判断を記録する。対象外の Scope（例: Blob Transport のレビューに対する Dependency Refresh）の検証・マージ許可を暗示しない。
+4. 未解決 Blocker、レビュー不能、ユーザーの裁定待ちのまま作業を終了・中断する場合は、根拠と未完了事項を **保留報告**として記録する。重大な問題は投稿時刻を待たず Coordinator に通知し、ユーザー指示や設計上の重要な議論が必要なら途中 GitHub 投稿を例外的に認める。
+5. 最終報告後に対象 Scope に関わる HEAD が実質的に更新された場合は必要な範囲を再レビューし、対象 revision を区別して結果を残す。既存 Bot Review の訂正には許可された `--review-id` を使えるが、過去の確認結果を新 HEAD にそのまま移さない。
+6. 通常 Review の許可範囲・Bot identity と `scripts/cdx-review.sh` の既存 COMMENT 投稿経路を守る。投稿後は GitHub API で Author / Body / URL / Head を照合し、Coordinator が Architect / User へそのリンクを引き継ぐ。Sandbox や Dispatch の失敗は別 Identity で迂回せず未投稿として報告する。
+
+**Consultation-only は引き続き投稿しない。** この規則のために追加の Reviewer Agent、Workflow、GitHub App 権限、コード公開経路を作らない。
 
 ## Designer の編集範囲と実画面検証
 
@@ -90,7 +138,7 @@ Agent の会話 Thread と GitHub の投稿 identity は別です。専用の he
 | Reviewer | `gachakra-cdx-review[bot]` | `cdx-review.yml`、`scripts/cdx-review*.sh` |
 | Designer | `gachakra-cdx-design[bot]` | `cdx-design.yml`、`scripts/cdx-design*.sh` |
 
-Developer は移行中、旧 `gachakra-cdx-dev[bot]` と `cdx-dev*` の経路が併存します。詳細な順序は [Bot 移行手順](codex-github-app-migration.md) を参照してください。
+Developer の公開経路は `cdx-develop*` に統一しました。旧 `cdx-dev*` workflow / helper、旧 Actions 設定への fallback、実操作での旧 App slug 受け入れは廃止しています。過去のセッションは最新 Remote と `AGENTS.md` を読み直してから現在の helper を使って再開します。過去の Bot actor 名は履歴集計にだけ残し、公開操作の認可には使用しません。実操作の検証記録とマージ後の Actions 設定廃止手順は [Bot 移行記録](codex-github-app-migration.md) を参照してください。
 
 独立した従来の Codex チャットでは、開始時の役割を固定します。**Coordinator 運用に限り、明示的に委譲した役割に応じて専用経路を呼び分けます。** Coordinator 自身に任意の Bot なりすまし権限を与える設計ではありません。
 
@@ -105,7 +153,7 @@ Developer は移行中、旧 `gachakra-cdx-dev[bot]` と `cdx-dev*` の経路が
 履歴は次の3か所に分けて保持します。
 
 1. **Agent Thread**：調査や議論の途中経過、判断形成のための情報。
-2. **GitHub PR Discussion**：重要な反論、レビュー結果、修正理由、設計案・代替案。
+2. **GitHub PR Discussion**：確定したレビュー結果、重要な反論・判断待ち事項、修正理由、設計案・代替案。Coordinator 委譲 Reviewer の途中の往復は原則 Agent Thread に留め、最終報告（または保留報告）を GitHub に残す。
 3. **Architecture / Agent Documentation**：確定した、継続的に適用する規則。
 
 設計議論 PR と後続の実装 PR はリンクして、なぜその判断に至ったかを追えるようにします。Coordinator の要約だけを唯一の履歴にはしません。
@@ -114,6 +162,6 @@ Developer は移行中、旧 `gachakra-cdx-dev[bot]` と `cdx-dev*` の経路が
 
 ## Coordinator から Architect への引き継ぎ
 
-最終報告には、PR / Commit リンク、実施したテスト、Browser で実際に確認した内容、各 Agent の独立した評価、採用した修正・代替案、残った異論、Architect の判断が必要な点を含めます。
+最終報告には、PR / Commit リンク、実施したテスト、Browser で実際に確認した内容、各 Agent の独立した評価、採用した修正・代替案、残った異論、Architect の判断が必要な点を含めます。Coordinator が通常 PR Review を委譲した場合、Reviewer 専用 Bot の最終 Review / 保留報告が PR に記録されたことを確認し、その URL と対象 HEAD SHA を添える。
 
 導入前後の効果は [Codex / GitHub の定量計測](codex-metrics.md) に従って比較します。計測のためだけに追加の Agent を起動したり、品質指標を単なるコメント件数だけで評価したりしません。

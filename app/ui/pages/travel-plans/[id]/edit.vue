@@ -14,6 +14,7 @@ import Button from '~/ui/components/Button.vue'
 import { ButtonVariant } from '~/ui/components/ButtonVariant'
 import LoadingOverlay from '~/ui/components/LoadingOverlay.vue'
 import { Toast } from '~/ui/feedback/Toast'
+import { RouteName } from '~/ui/navigation/RouteName'
 import TravelPlanVisitInput from '~/ui/widgets/TravelPlanVisitInput.vue'
 
 
@@ -133,7 +134,7 @@ updateCommand.watch({
     }
 
     // 保存後は詳細へ戻る。遷移完了までは Command の success state で再送を抑止する。
-    void navigateTo({ name: 'travel-plan-detail', params: { id: planId } })
+    void navigateTo({ name: RouteName.TravelPlanDetail, params: { id: planId } })
   },
   onFailure(error) {
     if (import.meta.client) {
@@ -179,7 +180,7 @@ function orderDates(): void {
 <template>
   <LoadingOverlay :active="isSaving" full-screen label="旅行プランを保存しています…">
     <div class="page edit-page">
-      <RouterLink class="text-button" :to="{ name: 'travel-plan-detail', params: { id: planId } }">← 旅行プラン詳細へ戻る</RouterLink>
+      <RouterLink class="text-button" :to="{ name: RouteName.TravelPlanDetail, params: { id: planId } }">← 旅行プラン詳細へ戻る</RouterLink>
 
       <section class="workspace" aria-labelledby="edit-title" :aria-busy="isBusy">
         <div class="section-heading">

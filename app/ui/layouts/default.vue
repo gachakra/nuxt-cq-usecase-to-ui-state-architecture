@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { NuxtLink } from '#components'
+
+import { RouteName } from '~/ui/navigation/RouteName'
 </script>
 
 <template>
   <div class="app-shell">
     <header class="site-header">
-      <NuxtLink class="brand" to="/" aria-label="Michi ホーム">
+      <NuxtLink class="brand" :to="{ name: RouteName.Home }" aria-label="Michi ホーム">
         <span class="brand-mark" aria-hidden="true">路</span>
         <span>
           <strong>Michi</strong>

@@ -7,6 +7,7 @@ import { usePlaceListUseCase } from '~/contexts/TravelPlanner/kernel/Place/useca
 import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
 import RefreshButton from '~/ui/components/RefreshButton.vue'
 import { Toast } from '~/ui/feedback/Toast'
+import { RouteName } from '~/ui/navigation/RouteName'
 
 
 /* ===== Meta ===== */
@@ -65,7 +66,7 @@ async function refreshPlaces(): Promise<void> {
 
 <template>
   <div class="page place-page">
-    <RouterLink class="text-button" :to="{ name: 'travel-plan-list' }">← 旅行プラン一覧へ</RouterLink>
+    <RouterLink class="text-button" :to="{ name: RouteName.TravelPlanList }">← 旅行プラン一覧へ</RouterLink>
     <section class="workspace" aria-labelledby="place-list-title" :aria-busy="isPending">
       <header class="place-heading">
         <div>

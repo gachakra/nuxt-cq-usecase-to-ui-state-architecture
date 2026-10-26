@@ -51,7 +51,11 @@ on:
         required: false
         type: string
       patch_gzip_base64:
-        description: gzip-compressed base64 git patch
+        description: gzip-compressed base64 git patch (small payload)
+        required: false
+        type: string
+      patch_blob_sha:
+        description: Git blob SHA for a large gzip-compressed patch; exclusive with inline patch
         required: false
         type: string
       create_pull_request:
@@ -72,7 +76,7 @@ on:
         required: false
         type: string
       comment_id:
-        description: Existing dev Bot comment ID when updating or deleting
+        description: Existing Develop Bot comment ID when updating or deleting
         required: false
         type: string
       comment_body:
@@ -100,7 +104,7 @@ on:
 permissions: {}
 
 jobs:
-  verify-dev-bot:
+  verify-develop-bot:
     if: >-
       github.event_name == 'pull_request' &&
       github.event.pull_request.head.repo.full_name == github.repository
@@ -108,26 +112,26 @@ jobs:
     timeout-minutes: 5
 
     steps:
-      - name: Create dev GitHub App token
-        id: dev-token
+      - name: Create Develop GitHub App token
+        id: develop-token
         uses: actions/create-github-app-token@v3
         with:
-          client-id: ${{ vars.CDX_DEVELOP_CLIENT_ID || vars.CDX_DEV_CLIENT_ID }}
-          private-key: ${{ secrets.CDX_DEVELOP_PRIVATE_KEY || secrets.CDX_DEV_PRIVATE_KEY }}
+          client-id: ${{ vars.CDX_DEVELOP_CLIENT_ID }}
+          private-key: ${{ secrets.CDX_DEVELOP_PRIVATE_KEY }}
           permission-contents: write
           permission-issues: write
           permission-pull-requests: write
           permission-workflows: write
 
-      - name: Verify dev bot identity and repository access
+      - name: Verify Develop Bot identity and repository access
         env:
-          APP_SLUG: ${{ steps.dev-token.outputs.app-slug }}
-          GH_TOKEN: ${{ steps.dev-token.outputs.token }}
+          APP_SLUG: ${{ steps.develop-token.outputs.app-slug }}
+          GH_TOKEN: ${{ steps.develop-token.outputs.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
 
-          if [[ "$APP_SLUG" != 'gachakra-cdx-develop' && "$APP_SLUG" != 'gachakra-cdx-dev' ]]; then
+          if [[ "$APP_SLUG" != 'gachakra-cdx-develop' ]]; then
             echo "Unexpected GitHub App slug: $APP_SLUG" >&2
             exit 65
           fi
@@ -151,6 +155,7 @@ jobs:
       - name: Verify helper syntax
         run: |
           bash -n scripts/cdx-develop.sh
+          node --check scripts/cdx-workflow-input-size.mjs
           bash -n scripts/cdx-develop-comment.sh
           bash -n scripts/cdx-develop-pr.sh
           bash -n scripts/cdx-develop-pr-apply.sh
@@ -265,25 +270,25 @@ jobs:
           EXPECTED_BRANCH='feature/cdx-develop-test' \
           EXPECTED_BASE='main' \
           EXPECTED_SOURCE_SHA="$(git rev-parse HEAD)" \
-          EXPECTED_COMMIT_MESSAGE='test: verify cdx dev helper' \
+          EXPECTED_COMMIT_MESSAGE='test: verify cdx develop helper' \
           EXPECTED_CREATE_PR='false' \
           EXPECTED_PR_TITLE='' \
           EXPECTED_PR_BODY='' \
             bash scripts/cdx-develop.sh \
               feature/cdx-develop-test \
-              'test: verify cdx dev helper'
+              'test: verify cdx develop helper'
 
           EXPECTED_BRANCH='feature/cdx-develop-pr-test' \
           EXPECTED_BASE='main' \
           EXPECTED_SOURCE_SHA="$(git rev-parse HEAD)" \
-          EXPECTED_COMMIT_MESSAGE='test: verify cdx dev helper pr' \
+          EXPECTED_COMMIT_MESSAGE='test: verify cdx develop helper pr' \
           EXPECTED_CREATE_PR='true' \
-          EXPECTED_PR_TITLE='test: cdx dev helper' \
+          EXPECTED_PR_TITLE='test: cdx develop helper' \
           EXPECTED_PR_BODY=$'line 1\nline 2' \
             bash scripts/cdx-develop.sh \
               feature/cdx-develop-pr-test \
-              'test: verify cdx dev helper pr' \
-              --pr-title 'test: cdx dev helper' \
+              'test: verify cdx develop helper pr' \
+              --pr-title 'test: cdx develop helper' \
               --pr-body $'line 1\nline 2'
 
           rm cdx-develop-helper-verification.txt
@@ -294,33 +299,35 @@ jobs:
     timeout-minutes: 10
 
     steps:
-      - name: Create dev GitHub App token
-        id: dev-token
+      - name: Create Develop GitHub App token
+        id: develop-token
         uses: actions/create-github-app-token@v3
         with:
-          client-id: ${{ vars.CDX_DEVELOP_CLIENT_ID || vars.CDX_DEV_CLIENT_ID }}
-          private-key: ${{ secrets.CDX_DEVELOP_PRIVATE_KEY || secrets.CDX_DEV_PRIVATE_KEY }}
+          client-id: ${{ vars.CDX_DEVELOP_CLIENT_ID }}
+          private-key: ${{ secrets.CDX_DEVELOP_PRIVATE_KEY }}
           permission-contents: write
           permission-issues: write
           permission-pull-requests: write
           permission-workflows: write
 
-      - name: Validate inputs and dev bot identity
+      - name: Validate inputs and Develop Bot identity
         env:
-          APP_SLUG: ${{ steps.dev-token.outputs.app-slug }}
+          APP_SLUG: ${{ steps.develop-token.outputs.app-slug }}
           BASE_BRANCH: ${{ inputs.base_branch }}
           BRANCH_NAME: ${{ inputs.branch_name }}
           COMMIT_MESSAGE: ${{ inputs.commit_message }}
           CREATE_PULL_REQUEST: ${{ inputs.create_pull_request }}
-          GH_TOKEN: ${{ steps.dev-token.outputs.token }}
+          GH_TOKEN: ${{ steps.develop-token.outputs.token }}
           PR_TITLE: ${{ inputs.pull_request_title }}
           SOURCE_SHA: ${{ inputs.source_sha }}
           MERGE_MAIN_SHA: ${{ inputs.merge_main_sha }}
           EXPECTED_TREE_SHA: ${{ inputs.expected_tree_sha }}
+          PATCH_GZIP_BASE64: ${{ inputs.patch_gzip_base64 }}
+          PATCH_BLOB_SHA: ${{ inputs.patch_blob_sha }}
         run: |
           set -euo pipefail
 
-          if [[ "$APP_SLUG" != 'gachakra-cdx-develop' && "$APP_SLUG" != 'gachakra-cdx-dev' ]]; then
+          if [[ "$APP_SLUG" != 'gachakra-cdx-develop' ]]; then
             echo "Unexpected GitHub App slug: $APP_SLUG" >&2
             exit 65
           fi
@@ -353,6 +360,18 @@ jobs:
             exit 64
           fi
 
+          # The Bot must receive exactly one patch source; invalid input cannot
+          # silently become a no-op or choose an attacker-supplied alternate.
+          if [[ -n "$PATCH_BLOB_SHA" ]]; then
+            if [[ ! "$PATCH_BLOB_SHA" =~ ^[0-9a-f]{40}$ || -n "$PATCH_GZIP_BASE64" ]]; then
+              echo 'Specify a valid blob SHA or inline patch, never both.' >&2
+              exit 64
+            fi
+          elif [[ -z "$PATCH_GZIP_BASE64" ]]; then
+            echo 'A patch input is required.' >&2
+            exit 64
+          fi
+
           if [[ "$CREATE_PULL_REQUEST" == true && -z "${PR_TITLE//[[:space:]]/}" ]]; then
             echo "pull_request_title is required when create_pull_request is true." >&2
             exit 64
@@ -363,7 +382,7 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v6
         with:
-          token: ${{ steps.dev-token.outputs.token }}
+          token: ${{ steps.develop-token.outputs.token }}
           fetch-depth: 0
           persist-credentials: false
 
@@ -371,7 +390,7 @@ jobs:
         env:
           BASE_BRANCH: ${{ inputs.base_branch }}
           BRANCH_NAME: ${{ inputs.branch_name }}
-          GH_TOKEN: ${{ steps.dev-token.outputs.token }}
+          GH_TOKEN: ${{ steps.develop-token.outputs.token }}
           GH_REPO: ${{ github.repository }}
           SOURCE_SHA: ${{ inputs.source_sha }}
           MERGE_MAIN_SHA: ${{ inputs.merge_main_sha }}
@@ -418,7 +437,17 @@ jobs:
               exit 66
             fi
 
-            git switch --create "$BRANCH_NAME" --track "origin/${BRANCH_NAME}"
+            # --ref と公開先が同じ場合、checkout が既にこの local branch を作っている。
+            if git show-ref --verify --quiet "refs/heads/${BRANCH_NAME}"; then
+              git switch "$BRANCH_NAME"
+              if [[ "$(git rev-parse HEAD)" != "$SOURCE_SHA" ]]; then
+                echo 'Local target branch does not match the submitted source SHA.' >&2
+                exit 66
+              fi
+              git branch --set-upstream-to "origin/${BRANCH_NAME}" "$BRANCH_NAME"
+            else
+              git switch --create "$BRANCH_NAME" --track "origin/${BRANCH_NAME}"
+            fi
           else
             if [[ -n "$MERGE_MAIN_SHA" ]]; then
               echo 'Main merge requires an existing target branch.' >&2
@@ -430,14 +459,26 @@ jobs:
       - name: Apply submitted patch
         env:
           PATCH_GZIP_BASE64: ${{ inputs.patch_gzip_base64 }}
+          PATCH_BLOB_SHA: ${{ inputs.patch_blob_sha }}
+          GH_TOKEN: ${{ steps.develop-token.outputs.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
 
           patch_file="$RUNNER_TEMP/cdx-develop.patch"
 
-          printf '%s' "$PATCH_GZIP_BASE64" |
-            base64 --decode |
-            gzip --decompress > "$patch_file"
+          if [[ -n "$PATCH_BLOB_SHA" ]]; then
+            # Only an unreferenced compressed blob is staged under the gh user's
+            # identity. The Bot retrieves it and performs the sole Commit / Push.
+            gh api --method GET "repos/${GH_REPO}/git/blobs/${PATCH_BLOB_SHA}" --jq '.content' |
+              tr -d '[:space:]' |
+              base64 --decode |
+              gzip --decompress > "$patch_file"
+          else
+            printf '%s' "$PATCH_GZIP_BASE64" |
+              base64 --decode |
+              gzip --decompress > "$patch_file"
+          fi
 
           if [[ ! -s "$patch_file" ]]; then
             echo "Decoded patch is empty." >&2
@@ -453,11 +494,11 @@ jobs:
             exit 65
           fi
 
-      - name: Configure dev bot Git identity
+      - name: Configure Develop Bot Git identity
         id: bot-user
         env:
-          APP_SLUG: ${{ steps.dev-token.outputs.app-slug }}
-          GH_TOKEN: ${{ steps.dev-token.outputs.token }}
+          APP_SLUG: ${{ steps.develop-token.outputs.app-slug }}
+          GH_TOKEN: ${{ steps.develop-token.outputs.token }}
         run: |
           set -euo pipefail
 
@@ -476,7 +517,7 @@ jobs:
           SOURCE_SHA: ${{ inputs.source_sha }}
           MERGE_MAIN_SHA: ${{ inputs.merge_main_sha }}
           EXPECTED_TREE_SHA: ${{ inputs.expected_tree_sha }}
-          GH_TOKEN: ${{ steps.dev-token.outputs.token }}
+          GH_TOKEN: ${{ steps.develop-token.outputs.token }}
         run: |
           set -euo pipefail
 
@@ -511,7 +552,7 @@ jobs:
         env:
           BASE_BRANCH: ${{ inputs.base_branch }}
           BRANCH_NAME: ${{ inputs.branch_name }}
-          GH_TOKEN: ${{ steps.dev-token.outputs.token }}
+          GH_TOKEN: ${{ steps.develop-token.outputs.token }}
           GH_REPO: ${{ github.repository }}
           PR_BODY: ${{ inputs.pull_request_body }}
           PR_TITLE: ${{ inputs.pull_request_title }}
@@ -542,7 +583,7 @@ jobs:
           PR_URL: ${{ steps.pull-request.outputs.url }}
         run: |
           {
-            echo "### CDX Dev"
+            echo "### CDX Develop"
             echo
             echo "- Bot: \`$BOT_LOGIN\`"
             echo "- Branch: \`$BRANCH_NAME\`"
@@ -596,21 +637,21 @@ jobs:
       - name: Validate management inputs before issuing credentials
         run: bash scripts/cdx-develop-pr-apply.sh --validate-only
 
-      - name: Create dev GitHub App token for pull request management
-        id: dev-token
+      - name: Create Develop GitHub App token for pull request management
+        id: develop-token
         uses: actions/create-github-app-token@v3
         with:
-          client-id: ${{ vars.CDX_DEVELOP_CLIENT_ID || vars.CDX_DEV_CLIENT_ID }}
-          private-key: ${{ secrets.CDX_DEVELOP_PRIVATE_KEY || secrets.CDX_DEV_PRIVATE_KEY }}
+          client-id: ${{ vars.CDX_DEVELOP_CLIENT_ID }}
+          private-key: ${{ secrets.CDX_DEVELOP_PRIVATE_KEY }}
           permission-pull-requests: write
-          # 他 author の PR の stage 変更は GitHub が repository write を要求する。
-          # 既存 App permission 内で、Ready / Draft の token にだけ付与する。
-          permission-contents: ${{ (inputs.operation == 'ready-for-review' || inputs.operation == 'convert-to-draft') && 'write' || '' }}
+          # create の refs 参照には read、他 author の Ready / Draft 変更には write が必要。
+          # 既存 App permission 内で operation ごとに絞り、他の管理操作には付与しない。
+          permission-contents: ${{ inputs.operation == 'create' && 'read' || (inputs.operation == 'ready-for-review' || inputs.operation == 'convert-to-draft') && 'write' || '' }}
 
       - name: Apply task-associated pull request operation
         env:
-          APP_SLUG: ${{ steps.dev-token.outputs.app-slug }}
-          GH_TOKEN: ${{ steps.dev-token.outputs.token }}
+          APP_SLUG: ${{ steps.develop-token.outputs.app-slug }}
+          GH_TOKEN: ${{ steps.develop-token.outputs.token }}
           # create の branch SHA 検証だけに job の既存 Contents read を使う。
           # PR mutation は上記の App token に限定し、App permission は増やさない。
           BRANCH_READ_TOKEN: ${{ github.token }}
@@ -626,28 +667,28 @@ jobs:
     timeout-minutes: 5
 
     steps:
-      - name: Create dev GitHub App token
-        id: dev-token
+      - name: Create Develop GitHub App token
+        id: develop-token
         uses: actions/create-github-app-token@v3
         with:
-          client-id: ${{ vars.CDX_DEVELOP_CLIENT_ID || vars.CDX_DEV_CLIENT_ID }}
-          private-key: ${{ secrets.CDX_DEVELOP_PRIVATE_KEY || secrets.CDX_DEV_PRIVATE_KEY }}
+          client-id: ${{ vars.CDX_DEVELOP_CLIENT_ID }}
+          private-key: ${{ secrets.CDX_DEVELOP_PRIVATE_KEY }}
           permission-issues: write
           permission-pull-requests: write
 
       - name: Post pull request conversation comment
         env:
-          APP_SLUG: ${{ steps.dev-token.outputs.app-slug }}
+          APP_SLUG: ${{ steps.develop-token.outputs.app-slug }}
           COMMENT_BODY: ${{ inputs.comment_body }}
           COMMENT_ID: ${{ inputs.comment_id }}
           COMMENT_OPERATION: ${{ inputs.operation }}
           GH_REPO: ${{ github.repository }}
-          GH_TOKEN: ${{ steps.dev-token.outputs.token }}
+          GH_TOKEN: ${{ steps.develop-token.outputs.token }}
           PR_NUMBER: ${{ inputs.comment_pull_request_number }}
         run: |
           set -euo pipefail
 
-          if [[ "$APP_SLUG" != 'gachakra-cdx-develop' && "$APP_SLUG" != 'gachakra-cdx-dev' ]]; then
+          if [[ "$APP_SLUG" != 'gachakra-cdx-develop' ]]; then
             echo "Unexpected GitHub App slug: $APP_SLUG" >&2
             exit 65
           fi
@@ -705,7 +746,7 @@ jobs:
                 --raw-field body="$COMMENT_BODY" \
                 --jq .html_url
             )"
-            echo "Posted dev bot comment: $comment_url"
+            echo "Posted Develop Bot comment: $comment_url"
           else
             comment_json="$(gh api "repos/${GH_REPO}/issues/comments/${COMMENT_ID}")"
             comment_owner="$(jq -r '.user.login' <<< "$comment_json")"
@@ -730,13 +771,13 @@ jobs:
                   --raw-field body="$COMMENT_BODY" \
                   --jq .html_url
               )"
-              echo "Updated dev bot comment: $comment_url"
+              echo "Updated Develop Bot comment: $comment_url"
             else
               gh api \
                 --method DELETE \
                 "repos/${GH_REPO}/issues/comments/${COMMENT_ID}" \
                 --silent
-              echo "Deleted dev bot comment: $comment_url"
+              echo "Deleted Develop Bot comment: $comment_url"
             fi
           fi
 

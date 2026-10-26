@@ -12,6 +12,21 @@ app/ui/
 → Page / Widget / Component composition / rendering
 ```
 
+## Route Name と Navigation（ルート名と遷移）
+
+Page / Route の所有者は `app/ui/`。画面遷移の named route は
+`app/ui/navigation/RouteName.ts` の `as const` Object + 同名 Literal Union Type に集約し、
+`RouterLink` / `NuxtLink` / `navigateTo` から `RouteName.TravelPlanDetail` のように参照する。
+
+Nuxt `definePageMeta({ name: '...' })` の route name は build-time extraction のため、
+Page 側の定義は静的 string literal を維持する。Navigation 側と Page 側の name の一致は
+`tests/ui/RouteName.test.ts` で検査し、実際の route generation は Nuxt build でも確認する。
+Home は `index.vue` の自動生成 route name `index` を利用する。
+旧固定デモ redirect `/travel-plan/edit` は削除済みで、存在しない旧 URL は新 Edit へ転送しない。
+
+Route Name は Navigation identity、QueryExecution key は Query cache / state ownership の identity であり、
+Page と Query を 1:1 に対応させたり、同じ定数集合へ統合したりしない。
+
 ## Presentation ownership（プレゼンテーションの責務）
 
 責務が実際に存在する場合、次の 用途に基づくディレクトリ を使用できる。
