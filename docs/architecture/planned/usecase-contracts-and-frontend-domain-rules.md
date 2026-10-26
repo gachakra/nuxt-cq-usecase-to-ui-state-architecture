@@ -187,7 +187,7 @@ interface QueryUseCase<Args extends unknown[], Output> {
 }
 ```
 
-上記は **契約の趣旨を示す説明用擬似コード**であり、実際の Framework Interface と完全に一致する実装の引用ではない。特定の Query の結果が Domain 全体で足りるなら、専用 Output を作らなくてよい。2026-10-27 の TravelPlan Find は登録済み Place の情報が必要だが、再検討の結果、今回の Slice では派生 Domain `TravelPlanWithPlaces` を直接返し、専用 `TravelPlanFindOutput` は導入しないと決めた（[Contexts and Domain](../02-contexts-and-domain.md)）。
+上記は **契約の趣旨を示す説明用擬似コード**であり、実際の Framework Interface と完全に一致する実装の引用ではない。特定の Query の結果が Domain 全体で足りるなら、専用 Output を作らなくてよい。2026-10-27 の TravelPlan Find は登録済み Place の情報が必要だが、再検討の結果、今回の Slice では派生 Domain `TravelPlanWithPlaces` を用い、UseCase 契約名 `TravelPlanFindOutput = TravelPlanWithPlaces` の薄いエイリアスだけを置くと決めた（[Contexts and Domain](../02-contexts-and-domain.md)）。
 
 他方、検索結果が Summary・Ranking・複合 Projection なら、Application Output として意味を持つ専用 `TravelPlanSearchResult` を定義できる。同じ Content Shape を持つ Query Result と Command Input は、独立した変更理由があるなら無理に同一型へしない。
 
@@ -211,7 +211,7 @@ Query と Command の **利用箇所の数だけ**で Domain 化しない。同�
 
 現在 `usecases/dto/TravelPlanInput.ts` は存在し、HTTP DTO とは別の Application Input である。しかしこの Repository では HTTP Request / Response DTO も既に明確な意味を持つため、`dto/` という総称は **Transfer の種類を識別しにくい**。
 
-`inputs/` / `outputs/` は Application Operation から見た Direction を表すため、検討上の第一候補とする。`Input` / `Output` を Application 固有の契約が必要な場合の第一候補とする。ただし今回の `TravelPlanFindUseCase` は Domain 派生表現 `TravelPlanWithPlaces` が目的に合うため、専用 Output を作らない。他の既存型を一律に改名・移動することはまだ決めない。現在の `dto/` を即座に移動させる決定ではない。
+`inputs/` / `outputs/` は Application Operation から見た Direction を表すため、検討上の第一候補とする。`Input` / `Output` を Application 固有の契約が必要な場合の第一候補とする。今回の `TravelPlanFindUseCase` では Domain 派生表現 `TravelPlanWithPlaces` が目的に合うため、`usecases/outputs/TravelPlanFindOutput.ts` に **`export type TravelPlanFindOutput = TravelPlanWithPlaces`** という命名用エイリアスだけを置き、独立のデータ構造は作らない。他の既存型を一律に改名・移動することはまだ決めない。現在の `dto/` を即座に移動させる決定ではない。
 
 ## 4. `useXxxUseCase.ts` に class と accessor をまとめる理由と代償
 
@@ -454,7 +454,7 @@ export interface TravelPlanFindOutput {
 }
 ```
 
-これは **Permission 拡張が将来必要になった場合の Application Output 案であり、今回の実装仕様ではない**。2026-10-27 の Find Slice は Domain 派生型 `TravelPlanWithPlaces` を直接返す方針を採用し、`TravelPlanFindOutput` を導入しない。認可情報が必要になればこの例のように Query 固有 Output を改めて検討する。権限情報はその Query の Snapshot であり、`TravelPlan` Domain Entity に User 固有の権限を必須化しない。
+これは **Permission 拡張が将来必要になった場合の Application Output 案であり、今回の実装仕様ではない**。2026-10-27 の Find Slice は `TravelPlanFindOutput = TravelPlanWithPlaces` のエイリアスを採用するが、ここで例示する `permissions` を持つ専用構造は導入しない。認可情報が必要になればこの例のように Query 固有 Output を改めて検討する。権限情報はその Query の Snapshot であり、`TravelPlan` Domain Entity に User 固有の権限を必須化しない。
 
 ```text
 Server

@@ -4,13 +4,13 @@
 >
 > **優先順位:** [Contexts and Domain](../architecture/02-contexts-and-domain.md)（Query Interface vs Domain 拡張の比較・採用方針）、[Transport](../architecture/05-transport-and-api-boundary.md)、[UI Composition](../architecture/10-ui-composition-units.md)、`AGENTS.md`、`docs/agent/` の確定規約。**ここにあるコードは「実装の形を伝える例」で、現行の正確な型・例外・Zod の組み合わせは実コードで検証すること。** 
 >
-> **経緯:** PR #61 では Detail の PageModel と Loading はすでに部分リファクタ済み（[`7456582`](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/commit/745658218f787af946c231bd0456821848433de1)、[`ab54d2c`](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/commit/ab54d2c343a54f56edeafda9b324c50607889c26)）。いったん採用した `TravelPlanFindOutput = { plan, visitPlaces }` は **2026-10-27 の設計再決定で不採用**となり、今回は **`TravelPlanWithPlaces` を既存 Repository から返す**。Query Interface 案は別の有効な選択肢として正式文書に保存した。
+> **経緯:** PR #61 では Detail の PageModel と Loading はすでに部分リファクタ済み（[`7456582`](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/commit/745658218f787af946c231bd0456821848433de1)、[`ab54d2c`](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/commit/ab54d2c343a54f56edeafda9b324c50607889c26)）。いったん採用した `TravelPlanFindOutput = { plan, visitPlaces }` は **2026-10-27 の設計再決定で不採用**となり、今回は **`TravelPlanWithPlaces` を既存 Repository から返し、UseCase に `TravelPlanFindOutput = TravelPlanWithPlaces` の型エイリアスを置く**。Query Interface 案は別の有効な選択肢として正式文書に保存した。
 
 ## 1. 今回達成することと、やらないこと
 
 **完了目標**：Detail の Loading 範囲・意味の薄い Flag・Error / Empty・Action Guard を最終データ契約に合わせて整理し、必要な API 修正と Edit 回帰を終える。さらに、既存の [UI Support 移動指示](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/issues/61#issuecomment-6418173521) を同じブランチで実施する。
 
-**実施しない**：`TravelPlanQuery`、`TravelPlanFindQuery`、`TravelPlanFindOutput`、`TravelPlanFindHttpQuery`、`usecases/queries/commands/inputs/outputs` の一括再編、`TravelPlanWithVisits` を導入する三段階 Domain 再構築、`With<T,U>`、Capability 新設、CQ Execution Framework 改造、Create / Update / Rename の Place 詳細必須化。Query と Domain は独立の設計軸なので、Query 導入の見送りを Query 一般の否定として扱わない。
+**実施しない**：`TravelPlanQuery`、`TravelPlanFindQuery`、独立した Output shape / wrapper、`TravelPlanFindHttpQuery`、`usecases/queries/commands/inputs/outputs` の一括再編、`TravelPlanWithVisits` を導入する三段階 Domain 再構築、`With<T,U>`、Capability 新設、CQ Execution Framework 改造、Create / Update / Rename の Place 詳細必須化。Query と Domain は独立の設計軸なので、Query 導入の見送りを Query 一般の否定として扱わない。
 
 ## 2. 既にできているリファクタを尊重する
 
@@ -98,7 +98,7 @@ ID は**形を示す placeholder**であり、実際の Schema では引き続�
 
 ## 5. Client：既存 Repository / HttpApi を利用する
 
-`TravelPlanRepository` は Domain にあるため、**Application `TravelPlanFindOutput` を戻り値として参照させない**。今回は Domain 派生の `TravelPlanWithPlaces` を返せる。
+`TravelPlanRepository` は Domain にあるため、**Application の `TravelPlanFindOutput` を戻り値として参照させない**。Repository は Domain 派生の `TravelPlanWithPlaces` を返し、UseCase の公開契約として **`TravelPlanFindOutput = TravelPlanWithPlaces`** という型エイリアスを使う。新しい runtime object / Mapper は作らない。
 
 ```ts
 // domain/repositories/TravelPlanRepository.ts（関連メソッド抜粋）
@@ -108,13 +108,16 @@ export interface TravelPlanRepository {
   // create / rename / update は現行の意味・戻り値を保つ
 }
 
+// usecases/outputs/TravelPlanFindOutput.ts（独立ファイルに記載）
+export type TravelPlanFindOutput = TravelPlanWithPlaces
+
 // usecases/useTravelPlanFindUseCase.ts（本体の契約例）
 class TravelPlanFindUseCase
-  implements QueryUseCase<TravelPlanId, TravelPlanWithPlaces> {
+  implements QueryUseCase<TravelPlanId, TravelPlanFindOutput> {
 
   constructor(private readonly repository: TravelPlanRepository) {}
 
-  async execute(id: TravelPlanId): Promise<TravelPlanWithPlaces> {
+  async execute(id: TravelPlanId): Promise<TravelPlanFindOutput> {
     try {
       return await this.repository.find(id)
     }
@@ -125,7 +128,7 @@ class TravelPlanFindUseCase
 }
 ```
 
-実際の `useTravelPlanFindUseCase()` の Provider 取得と戻り値も変更する。既存 `TravelPlanHttpApi.findById` は `find` へ変更し、GET の **Find 専用 Response Schema** で Parse → Domain mapping。`TravelPlanRepositoryError.from` が元の Error / trace を保持する方針を崩さない。
+実際の `useTravelPlanFindUseCase()` の Provider 取得と戻り値も `QueryUseCase<TravelPlanId, TravelPlanFindOutput>` に変更する。Repository の `find()` / Mapper は `TravelPlanWithPlaces` を返し、型エイリアス以外の変換を追加しない。既存 `TravelPlanHttpApi.findById` は `find` へ変更し、GET の **Find 専用 Response Schema** で Parse → Domain mapping。`TravelPlanRepositoryError.from` が元の Error / trace を保持する方針を崩さない。
 
 ```ts
 // Mapper の考え方（実装例。import / 一部 method 定義を省略）
@@ -249,4 +252,4 @@ app/ui/
 | HTTP | Find 専用 DTO と非 Find DTO を分離。日付・description presence・schema strictness・URI encoding |
 | UI Support | 移動後の import 全更新、従来 Toast / Formatter / Navigation behavior、PageModel は移動しない |
 
-**Coord への重要な注意**：PR コメントや古い計画に `TravelPlanFindOutput = { plan, visitPlaces }` と書かれていても、**2026-10-27 再決定が優先**。`TravelPlanQuery` / Application Output は正式文書に**比較対象として残す**だけで実装しない。以前の部分リファクタは保持し、Loading / Flag / UI Support まで**同一 PR #61 を完了単位**とする。仕様があいまいな箇所（特に欠落 Place の HTTP status・Schema・Error semantics）については、現行 Error Contract に沿った根拠とテストを揃え、例示コードを無批判に丸写ししない。
+**Coord への重要な注意**：PR コメントや古い計画に `TravelPlanFindOutput = { plan, visitPlaces }` と書かれていても、**今回採用するのは `TravelPlanFindOutput = TravelPlanWithPlaces` の型エイリアス**であり、同名でもデータ構造は別物である。`TravelPlanQuery` / 独立の Application Projection は正式文書に**比較対象として残す**だけで実装しない。以前の部分リファクタは保持し、Loading / Flag / UI Support まで**同一 PR #61 を完了単位**とする。仕様があいまいな箇所（特に欠落 Place の HTTP status・Schema・Error semantics）については、現行 Error Contract に沿った根拠とテストを揃え、例示コードを無批判に丸写ししない。
