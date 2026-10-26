@@ -303,4 +303,3 @@ Mapper が Domain `TravelPlanVisit` へ補う。個別 Visit API と全体 PUT �
 - Select の全追加候補は別 `GET /api/places` / `PlaceListUseCase`（**A：Detail + PlaceList**）。PlaceList の失敗で、Detail Find から取得した登録済み Visit を消さない。
 - `TravelPlanWithPlaces` の必須 `place` を補完できないときは欠落 Visit を黙って削除・無視しない。Server 欠落は保存済み参照の整合性 failure として HTTP 500 / `TRAVEL_PLAN_VISIT_PLACE_MISSING` を返す。Plan 不在の404 / `TRAVEL_PLAN_NOT_FOUND` とは区別する。内部の Plan / Place ID は Server log の cause に残し、応答は安全な文言・code・traceId のみ。Repository の既存5xx分類と Find UseCase は Unavailable に変換し、cause / trace を保持する。Client の Place ID 不一致は DomainInvariantError を cause とする InvalidResponse。`Partial Place` / `place?: Place` を自動採用しない。
 - Query Interface を導入する場合も HTTP DTO は別に維持し、Infrastructure → Application Output の依存自体は許される。Domain Repository → Application Output の逆依存は避ける。今回は **Domain 拡張 + 既存 Repository** で十分なため Query Port 導入は保留する。
-

@@ -621,7 +621,7 @@ generic Form / validation framework、Create operation、PageModel / Presenter �
 
 ## TravelPlan Detail / Edit UXとData lifecycleの設計方針
 
-> Status: **UI / Navigation の方向性は合意済み、取得・Form lifecycle / 競合制御の契約は未決定**（2026-10-26）。  
+> Status: **UI / Navigation の方向性は合意済み、取得・Form lifecycle / 競合制御の契約は未決定**（2026-10-26）。\
 > UI 構成単位の分類と命名は [UI Composition Units](../10-ui-composition-units.md#7-travelplanner-への適用) を参照する。Detail の Part / Component 配置、PageModel の Query / Command Ownership、`TravelPlanDetailOverview` は実装へ適用した。以下では現行の Detail / Edit 別 Route を維持し、共通 Container / Form 切替と未決定の data lifecycle を後続の判断として区別する。
 
 ### 合意した UX の方向性

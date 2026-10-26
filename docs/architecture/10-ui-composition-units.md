@@ -139,7 +139,7 @@ Detail は次の Ownership とする。
 2. PageModel が Visit Add / Remove Command、Query failure / Command completion の Toast、成功後の必須 Plan refresh、候補 Place Retry と追加・削除それぞれの操作可否を所有する。Place の回復は Plan の成功を前提にせず、Plan と Place を個別に再試行できる。各 Command completion を UI selection の事情で捨てない。
 3. `TravelPlanVisits` は optional な登録済み `TravelPlanVisitWithPlace[]`、追加候補 / 操作可否 / Action を親から受け取る。選択だけを instance-local に保持し、追加成功時は当該 Action の結果から選択を解除する。取得前の Plan を空 Visit 一覧として確定表示しない。
 4. Context Presentation の **`TravelPlanDetailOverview`** が、状態ラベル・日付の表示表現と未取得時の空表現を pure companion で生成する。Page が Query data から computed で導出し、Details に渡す。Loading / Error は ViewModel で複製しない。
-5. **`TravelPlanDetails` / `TravelPlanVisits` の名称を維持する。** Page で兄弟領域として構成し、Details の Visits slot は持たない。Detail Container 全体を単一の `LoadingOverlay` で覆い、Plan / Place Query と Visit Add / Remove Command の進行中は同じ領域を `inert` にする。遷移リンクは Overlay の外側へ置き、Visit 専用 LoadingOverlay は設けない。
+5. **`TravelPlanDetails` / `TravelPlanVisits` の名称を維持する。** Page で兄弟領域として構成し、Details の Visits slot は持たない。Detail Container 全体を単一の `LoadingOverlay` で覆い、Plan / Place Query と Visit Add / Remove Command の進行中は同じ領域を `inert` にする。Home / Plan List / Places への退出リンクは Overlay の外側へ置く。Edit リンクは header 内（Overlay の内側）に保ち、Visit 専用 LoadingOverlay は設けない。
 6. 初回 Pending から両 Component の UI 構造を mount し、再取得時は既存 Data を表示したまま Overlay を利用する。初回と再取得で Loading 文言を分けず、Find の data / Error によって未取得・失敗と真の Visit 0件を区別する。候補 PlaceList failure でも Find の登録済み Visit の表示・削除を保ち、Select / Add だけを停止する。Loading / Error / Empty State を watcher から別 `ref` に保存しない。空表現のための Domain Entity / ID / status は生成しない。
 7. **詳細表示 `/travel-plans/:id` と全項目編集 `/travel-plans/:id/edit` は別 URL とし、SPA 遷移する。** 現行の Page ごとの Query / Form lifecycle を維持する。URL 遷移時の再取得を省略する policy や Query / Form の共有は採用していない。後続の判断は [Form Editing Lifecycle](planned/form-editing-lifecycle.md#travelplan-detail--edit-uxとdata-lifecycleの設計方針) に残す。
 
@@ -167,20 +167,20 @@ Component / Widget は strict type hierarchy ではないため、境界例は�
 
 この節は現在のルールの根拠を追跡するための経緯であり、**前段の規則を上書きしない**。
 
-1. **出発点：Detail の Loading と Slot**  
+1. **出発点：Detail の Loading と Slot**\
    Detail Page で `LoadingOverlay v-if="plan"` の内側に `TravelPlanDetails` / Visits を置いていたため、Plan 未取得中は Widget が mount されず、Visits 内部の Place Query も遅れて開始されていた。Loading の lifecycle と UI の存在条件は分離すべきだと確認した。Visits を Slot で Details 内へ差し込む構造にも必然性がないと考えた。
-2. **表示対象が未取得でも UI を成立させる**  
+2. **表示対象が未取得でも UI を成立させる**\
    Create / Edit の Form は `TravelPlanContentForm.new()` で取得前から表示する方針が既にある。読み取り専用 Details でも、空欄の HTML、optional data、または ViewModel で未取得表示を構成できる。Form かどうかによって mount policy を決めない。一方、UI の未取得表現を Domain Entity の `empty()` と混同しない。
-3. **Widget の定義への疑問**  
+3. **Widget の定義への疑問**\
    従来の「複数部品からなる functional UI unit」では Details / Visits / Card の位置付けが曖昧だった。一時は Interaction の有無で Widget を判定したが、Details の inline edit や Form も Interaction を持てるため、適切な境界ではなかった。
-4. **Part を独立させる**  
+4. **Part を独立させる**\
    `Button` / `LoadingOverlay` / 汎用 `Modal` を Part と捉え、Component を Page 由来の UI 分割に、Widget を Part 由来の機能的構成に位置付け直した。Page と Widget はそれぞれの Scope で Orchestration Root に近い。
-5. **所有する Model / Operation の傾向**  
+5. **所有する Model / Operation の傾向**\
    Component は親から Model / ViewModel / Form を受け取ることが多い。Widget は ID / 設定を起点として内部で必要な取得や状態を所有しやすい。ただし Widget の Model 入力や通信の有無を禁止・必須条件にしない。
-6. **具体例での見直し**  
+6. **具体例での見直し**\
    一覧 Card、Visit 一覧、Edit Form は Component 寄りと判断した。Favorite Toggle や独立した Visit 追加、固有の Modal は Widget として Component 内に配置できる。この結果、現在の `TravelPlanVisits` も Page が Orchestration を担う Component へ整理する方向となった。
 
-7. **表示／全項目編集の切り替えと命名**  
+7. **表示／全項目編集の切り替えと命名**\
    `TravelPlanDetails` と `TravelPlanVisits` は `Section` suffix を揃える必要がないと整理した。表示内容の整形には `TravelPlanDetailOverview` を導入し、共通の見た目は `TravelPlanDetailContainer` で担う方向とした。詳細と編集は URL を分ける一方、一覧の局所的な inline editing は別の UX と捉える。編集開始時の Query 再取得、Form の初期化、Server 側の競合検出はこの分類の確定とは独立して設計する。
 
 設計の要点は、**「Component は分割の結果」「Widget は集合の結果」という傾向を持ちつつ、絶対的な構造制約とはせず、責務・契約・実際の利用目的を優先すること**である。
