@@ -89,6 +89,13 @@ test('explicit root and subagent aggregate correctly, without inherited transcri
     assert.equal(result.root_groups[0].total.input_tokens, 80);
     assert.equal(result.root_groups[0].roles.developer.input_tokens, 30);
     assert.equal(result.root_groups[0].unknown_roles, 1); // do not invent Coordinator role
+    assert.deepEqual(result.activity.by_hour.map(({ total }) => total.input_tokens), [20, 60]);
+    assert.equal(result.activity.total.input_tokens, result.total.input_tokens);
+    assert.equal(result.activity.observed_active_bucket_count, 2);
+    assert.equal(result.activity.observed_active_minutes, 10);
+    assert.equal(result.activity.peak_observed_sessions_in_bucket, 2);
+    assert.equal(result.activity.by_5minute_bucket[1].by_kind.subagent.input_tokens, 30);
+    assert.equal(result.activity.by_5minute_bucket[1].observed_sessions, 2);
   });
 });
 

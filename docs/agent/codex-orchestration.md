@@ -85,6 +85,18 @@ Git Blob Transport の実 E2E（Blob Upload → Dispatch → Bot Commit / Push�
 
 すべてのタスクに3 Agent 全員を参加させません。単純な作業に不要な委譲を増やさず、重要な独立性・検証は省略しない方針です。
 
+## コード探索と Subagent 委譲
+
+Coordinator は、変更対象と依存経路が既に明確な場合、不要な全体走査や Subagent 起動を繰り返さない。軽微な確認は Coordinator または担当 Agent が直接行い、独立した探索が有益な場合だけ委譲する。**Explorer の起動も Repository 全体の走査も標準の必須工程ではない。**
+
+- **探索範囲**：調べるべき問い、関連する Context / Kernel / Capability、既知のファイル・Symbol、期待する成果を具体的に指定する。影響範囲が不明な場合も、まず入口から依存をたどり、理由なく全 Repository を読み直さない。
+- **Explorer の利用**：コード探索を独立させる価値がある場合、Codex 組み込みの `explorer` を選択肢とする。探索担当には原則読み取り・報告のみを指示し、ソース編集や GitHub 投稿を委譲しない。追加の Custom Agent / TOML / 常設 Workflow は現時点で導入しない。
+- **結果の引き継ぎ**：関係するファイル・主要 Symbol・依存関係・参照すべき仕様を、確認済みの事実と未確認の推測を区別して簡潔に返す。Coordinator と Developer は探索結果を入口として再利用できるが、実装に必要な契約や変更箇所は自ら確かめる。調査ログ全量をそのまま各 Agent に転送しない。
+- **レビューの独立性**：Reviewer は調査結果やファイルへのポインタを参照してよいが、Explorer / Developer の結論で独立した設計評価や対象コードの検証を置き換えない。既存の Read-only・検証環境・Bot 投稿の契約を維持する。
+- **評価単位**：個別 Subagent の Token Usage ではなく、同等のタスクを終えるまでの Root と関連 Subagent の**総実行コスト**、完了時間、成果・検証品質、人間の介入負担で判断する。Subagent が増えてもタスク全体のコストと品質が改善するなら、それ自体を問題としない。現行の集計では Task / PR ごとの正確な Token 帰属や実作業時間は保証されないため、比較を確定的な因果評価として扱わない。
+
+Explorer を含む Subagent の行動指示は、独立した OS Sandbox や権限制限を新設しない。利用できる機能と実効権限は Codex Client / 親 Session の設定に従う（[Codex Subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents)）。必要性が実測できるまで、Explorer 固有の設定や自動計測 Hook は増やさない。
+
 ## 委譲された Reviewer のレビュー完了報告
 
 **この節は Coordinator による Reviewer Subagent 委譲だけの規則**であり、単独 Reviewer チャットでのユーザー指示に応じた都度投稿を変更しない。

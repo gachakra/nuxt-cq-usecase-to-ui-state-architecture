@@ -171,6 +171,7 @@ async function main() {
     'GitHub comment/review/commit counts do not measure review correctness or time spent manually in chat.',
     'Elapsed PR time includes idle time, human waits, and draft periods; it is not active work time.',
     'Archived, forked or differently scoped Codex sessions can make coverage incomplete.',
+    'Observed activity uses positive-token 5-minute UTC buckets; shared buckets are not proof of simultaneous inference or human work time.',
     'No AI model inference is invoked by this collector.',
   ];
   const report = {
@@ -238,6 +239,9 @@ async function main() {
     ' | input=' + codex.total.input_tokens +
     ' (cached=' + codex.total.cached_input_tokens + ')' +
     ' | output=' + codex.total.output_tokens);
+  console.log('Observed active 5-minute buckets: ' + codex.activity.observed_active_bucket_count +
+    ' (' + codex.activity.observed_active_minutes + ' observed minutes)' +
+    ' | peak sessions/bucket=' + codex.activity.peak_observed_sessions_in_bucket);
   if (codex.root_groups.length) {
     console.log('Top root groups (input/output, includes known subagents):');
     for (const group of codex.root_groups.slice(0, 5)) {
