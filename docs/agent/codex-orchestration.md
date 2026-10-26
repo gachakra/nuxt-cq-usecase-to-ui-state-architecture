@@ -62,6 +62,19 @@ Codex の Custom Agent は、**親 Coordinator の現在の Sandbox / Approval �
 
 すべてのタスクに3 Agent 全員を参加させません。単純な作業に不要な委譲を増やさず、重要な独立性・検証は省略しない方針です。
 
+## 委譲された Reviewer のレビュー完了報告
+
+**この節は Coordinator による Reviewer Subagent 委譲だけの規則**であり、単独 Reviewer チャットでのユーザー指示に応じた都度投稿を変更しない。
+
+1. Reviewer が独立した Review Scope の評価を行い、途中の指摘・反論・Developer / Designer による修正・再レビューを、原則 Agent Thread 内でやり取りする。往復ごとの GitHub Review / Comment 投稿は要求しない。
+2. Scope の検証・修正往復が一区切りついたら、Reviewer が対象 PR に専用 `gachakra-cdx-review[bot]` の **`COMMENT` Review を原則1回**投稿する。指摘なしの場合も報告する。Coordinator や Developer は独立レビューの評価を代筆しない。
+3. 対象 PR / HEAD SHA、担当 Scope、実施した検証、発見した問題と解消経緯、残留リスク・未検証事項、最終判断を記録する。対象外の Scope（例: Blob Transport のレビューに対する Dependency Refresh）の検証・マージ許可を暗示しない。
+4. 未解決 Blocker、レビュー不能、ユーザーの裁定待ちのまま作業を終了・中断する場合は、根拠と未完了事項を **保留報告**として記録する。重大な問題は投稿時刻を待たず Coordinator に通知し、ユーザー指示や設計上の重要な議論が必要なら途中 GitHub 投稿を例外的に認める。
+5. 最終報告後に対象 Scope に関わる HEAD が実質的に更新された場合は必要な範囲を再レビューし、対象 revision を区別して結果を残す。既存 Bot Review の訂正には許可された `--review-id` を使えるが、過去の確認結果を新 HEAD にそのまま移さない。
+6. 通常 Review の許可範囲・Bot identity と `scripts/cdx-review.sh` の既存 COMMENT 投稿経路を守る。投稿後は GitHub API で Author / Body / URL / Head を照合し、Coordinator が Architect / User へそのリンクを引き継ぐ。Sandbox や Dispatch の失敗は別 Identity で迂回せず未投稿として報告する。
+
+**Consultation-only は引き続き投稿しない。** この規則のために追加の Reviewer Agent、Workflow、GitHub App 権限、コード公開経路を作らない。
+
 ## Designer の編集範囲と実画面検証
 
 最初の UX 改善では全画面の作り替えを先行させず、[DESIGN.md](../../DESIGN.md) に沿って既存 Visual Identity と主要 User Flow を観察し、根拠ある小さな改善を提案する。初回 UX Audit は方針候補であり、文書追加と同時に UI 全体を改修する指示ではない。
@@ -105,7 +118,7 @@ Developer の公開経路は `cdx-develop*` に統一しました。旧 `cdx-dev
 履歴は次の3か所に分けて保持します。
 
 1. **Agent Thread**：調査や議論の途中経過、判断形成のための情報。
-2. **GitHub PR Discussion**：重要な反論、レビュー結果、修正理由、設計案・代替案。
+2. **GitHub PR Discussion**：確定したレビュー結果、重要な反論・判断待ち事項、修正理由、設計案・代替案。Coordinator 委譲 Reviewer の途中の往復は原則 Agent Thread に留め、最終報告（または保留報告）を GitHub に残す。
 3. **Architecture / Agent Documentation**：確定した、継続的に適用する規則。
 
 設計議論 PR と後続の実装 PR はリンクして、なぜその判断に至ったかを追えるようにします。Coordinator の要約だけを唯一の履歴にはしません。
@@ -114,6 +127,6 @@ Developer の公開経路は `cdx-develop*` に統一しました。旧 `cdx-dev
 
 ## Coordinator から Architect への引き継ぎ
 
-最終報告には、PR / Commit リンク、実施したテスト、Browser で実際に確認した内容、各 Agent の独立した評価、採用した修正・代替案、残った異論、Architect の判断が必要な点を含めます。
+最終報告には、PR / Commit リンク、実施したテスト、Browser で実際に確認した内容、各 Agent の独立した評価、採用した修正・代替案、残った異論、Architect の判断が必要な点を含めます。Coordinator が通常 PR Review を委譲した場合、Reviewer 専用 Bot の最終 Review / 保留報告が PR に記録されたことを確認し、その URL と対象 HEAD SHA を添える。
 
 導入前後の効果は [Codex / GitHub の定量計測](codex-metrics.md) に従って比較します。計測のためだけに追加の Agent を起動したり、品質指標を単なるコメント件数だけで評価したりしません。
