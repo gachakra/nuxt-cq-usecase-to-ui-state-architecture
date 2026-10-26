@@ -483,6 +483,14 @@ Architecture Framework を先に大量実装せず、実際の Vertical Slice �
 設計判断と記録先は Architect が整理し、Dev は実装に対応する正式 Documentation
 （`AGENTS.md` / `docs/agent/` / 現行 Architecture / README）を実装と同じ変更で更新する。
 Reviewer は code・contract・Documentation の整合性を検証する。役割の分担は独立した検討・提案を制限しない。
+
+### Reviewer の Read-only 境界
+
+Reviewer の Read-only は **Review Target の不変性**を意味する。レビュー対象の既存 Branch / Source Tree、共有 Checkout の HEAD / Working Tree、Remote Code を編集・更新してはならない。特に共有 Checkout 上での `git merge --ff-only`、`git switch`、`git reset`、`git pull` はレビュー手順として使わない。
+
+ただし独立した検証用の一時 Worktree / Clone で対象 PR の**特定 HEAD SHA**を Detached HEAD に固定し、`npm ci`、Test、Typecheck、Build、再現用ファイルの生成と後片付けを行ってよい。これは検証環境内の書き込みであり、Review Target の修正や GitHub への Code Publication ではない。一時 Worktree の共通 Git metadata 更新は既存 Branch / 共有 Checkout の内容を変更しない場合に限る。作成できない Sandbox では許可外の方法で回避せず、独立 Clone 等の許可された代替手段か制約報告を選ぶ。
+
+通常 Review の GitHub Review / Comment 投稿は専用 `gachakra-cdx-review[bot]` 経路のみで行う。Consultation-only では投稿しない。Git Blob Upload、Workflow Dispatch による Commit / Push 等の **Remote Write E2E** は Developer / Designer の明示許可された経路に委ね、Reviewer は結果を独立確認する。Reviewer の GitHub Contents Write 権限は増やさない。詳しくは `docs/agent/codex-orchestration.md` を参照する。
 `docs/plans/` の一時 handoff を唯一の Source of Truth にせず、正式文書へ反映済みの handoff は役目を終えた時点で削除する。
 
 ## Independent architectural thinking

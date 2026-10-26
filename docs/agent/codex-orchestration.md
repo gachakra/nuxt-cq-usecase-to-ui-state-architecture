@@ -35,15 +35,38 @@ Designer の UX 評価基準・Visual Identity の維持・Interaction / Navigat
 
 3専門 Agent は担当範囲を分担しますが、**設計に意見を持つ権利・責任は同格**です。合理的な根拠があれば担当領域を越えて問題を指摘できます。一方、無理に反論を作ったり、形式上の全員一致を演出したりしません。
 
-## Reviewer の Sandbox と実行時権限
+## Reviewer の Read-only、独立検証環境、実行時権限
 
-Codex の Custom Agent は、**親 Coordinator の現在の Sandbox / Approval 設定を継承します**。`.codex/agents/reviewer.toml` に `sandbox_mode` を記述しても親の権限設定は上書きされず、Reviewer 専用の Read-only Sandbox は成立しません。そのため Reviewer TOML から `sandbox_mode` を削除し、レビュー中に編集しないことを **行動上の指示**として明示します。
+Reviewer の **Read-only は Review Target の不変性に対する契約**であり、ローカルのすべての書き込みを禁止するものではない。実効 Sandbox / Approval と、Agent への行動指示を混同しない。
 
-- Consultation-only および通常の Review では、実際の Sandbox 設定に関係なく、Reviewer にソース編集・Commit・Push・PR mutation を行わせない。これは Agent への行動指示であり、技術的な書き込み権限の遮断と混同しない。
-- **OS / Sandbox レベルで書き込みを禁止する必要がある場合**は、親 Session / Turn 自体を Read-only にするか、Reviewer を独立した読み取り専用の実行経路へ分離する。書き込み可能な Coordinator から起動した Reviewer だけを TOML で強制隔離することはできない。利用する Codex クライアントで実効権限を検証する。
-- Review 投稿が許可された場合でも、別 Identity や個人 Token で代替せず、専用の GitHub App Workflow に委譲する。Sandbox のために実行できない場合は失敗を報告する。
+Codex Custom Agent は親 Coordinator の Sandbox / Approval 設定を継承する。`.codex/agents/reviewer.toml` は独自の OS Sandbox を強制する仕組みではないため、行動上の境界を明記する。実際に一時 Worktree / Clone / Build を作成できるかは、利用する Codex Client と親 Session の権限次第であり、この文書の変更だけでは技術的権限は変化しない。
 
-参考：[Codex Subagents — Approvals and sandbox controls](https://learn.chatgpt.com/docs/agent-configuration/subagents#approvals-and-sandbox-controls) / [Custom agent file schema](https://learn.chatgpt.com/docs/agent-configuration/subagents#custom-agent-file-schema)。Codex 実機による検証は導入時の未完了項目です。
+| 操作領域 | Reviewer の契約 |
+|---|---|
+| Review Target（対象 HEAD、既存 Branch、共有 Checkout） | **不変**。ソース編集、既存 Branch の移動、共有 Working Tree の変更を禁止 |
+| 独立した Verification Environment | **書き込み可**。固定 SHA の Detached HEAD、依存インストール、Unit / Component Test、Typecheck、Build、再現実験、生成物の削除 |
+| Consultation-only | 評価・相談のみ。GitHub Review / Comment 投稿、Commit / Push、PR lifecycle mutation は行わない。必要な独立ローカル検証は対象の不変性を守り、指示・Sandbox の範囲で実行してよい |
+| 通常の Review | 独立検証に加え、許可された Reviewer Bot 経路から COMMENT Review / 通常コメントを投稿できる |
+| Remote Code Publication | **禁止**。Developer / Designer の Identity への切替、既存 / main Branch への Commit / Push、PR Merge、Blob Upload は Reviewer の通常権限では実施しない |
+| GitHub Write を伴う E2E | 許可された Developer / Designer が専用 Test Branch で実行し、Reviewer は Workflow / Commit author / Tree / SHA を独立確認する |
+
+### 対象 HEAD を変更しない検証手順
+
+1. 最新の PR HEAD SHA と base を読み取り、**検証対象を SHA で固定**する。レビュー中に HEAD が変わったら結果をそのまま新しい HEAD の成功証拠にしない。
+2. まず独立した一時 Clone を用意して該当 SHA を Detached HEAD で checkout する。または、対象 Commit がローカルにある場合のみ、独立した一時 Worktree を使ってよい。どちらも既存 Branch / 共有 Checkout の HEAD、Staging Area、Working Tree を変更しない。
+3. 必要な `npm ci`、Test、Typecheck、Build、最小限の再現検証を一時環境内で実行する。一時データ・生成物はその環境内に閉じ込める。Review Target のソースを変更して検証した場合は、元のコードを変更した検証と区別する。
+4. 終了時は自身で作った検証環境を削除する。共有 Repo の Git Metadata を変更し得る Worktree の作成・削除は、既存 Worktree / Branch を変えないことを事前確認し、許可された操作だけ実施する。
+5. 作成やコマンドが Sandbox / Approval で拒否された場合は、迂回や無断昇格をせず、独立 Clone 等の許可された代替案を検討し、不可なら未検証として報告する。
+
+`git merge --ff-only origin/<branch>` は Remote を更新しなくても**共有 Checkout の HEAD / Branch を移動させる**ため、Reviewer の対象取得方法として禁止する。`git fetch` も共有 Repository の Remote-tracking refs を変える可能性があるため、原則として独立 Clone 側で実施する。ユーザーの現在の作業ツリーを動かさずに検証する。
+
+### GitHub への書き込みと例外
+
+通常 Review の投稿は `scripts/cdx-review.sh` / `scripts/cdx-review-comment.sh` から `gachakra-cdx-review[bot]` に委ねる。これは **Review / Comment の投稿**であって、Code Publication や汎用 GitHub API 書き込みではない。Consultation-only はこの投稿自体を行わない。
+
+Git Blob Transport の実 E2E（Blob Upload → Dispatch → Bot Commit / Push）は通常 Reviewer の役割外。対象 PR / Branch / Operation に明示的なユーザー許可を得た Developer / Designer が専用 Test Branch で実施し、Reviewer は remote SHA、author / committer、Blob 復元、Tree 一致等の証跡を独立検証する。例外的に Reviewer 自身の Remote Write が必要なら別途ユーザーの明示承認が必要であり、常設の `Contents: write` 権限や別 Bot Identity を与える理由にはしない。
+
+参考：[Codex Subagents — Approvals and sandbox controls](https://learn.chatgpt.com/docs/agent-configuration/subagents#approvals-and-sandbox-controls) / [Custom agent file schema](https://learn.chatgpt.com/docs/agent-configuration/subagents#custom-agent-file-schema)。Reviewer の Sandbox 実効権限は各 Codex Client / Session で実測して記録する。**本変更では実機の Worktree / Clone 作成可否を検証済みとは扱わない。**
 
 ## 相談と実装は別の Operation
 
