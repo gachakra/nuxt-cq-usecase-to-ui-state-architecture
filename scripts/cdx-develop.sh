@@ -39,6 +39,11 @@ The helper snapshots all current tracked, staged, unstaged, deleted, and
 untracked changes into a temporary Git index. It does not modify the real
 staging area.
 
+For large patches, the helper uploads only the compressed patch as an
+unreferenced Git blob with the authenticated gh user's Contents:write
+permission. This does not commit or push code; the develop Bot still owns
+all final Git publication. A stale unreferenced blob may remain on GitHub.
+
 The generated patch is dispatched to .github/workflows/cdx-develop.yml on --ref.
 The workflow, not this script, owns the GitHub App credential boundary.
 Commits and optional pull requests are created as gachakra-cdx-develop[bot].
@@ -167,36 +172,27 @@ elif [[ -n "$merge_head" ]]; then
 fi
 temporary_index="$(mktemp)"
 rm -f "$temporary_index"
-trap 'rm -f "$temporary_index"' EXIT
+temporary_patch_file="$(mktemp)"
+temporary_blob_request=''
+trap 'rm -f "$temporary_index" "$temporary_patch_file" ${temporary_blob_request:+"$temporary_blob_request"}' EXIT
 
 GIT_INDEX_FILE="$temporary_index" git read-tree HEAD
 GIT_INDEX_FILE="$temporary_index" git add -A
 
-patch="$(
-  GIT_INDEX_FILE="$temporary_index" \
-    git diff --cached --binary HEAD --
-)"
-
-if [[ -z "$patch" ]]; then
+# Preserve the exact Git patch bytes. Command substitution strips trailing
+# newlines and can silently corrupt a binary patch's mandatory end marker.
+GIT_INDEX_FILE="$temporary_index" \
+  git diff --cached --binary HEAD -- > "$temporary_patch_file"
+if [[ ! -s "$temporary_patch_file" ]]; then
   echo "No local changes to dispatch." >&2
   exit 65
 fi
 
 patch_gzip_base64="$(
-  printf '%s\n' "$patch" |
-    gzip -9 |
-    base64 |
-    tr -d '\r\n'
+  gzip -9 < "$temporary_patch_file" | base64 | tr -d '\r\n'
 )"
 
-if (( ${#patch_gzip_base64} > 55000 )); then
-  echo "Compressed patch is too large for workflow_dispatch input." >&2
-  echo "Split the change into smaller commits and dispatch them separately." >&2
-  exit 65
-fi
-
 create_pull_request='false'
-
 if [[ -n "$pull_request_title" ]]; then
   create_pull_request='true'
 fi
@@ -208,7 +204,6 @@ workflow_args=(
   -f "base_branch=${base_branch}"
   -f "source_sha=${source_sha}"
   -f "commit_message=${commit_message}"
-  -f "patch_gzip_base64=${patch_gzip_base64}"
   -f "create_pull_request=${create_pull_request}"
 )
 
@@ -224,6 +219,48 @@ if [[ "$create_pull_request" == 'true' ]]; then
     -f "pull_request_title=${pull_request_title}"
     -f "pull_request_body=${pull_request_body}"
   )
+fi
+
+# GitHub's total workflow_dispatch payload limit is 65,535 characters.
+# Check the *complete serialized input*, including metadata/PR body and
+# JSON escaping. UTF-8 bytes and a 60,000-byte ceiling are conservative.
+input_size_script="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/cdx-workflow-input-size.mjs"
+# First check metadata alone; no patch bytes should reach an argv.
+# The large-patch route is known without constructing an inline payload.
+sha_placeholder='aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+blob_size="$(node "$input_size_script" "${workflow_args[@]}" -f "patch_blob_sha=${sha_placeholder}")"
+inline_size=60001
+if (( ${#patch_gzip_base64} <= 55000 )); then
+  # Bash printf is a builtin. Stream patch data via stdin, never via exec argv.
+  inline_size="$(
+    printf '%s' "$patch_gzip_base64" |
+      node "$input_size_script" "${workflow_args[@]}" --stdin-field patch_gzip_base64
+  )"
+fi
+if (( blob_size > 60000 )); then
+  echo "Workflow metadata exceeds the safe input limit, even with Blob transport." >&2
+  exit 65
+fi
+
+if (( ${#patch_gzip_base64} > 55000 || inline_size > 60000 )); then
+  repository_name="$(gh repo view --json nameWithOwner --jq .nameWithOwner)"
+  if [[ ! "$repository_name" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; then
+    echo "Unable to resolve the target GitHub repository." >&2
+    exit 65
+  fi
+
+  temporary_blob_request="$(mktemp)"
+  printf '{"content":"%s","encoding":"base64"}' "$patch_gzip_base64" > "$temporary_blob_request"
+  patch_blob_sha="$(
+    gh api --method POST "repos/${repository_name}/git/blobs" --input "$temporary_blob_request" --jq '.sha'
+  )"
+  if [[ ! "$patch_blob_sha" =~ ^[0-9a-f]{40}$ ]]; then
+    echo "GitHub did not return a valid patch blob SHA." >&2
+    exit 65
+  fi
+  workflow_args+=(-f "patch_blob_sha=${patch_blob_sha}")
+else
+  workflow_args+=(-f "patch_gzip_base64=${patch_gzip_base64}")
 fi
 
 gh "${workflow_args[@]}"

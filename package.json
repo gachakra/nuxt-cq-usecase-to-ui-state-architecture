@@ -3,7 +3,7 @@
   "type": "module",
   "private": true,
   "engines": {
-    "node": ">=22.0.0"
+    "node": "^22.22.3 || ^24.15.0 || >=26.0.0"
   },
   "scripts": {
     "build": "nuxt build",
@@ -18,20 +18,20 @@
   },
   "dependencies": {
     "h3": "^1.15.11",
-    "nuxt": "^4.5.2",
+    "nuxt": "^4.6.2",
     "uuid": "14.0.3",
-    "vue": "^3.5.42",
-    "vue-router": "^5.3.1",
+    "vue": "^3.5.44",
+    "vue-router": "^5.4.0",
     "vue3-toastify": "0.2.9",
-    "zod": "^4.5.4"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@vitejs/plugin-vue": "^6.0.8",
-    "@vue/test-utils": "^2.4.6",
-    "happy-dom": "^20.14.5",
+    "@vitejs/plugin-vue": "^6.0.10",
+    "@vue/test-utils": "^2.5.1",
+    "happy-dom": "^21.0.4",
     "ofetch": "^1.5.1",
     "typescript": "~6.0.3",
-    "vitest": "^5.0.0",
-    "vue-tsc": "^3.3.11"
+    "vitest": "^5.0.5",
+    "vue-tsc": "^3.3.13"
   }
 }

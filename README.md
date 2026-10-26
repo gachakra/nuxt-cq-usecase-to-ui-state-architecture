@@ -709,7 +709,8 @@ Nuxt / H3 の先行 decode による誤参照を防ぐ raw URL guard / SSR 補�
 
 ## Setup（セットアップ）
 
-Node.js 22 以上を使用します。
+`.node-version` に合わせて Node.js 24 の最新安定版を使用します。
+対応範囲は Nuxt 4 の要件に合わせて `^22.22.3 || ^24.15.0 || >=26.0.0` です。
 
 ```bash
 npm install
