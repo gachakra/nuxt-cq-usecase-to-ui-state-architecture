@@ -470,7 +470,7 @@ jobs:
             # Only an unreferenced compressed blob is staged under the gh user's
             # identity. The Bot retrieves it and performs the sole Commit / Push.
             gh api --method GET "repos/${GH_REPO}/git/blobs/${PATCH_BLOB_SHA}" --jq '.content' |
-              tr -d '\\r\\n' |
+              tr -d '[:space:]' |
               base64 --decode |
               gzip --decompress > "$patch_file"
           else
