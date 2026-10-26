@@ -323,6 +323,57 @@ export class TravelPlanHttpApi
 
 **重要：この表は二者択一の一般則ではない。** 「Query への読み取り依存を専用 Interface にするか」と「返す値を Domain Model にするか Application Output にするか」は**独立の軸**。将来 `TravelPlanQuery.find(): Promise<TravelPlanWithPlaces>` のように **両方採用**してよい。今回は専用 Read Interface を追加するだけの必要性がまだ薄く、Domain に自然な `TravelPlanVisitWithPlace` の意味があるため A を選ぶ。
 
+
+#### 2つの設計軸と「併用」の具体例
+
+上の A / B は**代表的な組合せ**を比べたもので、厳密には次の **別々の問い**がある。
+
+1. **依存契約の選択**：`TravelPlanFindUseCase` が `TravelPlanRepository`（Read / Write 混在）に依存するか、`TravelPlanQuery`（読み取り契約を分離）に依存するか。
+2. **戻り値の選択**：Find の値が再利用できる Domain `TravelPlanWithPlaces` か、Find 固有の集計・権限等を持つ Application `TravelPlanFindOutput` か。
+
+| 読み取り依存契約 ＼ Find の戻り値 | Domain `TravelPlanWithPlaces` | Application `TravelPlanFindOutput` |
+| --- | --- | --- |
+| **既存 `TravelPlanRepository`** | **今回採用**：`repository.find(id)` が Domain 派生型を返す | 現在の `domain/repositories` に Application Output への逆依存を生むため、そのまま採用しない。Repository の Ownership 再検討が必要 |
+| **独立 `TravelPlanQuery`** | **両者を併用する例**：`query.find(id)` が同じ Domain 派生型を返す | Query 固有情報が必要な場合の例：`query.find(id)` が Application Output を返す |
+
+特に**中央の「両者を併用する例」**では、Domain 型や HTTP Response を変更せずに、**UseCase の依存 Interface だけ後から分離できる**。
+
+```ts
+// 将来の組合せ例。今回の実装では作らない。
+export interface TravelPlanQuery {
+  find(id: TravelPlanId): Promise<TravelPlanWithPlaces>
+  list(): Promise<readonly TravelPlan[]>
+}
+
+// 「Query Interface を作る」ことと「Application Output を作る」ことは別。
+// HTTP Adapter は1つのまま、複数 Interface を実装できる。
+export class TravelPlanHttpApi
+  implements TravelPlanRepository, TravelPlanQuery {
+  async find(id: TravelPlanId): Promise<TravelPlanWithPlaces> {
+    // GET /api/travel-plans/:id -> Zod -> Domain
+    throw new Error('Illustrative only')
+  }
+  // list / create / rename / update も、それぞれの契約に従い実装
+}
+
+class TravelPlanFindUseCase {
+  constructor(private readonly query: TravelPlanQuery) {}
+
+  async execute(id: TravelPlanId): Promise<TravelPlanWithPlaces> {
+    try {
+      return await this.query.find(id)
+    }
+    catch (error) {
+      throw TravelPlanFindUseCaseError.from(error)
+    }
+  }
+}
+```
+
+上の例は**依存関係だけを示す擬似コード**であり、実際の Adapter 全メソッド、Provider binding、エラー変換などは省略している。`TravelPlanQuery` は複数の読み取りメソッドを持てるので、当初の「`TravelPlanFindQuery.invoke` は必ず1メソッド」とする案とは別の具体案である。`TravelPlanHttpApi` は両契約を実装しても、`TravelPlanFindUseCase` の型として見えるのは `TravelPlanQuery` だけ。UI にある `planQuery` は **QueryExecution** であり、ここでいう依存 Interface と役割が異なる。
+
+逆に、Find がログイン中 User に固有の `permissions`、集計値、Ranking 等を含むようになれば、`TravelPlanQuery.find(): Promise<TravelPlanFindOutput>` とできる。ただし **Application Output を返すためだけに必ず Query Interface を作る、Domain 派生型を返すために Query Interface が不要になる、という相関はない。** 今回は追加 Read Interface で解決する課題がまだ弱く、取得される関連 Visit / Place に Domain として自然な意味があるため、左上の構成を選択した。
+
 #### ケース別の振る舞い・残る実装判断
 
 | ケース | 今回の A 案での扱い |
