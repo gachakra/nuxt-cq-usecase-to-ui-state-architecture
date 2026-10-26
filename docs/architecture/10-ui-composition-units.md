@@ -145,7 +145,7 @@ Detail は次の Ownership とする。
 
 表示と全項目編集で外観・項目配置を共通化する `TravelPlanDetailContainer` の方向性は保持するが、**今回の実装には導入していない**。Form 切替、inline editing、Dirty / Baseline / 離脱 Modal、Server-side version check / Conflict UI、将来の独立 Visit Widget は別の具体的要求で設計する。UI 分類を理由に CQ Execution / Nuxt Navigation / Server concurrency の契約を変更しない。
 
-**2026-10-27 に採用した後続の Query Output 方針（未実装）：** `TravelPlanFindUseCase` の `TravelPlanFindOutput` が登録済み Visit の Place 情報を返す一方、追加用 Select の全候補は `PlaceListUseCase` が Server から独立に取得する（A：Detail + PlaceList）。現在 PageModel で行っている Plan / PlaceList Join を Find Output 側へ移す予定であり、現行の Query 構築・Action Guard・単一 Detail LoadingOverlay の実装と混同しない。判断理由、具体例、◎ / ○ / △ の比較は [Contexts and Domain](02-contexts-and-domain.md) を参照する。
+**2026-10-27 に再決定した後続の Domain 派生表現方針（未実装）：** `TravelPlanFindUseCase` は `TravelPlanWithPlaces` を取得し、その `visits: TravelPlanVisitWithPlace[]` に登録済み Place 情報を含める。一方、Select の全候補は独立した `PlaceListUseCase` / Server API に残す（A：Detail + PlaceList）。これにより現在の PageModel の Plan / PlaceList Join、`hasUnknownPlace` / `canDisplayVisits` など **旧 Join のためだけの判定は役割を再評価**し、PlaceList failure でも登録済み Visit 表示を守る。今ある Query / Command Execution、二つの Query の独立構築、Action Guard / 必須 refresh、単一 Detail LoadingOverlay は維持する。関連 Place の欠落を暗黙に Visit 0件として扱わず、初回 / Retry / Command 時の Error・Loading・Empty State を回帰確認する。Query Interface と Domain 拡張の比較、採用理由・代替案・ケース表は [Contexts and Domain](02-contexts-and-domain.md) を参照する。
 
 
 ## 8. 曖昧さの扱い

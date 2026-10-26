@@ -294,12 +294,13 @@ Plan response の `visits` は required な `{ place_id }[]`。親 ID は respon
 Mapper が Domain `TravelPlanVisit` へ補う。個別 Visit API と全体 PUT はこの同じ保存値を読む。
 古い Edit の PUT は他画面の変更も上書きし得る。現在は version 条件を持たず、後勝ちで全体置換する。
 
-### TravelPlan Find の関連 Place 情報（2026-10-27 採用方針・未実装）
+### TravelPlan Find の関連 Place 情報（2026-10-27 再決定・未実装）
 
-[Contexts and Domain](02-contexts-and-domain.md) で採用した `TravelPlanFindOutput` は、`TravelPlan` と登録済み Visit に対応する `Place` 情報を含む Application Output である。`GET /api/travel-plans/:id` の詳細 Response に関連 Place 情報を同梱し、Server / Client の各 Zod Schema と Client Infrastructure Mapper で検証・適応する方向を採用する。
+[Contexts and Domain](02-contexts-and-domain.md#travelplan-findquery-interface-vs-domain-拡張2026-10-27-再決定未実装) に従い、`GET /api/travel-plans/:id` は Plan に登録済みの Visit と **それぞれに対応する Place** の情報を同梱する。Client は Find 専用 Response を Transport Boundary の Zod Schema で検証し、Domain の `TravelPlanWithPlaces`（`visits: TravelPlanVisitWithPlace[]`）に写す。**`TravelPlanFindOutput` という独立 Application Output と `TravelPlanQuery` Interface は今回導入しない。**
 
-- **現行の `TravelPlanResponseSchema` はまだ `visits: { place_id }[]`**。登録済み Place の name / locality は返さない。Find 以外の List / Create / Update / Rename の HTTP Response を一律拡張するかは未決であり、実装時に Operation 別の契約を決める。
-- 登録済み Place 情報は Detail Find Response が担い、追加用 Select 候補は Server の独立した `GET /api/places` と `PlaceListUseCase` が担う（**A：Detail + PlaceList**）。後者の失敗で、前者から取得済みの Visit を非表示にしない。
-- HTTP DTO を Domain に取り込まない。Query Output の shape、参照先欠落時の Error / Partial Data、複数 Kernel を使う組み合わせの Owner は実装時の Vertical Slice で決める。
-
+- **現行実装**の `TravelPlanResponseSchema` は `visits: { place_id }[]` のみで、Place の `name` / `locality` は返さない。これは過渡状態の記述であり、API を変更済みとは宣言しない。
+- Find に必要な Place 情報は専用の GET Response / Server・Client Schema で表現し、Create / Update / Rename / List の Response に一律追加しない。HTTP DTO と Domain Entity を同じ型として流用せず、Client Mapper が `visit.placeId` / `visit.place.id` を一致させて整合性を扱う。
+- Select の全追加候補は別 `GET /api/places` / `PlaceListUseCase`（**A：Detail + PlaceList**）。PlaceList の失敗で、Detail Find から取得した登録済み Visit を消さない。
+- `TravelPlanWithPlaces` の必須 `place` を補完できないときは欠落 Visit を黙って削除・無視しない。Server 欠落時の失敗扱い、Error cause / traceId、無効 Response としての分類を実装時に確定する。`Partial Place` / `place?: Place` を自動採用しない。
+- Query Interface を導入する場合も HTTP DTO は別に維持し、Infrastructure → Application Output の依存自体は許される。Domain Repository → Application Output の逆依存は避ける。今回は **Domain 拡張 + 既存 Repository** で十分なため Query Port 導入は保留する。
 
