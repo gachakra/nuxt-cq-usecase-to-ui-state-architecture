@@ -296,10 +296,10 @@ Mapper が Domain `TravelPlanVisit` へ補う。個別 Visit API と全体 PUT �
 
 ### TravelPlan Find の関連 Place 情報（2026-10-27 実装契約）
 
-[Contexts and Domain](02-contexts-and-domain.md#travelplan-findquery-interface-vs-domain-拡張2026-10-27-実装契約) に従い、`GET /api/travel-plans/:id` は Plan に登録済みの Visit と **それぞれに対応する Place** の情報を同梱する。Client は Find 専用 Response を Transport Boundary の Zod Schema で検証し、Domain の `TravelPlanWithPlaces`（`visits: TravelPlanVisitWithPlace[]`）に写す。`TravelPlanFindUseCase` は Domain `TravelPlanWithPlaces` を直接返す。**`TravelPlanFindOutput = TravelPlanWithPlaces` は設計比較にある命名例であり、今回の実装対象ではない。** 別構造の Application Output / `TravelPlanQuery` Interface も今回は導入しない。
+[Contexts and Domain](02-contexts-and-domain.md#travelplan-findquery-interface-と-domain-拡張) に記載する Domain 拡張を使い、`GET /api/travel-plans/:id` は登録済み Visit と **対応する Place** を同梱する。Client は Find 専用 Response を Zod Schema で検証し、Domain `TravelPlanWithPlaces`（`visits: TravelPlanVisitWithPlace[]`）に適応する。
 
 - `TravelPlanResponseSchema` は List / Create / PUT / PATCH の基本応答として `visits: { place_id }[]` を保持する。GET Find 専用の `TravelPlanFindResponseSchema` は `visits: { place_id, place: { id, name, locality } }[]` を必須とする。Server / Client は独立した Schema を持つ。
 - Find に必要な Place 情報は専用の GET Response / Server・Client Schema で表現し、Create / Update / Rename / List の Response に一律追加しない。HTTP DTO と Domain Entity を同じ型として流用せず、Client Mapper が `visit.placeId` / `visit.place.id` を一致させて整合性を扱う。
 - Select の全追加候補は別 `GET /api/places` / `PlaceListUseCase`（**A：Detail + PlaceList**）。PlaceList の失敗で、Detail Find から取得した登録済み Visit を消さない。
 - `TravelPlanWithPlaces` の必須 `place` を補完できないときは欠落 Visit を黙って削除・無視しない。Server 欠落は保存済み参照の整合性 failure として HTTP 500 / `TRAVEL_PLAN_VISIT_PLACE_MISSING` を返す。Plan 不在の404 / `TRAVEL_PLAN_NOT_FOUND` とは区別する。内部の Plan / Place ID は Server log の cause に残し、応答は安全な文言・code・traceId のみ。Repository の既存5xx分類と Find UseCase は Unavailable に変換し、cause / trace を保持する。Client の Place ID 不一致は DomainInvariantError を cause とする InvalidResponse。`Partial Place` / `place?: Place` を自動採用しない。
-- Query Interface を導入する場合も HTTP DTO は別に維持し、Infrastructure → Application Output の依存自体は許される。Domain Repository → Application Output の逆依存は避ける。今回は **Domain 拡張 + 既存 Repository** で十分なため Query Port 導入は保留する。
+- HTTP DTO は Domain / Application の型と独立した Transport Contract とする。Application 固有の Projection を返す場合も、Domain Repository → Application Output の逆依存は避ける。
