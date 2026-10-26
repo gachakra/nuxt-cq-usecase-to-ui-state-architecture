@@ -116,3 +116,65 @@ test('offset-aware cutover and timezone arguments are validated', () => {
   assert.throws(() => parseArgs(['--cutover-at', '2026-10-25T09:00:00']));
   assert.throws(() => parseArgs(['--timezone', 'Moon/Base']));
 });
+
+test('missing root ID resolves grandchild through observed parent chain, not immediate parent', async () => {
+  await fixture(async ({ root, repo, put }) => {
+    const at = '2026-10-25T12:00:00Z';
+    // Intentionally place children before parents in the rollout scan order.
+    const cases = [
+      ['a-grandchild', { id: 'C', parent_thread_id: 'B', thread_source: 'subagent' }, 30],
+      ['b-child', { id: 'B', parent_thread_id: 'A', thread_source: 'subagent' }, 20],
+      ['c-root', { id: 'A' }, 10],
+      ['d-orphan', { id: 'orphan', thread_source: 'subagent' }, 40],
+      ['e-missing', { id: 'missing', parent_thread_id: 'unseen' }, 50],
+      ['f-cycle-first', { id: 'cycle-first', parent_thread_id: 'cycle-second' }, 60],
+      ['g-cycle-second', { id: 'cycle-second', parent_thread_id: 'cycle-first' }, 70],
+    ];
+    for (const [name, metadata, input] of cases) {
+      put(name, [
+        { type: 'session_meta', payload: { ...metadata, cwd: repo } },
+        event(at, 1, input),
+      ]);
+    }
+    const result = await collectCodexUsage({
+      codexHome: root, repoDirectories: [repo], since: '2026-10-20',
+      cutoverAt: '2026-10-25T00:00:00+09:00',
+    });
+    const byId = Object.fromEntries(result.sessions.map((item) => [item.id, item]));
+    for (const id of ['A', 'B', 'C']) assert.equal(byId[id].root_session_id, 'A');
+    for (const id of ['orphan', 'missing', 'cycle-first', 'cycle-second']) {
+      assert.equal(byId[id].root_session_id, null);
+    }
+    assert.equal(result.root_groups.length, 1);
+    assert.equal(result.root_groups[0].total.input_tokens, 60);
+    assert.deepEqual(result.root_groups[0].sessions.sort(), ['A', 'B', 'C']);
+    assert.equal(result.unattributed.total.input_tokens, 220);
+    assert.equal(result.unattributed.sessions.length, 4);
+    assert.equal(result.total.input_tokens, 280);
+    const pilot = result.comparison.pilot;
+    assert.equal(pilot.total.input_tokens, 280);
+    assert.equal(pilot.attributed_root_total.input_tokens, 60);
+    assert.equal(pilot.observed_roots, 1);
+    assert.equal(pilot.unknown_lineage, 4);
+    assert.equal(pilot.tokens_per_observed_root.input_tokens, 60);
+  });
+});
+
+test('an unresolved-only phase has no root denominator or average', async () => {
+  await fixture(async ({ root, repo, put }) => {
+    put('orphan', [
+      { type: 'session_meta', payload: { id: 'orphan', cwd: repo,
+        thread_source: 'subagent' } },
+      event('2026-10-25T12:00:00Z', 1, 75),
+    ]);
+    const result = await collectCodexUsage({
+      codexHome: root, repoDirectories: [repo], since: '2026-10-20',
+      cutoverAt: '2026-10-25T00:00:00+09:00',
+    });
+    assert.equal(result.root_groups.length, 0);
+    assert.equal(result.comparison.pilot.observed_roots, 0);
+    assert.equal(result.comparison.pilot.unknown_lineage, 1);
+    assert.equal(result.comparison.pilot.tokens_per_observed_root, null);
+    assert.equal(result.comparison.pilot.total.input_tokens, 75);
+  });
+});

@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import {
-  collectCodexUsage, isInProject, parseArgs, summarizePhases, summarizePullRequest, tokenDelta,
+  collectCodexUsage, isInProject, parseArgs, summarizeIncompletePullRequest,
+  summarizePhases, summarizePullRequest, tokenDelta,
 } from '../codex-metrics.mjs';
 
 test('session snapshots: repeated totals do not double count; cached and reasoning are subsets', () => {
@@ -123,4 +124,35 @@ test('invalid limit/date is rejected; local-only requires no GitHub connection',
   assert.throws(() => parseArgs(['--limit', 'not-a-number']));
   assert.throws(() => parseArgs(['--since', 'today']));
   assert.equal(parseArgs(['--local-only']).localOnly, true);
+});
+
+test('incomplete detail fetch retains known merged lifecycle and median sample count', () => {
+  const first = { number: 1, title: 'one',
+    created_at: '2026-10-20T00:00:00Z', merged_at: '2026-10-24T00:00:00Z' };
+  const second = { number: 2, title: 'two',
+    created_at: '2026-10-20T00:00:00Z', merged_at: '2026-10-21T00:00:00Z' };
+  const failure = summarizeIncompletePullRequest(first, '2026-10-20');
+  const success = summarizePullRequest({
+    pr: second, reviews: [], comments: [], commits: [], runs: [],
+    cutover: '2026-10-20',
+  });
+  assert.equal(failure.incomplete, true);
+  assert.equal(failure.created_at, first.created_at);
+  assert.equal(failure.merged, true);
+  assert.equal(failure.elapsed_to_merge_hours, 96);
+  assert.equal(failure.review_submissions, null);
+  const phase = summarizePhases([failure, success]).pilot;
+  assert.equal(phase.merged_prs, 2);
+  assert.equal(phase.elapsed_to_merge_sample_count, 2);
+  assert.equal(phase.median_elapsed_to_merge_hours, 60);
+  assert.equal(phase.review_submissions, null);
+
+  // Merge is known even when the timestamp is absent/invalid.
+  const absentDate = summarizeIncompletePullRequest({
+    number: 3, merged_at: '2026-10-25T00:00:00Z', created_at: null,
+  }, '2026-10-20');
+  const withUnknown = summarizePhases([failure, success, absentDate]).pilot;
+  assert.equal(withUnknown.merged_prs, 3);
+  assert.equal(withUnknown.elapsed_to_merge_sample_count, 2);
+  assert.equal(withUnknown.median_elapsed_to_merge_hours, 60);
 });
