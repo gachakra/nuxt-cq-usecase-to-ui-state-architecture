@@ -628,6 +628,29 @@ Simple な return object の property 間には機械的に空行を入れない
 
 単純 alias を必ず local variable 化する必要はない。目的は return expression 内に implementation logic を混在させないことである。
 
+### Public API と internal derived state の判断
+
+PageModel / WidgetModel / Factory の `return` は、その caller に公開する API として扱う。
+内部の判定や data projection のためだけに使う値は、原則として内部に留めてよい。
+ただし **使用箇所が現時点で一つだけだから非公開、単純 alias だから禁止**とはしない。
+
+公開するか、独立した名前を設けるかは、次の観点のバランスで判断する。
+
+- **Semantic clarity**: caller に公開する名前が、直接の Execution State 以上に意味や Policy を伝えるか。
+- **Reusability / evolution**: 複数 caller で必要な安定した契約か、将来の利用を見越す具体的理由があるか。漠然とした拡張可能性だけで API を増やさない。
+- **Symmetry / discoverability**: 関連する Query / Command / Action の並びとして意図的に対称な API を提示する価値があるか。対称性のために Semantics を歪めない。
+- **Encapsulation / scope**: 内部実装の detail を不用意に公開せず、caller に本当に必要な操作・状態だけを見せられるか。
+- **Readability / cost**: alias の追跡や `computed` の追加が、単純な式を直接読むより理解しやすいか。
+
+例えば `planQuery.isSuccess.value` と `placeQuery.isSuccess.value` を同じ内部判定で並べるだけなら、
+`isPlanQuerySuccessful` のような単純 alias は不要な場合がある。
+`placeQuery` が PageModel 内だけで使われるなら、その Execution の生成・watch は維持して
+`return` からは省ける。一方、`canEditVisits` が表示可否とは異なる操作 Policy を表し、
+template と handler が共通に利用するなら、公開する named predicate に意味がある。
+
+**公開範囲の最小化と対称的な API の一貫性は、どちらも目的ではなく判断材料**とする。
+実際の caller と Application / UI semantics に即して選び、抽象化や機械的な API 削減を先行させない。
+
 ## 11. Comment / JSDoc / TSDoc
 
 この Repository では、Comment / JSDoc / TSDoc を比較的厚めに記述する。
