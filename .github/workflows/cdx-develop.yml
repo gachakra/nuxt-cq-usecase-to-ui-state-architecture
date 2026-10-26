@@ -155,6 +155,7 @@ jobs:
       - name: Verify helper syntax
         run: |
           bash -n scripts/cdx-develop.sh
+          node --check scripts/cdx-workflow-input-size.mjs
           bash -n scripts/cdx-develop-comment.sh
           bash -n scripts/cdx-develop-pr.sh
           bash -n scripts/cdx-develop-pr-apply.sh

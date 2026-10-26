@@ -163,6 +163,7 @@ jobs:
       - name: Verify helper syntax
         run: |
           bash -n scripts/cdx-design.sh
+          node --check scripts/cdx-workflow-input-size.mjs
           bash -n scripts/cdx-design-comment.sh
           bash -n scripts/cdx-design-pr.sh
           bash -n scripts/cdx-design-review.sh

@@ -111,9 +111,9 @@ class PatchTransportTest(unittest.TestCase):
             return []
         return [json.loads(line) for line in self.calls.read_text().splitlines()]
 
-    def invoke(self, role, extra=None):
+    def invoke(self, role, extra=None, args=None):
         return subprocess.run(["bash", str(ROOT / "scripts" / f"cdx-{role}.sh"),
-                               "feature/task", "test: publish patch"],
+                               "feature/task", "test: publish patch", *(args or [])],
                               cwd=self.repository, env={**self.environment, **(extra or {})},
                               capture_output=True, text=True)
 
@@ -200,6 +200,68 @@ class PatchTransportTest(unittest.TestCase):
                     self.assertEqual(len(reads), 1 if mode == "blob" else 0)
                     self.run_git("reset", "--hard", "HEAD")
                     self.calls.unlink(missing_ok=True)
+
+    def test_real_helper_preserves_large_binary_patch_through_blob_and_workflow_apply(self):
+        """Reproduce Reviewer P2 using real binary diff bytes, not synthesized text."""
+        for role in ROLES:
+            with self.subTest(role=role):
+                binary = random.Random(27).randbytes(90000)
+                filename = "fixture-image.bin"
+                (self.repository / filename).write_bytes(binary)
+                original_patch = self.pending_patch()
+                self.assertIn(b"GIT binary patch", original_patch)
+                self.calls.unlink(missing_ok=True)
+
+                dispatched = self.invoke(role)
+                self.assertEqual(dispatched.returncode, 0, dispatched.stderr)
+                actions = self.commands()
+                self.assertEqual([c[0] for c in actions], ["auth", "repo", "api", "workflow"])
+                stored_patch = gzip.decompress(self.blob.read_bytes())
+                # The terminal blank line after the binary patch must survive intact.
+                self.assertEqual(stored_patch, original_patch)
+                self.assertTrue(stored_patch.endswith(b"\n\n"))
+
+                self.calls.unlink(missing_ok=True)
+                env = {**self.environment, "PATCH_GZIP_BASE64": "",
+                       "PATCH_BLOB_SHA": BLOB_SHA}
+                applied = subprocess.run(["bash", "-c", apply_step(role)],
+                                         cwd=self.repository, env=env,
+                                         capture_output=True, text=True)
+                self.assertEqual(applied.returncode, 0, applied.stderr)
+                self.assertEqual((self.repository / filename).read_bytes(), binary)
+                self.assertIn(filename, self.run_git("diff", "--cached", "--name-only"))
+                self.run_git("reset", "--hard", "HEAD")
+                (self.repository / filename).unlink(missing_ok=True)
+                self.calls.unlink(missing_ok=True)
+
+    def test_inline_threshold_also_respects_total_payload_with_pr_body(self):
+        """Reviewer P3: a medium patch plus a large PR body requires Blob."""
+        for role in ROLES:
+            with self.subTest(role=role):
+                (self.repository / "fixture.bin").write_bytes(random.Random(21).randbytes(36000))
+                self.calls.unlink(missing_ok=True)
+                body = "b" * 20000
+                result = self.invoke(role, args=["--pr-title", "Test PR", "--pr-body", body])
+                self.assertEqual(result.returncode, 0, result.stderr)
+                actions = self.commands()
+                self.assertEqual([c[0] for c in actions], ["auth", "repo", "api", "workflow"])
+                self.assertIn("patch_blob_sha=" + BLOB_SHA, actions[-1])
+                self.assertIn("pull_request_body=" + body, actions[-1])
+                (self.repository / "fixture.bin").unlink()
+                self.calls.unlink()
+
+    def test_oversized_metadata_rejected_before_blob_upload(self):
+        for role in ROLES:
+            with self.subTest(role=role):
+                self.edit()
+                self.calls.unlink(missing_ok=True)
+                result = self.invoke(role, args=["--pr-title", "Title",
+                                                  "--pr-body", "x" * 62000])
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("metadata exceeds", result.stderr)
+                self.assertEqual([c[0] for c in self.commands()], ["auth"])
+                (self.repository / "note.txt").unlink()
+                self.calls.unlink()
 
     def test_workflows_demand_exactly_one_patch_source(self):
         for role in ROLES:
