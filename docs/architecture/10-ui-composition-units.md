@@ -139,8 +139,8 @@ Detail は次の Ownership とする。
 2. PageModel が Visit Add / Remove Command、Query failure / Command completion の Toast、成功後の必須 Plan refresh、Place Retry、Unknown Place と操作可否を所有する。Place の回復は Plan の成功を前提にせず、Plan と Place を個別に再試行できる。各 Command completion を UI selection の事情で捨てない。
 3. `TravelPlanVisits` は表示用 Places / readiness / Action を親から受け取る。選択だけを instance-local に保持し、追加成功時は当該 Action の結果から選択を解除する。取得前の Plan を空 Visit 一覧として確定表示しない。
 4. Context Presentation の **`TravelPlanDetailOverview`** が、状態ラベル・日付の表示表現と未取得時の空表現を pure companion で生成する。Page が Query data から computed で導出し、Details に渡す。Loading / Error は ViewModel で複製しない。
-5. **`TravelPlanDetails` / `TravelPlanVisits` の名称を維持する。** Page で兄弟領域として構成し、Details の Visits slot は持たない。既存の LoadingOverlay wrapper に外枠の Style を与え、新しい Container / Widget は追加しない。
-6. 初回 Pending から両 Component の UI 構造を mount し、`LoadingOverlay.active` と操作可否を Execution State から導出する。空表現のための Domain Entity / ID / status は生成しない。
+5. **`TravelPlanDetails` / `TravelPlanVisits` の名称を維持する。** Page で兄弟領域として構成し、Details の Visits slot は持たない。Detail Container 全体を単一の `LoadingOverlay` で覆い、Plan / Place Query と Visit Add / Remove Command の進行中は同じ領域を `inert` にする。遷移リンクは Overlay の外側へ置き、Visit 専用 LoadingOverlay は設けない。
+6. 初回 Pending から両 Component の UI 構造を mount し、再取得時は既存 Data を表示したまま Overlay を利用する。初回と再取得で Loading 文言を分けず、`hasData` / Error / Unknown Place によって未取得・失敗と真の Visit 0件を区別する。Loading / Error / Empty State を watcher から別 `ref` に保存しない。空表現のための Domain Entity / ID / status は生成しない。
 7. **詳細表示 `/travel-plans/:id` と全項目編集 `/travel-plans/:id/edit` は別 URL とし、SPA 遷移する。** 現行の Page ごとの Query / Form lifecycle を維持する。URL 遷移時の再取得を省略する policy や Query / Form の共有は採用していない。後続の判断は [Form Editing Lifecycle](planned/form-editing-lifecycle.md#travelplan-detail--edit-uxとdata-lifecycleの設計方針) に残す。
 
 表示と全項目編集で外観・項目配置を共通化する `TravelPlanDetailContainer` の方向性は保持するが、**今回の実装には導入していない**。Form 切替、inline editing、Dirty / Baseline / 離脱 Modal、Server-side version check / Conflict UI、将来の独立 Visit Widget は別の具体的要求で設計する。UI 分類を理由に CQ Execution / Nuxt Navigation / Server concurrency の契約を変更しない。

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 
 import { PlaceId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/PlaceId'
@@ -18,9 +18,6 @@ function createProps() {
     canDisplayVisits: true,
     hasPlaceError: false,
     hasUnknownPlace: false,
-    isPending: false,
-    isLoading: false,
-    isAdding: false,
     canEditVisits: true,
     canRetryPlaces: false,
     canAddVisit: (placeId: PlaceId | undefined) => placeId === place.id,
@@ -36,7 +33,6 @@ describe('親の data / state / Action を受け取る TravelPlanVisits', () => 
     const props = createProps()
     const wrapper = mount(TravelPlanVisits, {
       props,
-      global: { stubs: { RouterLink: RouterLinkStub } },
     })
     const select = wrapper.get<HTMLSelectElement>('#visit-place')
     await select.setValue(place.id)
@@ -53,11 +49,26 @@ describe('親の data / state / Action を受け取る TravelPlanVisits', () => 
     wrapper.unmount()
   })
 
+  it('Place 取得失敗では Visit を0件と確定表示しない', () => {
+    const props = { ...createProps(), canDisplayVisits: false, hasPlaceError: true, canEditVisits: false }
+    const wrapper = mount(TravelPlanVisits, { props })
+
+    expect(wrapper.text()).toContain('場所の一覧を読み込めませんでした。')
+    expect(wrapper.text()).not.toContain('訪問予定はまだありません。')
+    wrapper.unmount()
+  })
+
+  it('利用可能な Data がそろい Visit が0件なら Empty State を表示する', () => {
+    const wrapper = mount(TravelPlanVisits, { props: createProps() })
+
+    expect(wrapper.text()).toContain('訪問予定はまだありません。')
+    wrapper.unmount()
+  })
+
   it('親の availability を Button と直接 submit guard の両方で利用する', async () => {
     const props = { ...createProps(), canEditVisits: false, canAddVisit: () => false }
     const wrapper = mount(TravelPlanVisits, {
       props,
-      global: { stubs: { RouterLink: RouterLinkStub } },
     })
     await wrapper.get('#visit-place').setValue(place.id)
     expect(wrapper.get('.visit-form fieldset').attributes('disabled')).toBeDefined()

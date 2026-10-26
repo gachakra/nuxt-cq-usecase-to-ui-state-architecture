@@ -23,7 +23,7 @@ export function useTravelPlanDetailPageModel(planId: TravelPlanId) {
   const toast = Toast.use()
 
 
-  /* ===== Command / Query Executions ===== */
+  /* ===== Query / Command Executions ===== */
 
   const planQuery = createQueryExecution(
     `travel-plan:detail:${planId}`,
@@ -37,65 +37,85 @@ export function useTravelPlanDetailPageModel(planId: TravelPlanId) {
     () => undefined,
     { initial: 'server' },
   )
-  const addVisitCommand = createCommandExecution(useTravelPlanVisitAddUseCase())
-  const removeVisitCommand = createCommandExecution(useTravelPlanVisitRemoveUseCase())
+
+  const visitAddCommand = createCommandExecution(useTravelPlanVisitAddUseCase())
+  const visitRemoveCommand = createCommandExecution(useTravelPlanVisitRemoveUseCase())
 
 
-  /* ===== View / Derived State ===== */
+  /* ===== Visit Data / Projection ===== */
 
   const visits = computed(() => planQuery.data.value?.visits ?? [])
-  const placesById = computed(() => new Map(placeQuery.data.value
-    ?.map(place => [place.id, place])))
+
+  const placesById = computed(() => new Map(
+    placeQuery.data.value?.map(place => [place.id, place]),
+  ))
+
+  const visitPlaces = computed(() => visits.value
+    .map(visit => placesById.value.get(visit.placeId))
+    .filter(place => place !== undefined))
+
+
+  /* ===== Visit Display Availability ===== */
+
+  // 保存済み Visit に対応する Place が欠落しても、空一覧として扱わない。
+  // 欠落を利用者に明示し、Place の再取得を促すため。
   const hasUnknownPlace = computed(() => (
     planQuery.hasData.value
     && placeQuery.hasData.value
     && visits.value.some(visit => !placesById.value.has(visit.placeId))
   ))
-  const hasPlaceError = computed(() => placeQuery.isError.value)
+
+  // Loading は Pending だけで表す。こちらは「0件と表示してよいか」の判断。
+  // 再取得中も既存データを表示し、未取得や Place 失敗を空一覧と誤認させない。
   const canDisplayVisits = computed(() => (
     planQuery.hasData.value
     && placeQuery.hasData.value
-    && !hasPlaceError.value
+    && !placeQuery.isError.value
     && !hasUnknownPlace.value
   ))
-  const visitPlaces = computed(() => visits.value
-    .map(visit => placesById.value.get(visit.placeId))
-    .filter(place => place !== undefined))
+
   const availablePlaces = computed(() => canDisplayVisits.value
     ? placeQuery.data.value!
       .filter(place => !visits.value.some(visit => visit.placeId === place.id))
     : [])
 
-  const isPlanPending = computed(() => planQuery.isPending.value)
-  const isPlanReady = computed(() => planQuery.isSuccess.value)
-  const isAdding = computed(() => addVisitCommand.isPending.value)
-  const isVisitsPending = computed(() => (
-    placeQuery.isPending.value
-    || isAdding.value
-    || removeVisitCommand.isPending.value
-  ))
-  const isVisitsLoading = computed(() => (
-    (isPlanPending.value || placeQuery.isPending.value)
-    && (!planQuery.hasData.value || !placeQuery.hasData.value)
+
+  /* ===== Detail Activity ===== */
+
+  // Detail Container 全体を唯一の LoadingOverlay で覆う。
+  // Plan / Place の取得と Visit Add / Remove を共通の操作不可期間として扱う。
+  const isTravelPlanDetailPending = computed(() => (
+    planQuery.isPending.value
+    || placeQuery.isPending.value
+    || visitAddCommand.isPending.value
+    || visitRemoveCommand.isPending.value
   ))
 
-  const canRefreshPlan = computed(() => !isPlanPending.value)
+
+  /* ===== Operation Availability ===== */
+
+  // データを表示できても、取得の失敗・再取得・Command 進行中は編集を許可しない。
+  // Overlay は UI の入力抑止なので、Action 自身の実行条件も維持する。
   const canEditVisits = computed(() => (
-    isPlanReady.value
+    planQuery.isSuccess.value
     && placeQuery.isSuccess.value
-    && !isVisitsPending.value
+    && !isTravelPlanDetailPending.value
     && !hasUnknownPlace.value
   ))
-  // Place の局所回復は Plan の成功を前提にせず、Plan Retry と独立して利用できる。
+
+  // Plan 自体が失敗していても、Place のみを再取得して回復できる。
+  // ただし Detail 内の他の Operation と同時には開始しない。
   const canRetryPlaces = computed(() => (
-    !isVisitsPending.value
-    && (hasPlaceError.value || hasUnknownPlace.value)
+    !isTravelPlanDetailPending.value
+    && (placeQuery.isError.value || hasUnknownPlace.value)
   ))
 
+  // 選択中の Place が再取得によって候補から消えた場合の古い ID を拒否する。
   function canAddVisit(placeId: PlaceId | undefined): boolean {
     return canEditVisits.value && availablePlaces.value.some(place => place.id === placeId)
   }
 
+  // すでに削除された Visit への重複送信を拒否する。
   function canRemoveVisit(placeId: PlaceId): boolean {
     return canEditVisits.value && visits.value.some(visit => visit.placeId === placeId)
   }
@@ -117,7 +137,8 @@ export function useTravelPlanDetailPageModel(planId: TravelPlanId) {
       }
     },
   })
-  addVisitCommand.watch({
+
+  visitAddCommand.watch({
     onSuccess() {
       if (import.meta.client) {
         toast.success('訪問予定に追加しました。')
@@ -131,7 +152,7 @@ export function useTravelPlanDetailPageModel(planId: TravelPlanId) {
       }
     },
   })
-  removeVisitCommand.watch({
+  visitRemoveCommand.watch({
     onSuccess() {
       if (import.meta.client) {
         toast.success('訪問予定から削除しました。')
@@ -149,9 +170,12 @@ export function useTravelPlanDetailPageModel(planId: TravelPlanId) {
   /* ===== Actions ===== */
 
   async function refreshPlan(): Promise<void> {
-    if (!canRefreshPlan.value) {
+    // 手動再取得の重複だけを抑止する。
+    // Command 成功後の必須 refresh はこの Guard を通さない。
+    if (isTravelPlanDetailPending.value) {
       return
     }
+
     await planQuery.refresh()
   }
 
@@ -159,6 +183,7 @@ export function useTravelPlanDetailPageModel(planId: TravelPlanId) {
     if (!canRetryPlaces.value) {
       return
     }
+
     await placeQuery.refresh()
   }
 
@@ -171,34 +196,34 @@ export function useTravelPlanDetailPageModel(planId: TravelPlanId) {
     if (!canAddVisit(placeId)) {
       return false
     }
-    return await addVisitCommand.execute(planId, placeId) !== undefined
+
+    return await visitAddCommand.execute(planId, placeId) !== undefined
   }
 
   async function removeVisit(placeId: PlaceId): Promise<void> {
     if (!canRemoveVisit(placeId)) {
       return
     }
-    await removeVisitCommand.execute(planId, placeId)
+
+    await visitRemoveCommand.execute(planId, placeId)
   }
 
   return {
     planQuery,
     placeQuery,
+
     visitPlaces,
     availablePlaces,
-    hasPlaceError,
     hasUnknownPlace,
     canDisplayVisits,
-    isPlanPending,
-    isPlanReady,
-    isVisitsPending,
-    isVisitsLoading,
-    isAdding,
-    canRefreshPlan,
+
+    isTravelPlanDetailPending,
+
     canEditVisits,
     canRetryPlaces,
     canAddVisit,
     canRemoveVisit,
+
     refreshPlan,
     retryPlaces,
     addVisit,
