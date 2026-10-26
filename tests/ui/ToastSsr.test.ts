@@ -4,7 +4,7 @@ import { createSSRApp, h } from 'vue'
 
 import { UiError } from '~/framework/error/UiError'
 import { Toast } from '~/ui/feedback/Toast'
-import LoadingOverlay from '~/ui/components/LoadingOverlay.vue'
+import LoadingOverlay from '~/ui/parts/LoadingOverlay.vue'
 
 // SSR の public contract が browser library を import した場合はテストを失敗させる。
 vi.mock('vue3-toastify', () => {

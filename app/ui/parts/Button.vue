@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ButtonVariant } from '~/ui/components/ButtonVariant'
+import { ButtonVariant } from '~/ui/parts/ButtonVariant'
 
 /**
  * Native button の click / submit / slot を保つ共通 UI。

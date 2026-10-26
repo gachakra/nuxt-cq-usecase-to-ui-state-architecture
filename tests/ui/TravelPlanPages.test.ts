@@ -490,6 +490,73 @@ async function fillCreate(page: VueWrapper): Promise<void> {
 }
 
 describe('Place 一覧と Detail の Visit composition', () => {
+  it('Plan Pending でも Details / Visits を mount し、Place Query を独立して開始する', async () => {
+    const pendingPlan = Promise.withResolvers<TravelPlan>()
+    vi.mocked(repository.findById).mockReturnValueOnce(pendingPlan.promise)
+    const page = mountPage(DetailPage)
+    await flushPromises()
+
+    expect(repository.findById).toHaveBeenCalledOnce()
+    expect(placeRepository.list).toHaveBeenCalledOnce()
+    expect(queries.get(`travel-plan:detail:places:${stored.id}`)!.status.value).toBe('success')
+    expect(page.find('.travel-plan-details').exists()).toBe(true)
+    expect(page.find('.plan-visits').exists()).toBe(true)
+    expect(page.get('#travel-plan-title').text()).toBe('')
+    expect(page.get('.detail-page__content').attributes('aria-busy')).toBe('true')
+    expect(page.get('.visit-form fieldset').attributes('disabled')).toBeDefined()
+    expect(page.text()).not.toContain('訪問予定はまだありません')
+    await page.get('.visit-form').trigger('submit')
+    expect(visitRepository.add).not.toHaveBeenCalled()
+
+    pendingPlan.resolve(stored)
+    await flushPromises()
+    expect(page.get('#travel-plan-title').text()).toBe(stored.title)
+    expect(page.text()).toContain('訪問予定はまだありません')
+    expect(page.get('.detail-page__content').attributes('aria-busy')).toBe('false')
+  })
+
+  it('Place Pending は Plan Query の完了を止めず、初回 Visit 表示を空と確定しない', async () => {
+    const pendingPlaces = Promise.withResolvers<readonly Place[]>()
+    vi.mocked(placeRepository.list).mockReturnValueOnce(pendingPlaces.promise)
+    const page = mountPage(DetailPage)
+    await flushPromises()
+
+    expect(repository.findById).toHaveBeenCalledOnce()
+    expect(placeRepository.list).toHaveBeenCalledOnce()
+    expect(page.get('#travel-plan-title').text()).toBe(stored.title)
+    expect(page.find('.plan-visits').exists()).toBe(true)
+    expect(page.text()).not.toContain('訪問予定はまだありません')
+    pendingPlaces.resolve(places)
+    await flushPromises()
+    expect(page.text()).toContain('訪問予定はまだありません')
+  })
+
+  it('Plan / Place が同時に失敗しても各 Toast と回復操作を独立させる', async () => {
+    vi.mocked(repository.findById).mockRejectedValueOnce(new Error('private plan failure'))
+    vi.mocked(placeRepository.list).mockRejectedValueOnce(new Error('private places failure'))
+    const page = mountPage(DetailPage)
+    await flushPromises()
+
+    expect(page.findAll('[role="alert"]')).toHaveLength(2)
+    expect(notifications.error).toHaveBeenCalledTimes(2)
+    expect(page.get('#travel-plan-title').text()).toBe('')
+    expect(findButton(page, '場所をもう一度読み込む').element.disabled).toBe(false)
+    await findButton(page, '場所をもう一度読み込む').trigger('click')
+    await flushPromises()
+    expect(page.findAll('[role="alert"]')).toHaveLength(1)
+    expect(repository.findById).toHaveBeenCalledOnce()
+    expect(placeRepository.list).toHaveBeenCalledTimes(2)
+    expect(page.text()).not.toContain('訪問予定はまだありません')
+    expect(findButton(page, '訪問予定に追加').element.disabled).toBe(true)
+
+    await findButton(page, '旅行プランを更新').trigger('click')
+    await flushPromises()
+    expect(page.find('[role="alert"]').exists()).toBe(false)
+    expect(page.get('#travel-plan-title').text()).toBe(stored.title)
+    expect(page.text()).toContain('訪問予定はまだありません')
+    expect(placeRepository.list).toHaveBeenCalledTimes(2)
+  })
+
   it('Detail の一つの更新操作で Content と Visit[] を同じ Plan GET から置き換える', async () => {
     const page = mountPage(DetailPage)
     await flushPromises()
@@ -1045,7 +1112,7 @@ describe('TravelPlan の実ページにおける取得・編集 lifecycle', () =
     const page = mountPage(DetailPage)
     await flushPromises()
     expect(page.get('[role="alert"]').text()).not.toContain('private server detail')
-    expect(page.find('#travel-plan-title').exists()).toBe(false)
+    expect(page.get('#travel-plan-title').text()).toBe('')
 
     await findButton(page, '旅行プランを更新').trigger('click')
     await flushPromises()
@@ -1225,7 +1292,7 @@ describe('TravelPlan の実ページにおける取得・編集 lifecycle', () =
     await flushPromises()
     expect(detail.get('[role="alert"]').text()).toContain('旅行プランの読み込みに失敗しました。')
     expect(detail.get('[role="alert"]').text()).not.toContain('private destination GET failure')
-    expect(detail.find('#travel-plan-title').exists()).toBe(false)
+    expect(detail.get('#travel-plan-title').text()).toBe('')
     expect(notifications.success).toHaveBeenCalledExactlyOnceWith('保存しました。')
     expect(repository.update).toHaveBeenCalledOnce()
     expect(repository.findById).toHaveBeenCalledTimes(2)

@@ -4,13 +4,12 @@ import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
-import { useTravelPlanFindUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanFindUseCase'
-import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
-import LoadingOverlay from '~/ui/components/LoadingOverlay.vue'
-import RefreshButton from '~/ui/components/RefreshButton.vue'
-import TravelPlanDetails from '~/ui/widgets/TravelPlanDetails.vue'
-import TravelPlanVisits from '~/ui/widgets/TravelPlanVisits.vue'
-import { Toast } from '~/ui/feedback/Toast'
+import { TravelPlanDetailOverview } from '~/contexts/TravelPlanner/kernel/TravelPlan/presentation/view-models/TravelPlanDetailOverview'
+import { useTravelPlanDetailPageModel } from '~/ui/pages/travel-plans/[id]/useTravelPlanDetailPageModel'
+import LoadingOverlay from '~/ui/parts/LoadingOverlay.vue'
+import RefreshButton from '~/ui/parts/RefreshButton.vue'
+import TravelPlanDetails from '~/ui/components/TravelPlanDetails.vue'
+import TravelPlanVisits from '~/ui/components/TravelPlanVisits.vue'
 import { RouteName } from '~/ui/navigation/RouteName'
 
 /**
@@ -31,63 +30,36 @@ useHead({ title: '旅行プラン詳細 — Michi' })
 const planId = TravelPlanId.parse(useRoute().params.id as string)
 
 
-/* ===== Dependencies ===== */
+/* ===== Page Orchestration ===== */
 
-const toast = Toast.use()
-
-
-/* ===== Query Execution ===== */
-
-const planQuery = createQueryExecution(
-  `travel-plan:detail:${planId}`,
-  useTravelPlanFindUseCase(),
-  () => planId,
-  { initial: 'server' },
-)
+const {
+  planQuery,
+  visitPlaces,
+  availablePlaces,
+  hasPlaceError,
+  hasUnknownPlace,
+  canDisplayVisits,
+  isPlanPending,
+  isPlanReady,
+  isVisitsPending,
+  isVisitsLoading,
+  isAdding,
+  canRefreshPlan,
+  canEditVisits,
+  canRetryPlaces,
+  canAddVisit,
+  canRemoveVisit,
+  refreshPlan,
+  retryPlaces,
+  addVisit,
+  removeVisit,
+} = useTravelPlanDetailPageModel(planId)
 
 
 /* ===== View / Derived State ===== */
 
 const plan = computed(() => planQuery.data.value)
-
-const isPlanPending = computed(() => planQuery.isPending.value)
-const isPlanReady = computed(() => planQuery.isSuccess.value)
-const isInitialLoading = computed(() => isPlanPending.value && !planQuery.hasData.value)
-const isRefreshing = computed(() => isPlanPending.value && planQuery.hasData.value)
-
-const canRefreshPlan = computed(() => !isPlanPending.value)
-
-
-/* ===== Synchronization / Reactions ===== */
-
-planQuery.watch({
-  onFailure(error) {
-    if (import.meta.client) {
-      toast.error(error)
-    }
-  },
-})
-
-
-/* ===== Actions ===== */
-
-async function refreshPlan(): Promise<void> {
-  if (!canRefreshPlan.value) {
-    return
-  }
-  await planQuery.refresh()
-}
-
-function notifyVisitAdded(): void {
-  toast.success('訪問予定に追加しました。')
-  // 保存後の必須同期は pending guard で捨てない。Nuxt の dedupe: cancel に旧 GET を委ねる。
-  void planQuery.refresh()
-}
-
-function notifyVisitRemoved(): void {
-  toast.success('訪問予定から削除しました。')
-  void planQuery.refresh()
-}
+const overview = computed(() => TravelPlanDetailOverview.from(planQuery.data.value))
 </script>
 
 <template>
@@ -117,27 +89,29 @@ function notifyVisitRemoved(): void {
         <span>旅行プランの読み込みに失敗しました。表示を復旧するには右上の更新ボタンから再試行してください。</span>
       </div>
 
-      <div v-if="isInitialLoading" class="detail-page__loading" role="status">
-        旅行プランを読み込んでいます…
-      </div>
-
       <LoadingOverlay
-        v-if="plan"
-        :active="isRefreshing"
-        label="旅行プランを再取得しています…"
+        class="detail-page__content"
+        :active="isPlanPending"
+        :label="planQuery.hasData.value ? '旅行プランを再取得しています…' : '旅行プランを読み込んでいます…'"
       >
-        <TravelPlanDetails :plan="plan">
-          <template #visits>
-            <TravelPlanVisits
-              :plan-id="planId"
-              :places-query-key="`travel-plan:detail:places:${planId}`"
-              :visits="plan.visits"
-              :disabled="!isPlanReady"
-              @added="notifyVisitAdded"
-              @removed="notifyVisitRemoved"
-            />
-          </template>
-        </TravelPlanDetails>
+        <TravelPlanDetails :overview="overview" />
+        <TravelPlanVisits
+          :visit-places="visitPlaces"
+          :available-places="availablePlaces"
+          :can-display-visits="canDisplayVisits"
+          :has-place-error="hasPlaceError"
+          :has-unknown-place="hasUnknownPlace"
+          :is-pending="isVisitsPending"
+          :is-loading="isVisitsLoading"
+          :is-adding="isAdding"
+          :can-edit-visits="canEditVisits"
+          :can-retry-places="canRetryPlaces"
+          :can-add-visit="canAddVisit"
+          :can-remove-visit="canRemoveVisit"
+          :add-visit="addVisit"
+          :remove-visit="removeVisit"
+          :retry-places="retryPlaces"
+        />
       </LoadingOverlay>
 
     </section>
@@ -196,12 +170,11 @@ function notifyVisitRemoved(): void {
   background: var(--moss-dark);
 }
 
-.detail-page__loading {
-  background: var(--paper-deep);
-  border-radius: 16px;
-  color: var(--ink-soft);
-  padding: 90px 24px;
-  text-align: center;
+.detail-page__content {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: clamp(24px, 5vw, 48px);
 }
 
 </style>

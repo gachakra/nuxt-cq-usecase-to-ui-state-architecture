@@ -709,10 +709,10 @@ client hydration では同じ watcher の初期観測から一件の Error Toast
 
 TravelPlanner の Query 再取得は `QueryExecution.refresh()` を入口とする。
 Plan 一覧・Place 一覧・詳細は、右上の共通更新アイコンを平常時の手動更新と取得失敗時の再試行に使う。
-詳細は一つの Plan Query から Content と Visit[] を同時更新し、Widget に別の常設更新を置かない。
+詳細は一つの Plan Query から Content と Visit[] を同時更新し、Visits Component に別の常設更新を置かない。
 Overview / Create / Edit の常設更新は置かず、初回失敗・Create/Edit の入力を保持する Place Retry を残す。
 編集中の Plan を手動で再取得して Form を上書きしない。
-Detail Widget の Place Retry は Place Query のみ、Visit 成功後の Page 同期は Plan Query のみを
+Detail の Place Query と Visit Commands は Page / PageModel が所有する。Visits Component の Place Retry Action は Place Query のみ、Visit 成功後の同期は Plan Query のみを
 再取得する。後者は pending guard で捨てず Nuxt の dedupe `cancel` に旧 GET を委ねる。
 `refreshNuxtData` / `app:data:refresh` を TravelPlanner の通常動線に使わず、将来の例外は
 対象 key・発火元・Form への影響を明示する。Nuxt / Execution の能力自体は禁止・変更しない。
@@ -721,11 +721,12 @@ Execution State から template / computed で直接導出できるだけの loa
 
 ## 13. UI feedback
 
-共通の visual Component は `app/ui/components/` が所有し、すべての名前への `App` prefix を
-必須にしない。現在の button は `Button.vue` / `ButtonVariant.ts`、CSS は `.ui-button` とする。
+Domain / 機能に依存しない汎用 Part は `app/ui/parts/`、親 Page / Widget の画面領域を表す
+Component は `app/ui/components/` が所有する。分類の詳細は [UI Composition Units](../architecture/10-ui-composition-units.md) に従う。
+すべての名前への `App` prefix を必須にしない。現在の button は `Button.vue` / `ButtonVariant.ts`、CSS は `.ui-button` とする。
 
 Loading は `QueryExecution.isPending` / `CommandExecution.isPending` から declarative に導出し、
-`LoadingOverlay.active` へ渡す。Component は Execution の具体型、UseCase、cancellation、
+`LoadingOverlay.active` へ渡す。この Part は Execution の具体型、UseCase、cancellation、
 request ordering、多重実行 policy を知らない。範囲は Query / Command の分類ではなく、
 処理中に操作を止める必要がある UI 範囲で決める。初回取得は Inline / Skeleton、
 領域の再取得は Local、Form 保存は Full-screen を積極的に検討してよい。

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import Button from '~/ui/components/Button.vue'
-import { ButtonVariant } from '~/ui/components/ButtonVariant'
+import Button from '~/ui/parts/Button.vue'
+import { ButtonVariant } from '~/ui/parts/ButtonVariant'
 
 /**
  * 再取得 action を示す共通のアイコンボタン。

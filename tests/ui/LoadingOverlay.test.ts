@@ -2,7 +2,7 @@
 import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import LoadingOverlay from '~/ui/components/LoadingOverlay.vue'
+import LoadingOverlay from '~/ui/parts/LoadingOverlay.vue'
 
 afterEach(() => { document.body.innerHTML = '' })
 

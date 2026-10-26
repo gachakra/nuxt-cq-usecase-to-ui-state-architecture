@@ -277,11 +277,11 @@ Feedback ref 自体は禁止せず、今回不要になった ref と `onDataUpd
 | Detail | 右上に一つの更新アイコン。Content と Visit[] を同じ Plan Query から更新。Visit Add / Remove 成功後の必須同期も維持 |
 | Create / Edit | 初回 Plan / Place 取得（Create は Place のみ）、入力を保持する Place Retry、失敗後の保存再送 |
 | Edit の Plan | 初回失敗時だけ Retry。編集中の手動 refresh は提供しない |
-| Detail Visit Widget | Place の取得失敗・未知 Place の Retry。親 Plan を無条件に再取得しない |
+| Detail の Visits Component | PageModel の Place Retry Action を利用。Place の取得失敗・未知 Place の回復は Place Query のみで、Plan を無条件に再取得しない |
 
 旅行プラン一覧・場所一覧・詳細の更新アイコンは共通の `RefreshButton` を使い、再取得中は処理中表示と操作抑止を行う。
 Page の handler guard と Command 成功後の必須同期は区別し、後者を pending guard で捨てない。
-Overview / Create / Edit と Visit Widget に平常時の常設更新 UI は持たず、Visit Input の refresh props / emit も追加しない。Create / Edit の
+Overview / Create / Edit と Detail の Visits 領域に平常時の常設更新 UI は持たず、Visit Input の refresh props / emit も追加しない。Create / Edit の
 未知 Place の選択を暗黙に消去せず、利用者による明示削除後に保存を許す。
 Query 再取得の通常入口は対象の `QueryExecution.refresh()`。`refreshNuxtData` / `app:data:refresh`
 の未使用経路への防御を各 Page に追加しない。例外が必要になれば key・発火元・Form 上書き方針を明示する。
@@ -292,7 +292,7 @@ read-only `errorMessage` API と将来の比較案は
 
 ## UI feedback（Loading / Toast）
 
-共通 Part は role で命名し、`App` prefix は必須にしない。`Button.vue` / `ButtonVariant.ts` は
+共通 Part は `app/ui/parts/` が所有し、role で命名する。`App` prefix は必須にしない。`Button.vue` / `ButtonVariant.ts` は
 native button の type / click / submit / disabled / busy / slot を保ち、CSS は `.ui-button` とする。
 
 ```text
@@ -423,6 +423,8 @@ UI の構成単位の分類・Ownership・命名・境界例は **[UI Compositio
 - **Page**：Route 固有の UI composition / orchestration。必要なら PageModel を利用する。
 
 Component は分割、Widget は集合の結果となることが多いが、strict hierarchy ではない。UI scope や responsibility を優先し、通信や操作の有無・入力が ID か Model かでは機械的に分類しない。
+
+TravelPlanner は Part を `app/ui/parts/`、親の画面領域を表現する Component を `app/ui/components/` へ配置する。Detail Page は近傍の PageModel で Plan / Place Query と Visit Commands を所有し、Context Presentation の `TravelPlanDetailOverview` を computed で導出する。Details / Visits は初回 Pending から mount する兄弟 Component とし、Loading は active で制御する。Detail / Edit 共通 Container と Form 切替は後続の対象である。
 
 ## App-wide stores（アプリ全体の共有ストア）
 

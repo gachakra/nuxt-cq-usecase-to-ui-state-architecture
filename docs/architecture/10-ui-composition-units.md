@@ -4,7 +4,7 @@
 
 従来の「Widget = 複数 UI 部品からなる再利用可能な functional UI unit」を、Part / Component / Widget / Page の関係から具体化する。これは **責務と配置のルール**であり、強制的な inheritance hierarchy、import graph、通信の必須条件ではない。
 
-> **実装状況**：分類は今後の UI 構成の方針を示す。現行の `app/ui/components/`・`app/ui/widgets/` の配置や TravelPlan Detail / Visits の実装が、すでにこの分類に移行済みという意味ではない。移動・Execution の再配置・画面修正は後続の実装 PR で行う。
+> **実装状況**：TravelPlanner の汎用 Part / 画面 Component の配置と Detail の Execution Ownership に適用している。Detail / Edit 共通 Container、Form 切替、Route 間の Query / Form 共有、再取得・競合制御の追加設計は後続の対象として区別する。
 
 ## 1. 中心となる見方
 
@@ -60,7 +60,7 @@ Page（Route 固有の UI / Orchestration）
 - Component 固有の orchestration abstraction としての `ComponentModel` は原則導入しない。親の orchestration が複雑になったら、その Scope の PageModel / WidgetModel を検討する。
 - **Overview / Details / Form / Sidebar / Header は、具体的な画面や機能の構成を指す場合、原則 Component** とする。汎用的な `ModalHeader`・`FormField` 等は Part になり得る。
 
-例：`TravelPlanDetails.vue`、`TravelPlanEditForm.vue`、`TravelPlanCard.vue`、`TravelPlanVisits.vue`、`TravelPlanVisitInput.vue`（後三者は現在の実装からの分類見直し候補）。
+例：`TravelPlanDetails.vue`、`TravelPlanEditForm.vue`、`TravelPlanCard.vue`、`TravelPlanVisits.vue`、`TravelPlanVisitInput.vue`。
 
 `TravelPlanDetails` が「編集」操作によって表示項目を Input に切り替えても Component のままでよい。Form も表示・入力を担う Component であり、Interaction の存在だけでは Widget にならない。
 
@@ -119,32 +119,31 @@ TravelPlanCard.vue               [Component]
 - UI の未取得を埋める目的だけで、成立済み Domain Entity のダミー ID / status を含む `TravelPlan.empty()` を安易に追加しない。`TravelPlanContentForm.new()` は未保存 Form の blank representation として意味が異なる。
 - `v-if` 自体は禁止しない。表示することに意味がない／表示を隠すことが仕様である場合など、実際の UI semantics で判断する。
 
-## 7. TravelPlanner への適用方針（実装は後続 PR）
+## 7. TravelPlanner への適用
 
-| 現行 Vue ファイル | 目標分類 | 理由・必要な見直し |
+| Vue ファイル | 分類 | Ownership |
 | --- | --- | --- |
-| `app/ui/components/Button.vue` | Part | 汎用のボタン |
-| `app/ui/components/RefreshButton.vue` | Part | 対象を持たない再取得 action UI |
-| `app/ui/components/LoadingOverlay.vue` | Part | 汎用 Loading / interaction lock |
-| `app/ui/widgets/TravelPlanDetails.vue` | Component | Plan 詳細表示。全項目編集画面への遷移は一覧での inline editing と区別する |
-| `app/ui/widgets/TravelPlanCard.vue` | Component 寄り | Overview Page の Model と Rename Form を受け取る Card |
-| `app/ui/widgets/TravelPlanVisits.vue` | **Component** | Detail Page が取得した Visits / Places と操作を受け取る UI へ整理 |
-| `app/ui/widgets/TravelPlanVisitInput.vue` | Component 寄り | Create / Edit Page が所有する Form / Places を入力 UI として表現 |
+| `app/ui/parts/Button.vue` / `ButtonVariant.ts` | Part | 汎用のボタンと表示 variant |
+| `app/ui/parts/RefreshButton.vue` | Part | caller が対象を決める再取得 action UI |
+| `app/ui/parts/LoadingOverlay.vue` | Part | 汎用 Loading / interaction lock |
+| `app/ui/components/TravelPlanDetails.vue` | Component | Page から渡された Overview の詳細表示 |
+| `app/ui/components/TravelPlanCard.vue` | Component | Overview Page の Model / Rename Form / Action の表現 |
+| `app/ui/components/TravelPlanVisits.vue` | Component | Detail Page の訪問予定 data / state / Action の表現と local selection |
+| `app/ui/components/TravelPlanVisitInput.vue` | Component | Create / Edit Page が所有する Form / Places の入力 UI |
 | `app/ui/pages/**/*.vue` | Page | Route ごとの Orchestration |
 | `app/ui/layouts/default.vue` | Layout | Nuxt の Layout Convention |
 
-特に Detail の後続実装では次を検討する。
+Detail は次の Ownership とする。
 
-1. Page が Plan Query と Place Query を独立して開始する。必要な Query / Command の同期責務も Page / PageModel へ整理する。
-2. `TravelPlanVisits` は Component とし、親から Visits / Places / readiness 等と操作契約を受け取る。追加・削除機能に独立した Widget を切り出すかは、実際の UI と Ownership が必要になった時点で判断する。
-3. `TravelPlanDetails` の表示用 ViewModel として **`TravelPlanDetailOverview`** を導入する方針とする。日付・状態ラベルなどの表示形式を Context Presentation で扱い、未取得時にも空の表示表現を構築できるようにする。Loading / Error は引き続き Execution State が所有する。
-4. **`TravelPlanDetails` / `TravelPlanVisits` の名称を維持する方向**とし、分類を理由に `TravelPlanDetailSection` / `TravelPlanVisitSection` といった `Section` suffix を強制しない。具体的な実装名は UI の役割に従って最終確認する。
-5. 表示と全項目編集で同じ外観・項目配置を保つため、共通枠を `TravelPlanDetailContainer`（Component）が所有する方向とする。共通 Style をこの Container にまとめ、内側に表示用 Details / 編集用 Form を配置する。共有する Field 構造・Style の粒度は実装時に判断する。
-6. `LoadingOverlay` の活性は Pending / Fetching から導出する。`TravelPlanDetails` に Visits を差し込む Slot の必然性がなければ、Page 側で両者を配置する。
-7. **詳細表示 `/travel-plans/:id` と全項目編集 `/travel-plans/:id/edit` は別 URL とし、SPA 遷移する方針**。一覧で行う可能性のある、URL を変えない局所的 inline editing とは区別する。URL 遷移時の再取得や Query / Form の共有・初期化契約は未決定であり、[Form Editing Lifecycle](planned/form-editing-lifecycle.md#travelplan-detail--edit-uxとdata-lifecycleの設計方針) に記録する。
-8. この分類の採用だけで Nuxt SSR / Navigation Policy や server-side concurrency contract が自動的に変わるわけではない。
+1. Page 近傍の `useTravelPlanDetailPageModel` が、Plan Query / Place Query を同じ setup で独立して構築する。既存の Detail 専用 Query Key と SSR / Hydration の lifecycle を維持する。
+2. PageModel が Visit Add / Remove Command、Query failure / Command completion の Toast、成功後の必須 Plan refresh、Place Retry、Unknown Place と操作可否を所有する。Place の回復は Plan の成功を前提にせず、Plan と Place を個別に再試行できる。各 Command completion を UI selection の事情で捨てない。
+3. `TravelPlanVisits` は表示用 Places / readiness / Action を親から受け取る。選択だけを instance-local に保持し、追加成功時は当該 Action の結果から選択を解除する。取得前の Plan を空 Visit 一覧として確定表示しない。
+4. Context Presentation の **`TravelPlanDetailOverview`** が、状態ラベル・日付の表示表現と未取得時の空表現を pure companion で生成する。Page が Query data から computed で導出し、Details に渡す。Loading / Error は ViewModel で複製しない。
+5. **`TravelPlanDetails` / `TravelPlanVisits` の名称を維持する。** Page で兄弟領域として構成し、Details の Visits slot は持たない。既存の LoadingOverlay wrapper に外枠の Style を与え、新しい Container / Widget は追加しない。
+6. 初回 Pending から両 Component の UI 構造を mount し、`LoadingOverlay.active` と操作可否を Execution State から導出する。空表現のための Domain Entity / ID / status は生成しない。
+7. **詳細表示 `/travel-plans/:id` と全項目編集 `/travel-plans/:id/edit` は別 URL とし、SPA 遷移する。** 現行の Page ごとの Query / Form lifecycle を維持する。URL 遷移時の再取得を省略する policy や Query / Form の共有は採用していない。後続の判断は [Form Editing Lifecycle](planned/form-editing-lifecycle.md#travelplan-detail--edit-uxとdata-lifecycleの設計方針) に残す。
 
-**この文書の PR では上記の UI 実装変更、ファイル移動、Execution の移管は行わない。**
+表示と全項目編集で外観・項目配置を共通化する `TravelPlanDetailContainer` の方向性は保持するが、**今回の実装には導入していない**。Form 切替、inline editing、Dirty / Baseline / 離脱 Modal、Server-side version check / Conflict UI、将来の独立 Visit Widget は別の具体的要求で設計する。UI 分類を理由に CQ Execution / Nuxt Navigation / Server concurrency の契約を変更しない。
 
 ## 8. 曖昧さの扱い
 
