@@ -113,6 +113,43 @@ Codex のトークンは**各イベントの UTC 日付**で集計します。�
 - `median_elapsed_to_merge_hours` はマージ済み PR の経過時間の中央値。偶数件では中央2値の平均を使用する。
 - Baseline / Pilot は PR 規模・作業種別が異なるため、単純平均の差を因果的な改善率と断定しない。
 
+## 時間帯別の観測活動と並列度（実装済み）
+
+`codex.activity` に、既存 JSONL の Timestamp と累積 Token 差分を用いた **観測指標** を追加した。新しい Agent、外部サービス、常時収集 Hook は必要ない。
+
+- `by_hour`：UTC で区切った1時間ごとの Root / Subagent / Other の Usage。各行の `start_at` は一意な UTC Timestamp、`local_start` は `--timezone` 指定の表示用時刻。同じ `local_start` が夏時間の切替時に重なる場合でも `start_at` で区別する。
+- `by_5minute_bucket`：5分 Bucket ごとの Token Usage と、Usage Event が観測された distinct Session 数 (`observed_sessions`, `observed_root_sessions`, `observed_subagent_sessions`, `observed_other_sessions`)。Role や Root ID が不明な Session を推測で再分類せず、`fork` / `unknown` は `other` とする。
+- `observed_active_minutes`：少なくとも1回 **正の Token 差分** が観測された5分 Bucket の数 × 5。Root / Subagent が同一 Bucket に存在しても時間を二重加算しない。
+- `tokens_per_observed_active_hour`：Input / Cached Input / 非 Cached Input / Output / Reasoning Output を観測活動 Bucket の合計時間で割った参考値。`observed_active_minutes === 0` なら `null`。
+- `first_activity_at` / `last_activity_at` および最多観測 Session 数も出力する。
+
+```bash
+node scripts/codex-metrics.mjs --local-only \
+  --since 2026-10-20 --timezone Asia/Tokyo \
+  --cutover-at '2026-10-25T00:00:00+09:00' \
+  --output .codex-metrics/report.json
+
+# 時間帯別 Root / Subagent Input（Cached は Input の内数）
+jq '[.codex.activity.by_hour[] | {
+  utc: .start_at, local: .local_start,
+  root: .by_kind.root.input_tokens,
+  subagent: .by_kind.subagent.input_tokens,
+  other: .by_kind.other.input_tokens,
+  observed_sessions
+}]' .codex-metrics/report.json
+
+# 観測時間・最多活動数・観測活動時間あたりの使用量
+jq '.codex.activity | {
+  observed_active_minutes, peak_observed_sessions_in_bucket,
+  peak_observed_subagent_sessions_in_bucket,
+  tokens_per_observed_active_hour
+}' .codex-metrics/report.json
+```
+
+**計測上の限界**：Usage Event の発生点しか観測できない。同じ5分 Bucket に複数 Session が現れても実際のモデル実行が同時進行したとは言えず、人間の稼働時間やモデル処理時間も分からない。短い活動を Bucket 全幅とみなす過大評価や、Event が記録されない処理中・待機中の過小評価があり、`tokens_per_observed_active_hour` は請求・利用枠の速度や真の生産性ではない。5分 Bucket は UTC に固定しており、タイムゾーンによっては1時間の境界が現地時刻の正時と一致しない。既存 Collector の Fork / Archive・欠損ログ・履歴継承による集計上の限界も引き継ぐ。
+
+**評価単位** は Root と関連 Subagent の総消費量であり、個々の Agent の Token Usage 増加をそのまま非効率とみなさない。現行の Task / PR への Token 帰属は依然保証されず、`Selected model is at capacity` の頻度・原因もこの測定では明らかにできない。
+
 ## 費用・プライバシー・導入上の制限
 
 この最小構成では追加の npm パッケージ、外部の有料監視サービス、OTel サーバー、AI による自動ラベリングは必要ありません。GitHub CLI は認証済み API を**読み取り専用**で使用します。

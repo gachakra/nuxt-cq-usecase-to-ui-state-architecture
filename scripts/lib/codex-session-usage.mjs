@@ -9,6 +9,7 @@
 import { createReadStream, existsSync, readdirSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { join, resolve, sep } from 'node:path';
+import { createActivityMetrics } from './codex-activity-metrics.mjs';
 
 const FIELDS = ['input_tokens', 'cached_input_tokens', 'output_tokens', 'reasoning_output_tokens'];
 const zeroUsage = () => Object.fromEntries(FIELDS.map((key) => [key, 0]));
@@ -157,6 +158,7 @@ export async function collectCodexUsage({
     comparison: null, timezone, cutover_at: cutoverAt };
   const files = [...rolloutFiles(join(codexHome, 'sessions')),
     ...rolloutFiles(join(codexHome, 'archived_sessions'))];
+  const activity = createActivityMetrics(timezone);
   const seenIds = new Set();
   const phases = { baseline: phaseBucket(), pilot: phaseBucket() };
   for (const file of files) {
@@ -213,6 +215,7 @@ export async function collectCodexUsage({
       }
       mergeUsage(result.total, delta);
       mergeUsage(session.total, delta);
+      activity.add(record.timestamp, session, delta);
       session.matched_usage_events++;
       result.matched_usage_events++;
       session.first_usage_at ??= record.timestamp;
@@ -267,5 +270,6 @@ export async function collectCodexUsage({
   if (cutoff !== null) result.comparison = {
     baseline: finishPhase(phases.baseline), pilot: finishPhase(phases.pilot),
   };
+  result.activity = activity.finish();
   return result;
 }
