@@ -719,6 +719,22 @@ npm run dev
 
 開発サーバーは通常 `http://localhost:3000` で起動します。
 
+### 開発時の API 遅延観測
+
+Query / Command の Pending や SSR / SPA navigation を観測するときだけ、Server-only の環境変数で API を遅延させます。
+
+```bash
+DEV_API_DELAY_MS=500 npm run dev
+```
+
+未設定・空文字・`0` は無効です。ASCII 数字だけの整数 `1`〜`2000`（ms）を受け付け、負数・小数・空白・範囲外等の異常値は遅延を無効にします。
+変更・無効化するときは環境変数を変更または外して開発サーバーを再起動します。
+`CI` が空でない場合（`false` / `0` という文字列も含む）は無効です。Production build は Nitro の compile-time dev flag で無条件に除外するため、起動時に環境変数が残っていても待機しません。
+
+対象は raw pathname が `/api` または `/api/` で始まる request だけです。Page HTML・`/api-other`・Nuxt internal・Assets・DevTools 自体は遅延しません。
+各 request が独立して待機し、body / URL / response / Error / traceId の内容は変更しません。SSR 中の内部 API fetch への到達と UI の待機挙動は、実際の開発サーバーで観測した結果を PR Conversation に記録します。
+これは開発用の観測機構であり、Query の `lazy`、Loading UI、navigation、CQ Execution Contract の変更を伴いません。
+
 ## Verification（検証）
 
 ```bash
