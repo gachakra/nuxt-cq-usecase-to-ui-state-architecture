@@ -10,7 +10,7 @@ on:
       - '.codex/agents/*.toml'
       - 'docs/agent/codex-orchestration.md'
       - 'tests/scripts/test_cdx_*.py'
-      - 'scripts/tests/codex-metrics.test.mjs'
+      - 'scripts/tests/*.test.mjs'
       - '.github/workflows/codex-metrics-tests.yml'
   workflow_dispatch:
 

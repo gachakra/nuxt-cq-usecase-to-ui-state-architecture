@@ -70,15 +70,36 @@ export function summarizePullRequest({ pr, reviews, comments, commits, runs, cut
   };
 }
 
+/**
+ * Preserve lifecycle facts already present in the PR list when detail API
+ * calls fail. Unknown review/commit/comment metrics stay null; known merge
+ * dates must not be misreported as an unknown or non-merged PR.
+ */
+export function summarizeIncompletePullRequest(pr, cutover) {
+  return {
+    number: pr.number, url: pr.html_url, title: pr.title,
+    created_at: pr.created_at, merged_at: pr.merged_at,
+    phase: cutover ? (pr.created_at?.slice(0, 10) < cutover ? 'baseline' : 'pilot') : 'unclassified',
+    incomplete: true, merged: Boolean(pr.merged_at),
+    elapsed_to_merge_hours: pr.merged_at ? hours(pr.created_at, pr.merged_at) : null,
+    commits: null, review_submissions: null, unique_reviewers: null,
+    commits_after_first_review: null,
+    human_comments: null, bot_comments: null, bot_activity: null,
+    ci_failed_runs: null, ci_completed_runs: null,
+  };
+}
+
 export function summarizePhases(prs) {
   const output = {};
   for (const phase of ['baseline', 'pilot', 'unclassified']) {
     const rows = prs.filter((r) => r.phase === phase);
-    const merged = rows.filter((r) => r.merged && r.elapsed_to_merge_hours !== null);
-    const ordered = merged.map((r) => r.elapsed_to_merge_hours).sort((a, b) => a - b);
+    const merged = rows.filter((r) => r.merged);
+    const elapsedSamples = merged.filter((r) => r.elapsed_to_merge_hours !== null);
+    const ordered = elapsedSamples.map((r) => r.elapsed_to_merge_hours).sort((a, b) => a - b);
     output[phase] = {
       prs: rows.length,
       merged_prs: merged.length,
+      elapsed_to_merge_sample_count: elapsedSamples.length,
       median_elapsed_to_merge_hours: ordered.length
         ? (ordered[Math.floor((ordered.length - 1) / 2)] + ordered[Math.floor(ordered.length / 2)]) / 2
         : null,
@@ -176,15 +197,7 @@ async function main() {
       if (stopAfterRateLimit) {
         const reason = 'Skipped: GitHub API returned HTTP 403/429; further requests were stopped.';
         report.github.failed_prs.push({ number: pr.number, reason });
-        report.github.prs.push({
-          number: pr.number, url: pr.html_url, title: pr.title,
-          phase: opts.cutover ? (pr.created_at?.slice(0, 10) < opts.cutover ? 'baseline' : 'pilot') : 'unclassified',
-          incomplete: true, merged: Boolean(pr.merged_at), merged_at: pr.merged_at,
-          elapsed_to_merge_hours: null, commits: null, review_submissions: null,
-          unique_reviewers: null, commits_after_first_review: null,
-          human_comments: null, bot_comments: null, bot_activity: null,
-          ci_failed_runs: null, ci_completed_runs: null,
-        });
+        report.github.prs.push(summarizeIncompletePullRequest(pr, opts.cutover));
         continue;
       }
       const base = prefix + '/pulls/' + pr.number;
@@ -204,15 +217,7 @@ async function main() {
           stopAfterRateLimit = true;
         }
         report.github.failed_prs.push({ number: pr.number, reason });
-        report.github.prs.push({
-          number: pr.number, url: pr.html_url, title: pr.title,
-          phase: opts.cutover ? (pr.created_at?.slice(0, 10) < opts.cutover ? 'baseline' : 'pilot') : 'unclassified',
-          incomplete: true, merged: Boolean(pr.merged_at), merged_at: pr.merged_at,
-          elapsed_to_merge_hours: null, commits: null, review_submissions: null,
-          unique_reviewers: null, commits_after_first_review: null,
-          human_comments: null, bot_comments: null, bot_activity: null,
-          ci_failed_runs: null, ci_completed_runs: null,
-        });
+        report.github.prs.push(summarizeIncompletePullRequest(pr, opts.cutover));
       }
     }
     if (report.github.failed_prs.length) {

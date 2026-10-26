@@ -52,6 +52,10 @@ jq '{totals: .codex.total, comparison: .codex.comparison,
 
 `session_meta.payload.id` が Thread ID、`session_id` が Root Thread ID に当たる場合があるので、同じ Root ID をもつ複数 Subagent を「重複」扱いしない。明示的な `parent_thread_id` / `source.subagent.thread_spawn` / `agent_role` だけを根拠として Role / Parent を表示する。Root の Role が記録されていなくても、Coordinator と推測で名付けない。Role がない場合は `null` のまま保持する。
 
+Root ID が明示されない場合は、読み取り済み全 Session の immediate Parent 連鎖をたどり、確認できた Root にだけ帰属させる。Parent 不明・循環・継承先が欠損した場合は `root_session_id: null` として `codex.unattributed` に残す。基礎の Token 総計には含めるが、`comparison.*.observed_roots` の分母にも `tokens_per_observed_root` の分子にも含めない。`attributed_root_total` は既知 Root に帰属できる使用量のみを示す。
+
+GitHub の詳細 API が部分失敗しても、既に取得済みの PR list の `created_at` / `merged_at` / `merged` / 経過時間は維持する。Phase の `merged_prs` は既知 Merge 実績、`elapsed_to_merge_sample_count` は中央値を計算可能なサンプル数として区別する。
+
 Codex の内部 JSONL Schema は変更され得る。`subagent_history_start_ordinal` が記録されている場合は子にコピーされた親の過去イベントを集計から除外するが、過去の Fork / Archive やログ欠落でなお重複の可能性は残る。`inherited_history_possible`、`duplicate_session_files`、`skipped_inherited_events` を確認すること。Root Group 合計も請求上の正確な課金数量や各 PR の Token 単価ではない。
 
 GitHub API の 502 / 503 / 504 は少数回だけ自動リトライする。403 / 429 は Rate Limit / 権限の可能性があるため盲目的にリトライしない。各 PR の Review / Comment / Commit 取得が最終的に失敗した場合、`github.failed_prs` に対象と理由を残し、行は `incomplete: true`、欠損数値は `null` として他の PR の集計を継続する。403 / 429 の場合は後続 PR へのリクエストも止め、未取得行を明示する。全体の `pulls` 取得失敗ではレポート全体を成功扱いしない。
