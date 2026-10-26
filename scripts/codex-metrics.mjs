@@ -171,7 +171,22 @@ async function main() {
     } catch {
       limitations.push('Actions run API unavailable; CI counts are incomplete and shown as null.');
     }
+    let stopAfterRateLimit = false;
     for (const pr of pulls) {
+      if (stopAfterRateLimit) {
+        const reason = 'Skipped: GitHub API returned HTTP 403/429; further requests were stopped.';
+        report.github.failed_prs.push({ number: pr.number, reason });
+        report.github.prs.push({
+          number: pr.number, url: pr.html_url, title: pr.title,
+          phase: opts.cutover ? (pr.created_at?.slice(0, 10) < opts.cutover ? 'baseline' : 'pilot') : 'unclassified',
+          incomplete: true, merged: Boolean(pr.merged_at), merged_at: pr.merged_at,
+          elapsed_to_merge_hours: null, commits: null, review_submissions: null,
+          unique_reviewers: null, commits_after_first_review: null,
+          human_comments: null, bot_comments: null, bot_activity: null,
+          ci_failed_runs: null, ci_completed_runs: null,
+        });
+        continue;
+      }
       const base = prefix + '/pulls/' + pr.number;
       try {
         const reviews = await githubGet(base + '/reviews?per_page=100', { paginate: true });
@@ -185,6 +200,9 @@ async function main() {
         report.github.prs.push(row);
       } catch (error) {
         const reason = error instanceof Error ? error.message : String(error);
+        if (error?.httpStatus === 403 || error?.httpStatus === 429) {
+          stopAfterRateLimit = true;
+        }
         report.github.failed_prs.push({ number: pr.number, reason });
         report.github.prs.push({
           number: pr.number, url: pr.html_url, title: pr.title,

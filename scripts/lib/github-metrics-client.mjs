@@ -30,8 +30,11 @@ export async function githubGet(endpoint, {
     const stderr = response.stderr?.trim() || response.error?.message || 'unknown failure';
     const transient = /\bHTTP\s+(502|503|504)\b/.test(stderr);
     if (!transient || attempt >= maxAttempts) {
-      throw new Error('GitHub read failed for ' + endpoint +
+      const error = new Error('GitHub read failed for ' + endpoint +
         ' (attempt ' + attempt + '/' + maxAttempts + '): ' + stderr);
+      const code = /\bHTTP\s+(\d{3})\b/.exec(stderr);
+      error.httpStatus = code ? Number(code[1]) : null;
+      throw error;
     }
     await wait(500 * (2 ** (attempt - 1)));
   }

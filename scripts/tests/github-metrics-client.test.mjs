@@ -27,7 +27,11 @@ test('HTTP 403, 429 and permanent 404 are not blindly retried', async () => {
     await assert.rejects(() => githubGet('repos/example', {
       invoke: async () => { calls++; return response(1, '', 'HTTP ' + status); },
       wait: async () => { throw Error('must not wait'); },
-    }), /GitHub read failed/);
+    }), (error) => {
+      assert.match(error.message, /GitHub read failed/);
+      assert.equal(error.httpStatus, status);
+      return true;
+    });
     assert.equal(calls, 1);
   }
 });
