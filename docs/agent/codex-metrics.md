@@ -27,6 +27,35 @@
 
 同じ Session ID の重複はできる範囲で除外しますが、Fork / Archive、別の Working Tree、欠損ログ、非標準クライアントなどで不完全になる場合があります。Subagent ごとの利用量を正確に分割できる保証はありません。
 
+## セッション別と Coordinator 導入前後の計測
+
+従来の \`codex.total\` / \`codex.by_day\`（UTC）は互換維持する。新たに
+\`codex.sessions\`（Session ごとの Usage / 明示 Role / Root ID / Parent ID）、
+\`codex.root_groups\`（Root Thread 単位の既知の子を合算）、
+\`codex.by_local_day\`（指定 Timezone における日付）、
+\`codex.comparison\`（正確な時刻で baseline / pilot に分割）を出力する。
+
+\`\`\`bash
+node scripts/codex-metrics.mjs --local-only \
+  --since 2026-10-20 \
+  --timezone Asia/Tokyo \
+  --cutover-at 2026-10-25T00:00:00+09:00 \
+  --output .codex-metrics/report.json
+
+jq '{totals: .codex.total, comparison: .codex.comparison,
+  top_groups: .codex.root_groups[:10],
+  top_sessions: .codex.sessions[:10]}' .codex-metrics/report.json
+\`\`\`
+
+\`--cutover\` は従来どおり **PR 作成日**の分類だけに使用する。
+\`--cutover-at\` は **Codex 使用イベントの時刻**に適用する。運用を切り替えた正確な JST の日時を指定すること。\`--timezone\` は IANA Timezone 名で、日付の境界表示にのみ使う。
+
+\`session_meta.payload.id\` が Thread ID、\`session_id\` が Root Thread ID に当たる場合があるので、同じ Root ID をもつ複数 Subagent を「重複」扱いしない。明示的な \`parent_thread_id\` / \`source.subagent.thread_spawn\` / \`agent_role\` だけを根拠として Role / Parent を表示する。Root の Role が記録されていなくても、Coordinator と推測で名付けない。Role がない場合は \`null\` のまま保持する。
+
+Codex の内部 JSONL Schema は変更され得る。\`subagent_history_start_ordinal\` が記録されている場合は子にコピーされた親の過去イベントを集計から除外するが、過去の Fork / Archive やログ欠落でなお重複の可能性は残る。\`inherited_history_possible\`、\`duplicate_session_files\`、\`skipped_inherited_events\` を確認すること。Root Group 合計も請求上の正確な課金数量や各 PR の Token 単価ではない。
+
+GitHub API の 502 / 503 / 504 は少数回だけ自動リトライする。403 / 429 は Rate Limit / 権限の可能性があるため盲目的にリトライしない。各 PR の Review / Comment / Commit 取得が最終的に失敗した場合、\`github.failed_prs\` に対象と理由を残し、行は \`incomplete: true\`、欠損数値は \`null\` として他の PR の集計を継続する。全体の \`pulls\` 取得失敗ではレポート全体を成功扱いしない。
+
 ## 実行方法（macOS ローカル）
 
 **前提条件：** Node.js 22 以上、対象リポジトリを読み取れる認証済み GitHub CLI（`gh`）、アクセス可能な Codex セッションログ。
@@ -48,7 +77,7 @@ node scripts/codex-metrics.mjs --since 2026-09-01 --json
 node scripts/codex-metrics.mjs --local-only --json
 
 # 実装の単体テスト
-node --test scripts/tests/codex-metrics.test.mjs
+node --test scripts/tests/*.test.mjs
 ```
 
 デフォルトでは現在の作業ディレクトリを対象とします。`--repo-dir` で別ディレクトリを指定でき、`--extra-repo-dir` を繰り返して別 Worktree を追加できます。`CODEX_HOME` が設定されていればそこを、それ以外では `~/.codex/sessions` と `~/.codex/archived_sessions` を参照します。
