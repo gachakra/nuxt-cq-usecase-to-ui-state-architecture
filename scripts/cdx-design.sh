@@ -209,8 +209,7 @@ if (( ${#patch_gzip_base64} > 55000 )); then
   temporary_blob_request="$(mktemp)"
   printf '{"content":"%s","encoding":"base64"}' "$patch_gzip_base64" > "$temporary_blob_request"
   patch_blob_sha="$(
-    gh api --method POST "repos/${repository_name}/git/blobs" \\
-      --input "$temporary_blob_request" --jq '.sha'
+    gh api --method POST "repos/${repository_name}/git/blobs" --input "$temporary_blob_request" --jq '.sha'
   )"
   if [[ ! "$patch_blob_sha" =~ ^[0-9a-f]{40}$ ]]; then
     echo "GitHub did not return a valid patch blob SHA." >&2
