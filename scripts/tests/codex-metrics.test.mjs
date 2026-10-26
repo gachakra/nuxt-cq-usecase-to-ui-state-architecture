@@ -182,7 +182,7 @@ if (endpoint.includes('/pulls?')) {
 } else if (endpoint.includes('/pulls/1/reviews?')) {
   process.stderr.write('HTTP ' + process.env.FAKE_STATUS);
   process.exitCode = 1;
-} else if (/\/(reviews|comments|commits)\\?/.test(endpoint)) {
+} else if (['/reviews?', '/comments?', '/commits?'].some((suffix) => endpoint.includes(suffix))) {
   process.stdout.write('[[]]');
 } else {
   process.stderr.write('Unexpected endpoint: ' + endpoint);
