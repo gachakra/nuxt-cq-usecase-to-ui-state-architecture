@@ -32,6 +32,14 @@ PR 管理 token は `Pull requests: write` を持ち、既存 App permission の
 
 Designer の publication は `.github/`、`.codex/`、`scripts/`、`AGENTS.md`、`docs/agent/` を拒否し、rename 元や削除も検査する。UI / Application の責務分離やレビューをこの guard で代替しない。
 
+## 大きな差分の Bot 転送
+
+`workflow_dispatch` の inputs は合計65,535文字までであり、単純に helper の文字数閾値を増やすことはできない。Develop / Design の公開 helper は、gzip + Base64 が55,000文字以内なら従来どおり Workflow input に渡す。超える場合は、認証済みのローカル `gh` が `Contents: write` を使用して**参照を持たない Git Blob**へ圧縮データを保存し、`patch_blob_sha` のみを Dispatch する。両経路は排他的とし、Workflow は GitHub App token で同じ Repository の Blob を読み戻す。
+
+Blob は Commit / Branch / PR には直接紐付かず、ユーザー Token による Commit / Push を意味しない。最終的な Git の公開、identity、Branch / SHA / ancestry 検査、Designer の保護パス検査は従来どおり Bot Workflow の責務である。ただし**転送用 Git Blob の作成自体はユーザー認証による GitHub 書き込み**である。ローカル `gh` の Repository Contents write 権限が必要であり、GitHub API に残る未参照 Blob の即時削除や保存期間は保証しない。Secret や個人情報を含む patch は、この方式でも送信してはならない。
+
+大型差分でも単一の Bot Commit を作成できるようにするもので、別途データのファイル分割や複数 Workflow Run での結合は行わない。GitHub Blob GET の上限（100 MB）など GitHub 側の API 制限は引き続き適用される。
+
 ## Workflow revision を選ぶ
 
 未 merge の Workflow は helper の `--ref <BRANCH>` で選ぶ。公開先 Branch や expected head ref / SHA とは別の指定であり、SHA 検証を省略しない。Workflow ref と公開先が同じ場合も、Checkout 済みの local branch が source SHA と一致するときだけ再利用する。
