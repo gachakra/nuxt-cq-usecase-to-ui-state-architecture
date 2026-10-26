@@ -210,6 +210,9 @@ class PatchTransportTest(unittest.TestCase):
                 (self.repository / filename).write_bytes(binary)
                 original_patch = self.pending_patch()
                 self.assertIn(b"GIT binary patch", original_patch)
+                # reset --hard removes a staged new binary fixture; recreate
+                # identical untracked bytes before invoking the real helper.
+                (self.repository / filename).write_bytes(binary)
                 self.calls.unlink(missing_ok=True)
 
                 dispatched = self.invoke(role)
