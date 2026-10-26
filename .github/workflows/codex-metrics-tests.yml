@@ -4,13 +4,14 @@ on:
   pull_request:
     paths:
       - 'scripts/codex-metrics.mjs'
+      - 'scripts/lib/*.mjs'
       - 'scripts/cdx-*.sh'
       - 'scripts/cdx-workflow-input-size.mjs'
       - '.github/workflows/cdx-*.yml'
       - '.codex/agents/*.toml'
       - 'docs/agent/codex-orchestration.md'
       - 'tests/scripts/test_cdx_*.py'
-      - 'scripts/tests/codex-metrics.test.mjs'
+      - 'scripts/tests/*.test.mjs'
       - '.github/workflows/codex-metrics-tests.yml'
   workflow_dispatch:
 
@@ -29,7 +30,7 @@ jobs:
         with:
           node-version: '22'
       - name: Run collector unit tests
-        run: node --test scripts/tests/codex-metrics.test.mjs
+        run: node --test scripts/tests/*.test.mjs
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'

@@ -577,8 +577,11 @@ Pull Request の本文は、**変更の目的・設計意図・対象範囲・�
 GitHub の Draft / Ready / Merged は Pull Request の状態で表現する。
 
 - 実装内容・PR の目的や範囲が変わったときは、必要な箇所だけ本文を改訂する。
-- 実装途中の経過、commit SHA、特定の head に対する test / typecheck / build / Browser の結果、
-  Reviewer への依頼・回答、Ready 判断は **PR conversation / review コメントで時系列に記録**する。
+- 実装途中の重要な進捗、commit SHA、特定の head に対する test / typecheck / build / Browser の結果、
+  Ready 判断、確定したレビュー結果や外部判断を必要とする議論は **PR conversation / review コメントで時系列に記録**する。
+  ただし **Coordinator が委譲した Reviewer と Developer の途中の指摘・修正・再レビューの往復**は、
+  原則 Agent Thread 内で扱い、往復ごとに GitHub へ投稿しない。担当 Review Scope の最終結果は
+  Reviewer 自身が専用 Bot で投稿する。単独 Reviewer チャットは従来どおり必要に応じて都度投稿してよい。
   検証結果は対象 commit SHA と実際に実行した環境を明記し、過去 head の実績を後続 head へ流用しない。
 - PR 本文から記録を案内したい場合は、具体的な review / コメントへのリンクまたは Conversation を参照先として示す。
   繰り返し「最新の結果」と書き換えなければならない本文にはしない。
@@ -625,6 +628,18 @@ Pull request review を GitHub へ投稿・編集する場合は、Repository �
 - helper が GitHub CLI の未認証・権限不足等で dispatch できない場合、別 identity で直接 review を投稿・編集して迂回しない。失敗理由を報告する。
 - 現在の review workflow は `COMMENT` review の作成と本文編集のみを許可する。
 - `APPROVE` / `REQUEST_CHANGES` を自動化する場合は、別途明示的な設計判断と workflow 変更を行う。
+
+### Coordinator から委譲された Reviewer の最終レビュー報告
+
+通常の PR Review を **Coordinator から Reviewer Subagent に委譲した場合**に限り、次の運用を標準とする。独立した単独 Reviewer チャットの既存の都度投稿手順には適用しない。
+
+- 独立評価、Developer / Designer との必要な修正・再レビューの往復は原則として Agent Thread 内で行う。途中の各指摘・返答・修正経過を GitHub に機械的に投稿しない。
+- 担当 Review Scope の検証と必要な往復が一区切りついたら、指摘がなかった場合も Reviewer が **`gachakra-cdx-review[bot]` 名義で `COMMENT` Review を原則1回投稿**する。Coordinator や Developer の要約を Reviewer 本人の独立した最終評価に代えない。
+- 報告には対象 PR / HEAD SHA、Review Scope、実施した検証、発見した問題とその解決状況、未検証事項・残留リスク、Scope に関する最終判断を含める。レビューしなかった他 Scope のマージ可否を代わりに判断しない。
+- Blocker や外部判断待ちが残って終了・中断する場合は、その状態を明記した **保留報告**を残し、完了や承認を装わない。途中で即時対応が必要な重大問題は先に Coordinator へ共有し、ユーザーの明示指示や重要な意思決定のため必要な場合は例外的に GitHub で議論してよい。
+- 最終投稿後に Review Scope に影響する実質的な HEAD 変更があった場合は、改めて必要な範囲を検証し、新しい HEAD の結果を明示して記録する。古い HEAD の結果を新しい HEAD の検証済み証拠として使わない。
+- 投稿には既存の `scripts/cdx-review.sh` を用いる。既存のユーザー承認、`COMMENT` 限定、Bot Identity、Sandbox / Remote Write 禁止、認証失敗時の迂回禁止を維持する。Consultation-only では従来どおり投稿しない。
+- Coordinator は報告が対象 PR に **実際に投稿され、対象 HEAD と Bot Identity が一致すること**を確認してから Architect / User に引き継ぐ。投稿できない場合はその制約を明示し、投稿済みとは扱わない。
 
 ## Designer の UX 方針
 

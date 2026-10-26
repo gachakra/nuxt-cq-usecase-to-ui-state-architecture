@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync, chmodSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import {
-  collectCodexUsage, isInProject, parseArgs, summarizePhases, summarizePullRequest, tokenDelta,
+  collectCodexUsage, isInProject, parseArgs, summarizeIncompletePullRequest,
+  summarizePhases, summarizePullRequest, tokenDelta,
 } from '../codex-metrics.mjs';
 
 test('session snapshots: repeated totals do not double count; cached and reasoning are subsets', () => {
@@ -123,4 +126,97 @@ test('invalid limit/date is rejected; local-only requires no GitHub connection',
   assert.throws(() => parseArgs(['--limit', 'not-a-number']));
   assert.throws(() => parseArgs(['--since', 'today']));
   assert.equal(parseArgs(['--local-only']).localOnly, true);
+});
+
+test('incomplete detail fetch retains known merged lifecycle and median sample count', () => {
+  const first = { number: 1, title: 'one',
+    created_at: '2026-10-20T00:00:00Z', merged_at: '2026-10-24T00:00:00Z' };
+  const second = { number: 2, title: 'two',
+    created_at: '2026-10-20T00:00:00Z', merged_at: '2026-10-21T00:00:00Z' };
+  const failure = summarizeIncompletePullRequest(first, '2026-10-20');
+  const success = summarizePullRequest({
+    pr: second, reviews: [], comments: [], commits: [], runs: [],
+    cutover: '2026-10-20',
+  });
+  assert.equal(failure.incomplete, true);
+  assert.equal(failure.created_at, first.created_at);
+  assert.equal(failure.merged, true);
+  assert.equal(failure.elapsed_to_merge_hours, 96);
+  assert.equal(failure.review_submissions, null);
+  const phase = summarizePhases([failure, success]).pilot;
+  assert.equal(phase.merged_prs, 2);
+  assert.equal(phase.elapsed_to_merge_sample_count, 2);
+  assert.equal(phase.median_elapsed_to_merge_hours, 60);
+  assert.equal(phase.review_submissions, null);
+
+  // Merge is known even when the timestamp is absent/invalid.
+  const absentDate = summarizeIncompletePullRequest({
+    number: 3, merged_at: '2026-10-25T00:00:00Z', created_at: null,
+  }, '2026-10-20');
+  const withUnknown = summarizePhases([failure, success, absentDate]).pilot;
+  assert.equal(withUnknown.merged_prs, 3);
+  assert.equal(withUnknown.elapsed_to_merge_sample_count, 2);
+  assert.equal(withUnknown.median_elapsed_to_merge_hours, 60);
+});
+
+test('real CLI preserves known merge stats after a detail failure and a 403 stop', () => {
+  const root = mkdtempSync(join(tmpdir(), 'codex-gh-partial-'));
+  try {
+    mkdirSync(join(root, 'codex'));
+    mkdirSync(join(root, 'repo'));
+    const gh = join(root, 'gh');
+    const fakeGh = String.raw`#!/usr/bin/env node
+const endpoint = process.argv.at(-1);
+const prs = [
+  { number: 1, title: 'first',
+    created_at: '2026-10-20T00:00:00Z',
+    merged_at: '2026-10-24T00:00:00Z' },
+  { number: 2, title: 'second',
+    created_at: '2026-10-20T00:00:00Z',
+    merged_at: '2026-10-21T00:00:00Z' },
+];
+if (endpoint.includes('/pulls?')) {
+  process.stdout.write(JSON.stringify([prs]));
+} else if (endpoint.includes('/actions/runs?')) {
+  process.stdout.write(JSON.stringify([[{ workflow_runs: [] }]]));
+} else if (endpoint.includes('/pulls/1/reviews?')) {
+  process.stderr.write('HTTP ' + process.env.FAKE_STATUS);
+  process.exitCode = 1;
+} else if (['/reviews?', '/comments?', '/commits?'].some((suffix) => endpoint.includes(suffix))) {
+  process.stdout.write('[[]]');
+} else {
+  process.stderr.write('Unexpected endpoint: ' + endpoint);
+  process.exitCode = 2;
+}
+`;
+    writeFileSync(gh, fakeGh);
+    chmodSync(gh, 0o755);
+    for (const status of ['404', '403']) {
+      const run = spawnSync(process.execPath, [
+        fileURLToPath(new URL('../codex-metrics.mjs', import.meta.url)),
+        '--repo-dir', join(root, 'repo'), '--codex-home', join(root, 'codex'),
+        '--repo', 'fixture/demo', '--since', '2026-10-20',
+        '--limit', '2', '--cutover', '2026-10-20', '--json',
+      ], {
+        cwd: join(root, 'repo'), encoding: 'utf8',
+        env: { ...process.env, PATH: root + ':' + process.env.PATH, FAKE_STATUS: status },
+        timeout: 30_000,
+      });
+      assert.equal(run.status, 0, run.stderr);
+      const report = JSON.parse(run.stdout);
+      const phase = report.github.phases.pilot;
+      assert.equal(phase.prs, 2);
+      assert.equal(phase.merged_prs, 2);
+      assert.equal(phase.elapsed_to_merge_sample_count, 2);
+      assert.equal(phase.median_elapsed_to_merge_hours, 60);
+      assert.equal(phase.review_submissions, null);
+      assert.equal(report.github.prs[0].elapsed_to_merge_hours, 96);
+      assert.equal(report.github.prs[1].elapsed_to_merge_hours, 24);
+      assert.equal(report.github.failed_prs.length, status === '403' ? 2 : 1);
+      assert.equal(report.github.prs[0].incomplete, true);
+      assert.equal(report.github.prs[1].incomplete, status === '403' ? true : undefined);
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
