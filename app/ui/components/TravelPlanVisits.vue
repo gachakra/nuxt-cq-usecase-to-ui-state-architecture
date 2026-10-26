@@ -47,37 +47,65 @@ async function addSelectedVisit(): Promise<void> {
     <header class="plan-visits__heading">
       <component :is="headingLevel" id="visit-title">訪問予定の場所</component>
     </header>
-    <div v-if="hasPlaceError || hasUnknownPlace" class="message message--error" role="alert">
+
+    <div
+      v-if="hasPlaceError || hasUnknownPlace"
+      class="message message--error"
+      role="alert"
+    >
       <span>{{ hasUnknownPlace ? '訪問予定に対応する場所を確認できません。場所を読み直してください。' : '場所の一覧を読み込めませんでした。' }}</span>
       <Button :disabled="!canRetryPlaces" @click="retryPlaces">場所をもう一度読み込む</Button>
     </div>
+
     <template v-if="canDisplayVisits">
-        <p v-if="visitPlaces.length === 0" class="plan-visits__empty">訪問予定はまだありません。</p>
-        <ul v-else class="plan-visits__list" aria-label="訪問予定">
-          <li v-for="place in visitPlaces" :key="place.id">
-            <div class="plan-visits__place"><strong>{{ place.name }}</strong><span>{{ place.locality }}</span></div>
-            <button
-              class="plan-visits__remove"
-              type="button"
-              :aria-label="`${place.name}を訪問予定から削除`"
-              :disabled="!canRemoveVisit(place.id)"
-              @click="removeVisit(place.id)"
-            ><span aria-hidden="true">×</span></button>
-          </li>
-        </ul>
-      </template>
-      <form class="visit-form" @submit.prevent="addSelectedVisit">
-        <fieldset :disabled="!canEditVisits">
-          <label for="visit-place">訪問予定に追加する場所</label>
-          <select id="visit-place" v-model="selectedPlaceId" required aria-describedby="visit-add-help">
-            <option value="" disabled>場所を選択してください</option>
-            <option v-for="place in availablePlaces" :key="place.id" :value="place.id">{{ place.name }}（{{ place.locality }}）</option>
-          </select>
-          <p id="visit-add-help" class="plan-visits__help">追加・削除は、訪問予定にすぐ反映されます。</p>
-          <p v-if="canDisplayVisits && availablePlaces.length === 0">登録された場所はすべて訪問予定に追加されています。</p>
-          <Button type="submit" :disabled="!canAddVisit(selectedPlace?.id)" >訪問予定に追加</Button>
-        </fieldset>
-      </form>
+      <p v-if="visitPlaces.length === 0" class="plan-visits__empty">訪問予定はまだありません。</p>
+      <ul v-else class="plan-visits__list" aria-label="訪問予定">
+        <li v-for="place in visitPlaces" :key="place.id">
+          <div class="plan-visits__place">
+            <strong>{{ place.name }}</strong>
+            <span>{{ place.locality }}</span>
+          </div>
+          <button
+            class="plan-visits__remove"
+            type="button"
+            :aria-label="`${place.name}を訪問予定から削除`"
+            :disabled="!canRemoveVisit(place.id)"
+            @click="removeVisit(place.id)"
+          >
+            <span aria-hidden="true">×</span>
+          </button>
+        </li>
+      </ul>
+    </template>
+
+    <form class="visit-form" @submit.prevent="addSelectedVisit">
+      <fieldset :disabled="!canEditVisits">
+        <label for="visit-place">訪問予定に追加する場所</label>
+        <select
+          id="visit-place"
+          v-model="selectedPlaceId"
+          required
+          aria-describedby="visit-add-help"
+        >
+          <option value="" disabled>場所を選択してください</option>
+          <option
+            v-for="place in availablePlaces"
+            :key="place.id"
+            :value="place.id"
+          >
+            {{ place.name }}（{{ place.locality }}）
+          </option>
+        </select>
+        <p id="visit-add-help" class="plan-visits__help">追加・削除は、訪問予定にすぐ反映されます。</p>
+        <p v-if="canDisplayVisits && availablePlaces.length === 0">登録された場所はすべて訪問予定に追加されています。</p>
+        <Button
+          type="submit"
+          :disabled="!canAddVisit(selectedPlace?.id)"
+        >
+          訪問予定に追加
+        </Button>
+      </fieldset>
+    </form>
   </section>
 </template>
 
