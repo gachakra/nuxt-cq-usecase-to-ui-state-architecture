@@ -235,3 +235,67 @@ Detail は個別 Command 成功後に Plan Query を再取得し、表示を `Tr
 
 訪問予定は Detail では即時反映、Edit / Create では Form の未保存入力として扱う。Capability は独立した VisitPlanning 目的が必要になったときだけ検討する。
 
+### TravelPlan Find：Domain と Query Output の分離（2026-10-27 採用・未実装）
+
+**採用方針**：`TravelPlan` Domain は成立済み Plan の Content / Status / Visit 関係を持ち、`TravelPlanVisit` は `travelPlanId` / `placeId` を維持する。一方、詳細表示で必要な登録済み Place の名称・所在地は、完全な `Place` Entity を `TravelPlan` の必須プロパティに追加せず、**既存 `TravelPlanFindUseCase` の Application Output `TravelPlanFindOutput` に含める**。HTTP 詳細 Response も関連情報を同梱してよいが、HTTP DTO、Application Output、Domain は別契約とする。
+
+```ts
+// 説明用の候補。実装前にプロパティと欠落時の契約を確定する。
+export interface TravelPlanFindOutput {
+  readonly plan: TravelPlan
+  readonly visitPlaces: readonly Place[]
+}
+```
+
+`TravelPlanFindUseCase` の Domain-first 命名を維持し、`TravelPlanFindOutput` の **Output** suffix は既存の Application Input と対応させる。専用の Detail UseCase を命名のためだけに増やさない。
+
+```text
+TravelPlan Kernel                     Place Kernel
+  TravelPlan                             Place
+    └─ visits[]                            ├─ id
+       ├─ travelPlanId                     ├─ name
+       └─ placeId ─────────────────────────┘ locality
+
+TravelPlanFindOutput
+  ├─ plan: TravelPlan
+  └─ visitPlaces: Place[]  （登録済み Visit の場所情報）
+```
+
+**判断理由**：Place は Plan を保持せず逆参照はないため、循環参照回避が主目的ではない。Place は複数 Plan から参照され、独立して名前・所在地を更新できる。Visit の Domain 上の関係は PlaceId で表せるので、参照先の表示情報を取得できることを `TravelPlan` 自体の成立条件にしない。Domain は Place Kernel の Entity の内部フィールドまで必須とせず、Query がその用途に必要な関連情報を合成できるようにする。これは Kernel が他 Kernel の公開 Concept を参照することを一律禁止する規則ではない。
+
+#### 選択肢の比較（今回の要件に対する相対評価）
+
+| 観点 | Domain に完全な Place を含める | Domain と Query Output を分ける（採用） |
+| --- | --- | --- |
+| 実装の単純さ | ◎：`plan.visits[].place.name` を直接参照できる | ○：Output / Mapper などの追加があり得る |
+| Domain の独立性 | △：Plan の構造が Place の詳細に依存 | ◎：Visit の関係は `placeId` で成立 |
+| Place の独立更新 | △：各 Plan 内の Place 情報が古い snapshot になり得る | ◎：Find 用の関連情報として取得できる |
+| Kernel 間の結合 | △：Plan Domain に Place Entity の構造を必須化 | ◎：Plan Domain は ID 参照を維持 |
+| Detail UI の使いやすさ | ◎：表示に直接使える | ◎：Find Output から同じ情報を使える |
+
+Output を分ける案にも Application 契約、取得の組み合わせ、Mapper の調整が増える代償がある。**Query の意味が Domain と一致するだけなら Domain を直接返してよく、すべての Query で別 Output を作る一般規則にはしない**。
+
+#### 具体例と変更理由
+
+| ケース | 採用する分離案 | Domain に完全 Place を必須で含める場合の懸念 |
+| --- | --- | --- |
+| Plan を取得でき、Visit は0件 | `plan.visits: []` だけで「訪問予定なし」が確定 | 0件判定には Place の表示情報が不要 |
+| Plan / Visit 関係は存在するが参照先 Place の補完が失敗 | Visit の関係と場所情報の欠落を別の問題として扱える。ただし Find 全体を失敗とするか部分 Output を許すかは未決 | 完全な `TravelPlan` 自体を構築できない可能性 |
+| Detail Find 成功、PlaceList 失敗 | 登録済み Visit の場所情報を表示し、追加用 Select だけを無効化・再試行できる | 選択肢の成否まで Detail の表示条件にしない |
+| Plan Find 失敗、PlaceList 成功 | 候補一覧が取れても登録済み Visit の件数は不明。0件と表示しない | PlaceList から Plan の Visit 関係は復元できない |
+| Plan の Rename | Domain `TravelPlan` は Place 名・所在地の取得なしでも成立 | 単純な Rename の戻り値にも完全な Place が要求される |
+| Place の名称・所在地の変更 | Domain の ID 関係を維持し、Find の関連情報を必要に応じて更新 | 複数 Plan に埋め込まれた Place snapshot の鮮度がずれる |
+| 参照先 Place の削除・欠落 | 関係と表示情報の欠落を区別できる。具体 Error / Partial contract は後続で決める | 不完全な Domain Object を拒否するか optional Place が必要 |
+
+#### 追加用 Select は A：Detail + PlaceList（採用）
+
+1. `TravelPlanFindUseCase` / Detail Query は **Plan と登録済み Visit に対応する Place 情報**を取得する。HTTP 詳細 Response にその情報を同梱する。
+2. `PlaceListUseCase` / PlaceList Query は **未登録を含む全追加候補**を Server の `GET /api/places` から独立して取得する。選択肢は今後も Server 側で管理する前提。候補を Detail に含まれる登録済み Place だけから作らない。
+3. 登録済み Visit の表示は PlaceList の成否に依存させない。追加可能性は両 Query と Operation の状態から判断する。Plan Query に失敗して PlaceList だけ成功しても Visit が0件とは判断しない。
+4. UI の Loading は既存の単一 Detail Container Overlay へ複数 Execution の Pending を合成できるが、Query を独立して構築・実行することは維持する。
+
+汎用 `expand` / `include` パラメータや、すべての Query の Output を包む抽象を先行導入しない。登録済み Place の欠落・情報鮮度・Response Shape の詳細は後続の Vertical Slice で確定する。
+
+**現行実装と移行条件**：現在の `TravelPlanFindUseCase` は `TravelPlan` を返し、Detail / Edit の双方が利用する。現行 HTTP Response は `visits: { place_id }[]`、Detail UI は Plan / PlaceList を PageModel 側で結合している。Output への移行時には両画面、Repository / Mapper / Server schema、Kernel / Capability の依存境界を確認する。複数 Kernel の連携が必要でも **Kernel → Capability** の逆依存は作らない。この節は実装済み API Contract を変更したと宣言するものではない。
+
+

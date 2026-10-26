@@ -293,3 +293,13 @@ Find / List / Create / Update の `TravelPlan` Domain Output は `visits: readon
 Plan response の `visits` は required な `{ place_id }[]`。親 ID は response 外側の `id` を使って
 Mapper が Domain `TravelPlanVisit` へ補う。個別 Visit API と全体 PUT はこの同じ保存値を読む。
 古い Edit の PUT は他画面の変更も上書きし得る。現在は version 条件を持たず、後勝ちで全体置換する。
+
+### TravelPlan Find の関連 Place 情報（2026-10-27 採用方針・未実装）
+
+[Contexts and Domain](02-contexts-and-domain.md) で採用した `TravelPlanFindOutput` は、`TravelPlan` と登録済み Visit に対応する `Place` 情報を含む Application Output である。`GET /api/travel-plans/:id` の詳細 Response に関連 Place 情報を同梱し、Server / Client の各 Zod Schema と Client Infrastructure Mapper で検証・適応する方向を採用する。
+
+- **現行の `TravelPlanResponseSchema` はまだ `visits: { place_id }[]`**。登録済み Place の name / locality は返さない。Find 以外の List / Create / Update / Rename の HTTP Response を一律拡張するかは未決であり、実装時に Operation 別の契約を決める。
+- 登録済み Place 情報は Detail Find Response が担い、追加用 Select 候補は Server の独立した `GET /api/places` と `PlaceListUseCase` が担う（**A：Detail + PlaceList**）。後者の失敗で、前者から取得済みの Visit を非表示にしない。
+- HTTP DTO を Domain に取り込まない。Query Output の shape、参照先欠落時の Error / Partial Data、複数 Kernel を使う組み合わせの Owner は実装時の Vertical Slice で決める。
+
+

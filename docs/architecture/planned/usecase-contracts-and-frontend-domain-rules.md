@@ -187,7 +187,7 @@ interface QueryUseCase<Args extends unknown[], Output> {
 }
 ```
 
-上記は **契約の趣旨を示す説明用擬似コード**であり、実際の Framework Interface と完全に一致する実装の引用ではない。特定の Query の結果が Plan 全体で足りるなら、別の `TravelPlanFindOutput` は作らなくてよい。
+上記は **契約の趣旨を示す説明用擬似コード**であり、実際の Framework Interface と完全に一致する実装の引用ではない。特定の Query の結果が Domain 全体で足りるなら、専用 Output を作らなくてよい。ただし 2026-10-27 の TravelPlan Find は登録済み Place の情報が必要となり、`TravelPlanFindOutput` の採用方針を決めた（[Contexts and Domain](../02-contexts-and-domain.md)）。
 
 他方、検索結果が Summary・Ranking・複合 Projection なら、Application Output として意味を持つ専用 `TravelPlanSearchResult` を定義できる。同じ Content Shape を持つ Query Result と Command Input は、独立した変更理由があるなら無理に同一型へしない。
 
@@ -211,7 +211,7 @@ Query と Command の **利用箇所の数だけ**で Domain 化しない。同�
 
 現在 `usecases/dto/TravelPlanInput.ts` は存在し、HTTP DTO とは別の Application Input である。しかしこの Repository では HTTP Request / Response DTO も既に明確な意味を持つため、`dto/` という総称は **Transfer の種類を識別しにくい**。
 
-`inputs/` / `outputs/` は Application Operation から見た Direction を表すため、検討上の第一候補とする。ただし型名は必ずしも `XxxInput` / `XxxOutput` に統一する必要はなく、`XxxSearchResult` のような意味を優先してよい。現在の `dto/` を即座に移動させる決定ではない。
+`inputs/` / `outputs/` は Application Operation から見た Direction を表すため、検討上の第一候補とする。今回の具体例では `TravelPlanFindUseCase` に対応する `TravelPlanFindOutput` を採用する。`Input` / `Output` を Application 契約の第一候補とし、他の既存型を一律に改名・移動することはまだ決めない。現在の `dto/` を即座に移動させる決定ではない。
 
 ## 4. `useXxxUseCase.ts` に class と accessor をまとめる理由と代償
 
@@ -445,7 +445,7 @@ Client が保持する User/Plan の Snapshot は変更され得る。Server の
 Server が Plan Detail とそれに関する操作可否を一緒に返し、Frontend の QueryUseCase が Application Output として適応する案：
 
 ```ts
-export interface TravelPlanFindResult {
+export interface TravelPlanFindOutput {
   readonly plan: TravelPlan
   readonly permissions: {
     readonly canUpdate: boolean
@@ -454,7 +454,7 @@ export interface TravelPlanFindResult {
 }
 ```
 
-これは **設計例であって既存 API の仕様・実装ではない**。権限情報はその Query の Snapshot。`TravelPlan` Entity 自身に User 固有の権限を埋め込む必要はない。
+これは **Permission 拡張の設計例であって既存 API の仕様・実装ではない**。`TravelPlanFindOutput` に登録済み Place 情報を添える設計と、将来の `permissions` の追加は別の判断。権限情報はその Query の Snapshot。`TravelPlan` Entity 自身に User 固有の権限を埋め込む必要はない。
 
 ```text
 Server
@@ -543,7 +543,7 @@ Domain Policy と Presentation Validation を共存させるなら、それぞ�
 
 **A. UseCase 一ファイルの境界**：module-private な class と exported `useXxxUseCase()` を同じファイルに置く現在の方式は、Dependency Isolation / Testability / Deployment の実際の要件に十分か。二ファイルに分ける Trigger を具体化できるか。
 
-**B. I/O Directory と移行方法**：`usecases/dto/TravelPlanInput.ts` を `usecases/inputs/` に移すか。複数 Operation で共有する場合にどの粒度で型を作るか。命名を `Result` / `Output` のどちらへ寄せる必要があるか。
+**B. I/O Directory と移行方法**：`usecases/dto/TravelPlanInput.ts` を `usecases/inputs/` に移すか。複数 Operation で共有する場合にどの粒度で型を作るか。具体的な TravelPlan Find の Output 命名は確定したが、他の既存型の改名・配置は未決。
 
 **C. CQ 分類の Trigger**：`queries/commands` を導入した方が読みやすい件数・責務はどの程度か。Capability 抽出とどう判断を分けるか。既存 UseCase を移す順序は必要か。
 

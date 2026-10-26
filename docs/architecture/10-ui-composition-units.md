@@ -145,6 +145,9 @@ Detail は次の Ownership とする。
 
 表示と全項目編集で外観・項目配置を共通化する `TravelPlanDetailContainer` の方向性は保持するが、**今回の実装には導入していない**。Form 切替、inline editing、Dirty / Baseline / 離脱 Modal、Server-side version check / Conflict UI、将来の独立 Visit Widget は別の具体的要求で設計する。UI 分類を理由に CQ Execution / Nuxt Navigation / Server concurrency の契約を変更しない。
 
+**2026-10-27 に採用した後続の Query Output 方針（未実装）：** `TravelPlanFindUseCase` の `TravelPlanFindOutput` が登録済み Visit の Place 情報を返す一方、追加用 Select の全候補は `PlaceListUseCase` が Server から独立に取得する（A：Detail + PlaceList）。現在 PageModel で行っている Plan / PlaceList Join を Find Output 側へ移す予定であり、現行の Query 構築・Action Guard・単一 Detail LoadingOverlay の実装と混同しない。判断理由、具体例、◎ / ○ / △ の比較は [Contexts and Domain](02-contexts-and-domain.md) を参照する。
+
+
 ## 8. 曖昧さの扱い
 
 Component / Widget は strict type hierarchy ではないため、境界例は残る。
