@@ -224,6 +224,9 @@ class PatchTransportTest(unittest.TestCase):
                 self.assertEqual(stored_patch, original_patch)
                 self.assertTrue(stored_patch.endswith(b"\n\n"))
 
+                # Actions checks out SOURCE_SHA without the local untracked
+                # file. Simulate that clean working tree before git apply.
+                (self.repository / filename).unlink()
                 self.calls.unlink(missing_ok=True)
                 env = {**self.environment, "PATCH_GZIP_BASE64": "",
                        "PATCH_BLOB_SHA": BLOB_SHA}
