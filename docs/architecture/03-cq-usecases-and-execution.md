@@ -207,6 +207,84 @@ deep: false
 
 `initial: 'server'` の Query Output は Nuxt payload を通って browser へ渡り得るため、serialize 可能かつ browser へ公開してよい Domain / Application representation でなければならない。Execution は payload 化のために Presentation representation へ変換しない。
 
+### Synchronous Factory and asynchronous Query（同期 Factory と非同期 Query）
+
+`createQueryExecution()` は **同期 Factory** であり、`QueryExecution<Output>` を取得処理の完了前に返す。内部で Nuxt `useAsyncData()` を **await せず**に呼び、`QueryUseCase.execute()` の非同期結果を `data` / `error` / `status` / `isPending` に適応する。
+
+`QueryExecution` は「取得完了後の Output」ではなく、**取得中から観測できる Reactive Execution State** である。このため、Page / PageModel は初回通信を待たずに `computed` と `watch()`、Loading / 操作可否の projection を同期的に構成できる。
+
+`async` な Query handler は `useAsyncData` の内部で実行される。一方、Factory 自身は `Promise<QueryExecution<Output>>` を返さない。`await createQueryExecution(...)` と書いても Factory が取得完了を待つようにはならない。
+
+`QueryExecution.execute()` / `refresh()` は別で、`Promise<void>` を返す非同期 Operation である。**Factory の同期性と Query の非同期性は区別する。**
+
+Factory を安易に `async` 化すると、初回 Query の並行開始方法だけでなく、後続の PageModel / Page setup や `watch()` の登録タイミングも変わる。特に通常の非同期関数の `await` 後は、Vue の active effect scope への同期的な watcher 登録を当然視できない。現在はこの追加 complexity を導入しない。
+
+### SSR, SPA Navigation and lazy（初回描画と遷移）
+
+**「Navigation を待つ」**とは、SPA で次の Page の async setup / data を待ち、**旧 Page を表示したまま遷移先の表示確定を保留する**ことを指す。JavaScript のメインスレッド全体を占有して停止する意味ではない。待たなければ、新 Page を先に表示し、その Page が `isPending` などから Loading / Error を描画する。
+
+`initial: 'server'` は内部の `server: true` に対応する。通常の **初回 URL 直接アクセス / リロード（SSR）** では、`lazy` と `useAsyncData` の `await` の有無にかかわらず、Nuxt が Query 完了を待って HTML を返す。このため、その **HTML が届く前** に同一 Page の `LoadingOverlay` を先行表示することはできない。これは SSR response の境界であり、SPA Navigation や画面内 `refresh()` の Loading とは異なる。SSR Streaming など別の配信方式は、この標準的な `useAsyncData` 契約の対象外とする。
+
+`lazy` は **自動取得の Navigation 方針**。`lazy: false` は通常 setup 中に取得を開始し、取得の Promise を await する構成では Suspense が遷移先の表示を待つ。`lazy: true` は non-blocking Navigation を明示し、client-side の自動取得を Page 読み込み後へ遅らせる。**現在の Factory は `useAsyncData` を await しないため、`lazy: false` でも SPA 遷移先の Pending / Loading が表示され得る。** `lazy: true` は Spinner 表示の必要条件ではない。
+
+Nuxt 4.6.2 での [Designer の独立比較](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/72#issuecomment-6451811047)（`server: true`、API を意図的に 3 秒遅延、初回 cache なし）は次のとおり。**この表は `useAsyncData` を直接呼んだ試験であり、`createQueryExecution` を非同期化した試験ではない。** 「直後」は setup 中の呼び出し / await の直後を指す。
+
+| `useAsyncData` 呼び出し | `lazy` | 直後の `status` | SPA 遷移中の表示 | 初回 SSR |
+| --- | --- | --- | --- | --- |
+| await なし | `false` | `pending` | 遷移先 Page + Loading | 取得完了後に HTML |
+| await なし | `true` | `idle` | 遷移先 Page + Loading | 取得完了後に HTML |
+| await あり | `false` | `success` | 旧 Page を保持して待つ | 取得完了後に HTML |
+| await あり | `true` | `idle` | 遷移先 Page + Loading | 取得完了後に HTML |
+
+`lazy: true` の `idle` は「まだ自動取得を開始していない」時点の snapshot であり、その後 `pending` になり得る。`lazy` だけで通信速度を改善するわけではない。Page の Loading が見えるかは、取得開始・遷移先の mount・応答完了のタイミングや cache の有無にも依存する。
+
+現在の同期 Factory を使う Page は、例えば次の形で **自動実行と Loading を Execution State から導出**する。
+
+```ts
+const findQuery = createQueryExecution(
+  key,
+  planFindUseCase,
+  () => planId,
+  { initial: 'server', lazy: false },
+)
+
+const isLoading = computed(() => findQuery.isPending.value)
+```
+
+`initial: 'client'`（内部は `server: false`）なら通常 SSR で自動取得しないため、初回 HTML を早く返し、hydration 後の browser 取得中に Loading を表示する構成を検討できる。ただし SSR 時は `idle` になり得るため `isPending` だけでは先行表示の条件にならず、SSR / hydration の描画一致と payload / Form 初期化を別途設計・検証する必要がある。現在の `LoadingOverlay` の native `dialog.showModal()` も mount 後の操作であり、hydration 前にモーダルを開けるわけではない。
+
+### Explicit execution, await and void（明示実行と待機）
+
+`initial: 'manual'` は自動取得を無効化する。明示実行の Promise は `lazy` にかかわらず、**caller が `await` すれば待つ**。
+
+```ts
+const findQuery = createQueryExecution(
+  key,
+  planFindUseCase,
+  () => planId,
+  { initial: 'manual' },
+)
+
+findQuery.watch({ onFailure: error => showQueryError(error) })
+
+await findQuery.execute() // 明示 Query の完了後に次の行へ進む
+```
+
+ここでの `await findQuery.execute()` は、`await useAsyncData(..., { lazy: true })` と同じ意味ではない。Page の `<script setup>` の **トップレベル**で await すると async setup / Suspense の待機条件になり、SPA 遷移先 Page 内の初回 Loading が描画される前に Query が終わる場合がある。イベントハンドラ内の await は、そのハンドラの続きを待たせるが、それだけで Page Navigation をブロックするわけではない。
+
+`void findQuery.execute()` は、明示 Query を開始して Promise の戻り値を破棄し、**caller の続きは待たない**という指定である。`void` が並行実行・キャンセル・例外処理を実装するわけではない。通常の Query failure は Nuxt AsyncData の `error` / `status` と watcher で扱うが、予期しない Promise rejection まで `void` が握りつぶすことはない。
+
+`initial: 'server'` 等ですでに自動実行される Query に、初回取得のためだけの `execute()` を追加する必要はない。意図せず自動実行と明示実行が重ならないようにする。複数の独立 Query を明示実行して両方の完了が必要な場合は、逐次 await による不要な直列化にも注意する。
+
+### Current policy and verification boundary（現行方針と検証境界）
+
+- `createQueryExecution` は **同期 Factory のまま維持**する。`initial: 'server'` と `lazy: false` の既定値も今回変更しない。
+- SSR でデータ入り HTML を返す方針と、初回 Loading を優先して client で取得する方針は別の Product / Page policy とする。Loading 表示だけを理由に全 Query を client-only 化しない。
+- Designer の `initial: 'client', lazy: true` 試作では browser の Loading は観測できた一方、Overview で **hydration mismatch** も観測された。`initial: 'manual'` + トップレベル `await execute()` の試作でも属性の hydration mismatch が観測された。いずれも一般的に常に mismatch するという意味ではなく、**現状の Page をそのまま切り替えてよい根拠にはならない**。
+- Nuxt の仕様、`useAsyncData` 直接比較、現行 QueryExecution の初回 SSR 比較、試作 Page 固有の現象を混同しない。測定条件と結果は [Implementation Notes](../implementation-notes.md#query-execution--ssr--spa-navigation-調査pr-72) に記録する。
+
+参考: [Nuxt 4.6.2 `useAsyncData` 公式ドキュメント](https://github.com/nuxt/nuxt/blob/v4.6.2/docs/4.api/2.composables/use-async-data.md#usage) / [Designer 最終報告](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/72#issuecomment-6451811047)。
+
 ## Query identity（クエリの同一性）
 
 QueryExecution の `key` は Query State の同一性。

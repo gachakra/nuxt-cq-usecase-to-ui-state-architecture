@@ -301,7 +301,13 @@ Command completion → watchCommandExecution → setup で取得した Toast →
 ```
 
 Loading の別 state を作らず、操作禁止にする UI 範囲に応じて表示範囲を選ぶ。
-初回 Query は Inline / Skeleton、領域の再取得は Local、Form 保存は Full-screen を積極的に使ってよい。
+Local / Full-screen / Skeleton 等は Page の UX policy で選ぶ。現在の TravelPlanner Sample では
+取得・再取得・保存時の Pending を各 Page の一つの Full-screen LoadingOverlay にまとめている。
+`initial: 'server'` の通常 SSR は取得完了後に HTML を返すため、直接アクセス時の
+**最初の HTML の到着前**には Page 内 LoadingOverlay は描画できない。
+SPA Navigation や refresh の Pending 表示とは分けて判断する。
+SSR・SPA Navigation・`lazy`・`await` の詳細は
+[CQ UseCases and Execution](03-cq-usecases-and-execution.md#ssr-spa-navigation-and-lazy初回描画と遷移) に記載する。
 `LoadingOverlay.vue` は default slot の対象領域を `inert` にする。Local は領域外を操作可能に保ち、
 Full-screen は browser の native modal dialog で pointer / keyboard / focus を全体で抑止する。
 `role="status"` と label を提供し、Tab / Escape を抑止、document scroll を CSS で lock する。
