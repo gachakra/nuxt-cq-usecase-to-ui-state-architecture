@@ -21,6 +21,17 @@ Designer の通常の Patch / Commit / Push 操作では、`.github/`、`.codex/
 - Designer Bot の App Permission は既存の範囲内とし、**この Named Operation に限り** `Pull requests: write` と `Contents: write` の Installation Token を発行する。他の通常 Comment / Review / PR Metadata 更新の `Contents` 権限は拡大しない。
 - `main` で承認済みの保護対象変更が PR Branch に入ることは、Designer がそのファイルを直接編集・削除・Rename できるという意味ではない。必要な事前確認・Review・PR ごとの操作許可は維持する。
 
+### 単独 Designer 作業時の順序とローカル Merge の扱い
+
+1. **先に Remote の PR Head を確認する**。必要な Commit / Push のユーザー許可を持つ場合、対象 PR の Ref / SHA を指定して `cdx-design-pr.sh update-branch` を Dispatch する。`main` の取り込みは GitHub 側で行い、Designer Bot の通常 Patch Publication を通さない。これにより保護対象 `AGENTS.md` / `.codex/` / `docs/agent/` を含む `main` の変更も、Designer が直接編集せずに取り込める。
+2. Dispatch 完了の報告だけで取り込み成功と判断しない。Workflow の完了と PR の **Remote Head SHA が実際に更新されたこと**を確認してから、独立した Designer 作業環境で `git fetch origin` して作業を継続する。
+3. Remote が進んだあと、Local Branch を安全に Fast-forward できるなら `git merge --ff-only origin/<TASK_BRANCH>` で同期する。**未コミット UI 変更を持つ場合は、それを保護したまま同期可能か確認する。** Local で先に独自の Merge Commit が作られていたり Branch が分岐していたりする場合、`reset --hard` / 強制 Push / 自動 Rebase で解決しない。
+4. **すでに Local で `main` 統合 Commit を作った場合**、`update-branch` はその Local Commit を Remote へ Push する操作ではない。Local Merge Commit の Publish まで行うには別の安全な Bot Operation が必要で、現在の Named Operation に暗黙的な任意 Push 権限はない。既存 Workflow の `--merge-main-sha` は未完了 Merge の検証経路であり、作成済みの Merge Commit を Push する API ではない。
+5. 操作や同期ができないときは、対象 PR / Remote SHA / Local Commit・未コミット変更の状態を報告し、許可されていない個人 Token・他 Bot・Force Push で Workflow を迂回しない。
+
+**この操作は GitHub App の新しい広範な Permission の追加ではなく、既存の `Contents: write` / `Pull requests: write` を使う、対象を固定した Named Operation の追加である。**
+
+
 ## Branch naming
 
 - 通常の機能実装: `feature/...`

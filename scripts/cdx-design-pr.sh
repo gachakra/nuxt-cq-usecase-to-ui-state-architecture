@@ -15,7 +15,10 @@ Options:
   --expected-head-ref <BRANCH>   Task branch; defaults to the current branch.
   --expected-head-sha <SHA>      Task commit; defaults to HEAD.
 
-update-body accepts stdin when --body-file is omitted. Only named operations
+update-body accepts stdin when --body-file is omitted. For update-branch,
+update the remote PR before merging main locally. The operation does not push
+local merge commits; after successful remote update, fetch and safely synchronize
+the local branch while preserving uncommitted changes. Only named operations
 are dispatched; credentials and GitHub API execution stay in Actions.
 USAGE
 }
