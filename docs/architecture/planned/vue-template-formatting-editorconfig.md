@@ -13,6 +13,17 @@
 - 属性の**並び替え**と**改行**は別の操作。Formatter の都合で directive / binding / handler を無闇に並び替えない。
 - **Phase 1（Template）** では `script setup` や TS/JS のコードスタイル変更を混ぜない。**Phase 2（TS/JS）** で4-space とチェーン例外の実現性を検証して適用する。CSS 並び替え、Architecture や State Semantics は両 Phase とも対象外。
 
+### 視覚設計上の動機（検証前の方向性）
+
+今回の **4-space + 適度な改行** は、フロントエンドで広く使われるスタイルへ合わせるためではなく、**人がコードの構造・意味・境界を素早く判別できるレイアウト**を探すための候補である。
+
+- **Indent = visual hierarchy**：親子のブロックや同じ階層の行を、左端の位置と余白で見分けやすくする。通常の階層では 4 spaces を第一候補にする。
+- **Line break = semantic grouping**：一行に多くの意味が密集し、横へ視線を大きく動かさなければ追えない状態を避ける。Vue の条件・繰り返し・Binding・Event、TS/JS の長い引数・Object 項目などは、意味のまとまりに沿った改行を検討する。
+- **Line length = scanning cost**：長い一行を維持するためだけにインデントを狭くしない。反対に、関係の強い短い式まで無条件に一行ずつ分割しない。80〜100文字程度は比較の出発点にできるが、厳密な最終上限を先に決めるわけではない。
+- **Whitespace = balance**：インデントを大きくするほど常に優れているわけではない。ブロックの階層表示と、同じ式の続きであるチェーン表示は別の視覚的役割を持つため、同じ幅で統一する必要があるか検証する。
+
+これらは本 Repository での **Design Hypothesis / Preference** であり、4 spaces が一般に 2 spaces より実証的に優れていると主張するものではない。Formatter の実出力と実際のコードを比較し、読みやすさの評価によって採用・調整・撤回できる。
+
 ### 代表例
 
 Before:
@@ -228,7 +239,23 @@ eslint-plugin-vue では Template Attribute / Closing Bracket について相互
 
 **A. 一般階層インデントを4 spaces**：`if` / `function` / `class` / `try` / object literal 等の階層。Vue SFC の `<script setup>` 内と通常の TS/JS Files の両方を対象にする。
 
-**B. チェーン継続行のみ+2 spaces**：Formatter で一度に管理できるかが今回の追加研究課題。例えば次が好みの**検証ターゲット**（どの Formatter がこれを出せるか未計測）。
+**B. チェーン継続行のみ+2 spaces**：これは「すべての continuation indent は 2 spaces にしたい」という目的ではない。たとえば **`plan` という短い変数名に対し、`.filter` / `.map` を4 spaces先へ置くと離れすぎて見える**ため、同じ式の連続であることが視覚的に分かる程度へ近づけたい、という **typographic balance** が主目的。
+
+```ts
+// 比較対象 A：ブロック幅とチェーン継続幅が同じ
+plan
+    .filter(...)
+    .map(...)
+
+// 比較対象 B：チェーン継続幅だけ小さくする（第一候補）
+plan
+  .filter(...)
+  .map(...)
+```
+
+ここでチェーンの2 spacesは **`plan` の式の開始位置から相対的に2 spaces**。すべての行を絶対的に2 spacesへ配置する意味ではない。Block の 4-space は維持する。
+
+ツールが独立した幅を設定できるか調べるが、**視覚的バランスを試したいという仮説を、検証前から例外なしの永続規則にしない**。たとえば長い変数名や深いネストの chain まで固定+2が見やすいかは別途比較する。次の例も好みの**検証ターゲット**（どの Formatter がこれを出せるか未計測）。
 
 ```ts
 function findActivePlanIds(plans: readonly Plan[]): string[] {
@@ -290,7 +317,7 @@ tab_width = 4
 実機比較では、最低限次のパターンを同じ初期状態・同じ Reformat 操作で観測する。
 
 1. **Block**：`function`, `if`, `try/catch` の通常の4-space。
-2. **Chain**：`return plans\n  .filter...\n  .map...` を4+2にできるか。深いネストでもベース +2 か。
+2. **Chain**：短い変数名 `plan` と長い変数名の両方について、`plan` の直下の `.filter` / `.map` が +2 と +4 でどう見えるかを比較。`return plans` や深いネストでも式の開始位置から相対的に +2 となるか確認。
 3. **Plain member access**：`obj\n  .property` をチェーンと同様に扱うか。optional `?.`、`await`、`Promise.then().catch()`、call-site / declaration chain を比較。
 4. **Non-chain continuation**：長い関数引数、array、object、`?:`, type union / generic。generic continuation=2 の副作用を調べる。
 5. **File context**：通常 `.ts`、`.js`、Vue `<script setup lang="ts">`。Vue Template / Script / Style がどの Code Style Domain を読むか確かめる。
