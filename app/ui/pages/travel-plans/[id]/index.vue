@@ -78,9 +78,14 @@ const overview = computed(() => TravelPlanDetailOverview.from(planQuery.data.val
             <h1 id="detail-page-title">旅行プラン詳細</h1>
           </div>
           <div class="detail-page__actions">
+            <!-- 再取得中も導線と幅を保つ。操作は全画面 modal の inert semantics で停止する。 -->
             <RouterLink
-                v-if="plan && planQuery.isSuccess.value"
+                v-if="plan
+                  && (planQuery.isSuccess.value || planQuery.isPending.value)
+                "
                 class="detail-page__edit-link"
+                :aria-disabled="isTravelPlanDetailPending"
+                :tabindex="isTravelPlanDetailPending ? -1 : undefined"
                 :to="{ name: RouteName.TravelPlanEdit, params: { id: plan.id } }"
             >
               編集する <span aria-hidden="true">↗</span>

@@ -603,6 +603,27 @@ describe('Place 一覧と Detail の Visit composition', () => {
     expect(placeRepository.list).toHaveBeenCalledTimes(2)
   })
 
+  it('Detail の再取得中も編集導線の DOM を保ち、操作だけを全画面 modal で停止する', async () => {
+    const page = mountPage(DetailPage)
+    await flushPromises()
+    const editLink = page.get('.detail-page__edit-link').element
+    const pending = Promise.withResolvers<TravelPlanWithPlaces>()
+    vi.mocked(repository.find).mockReturnValueOnce(pending.promise)
+
+    await findButton(page, '旅行プランを更新').trigger('click')
+    expect(page.get('.detail-page__edit-link').element).toBe(editLink)
+    expect(page.get('.detail-page__edit-link').attributes('aria-disabled')).toBe('true')
+    expect(page.get('.detail-page__edit-link').attributes('tabindex')).toBe('-1')
+    expect(page.get<HTMLDialogElement>('dialog').element.open).toBe(true)
+
+    pending.resolve(TravelPlan.createWithPlaces({ ...stored, visits: [] }))
+    await flushPromises()
+    expect(page.get('.detail-page__edit-link').element).toBe(editLink)
+    expect(page.get('.detail-page__edit-link').attributes('aria-disabled')).toBe('false')
+    expect(page.get('.detail-page__edit-link').attributes('tabindex')).toBeUndefined()
+    expect(page.get<HTMLDialogElement>('dialog').element.open).toBe(false)
+  })
+
   it('Detail の一つの更新操作で Content と Visit[] を同じ Plan GET から置き換える', async () => {
     const page = mountPage(DetailPage)
     await flushPromises()
