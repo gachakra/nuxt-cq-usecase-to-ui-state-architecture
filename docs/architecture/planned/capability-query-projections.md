@@ -20,7 +20,7 @@
 
 - **Domain 自体に意味がある関連情報**なら、`TravelPlanWithPlaces` のような Domain 派生型が自然。Query Interface を使う場合も同じ Domain 派生型を返せる。
 - **既存 Domain の不変条件・公開契約を維持したい**、または **複数 Domain の横断結果を独立して進化させたい**なら、Application 固有の Output を設ける意義がある。`TravelBudgetOverview` がその候補。
-- **取得 Port の分離**も必要なら、`TravelBudgetOverviewQuery` を定義する。一方、専用 Output を UseCase が既存 Repository の値から合成する方法も成立するため、「Domain を変更しないためには必ず Query Interface が必要」とはしない。
+- **取得 Port の分離**も必要なら、`TravelBudgetQuery` を定義する。一方、専用 Output を UseCase が既存 Repository の値から合成する方法も成立するため、「Domain を変更しないためには必ず Query Interface が必要」とはしない。
 
 ここでいう Application Output は **画面用の HTML 表現・文言・表示形式を持つ ViewModel とは別物**。予算集計という Application Operation の結果であり、純粋な表示整形は `presentation/` に置く。複合 Query の Snapshot を複数の UI が利用してもよい。
 
@@ -46,9 +46,9 @@ export interface TravelBudgetRepository {
   save(budget: TravelBudget): Promise<void>
 }
 
-// Application I/O：複合読み取り用の契約
-export interface TravelBudgetOverviewQuery {
-  find(planId: TravelPlanId): Promise<TravelBudgetOverview>
+// Application Read Port：複合読み取りを業務上の操作名で公開
+export interface TravelBudgetQuery {
+  findOverview(planId: TravelPlanId): Promise<TravelBudgetOverview>
 }
 
 // Application UseCase Output：複数 Kernel + Capability Domain の集計
@@ -67,8 +67,8 @@ export interface TravelBudgetOverview {
 ```
 
 - `TravelBudgetFindUseCase` / `TravelBudgetUpdateUseCase` は `TravelBudgetRepository` を利用する。
-- `TravelBudgetOverviewUseCase` は `TravelBudgetOverviewQuery` に依存し、集計を Application Output として公開する。HTTP / I/O は Infrastructure、Vue Reactivity は `createQueryExecution`、UI 文字列 / 表示変換は Presentation が担当。
-- 同じ Infrastructure Adapter が Repository と Query Interface の双方を implement してもよい。Interface の役割・Ownership が異なれば、必ずしも Adapter を分ける必要はない。
+- `TravelBudgetOverviewFindUseCase` は `TravelBudgetQuery` に依存し、集計を Application Output として公開する。HTTP / I/O は Infrastructure、Vue Reactivity は `createQueryExecution`、UI 文字列 / 表示変換は Presentation が担当。
+- `TravelBudgetHttpApi` が `TravelBudgetRepository` と `TravelBudgetQuery` の両 Interface を `implements` し、`find` / `save` / `findOverview` を公開してもよい。分けるのは UseCase が参照する依存契約であり、Concrete Adapter の実体や DI 登録を無理に二重化する必要はない。
 - Domain Repository は Application 固有 Output に逆依存しない。Server 側で合成するか複数 I/O を調整するか、どの Aggregate が集計ルールを持つかは具体的 Slice で決める。
 
 ```text
@@ -85,8 +85,8 @@ TravelPlanner/
       ├─ usecases/
       │  ├─ TravelBudgetFindUseCase.ts
       │  ├─ TravelBudgetUpdateUseCase.ts
-      │  ├─ TravelBudgetOverviewUseCase.ts
-      │  ├─ queries/TravelBudgetOverviewQuery.ts
+      │  ├─ TravelBudgetOverviewFindUseCase.ts
+      │  ├─ queries/TravelBudgetQuery.ts
       │  └─ outputs/TravelBudgetOverview.ts
       ├─ providers/
       ├─ infrastructure/
@@ -95,15 +95,29 @@ TravelPlanner/
 
 上記は**Owner と責務の候補**であり、Layer / Directory を一律に Scaffold する規則ではない。Capability は TravelPlan / Place の二 Kernel の公開 Domain を利用できるが、Kernel から Capability への逆方向依存は作らない。
 
+### Query Interface と Operation の命名
+
+`TravelBudgetRepository` と並べる読み取り Port は、ひとつの返却 Shape に固定した `TravelBudgetOverviewQuery` より、**Subject を揃えた `TravelBudgetQuery`** を第一候補とする。Domain-first naming により IDE で `TravelBudget` を検索した際の関連契約を辿りやすい。取得する情報の種類は **method** に表す。
+
+- `TravelBudgetRepository.find(planId)`：Domain `TravelBudget` の取得。更新用 `save` と同じ Repository 契約に属する。
+- `TravelBudgetQuery.findOverview(planId)`：Plan・Place・Budget・Expense を合成した **Application Projection** の取得。独立して永続化された `Overview` Entity が存在することは要求しない。
+- `TravelBudgetOverviewFindUseCase.execute(planId)`：その Query Port を呼ぶ CQ Query UseCase。UI 側の `createQueryExecution` や HTTP Adapter と混同しない。
+
+`findOverview` は「対象 ID を起点に、その用途に必要な読み取り結果を取得する」という Application の操作名として自然。`buildOverview` / `calculateOverview` は取得済みの要素からローカルで構築・算出する純粋処理を強く示唆するため、I/O を含む Port の名前には優先しない。`fetchOverview` も技術的な取得動詞として成立するが、この Repository の Domain-first / `Find` 語彙との整合を優先して Port には `findOverview` を使う。
+
+Concrete の `TravelBudgetHttpApi` が **両 Interface を直接実装する場合は `findOverview` を公開する必要がある**。`fetchOverview` を内部 HTTP I/O / DTO 取得 Helper の名前に使うことは可能だが、`fetchOverview` だけでは `TravelBudgetQuery.findOverview` の実装にはならない。HTTP Transport の Request / Response DTO と Zod Validation は別境界に維持する。
+
+Query Interface はひとつの UseCase や Output につき必ず別型にするものではなく、**意味がまとまる複数の読み取り Operation** を持てる。ただし、名前だけのために未使用メソッドを先行追加せず、`TravelBudgetQuery` に置く自然な操作が増えたときに増やす。逆に複数の無関係な読み取り責務を単一の巨大 Query に押し込めない。
+
 ## 3. 比較と併用
 
 | Operation | 自然な取得契約 | Output |
 | --- | --- | --- |
 | TravelPlan Detail | `TravelPlanRepository.find` | `TravelPlanWithPlaces`（Domain 派生） |
 | Budget 自体の取得・変更 | `TravelBudgetRepository` | `TravelBudget`（Domain） |
-| 場所別費用と予算・残額の横断集計 | `TravelBudgetOverviewQuery` | `TravelBudgetOverview`（Application 固有 Projection） |
+| 場所別費用と予算・残額の横断集計 | `TravelBudgetQuery` | `TravelBudgetOverview`（Application 固有 Projection） |
 
-Query Interface と Domain 拡張は排他的ではない。例として `TravelBudgetQuery.find(): Promise<TravelBudget>` のように、Domain 型を返す別の読み取り Port も構成できる。**Repository が存在するから Query Interface は不要**、**Query Interface が存在するから Repository をなくす**、という規則は採用しない。
+Query Interface と Domain 拡張は排他的ではない。例として `TravelBudgetQuery.findBudget(planId): Promise<TravelBudget>` のような Domain 型を返す追加の読み取り Operation も構成できる（このメソッド自体は将来の選択肢）。**Repository が存在するから Query Interface は不要**、**Query Interface が存在するから Repository をなくす**、という規則は採用しない。
 
 ## 4. 実装時に検証すること
 
