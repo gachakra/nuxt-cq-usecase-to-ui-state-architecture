@@ -81,9 +81,9 @@ async function refreshPlaces(): Promise<void> {
         <span>場所の一覧を読み込めませんでした。右上の更新ボタンから再試行できます。</span>
       </div>
       <p v-if="isLoading" class="loading-status" role="status">
-          <LoadingIndicator :size="36" />
-          <span>場所を読み込んでいます…</span>
-        </p>
+        <LoadingIndicator :size="36" />
+        <span>場所を読み込んでいます…</span>
+      </p>
       <p v-if="isEmpty">登録された場所はまだありません。</p>
       <ul v-if="places?.length" class="place-list" aria-label="登録された場所">
         <li v-for="place in places" :key="place.id">

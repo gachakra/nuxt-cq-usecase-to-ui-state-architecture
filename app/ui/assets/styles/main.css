@@ -479,10 +479,6 @@ a {
   to { transform: rotate(360deg); }
 }
 
-@keyframes pulse {
-  50% { opacity: 0.6; }
-}
-
 @media (max-width: 820px) {
   .hero {
     gap: 44px;

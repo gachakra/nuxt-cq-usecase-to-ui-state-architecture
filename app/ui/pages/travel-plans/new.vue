@@ -158,9 +158,9 @@ function orderDates(): void {
             </div>
           </fieldset>
           <p v-if="placeQuery.isPending.value" class="loading-status" role="status">
-          <LoadingIndicator :size="36" />
-          <span>場所を読み込んでいます…</span>
-        </p>
+            <LoadingIndicator :size="36" />
+            <span>場所を読み込んでいます…</span>
+          </p>
           <div v-if="placeQuery.isError.value" class="message message--error" role="alert">
             <span>場所の一覧を読み込めませんでした。入力を保持したまま再試行できます。</span>
             <Button :disabled="!canRetryPlaces" @click="retryPlaces">場所をもう一度読み込む</Button>
