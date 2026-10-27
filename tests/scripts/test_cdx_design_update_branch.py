@@ -121,6 +121,7 @@ class DesignUpdateBranchTest(unittest.TestCase):
         for override in (
             {"EXPECTED_HEAD_SHA": ""},
             {"EXPECTED_HEAD_SHA": "bad"},
+            {"EXPECTED_HEAD_REF": ""},
             {"EXPECTED_HEAD_REF": "", "EXPECTED_HEAD_SHA": ""},
             {"BASE_BRANCH": "develop"},
             {"PATCH_GZIP_BASE64": "payload"},
@@ -131,6 +132,25 @@ class DesignUpdateBranchTest(unittest.TestCase):
                 result = self.run_script(APPLY, "--validate-only", **override)
                 self.assertEqual(result.returncode, 64, result.stderr)
                 self.assertEqual(self.calls(), [])
+
+    def test_reserved_head_branch_rejected_even_with_matching_expected_ref_and_sha(self):
+        # 実際に PR が示す更新先を照合する。期待 Selector 自体が正しくても
+        # main/master を Designer の新経路から更新してはならない。
+        for reserved in ("main", "master"):
+            with self.subTest(head=reserved):
+                self.snapshot["head"]["ref"] = reserved
+                result = self.run_script(APPLY, EXPECTED_HEAD_REF=reserved)
+                self.assertEqual(result.returncode, 65, result.stderr)
+                self.assertEqual(self.calls(), [
+                    ["api", "--method", "GET", "repos/acme/demo/pulls/72"]
+                ])
+
+    def test_direct_dispatch_without_ref_is_rejected_before_token(self):
+        # Worktree Helper を使わずに operation を直接 Dispatch しても、
+        # Ref が欠けることを許さない。SHA だけは Task 認可の代替ではない。
+        result = self.run_script(APPLY, "--validate-only", EXPECTED_HEAD_REF="")
+        self.assertEqual(result.returncode, 64, result.stderr)
+        self.assertEqual(self.calls(), [])
 
     def test_wrong_identity_or_auth_failure_never_mutates(self):
         for slug in ("gachakra-cdx-develop", "other"):

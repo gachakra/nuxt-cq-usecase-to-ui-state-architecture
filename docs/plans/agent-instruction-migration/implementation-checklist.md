@@ -10,6 +10,21 @@
 - `docs/agent/README.md` に正式 Owner 候補への導線を追加した。新しい Bot 経路・権限の追加や Workflow の変更は行っていない。
 - 差分の原文一致は Source `main@a3de36271527cb77e9796b7bd0a22232da49539c` を基準に機械的に確認する。Root 起動時の Bytes が減少したとの主張はしない。
 
+## 第二段階 — Designer PR `update-branch` と旧操作契約の整合
+
+第1段階の「Workflow / Helper を変更していない」は **`34a4231` 時点の履歴記録**であり、この PR 全体についての説明ではない。第二段階では `.github/workflows/cdx-design.yml`、`scripts/cdx-design-pr.sh`、`scripts/cdx-design-pr-apply.sh`、関連 Test と Orchestration 文書を変更した。
+
+| 検証対象 | この段階の契約 | 状況 |
+|---|---|---|
+| Designer 専用 `update-branch` | GitHub の PR Branch 更新 API に限定。通常の Designer Patch Publication とは別経路 | 実装、静的確認済み |
+| 権限 Scope | `update-branch` だけ `Contents: write`、`Pull requests: write`。App 全体の権限追加なし | Unit Test / CI を確認、実 App E2E は未実施 |
+| Head の安全境界 | 同一 Repo・Base `main`・Open・未 Merge・**Ref と SHA 両方必須**・`head.ref=main/master` 拒否 | Fixture 回帰 Test を追加、独立レビュー再確認待ち |
+| Task Authorization | Designer の作業 Task に属し、ユーザー許可のある PR かは呼出側が確認。Workflow は Repository / Ref / SHA 等のみを機械的に照合 | 運用文書と実際の保証範囲を明確化 |
+| 保護パス | `.github/`、`.codex/`、`scripts/`、`AGENTS.md`、`docs/agent/` の通常 Patch Publication Guard を変更しない | 既存 Guard 回帰 Test を維持 |
+| Remote-first / Local State | Remote PR で先に `main` 取り込み→成功と Remote SHA 確認→未 Commit UI 作業を守って同期。Local Merge Commit の自動 Push ではない | 手順記載、実操作 E2E は未実施 |
+| 既存 GitHub Operation の原文 | `main@a3de362` の原文は Owner に保持し、追加 Named Operation と分ける | 文字列一致を確認、詳細 Ownership 照合は継続 |
+| Root の本番短縮 | 旧 `AGENTS.md` の規則を削除せず、Must Read / 権限・例外の検証後に実行 | **未実施** |
+
 ## Clause-to-owner / 必須の確認項目
 
 | 移動対象・Rule ID | 原文位置（移行元の Base） | 新 Owner | 判定前に残す必要のある条件・例外 | Status |
@@ -33,7 +48,7 @@
 5. Source の条文から新 Owner への移行が完成するまで、**Root の GitHub 許可・禁止規則を削除しない**。短縮は本 PR の次の差分として独立確認を受ける。
 6. 新規 Session の自動読込や利用量改善は実測がない限り「未確認」とする。Test/Build 回数制限や Reviewer の独立性の縮小は行わない。
 
-## 初期ファイルの確認
+## 初期ファイルの確認（第1段階時点の履歴）
 
 - 源 `AGENTS.md` の Branch と GitHub 関連本文を完全に複製しており、新 Owner 文書の節・条文を省略しない。
 - 新規 Owner の Markdown relative link と `docs/agent/README.md` のリンクを確認する。

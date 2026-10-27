@@ -79,10 +79,10 @@ for field in BRANCH_NAME SOURCE_SHA MERGE_MAIN_SHA EXPECTED_TREE_SHA COMMIT_MESS
     exit 64
   fi
 done
-# Update branch は GitHub 側で commit を作る operation であるため、
-# 単なる ref anchor だけではなく現在の HEAD SHA に一致する要求を必須とする。
-if [[ "$PR_OPERATION" == 'update-branch' && -z "$EXPECTED_HEAD_SHA" ]]; then
-  echo 'update-branch requires the exact current expected head SHA.' >&2
+# update-branch は新規 Commit を作る書き込みであるため、事前に両 Selector を固定する。
+# 既存の他 PR lifecycle operation（少なくとも一方で anchoring）とは区別する。
+if [[ "$PR_OPERATION" == 'update-branch' && ( -z "$EXPECTED_HEAD_REF" || -z "$EXPECTED_HEAD_SHA" ) ]]; then
+  echo 'update-branch requires both the expected task head ref and exact current head SHA.' >&2
   exit 64
 fi
 if [[ "${CREATE_PULL_REQUEST:-false}" != 'false' ]]; then
@@ -149,11 +149,14 @@ case "$PR_OPERATION" in
   close) gh api --method PATCH "$endpoint" --raw-field 'state=closed' --jq "$summary" ;;
   reopen) gh api --method PATCH "$endpoint" --raw-field 'state=open' --jq "$summary" ;;
   update-branch)
-    # Base 取り込みは patch publication とは異なる専用の GitHub Operation。
-    # main からの統合に限り、Designer の保護パス自体の編集権限は与えない。
+    # Base 取り込みは patch publication とは異なる専用 Operation。
+    # 実際の更新先 head.ref が予約 Branch の場合は、認証された SHA と一致しても拒否する。
+    # Designer の通常 Publication にある main/master 禁止を API 経路にも適用する。
+    actual_head_ref="$(jq -r '.head.ref' <<< "$snapshot")"
     if [[ "$(jq -r '.state' <<< "$snapshot")" != 'open' \
-       || "$(jq -r '.base.ref' <<< "$snapshot")" != 'main' ]]; then
-      echo 'update-branch requires an open same-repository PR targeting main.' >&2
+       || "$(jq -r '.base.ref' <<< "$snapshot")" != 'main' \
+       || "$actual_head_ref" == 'main' || "$actual_head_ref" == 'master' ]]; then
+      echo 'update-branch requires an open PR targeting main with a non-reserved head ref.' >&2
       exit 65
     fi
     gh api --method PUT "$endpoint/update-branch" \
