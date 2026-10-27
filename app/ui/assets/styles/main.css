@@ -428,10 +428,19 @@ a {
   width: 20px;
 }
 
+.loading-status {
+  align-items: center;
+  color: var(--ink-soft);
+  display: flex;
+  gap: 14px;
+  min-height: 56px;
+}
+
 .plan-skeleton {
   align-items: center;
-  animation: pulse 1.6s ease-in-out infinite;
   background: var(--paper-deep);
+  flex-direction: column;
+  gap: 16px;
   border-radius: 20px;
   color: var(--ink-soft);
   display: flex;

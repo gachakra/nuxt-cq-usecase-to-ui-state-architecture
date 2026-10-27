@@ -12,6 +12,7 @@ import { createCommandExecution } from '~/framework/cq-execution/command/createC
 import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
 import Button from '~/ui/parts/Button.vue'
 import { ButtonVariant } from '~/ui/parts/ButtonVariant'
+import LoadingIndicator from '~/ui/parts/LoadingIndicator.vue'
 import LoadingOverlay from '~/ui/parts/LoadingOverlay.vue'
 import { Toast } from '~/ui/support/feedback/Toast'
 import { RouteName } from '~/ui/support/navigation/RouteName'
@@ -169,8 +170,10 @@ async function saveTitle(): Promise<void> {
       <div
         v-if="isFetching && !plan"
         class="plan-skeleton"
+        role="status"
         aria-live="polite"
       >
+        <LoadingIndicator />
         <span>旅程を読み込んでいます…</span>
       </div>
 

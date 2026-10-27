@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 
+import LoadingIndicator from '~/ui/parts/LoadingIndicator.vue'
+
 /**
  * active は呼び出し側が Execution.isPending 等から導出する。
  * default slot の領域を inert にし、fullScreen では native modal dialog の
@@ -101,8 +103,10 @@ onBeforeUnmount(() => {
       aria-live="polite"
       tabindex="-1"
     >
-      <span class="loading-overlay__spinner" aria-hidden="true" />
-      <span>{{ label }}</span>
+      <div class="loading-overlay__status">
+        <LoadingIndicator />
+        <span>{{ label }}</span>
+      </div>
     </div>
 
     <dialog
@@ -115,7 +119,7 @@ onBeforeUnmount(() => {
       @keydown.tab.prevent
     >
       <div class="loading-overlay__status" role="status" aria-live="polite">
-        <span class="loading-overlay__spinner" aria-hidden="true" />
+        <LoadingIndicator />
         <span :id="labelId">{{ label }}</span>
       </div>
     </dialog>
@@ -143,7 +147,7 @@ onBeforeUnmount(() => {
 }
 
 .loading-overlay__local {
-  background: rgba(247, 244, 235, 0.92);
+  background: rgba(33, 49, 43, 0.18);
   border-radius: inherit;
   inset: 0;
   min-height: 100px;
@@ -180,17 +184,11 @@ onBeforeUnmount(() => {
 
 .loading-overlay__status {
   background: var(--cream, #f7f4eb);
+  border: 1px solid var(--line);
   border-radius: 16px;
-  padding: 32px;
-}
-
-.loading-overlay__spinner {
-  animation: overlay-spin 0.8s linear infinite;
-  border: 3px solid rgba(82, 109, 92, 0.25);
-  border-radius: 50%;
-  border-top-color: var(--moss, #526d5c);
-  height: 32px;
-  width: 32px;
+  box-shadow: 0 16px 48px rgba(33, 49, 43, 0.12);
+  padding: 24px 32px;
+  text-align: center;
 }
 
 /* CSS による lock は複数 dialog の重複 / unmount にも追従し、元の inline style を変更しない。 */
@@ -199,11 +197,4 @@ onBeforeUnmount(() => {
   overflow: hidden;
 }
 
-@keyframes overlay-spin {
-  to { transform: rotate(360deg); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .loading-overlay__spinner { animation: none; }
-}
 </style>

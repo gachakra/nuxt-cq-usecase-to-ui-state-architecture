@@ -24,6 +24,7 @@ describe('LoadingOverlay', () => {
     expect(wrapper.get('.loading-overlay__content').attributes('inert')).toBeDefined()
     expect(wrapper.get('.loading-overlay__local').attributes('role')).toBe('status')
     expect(wrapper.get('.loading-overlay__local').text()).toBe('再取得中')
+    expect(wrapper.get('.loading-overlay__local').findAll('.loading-indicator__circle')).toHaveLength(7)
     expect(document.activeElement).toBe(wrapper.get('.loading-overlay__local').element)
     expect(wrapper.get('dialog').element.open).toBe(false)
     outside.focus()
@@ -51,6 +52,7 @@ describe('LoadingOverlay', () => {
     expect(dialog.open).toBe(true)
     expect(wrapper.find('.loading-overlay__local').exists()).toBe(false)
     expect(dialog.getAttribute('aria-modal')).toBe('true')
+    expect(wrapper.get('.loading-overlay__dialog').findAll('.loading-indicator__circle')).toHaveLength(7)
     const labelId = dialog.getAttribute('aria-labelledby')!
     expect(document.getElementById(labelId)?.textContent).toBe('保存しています')
 

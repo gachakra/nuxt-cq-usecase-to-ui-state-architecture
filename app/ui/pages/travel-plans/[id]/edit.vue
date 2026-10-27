@@ -12,6 +12,7 @@ import { createCommandExecution } from '~/framework/cq-execution/command/createC
 import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
 import Button from '~/ui/parts/Button.vue'
 import { ButtonVariant } from '~/ui/parts/ButtonVariant'
+import LoadingIndicator from '~/ui/parts/LoadingIndicator.vue'
 import LoadingOverlay from '~/ui/parts/LoadingOverlay.vue'
 import { Toast } from '~/ui/support/feedback/Toast'
 import { RouteName } from '~/ui/support/navigation/RouteName'
@@ -199,7 +200,10 @@ function orderDates(): void {
             もう一度読み込む
           </Button>
         </div>
-        <p v-if="isFetching" role="status">旅行プランを読み込んでいます…</p>
+        <p v-if="isFetching" class="loading-status" role="status">
+          <LoadingIndicator :size="36" />
+          <span>旅行プランを読み込んでいます…</span>
+        </p>
 
         <LoadingOverlay :active="isFetching && planFindQuery.hasData.value" label="旅行プランを読み込んでいます…">
           <form id="travel-plan-content-form" class="edit-form" @submit.prevent="savePlan">
@@ -249,7 +253,10 @@ function orderDates(): void {
             </fieldset>
           </form>
         </LoadingOverlay>
-        <p v-if="placeListQuery.isPending.value" role="status">場所を読み込んでいます…</p>
+        <p v-if="placeListQuery.isPending.value" class="loading-status" role="status">
+          <LoadingIndicator :size="36" />
+          <span>場所を読み込んでいます…</span>
+        </p>
         <div v-if="placeListQuery.isError.value" class="message message--error" role="alert">
           <span>場所の一覧を読み込めませんでした。入力を保持したまま再試行できます。</span>
           <Button :disabled="!canRetryPlaces" @click="retryPlaces">場所をもう一度読み込む</Button>
