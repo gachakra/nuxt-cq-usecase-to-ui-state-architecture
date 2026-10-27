@@ -22,7 +22,7 @@ case "${PR_OPERATION:-}" in
       exit 64
     fi
     ;;
-  update-body|ready-for-review|convert-to-draft|close|reopen)
+  update-body|ready-for-review|convert-to-draft|update-branch|close|reopen)
     if [[ -n "$PR_TITLE" ]]; then
       echo 'A title is only accepted for create or update-title.' >&2
       exit 64
@@ -79,6 +79,12 @@ for field in BRANCH_NAME SOURCE_SHA MERGE_MAIN_SHA EXPECTED_TREE_SHA COMMIT_MESS
     exit 64
   fi
 done
+# Update branch は GitHub 側で commit を作る operation であるため、
+# 単なる ref anchor だけではなく現在の HEAD SHA に一致する要求を必須とする。
+if [[ "$PR_OPERATION" == 'update-branch' && -z "$EXPECTED_HEAD_SHA" ]]; then
+  echo 'update-branch requires the exact current expected head SHA.' >&2
+  exit 64
+fi
 if [[ "${CREATE_PULL_REQUEST:-false}" != 'false' ]]; then
   echo 'Use the named create operation for PR lifecycle creation.' >&2
   exit 64
@@ -128,7 +134,7 @@ if [[ -n "$EXPECTED_HEAD_SHA" && "$(jq -r '.head.sha' <<< "$snapshot")" != "$EXP
 fi
 
 case "$PR_OPERATION" in
-  close|reopen|ready-for-review|convert-to-draft)
+  close|reopen|ready-for-review|convert-to-draft|update-branch)
     if [[ "$(jq -r '.merged' <<< "$snapshot")" != 'false' ]]; then
       echo "Refusing to change the state of merged PR #${PR_NUMBER}." >&2
       exit 65
@@ -142,6 +148,18 @@ case "$PR_OPERATION" in
   update-body) gh api --method PATCH "$endpoint" --raw-field "body=$PR_BODY" --jq "$summary" ;;
   close) gh api --method PATCH "$endpoint" --raw-field 'state=closed' --jq "$summary" ;;
   reopen) gh api --method PATCH "$endpoint" --raw-field 'state=open' --jq "$summary" ;;
+  update-branch)
+    # Base 取り込みは patch publication とは異なる専用の GitHub Operation。
+    # main からの統合に限り、Designer の保護パス自体の編集権限は与えない。
+    if [[ "$(jq -r '.state' <<< "$snapshot")" != 'open' \
+       || "$(jq -r '.base.ref' <<< "$snapshot")" != 'main' ]]; then
+      echo 'update-branch requires an open same-repository PR targeting main.' >&2
+      exit 65
+    fi
+    gh api --method PUT "$endpoint/update-branch" \
+      --raw-field "expected_head_sha=$EXPECTED_HEAD_SHA" \
+      --jq '{message: .message, url: .url}'
+    ;;
   ready-for-review|convert-to-draft)
     if [[ "$(jq -r '.state' <<< "$snapshot")" != 'open' ]]; then
       echo 'Ready / Draft changes require an open PR.' >&2

@@ -8,7 +8,7 @@ Usage:
   bash scripts/cdx-design-pr.sh create --title "<TITLE>" [--body-file <FILE>] [--draft] [--base <BRANCH>] [options]
   bash scripts/cdx-design-pr.sh update-title <PR_NUMBER> --title "<TITLE>" [options]
   bash scripts/cdx-design-pr.sh update-body <PR_NUMBER> --body-file <FILE> [options]
-  bash scripts/cdx-design-pr.sh <ready-for-review|convert-to-draft|close|reopen> <PR_NUMBER> [options]
+  bash scripts/cdx-design-pr.sh <ready-for-review|convert-to-draft|update-branch|close|reopen> <PR_NUMBER> [options]
 
 Options:
   --ref <BRANCH>                 Workflow ref; defaults to main.
@@ -22,7 +22,7 @@ USAGE
 
 operation="${1:-}"
 case "$operation" in
-  create|update-title|update-body|ready-for-review|convert-to-draft|close|reopen) ;;
+  create|update-title|update-body|ready-for-review|convert-to-draft|update-branch|close|reopen) ;;
   *) usage >&2; exit 64 ;;
 esac
 shift

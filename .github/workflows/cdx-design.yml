@@ -23,6 +23,7 @@ on:
           - update-body
           - ready-for-review
           - convert-to-draft
+          - update-branch
           - close
           - reopen
           - review
@@ -664,9 +665,9 @@ jobs:
           client-id: ${{ vars.CDX_DESIGN_CLIENT_ID }}
           private-key: ${{ secrets.CDX_DESIGN_PRIVATE_KEY }}
           permission-pull-requests: write
-          # create の refs 参照には read、他 author の Ready / Draft 変更には write が必要。
+          # create の refs 参照には read、Ready / Draft と Designer の限定的 main 取込みには write が必要。
           # 既存 App permission 内で operation ごとに絞り、他の管理操作には付与しない。
-          permission-contents: ${{ inputs.operation == 'create' && 'read' || (inputs.operation == 'ready-for-review' || inputs.operation == 'convert-to-draft') && 'write' || '' }}
+          permission-contents: ${{ inputs.operation == 'create' && 'read' || (inputs.operation == 'ready-for-review' || inputs.operation == 'convert-to-draft' || inputs.operation == 'update-branch') && 'write' || '' }}
 
       - name: Apply task-associated pull request operation
         env:

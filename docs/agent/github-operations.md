@@ -10,6 +10,17 @@
 
 ---
 
+## Designer PR の `update-branch` — 最新 `main` の取り込み専用
+
+Designer の通常の Patch / Commit / Push 操作では、`.github/`、`.codex/`、`scripts/`、ルート `AGENTS.md`、`docs/agent/` は引き続き**変更禁止**とする。この制限を緩めずに、**同一 Repository の Designer 作業 PR に限って、GitHub が最新 `main` をその PR Head へ取り込む**操作を別の Named Operation として許可する。
+
+- 操作は `bash scripts/cdx-design-pr.sh update-branch <PR_NUMBER> --expected-head-ref <HEAD_BRANCH> --expected-head-sha <40文字SHA>`。対象 Worktree 上の task branch と HEAD が一致するときは両 Selector を省略可能。別 Worktree や Detached HEAD から対象 PR を扱う場合は両 Selector を明示する。
+- `scripts/cdx-design-pr.sh` は `.github/workflows/cdx-design.yml` に `operation=update-branch` と PR Number、Expected Head Ref / SHA のみを dispatch する。必要なときは `--ref <WORKFLOW_REVISION>` で Workflow Revision を指定できるが、この値は変更対象 PR の Head Selector ではない。
+- Workflow は App Token 発行前に Named Operation と非 Secret Input を検査し、発行後に対象 PR の Repository、期待 Head Ref / SHA、`state=open`、`merged=false`、`base.ref=main` を検証する。`expected_head_sha` はこの操作では**必須**（40文字の厳密な値）。他 Repository / Fork、閉鎖済み PR、違う Base、SHA の変わった PR は拒否する。
+- GitHub `PUT /repos/{owner}/{repo}/pulls/{pull_number}/update-branch` に `expected_head_sha` を渡し、GitHub 側で最新 Base を統合する。Workflow は Arbitrary Merge / Push / Rebase / Force Push を行わない。競合・Base 変更・SHA 競合・Permission Error は失敗として扱い、別の Identity や Token で迂回しない。
+- Designer Bot の App Permission は既存の範囲内とし、**この Named Operation に限り** `Pull requests: write` と `Contents: write` の Installation Token を発行する。他の通常 Comment / Review / PR Metadata 更新の `Contents` 権限は拡大しない。
+- `main` で承認済みの保護対象変更が PR Branch に入ることは、Designer がそのファイルを直接編集・削除・Rename できるという意味ではない。必要な事前確認・Review・PR ごとの操作許可は維持する。
+
 ## Branch naming
 
 - 通常の機能実装: `feature/...`
