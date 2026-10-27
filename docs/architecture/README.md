@@ -72,7 +72,7 @@ watch
 3. [CQ UseCases and Execution](03-cq-usecases-and-execution.md)
    - Query / Command、Execution の実行特性、watcher、SSR / hydration、同一性
 4. [Presentation and UI](04-presentation-and-ui.md)
-   - Presenter、ViewModel / Form、Converter、Presentation State、PageModel、Widget
+   - Presenter、ViewModel / Form、Converter、Presentation State、PageModel、UI 構成概説
 5. [Transport and API Boundary](05-transport-and-api-boundary.md)
    - HTTP、Zod schema、DTO、HttpApiClient、Nitro、SSR での認証情報引き継ぎ
 6. [Errors and Traceability](06-errors-and-traceability.md)
@@ -83,6 +83,8 @@ watch
    - Context 間の組み合わせ、Port / Adapter、Event、Auth、Observability
 9. [Coding and Module Conventions](09-coding-and-module-conventions.md)
    - 明示 import、composables 非採用、命名、ファイル責務、ドキュメント
+10. [UI Composition Units](10-ui-composition-units.md)
+    - Part / Component / Widget / Page、Ownership、分類例、議論の変遷
 
 採用済み API の検討経緯は [CQ Execution Public API](planned/execution-public-api.md) に残す。
 現在の契約は [CQ UseCases and Execution](03-cq-usecases-and-execution.md) を参照する。

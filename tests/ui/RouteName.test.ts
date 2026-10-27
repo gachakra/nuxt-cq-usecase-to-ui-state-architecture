@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-import { RouteName } from '~/ui/navigation/RouteName'
+import { RouteName } from '~/ui/support/navigation/RouteName'
 
 /**
  * Nuxt の静的 route name 抽出を壊さず、Navigation の定数と Page 定義の乖離を検知する。

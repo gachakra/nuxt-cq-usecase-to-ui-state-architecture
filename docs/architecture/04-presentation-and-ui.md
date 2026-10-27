@@ -15,7 +15,7 @@ app/ui/
 ## Route Name と Navigation（ルート名と遷移）
 
 Page / Route の所有者は `app/ui/`。画面遷移の named route は
-`app/ui/navigation/RouteName.ts` の `as const` Object + 同名 Literal Union Type に集約し、
+`app/ui/support/navigation/RouteName.ts` の `as const` Object + 同名 Literal Union Type に集約し、
 `RouterLink` / `NuxtLink` / `navigateTo` から `RouteName.TravelPlanDetail` のように参照する。
 
 Nuxt `definePageMeta({ name: '...' })` の route name は build-time extraction のため、
@@ -277,11 +277,11 @@ Feedback ref 自体は禁止せず、今回不要になった ref と `onDataUpd
 | Detail | 右上に一つの更新アイコン。Content と Visit[] を同じ Plan Query から更新。Visit Add / Remove 成功後の必須同期も維持 |
 | Create / Edit | 初回 Plan / Place 取得（Create は Place のみ）、入力を保持する Place Retry、失敗後の保存再送 |
 | Edit の Plan | 初回失敗時だけ Retry。編集中の手動 refresh は提供しない |
-| Detail Visit Widget | Place の取得失敗・未知 Place の Retry。親 Plan を無条件に再取得しない |
+| Detail の Visits Component | PageModel の Place Retry Action を利用。候補一覧の取得失敗は Place Query のみで回復し、Find の登録済み Visit 表示・削除は維持する。登録済み Place の欠落は Find failure として Plan refresh で回復する |
 
 旅行プラン一覧・場所一覧・詳細の更新アイコンは共通の `RefreshButton` を使い、再取得中は処理中表示と操作抑止を行う。
 Page の handler guard と Command 成功後の必須同期は区別し、後者を pending guard で捨てない。
-Overview / Create / Edit と Visit Widget に平常時の常設更新 UI は持たず、Visit Input の refresh props / emit も追加しない。Create / Edit の
+Overview / Create / Edit と Detail の Visits 領域に平常時の常設更新 UI は持たず、Visit Input の refresh props / emit も追加しない。Create / Edit の
 未知 Place の選択を暗黙に消去せず、利用者による明示削除後に保存を許す。
 Query 再取得の通常入口は対象の `QueryExecution.refresh()`。`refreshNuxtData` / `app:data:refresh`
 の未使用経路への防御を各 Page に追加しない。例外が必要になれば key・発火元・Form 上書き方針を明示する。
@@ -292,7 +292,7 @@ read-only `errorMessage` API と将来の比較案は
 
 ## UI feedback（Loading / Toast）
 
-共通 Component は role で命名し、`App` prefix は必須にしない。`Button.vue` / `ButtonVariant.ts` は
+共通 Part は `app/ui/parts/` が所有し、role で命名する。`App` prefix は必須にしない。`Button.vue` / `ButtonVariant.ts` は
 native button の type / click / submit / disabled / busy / slot を保ち、CSS は `.ui-button` とする。
 
 ```text
@@ -314,9 +314,11 @@ handler で抑止する。入力・保存・再取得は別の操作であり、
 入力不可と混同しない。項目ごとの操作では対象を受け取る predicate を共有してよい。
 
 Global Toast の state owner はライブラリでよい。現在は `vue3-toastify` 0.2.9 を採用し、
-`app/ui/feedback/Toast` が UI 用の薄い API / DI boundary を提供する。
+`app/ui/support/feedback/Toast` が UI 用の薄い API / DI boundary を提供する。
 独自 ToastStore / ToastHost / Toast component は追加しない。`app/plugins/toast.client.ts` が browser で
 生成・初期化・登録し、library 自身が body に rendering container を作る。`app.vue` に ToastContainer は置かない。
+同じ client plugin から `vue3-toastify/dist/index.css` を明示 import し、通知 container の fixed 配置と icon のサイズを適用する。
+Nuxt の global `css` 設定はアプリ固有の `main.css` のみとし、library stylesheet を二重に登録しない。
 SSR の provider 未登録は stateless no-op とし、server runtime では library を初期化しない。
 新しい browser app の初期化と app unmount で library の通知を終了し、空の state で始める。
 
@@ -329,7 +331,7 @@ stateless no-op、client では `Error('Toast provider is not registered in the 
 隠さない。Error は app の配線ミスを表す native `Error`。通知ごとの `ToastNotificationOptions` は維持し、
 旧 `ToastNotifications` alias は公開しない。
 
-`app/ui/feedback/createToastAdapter.ts` は `vue3-toastify` を `Toast` contract へ適応する実装を生成する。
+`app/ui/support/feedback/createToastAdapter.ts` は `vue3-toastify` を `Toast` contract へ適応する実装を生成する。
 browser app 初期化時に一度だけ呼び、既存通知の終了、`app.use` による初期化、`app.onUnmount` の
 cleanup 登録を伴う。`Toast.use()` は登録済み API の取得に留め、factory を呼ばない。
 
@@ -413,17 +415,18 @@ users/[id]/edit.vue
 
 Dynamic parameter を機械的に `Id` として名前へ含めず、意味上の目的 へ normalize してよい。
 
-## Widget（再利用可能な機能UI）
+## UI composition units（Part / Component / Widget / Page）
 
-Widget は複数の UI 部品を組み合わせた 再利用可能な functional UI unit。
+UI の構成単位の分類・Ownership・命名・境界例は **[UI Composition Units](10-ui-composition-units.md)** を Source of Truth とする。
 
-```text
-app/ui/widgets/
-```
+- **Part**：機能固有の名前を持たない汎用 UI primitive / interaction mechanism。
+- **Component**：Page / Widget の UI を分割し、親の Model / State / Action を受け取って表現することが多い単位。Interaction も持ってよい。
+- **Widget**：名前のある機能を集合・構成し、独立した配置を志向する単位。必要なら WidgetModel / Query / Command を所有するが必須ではない。
+- **Page**：Route 固有の UI composition / orchestration。必要なら PageModel を利用する。
 
-単なる 視覚的な基本部品 は Component。Route-specific orchestration は Page / PageModel。Context 固有の representation / adaptation は Context Presentation が owner。
+Component は分割、Widget は集合の結果となることが多いが、strict hierarchy ではない。UI scope や responsibility を優先し、通信や操作の有無・入力が ID か Model かでは機械的に分類しない。
 
-Widget を Domain / Application logic の新しい逃げ場にしない。UseCase / Execution / Presentation API を利用して UI 構成 を行う。
+TravelPlanner は Part を `app/ui/parts/`、親の画面領域を表現する Component を `app/ui/components/` へ配置する。Detail Page は近傍の PageModel で Plan / Place Query と Visit Commands を所有し、Context Presentation の `TravelPlanDetailOverview` を computed で導出する。Details / Visits は初回 Pending から mount する兄弟 Component とし、Loading は active で制御する。Detail / Edit 共通 Container と Form 切替は後続の対象である。
 
 ## App-wide stores（アプリ全体の共有ストア）
 

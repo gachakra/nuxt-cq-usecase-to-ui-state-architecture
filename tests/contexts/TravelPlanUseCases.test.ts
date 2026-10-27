@@ -29,7 +29,7 @@ import type { QueryUseCase } from '~/framework/cq-execution/usecases/QueryUseCas
 import { AppError } from '~/framework/error/AppError'
 import { HttpApiError } from '~/support/Http/errors/HttpApiError'
 
-const plan = TravelPlan.create({
+const plan = TravelPlan.createWithPlaces({
   destination: '直島',
   endDate: '2026-10-14',
   highlights: ['美術館'],
@@ -43,7 +43,7 @@ const plan = TravelPlan.create({
 describe('TravelPlan UseCases', () => {
   it('returns a plan through the query UseCase', async () => {
     const repository = repositoryStub()
-    const findById = vi.spyOn(repository, 'findById')
+    const findById = vi.spyOn(repository, 'find')
     const { findUseCase } = await resolveUseCases(repository)
 
     await expect(findUseCase.execute(plan.id)).resolves.toBe(plan)
@@ -59,7 +59,7 @@ describe('TravelPlan UseCases', () => {
       statusCode: 503,
     })
     const repository = repositoryStub({
-      findById: async () => {
+      find: async () => {
         throw TravelPlanRepositoryError.from(new HttpApiError(transportError, 503))
       },
     })
@@ -148,7 +148,7 @@ function repositoryStub(
   return {
     list: async () => [plan],
     create: async information => TravelPlan.create({ ...plan, ...information }),
-    findById: async () => plan,
+    find: async () => plan,
     rename: async (_id, title) => TravelPlan.create({ ...plan, title }),
     update: async (_id, content, placeIds) => TravelPlan.create({ ...content, id: plan.id, status: plan.status, visits: placeIds.map(placeId => ({ travelPlanId: plan.id, placeId })) }),
     ...overrides,

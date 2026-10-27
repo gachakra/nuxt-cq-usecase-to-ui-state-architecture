@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { NuxtLink } from '#components'
 
-import { RouteName } from '~/ui/navigation/RouteName'
+import { RouteName } from '~/ui/support/navigation/RouteName'
 </script>
 
 <template>

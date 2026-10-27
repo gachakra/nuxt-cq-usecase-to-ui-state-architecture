@@ -1,3 +1,5 @@
+import type { TravelPlanWithPlaces } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlanWithPlaces'
+import { TravelPlanFindResponseSchema } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/schemas/TravelPlanFindResponseSchema'
 import type { TravelPlan } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlan'
 import type { TravelPlanContent } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/TravelPlanContent'
 import type { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
@@ -63,15 +65,15 @@ export class TravelPlanHttpApi implements TravelPlanRepository {
   /**
    * 検証済み response を Domain value に復元する。
    */
-  public async findById(id: TravelPlanId): Promise<TravelPlan> {
+  public async find(id: TravelPlanId): Promise<TravelPlanWithPlaces> {
     try {
       const response = await this.httpClient.request(
           this.pathFor(id), {
         method: HttpMethod.Get,
-        responseSchema: TravelPlanResponseSchema,
+        responseSchema: TravelPlanFindResponseSchema,
       })
 
-      return TravelPlanMapper.toDomain(response)
+      return TravelPlanMapper.toWithPlaces(response)
     }
     catch (error) {
       throw TravelPlanRepositoryError.from(error)

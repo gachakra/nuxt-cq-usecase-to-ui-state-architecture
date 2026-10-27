@@ -108,9 +108,9 @@ describe('UUID v7 Create / List の実 HTTP Vertical Slice', () => {
     expect(Object.hasOwn(created, 'description')).toBe(Object.hasOwn(description, 'description'))
     expect(created.description).toBe(values.description)
     expect(created.highlights).toEqual([])
-    expect(await repository.findById(created.id)).toEqual(created)
+    expect(await repository.find(created.id)).toEqual(created)
     expect((await repository.list()).length).toBe(count + 1)
-    const updated = await repository.rename(created.id, (await repository.findById(TravelPlanId.parse(TravelPlanDemoIds.Naoshima))).title)
+    const updated = await repository.rename(created.id, (await repository.find(TravelPlanId.parse(TravelPlanDemoIds.Naoshima))).title)
     expect((await repository.list()).find(plan => plan.id === created.id)?.title).toBe(updated.title)
   })
 

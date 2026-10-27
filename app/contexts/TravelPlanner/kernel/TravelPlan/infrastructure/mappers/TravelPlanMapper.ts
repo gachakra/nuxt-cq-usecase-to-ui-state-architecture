@@ -1,3 +1,5 @@
+import type { TravelPlanWithPlaces } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlanWithPlaces'
+import type { TravelPlanFindResponse } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/schemas/TravelPlanFindResponseSchema'
 import { TravelPlanTitle } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/value-objects/TravelPlanTitle'
 import { TravelPlan } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlan'
 import type { TravelPlanContent } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/TravelPlanContent'
@@ -6,7 +8,7 @@ import type { TravelPlanRenameRequest } from '~/contexts/TravelPlanner/kernel/Tr
 import type { TravelPlanResponse } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/schemas/TravelPlanResponseSchema'
 import type { TravelPlanUpdateRequest } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/schemas/TravelPlanUpdateRequestSchema'
 import type { TravelPlanCreateRequest } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/schemas/TravelPlanCreateRequestSchema'
-import type { PlaceId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/PlaceId'
+import { PlaceId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/PlaceId'
 import { TravelPlanVisitMapper } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/mappers/TravelPlanVisitMapper'
 
 /**
@@ -50,6 +52,26 @@ export const TravelPlanMapper = {
         : {}),
       highlights: response.highlights,
       visits: response.visits.map(visit => TravelPlanVisitMapper.toDomain(id, visit)),
+    })
+  },
+
+  /**
+   * Find 専用応答から Place を伴う Plan を構築する。別 Kernel の Infrastructure は利用しない。
+   * 基本項目の presence と既存 Invariant を維持し、nested Place ID 一致は Domain に委ねる。
+   */
+  toWithPlaces(response: TravelPlanFindResponse): TravelPlanWithPlaces {
+
+    const plan = TravelPlanMapper.toDomain(response)
+    return TravelPlan.createWithPlaces({
+      ...plan,
+      visits: response.visits.map(visit => ({
+        ...TravelPlanVisitMapper.toDomain(plan.id, visit),
+        place: {
+          id: PlaceId.parse(visit.place.id),
+          name: visit.place.name,
+          locality: visit.place.locality,
+        },
+      })),
     })
   },
 

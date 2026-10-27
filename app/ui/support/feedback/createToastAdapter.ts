@@ -3,7 +3,7 @@ import type { ToastContainerOptions } from 'vue3-toastify'
 import type { App } from 'vue'
 
 import { Numbers } from '~/support/Number/Numbers'
-import type { Toast, ToastNotificationOptions } from '~/ui/feedback/Toast'
+import type { Toast, ToastNotificationOptions } from '~/ui/support/feedback/Toast'
 
 /**
  * vue3-toastify を Toast contract へ適応する browser-only adapter を生成・初期化する。

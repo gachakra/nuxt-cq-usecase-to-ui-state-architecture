@@ -709,11 +709,11 @@ client hydration では同じ watcher の初期観測から一件の Error Toast
 
 TravelPlanner の Query 再取得は `QueryExecution.refresh()` を入口とする。
 Plan 一覧・Place 一覧・詳細は、右上の共通更新アイコンを平常時の手動更新と取得失敗時の再試行に使う。
-詳細は一つの Plan Query から Content と Visit[] を同時更新し、Widget に別の常設更新を置かない。
+詳細は一つの Plan Query から Content と Visit[] を同時更新し、Visits Component に別の常設更新を置かない。
 Overview / Create / Edit の常設更新は置かず、初回失敗・Create/Edit の入力を保持する Place Retry を残す。
 編集中の Plan を手動で再取得して Form を上書きしない。
-Detail Widget の Place Retry は Place Query のみ、Visit 成功後の Page 同期は Plan Query のみを
-再取得する。後者は pending guard で捨てず Nuxt の dedupe `cancel` に旧 GET を委ねる。
+Detail の Place Query と Visit Commands は Page / PageModel が所有する。Visits Component の追加候補 Retry Action は Place Query のみ、Visit 成功後の同期は Plan Query のみを
+再取得する。登録済み Visit は Find の nested Place から表示し、候補 Query failure でも削除を維持する。追加は両 Query の成功を要する。Visit 成功後の必須同期は pending guard で捨てず Nuxt の dedupe `cancel` に旧 GET を委ねる。
 `refreshNuxtData` / `app:data:refresh` を TravelPlanner の通常動線に使わず、将来の例外は
 対象 key・発火元・Form への影響を明示する。Nuxt / Execution の能力自体は禁止・変更しない。
 
@@ -721,11 +721,12 @@ Execution State から template / computed で直接導出できるだけの loa
 
 ## 13. UI feedback
 
-共通の visual Component は `app/ui/components/` が所有し、すべての名前への `App` prefix を
-必須にしない。現在の button は `Button.vue` / `ButtonVariant.ts`、CSS は `.ui-button` とする。
+Domain / 機能に依存しない汎用 Part は `app/ui/parts/`、親 Page / Widget の画面領域を表す
+Component は `app/ui/components/` が所有する。分類の詳細は [UI Composition Units](../architecture/10-ui-composition-units.md) に従う。
+すべての名前への `App` prefix を必須にしない。現在の button は `Button.vue` / `ButtonVariant.ts`、CSS は `.ui-button` とする。
 
 Loading は `QueryExecution.isPending` / `CommandExecution.isPending` から declarative に導出し、
-`LoadingOverlay.active` へ渡す。Component は Execution の具体型、UseCase、cancellation、
+`LoadingOverlay.active` へ渡す。この Part は Execution の具体型、UseCase、cancellation、
 request ordering、多重実行 policy を知らない。範囲は Query / Command の分類ではなく、
 処理中に操作を止める必要がある UI 範囲で決める。初回取得は Inline / Skeleton、
 領域の再取得は Local、Form 保存は Full-screen を積極的に検討してよい。
@@ -756,8 +757,8 @@ Error 通知は watcher が渡す `UiError` を利用し、データ不在の Qu
 Command success と後続 Query refresh failure は別の outcome とする。
 
 Global Toast は app-wide の表示 lifetime を意味し、自前 Store を要求しない。
-現在は `app/ui/feedback/Toast` の薄い UI adapter を通して `vue3-toastify` を利用し、
-library が identity / timer / rendering を所有する。`support/` / `framework/` に置かず、
+現在は `app/ui/support/feedback/Toast` の薄い UI adapter を通して `vue3-toastify` を利用し、
+library が identity / timer / rendering を所有する。Domain / UI 非依存の `app/support/` や `app/framework/` には置かず、
 独自 reactive state と library state を二重管理しない。
 `app/plugins/toast.client.ts` が `createToastAdapter` を app 初期化時に一度だけ呼んで登録し、library 自身が body に
 通知を描画する。自前 Host や root の ToastContainer は追加しない。SSR の未登録は stateless no-op とし、
@@ -771,10 +772,10 @@ library が identity / timer / rendering を所有する。`support/` / `framewo
 `AppError` hierarchy へ追加しない。`inject(key, undefined)` で正常な SSR の未登録 warning を抑えるが、
 有効な injection context 外の利用は隠蔽しない。旧名 `ToastNotifications` の恒久 alias は公開しない。
 
-`app/ui/feedback/createToastAdapter.ts` は `vue3-toastify` を `Toast` contract へ適応する生成・初期化を
+`app/ui/support/feedback/createToastAdapter.ts` は `vue3-toastify` を `Toast` contract へ適応する生成・初期化を
 所有する。既存 library state の終了、`app.use` と `app.onUnmount` による app lifecycle への接続を伴う。
 この browser-only factory を `Toast.use()` から呼ばず、API の取得で library を再初期化しない。
-通知ごとの設定 `ToastNotificationOptions` と `ui/feedback/` の ownership は維持する。
+通知ごとの設定 `ToastNotificationOptions` と `ui/support/feedback/` の ownership は維持する。
 
 標準は success が2500msで自動消去、error は自動消去なし。両方で Close Button と本文 click による終了を有効にする。
 通知ごとの `autoClose: false` は自動消去なし、正の有限値は指定時間（ms）を使い、0以下 / 非有限値は自動消去なしとする。

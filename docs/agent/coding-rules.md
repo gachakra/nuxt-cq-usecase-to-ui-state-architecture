@@ -241,8 +241,20 @@ app/framework/cq-execution/
 明示 import で HTML element と区別する。現在の button は `Button.vue` / `ButtonVariant.ts`、
 CSS class は `.ui-button` とする。既存 Component の無関係な一括 rename は行わない。
 
-複数の対象を扱う同じ scope では、Execution や feedback の名前から対象・用途を識別できるようにする。
-例: `addVisitCommand` / `removeVisitCommand`、`queryErrorMessage` / `visitCommandErrorMessage`。
+複数の対象・操作を扱う同じ scope では、Execution・状態判定・feedback の名前に Subject と Operation を明示し、単独で読んでも何の状態か分かるようにする。
+例えば Visit Add / Remove が並ぶ PageModel では `visitAddCommand` / `visitRemoveCommand`、
+`isVisitAddPending` / `isVisitRemovePending` を優先し、`isAdding` のように対象が曖昧な名前を避ける。
+Domain-first な関連語順を揃え、UseCase / Query / Command と IDE 検索でも対応を追いやすくする。
+複数の Execution を合成した判定は、`isVisitSectionPending` のように合成対象が UI 領域であることを明示する。
+ただし意味のない Prefix を全変数へ一律追加しない。単一の対象しかない scope では、短い名前でも誤解がなければよい。
+
+`can...` は操作可否に独自の意味がある場合に使う。既存の `isPending` を単に反転させるだけなら、
+統一感や将来の条件追加を理由に `canRefresh...` の別名を必ず作る必要はない。
+例えば manual refresh の禁止条件が Pending だけなら、template の `:disabled="isPlanPending"` と
+Action の `if (isPlanPending.value) return` が直接対応する形でもよい。
+複数条件を組み合わせる、複数箇所で意味を共有する、手動操作と必須同期の Policy を区別する必要がある場合には
+`canRefreshPlan` 等の named predicate を設け、違いをコメントで説明する。
+単純 Alias のための `computed(() => execution.isPending.value)` を機械的に増やさず、必要なら元の Ref を参照する。
 
 ### UseCase naming
 
@@ -463,12 +475,24 @@ section boundary を明瞭にするため、section comment の前には空行�
 
 このspacingはUI orchestration scopeのtop-level section boundaryに限定し、通常のfunction / object / class内部へ一般化しない。
 
-section内では、同じsemantic groupに属する隣接declarationを詰めて記述する。異なるsubgroupを分ける場合だけ空行を1行置く。
+section 内では、同じ semantic group に属する短い declaration は隣接させてよいが、
+**複数行の computed や独立した条件判定の const は、意味が近くても原則として相互に空行を1行置く**。
+論理的に異なる subgroup も空行で区切る。短い Execution Ref の Alias 群など、
+一目で同じ group と分かるものまで一律に空行を挟む必要はない。
 
-View / Derived State では data projection（`places` / `plans` 等）と表示用 `errorMessage` を隣接させ、
-`isPending` / `isLoading` 等の状態判定との間は空行を1行置く。
+特に Page / PageModel の View / Derived State は、必要に応じて
+「Data Projection → Display Readiness / Error → Activity / Loading → Operation Availability」
+等の **意味単位**に分ける。固定分類や汎用 State Object 化を要求しない。
+単一の `View / Derived State` section 内でも、group の切れ目に空行を入れ、
+State が増えて見通しが悪い場合だけ目的のある短い group comment を添える。
+`visits` / `visitPlaces` のような data projection と、
+`isVisitSectionPending` / `canEditVisits` のような判定を無区分で連ねない。
+
 同じ `isPending` を複数の判定・Action・template で使う場合は先に定義し、後続で再利用する。
-複数行の computed や異なる導出責務が続く場合は、declaration 間にも空行を置いて読み分けやすくする。
+**非自明な State flag / Guard の近くには、その判定が必要な理由**（防ぐべき誤操作、
+他の表示状態との区別、SSR / Retry / 必須 refresh などで守る Contract）をコメントに残す。
+`// Visit 編集可能かを判定` のような変数名の言い換えは不要。
+一つの単純な否定条件なら、説明不要な `can...` を増やさず元の Execution State のまま使ってよい。
 
 `&&` / `||` で3つ以上の条件をつなぐ場合、または式が長い場合は、演算子の前で改行し、
 各条件を別行にする。script / template とも同じ方針とする。
@@ -603,6 +627,29 @@ return {
 Simple な return object の property 間には機械的に空行を入れない。
 
 単純 alias を必ず local variable 化する必要はない。目的は return expression 内に implementation logic を混在させないことである。
+
+### Public API と internal derived state の判断
+
+PageModel / WidgetModel / Factory の `return` は、その caller に公開する API として扱う。
+内部の判定や data projection のためだけに使う値は、原則として内部に留めてよい。
+ただし **使用箇所が現時点で一つだけだから非公開、単純 alias だから禁止**とはしない。
+
+公開するか、独立した名前を設けるかは、次の観点のバランスで判断する。
+
+- **Semantic clarity**: caller に公開する名前が、直接の Execution State 以上に意味や Policy を伝えるか。
+- **Reusability / evolution**: 複数 caller で必要な安定した契約か、将来の利用を見越す具体的理由があるか。漠然とした拡張可能性だけで API を増やさない。
+- **Symmetry / discoverability**: 関連する Query / Command / Action の並びとして意図的に対称な API を提示する価値があるか。対称性のために Semantics を歪めない。
+- **Encapsulation / scope**: 内部実装の detail を不用意に公開せず、caller に本当に必要な操作・状態だけを見せられるか。
+- **Readability / cost**: alias の追跡や `computed` の追加が、単純な式を直接読むより理解しやすいか。
+
+例えば `planQuery.isSuccess.value` と `placeQuery.isSuccess.value` を同じ内部判定で並べるだけなら、
+`isPlanQuerySuccessful` のような単純 alias は不要な場合がある。
+`placeQuery` が PageModel 内だけで使われるなら、その Execution の生成・watch は維持して
+`return` からは省ける。一方、`canEditVisits` が表示可否とは異なる操作 Policy を表し、
+template と handler が共通に利用するなら、公開する named predicate に意味がある。
+
+**公開範囲の最小化と対称的な API の一貫性は、どちらも目的ではなく判断材料**とする。
+実際の caller と Application / UI semantics に即して選び、抽象化や機械的な API 削減を先行させない。
 
 ## 11. Comment / JSDoc / TSDoc
 
