@@ -119,6 +119,7 @@ Codex のトークンは**各イベントの UTC 日付**で集計します。�
 
 - `by_hour`：UTC で区切った1時間ごとの Root / Subagent / Other の Usage。各行の `start_at` は一意な UTC Timestamp、`local_start` は `--timezone` 指定の表示用時刻。同じ `local_start` が夏時間の切替時に重なる場合でも `start_at` で区別する。
 - `by_5minute_bucket`：5分 Bucket ごとの Token Usage と、Usage Event が観測された distinct Session 数 (`observed_sessions`, `observed_root_sessions`, `observed_subagent_sessions`, `observed_other_sessions`)。Role や Root ID が不明な Session を推測で再分類せず、`fork` / `unknown` は `other` とする。
+- `by_5minute_bucket[].by_root` / `by_hour[].by_root`：解決された Root Thread ごとの `root_session_id`、`total`、`by_kind`、`observed_sessions` と、各 Session の `id` / `kind` / `role` / `nickname` / `total`。親子関係の解決後に集計し、Root 不明は `root_session_id: null` のグループへ含める。両ビューの `total` と既存の合計指標は変わらない。
 - `observed_active_minutes`：少なくとも1回 **正の Token 差分** が観測された5分 Bucket の数 × 5。Root / Subagent が同一 Bucket に存在しても時間を二重加算しない。
 - `tokens_per_observed_active_hour`：Input / Cached Input / 非 Cached Input / Output / Reasoning Output を観測活動 Bucket の合計時間で割った参考値。`observed_active_minutes === 0` なら `null`。
 - `first_activity_at` / `last_activity_at` および最多観測 Session 数も出力する。
@@ -145,6 +146,38 @@ jq '.codex.activity | {
   tokens_per_observed_active_hour
 }' .codex-metrics/report.json
 ```
+
+### 直近30分の Root Thread 別確認
+
+レポートの計測期間が直近30分を含むよう、先に Collector を再実行する。`--local-only` なので GitHub API は呼び出さず、ログ中の Prompt / Tool Result は出力しない。
+
+```bash
+node scripts/codex-metrics.mjs --local-only \
+  --since 2026-10-26 --timezone Asia/Tokyo \
+  --output .codex-metrics/latest.json
+
+jq '
+  [.codex.activity.by_5minute_bucket[]
+   | select(
+       (.start_at | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601)
+       >= (now - 1800)
+     )
+   | .by_root[]
+  ]
+  | group_by(.root_session_id)
+  | map({
+      root_session_id: .[0].root_session_id,
+      input: (map(.total.input_tokens) | add),
+      cached: (map(.total.cached_input_tokens) | add),
+      output: (map(.total.output_tokens) | add)
+    })
+  | sort_by(.input) | reverse
+' .codex-metrics/latest.json
+```
+
+個別 Agent の内訳は `jq '[.codex.activity.by_5minute_bucket[] | {time: .local_start, roots: [.by_root[] | {root_session_id, sessions}]}]' .codex-metrics/latest.json` で参照できる。
+
+この時間窓は UTC 基準の5分 Bucket 単位であり、30分の境界にかかる Bucket 全体を含む場合がある。期間をまたぐ Session の `first_usage_at` / `last_usage_at` はこの窓内での活動時間ではない。**Codex 画面の「Reviewer followup」はタスクの表示名である可能性があり、`role: null` の Session を自動で Reviewer に置き換えない**。Session ID と時間帯を照合して確認する。Root 単位の集計ができても、利用枠の課金換算や正確な Task / PR 帰属は引き続き保証しない。
 
 **計測上の限界**：Usage Event の発生点しか観測できない。同じ5分 Bucket に複数 Session が現れても実際のモデル実行が同時進行したとは言えず、人間の稼働時間やモデル処理時間も分からない。短い活動を Bucket 全幅とみなす過大評価や、Event が記録されない処理中・待機中の過小評価があり、`tokens_per_observed_active_hour` は請求・利用枠の速度や真の生産性ではない。5分 Bucket は UTC に固定しており、タイムゾーンによっては1時間の境界が現地時刻の正時と一致しない。既存 Collector の Fork / Archive・欠損ログ・履歴継承による集計上の限界も引き継ぐ。
 
