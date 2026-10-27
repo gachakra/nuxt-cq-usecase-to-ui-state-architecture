@@ -317,6 +317,8 @@ Global Toast の state owner はライブラリでよい。現在は `vue3-toast
 `app/ui/support/feedback/Toast` が UI 用の薄い API / DI boundary を提供する。
 独自 ToastStore / ToastHost / Toast component は追加しない。`app/plugins/toast.client.ts` が browser で
 生成・初期化・登録し、library 自身が body に rendering container を作る。`app.vue` に ToastContainer は置かない。
+同じ client plugin から `vue3-toastify/dist/index.css` を明示 import し、通知 container の fixed 配置と icon のサイズを適用する。
+Nuxt の global `css` 設定はアプリ固有の `main.css` のみとし、library stylesheet を二重に登録しない。
 SSR の provider 未登録は stateless no-op とし、server runtime では library を初期化しない。
 新しい browser app の初期化と app unmount で library の通知を終了し、空の state で始める。
 

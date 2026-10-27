@@ -36,7 +36,7 @@ const {
   planQuery,
   placeQuery,
 
-  availablePlaces,
+  availablePlacesToAdd,
 
   isTravelPlanDetailPending,
 
@@ -66,9 +66,9 @@ const overview = computed(() => TravelPlanDetailOverview.from(planQuery.data.val
     <RouterLink class="text-button" :to="{ name: RouteName.PlaceList }">場所の一覧を見る</RouterLink>
 
     <LoadingOverlay
-      class="detail-page__content"
-      :active="isTravelPlanDetailPending"
-      label="旅行プランを読み込んでいます…"
+        class="detail-page__content"
+        :active="isTravelPlanDetailPending"
+        label="旅行プランを読み込んでいます…"
     >
       <section class="workspace" aria-labelledby="detail-page-title">
         <header class="detail-page__heading">
@@ -78,17 +78,17 @@ const overview = computed(() => TravelPlanDetailOverview.from(planQuery.data.val
           </div>
           <div class="detail-page__actions">
             <RouterLink
-              v-if="plan && planQuery.isSuccess.value"
-              class="detail-page__edit-link"
-              :to="{ name: RouteName.TravelPlanEdit, params: { id: plan.id } }"
+                v-if="plan && planQuery.isSuccess.value"
+                class="detail-page__edit-link"
+                :to="{ name: RouteName.TravelPlanEdit, params: { id: plan.id } }"
             >
               編集する <span aria-hidden="true">↗</span>
             </RouterLink>
             <RefreshButton
-              label="旅行プランを更新"
-              :disabled="isTravelPlanDetailPending"
-              :busy="planQuery.isPending.value"
-              @click="refreshPlan"
+                label="旅行プランを更新"
+                :disabled="isTravelPlanDetailPending"
+                :busy="planQuery.isPending.value"
+                @click="refreshPlan"
             />
           </div>
         </header>
@@ -100,16 +100,16 @@ const overview = computed(() => TravelPlanDetailOverview.from(planQuery.data.val
         <TravelPlanDetails :overview="overview" />
 
         <TravelPlanVisits
-          :visits="plan?.visits"
-          :available-places="availablePlaces"
-          :has-place-error="placeQuery.isError.value"
-          :can-add-visits="canAddVisits"
-          :can-retry-places="canRetryPlaces"
-          :can-add-visit="canAddVisit"
-          :can-remove-visit="canRemoveVisit"
-          :add-visit="addVisit"
-          :remove-visit="removeVisit"
-          :retry-places="retryPlaces"
+            :visits="plan?.visits"
+            :available-places="availablePlacesToAdd"
+            :has-place-error="placeQuery.isError.value"
+            :can-add-visits="canAddVisits"
+            :can-retry-places="canRetryPlaces"
+            :can-add-visit="canAddVisit"
+            :can-remove-visit="canRemoveVisit"
+            :add-visit="addVisit"
+            :remove-visit="removeVisit"
+            :retry-places="retryPlaces"
         />
       </section>
     </LoadingOverlay>

@@ -26,16 +26,16 @@ export function useTravelPlanDetailPageModel(planId: TravelPlanId) {
   /* ===== Query / Command Executions ===== */
 
   const planQuery = createQueryExecution(
-    `travel-plan:detail:${planId}`,
-    useTravelPlanFindUseCase(),
-    () => planId,
-    { initial: 'server' },
+      `travel-plan:detail:${planId}`,
+      useTravelPlanFindUseCase(),
+      () => planId,
+      { initial: 'server' },
   )
   const placeQuery = createQueryExecution(
-    `travel-plan:detail:places:${planId}`,
-    usePlaceListUseCase(),
-    () => undefined,
-    { initial: 'server' },
+      `travel-plan:detail:places:${planId}`,
+      usePlaceListUseCase(),
+      () => undefined,
+      { initial: 'server' },
   )
 
   const visitAddCommand = createCommandExecution(useTravelPlanVisitAddUseCase())
@@ -44,16 +44,17 @@ export function useTravelPlanDetailPageModel(planId: TravelPlanId) {
 
   /* ===== Visit Data / Projection ===== */
 
-  const visits = computed(() => planQuery.data.value?.visits ?? [])
-
+  const visits = computed(() =>
+      planQuery.data.value?.visits ?? []
+  )
   // 登録済み Visit は Find の nested Place が所有する。PlaceList は追加候補だけに使う。
-  const availablePlaces = computed(() => {
+  const availablePlacesToAdd = computed(() => {
     if (!planQuery.hasData.value || !placeQuery.hasData.value || placeQuery.isError.value) {
       return []
     }
 
-    const registered = new Set(visits.value.map(visit => visit.placeId))
-    return placeQuery.data.value!.filter(place => !registered.has(place.id))
+    const registeredIds = new Set(visits.value.map(visit => visit.placeId))
+    return placeQuery.data.value!.filter(place => !registeredIds.has(place.id))
   })
 
 
@@ -62,10 +63,10 @@ export function useTravelPlanDetailPageModel(planId: TravelPlanId) {
   // Detail Container 全体を唯一の LoadingOverlay で覆う。
   // Plan / Place の取得と Visit Add / Remove を共通の操作不可期間として扱う。
   const isTravelPlanDetailPending = computed(() => (
-    planQuery.isPending.value
-    || placeQuery.isPending.value
-    || visitAddCommand.isPending.value
-    || visitRemoveCommand.isPending.value
+      planQuery.isPending.value
+      || placeQuery.isPending.value
+      || visitAddCommand.isPending.value
+      || visitRemoveCommand.isPending.value
   ))
 
 
@@ -73,17 +74,18 @@ export function useTravelPlanDetailPageModel(planId: TravelPlanId) {
 
   // 削除は登録済み Find が根拠。追加候補の取得失敗に巻き込まない。
   const canRemoveVisits = computed(() => (
-    planQuery.isSuccess.value && !isTravelPlanDetailPending.value
+      planQuery.isSuccess.value && !isTravelPlanDetailPending.value
   ))
-  const canAddVisits = computed(() => canRemoveVisits.value && placeQuery.isSuccess.value)
-
+  const canAddVisits = computed(() =>
+      placeQuery.isSuccess.value && canRemoveVisits.value
+  )
   const canRetryPlaces = computed(() => (
-    !isTravelPlanDetailPending.value && placeQuery.isError.value
+      placeQuery.isError.value && !isTravelPlanDetailPending.value
   ))
 
   // 選択中の Place が再取得によって候補から消えた場合の古い ID を拒否する。
   function canAddVisit(placeId: PlaceId | undefined): boolean {
-    return canAddVisits.value && availablePlaces.value.some(place => place.id === placeId)
+    return canAddVisits.value && availablePlacesToAdd.value.some(place => place.id === placeId)
   }
 
   // すでに削除された Visit への重複送信を拒否する。
@@ -183,7 +185,7 @@ export function useTravelPlanDetailPageModel(planId: TravelPlanId) {
     planQuery,
     placeQuery,
 
-    availablePlaces,
+    availablePlacesToAdd,
 
     isTravelPlanDetailPending,
 
