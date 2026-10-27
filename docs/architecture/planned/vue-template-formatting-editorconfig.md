@@ -75,7 +75,25 @@ ij_html_new_line_after_last_attribute
 4. `ij_continuation_indent_size` は **全般の継続インデント**であり、TS の **method chain 限定で2 spaces** を保証しない。必要なら `ij_typescript_...` の実 Export とコードスタイル項目で個別に検証する。Template の整形とは別タスクとして扱う。
 5. HTML の Code Style と Vue Template の Code Style の差、および IntelliJ IDEA のバージョン差をスクリーンショットや Format before/after で確かめる。
 
-上記 HTML の Key は [公開 EditorConfig の実例](https://github.com/akeeba/panopticon/blob/main/.editorconfig) と [JetBrains 公式 HTML Code Style](https://www.jetbrains.com/help/idea/settings-code-style-html.html) を基に選んだ**検証候補**であり、この Repository での効果を確認したという意味ではない。
+上記 HTML の Key は [公開 EditorConfig の実例（Android Studio / IntelliJ 系ツールの公開設定）](https://android.googlesource.com/platform/tools/adt/idea/+/refs/heads/mirror-goog-studio-main/.editorconfig) と [JetBrains 公式 HTML Code Style](https://www.jetbrains.com/help/idea/settings-code-style-html.html) を基に選んだ**検証候補**であり、この Repository の `.vue` への効果を確認したという意味ではない。
+
+### 確認できた設定名と、なお未確認の効果
+
+公式 JetBrains EditorConfig 説明は `ij_` / `ij_any_` / `ij_<lang>_` と **言語固有の設定が汎用設定より優先すること**を明記している。公開 `.editorconfig` にも `ij_html_attribute_wrap = normal`、`ij_html_align_attributes = true`、`ij_html_new_line_before_first_attribute = never`、`ij_html_new_line_after_last_attribute = never` という具体例がある。
+
+ただし、これは **HTML 向け Key / Value が存在する証拠**であり、**Vue Template 内に適用されることの証明ではない**。JetBrains の Vue Template Code Style は block 言語ごとのインデント制御を提供する。具体的な `ij_vue...` / `ij_html...` の対応範囲や `when_multiline` 等の列挙値は、使用中の IntelliJ IDEA からの EditorConfig Export と実際の `.vue` Reformat で確認する。
+
+| 検証パターン | 比較する設定 | 期待する観測 |
+| --- | --- | --- |
+| 複数属性（通常 HTML タグ） | HTML Wrap attributes / `ij_html_attribute_wrap` | 一行の属性が個別行へ分割されるか |
+| Vue コンポーネントの `v-if`・`v-model`・`:key`・`@click` | Vue Template と HTML の Code Style | Vue の Directive も対象か、タグ種別で差があるか |
+| 最初の属性・閉じ `>` / `/>` | HTML first / last attribute の改行、alignment | タグ名直後と閉じ括弧の行配置が狙いどおりか |
+| 単純な1属性タグ | 同じ wrapping 設定 | `p` / `label` 等まで不要に分割されないか |
+| 4-space ネストと TS | `[*.vue]` `indent_size` / Vue Template のインデント設定 | `script setup` や CSS、method chain に予期せぬ変更がないか |
+
+なお **「Directive を含むときだけ自動改行」**という条件は、確認した JetBrains / ESLint / Prettier の標準オプションから保証できない。実際の Reformat が要求を満たさなければ、複数属性で統一する・対象を手動整形する・Template 専用の Lint に寄せるなどの妥協を比較する。**独自 Formatter やルールを先回りで実装しない。**
+
+参照： [JetBrains EditorConfig](https://www.jetbrains.com/help/idea/editorconfig.html) / [Vue Template Code Style](https://www.jetbrains.com/help/idea/code-style-vue.html) / [HTML Code Style](https://www.jetbrains.com/help/idea/settings-code-style-html.html)。
 
 ## 3. IntelliJ で実際の Key を確定する手順
 
