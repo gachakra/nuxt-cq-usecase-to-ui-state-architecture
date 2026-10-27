@@ -29,6 +29,8 @@ function createBucket(startMs) {
     byKind: { root: emptyUsage(), subagent: emptyUsage(), other: emptyUsage() },
     sessions: new Set(),
     sessionsByKind: { root: new Set(), subagent: new Set(), other: new Set() },
+    // Root IDs can be resolved only after the complete parent graph is read.
+    sessionUsage: new Map(),
   };
 }
 
@@ -37,6 +39,45 @@ function record(bucket, session, kind, delta) {
   addUsage(bucket.byKind[kind], delta);
   bucket.sessions.add(session);
   bucket.sessionsByKind[kind].add(session);
+  if (!bucket.sessionUsage.has(session)) bucket.sessionUsage.set(session, emptyUsage());
+  addUsage(bucket.sessionUsage.get(session), delta);
+}
+
+/**
+ * Group positive usage by resolved lineage, preserving a null group when
+ * metadata is incomplete. This runs only in finish(), after the collector has
+ * resolved immediate parent chains; it never infers a role from UI labels.
+ */
+function byRoot(bucket) {
+  const groups = new Map();
+  for (const [session, usage] of bucket.sessionUsage) {
+    const rootId = session.root_session_id ?? null;
+    if (!groups.has(rootId)) groups.set(rootId, {
+      root_session_id: rootId,
+      total: emptyUsage(),
+      by_kind: { root: emptyUsage(), subagent: emptyUsage(), other: emptyUsage() },
+      observed_sessions: 0,
+      sessions: [],
+    });
+    const group = groups.get(rootId);
+    addUsage(group.total, usage);
+    addUsage(group.by_kind[kindOf(session)], usage);
+    group.observed_sessions += 1;
+    group.sessions.push({
+      id: session.id ?? null,
+      kind: session.kind ?? 'unknown',
+      role: session.role ?? null,
+      nickname: session.nickname ?? null,
+      total: usage,
+    });
+  }
+  for (const group of groups.values()) {
+    group.sessions.sort((a, b) =>
+      b.total.input_tokens - a.total.input_tokens || (a.id ?? '').localeCompare(b.id ?? ''));
+  }
+  return [...groups.values()].sort((a, b) =>
+    b.total.input_tokens - a.total.input_tokens
+      || (a.root_session_id ?? '').localeCompare(b.root_session_id ?? ''));
 }
 
 function present(bucket, formatLocal) {
@@ -49,6 +90,7 @@ function present(bucket, formatLocal) {
     observed_root_sessions: bucket.sessionsByKind.root.size,
     observed_subagent_sessions: bucket.sessionsByKind.subagent.size,
     observed_other_sessions: bucket.sessionsByKind.other.size,
+    by_root: byRoot(bucket),
   };
 }
 
@@ -60,6 +102,7 @@ function present(bucket, formatLocal) {
  * brief activity and underestimates unlogged computation/reading/waiting.
  * Intersecting root and child observations contribute only one time bucket to
  * the denominator. Unknown/forked session kinds stay separate as "other".
+ * Root attribution is evaluated in finish(), after resolveSessionRoots().
  */
 export function createActivityMetrics(timezone = 'UTC') {
   const formatter = new Intl.DateTimeFormat('en-GB', {
