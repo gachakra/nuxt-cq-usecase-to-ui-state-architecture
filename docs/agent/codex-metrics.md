@@ -86,6 +86,8 @@ node --test scripts/tests/*.test.mjs
 
 デフォルトでは現在の作業ディレクトリを対象とします。`--repo-dir` で別ディレクトリを指定でき、`--extra-repo-dir` を繰り返して別 Worktree を追加できます。`CODEX_HOME` が設定されていればそこを、それ以外では `~/.codex/sessions` と `~/.codex/archived_sessions` を参照します。
 
+**比較計測時の対象 Directory に注意:** 調査対象 Session の `cwd` が通常の Repository 外の Codex Worktree / Clone を指す場合、その実際のパスを `--extra-repo-dir` で加える。Before / After は Collector の Revision と `--repo-dir` / `--extra-repo-dir` の集合を揃え、既存 Snapshot を上書きしない。後から対象 Directory を増やして再集計した JSON と、追加前の JSON の累積総計を単純差分比較しない。`matched_sessions` には期間内 Usage が 0 の Session も含まれるため、活動した Agent 数とは区別する。
+
 `--output` を指定したときだけファイルへ保存します。`.codex-metrics/` は `.gitignore` 対象です。GitHub の履歴は実行ごとに再取得するため、毎 PR の手入力も、初期段階でのデータベース運用も不要です。
 
 ## 導入前と導入後の比較
