@@ -23,7 +23,7 @@ export default defineEventHandler(async (event) => {
 
   const delayMs = Number(configuredDelay)
   // typo や過大な設定で開発サーバーを長時間待たせない。範囲外は clamp せず無効にする。
-  if (!Number.isSafeInteger(delayMs) || delayMs <= 0 || delayMs > 2000) {
+  if (!Number.isSafeInteger(delayMs) || delayMs <= 0 || delayMs > 3000) {
     return
   }
 

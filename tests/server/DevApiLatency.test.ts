@@ -51,14 +51,14 @@ describe('開発専用 API 遅延 middleware', () => {
 
   it.each([
     undefined, '', '0', '-1', '1.5', 'NaN', 'Infinity', ' 500', '500 ',
-    '1e3', '0x10', '+500', '500ms', '2001', '999999999999999999999999',
+    '1e3', '0x10', '+500', '500ms', '3001', '999999999999999999999999',
   ])('設定 %s は待機しない', async (value) => {
     vi.stubEnv('DEV_API_DELAY_MS', value)
     await middleware(createRequest())
     expect(vi.getTimerCount()).toBe(0)
   })
 
-  it.each(['1', '2000', '000500'])('設定 %s は安全な整数として受理する', async (value) => {
+  it.each(['1', '3000', '000500'])('設定 %s は安全な整数として受理する', async (value) => {
     vi.stubEnv('DEV_API_DELAY_MS', value)
     const operation = middleware(createRequest())
     expect(vi.getTimerCount()).toBe(1)

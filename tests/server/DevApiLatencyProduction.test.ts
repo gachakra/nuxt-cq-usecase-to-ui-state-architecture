@@ -15,7 +15,7 @@ it('Production は実行時 NODE_ENV / opt-in 設定によらず待機しない'
   vi.useFakeTimers()
   vi.stubEnv('NODE_ENV', 'development')
   vi.stubEnv('CI', '')
-  vi.stubEnv('DEV_API_DELAY_MS', '2000')
+  vi.stubEnv('DEV_API_DELAY_MS', '3000')
 
   const request = new IncomingMessage(new Socket())
   request.url = '/api/travel-plans'
