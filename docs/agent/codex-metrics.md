@@ -159,8 +159,8 @@ node scripts/codex-metrics.mjs --local-only \
 jq '
   [.codex.activity.by_5minute_bucket[]
    | select(
-       (.start_at | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601)
-       >= (now - 1800)
+       ((.start_at | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601) + 300)
+       > (now - 1800)
      )
    | .by_root[]
   ]
@@ -177,7 +177,7 @@ jq '
 
 個別 Agent の内訳は `jq '[.codex.activity.by_5minute_bucket[] | {time: .local_start, roots: [.by_root[] | {root_session_id, sessions}]}]' .codex-metrics/latest.json` で参照できる。
 
-この時間窓は UTC 基準の5分 Bucket 単位であり、30分の境界にかかる Bucket 全体を含む場合がある。期間をまたぐ Session の `first_usage_at` / `last_usage_at` はこの窓内での活動時間ではない。**Codex 画面の「Reviewer followup」はタスクの表示名である可能性があり、`role: null` の Session を自動で Reviewer に置き換えない**。Session ID と時間帯を照合して確認する。Root 単位の集計ができても、利用枠の課金換算や正確な Task / PR 帰属は引き続き保証しない。
+この時間窓は UTC 基準の5分 Bucket 単位であり、Bucket の終端が30分窓の開始時刻より後なら対象に含める。このため境界にかかる Bucket の**全使用量**が集計され、正確な30分間だけの使用量ではない。期間をまたぐ Session の `first_usage_at` / `last_usage_at` はこの窓内での活動時間ではない。**Codex 画面の「Reviewer followup」はタスクの表示名である可能性があり、`role: null` の Session を自動で Reviewer に置き換えない**。Session ID と時間帯を照合して確認する。Root 単位の集計ができても、利用枠の課金換算や正確な Task / PR 帰属は引き続き保証しない。
 
 **計測上の限界**：Usage Event の発生点しか観測できない。同じ5分 Bucket に複数 Session が現れても実際のモデル実行が同時進行したとは言えず、人間の稼働時間やモデル処理時間も分からない。短い活動を Bucket 全幅とみなす過大評価や、Event が記録されない処理中・待機中の過小評価があり、`tokens_per_observed_active_hour` は請求・利用枠の速度や真の生産性ではない。5分 Bucket は UTC に固定しており、タイムゾーンによっては1時間の境界が現地時刻の正時と一致しない。既存 Collector の Fork / Archive・欠損ログ・履歴継承による集計上の限界も引き継ぐ。
 
