@@ -11,7 +11,7 @@ import { createQueryExecution } from '~/framework/cq-execution/query/createQuery
 import Button from '~/ui/parts/Button.vue'
 import { ButtonVariant } from '~/ui/parts/ButtonVariant'
 import LoadingOverlay from '~/ui/parts/LoadingOverlay.vue'
-import { LoadingLabel } from '~/ui/support/feedback/LoadingLabel'
+import { useLoadingLabel } from '~/ui/support/feedback/useLoadingLabel'
 import { Toast } from '~/ui/support/feedback/Toast'
 import { RouteName } from '~/ui/support/navigation/RouteName'
 import TravelPlanVisitInput from '~/ui/components/TravelPlanVisitInput.vue'
@@ -46,13 +46,9 @@ const form = ref(TravelPlanContentForm.new())
 
 const isCreating = computed(() => createCommand.isPending.value)
 
-const loadingLabel = computed(() => {
-  const states = [
-    { label: LoadingLabel.TravelPlanSave, active: createCommand.isPending.value },
-    { label: LoadingLabel.PlaceFetch, active: placeQuery.isPending.value },
-  ]
-
-  return states.find(state => state.active)?.label ?? LoadingLabel.Default
+const loadingLabel = useLoadingLabel({
+  TravelPlanSave: [createCommand.isPending],
+  PlaceFetch: [placeQuery.isPending],
 })
 
 // 作成成功後は navigation 完了を待つ間も再送しない。別の完了済み flag は持たない。

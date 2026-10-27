@@ -13,7 +13,7 @@ import { createQueryExecution } from '~/framework/cq-execution/query/createQuery
 import Button from '~/ui/parts/Button.vue'
 import { ButtonVariant } from '~/ui/parts/ButtonVariant'
 import LoadingOverlay from '~/ui/parts/LoadingOverlay.vue'
-import { LoadingLabel } from '~/ui/support/feedback/LoadingLabel'
+import { useLoadingLabel } from '~/ui/support/feedback/useLoadingLabel'
 import { Toast } from '~/ui/support/feedback/Toast'
 import { RouteName } from '~/ui/support/navigation/RouteName'
 import TravelPlanVisitInput from '~/ui/components/TravelPlanVisitInput.vue'
@@ -72,14 +72,10 @@ const isFetching = computed(() => planFindQuery.isPending.value)
 const isSaving = computed(() => planUpdateCommand.isPending.value)
 const isBusy = computed(() => isFetching.value || isSaving.value)
 
-const loadingLabel = computed(() => {
-  const states = [
-    { label: LoadingLabel.TravelPlanSave, active: planUpdateCommand.isPending.value },
-    { label: LoadingLabel.TravelPlanFetch, active: planFindQuery.isPending.value },
-    { label: LoadingLabel.PlaceFetch, active: placeListQuery.isPending.value },
-  ]
-
-  return states.find(state => state.active)?.label ?? LoadingLabel.Default
+const loadingLabel = useLoadingLabel({
+  TravelPlanSave: [planUpdateCommand.isPending],
+  TravelPlanFetch: [planFindQuery.isPending],
+  PlaceFetch: [placeListQuery.isPending],
 })
 
 // 取得 Query が成功し、編集元のプランを利用できる間だけ編集・保存を許す、この画面の UX policy。

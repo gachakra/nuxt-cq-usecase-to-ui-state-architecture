@@ -13,7 +13,7 @@ import { createQueryExecution } from '~/framework/cq-execution/query/createQuery
 import Button from '~/ui/parts/Button.vue'
 import { ButtonVariant } from '~/ui/parts/ButtonVariant'
 import LoadingOverlay from '~/ui/parts/LoadingOverlay.vue'
-import { LoadingLabel } from '~/ui/support/feedback/LoadingLabel'
+import { useLoadingLabel } from '~/ui/support/feedback/useLoadingLabel'
 import { Toast } from '~/ui/support/feedback/Toast'
 import { RouteName } from '~/ui/support/navigation/RouteName'
 import TravelPlanCard from '~/ui/components/TravelPlanCard.vue'
@@ -66,13 +66,9 @@ const isFetching = computed(() => findQuery.isPending.value)
 const isSaving = computed(() => renameCommand.isPending.value)
 const isLoading = computed(() => isFetching.value || isSaving.value)
 
-const loadingLabel = computed(() => {
-  const states = [
-    { label: LoadingLabel.TravelPlanRename, active: renameCommand.isPending.value },
-    { label: LoadingLabel.TravelPlanFetch, active: findQuery.isPending.value },
-  ]
-
-  return states.find(state => state.active)?.label ?? LoadingLabel.Default
+const loadingLabel = useLoadingLabel({
+  TravelPlanRename: [renameCommand.isPending],
+  TravelPlanFetch: [findQuery.isPending],
 })
 
 const canRetryPlan = computed(() => findQuery.isError.value && !isSaving.value)
