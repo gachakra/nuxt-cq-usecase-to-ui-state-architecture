@@ -109,7 +109,7 @@ ij_html_new_line_after_last_attribute
 
 ## 4. 一般 Frontend Formatter と IntelliJ の設定差異（公式資料での調査）
 
-**調査基準：2026-10-27。** JetBrains の **IntelliJ IDEA / WebStorm 2026.2 Help**、Prettier の現行 Options / Configuration、eslint-plugin-vue の現行 Rule Reference を確認した。ここでいう「確認済み」は**公式資料に記載された機能**であって、当 Repository の IntelliJ 実機・Prettier CLI・ESLint CLI で同一 Fixture の整形結果を照合したという意味ではない。後者は §3 と §5 の実測が必要。
+**調査基準：2026-10-27。** JetBrains の **IntelliJ IDEA / WebStorm 2026.2 Help**、Prettier の現行 Options / Configuration、eslint-plugin-vue の現行 Rule Reference を確認した。ここでいう「確認済み」は**公式資料に記載された機能**であって、当 Repository の IntelliJ 実機・Prettier CLI・ESLint CLI で同一 Fixture の整形結果を照合したという意味ではない。後者は §3 と §6 の実測が必要。
 
 ### 4.1 各ツールはどの単位の設定を管理するか
 
