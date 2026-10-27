@@ -60,7 +60,7 @@ const overview = computed(() => TravelPlanDetailOverview.from(planQuery.data.val
 
 <template>
   <div class="page detail-page">
-    <!-- 操作領域が Loading 中でも、他の画面へ移動できる。 -->
+    <!-- Loading 中の操作は native modal の全画面 Overlay で止める。 -->
     <RouterLink class="text-button" :to="{ name: RouteName.Home }">← 次の旅へ戻る</RouterLink>
     <RouterLink class="text-button" :to="{ name: RouteName.TravelPlanList }">旅行プラン一覧へ</RouterLink>
     <RouterLink class="text-button" :to="{ name: RouteName.PlaceList }">場所の一覧を見る</RouterLink>
@@ -68,6 +68,7 @@ const overview = computed(() => TravelPlanDetailOverview.from(planQuery.data.val
     <LoadingOverlay
         class="detail-page__content"
         :active="isTravelPlanDetailPending"
+        full-screen
         label="旅行プランを読み込んでいます…"
     >
       <section class="workspace" aria-labelledby="detail-page-title">

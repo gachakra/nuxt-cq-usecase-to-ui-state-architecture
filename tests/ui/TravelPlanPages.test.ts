@@ -401,18 +401,56 @@ describe('操作可否と handler guard', () => {
 })
 
 describe('TravelPlan List / Create Page', () => {
+  it.each([
+    {
+      label: 'Plan List', component: ListPage, refreshLabel: '旅行プラン一覧を更新',
+      visibleContent: () => stored.title,
+      defer() {
+        const pending = Promise.withResolvers<readonly TravelPlan[]>()
+        vi.mocked(repository.list).mockReturnValueOnce(pending.promise)
+        return () => pending.resolve([TravelPlan.create(stored)])
+      },
+    },
+    {
+      label: 'Place List', component: PlacePage, refreshLabel: '場所の一覧を更新',
+      visibleContent: () => places[0]!.name,
+      defer() {
+        const pending = Promise.withResolvers<readonly Place[]>()
+        vi.mocked(placeRepository.list).mockReturnValueOnce(pending.promise)
+        return () => pending.resolve(places)
+      },
+    },
+  ])('$label は取得済み data の refresh 中も全画面 modal で操作を止め、完了後に解除する', async ({ component, refreshLabel, visibleContent, defer }) => {
+    const page = mountPage(component)
+    await flushPromises()
+    const dialog = page.get<HTMLDialogElement>('dialog')
+    expect(dialog.element.open).toBe(false)
+    const complete = defer()
+
+    await findButton(page, refreshLabel).trigger('click')
+    expect(dialog.element.open).toBe(true)
+    expect(page.text()).toContain(visibleContent())
+    expect(findButton(page, refreshLabel).element.disabled).toBe(true)
+
+    complete()
+    await flushPromises()
+    expect(dialog.element.open).toBe(false)
+    expect(findButton(page, refreshLabel).element.disabled).toBe(false)
+  })
+
   it('List の初回 pending / 空状態を Query から描画し、Create への導線を持つ', async () => {
     let resolveList!: (value: readonly TravelPlan[]) => void
     vi.mocked(repository.list).mockImplementationOnce(() => new Promise(resolve => { resolveList = resolve }))
     const page = mountPage(ListPage)
     await flushPromises()
     expect(page.get('[role="status"]').text()).toContain('読み込んでいます')
+    expect(page.get<HTMLDialogElement>('dialog').element.open).toBe(true)
     expect(page.findAllComponents(RouterLinkStub).map(link => link.props('to'))).toContainEqual({ name: 'travel-plan-create' })
 
     resolveList([])
     await flushPromises()
     expect(page.text()).toContain('旅行プランはまだありません')
-    expect(page.find('p[role="status"]').exists()).toBe(false)
+    expect(page.get<HTMLDialogElement>('dialog').element.open).toBe(false)
     expect(queries.get('travel-plan:list')!.data.value).toEqual([])
   })
 
@@ -642,10 +680,12 @@ describe('Place 一覧と Detail の Visit composition', () => {
     expect(query.error.value).toBeDefined()
     expect(page.find('[role="alert"]').exists()).toBe(false)
     expect(page.text()).toContain('場所を読み込んでいます')
+    expect(page.get<HTMLDialogElement>('dialog').element.open).toBe(true)
     expect(clear).not.toHaveBeenCalled()
     retry.resolve(places)
     await flushPromises()
     expect(page.find('[role="alert"]').exists()).toBe(false)
+    expect(page.get<HTMLDialogElement>('dialog').element.open).toBe(false)
   })
 
   it.each([['Create', CreatePage], ['Edit', EditPage], ['Detail', DetailPage]] as const)('%s の Place 失敗は一件の Toast と Inline で示し、Retry 成功で Inline だけを解除する', async (_label, component) => {
@@ -978,6 +1018,7 @@ describe('Place 一覧と Detail の Visit composition', () => {
     await flushPromises()
     expect(page.text()).toContain('場所を読み込んでいます')
     expect(page.text()).not.toContain('登録された場所はまだありません')
+    expect(page.get<HTMLDialogElement>('dialog').element.open).toBe(true)
     pending.reject(new Error('private place failure'))
     await flushPromises()
     expect(page.get('[role="alert"]').text()).not.toContain('private place failure')

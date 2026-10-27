@@ -60,7 +60,7 @@ export function useTravelPlanDetailPageModel(planId: TravelPlanId) {
 
   /* ===== Detail Activity ===== */
 
-  // Detail Container 全体を唯一の LoadingOverlay で覆う。
+  // Detail の全取得・Visit 操作を、一つの全画面 LoadingOverlay へ接続する。
   // Plan / Place の取得と Visit Add / Remove を共通の操作不可期間として扱う。
   const isTravelPlanDetailPending = computed(() => (
       planQuery.isPending.value

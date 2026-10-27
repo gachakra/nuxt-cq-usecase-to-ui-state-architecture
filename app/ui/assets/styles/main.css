@@ -429,14 +429,6 @@ a {
   width: 20px;
 }
 
-.loading-status {
-  align-items: center;
-  color: var(--ink-soft);
-  display: flex;
-  gap: 14px;
-  min-height: 56px;
-}
-
 .plan-skeleton {
   align-items: center;
   background: var(--paper-deep);
