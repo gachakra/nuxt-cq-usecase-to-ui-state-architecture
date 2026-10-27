@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * Epic Spinners の IntersectingCirclesSpinner（MIT License）の HTML/CSS を
- * Michi の color token に適応した表示専用 Component。
+ * Michi の Loading feedback に適応した表示専用 Component。
  *
  * Pending の判定や Execution は扱わない。role="status" と label は呼び出し側の責務。
  * Source: https://github.com/epicmaxco/epic-spinners
@@ -43,7 +43,7 @@ withDefaults(defineProps<{
 
 .loading-indicator {
   align-items: center;
-  color: var(--moss, #526d5c);
+  color: var(--loading-indicator-color, #ef659d);
   display: inline-flex;
   flex-shrink: 0;
   height: var(--indicator-size);
@@ -53,6 +53,7 @@ withDefaults(defineProps<{
 }
 
 .loading-indicator__circles {
+  /* 進行中は端末の motion 設定にかかわらず、公式デモの速度で回転する。 */
   animation: intersecting-circles-spin var(--indicator-duration) linear infinite;
   display: block;
   height: 50%;
@@ -62,7 +63,7 @@ withDefaults(defineProps<{
 }
 
 .loading-indicator__circle {
-  border: 2px solid currentColor;
+  border: 3px solid currentColor;
   border-radius: 50%;
   display: block;
   height: 100%;
@@ -83,9 +84,4 @@ withDefaults(defineProps<{
   to { transform: rotate(360deg); }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .loading-indicator__circles {
-    animation: none;
-  }
-}
 </style>

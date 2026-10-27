@@ -104,8 +104,8 @@ onBeforeUnmount(() => {
       tabindex="-1"
     >
       <div class="loading-overlay__status">
-        <LoadingIndicator />
-        <span>{{ label }}</span>
+        <LoadingIndicator :size="110" />
+        <span class="loading-overlay__label">{{ label }}</span>
       </div>
     </div>
 
@@ -119,8 +119,8 @@ onBeforeUnmount(() => {
       @keydown.tab.prevent
     >
       <div class="loading-overlay__status" role="status" aria-live="polite">
-        <LoadingIndicator />
-        <span :id="labelId">{{ label }}</span>
+        <LoadingIndicator :size="110" />
+        <span :id="labelId" class="loading-overlay__label">{{ label }}</span>
       </div>
     </dialog>
   </div>
@@ -128,7 +128,21 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .loading-overlay {
+  /* 短い slot でも status の高さを確保し、対象外の UI へのはみ出しを防ぐ。 */
+  display: grid;
   position: relative;
+}
+
+.loading-overlay__content,
+.loading-overlay__local {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+/* 単色のベールに桜色の円と明るい文字を重ねる。 */
+.loading-overlay__local,
+.loading-overlay__dialog {
+  color: #fff;
 }
 
 .loading-overlay__content[inert] {
@@ -147,20 +161,37 @@ onBeforeUnmount(() => {
 }
 
 .loading-overlay__local {
-  background: rgba(33, 49, 43, 0.18);
   border-radius: inherit;
-  inset: 0;
-  min-height: 100px;
   overscroll-behavior: contain;
-  position: absolute;
+  padding: 16px;
   touch-action: none;
   z-index: 1;
+}
+
+/* Grid の高さを保ちながら、外側の padding を含む対象全体へベールを広げる。 */
+.loading-overlay__local::before {
+  border-radius: inherit;
+  content: '';
+  inset: 0;
+  position: absolute;
+  z-index: -1;
+}
+
+.loading-overlay__local::before,
+.loading-overlay__dialog::backdrop {
+  background: rgba(28, 29, 28, 0.4);
+}
+
+.loading-overlay__local > .loading-overlay__status {
+  /* 領域の中央を基本とし、長い内容では現在の viewport 内に留める。 */
+  position: sticky;
+  top: 16px;
+  bottom: 16px;
 }
 
 .loading-overlay__dialog {
   background: transparent;
   border: 0;
-  color: var(--ink);
   height: 100dvh;
   inset: 0;
   margin: 0;
@@ -178,17 +209,31 @@ onBeforeUnmount(() => {
   place-items: center;
 }
 
-.loading-overlay__dialog::backdrop {
-  background: rgba(28, 39, 34, 0.55);
+.loading-overlay__status {
+  font-weight: 600;
+  line-height: 1.6;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  padding: 8px 0;
+  text-align: center;
 }
 
-.loading-overlay__status {
-  background: var(--cream, #f7f4eb);
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  box-shadow: 0 16px 48px rgba(33, 49, 43, 0.12);
-  padding: 24px 32px;
-  text-align: center;
+/* Spinner は viewport の中央より少し下へ置き、label を添える。 */
+.loading-overlay__dialog .loading-overlay__status {
+  padding: 0;
+  position: relative;
+  top: 32px;
+}
+
+.loading-overlay__dialog .loading-overlay__label {
+  position: absolute;
+  top: calc(100% + 28px);
+  width: min(32rem, calc(100vw - 48px));
+}
+
+.loading-overlay__dialog :deep(.loading-indicator) {
+  max-height: 32dvh;
+  max-width: 32dvh;
 }
 
 /* CSS による lock は複数 dialog の重複 / unmount にも追従し、元の inline style を変更しない。 */

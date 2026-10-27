@@ -46,7 +46,8 @@ a {
 
 .app-shell {
   min-height: 100vh;
-  overflow: hidden;
+  /* 見切れを抑えつつ、局所 Loading の sticky が viewport を参照できるようにする。 */
+  overflow: clip;
 }
 
 .site-header,
