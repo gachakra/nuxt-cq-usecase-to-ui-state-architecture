@@ -7,10 +7,23 @@
 ## 1. 3つの独立した判断
 
 - **Domain 拡張**：取得した関連情報が業務概念として再利用できる。現行 `TravelPlanWithPlaces` が典型例。
-- **Application 固有の Output**：複数 Domain を特定の業務操作・参照目的で集計した結果を持つ。Domain Entity の不変条件に、特定画面の集計構造を加えない。
+- **Application 固有の Output**：複数 Domain を特定の業務操作・参照目的で集計した結果を持つ。既存 Domain を画面・Query 固有の構造のために変更せずに済むことも選択理由の一つ。
 - **Query Interface**：UseCase の読み取り依存契約を、Domain Repository と独立した Application Port にする。UI の `QueryExecution` とは違う。
 
 `TravelPlanFindOutput = TravelPlanWithPlaces` のような型エイリアスは**命名の選択肢**であり、複合 Application Output の新規構造を作ることとも Query Interface を分けることとも異なる。Query Port が Domain 派生型を返す構成も成立する。
+
+### Domain を変更したくない場合「にも」Query Interface が有用
+
+**既存の Domain を、特定の画面や参照用途のためだけに変更したくない**ことは、Repository とは独立した Query Interface を検討する具体的な動機の一つとなる。例えば、TravelPlan・Place・予算・費用を「予算管理 Overview」という用途で複合取得する場合、各 Domain の基本表現を画面固有の集計項目で拡張せず、Application 側の Query Port がその用途の Output を返せる。
+
+この動機には以下の判断が含まれる。
+
+- **Domain 自体に意味がある関連情報**なら、`TravelPlanWithPlaces` のような Domain 派生型が自然。Query Interface を使う場合も同じ Domain 派生型を返せる。
+- **既存 Domain の不変条件・公開契約を維持したい**、または **複数 Domain の横断結果を独立して進化させたい**なら、Application 固有の Output を設ける意義がある。`TravelBudgetOverview` がその候補。
+- **取得 Port の分離**も必要なら、`TravelBudgetOverviewQuery` を定義する。一方、専用 Output を UseCase が既存 Repository の値から合成する方法も成立するため、「Domain を変更しないためには必ず Query Interface が必要」とはしない。
+
+ここでいう Application Output は **画面用の HTML 表現・文言・表示形式を持つ ViewModel とは別物**。予算集計という Application Operation の結果であり、純粋な表示整形は `presentation/` に置く。複合 Query の Snapshot を複数の UI が利用してもよい。
+
 
 ## 2. 第一候補：TravelBudgeting
 
