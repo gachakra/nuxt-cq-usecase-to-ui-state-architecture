@@ -1,15 +1,17 @@
-# Vue Template Formatting と IntelliJ EditorConfig — 調査・適用計画
+# Frontend Formatting — Vue Template / TypeScript / JavaScript と IntelliJ EditorConfig
 
-> **Status: Planned / Verification required。** 開発時 API 遅延 PR #60 の次に着手する。ここでの設定候補は最終確定ではなく、IntelliJ の Reformat を実測してから採用する。現行の Template のコードや Runtime contract はこの調査コミットで変更しない。
+> **Status: Planned / Verification required。** **対象は Vue Template と TypeScript / JavaScript の両方**。ただしユーザーの優先度は Template が先であり、作業順を段階化する。ここでの設定候補は最終確定ではなく、IntelliJ の Reformat / 他ツールの CLI 出力を確認してから採用する。この調査コミットでは Source Code と Runtime contract を変更しない。
 
-## 1. 目的と優先順位
+## 1. 目的・対象と優先順位
 
-Nuxt 4 / Vue 3 の `<template>` 内で複数属性が1行に密集し、条件・反復・キー・v-model・イベントが読みづらい。**TS/Script 全体の好みの整理より Template を先に改善する**。
+対象は **Vue SFC の `<template>` と `<script setup lang="ts">`、通常の `.ts` / `.js` とその関連拡張子**。将来的に両方の書式を統一する。Nuxt 4 / Vue 3 の `<template>` 内では複数属性が1行に密集しているため、**作業の最優先は Template 属性改行**だが、TS/JS を調査・適用対象から外す意味ではない。
+
+全般の方針は **通常の階層インデントを4スペース**にすること。その上で **TypeScript / JavaScript のメソッドチェーン継続行だけ元の式から2スペース**という好みを Formatter がどこまで再現できるか、別途検証する。既存の import 順序、semicolons、quotes などの無関係な変更はこの目的に混ぜない。
 
 - ネストは Space / 4-space を基本とする。単純な1属性タグは短いままでよい。
 - 複数属性、特に `v-if`, `v-else-if`, `v-for`, `:key`, `v-model`, `@click` / `@submit` 等を持つ複雑なタグでは、属性ごとに視線を追える改行を優先する。
 - 属性の**並び替え**と**改行**は別の操作。Formatter の都合で directive / binding / handler を無闇に並び替えない。
-- `script setup` のコードスタイル、TS method chain の 2-space continuation、CSS 並び替え、Architecture や State Semantics は Template 整形に巻き込まない。
+- **Phase 1（Template）** では `script setup` や TS/JS のコードスタイル変更を混ぜない。**Phase 2（TS/JS）** で4-space とチェーン例外の実現性を検証して適用する。CSS 並び替え、Architecture や State Semantics は両 Phase とも対象外。
 
 ### 代表例
 
@@ -119,7 +121,7 @@ ij_html_new_line_after_last_attribute
 | 最初の属性をタグ名の下へ | 表現できない | 独立した first-attribute selector は公開 Options にない | `vue/first-attribute-linebreak`：`singleline` / `multiline` を `below` / `beside` / `ignore` で指定可能 | 公開 Export に `ij_html_new_line_before_first_attribute`。対象 Scope と実効値は検証 |
 | 複数行タグの `>` / `/>` | 表現できない | `bracketSameLine` を含む全体の整形方針（欲しい形を実出力で照合） | `vue/html-closing-bracket-newline`：`singleline` / `multiline` / `selfClosingTag` を指定可能 | 公開 Export に `ij_html_new_line_after_last_attribute`。タグ・設定・言語依存 |
 | `v-if` / `v-for` / `v-model` / `@event` **がある時だけ**改行 | 表現できない | 標準 Option なし（属性の意味による selector は持たない） | 上記標準 Rule は属性数・行状態を扱い、特定 Directive を条件にする仕組みではない | HTML Wrap の選択肢だけでは確約できない。Vue 固有 Arrangement は**順序**の関心で、改行条件と混同しない |
-| TS chain のみ continuation 2 spaces | 表現できない | chain 専用 continuation の数値 Option なし | 別 Rule / Formatter による補完が必要か検討 | TypeScript に `Indent chained methods` / `Indent all chained calls in a group` があるが、`ij_continuation_indent_size = 2` は chain 限定ではない。併用時の出力は要実測 |
+| TS/JS chain のみ continuation +2 spaces | 表現できない | chain 専用 continuation の数値 Option なし | `@stylistic/indent` の `MemberExpression` は基本インデントの倍数か `off`。4-space と chain の自動+2を一つの設定で表すのは困難 | JS / TS に `Indent chained methods` と `Indent all chained calls in a group` があるが、`ij_continuation_indent_size = 2` は chain 限定ではない。正確な幅は要実測 |
 | 再現性 / CI | Editor ごとに解釈。標準項目は幅広く共有 | Version / Config 固定 + CLI `--check` で確認可能 | Version / Config 固定 + ESLint CLI で検査可能。fix の適用範囲に注意 | `ij_*` を非 JetBrains Tool に解釈させる保証はない。IDE Version と Formatter 設定も記録する |
 
 資料： [EditorConfig 標準仕様](https://editorconfig.org/)、
@@ -131,7 +133,9 @@ ij_html_new_line_after_last_attribute
 [Prettier Configuration](https://prettier.io/docs/configuration)、
 [vue/max-attributes-per-line](https://eslint.vuejs.org/rules/max-attributes-per-line)、
 [vue/first-attribute-linebreak](https://eslint.vuejs.org/rules/first-attribute-linebreak)、
-[vue/html-closing-bracket-newline](https://eslint.vuejs.org/rules/html-closing-bracket-newline)。
+[vue/html-closing-bracket-newline](https://eslint.vuejs.org/rules/html-closing-bracket-newline)、
+[ESLint Stylistic indent](https://eslint.style/rules/indent)、
+[Biome Configuration](https://biomejs.dev/reference/configuration/)。
 
 ### 4.2 プロパティの名前が似ていても優先順位や作用範囲は異なる
 
@@ -216,13 +220,90 @@ eslint-plugin-vue では Template Attribute / Closing Bracket について相互
 6. 2度続けて Reformat して Diff が残らないか、別 Tool の実行で整形が往復しないか。
 7. Vue Template の HTML 系 Key が `[*.vue]` に作用したか、GUI Setting と Export にある Key / Value が一致するか。
 
-**現段階の結果：仕様資料に基づく比較は完了、CLI / IntelliJ の実測は未完了。** この環境では IntelliJ / WebStorm の GUI Reformat と user-specific Code Style Export を実施できない。実機の結果が揃う前に推測で `.editorconfig` を更新したり、Formatter を Dependency に追加したりしない。
+**現段階の結果：Vue Template は仕様資料に基づく比較まで完了、CLI / IntelliJ の実測は未完了。** この環境では IntelliJ / WebStorm の GUI Reformat と user-specific Code Style Export を実施できない。実機の結果が揃う前に推測で `.editorconfig` を更新したり、Formatter を Dependency に追加したりしない。TS/JS の調査・実験計画も次節に追加する。
 
-## 5. 次の実装の完了条件
+## 5. TypeScript / JavaScript の4-space・メソッドチェーン例外調査
 
-- 最初は代表3 SFC の **Template formatting のみ**を変更。単純なタグやロジックの意味を変えず、`v-if` / `v-for` / `:key` / `v-model` / `@event` と閉じ括弧の可読性を比較する。
-- EditorConfig 導入時は JetBrains 固有 Key の目的、対応 IDE / 他 Editor での無視、標準 EditorConfig の効果を説明する。4 spaces を前提にしつつ、TS method chain 限定 2-space は自動達成と主張しない。
+### 5.1 目標を二つに分ける
+
+**A. 一般階層インデントを4 spaces**：`if` / `function` / `class` / `try` / object literal 等の階層。Vue SFC の `<script setup>` 内と通常の TS/JS Files の両方を対象にする。
+
+**B. チェーン継続行のみ+2 spaces**：Formatter で一度に管理できるかが今回の追加研究課題。例えば次が好みの**検証ターゲット**（どの Formatter がこれを出せるか未計測）。
+
+```ts
+function findActivePlanIds(plans: readonly Plan[]): string[] {
+    return plans
+      .filter(plan => plan.active)
+      .map(plan => plan.id)
+}
+```
+
+上の `return plans` はブロック内の4 spaces、`.filter` / `.map` は「`return plans` の行から追加の2 spaces」であって、**ファイル左端から2 spaces固定ではない**。同じ chain でも宣言式・`await`・`return`・関数引数の内側では Anchor が異なるため、単純な文字列置換では検証できない。
+
+### 5.2 IntelliJ / WebStorm：配置方法と継続幅は別
+
+JetBrains の JavaScript / TypeScript Code Style は次を個別に公開する。
+
+| 設定 | 公開された意味 | Chain +2 との関係 |
+| --- | --- | --- |
+| `Indent` = 4 | 階層インデント幅 | 要望 A を満たす候補 |
+| `Continuation indent` = 2 | array / expression / method call / declaration 等、**チェーンに限定しない**継続インデント幅 | Chain を2にできる場合も、それ以外の継続行に影響する。チェーン専用値ではない |
+| `Indent chained methods` | チェーンの第二以降のメソッドを最初の呼出・対象 object に対してどう配置するか | **align / indent policy** を調整できるが、独立した数値幅の指定と同義ではない |
+| `Indent all chained calls in a group` | First call も含めたチェーン全体のインデント | 有効 / 無効で Anchoring が変わる。上記と併用する |
+| `Wrapping and Braces` の method-call chain wrapping | チェーンを改行する条件 | **改行するか**と**改行後に何 spaces 置くか**を区別する |
+
+JetBrains 自身が運営する公開 OSS Repository の `.editorconfig` には、`ij_typescript_indent_chained_calls`, `ij_typescript_use_chained_calls_group_indents`, `ij_typescript_method_call_chain_wrap`, および `ij_javascript_indent_chained_calls`, `ij_javascript_use_chained_calls_group_indents` の Export 例がある。**Key 名が公開ファイルに存在することは確認できるが、使用中 IDE の Version / `.vue` の `<script>` / `[*.ts]` / `[*.js]` での有効性、Export 値と実出力は未確認**。
+
+候補：
+```editorconfig
+# 検証案。どの Scope で有効か GUI Export と Reformat が必要。
+[{*.ts,*.tsx,*.mts,*.cts,*.js,*.jsx,*.mjs,*.cjs,*.vue}]
+indent_style = space
+indent_size = 4
+tab_width = 4
+
+# 以下は「すべての continuation」に作用する可能性があるため
+# チェーンだけ+2の確定設定ではない：
+# ij_continuation_indent_size = 2
+```
+
+公開 Key を前提に `ij_typescript_...` / `ij_javascript_...` の ON/OFF Matrix と、GUI の `Indent` / `Continuation indent` の値を組み合わせて実 Reformat する。**`ij_continuation_indent_size=2` だけで要件達成と見なさない**。
+
+資料：[JetBrains JavaScript Code Style](https://www.jetbrains.com/help/idea/settings-code-style-javascript.html)、[JetBrains TypeScript Code Style](https://www.jetbrains.com/help/webstorm/settings-code-style-typescript.html)、[JetBrains EditorConfig](https://www.jetbrains.com/help/idea/editorconfig.html)、[JetBrains Arend の EditorConfig 公開例](https://github.com/JetBrains/Arend/blob/master/.editorconfig)。
+
+### 5.3 Prettier / Biome / ESLint Stylistic
+
+| 手段 | 4-space 設定 | Chain だけ+2 を表せるか |
+| --- | --- | --- |
+| Prettier | `tabWidth: 4`, `useTabs: false` | 公開 Options に専用設定はない。 `overrides` は**File Pattern ごとの変更**で、AST 上のメソッドチェーンだけを2にする設定ではない |
+| Biome | `formatter.indentStyle: "space"` / `formatter.indentWidth: 4`、TS/JS は `javascript.formatter` で調整可能 | 現行公開 Configuration に専用 Option は見当たらない。Vue SFC の対象範囲と Formatter 互換は別途確認 |
+| ESLint Stylistic | `@stylistic/indent: ["error", 4]` | `MemberExpression: 1` は4 spaces、`0` は0 spaces、`2` は8 spaces等の**倍数**。`off` で Chain を検査対象から外して**手作業の+2を保持する余地**はあるが、**2 spaces の自動 fix や規約強制ではない** |
+
+古い ESLint Core `indent` は非推奨であり、現在の Style Rules を採用する場合は `@stylistic/indent` を調べる。typescript-eslint の旧 Formatting Rules も廃止されているため、`@typescript-eslint/indent` を新規採用する案を第一候補にしない。
+
+**重要：** `@stylistic/indent` で `MemberExpression: 'off'` を使う場合、`MemberExpression` がすべて「メソッドを呼ぶチェーン」ではない（単なる `obj.prop` や Optional Chaining も含む）。正確にメソッドチェーンだけ例外を強制したいなら標準 Rule で満たせるか確認し、満たせなければ規約・手動維持と CI 自動強制の境界を明示する。**独自 ESLint Rule を最初から書くための理由にしない**。
+
+資料：[Prettier Options](https://prettier.io/docs/options)、[Prettier Configuration Overrides](https://prettier.io/docs/configuration)、[Biome Configuration](https://biomejs.dev/reference/configuration/)、[ESLint Stylistic indent](https://eslint.style/rules/indent)、[ESLint indent 非推奨](https://eslint.org/docs/latest/rules/indent)、[typescript-eslint Formatting 方針](https://typescript-eslint.io/linting/troubleshooting/formatting/)。
+
+### 5.4 TS / JS と Vue Script を使った共通 Fixture
+
+実機比較では、最低限次のパターンを同じ初期状態・同じ Reformat 操作で観測する。
+
+1. **Block**：`function`, `if`, `try/catch` の通常の4-space。
+2. **Chain**：`return plans\n  .filter...\n  .map...` を4+2にできるか。深いネストでもベース +2 か。
+3. **Plain member access**：`obj\n  .property` をチェーンと同様に扱うか。optional `?.`、`await`、`Promise.then().catch()`、call-site / declaration chain を比較。
+4. **Non-chain continuation**：長い関数引数、array、object、`?:`, type union / generic。generic continuation=2 の副作用を調べる。
+5. **File context**：通常 `.ts`、`.js`、Vue `<script setup lang="ts">`。Vue Template / Script / Style がどの Code Style Domain を読むか確かめる。
+6. **Stability**：2回の Reformat が同じ Output、IDE vs CLI Formatter の往復が起きない、Semicolon/Quote/Import Sort 等の無関係な diff が混ざらない。
+
+記録：IntelliJ Version、GUI Scheme/値、Export された `ij_...` Key、対象 Scope、Prettier / Biome / ESLint の Version、Command、Before/After Diff、**実現できた点とできない点**。単独で IntelliJ 実出力が未取得なら、`4 + chain 2` を採用済みの規約と書かない。
+
+## 6. 段階的な実装と完了条件
+
+- **Phase 1（Template を先行）**：まず代表3 SFC の Template 部分だけを変更。単純なタグやロジックの意味を変えず、`v-if` / `v-for` / `:key` / `v-model` / `@event` と閉じ括弧の可読性を比較する。
+- **Phase 2（TypeScript / JavaScript）**：通常4-space と chain +2 の実現性を検証し、小さい `.ts` / `.js` / Vue Script の対象から適用。Template を直して終了ではなく、両方の書式を完成目標にする。Formatter の違いを考慮し、Format-only の差分と動作変更を混ぜない。
+- EditorConfig 導入時は JetBrains 固有 Key の目的、対応 IDE / 他 Editor での無視、標準 EditorConfig の効果を説明する。**Vue Template / TS / JS は原則4 spaces**。TS/JS chain +2 は *formatter が実際に保証できる範囲* と *手動維持に留まる範囲* を区別する。
 - `npm test`, `npm run typecheck`, `npm run build`, `git diff --check`。差分は整形のみで、Domain / UseCase / Execution / UI behavior / DOM 構造を変えない。
 - 妥当な規則が決まった後で他の SFC へ段階展開し、**大規模な Formatter 変更と機能開発の差分を別 PR に分ける**。
 
-**作業順：#60 終了 → この Formatting PR で IntelliJ 設定の実測・最小設定・代表 Vue Template の整形 → 他 SFC へ段階展開。**
+**作業順：#60 終了 → #67 で Vue Template のフォーマット方針と代表 SFC を先に検証・適用 → TS/JS の4-space と Chain +2 の実験・小規模適用 → 変更量と検証結果を見て他ファイルへ段階展開。** Vue Template が優先でも、**TS/JS は同じ Formatting 検討の対象**とする。
