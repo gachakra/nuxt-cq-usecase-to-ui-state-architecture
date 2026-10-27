@@ -8,6 +8,7 @@ import { useTravelPlanVisitAddUseCase } from '~/contexts/TravelPlanner/kernel/Tr
 import { useTravelPlanVisitRemoveUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanVisitRemoveUseCase'
 import { createCommandExecution } from '~/framework/cq-execution/command/createCommandExecution'
 import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
+import { LoadingLabel } from '~/ui/support/feedback/LoadingLabel'
 import { Toast } from '~/ui/support/feedback/Toast'
 
 /**
@@ -68,6 +69,18 @@ export function useTravelPlanDetailPageModel(planId: TravelPlanId) {
       || visitAddCommand.isPending.value
       || visitRemoveCommand.isPending.value
   ))
+
+  // 操作可否とは独立した表示用 projection。先に一致する Operation の文言を使う。
+  const loadingLabel = computed(() => {
+    const states = [
+      { label: LoadingLabel.TravelPlanVisitAdd, active: visitAddCommand.isPending.value },
+      { label: LoadingLabel.TravelPlanVisitRemove, active: visitRemoveCommand.isPending.value },
+      { label: LoadingLabel.TravelPlanFetch, active: planQuery.isPending.value },
+      { label: LoadingLabel.PlaceFetch, active: placeQuery.isPending.value },
+    ]
+
+    return states.find(state => state.active)?.label ?? LoadingLabel.Default
+  })
 
 
   /* ===== Operation Availability ===== */
@@ -188,6 +201,7 @@ export function useTravelPlanDetailPageModel(planId: TravelPlanId) {
     availablePlacesToAdd,
 
     isTravelPlanDetailPending,
+    loadingLabel,
 
     canAddVisits,
     canRetryPlaces,

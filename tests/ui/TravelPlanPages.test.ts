@@ -29,6 +29,7 @@ import CreatePage from '~/ui/pages/travel-plans/new.vue'
 import DetailPage from '~/ui/pages/travel-plans/[id]/index.vue'
 import EditPage from '~/ui/pages/travel-plans/[id]/edit.vue'
 import PlacePage from '~/ui/pages/places/index.vue'
+import { LoadingLabel } from '~/ui/support/feedback/LoadingLabel'
 import { Toast } from '~/ui/support/feedback/Toast'
 import { RouteName } from '~/ui/support/navigation/RouteName'
 
@@ -390,6 +391,7 @@ describe('操作可否と handler guard', () => {
     await flushPromises()
     expect(page.get<HTMLInputElement>('#plan-title').element.disabled).toBe(true)
     expect(findButton(page, '保存中').element.disabled).toBe(true)
+    expect(page.get('dialog').text()).toBe(LoadingLabel.TravelPlanRename)
 
     save.reject(new Error('private rename failure'))
     await flushPromises()
@@ -405,6 +407,7 @@ describe('TravelPlan List / Create Page', () => {
     {
       label: 'Plan List', component: ListPage, refreshLabel: '旅行プラン一覧を更新',
       visibleContent: () => stored.title,
+      loadingLabel: LoadingLabel.TravelPlanFetch,
       defer() {
         const pending = Promise.withResolvers<readonly TravelPlan[]>()
         vi.mocked(repository.list).mockReturnValueOnce(pending.promise)
@@ -414,13 +417,14 @@ describe('TravelPlan List / Create Page', () => {
     {
       label: 'Place List', component: PlacePage, refreshLabel: '場所の一覧を更新',
       visibleContent: () => places[0]!.name,
+      loadingLabel: LoadingLabel.PlaceFetch,
       defer() {
         const pending = Promise.withResolvers<readonly Place[]>()
         vi.mocked(placeRepository.list).mockReturnValueOnce(pending.promise)
         return () => pending.resolve(places)
       },
     },
-  ])('$label は取得済み data の refresh 中も全画面 modal で操作を止め、完了後に解除する', async ({ component, refreshLabel, visibleContent, defer }) => {
+  ])('$label は取得済み data の refresh 中も全画面 modal で操作を止め、完了後に解除する', async ({ component, refreshLabel, visibleContent, loadingLabel, defer }) => {
     const page = mountPage(component)
     await flushPromises()
     const dialog = page.get<HTMLDialogElement>('dialog')
@@ -429,6 +433,7 @@ describe('TravelPlan List / Create Page', () => {
 
     await findButton(page, refreshLabel).trigger('click')
     expect(dialog.element.open).toBe(true)
+    expect(dialog.text()).toBe(loadingLabel)
     expect(page.text()).toContain(visibleContent())
     expect(findButton(page, refreshLabel).element.disabled).toBe(true)
 
@@ -498,6 +503,7 @@ describe('TravelPlan List / Create Page', () => {
     const page = mountPage(CreatePage)
     await fillCreate(page)
     await page.get('form.create-form').trigger('submit')
+    expect(page.get('dialog').text()).toBe(LoadingLabel.TravelPlanSave)
     expect(page.get('fieldset').attributes('disabled')).toBeDefined()
     await page.get('form.create-form').trigger('submit')
     expect(repository.create).toHaveBeenCalledOnce()
@@ -549,6 +555,7 @@ describe('Place 一覧と Detail の Visit composition', () => {
     expect(page.find('.plan-visits').exists()).toBe(true)
     expect(page.get('#travel-plan-title').text()).toBe('')
     expect(page.get('.detail-page__content').attributes('aria-busy')).toBe('true')
+    expect(page.get('dialog').text()).toBe(LoadingLabel.TravelPlanFetch)
     expect(page.get('.visit-form fieldset').attributes('disabled')).toBeDefined()
     expect(page.text()).not.toContain('訪問予定はまだありません')
     await page.get('.visit-form').trigger('submit')
@@ -572,6 +579,7 @@ describe('Place 一覧と Detail の Visit composition', () => {
     expect(page.get('#travel-plan-title').text()).toBe(stored.title)
     expect(page.find('.plan-visits').exists()).toBe(true)
     expect(page.text()).toContain('訪問予定はまだありません')
+    expect(page.get('dialog').text()).toBe(LoadingLabel.PlaceFetch)
     pendingPlaces.resolve(places)
     await flushPromises()
     expect(page.text()).toContain('訪問予定はまだありません')
@@ -615,6 +623,7 @@ describe('Place 一覧と Detail の Visit composition', () => {
     expect(page.get('.detail-page__edit-link').attributes('aria-disabled')).toBe('true')
     expect(page.get('.detail-page__edit-link').attributes('tabindex')).toBe('-1')
     expect(page.get<HTMLDialogElement>('dialog').element.open).toBe(true)
+    expect(page.get('dialog').text()).toBe(LoadingLabel.TravelPlanFetch)
 
     pending.resolve(TravelPlan.createWithPlaces({ ...stored, visits: [] }))
     await flushPromises()
@@ -660,6 +669,11 @@ describe('Place 一覧と Detail の Visit composition', () => {
       await page.get('button[aria-label="清水寺を訪問予定から削除"]').trigger('click')
     }
 
+    const mutationLabel = operation === 'add'
+      ? LoadingLabel.TravelPlanVisitAdd
+      : LoadingLabel.TravelPlanVisitRemove
+    expect(page.get('dialog').text()).toBe(mutationLabel)
+
     const oldSnapshot = TravelPlan.createWithPlaces({
       ...stored,
       visits: (storedVisits.get(stored.id) ?? []).map(visit => ({ ...visit, place: places.find(place => place.id === visit.placeId)! })),
@@ -670,6 +684,8 @@ describe('Place 一覧と Detail の Visit composition', () => {
     expect(findButton(page, '旅行プランを更新').element.disabled).toBe(true)
     void queries.get(`travel-plan:detail:${stored.id}`)!.refresh()
     await flushPromises()
+    // Query と Command が同時に Pending でも Command の文言を優先する。
+    expect(page.get('dialog').text()).toBe(mutationLabel)
     storedVisits.set(stored.id, operation === 'add' ? [visit] : [])
     mutation.resolve()
     await flushPromises()
@@ -702,6 +718,7 @@ describe('Place 一覧と Detail の Visit composition', () => {
     expect(page.find('[role="alert"]').exists()).toBe(false)
     expect(page.text()).toContain('場所を読み込んでいます')
     expect(page.get<HTMLDialogElement>('dialog').element.open).toBe(true)
+    expect(page.get('dialog').text()).toBe(LoadingLabel.PlaceFetch)
     expect(clear).not.toHaveBeenCalled()
     retry.resolve(places)
     await flushPromises()
@@ -1436,6 +1453,7 @@ describe('TravelPlan の実ページにおける取得・編集 lifecycle', () =
 
     expect(findButton(page, '保存中').element.disabled).toBe(true)
     expect(page.findAll('dialog').some(dialog => dialog.element.open)).toBe(true)
+    expect(page.get('dialog').text()).toBe(LoadingLabel.TravelPlanSave)
     expect(page.get('.loading-overlay__content').attributes('inert')).toBeDefined()
     expect(page.get('form.edit-form > fieldset').attributes('disabled')).toBeDefined()
     await page.get('form.edit-form').trigger('submit')

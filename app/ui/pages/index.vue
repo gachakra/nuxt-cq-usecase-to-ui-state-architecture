@@ -13,6 +13,7 @@ import { createQueryExecution } from '~/framework/cq-execution/query/createQuery
 import Button from '~/ui/parts/Button.vue'
 import { ButtonVariant } from '~/ui/parts/ButtonVariant'
 import LoadingOverlay from '~/ui/parts/LoadingOverlay.vue'
+import { LoadingLabel } from '~/ui/support/feedback/LoadingLabel'
 import { Toast } from '~/ui/support/feedback/Toast'
 import { RouteName } from '~/ui/support/navigation/RouteName'
 import TravelPlanCard from '~/ui/components/TravelPlanCard.vue'
@@ -64,6 +65,15 @@ const plan = computed(() => findQuery.data.value)
 const isFetching = computed(() => findQuery.isPending.value)
 const isSaving = computed(() => renameCommand.isPending.value)
 const isLoading = computed(() => isFetching.value || isSaving.value)
+
+const loadingLabel = computed(() => {
+  const states = [
+    { label: LoadingLabel.TravelPlanRename, active: renameCommand.isPending.value },
+    { label: LoadingLabel.TravelPlanFetch, active: findQuery.isPending.value },
+  ]
+
+  return states.find(state => state.active)?.label ?? LoadingLabel.Default
+})
 
 const canRetryPlan = computed(() => findQuery.isError.value && !isSaving.value)
 const canEditTitle = computed(() => (
@@ -126,7 +136,7 @@ async function saveTitle(): Promise<void> {
     <LoadingOverlay
       :active="isLoading"
       full-screen
-      :label="isSaving ? '旅行プランを保存しています…' : '旅行プランを読み込んでいます…'"
+      :label="loadingLabel"
     />
     <section class="hero">
       <div class="hero__copy">

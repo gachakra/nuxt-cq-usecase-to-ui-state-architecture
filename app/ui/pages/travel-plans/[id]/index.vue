@@ -39,6 +39,7 @@ const {
   availablePlacesToAdd,
 
   isTravelPlanDetailPending,
+  loadingLabel,
 
   canAddVisits,
   canRetryPlaces,
@@ -69,7 +70,7 @@ const overview = computed(() => TravelPlanDetailOverview.from(planQuery.data.val
         class="detail-page__content"
         :active="isTravelPlanDetailPending"
         full-screen
-        label="旅行プランを読み込んでいます…"
+        :label="loadingLabel"
     >
       <section class="workspace" aria-labelledby="detail-page-title">
         <header class="detail-page__heading">

@@ -11,6 +11,7 @@ import { createQueryExecution } from '~/framework/cq-execution/query/createQuery
 import Button from '~/ui/parts/Button.vue'
 import { ButtonVariant } from '~/ui/parts/ButtonVariant'
 import LoadingOverlay from '~/ui/parts/LoadingOverlay.vue'
+import { LoadingLabel } from '~/ui/support/feedback/LoadingLabel'
 import { Toast } from '~/ui/support/feedback/Toast'
 import { RouteName } from '~/ui/support/navigation/RouteName'
 import TravelPlanVisitInput from '~/ui/components/TravelPlanVisitInput.vue'
@@ -44,6 +45,15 @@ const createCommand = createCommandExecution(useTravelPlanCreateUseCase())
 const form = ref(TravelPlanContentForm.new())
 
 const isCreating = computed(() => createCommand.isPending.value)
+
+const loadingLabel = computed(() => {
+  const states = [
+    { label: LoadingLabel.TravelPlanSave, active: createCommand.isPending.value },
+    { label: LoadingLabel.PlaceFetch, active: placeQuery.isPending.value },
+  ]
+
+  return states.find(state => state.active)?.label ?? LoadingLabel.Default
+})
 
 // 作成成功後は navigation 完了を待つ間も再送しない。別の完了済み flag は持たない。
 const canEdit = computed(() => (
@@ -115,7 +125,7 @@ function orderDates(): void {
   <LoadingOverlay
     :active="isCreating || placeQuery.isPending.value"
     full-screen
-    :label="isCreating ? '旅行プランを作成しています…' : '場所を読み込んでいます…'"
+    :label="loadingLabel"
   >
     <div class="page create-page">
       <RouterLink class="text-button" :to="{ name: RouteName.TravelPlanList }">← 旅行プラン一覧へ戻る</RouterLink>

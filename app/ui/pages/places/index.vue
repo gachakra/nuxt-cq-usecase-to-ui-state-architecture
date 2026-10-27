@@ -7,6 +7,7 @@ import { usePlaceListUseCase } from '~/contexts/TravelPlanner/kernel/Place/useca
 import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
 import LoadingOverlay from '~/ui/parts/LoadingOverlay.vue'
 import RefreshButton from '~/ui/parts/RefreshButton.vue'
+import { LoadingLabel } from '~/ui/support/feedback/LoadingLabel'
 import { Toast } from '~/ui/support/feedback/Toast'
 import { RouteName } from '~/ui/support/navigation/RouteName'
 
@@ -66,7 +67,7 @@ async function refreshPlaces(): Promise<void> {
 
 <template>
   <div class="page place-page">
-    <LoadingOverlay :active="isPending" full-screen label="場所を読み込んでいます…" />
+    <LoadingOverlay :active="isPending" full-screen :label="LoadingLabel.PlaceFetch" />
     <RouterLink class="text-button" :to="{ name: RouteName.TravelPlanList }">← 旅行プラン一覧へ</RouterLink>
     <section class="workspace" aria-labelledby="place-list-title" :aria-busy="isPending">
       <header class="place-heading">

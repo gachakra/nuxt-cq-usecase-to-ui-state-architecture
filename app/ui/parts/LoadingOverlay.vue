@@ -2,6 +2,7 @@
 import { onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 
 import LoadingIndicator from '~/ui/parts/LoadingIndicator.vue'
+import { LoadingLabel } from '~/ui/support/feedback/LoadingLabel'
 
 /**
  * active は呼び出し側が Execution.isPending 等から導出する。
@@ -15,7 +16,7 @@ const props = withDefaults(defineProps<{
   label?: string
 }>(), {
   fullScreen: false,
-  label: '読み込んでいます…',
+  label: LoadingLabel.Default,
 })
 
 const labelId = useId()

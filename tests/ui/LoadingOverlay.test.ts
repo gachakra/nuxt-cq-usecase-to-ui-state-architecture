@@ -3,10 +3,20 @@ import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import LoadingOverlay from '~/ui/parts/LoadingOverlay.vue'
+import { LoadingLabel } from '~/ui/support/feedback/LoadingLabel'
 
 afterEach(() => { document.body.innerHTML = '' })
 
 describe('LoadingOverlay', () => {
+  it('label 未指定時は共通の Default 文言を使う', () => {
+    const wrapper = mount(LoadingOverlay, {
+      attachTo: document.body,
+      props: { active: true, fullScreen: true },
+    })
+    expect(wrapper.get('dialog').text()).toBe(LoadingLabel.Default)
+    wrapper.unmount()
+  })
+
   it('Local は対象 slot を inert にし、領域内の focus を移して解除時に復元する', async () => {
     const outside = document.createElement('button')
     document.body.append(outside)

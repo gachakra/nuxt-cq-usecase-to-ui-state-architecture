@@ -8,6 +8,7 @@ import { useTravelPlanListUseCase } from '~/contexts/TravelPlanner/kernel/Travel
 import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
 import LoadingOverlay from '~/ui/parts/LoadingOverlay.vue'
 import RefreshButton from '~/ui/parts/RefreshButton.vue'
+import { LoadingLabel } from '~/ui/support/feedback/LoadingLabel'
 import { Toast } from '~/ui/support/feedback/Toast'
 import { RouteName } from '~/ui/support/navigation/RouteName'
 
@@ -66,7 +67,7 @@ async function refreshPlans(): Promise<void> {
 
 <template>
   <div class="page list-page">
-    <LoadingOverlay :active="isPending" full-screen label="旅行プランを読み込んでいます…" />
+    <LoadingOverlay :active="isPending" full-screen :label="LoadingLabel.TravelPlanFetch" />
     <RouterLink class="text-button" :to="{ name: RouteName.Home }">← 次の旅へ戻る</RouterLink>
     <RouterLink class="text-button" :to="{ name: RouteName.PlaceList }">場所の一覧を見る</RouterLink>
     <section class="workspace" aria-labelledby="list-title" :aria-busy="isPending">
