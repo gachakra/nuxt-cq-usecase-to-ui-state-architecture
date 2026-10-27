@@ -8,21 +8,24 @@ Usage:
   bash scripts/cdx-design-pr.sh create --title "<TITLE>" [--body-file <FILE>] [--draft] [--base <BRANCH>] [options]
   bash scripts/cdx-design-pr.sh update-title <PR_NUMBER> --title "<TITLE>" [options]
   bash scripts/cdx-design-pr.sh update-body <PR_NUMBER> --body-file <FILE> [options]
-  bash scripts/cdx-design-pr.sh <ready-for-review|convert-to-draft|close|reopen> <PR_NUMBER> [options]
+  bash scripts/cdx-design-pr.sh <ready-for-review|convert-to-draft|update-branch|close|reopen> <PR_NUMBER> [options]
 
 Options:
   --ref <BRANCH>                 Workflow ref; defaults to main.
   --expected-head-ref <BRANCH>   Task branch; defaults to the current branch.
   --expected-head-sha <SHA>      Task commit; defaults to HEAD.
 
-update-body accepts stdin when --body-file is omitted. Only named operations
+update-body accepts stdin when --body-file is omitted. For update-branch,
+update the remote PR before merging main locally. The operation does not push
+local merge commits; after successful remote update, fetch and safely synchronize
+the local branch while preserving uncommitted changes. Only named operations
 are dispatched; credentials and GitHub API execution stay in Actions.
 USAGE
 }
 
 operation="${1:-}"
 case "$operation" in
-  create|update-title|update-body|ready-for-review|convert-to-draft|close|reopen) ;;
+  create|update-title|update-body|ready-for-review|convert-to-draft|update-branch|close|reopen) ;;
   *) usage >&2; exit 64 ;;
 esac
 shift
