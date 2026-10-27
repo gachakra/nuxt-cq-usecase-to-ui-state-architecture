@@ -17,7 +17,7 @@
 - [OWN-01] `contexts/`、`framework/`、`support/`、`stores/`、`ui/` の Owner を混同しない。Framework は `app/framework/cq-execution/` と `error/` を含む Architecture-specific contract/mechanism、Support は Domain 非依存 Utility。Store は State の Owner / Lifetime で決める。
 - [OWN-02] Presentation は UseCase より UI 側にあり、ViewModel は UI Purpose で命名する。Form / Presenter / PageModel / 全体 State の Owner と Lifetime を守る。
 - [OWN-03] Place / Visit / TravelPlan や Persisted Draft の変更では Context 固有契約を読む。永続化 WIP Draft は独立した ID / Lifecycle を持ち、Entity の Status や画面内 Form と同一視しない。
-- [CQ-01] Query と Command の UseCase を分離し、UseCase は命令的で Vue / Nuxt Reactive・Router API を使わない。QueryExecution は Nuxt AsyncData（`server` / `lazy`）、CommandExecution は独立した Custom Mechanism とし、AsyncData を流用しない。
+- [CQ-01] Query と Command の UseCase を分離し、UseCase は命令的で Vue / Nuxt Reactive・Router API を使わない。QueryExecution は Nuxt AsyncData-backed で、公開 Option は `initial` / `lazy` / `deep`（`initial`: `server` / `client` / `manual`）。内部 Nuxt の `server` / `immediate` は派生設定。CommandExecution は独立した Custom Mechanism とし、AsyncData を流用しない。
 - [CQ-02] Command は invocation ごとに completion を通知する。`data/error` は最後に完了した結果、`status/pending` は未完了全体の Lifecycle。Pending と Data の共存は正当。`clear()` は表示 State の Reset であり Cancellation / Completion Suppression ではない。過去 Completion を Client Revision で無効化しない。
 - [UI-01] Declarative UI は Execution の Data / Loading / Error から導出し、同じ意味の Ref に複製しない。
 - [UI-02] Execution Watcher は Imperative UI Reaction 専用。Query の現在値同期・SSR / Hydration と Command の invocation completion の違い、Watcher の Scope / Flush Semantics を維持する。
@@ -39,6 +39,7 @@
 - [REV-02] Coordinator は独立 Reviewer の評価を代筆しない。対象 Scope / SHA / 実際の検証 / 未解決 Blocker / 最終報告・保留報告を区別し、単独 Reviewer Chat の例外を維持する。
 - [REV-03] Early Risk Review と最終固定 SHA の検証を分ける。以前の検証を変更後 HEAD へ**無条件に自動転用しない**。Diff・依存・設定・Fixture・環境を確認し、不変の範囲と未確認箇所を記録する場合は根拠付き再利用が可能。ただし旧 SHA の Test を新 SHA で実行済みと報告しない。必要なフル検証に回数上限を設けない。
 - [AGENT-02] Tool では先に必要な Metadata を確認し、巨大 Diff / Log は必要な範囲を取得する。打切りを全文確認済みと扱わず、出力抑制より正確性・独立検証を優先する。
+- [BRANCH-01] Branch 作成前に正式な GitHub Operation の命名規則を読む。`feature/` / `fix/` / `refactor/` / `chore/` を目的に応じて選び、Documentation 専用 Prefix は必須としない。
 - [AUTH-01] Commit / Push は**対象 PR ごとのユーザー明示許可**が必要。他 PR へ持越さず、相談や一般的な実装依頼だけで公開許可としない。
 - [AUTH-02] `main` / `master` へ直接 Code Publication しない。GitHub 書き込みは委譲 Role の Bot Helper / Workflow を使い、Task / Ref / SHA Guard を維持する。Coordinator は任意の Bot Identity を持たない。
 - [AUTH-03] GitHub App Secret / Token を取得・公開しない。Helper / 権限 / Sandbox が失敗しても個人 Identity や別 Role で迂回しない。

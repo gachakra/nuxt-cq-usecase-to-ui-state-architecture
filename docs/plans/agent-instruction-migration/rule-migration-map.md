@@ -10,7 +10,7 @@ This proposal follows the confirmed architecture. It does **not** authorize dele
 2. **Source-of-truth precedence:** `AGENTS.md` and `docs/agent/` remain operational authority; `docs/architecture/` remains human-readable specification / rationale. Do not reverse precedence by moving prose.
 3. **Instruction routing:** a concise root must carry non-negotiable safety rules, and a task-dependent must-read map for scope-specific details. `project_doc_max_bytes` applies to the combined instruction chain; splitting into more automatically discovered AGENTS files alone does not eliminate the constraint.
 4. **Semantic parity and exceptions:** trace each rule (including permission exemptions and conditional dependencies) from existing source to owner and candidate root. The root does not need every detailed step, but detailed owner must actually retain it and be read before the operation.
-5. **Comparison:** A/B contain the same 34 Rule IDs. A's measured UTF-8 byte length is **9281**, B's is **9656**; no model Tokenizer measurement has been performed. Byte count is not quota cost. These are experimental full candidate *texts*, not deployable configuration.
+5. **Comparison:** A/B contain the same 35 Rule IDs. A's measured UTF-8 byte length is **9622**, B's is **10011**; no model Tokenizer measurement has been performed. Byte count is not quota cost. These are experimental full candidate *texts*, not deployable configuration.
 
 ## Rule migration registry
 
@@ -26,7 +26,7 @@ This proposal follows the confirmed architecture. It does **not** authorize dele
 | OWN-01 | AGENTS.md L156–176, L211–226, L415–430 | framework-rules.md §2–4/11–13 | Keep Context, framework, support, stores, ui responsibilities separate | framework is architecture contract, not merely reused utility; execution lives framework/cq-execution |
 | OWN-02 | AGENTS.md L177–210 | presentation-rules.md §1–13 | Presentation is UI-side of UseCase; ViewModel is UI-purpose-oriented | Presenter/Form/PageModel/store lifetime and UI feedback scope matter |
 | OWN-03 | AGENTS.md L245–295 | architecture-rules.md §3.1/10; presentation-rules.md §3.3 | Read specific Context contracts when editing Place/Visit/TravelPlan or persisted draft | Persistent WIP Draft differs from Entity status and in-memory Form; full-update semantics retained |
-| CQ-01 | AGENTS.md L69–128, L296–308 | architecture-rules.md §1.5/4–8 | Keep Query and Command operations and execution mechanisms separate | UseCase no Vue/Nuxt reactive APIs; Query Nuxt AsyncData, Command custom; server/lazy naming |
+| CQ-01 | AGENTS.md L69–128, L296–308 | architecture-rules.md §1.5/4–8 | Keep Query and Command operations and execution mechanisms separate | UseCase no Vue/Nuxt reactive APIs; Query Nuxt AsyncData-backed, Command custom; public QueryExecution options are initial/lazy/deep (`initial`: server/client/manual); internal Nuxt `server`/`immediate` settings are derived |
 | CQ-02 | AGENTS.md L69–93 | architecture-rules.md §1.5; framework-rules.md §3 | Command completion invocation-specific; state snapshot/lifecycle has aggregate semantics | Pending may coexist with data; clear is not cancellation or completion suppression; no client-side revision drop |
 | UI-01 | AGENTS.md L94–128, L198–210 | architecture-rules.md §7–8; presentation-rules.md §12–13 | Derive declarative UI from Execution state | No duplicative loading/data/error state; watch for imperative reaction only |
 | UI-02 | AGENTS.md L94–128, L198–210 | framework-rules.md §3; presentation-rules.md §12–13 | Preserve Query/Command watcher and SSR/hydration/command-completion distinction | Watcher semantics include initial sync vs per-invocation events; scope and UI side effects matter |
@@ -36,6 +36,7 @@ This proposal follows the confirmed architecture. It does **not** authorize dele
 | CODE-02 | AGENTS.md L345–375 | coding-rules.md §2–6 | Placement by responsibility and coherent file boundary | No app/composables/ directory, but composables allowed elsewhere; Nuxt filesystem names win |
 | CODE-03 | AGENTS.md L396–414, L441–461 | coding-rules.md §7–15 | Read coding style, named constants, concept-owned operations, documentation rules | Thick JSDoc, Japanese comments currently, avoid mechanical whitespace or standalone functions for micro tree-shaking |
 | CODE-04 | AGENTS.md L431–440 | architecture-rules.md §16; framework-rules.md | Legacy migration is scoped and deliberate | Do not force unrelated relocations; no target/legacy mixing inside same mechanism |
+| BRANCH-01 | AGENTS.md L462–469 | **proposed** github-operations.md | Before branch creation, consult intent-based branch naming rules | `feature/` features, `fix/` bugs, `refactor/` behavior-preserving changes, `chore/` maintenance. Documentation-only branch category is NOT required. |
 | AUTH-01 | AGENTS.md L509–540 | proposed github-operations.md (not yet existing) | Commit/push requires explicit user permission per target PR | Permission does not carry to another PR; consult/implementation request alone is not permission |
 | AUTH-02 | AGENTS.md L509–540, L594–620 | proposed github-operations.md | No direct main/master code publication; role-specific Bot helper/workflow | Coordinator has no arbitrary Bot identity; task association and SHA/ancestry guard retained |
 | AUTH-03 | AGENTS.md L509–540, L621–635 | proposed github-operations.md; codex-github-app-migration.md history | Never expose GitHub App secrets; do not bypass denied helper with other identity | Workflow handles secrets; Developer/Reviewer/Designer publication scope differs |
@@ -57,13 +58,15 @@ This proposal follows the confirmed architecture. It does **not** authorize dele
 - **Kernel relationships:** `ARCH-02` distinguishes Capability → Kernel permission and Kernel → Capability prohibition. `ARCH-03` expressly permits reviewed Kernel → Kernel *Domain Concept* references, with ID preference and no Provider/Infrastructure/internal dependency.
 - **Evidence reuse:** `REV-03` bans **automatic transfer**, permits reasoned reuse after checking diff/deps/config/fixtures/environment, and forbids claiming tests ran on the new SHA when they did not.
 - **Both sides of conditions:** `ARCH-04` permits early clear-responsibility abstractions; `PR-03` allows auto-Ready when complete but respects user-required Draft and blockers.
+- **Branch naming:** `BRANCH-01` preserves `AGENTS.md` L462–469 and the documentation-only branch prefix exception, with the proposed GitHub operations owner.
+- **Query options:** `CQ-01` now names public `initial` / `lazy` / `deep`; Nuxt `server` / `immediate` are derived and not public wrapper options.
 - **GitHub publication details:** `AUTH-01..03`, `PR-01..04`, `REV-01..03` are only **routing/root summaries**. They cannot replace the detailed original `AGENTS.md` GitHub operations text until the proposed permanent owner has complete clauses and independent signoff.
 
 ## Verification matrix for next implementation phase
 
 | Check | Status | Evidence needed |
 |---|---|---|
-| Rule ID equality across A/B and registry | **Static check passed** | 34 same IDs in both candidates |
+| Rule ID equality across A/B and registry | **Static check passed** | 35 same IDs in both candidates |
 | UTF-8 byte counts | **Static check passed** | Measured on exact candidate strings; see README |
 | Model tokens under identical tokenizer | Not run | Same exact tokenizer/model and method; record settings |
 | Ownership parity to old AGENTS.md line-by-line | In progress | Check actual owner documents and missing exception text |
