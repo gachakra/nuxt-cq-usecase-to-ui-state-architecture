@@ -2,11 +2,11 @@
 
 この文書は、Repository の **Branch、Commit / Push、PR 作成・更新・Ready、PR コメント、Review、Bot / Workflow への公開操作**について、操作の契約と例外を所有するための文書です。Agent 間の委譲・独立検証の協働規則は [Codex Multi-Agent 運用](codex-orchestration.md) が、GitHub App の改名・過去の検証経緯は [GitHub App 移行記録](codex-github-app-migration.md) が所有します。
 
-**移行段階の重要な制約:** 現時点では以下の規則を [Root AGENTS.md](../../AGENTS.md) から**原文のまま複製しており**、Root を削除・短縮していません。Root が現行の共通規則であること、相談だけでは GitHub 操作の許可が成立しないこと、明示的なユーザー許可・Bot Identity / Helper・Secret 非露出・Review 権限に関する例外を**変えない**ことを優先してください。差異を見つけた場合は自動的に片方を正として変更せず、条文を照合して修正します。
+**移行段階の重要な制約:** 現時点では後述の **`Branch naming` 以降の既存 GitHub 操作規則**を [Root AGENTS.md](../../AGENTS.md) から**原文のまま複製しており**、Root を削除・短縮していません。Root が現行の共通規則であること、相談だけでは GitHub 操作の許可が成立しないこと、明示的なユーザー許可・Bot Identity / Helper・Secret 非露出・Review 権限に関する例外を**変えない**ことを優先してください。差異を見つけた場合は自動的に片方を正として変更せず、条文を照合して修正します。
 
 **採用前の Gate:** [#73 の移動先対応表](../plans/agent-instruction-migration/rule-migration-map.md)と [移行チェック表](../plans/agent-instruction-migration/implementation-checklist.md)に基づき、細目・例外の保存、Role 別読み込み、Helper / Workflow の実装との一致を検証してから、Root の重複条文を減らします。未レビューの候補 Root を先に有効化しません。
 
-以下の本文は **`main@a3de36271527cb77e9796b7bd0a22232da49539c` の `AGENTS.md` L465–472 と L512–650 をそのまま複製**しています。追記したのはこの説明部分のみで、操作権限の拡張ではありません。
+**旧規則の移植部分:** 下記の **`Branch naming` と、それ以降の既存 GitHub 操作規則**は、`main@a3de36271527cb77e9796b7bd0a22232da49539c` の `AGENTS.md` L465–472 と L512–650 から原文を複製しています。一方、ここから `Branch naming` までの **Designer `update-branch` は本 PR で追加した独立の Named Operation 契約**です。移植済み旧規則の権限は変更せず、新設操作だけを限定的に追加しています。
 
 ---
 
