@@ -5,9 +5,9 @@ import { RouterLink } from 'vue-router'
 
 import { usePlaceListUseCase } from '~/contexts/TravelPlanner/kernel/Place/usecases/usePlaceListUseCase'
 import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
-import RefreshButton from '~/ui/components/RefreshButton.vue'
-import { Toast } from '~/ui/feedback/Toast'
-import { RouteName } from '~/ui/navigation/RouteName'
+import RefreshButton from '~/ui/parts/RefreshButton.vue'
+import { Toast } from '~/ui/support/feedback/Toast'
+import { RouteName } from '~/ui/support/navigation/RouteName'
 
 
 /* ===== Meta ===== */

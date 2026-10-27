@@ -1,3 +1,4 @@
+import type { TravelPlanWithPlaces } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlanWithPlaces'
 import type { TravelPlanTitle } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/value-objects/TravelPlanTitle'
 import type { TravelPlan } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlan'
 import type { TravelPlanContent } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/TravelPlanContent'
@@ -21,7 +22,10 @@ export interface TravelPlanRepository {
    */
   create(content: TravelPlanContent, placeIdsToVisit: readonly PlaceId[]): Promise<TravelPlan>
 
-  findById(id: TravelPlanId): Promise<TravelPlan>
+  /**
+   * 登録済み Visit の Place を必須で取得する。欠落した関連を空一覧へ変換しない。
+   */
+  find(id: TravelPlanId): Promise<TravelPlanWithPlaces>
 
   rename(id: TravelPlanId, title: TravelPlanTitle): Promise<TravelPlan>
 

@@ -608,6 +608,10 @@ Development task → branch / commits → task-associated PR
 - `create --title "<TITLE>" --body-file <FILE> [--draft] [--base <BRANCH>]`、`update-title <PR_NUMBER> --title "<TITLE>"`、`update-body <PR_NUMBER> --body-file <FILE>`、`<ready-for-review|convert-to-draft|close|reopen> <PR_NUMBER>` を使用する。body 更新は stdin からも渡してよい。
 - `--ref <BRANCH_NAME>` は workflow の実行 revision を選ぶ。task の expected head ref とは別概念であり、未 merge の Workflow の検証にも利用できる。
 - `ready-for-review` は実装・検証が完了し、review を実際に受けられる場合のみ使用する。追加作業や blocking issue により review-ready でなくなった場合は `convert-to-draft` を使用できる。
+- **対象 task の修正・必要な検証が完了し、PR が review-ready になったと判断したら、担当 Agent はユーザーの追加指示を待たずに Draft PR を `ready-for-review` へ変更する。** Coordinator 運用では Coordinator が完了条件を確認し、許可された Developer Bot の PR lifecycle 経路で実施させる。これは任意の提案ではなく、通常の development task の完了手順とする。
+- Ready 判定前に、予定した変更が対象 PR の HEAD に反映済みであること、必要な Test / Typecheck / Build 等の結果と未検証事項を把握していること、要求された事前レビューの修正が反映済みであること、未解決の blocking issue やユーザー判断待ちがないことを確認する。Ready 後に行う最終 Review が未実施であること自体は妨げない。
+- 残作業・blocking issue・未決定の設計判断がある場合は Draft を維持し、何が完了条件を満たさないか報告する。検証不可・Workflow 失敗も成功と装わず報告する。ユーザーが明示的に Draft 維持を指定した場合はその指示を優先する。
+- **Ready 化は Commit / Push の許可を代替しない。** PR ごとの明示的な Code Publication 許可を維持し、未公開の修正がある場合は Ready 化でその制約を迂回しない。Ready は Review を受けられる状態の宣言であり、APPROVE や Merge、最終採用判断を意味しない。Ready 化の結果と対象 HEAD SHA は最終報告に含める。
 - `close` / `reopen` はユーザーの明示的な依頼、または task lifecycle 上明確な要求がある場合のみ使用し、推測で行わない。PR / branch の削除は行わず、merged PR の state 変更は拒否する。
 - token 発行前に operation / non-secret input を検証する。installation token と private key は Actions 内だけで扱う。管理 token は `Pull requests: write` に加え、create の refs 参照には `Contents: read`、Ready / Draft には `Contents: write` をそれぞれの operation に限って要求する。他の管理操作には Contents 権限を付けない。いずれも既存 App permission 内に限定し、App permission 自体は追加しない。
 - create 前の branch SHA の GET は、checkout 用の Actions job token の `Contents: read` をその GET に限って使用する。PR mutation は常に App token で行う。create API 自体にも refs を読む権限が必要なため、create 用 App token の Contents read は省略しない。

@@ -1,3 +1,4 @@
+import type { TravelPlanWithPlaces } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlanWithPlaces'
 import type { TravelPlanContent } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/TravelPlanContent'
 import type { TravelPlanStatus } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/enums/TravelPlanStatus'
 import type { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
@@ -47,6 +48,23 @@ export const TravelPlan = {
       visits: plan
           .visits
           .map(visit => ({ ...visit })),
+    }
+  },
+
+  /**
+   * Place を伴う値を構築する。既存の親 ID / 重複規則に加えて参照先 ID の一致を検査する。
+   * Place の補完や I/O は行わず、各 nested Place も独立して copy する。
+   */
+  createWithPlaces(values: TravelPlanWithPlaces): TravelPlanWithPlaces {
+
+    const plan = TravelPlan.create(values)
+    if (values.visits.some(visit => visit.placeId !== visit.place.id)) {
+      throw new TravelPlanInvariantError(TravelPlanInvariantErrorCode.VisitPlaceMismatch)
+    }
+
+    return {
+      ...plan,
+      visits: values.visits.map(visit => ({ ...visit, place: { ...visit.place } })),
     }
   },
 

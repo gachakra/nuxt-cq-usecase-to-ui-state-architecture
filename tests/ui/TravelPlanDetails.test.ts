@@ -6,7 +6,8 @@ import { TravelPlan } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/en
 import { TravelPlanStatus } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/enums/TravelPlanStatus'
 import { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
 import { TravelPlanTitle } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/value-objects/TravelPlanTitle'
-import TravelPlanDetails from '~/ui/widgets/TravelPlanDetails.vue'
+import { TravelPlanDetailOverview } from '~/contexts/TravelPlanner/kernel/TravelPlan/presentation/view-models/TravelPlanDetailOverview'
+import TravelPlanDetails from '~/ui/components/TravelPlanDetails.vue'
 
 const plan = TravelPlan.create({
   id: TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651789'),
@@ -21,8 +22,8 @@ const plan = TravelPlan.create({
 })
 
 describe('TravelPlanDetails', () => {
-  it('displays domain data without editing controls', () => {
-    const wrapper = mount(TravelPlanDetails, { props: { plan } })
+  it('displays an adapted Overview without editing controls', () => {
+    const wrapper = mount(TravelPlanDetails, { props: { overview: TravelPlanDetailOverview.from(plan) } })
 
     expect(wrapper.get('h2').text()).toBe('海を歩く旅')
     expect(wrapper.text()).toContain('沖縄')
@@ -38,12 +39,12 @@ describe('TravelPlanDetails', () => {
   it('renders empty descriptions/highlights without inventing values', () => {
     const wrapper = mount(TravelPlanDetails, {
       props: {
-        plan: TravelPlan.create({
+        overview: TravelPlanDetailOverview.from(TravelPlan.create({
           ...plan,
           description: undefined,
           highlights: [],
           status: TravelPlanStatus.Draft,
-        }),
+        })),
       },
     })
 
@@ -52,4 +53,17 @@ describe('TravelPlanDetails', () => {
     expect(wrapper.text()).toContain('ハイライトはまだありません。')
     expect(wrapper.findAll('li')).toHaveLength(0)
   })
+
+  it('未取得でも同じ詳細構造を mount し、取得済み空状態や Domain status を偽装しない', () => {
+    const wrapper = mount(TravelPlanDetails, {
+      props: { overview: TravelPlanDetailOverview.new() },
+    })
+
+    expect(wrapper.find('.travel-plan-details').exists()).toBe(true)
+    expect(wrapper.get('#travel-plan-title').text()).toBe('')
+    expect(wrapper.findAll('dl > div')).toHaveLength(2)
+    expect(wrapper.findAll('.travel-plan-details__section')).toHaveLength(2)
+    expect(wrapper.text()).not.toMatch(/下書き|準備完了|まだ説明はありません|ハイライトはまだありません/)
+  })
+
 })

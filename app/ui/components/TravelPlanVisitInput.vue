@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 
 import type { Place } from '~/contexts/TravelPlanner/kernel/Place/domain/entities/Place'
 import type { PlaceId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/PlaceId'
-import Button from '~/ui/components/Button.vue'
+import Button from '~/ui/parts/Button.vue'
 
 /**
  * Create / Edit の未保存 Visit 入力。取得と保存は Page が所有し、この Component は通信しない。

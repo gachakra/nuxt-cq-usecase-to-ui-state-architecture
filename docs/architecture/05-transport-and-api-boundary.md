@@ -290,6 +290,16 @@ Find / List / Create / Update の `TravelPlan` Domain Output は `visits: readon
 `TravelPlanVisitStore` は同じレコードへの facade であり、第二の Relation Map を持たない。
 これは同一 process 内の同期保存保証で、DB transaction / 複数 process / 通信結果の保証を意味しない。
 
-Plan response の `visits` は required な `{ place_id }[]`。親 ID は response 外側の `id` を使って
+基本 Plan response の `visits` は required な `{ place_id }[]`（Find は下記の Place 付き専用応答）。親 ID は response 外側の `id` を使って
 Mapper が Domain `TravelPlanVisit` へ補う。個別 Visit API と全体 PUT はこの同じ保存値を読む。
 古い Edit の PUT は他画面の変更も上書きし得る。現在は version 条件を持たず、後勝ちで全体置換する。
+
+### TravelPlan Find の関連 Place 情報（2026-10-27 実装契約）
+
+[Contexts and Domain](02-contexts-and-domain.md#travelplan-findquery-interface-と-domain-拡張) に記載する Domain 拡張を使い、`GET /api/travel-plans/:id` は登録済み Visit と **対応する Place** を同梱する。Client は Find 専用 Response を Zod Schema で検証し、Domain `TravelPlanWithPlaces`（`visits: TravelPlanVisitWithPlace[]`）に適応する。
+
+- `TravelPlanResponseSchema` は List / Create / PUT / PATCH の基本応答として `visits: { place_id }[]` を保持する。GET Find 専用の `TravelPlanFindResponseSchema` は `visits: { place_id, place: { id, name, locality } }[]` を必須とする。Server / Client は独立した Schema を持つ。
+- Find に必要な Place 情報は専用の GET Response / Server・Client Schema で表現し、Create / Update / Rename / List の Response に一律追加しない。HTTP DTO と Domain Entity を同じ型として流用せず、Client Mapper が `visit.placeId` / `visit.place.id` を一致させて整合性を扱う。
+- Select の全追加候補は別 `GET /api/places` / `PlaceListUseCase`（**A：Detail + PlaceList**）。PlaceList の失敗で、Detail Find から取得した登録済み Visit を消さない。
+- `TravelPlanWithPlaces` の必須 `place` を補完できないときは欠落 Visit を黙って削除・無視しない。Server 欠落は保存済み参照の整合性 failure として HTTP 500 / `TRAVEL_PLAN_VISIT_PLACE_MISSING` を返す。Plan 不在の404 / `TRAVEL_PLAN_NOT_FOUND` とは区別する。内部の Plan / Place ID は Server log の cause に残し、応答は安全な文言・code・traceId のみ。Repository の既存5xx分類と Find UseCase は Unavailable に変換し、cause / trace を保持する。Client の Place ID 不一致は DomainInvariantError を cause とする InvalidResponse。`Partial Place` / `place?: Place` を自動採用しない。
+- HTTP DTO は Domain / Application の型と独立した Transport Contract とする。Application 固有の Projection を返す場合も、Domain Repository → Application Output の逆依存は避ける。
