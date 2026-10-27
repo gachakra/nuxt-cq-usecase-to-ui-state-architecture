@@ -1,12 +1,12 @@
-# GitHub Operations — 恒久的な契約の移行準備
+# GitHub Operations — 恒久的な操作契約
 
 この文書は、Repository の **Branch、Commit / Push、PR 作成・更新・Ready、PR コメント、Review、Bot / Workflow への公開操作**について、操作の契約と例外を所有するための文書です。Agent 間の委譲・独立検証の協働規則は [Codex Multi-Agent 運用](codex-orchestration.md) が、GitHub App の改名・過去の検証経緯は [GitHub App 移行記録](codex-github-app-migration.md) が所有します。
 
-**移行段階の重要な制約:** 現時点では後述の **`Branch naming` 以降の既存 GitHub 操作規則**を [Root AGENTS.md](../../AGENTS.md) から**原文のまま複製しており**、Root を削除・短縮していません。Root が現行の共通規則であること、相談だけでは GitHub 操作の許可が成立しないこと、明示的なユーザー許可・Bot Identity / Helper・Secret 非露出・Review 権限に関する例外を**変えない**ことを優先してください。差異を見つけた場合は自動的に片方を正として変更せず、条文を照合して修正します。
+**正式な Ownership:** [Root AGENTS.md](../../AGENTS.md) は必須の原則と作業別の読込経路を所有し、この文書が GitHub 操作の具体的な契約・禁止事項・例外を所有する。相談だけでは GitHub 操作の許可が成立しない。明示的なユーザー許可・Bot Identity / Helper・Secret 非露出・Review 権限の制約を維持し、Root の要約を理由に詳細規則を省略してはならない。
 
-**採用前の Gate:** [#73 の移動先対応表](../plans/agent-instruction-migration/rule-migration-map.md)と [移行チェック表](../plans/agent-instruction-migration/implementation-checklist.md)に基づき、細目・例外の保存、Role 別読み込み、Helper / Workflow の実装との一致を検証してから、Root の重複条文を減らします。未レビューの候補 Root を先に有効化しません。
+**移行証跡と継続検証:** 原文の出典は [#73 の規則移行表](../plans/agent-instruction-migration/rule-migration-map.md)、現在の短縮 Root の検証状況は [実装レポート](../plans/agent-instruction-migration/compact-root-implementation.md) と [移行チェック表](../plans/agent-instruction-migration/implementation-checklist.md) に記録する。新規 Codex Session の Instruction 読込、Role / Worktree ごとの Must Read 動作や Token 改善は、実測・レビューなしに完了したと扱わない。
 
-**旧規則の移植部分:** 下記の **`Branch naming` と、それ以降の既存 GitHub 操作規則**は、`main@a3de36271527cb77e9796b7bd0a22232da49539c` の `AGENTS.md` L465–472 と L512–650 から原文を複製しています。一方、ここから `Branch naming` までの **Designer `update-branch` は本 PR で追加した独立の Named Operation 契約**です。移植済み旧規則の権限は変更せず、新設操作だけを限定的に追加しています。
+**原文の追跡:** 下記の **`Branch naming` とそれ以降の既存 GitHub 操作契約**は、`main@a3de36271527cb77e9796b7bd0a22232da49539c` の `AGENTS.md` L465–472 / L512–650 から原文を複製したもの。ここから `Branch naming` までの **Designer `update-branch` は #74 で追加した独立した限定操作**である。旧規則を移動することと新操作を導入することを混同しない。
 
 ---
 

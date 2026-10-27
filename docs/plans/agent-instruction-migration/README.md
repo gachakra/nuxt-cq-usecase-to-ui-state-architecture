@@ -1,6 +1,6 @@
-# AGENTS.md migration — review-only prototypes
+# AGENTS.md migration — candidates and implementation evidence
 
-This directory holds **temporary design artifacts**, not new operational rules and not an instruction source of truth. No `AGENTS.md` file is added here, and Codex should not discover these prototypes as project instructions.
+This directory contains **inactive bilingual candidate artifacts** and the compact-root implementation evidence. The operational instructions remain at root `AGENTS.md` and `docs/agent/`; the candidate files here are not instruction sources. The Japanese candidate informed the active short Root, but neither candidate file is auto-discovered as `AGENTS.md`. See [implementation evidence](compact-root-implementation.md).
 
 - [Rule registry and migration ownership](rule-migration-map.md): line-level pointers from PR #71's known baseline, intended owners, root summary and non-negotiable exceptions. **35 Rule IDs**.
 - [English root candidate](AGENTS.en.candidate.md): non-active reference text, **9622 UTF-8 bytes**.
@@ -12,7 +12,7 @@ The A/B values are **actual UTF-8 byte counts**, not tokenizer-derived token cou
 
 PR #71 fixes the urgent P2 startup entry into `docs/agent/codex-orchestration.md`. This separate proposal must **not** block that small fix. Both independent Reviewer and Architect accepted the broader direction while requesting explicit Kernel → Kernel exceptions, Framework runtime coverage, validated evidence reuse and a permanent GitHub operation owner.
 
-### Adoption sequence
+### Original adoption sequence (historical plan; see implementation evidence for current progress)
 
 1. Have Reviewer and an independent Architect assess these candidates and owner mapping.
 2. Create the permanent `docs/agent/github-operations.md` from the **complete** existing operation instructions; validate user authorization, role identity, secrets, lifecycle, task association and SHA guards clause by clause.

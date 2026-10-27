@@ -53,3 +53,11 @@
 - 源 `AGENTS.md` の Branch と GitHub 関連本文を完全に複製しており、新 Owner 文書の節・条文を省略しない。
 - 新規 Owner の Markdown relative link と `docs/agent/README.md` のリンクを確認する。
 - `AGENTS.md`、`.codex/agents/`、App の実装、GitHub Actions / Helper はこの段階で一切変更しない。
+
+## 第三段階 — Compact Root（本実装 PR）
+
+- Source Root: [`main@3ac9531d2685f59f094712404be410c0a9ede3cf`](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/commit/3ac9531d2685f59f094712404be410c0a9ede3cf)、670行。短縮版は日本語の [Candidate B](AGENTS.ja.candidate.md) を基本とし、**候補の未適用注記を除去して正式 Owner の存在と新規読み込み規則に更新**した。
+- GitHub Operation の詳細条文は `docs/agent/github-operations.md`、Domain / CQ / Error、Framework、Presentation、Coding、Coordinator はそれぞれ正式な `docs/agent/` Owner に残す。古い Root は上記 Commit から追跡可能で、Draft の Candidate A/B 自体は引き続き非公式。
+- `Root → Owner` の Must Read・35 Rule ID の一覧一致・GitHub 契約の旧 Root との本文一致・参照先 Path 存在・UTF-8 bytes 削減を静的に点検した。**この検査だけでは意味の完全同値性・実 Codex 読込を証明しない**。
+- 英語 A と日本語 B は意味同等の候補として比較済み。元の Operational Rule と継続メンテナンスの主言語が日本語のため B を選択。両言語の差は数百 UTF-8 bytes 程度であり、同一 Model Tokenizer の計測結果がない限り Token 節約を理由に英語を優先しない。
+- 新規 Codex Session（Root / Coordinator / Developer / Reviewer / Designer）、nested cwd、Worktree での Instruction 読込と Task-based Must Read、および GitHub Bot の実 E2E は **未実施の Gate**。独立 Reviewer / Architect の再確認も必要。
