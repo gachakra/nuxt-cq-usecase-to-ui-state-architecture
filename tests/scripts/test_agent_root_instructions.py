@@ -12,6 +12,7 @@ REPO = Path(__file__).resolve().parents[2]
 ROOT = REPO / "AGENTS.md"
 REGISTRY = REPO / "docs/plans/agent-instruction-migration/rule-migration-map.md"
 OPERATIONS = REPO / "docs/agent/github-operations.md"
+ORCHESTRATION = REPO / "docs/agent/codex-orchestration.md"
 IDS = re.compile(r"\[([A-Z]+-\d{2})\]")
 MAP_IDS = re.compile(r"^\| ([A-Z]+-\d{2}) \|", re.MULTILINE)
 DOC_REFERENCES = re.compile(r"`(docs/agent/[-A-Za-z0-9_.]+\.md)`")
@@ -40,6 +41,15 @@ class CompactRootInstructionsTest(unittest.TestCase):
         for path in paths:
             with self.subTest(path=path):
                 self.assertTrue((REPO / path).is_file())
+
+    def test_orchestration_routes_pr_lifecycle_to_current_owner(self):
+        # Root AGENTS.md の短縮で削除した旧 Section を、他の正式 Owner が
+        # 今も参照してしまう Regression を検出する。
+        orchestration = ORCHESTRATION.read_text()
+        legacy_target = "`AGENTS.md` の `GitHub development task pull request lifecycle`"
+        current_target = "`docs/agent/github-operations.md` の `GitHub development task pull request lifecycle`"
+        self.assertNotIn(legacy_target, orchestration)
+        self.assertIn(current_target, orchestration)
 
     def test_github_operations_owner_preserves_named_guards(self):
         operations = OPERATIONS.read_text()

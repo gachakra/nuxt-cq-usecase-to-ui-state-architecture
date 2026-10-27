@@ -1,7 +1,7 @@
 # Compact Root AGENTS.md — implementation and validation
 
 **Base:** [`main@3ac9531d2685f59f094712404be410c0a9ede3cf`](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/commit/3ac9531d2685f59f094712404be410c0a9ede3cf) after #71/#73/#74.
-**Status:** short Root implementation candidate under independent review. Do not equate static migration checks with proven new-session instruction behavior.
+**Validation boundary:** Static migration checks are recorded below. They do not establish fresh-session instruction reading, model token savings, or absence of semantic regressions.
 
 ## Decision
 
