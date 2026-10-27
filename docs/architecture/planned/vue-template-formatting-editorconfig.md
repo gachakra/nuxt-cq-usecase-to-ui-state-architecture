@@ -65,7 +65,7 @@ ij_html_new_line_before_first_attribute
 ij_html_new_line_after_last_attribute
 ```
 
-`ij_html_attribute_wrap` の値の候補として `normal`（長い場合）/ `on_every_item`（長いときに各属性へ）/ `split_into_lines`（常時各属性へ）が JetBrains 方式の公開 Export で見られる。ただし**`[*.vue]` に HTML 用のキーを書けば同じ表示になるとは確定していない**。Vue SFC は IntelliJ の **Editor > Code Style > Vue Template** の設定を持ち、ファイルのトップレベルタグにおける indent / block language への委譲も関与する。
+公開 Export で確認できる実値の一例は `ij_html_attribute_wrap = normal`。JetBrains HTML Code Style GUI は **Do not wrap / Wrap if long / Chop down if long / Wrap always** を説明するが、各 GUI 値と Export 列挙値の正確な対応は対象 IDE で確認する。ただし**`[*.vue]` に HTML 用のキーを書けば同じ表示になるとは確定していない**。Vue SFC は IntelliJ の **Editor > Code Style > Vue Template** の設定を持ち、ファイルのトップレベルタグにおける indent / block language への委譲も関与する。
 
 特に次の差異を検証する：
 
@@ -105,19 +105,118 @@ ij_html_new_line_after_last_attribute
 
 公式では Scheme Export と `.editorconfig` のプレビューが案内されているが、**IDE を実行して生成した EditorConfig 結果や、`.vue` 上の Reformat 成功は現時点で未計測**。
 
-## 4. 他ツールとの比較
+## 4. 一般 Frontend Formatter と IntelliJ の設定差異（公式資料での調査）
 
-| ツール | Vue Template に対する価値 | この要件における注意 |
-| --- | --- | --- |
-| IntelliJ Code Style + `ij_...` | 現在使う IntelliJ の Reformat を正確に調整可能 | JetBrains 以外の Editor / CI に同じ効果を期待できない。Vue 固有の動作は実測必須 |
-| `eslint-plugin-vue` | `vue/max-attributes-per-line` / `vue/first-attribute-linebreak` 等で検査・fix できる | 属性の個数と改行位置を扱う規則であり、**`v-if` を含む場合だけ必ず改行**を標準オプションで確実に表せると仮定しない |
-| Prettier | `singleAttributePerLine` で Vue を含む複数属性の改行を強制できる | 一般的な全体 Formatter。Script / Style を巻き込む差分、選択的な Directive 対応に制約 |
+**調査基準：2026-10-27。** JetBrains の **IntelliJ IDEA / WebStorm 2026.2 Help**、Prettier の現行 Options / Configuration、eslint-plugin-vue の現行 Rule Reference を確認した。ここでいう「確認済み」は**公式資料に記載された機能**であって、当 Repository の IntelliJ 実機・Prettier CLI・ESLint CLI で同一 Fixture の整形結果を照合したという意味ではない。後者は §3 と §5 の実測が必要。
 
-- [ESLint Vue: max-attributes-per-line](https://eslint.vuejs.org/rules/max-attributes-per-line)
-- [ESLint Vue: first-attribute-linebreak](https://eslint.vuejs.org/rules/first-attribute-linebreak)
-- [Prettier: singleAttributePerLine](https://prettier.io/docs/options)
+### 4.1 各ツールはどの単位の設定を管理するか
 
-この Repository の現在の `package.json` は ESLint / Prettier を整形用途に導入していない。無闇に両方導入するのではなく、**IDE で狙う整形が再現できるか**、CI との一致まで必要か、という具体的な条件から最小構成を選ぶ。
+| 観点 | 標準 EditorConfig | Prettier | ESLint + eslint-plugin-vue | IntelliJ / WebStorm 内蔵 Formatter |
+| --- | --- | --- | --- | --- |
+| 主な役割 | Editor 間の共通テキスト規約。自身は Formatter ではない | Vue SFC 全体も扱える意図的に選択肢の少ない Formatter | Rule 単位の検査、対応 Rule は `--fix`。Template 専用の規則を個別指定しやすい | IDE Code Style Scheme と `.editorconfig` の `ij_*` 拡張に従う Reformat |
+| 4-space の基本 | `indent_style = space`, `indent_size = 4`, `tab_width = 4` | `tabWidth: 4`, `useTabs: false`。対応する EditorConfig 値も読める | `vue/html-indent` 等を別途設定。Lint Rule がファイル全体の Formatter に自動変換されるわけではない | Vue Template / HTML / TypeScript それぞれの Indent と、標準 / JetBrains 拡張 EditorConfig |
+| 複数属性の改行 | 表現できない | `singleAttributePerLine: true`：HTML / Vue / JSX の属性を一行一つへ | `vue/max-attributes-per-line`：`singleline.max` / `multiline.max` を分けられる | HTML `Wrap attributes` の `Do not wrap` / `Wrap if long` / `Chop down if long` / `Wrap always`。Vue への対応は実測 |
+| 最初の属性をタグ名の下へ | 表現できない | 独立した first-attribute selector は公開 Options にない | `vue/first-attribute-linebreak`：`singleline` / `multiline` を `below` / `beside` / `ignore` で指定可能 | 公開 Export に `ij_html_new_line_before_first_attribute`。対象 Scope と実効値は検証 |
+| 複数行タグの `>` / `/>` | 表現できない | `bracketSameLine` を含む全体の整形方針（欲しい形を実出力で照合） | `vue/html-closing-bracket-newline`：`singleline` / `multiline` / `selfClosingTag` を指定可能 | 公開 Export に `ij_html_new_line_after_last_attribute`。タグ・設定・言語依存 |
+| `v-if` / `v-for` / `v-model` / `@event` **がある時だけ**改行 | 表現できない | 標準 Option なし（属性の意味による selector は持たない） | 上記標準 Rule は属性数・行状態を扱い、特定 Directive を条件にする仕組みではない | HTML Wrap の選択肢だけでは確約できない。Vue 固有 Arrangement は**順序**の関心で、改行条件と混同しない |
+| TS chain のみ continuation 2 spaces | 表現できない | chain 専用 continuation の数値 Option なし | 別 Rule / Formatter による補完が必要か検討 | TypeScript に `Indent chained methods` / `Indent all chained calls in a group` があるが、`ij_continuation_indent_size = 2` は chain 限定ではない。併用時の出力は要実測 |
+| 再現性 / CI | Editor ごとに解釈。標準項目は幅広く共有 | Version / Config 固定 + CLI `--check` で確認可能 | Version / Config 固定 + ESLint CLI で検査可能。fix の適用範囲に注意 | `ij_*` を非 JetBrains Tool に解釈させる保証はない。IDE Version と Formatter 設定も記録する |
+
+資料： [EditorConfig 標準仕様](https://editorconfig.org/)、
+[JetBrains EditorConfig](https://www.jetbrains.com/help/idea/editorconfig.html)、
+[JetBrains Vue Template](https://www.jetbrains.com/help/idea/code-style-vue.html)、
+[JetBrains HTML](https://www.jetbrains.com/help/idea/settings-code-style-html.html)、
+[WebStorm TypeScript Code Style](https://www.jetbrains.com/help/webstorm/settings-code-style-typescript.html)、
+[Prettier Options](https://prettier.io/docs/options)、
+[Prettier Configuration](https://prettier.io/docs/configuration)、
+[vue/max-attributes-per-line](https://eslint.vuejs.org/rules/max-attributes-per-line)、
+[vue/first-attribute-linebreak](https://eslint.vuejs.org/rules/first-attribute-linebreak)、
+[vue/html-closing-bracket-newline](https://eslint.vuejs.org/rules/html-closing-bracket-newline)。
+
+### 4.2 プロパティの名前が似ていても優先順位や作用範囲は異なる
+
+- **標準 EditorConfig → JetBrains**：`.editorconfig` の指定値は現在の IDE Code Style Scheme に重ねられ、指定しない項目は Scheme に残る。一般 `ij_...`、対応言語の `ij_any_...`、言語固有 `ij_<lang>_...` があり、**同じ設定の競合時は言語固有が common / generic より優先**する。ファイルが `.vue` なら `[*.html]` Section がそのまま当たるわけではなく、`[*.vue]` で HTML Domain Key が実効になるかは別の検証事項。
+- **EditorConfig → Prettier**：Prettier は `.editorconfig` の一部（`indent_size`, `indent_style`, `max_line_length`, `end_of_line` 等）を読んで対応する設定へ変換する。ただし **Prettier 自身の設定ファイルで上書き**される。`ij_html_...` が Prettier の属性折り返し Option に変換されるわけではない。独立した `singleAttributePerLine` は Prettier 設定で指定する。
+- **ESLint → Prettier / IntelliJ**：ESLint の Template Rule と Formatter は別機構。同じ SFC に複数の `--fix` / Reformat をかければ最後の実行結果によっては差分が往復する。どれを Formatting Authority にするか先に決め、Rule の重複 enforcement を避ける。
+- **IntelliJ 内の Formatter 選択**：IDE 自身の Reformat と **Prettier を default formatter / Run on 'Reformat Code' / Run on save に指定した状態**は別。`Ctrl+Alt+L` で必ず JetBrains 内蔵 Formatter が動くと思わない。比較時は Prettier 統合を明示的に確認し、意図しない二重整形を防ぐ。[JetBrains Prettier Integration](https://www.jetbrains.com/help/idea/prettier.html)。
+- **Attribute Order と Formatting**：Vue の `vue/attributes-order` や IntelliJ Vue Template の Arrangement は属性の**並び替え**を扱う。まず **行分割のみ** を確認し、属性順変更をこの Task に混ぜない。
+
+### 4.3 最小設定の比較候補（採用済み設定ではない）
+
+標準 EditorConfig が共有できるのは、まずインデントや改行コードなどの基本規約。
+
+```editorconfig
+# 検証用の共通値。Repository に導入した設定ではない。
+root = true
+
+[*.vue]
+indent_style = space
+indent_size = 4
+tab_width = 4
+```
+
+Prettier は例えば次の選択が可能だが、**属性の数が複数なら Directive の種類によらず影響し、Template 以外も再整形され得る**。
+
+```json
+{
+  "tabWidth": 4,
+  "useTabs": false,
+  "singleAttributePerLine": true,
+  "bracketSameLine": false
+}
+```
+
+eslint-plugin-vue では Template Attribute / Closing Bracket について相互に関連する Rule を指定できる（**Config Schema の比較例であり、この PR で ESLint を導入しない**）。
+
+```json
+{
+  "rules": {
+    "vue/max-attributes-per-line": ["error", {
+      "singleline": { "max": 1 },
+      "multiline": { "max": 1 }
+    }],
+    "vue/first-attribute-linebreak": ["error", {
+      "singleline": "ignore",
+      "multiline": "below"
+    }],
+    "vue/html-closing-bracket-newline": ["error", {
+      "singleline": "never",
+      "multiline": "always",
+      "selfClosingTag": {
+        "singleline": "never",
+        "multiline": "always"
+      }
+    }]
+  }
+}
+```
+
+この組合せをもって `<div v-if ... class ...>` が**必ず想定の行構成へ fix される**と断定しない。Formatter と Linter は独立に検証する。JetBrains は `ij_html_attribute_wrap` 等の公開実例があるが、`[*.vue]` 向けに転記する値・Scheme との関係は **実 IDE Export / Preview を確認するまで候補止まり**。
+
+### 4.4 最小 Fixture と検証結果の記録形式
+
+次の**同じ入力**に対し、(A) IntelliJ 内蔵 Formatter、(B) JetBrains EditorConfig 候補あり/なし、(C) Prettier CLI、(D) ESLint `--fix`（必要なら）の **出力を別ファイルへ退避**して比較する。実行した Tool Version と IDE Code Style Scheme、Prettier on save / Reformat 設定も記録する。
+
+```vue
+<template>
+    <p class="kicker">PLAN YOUR JOURNEY</p>
+    <div v-if="placeListQuery.isError.value" class="message message--error" role="alert">...</div>
+    <TravelPlanVisitInput v-if="hasPlan" v-model="form.placeIdsToVisit" :places="places" @change="updatePlaces" />
+    <button v-for="place in places" :key="place.id" type="button" :disabled="pending" @click="selectPlace(place.id)">Choose</button>
+</template>
+```
+
+記録項目：
+
+1. 1属性の `p` が1行のままか、複数属性をどう分割したか。
+2. Directive・Binding・Event が別行になったか、属性順が保持されたか。
+3. `>` / `/>` の改行位置、alignment か4-space階層インデントか。
+4. 単純な静的複数属性も常に改行するか、長いときだけか。
+5. `<script setup lang="ts">` と `<style>` まで書式が変化したか、連鎖呼出しの continuation が本当に局所制御できたか。
+6. 2度続けて Reformat して Diff が残らないか、別 Tool の実行で整形が往復しないか。
+7. Vue Template の HTML 系 Key が `[*.vue]` に作用したか、GUI Setting と Export にある Key / Value が一致するか。
+
+**現段階の結果：仕様資料に基づく比較は完了、CLI / IntelliJ の実測は未完了。** この環境では IntelliJ / WebStorm の GUI Reformat と user-specific Code Style Export を実施できない。実機の結果が揃う前に推測で `.editorconfig` を更新したり、Formatter を Dependency に追加したりしない。
 
 ## 5. 次の実装の完了条件
 
