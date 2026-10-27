@@ -30,9 +30,9 @@
 | テーマ | 次に検証すること | 現状・参照 |
 | --- | --- | --- |
 | UI 調整 | Top・List・Detail・Edit の使いやすさ、共通 Layout、レスポンシブ表示、Loading / Error / Empty、必要なら独立 NotFound Page | 具体的な画面要件から着手する |
-| 4-space formatting / `.editorconfig` | Template の基本 4-space、複数属性の読みやすさ、IntelliJ 固有 `ij_` / `ij_any_` / 言語別キーと標準 EditorConfig の優先順位を調査。TS method chain 限定の continuation indent は別に検証 | **#60 後の最優先 UI 整形**。[Vue Template Formatting / EditorConfig 調査](vue-template-formatting-editorconfig.md)。IntelliJ Code Style の EditorConfig Export と Vue SFC の実 Reformat で有効キーを確定してから設定を適用。巨大差分は回避 |
+| 4-space formatting / `.editorconfig`（Vue Template + TS/JS） | **Vue Template と TypeScript / JavaScript の両方**で通常インデント4-space を目標にする。Template 属性改行を先行し、TS/JS のチェーン継続行だけ追加2-space を IntelliJ / Prettier / Biome / ESLint Stylistic で調査・実証する。JetBrains `ij_*` / 標準 EditorConfig の適用範囲も比較 | **#60 後は Template から優先着手し、その後 TS/JS も同じ Formatting 検討で扱う**。[Frontend Formatting / EditorConfig 調査](vue-template-formatting-editorconfig.md)。GUI Export、各 Formatter 実出力、CI 再現性を確かめてから最小設定・段階整形。巨大差分は回避 |
 | Developer / Designer subagents | Designer Bot / Developer Bot rename、Coordinator 連携、各役割の書込・レビュー ownership と GitHub App / workflow の導入・検証 | [PR #47](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/47) の Agent・Bot 投稿経路のコードと設定文書はマージ済み。GitHub App の設定・rename、認証付き投稿、Coordinator / Subagent の実機動作は別途確認する。コードのマージを移行完了とみなさず、重複実装もしない |
-| Vue Template の属性改行 | `v-if` / `v-for` / `:key` / `v-model` / `@event` 等の属性を含む複数属性タグから読みやすく改行。単純な1属性タグまで一律に分割しない | [Vue Template Formatting / EditorConfig 調査](vue-template-formatting-editorconfig.md)。IntelliJ Vue Template / HTML の設定と ESLint Vue / Prettier を小さい SFC で比較し、Template のみに範囲を絞って実装 |
+| Vue Template の属性改行（先行 Phase） | `v-if` / `v-for` / `:key` / `v-model` / `@event` 等の属性を含む複数属性タグから読みやすく改行。単純な1属性タグまで一律に分割しない | [Frontend Formatting / EditorConfig 調査](vue-template-formatting-editorconfig.md)。IntelliJ Vue Template / HTML と ESLint Vue / Prettier を小さい SFC で比較し、**初期差分だけ Template に限定**。その後 TS/JS のインデント変更も実施する |
 | PageModel の実利用 | Page が持つ複数 Query / Command、Form、validation、Toast、navigation の調整が複雑になった場面で、PageModel にどこまで集約するか | [Presentation and UI](../04-presentation-and-ui.md) に規約あり。導入自体は未決 |
 | Modal / Dialog | 複数ステップ・戻る/閉じる・pending Command・Page 離脱、Toast の Page をまたぐ寿命、reload 中の結果不明状態 | [Draft PR #27](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/27) が議論中 |
 | Form の Dirty / Baseline | 未保存変更検出、破棄確認、Query refresh で編集中 Form を置換・保持する判断、Form の provenance と保存可否 | [Form Editing Lifecycle](form-editing-lifecycle.md)。現行 Edit の検証済み挙動と将来案を混同しない |
@@ -100,7 +100,7 @@
 | 導入・検証 | Designer Bot / Developer Bot rename / Subagent orchestration | [PR #47](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/47) のコード・文書はマージ済み。GitHub App 設定・rename、Bot 認証付き投稿と Coordinator / Subagent の実機確認は別の導入作業として扱い、確認前に完了としない |
 | 早期の小規模設計 | Query Key identity の整理 | Route Name は Navigation 用定数として実装済み。Query Key は Cache / Execution ownership であり Page と 1:1 にしない |
 | 早期の開発・UX 検証 | Dev-only API response latency injection → 実際の Loading / navigation UX 観測 | Default disabled / production-safe。SPA navigation が止まる場合は Query ごとの `lazy: true` を検討。SSR 最初の HTML を速くする別契約とは区別 |
-| 早期の表記整理 | 4-space indent・Template attribute wrapping・EditorConfig / IntelliJ | `indent_size=4`、chain continuation 2-space の限界、formatter 設定・CI 再現性を検証。Code style だけの PR で差分を隔離 |
+| 早期の表記整理 | Vue Template と TS/JS の 4-space indent・Template attribute wrapping・TS/JS method chain +2・EditorConfig / IntelliJ | 標準 `indent_size=4`、chain だけ2-space を保証できるか、Formatter の設定差異・CI 再現性を検証。Template 先行、TS/JS 後続の段階 Commit に分け、Code Style と機能変更を混ぜない |
 | UI Vertical Slice | UI 調整・改善（Loading/Empty/Error、レスポンシブ、Navigation） | 通信遅延検証から見つかった実際の違和感を優先。Context / Execution をむやみに変更しない |
 | Dependency / 整理 | H3 2 系と Dependabot | H3 は互換な Nuxt / Nitro 組合せで別 PR の移行実験。Dependabot は独立に安全なものから解消 |
 | Architecture の新 Vertical Slice | **複数 Kernel を本当に使う Capability** と第2 Context（Analytics 候補） | Place / TravelPlan は既に Kernel として存在。表示の join だけで Capability を追加しない。Analytics Context も Domain Events / metrics の意味から最小構成で設計 |
