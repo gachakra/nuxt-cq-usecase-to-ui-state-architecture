@@ -4,14 +4,13 @@ import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
-import { useTravelPlanFindUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanFindUseCase'
-import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
-import LoadingOverlay from '~/ui/components/LoadingOverlay.vue'
-import RefreshButton from '~/ui/components/RefreshButton.vue'
-import TravelPlanDetails from '~/ui/widgets/TravelPlanDetails.vue'
-import TravelPlanVisits from '~/ui/widgets/TravelPlanVisits.vue'
-import { Toast } from '~/ui/feedback/Toast'
-import { RouteName } from '~/ui/navigation/RouteName'
+import { TravelPlanDetailOverview } from '~/contexts/TravelPlanner/kernel/TravelPlan/presentation/view-models/TravelPlanDetailOverview'
+import TravelPlanDetails from '~/ui/components/TravelPlanDetails.vue'
+import TravelPlanVisits from '~/ui/components/TravelPlanVisits.vue'
+import { RouteName } from '~/ui/support/navigation/RouteName'
+import { useTravelPlanDetailPageModel } from '~/ui/pages/travel-plans/[id]/useTravelPlanDetailPageModel'
+import LoadingOverlay from '~/ui/parts/LoadingOverlay.vue'
+import RefreshButton from '~/ui/parts/RefreshButton.vue'
 
 /**
  * Route parameter が変わった場合も、新しい ID の Query を持つ Page instance を構築する。
@@ -31,117 +30,89 @@ useHead({ title: '旅行プラン詳細 — Michi' })
 const planId = TravelPlanId.parse(useRoute().params.id as string)
 
 
-/* ===== Dependencies ===== */
+/* ===== Page Orchestration ===== */
 
-const toast = Toast.use()
+const {
+  planQuery,
+  placeQuery,
 
+  availablePlacesToAdd,
 
-/* ===== Query Execution ===== */
+  isTravelPlanDetailPending,
 
-const planQuery = createQueryExecution(
-  `travel-plan:detail:${planId}`,
-  useTravelPlanFindUseCase(),
-  () => planId,
-  { initial: 'server' },
-)
+  canAddVisits,
+  canRetryPlaces,
+  canAddVisit,
+  canRemoveVisit,
+
+  refreshPlan,
+  retryPlaces,
+  addVisit,
+  removeVisit,
+} = useTravelPlanDetailPageModel(planId)
 
 
 /* ===== View / Derived State ===== */
 
 const plan = computed(() => planQuery.data.value)
-
-const isPlanPending = computed(() => planQuery.isPending.value)
-const isPlanReady = computed(() => planQuery.isSuccess.value)
-const isInitialLoading = computed(() => isPlanPending.value && !planQuery.hasData.value)
-const isRefreshing = computed(() => isPlanPending.value && planQuery.hasData.value)
-
-const canRefreshPlan = computed(() => !isPlanPending.value)
-
-
-/* ===== Synchronization / Reactions ===== */
-
-planQuery.watch({
-  onFailure(error) {
-    if (import.meta.client) {
-      toast.error(error)
-    }
-  },
-})
-
-
-/* ===== Actions ===== */
-
-async function refreshPlan(): Promise<void> {
-  if (!canRefreshPlan.value) {
-    return
-  }
-  await planQuery.refresh()
-}
-
-function notifyVisitAdded(): void {
-  toast.success('訪問予定に追加しました。')
-  // 保存後の必須同期は pending guard で捨てない。Nuxt の dedupe: cancel に旧 GET を委ねる。
-  void planQuery.refresh()
-}
-
-function notifyVisitRemoved(): void {
-  toast.success('訪問予定から削除しました。')
-  void planQuery.refresh()
-}
+const overview = computed(() => TravelPlanDetailOverview.from(planQuery.data.value))
 </script>
 
 <template>
   <div class="page detail-page">
+    <!-- 操作領域が Loading 中でも、他の画面へ移動できる。 -->
     <RouterLink class="text-button" :to="{ name: RouteName.Home }">← 次の旅へ戻る</RouterLink>
     <RouterLink class="text-button" :to="{ name: RouteName.TravelPlanList }">旅行プラン一覧へ</RouterLink>
+    <RouterLink class="text-button" :to="{ name: RouteName.PlaceList }">場所の一覧を見る</RouterLink>
 
-    <section class="workspace" aria-labelledby="detail-page-title" :aria-busy="isPlanPending">
-      <header class="detail-page__heading">
-        <div>
-          <p class="kicker">YOUR JOURNEY</p>
-          <h1 id="detail-page-title">旅行プラン詳細</h1>
-        </div>
-        <div class="detail-page__actions">
-          <RouterLink
-            v-if="plan && isPlanReady"
-            class="detail-page__edit-link"
-            :to="{ name: RouteName.TravelPlanEdit, params: { id: plan.id } }"
-          >
-            編集する <span aria-hidden="true">↗</span>
-          </RouterLink>
-          <RefreshButton label="旅行プランを更新" :disabled="!canRefreshPlan" :busy="isPlanPending" @click="refreshPlan" />
-        </div>
-      </header>
-
-      <div v-if="planQuery.isError.value" class="message message--error" role="alert">
-        <span>旅行プランの読み込みに失敗しました。表示を復旧するには右上の更新ボタンから再試行してください。</span>
-      </div>
-
-      <div v-if="isInitialLoading" class="detail-page__loading" role="status">
-        旅行プランを読み込んでいます…
-      </div>
-
-      <LoadingOverlay
-        v-if="plan"
-        :active="isRefreshing"
-        label="旅行プランを再取得しています…"
-      >
-        <TravelPlanDetails :plan="plan">
-          <template #visits>
-            <TravelPlanVisits
-              :plan-id="planId"
-              :places-query-key="`travel-plan:detail:places:${planId}`"
-              :visits="plan.visits"
-              :disabled="!isPlanReady"
-              @added="notifyVisitAdded"
-              @removed="notifyVisitRemoved"
+    <LoadingOverlay
+        class="detail-page__content"
+        :active="isTravelPlanDetailPending"
+        label="旅行プランを読み込んでいます…"
+    >
+      <section class="workspace" aria-labelledby="detail-page-title">
+        <header class="detail-page__heading">
+          <div>
+            <p class="kicker">YOUR JOURNEY</p>
+            <h1 id="detail-page-title">旅行プラン詳細</h1>
+          </div>
+          <div class="detail-page__actions">
+            <RouterLink
+                v-if="plan && planQuery.isSuccess.value"
+                class="detail-page__edit-link"
+                :to="{ name: RouteName.TravelPlanEdit, params: { id: plan.id } }"
+            >
+              編集する <span aria-hidden="true">↗</span>
+            </RouterLink>
+            <RefreshButton
+                label="旅行プランを更新"
+                :disabled="isTravelPlanDetailPending"
+                :busy="planQuery.isPending.value"
+                @click="refreshPlan"
             />
-          </template>
-        </TravelPlanDetails>
-      </LoadingOverlay>
+          </div>
+        </header>
 
-    </section>
+        <div v-if="planQuery.isError.value" class="message message--error" role="alert">
+          <span>旅行プランの読み込みに失敗しました。表示を復旧するには右上の更新ボタンから再試行してください。</span>
+        </div>
 
+        <TravelPlanDetails :overview="overview" />
+
+        <TravelPlanVisits
+            :visits="plan?.visits"
+            :available-places="availablePlacesToAdd"
+            :has-place-error="placeQuery.isError.value"
+            :can-add-visits="canAddVisits"
+            :can-retry-places="canRetryPlaces"
+            :can-add-visit="canAddVisit"
+            :can-remove-visit="canRemoveVisit"
+            :add-visit="addVisit"
+            :remove-visit="removeVisit"
+            :retry-places="retryPlaces"
+        />
+      </section>
+    </LoadingOverlay>
   </div>
 </template>
 
@@ -196,12 +167,11 @@ function notifyVisitRemoved(): void {
   background: var(--moss-dark);
 }
 
-.detail-page__loading {
-  background: var(--paper-deep);
-  border-radius: 16px;
-  color: var(--ink-soft);
-  padding: 90px 24px;
-  text-align: center;
+.detail-page__content {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: clamp(24px, 5vw, 48px);
 }
 
 </style>

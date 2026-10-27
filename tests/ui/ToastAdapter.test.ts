@@ -9,8 +9,8 @@ import { createRouter, createWebHistory, RouterView } from 'vue-router'
 import { UiError } from '~/framework/error/UiError'
 import { createCommandExecution } from '~/framework/cq-execution/command/createCommandExecution'
 import { watchCommandExecution } from '~/framework/cq-execution/command/watchCommandExecution'
-import { createToastAdapter } from '~/ui/feedback/createToastAdapter'
-import { Toast } from '~/ui/feedback/Toast'
+import { createToastAdapter } from '~/ui/support/feedback/createToastAdapter'
+import { Toast } from '~/ui/support/feedback/Toast'
 
 const apps: VueWrapper[] = []
 beforeEach(() => { vi.useFakeTimers() })

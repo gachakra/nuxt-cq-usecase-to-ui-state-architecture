@@ -3,8 +3,8 @@ import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
 
-import Button from '~/ui/components/Button.vue'
-import { ButtonVariant } from '~/ui/components/ButtonVariant'
+import Button from '~/ui/parts/Button.vue'
+import { ButtonVariant } from '~/ui/parts/ButtonVariant'
 
 describe('Button', () => {
   it.each(Object.values(ButtonVariant))('%s の CSS と slot を維持する', (variant) => {

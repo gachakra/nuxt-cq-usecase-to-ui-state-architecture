@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { createApp } from 'vue'
 
 import { UiError } from '~/framework/error/UiError'
-import { Toast } from '~/ui/feedback/Toast'
+import { Toast } from '~/ui/support/feedback/Toast'
 
 describe('Toast client provider contract', () => {
   it('client の provider 未登録は native Error として検出する', () => {

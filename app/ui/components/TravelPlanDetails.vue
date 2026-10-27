@@ -1,70 +1,54 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-
-import type { TravelPlan } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlan'
-import { TravelPlanStatus } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/enums/TravelPlanStatus'
+import type { TravelPlanDetailOverview } from '~/contexts/TravelPlanner/kernel/TravelPlan/presentation/view-models/TravelPlanDetailOverview'
 
 /**
- * TravelPlan 基本情報の読み取り専用の詳細表示。
- * この Widget は Domain data の表示を担当し、関連するプラン内容は named slot で組み込める。
- * Query / Route / Command を取得する責務は caller 側に保つ。
- * 編集用 Form と Domain Entity の参照を共有・変更しない。
+ * 親 Page が適応した詳細表示用 ViewModel を描画する Component。
+ * 取得・Command・表示整形や他領域の Composition は所有しない。
+ * 未取得の空 ViewModel でも同じ UI 構造を mount する。
  */
-const props = defineProps<{
-  plan: TravelPlan
+defineProps<{
+  overview: TravelPlanDetailOverview
 }>()
-
-const statusLabel = computed(() => (
-  props.plan.status === TravelPlanStatus.Ready ? '準備完了' : '下書き'
-))
 </script>
 
 <template>
   <article class="travel-plan-details" aria-labelledby="travel-plan-title">
     <div class="travel-plan-details__heading">
       <span class="eyebrow">CURRENT JOURNEY</span>
-      <span class="status-pill">{{ statusLabel }}</span>
+      <span class="status-pill">{{ overview.statusLabel }}</span>
     </div>
 
-    <h2 id="travel-plan-title">{{ plan.title }}</h2>
-    <p class="travel-plan-details__destination">{{ plan.destination }}</p>
+    <h2 id="travel-plan-title">{{ overview.title }}</h2>
+    <p class="travel-plan-details__destination">{{ overview.destination }}</p>
 
     <dl class="travel-plan-details__dates">
       <div>
         <dt>出発日</dt>
-        <dd>{{ plan.startDate }}</dd>
+        <dd>{{ overview.startDateLabel }}</dd>
       </div>
       <div>
         <dt>帰着日</dt>
-        <dd>{{ plan.endDate }}</dd>
+        <dd>{{ overview.endDateLabel }}</dd>
       </div>
     </dl>
 
     <section class="travel-plan-details__section" aria-labelledby="travel-plan-description-title">
       <h3 id="travel-plan-description-title">旅程の補足説明</h3>
-      <p v-if="plan.description" class="travel-plan-details__description">{{ plan.description }}</p>
-      <p v-else class="travel-plan-details__empty">まだ説明はありません。</p>
+      <p v-if="overview.description" class="travel-plan-details__description">{{ overview.description }}</p>
+      <p v-else class="travel-plan-details__empty">{{ overview.descriptionPlaceholder }}</p>
     </section>
 
     <section class="travel-plan-details__section" aria-labelledby="travel-plan-highlights-title">
       <h3 id="travel-plan-highlights-title">旅のハイライト</h3>
-      <ul v-if="plan.highlights.length > 0" class="travel-plan-details__highlights">
-        <li v-for="(highlight, index) in plan.highlights" :key="index">{{ highlight }}</li>
+      <ul v-if="overview.highlights.length > 0" class="travel-plan-details__highlights">
+        <li v-for="(highlight, index) in overview.highlights" :key="index">{{ highlight }}</li>
       </ul>
-      <p v-else class="travel-plan-details__empty">ハイライトはまだありません。</p>
+      <p v-else class="travel-plan-details__empty">{{ overview.highlightsPlaceholder }}</p>
     </section>
-    <slot name="visits" />
   </article>
 </template>
 
 <style scoped>
-.travel-plan-details {
-  background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: 20px;
-  padding: clamp(24px, 5vw, 48px);
-}
-
 .travel-plan-details__heading {
   align-items: center;
   display: flex;

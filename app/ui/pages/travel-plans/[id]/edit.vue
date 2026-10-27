@@ -10,12 +10,12 @@ import { useTravelPlanFindUseCase } from '~/contexts/TravelPlanner/kernel/Travel
 import { useTravelPlanUpdateUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanUpdateUseCase'
 import { createCommandExecution } from '~/framework/cq-execution/command/createCommandExecution'
 import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
-import Button from '~/ui/components/Button.vue'
-import { ButtonVariant } from '~/ui/components/ButtonVariant'
-import LoadingOverlay from '~/ui/components/LoadingOverlay.vue'
-import { Toast } from '~/ui/feedback/Toast'
-import { RouteName } from '~/ui/navigation/RouteName'
-import TravelPlanVisitInput from '~/ui/widgets/TravelPlanVisitInput.vue'
+import Button from '~/ui/parts/Button.vue'
+import { ButtonVariant } from '~/ui/parts/ButtonVariant'
+import LoadingOverlay from '~/ui/parts/LoadingOverlay.vue'
+import { Toast } from '~/ui/support/feedback/Toast'
+import { RouteName } from '~/ui/support/navigation/RouteName'
+import TravelPlanVisitInput from '~/ui/components/TravelPlanVisitInput.vue'
 
 
 /* ===== Meta ===== */
@@ -38,74 +38,77 @@ const planId = TravelPlanId.parse(useRoute().params.id as string)
 
 const findUseCase = useTravelPlanFindUseCase()
 const updateUseCase = useTravelPlanUpdateUseCase()
+const placeListUseCase = usePlaceListUseCase()
+
 const toast = Toast.use()
 
 
 /* ===== Command / Query Executions ===== */
 
-const findQuery = createQueryExecution(
-  `travel-plan:edit:${planId}`,
-  findUseCase,
-  () => planId,
-  { initial: 'server' },
+const planFindQuery = createQueryExecution(
+    `travel-plan:edit:${planId}`,
+    findUseCase,
+    () => planId,
+    { initial: 'server' },
 )
-const updateCommand = createCommandExecution(updateUseCase)
-const placeQuery = createQueryExecution(
-  `travel-plan:edit:places:${planId}`,
-  usePlaceListUseCase(),
-  () => undefined,
-  { initial: 'server' },
+const placeListQuery = createQueryExecution(
+    `travel-plan:edit:places:${planId}`,
+    placeListUseCase,
+    () => undefined,
+    { initial: 'server' },
 )
+
+const planUpdateCommand = createCommandExecution(updateUseCase)
 
 
 /* ===== View Model / Derived State ===== */
 
 // ページ内だけの未保存入力。取得前から blank Form を表示し、SSR / hydration を含む
 // 取得 data の反映は Query watcher が行う。Form の存在は取得成功や保存可否を意味しない。
-const form = ref(TravelPlanContentForm.fromPlan(findQuery.data.value))
+const form = ref(TravelPlanContentForm.fromPlan(planFindQuery.data.value))
 
-const isFetching = computed(() => findQuery.isPending.value)
-const isSaving = computed(() => updateCommand.isPending.value)
+const isFetching = computed(() => planFindQuery.isPending.value)
+const isSaving = computed(() => planUpdateCommand.isPending.value)
 const isBusy = computed(() => isFetching.value || isSaving.value)
 
 // 取得 Query が成功し、編集元のプランを利用できる間だけ編集・保存を許す、この画面の UX policy。
 // retained Form / data があっても refresh pending / failure では操作を止める。
 // 取得したプランの freshness や server-side lost update の防止は保証しない。
 const formDataReady = computed(() => (
-  findQuery.isSuccess.value && findQuery.hasData.value
+    planFindQuery.isSuccess.value && planFindQuery.hasData.value
 ))
-const hasPlan = computed(() => findQuery.hasData.value)
+const hasPlan = computed(() => planFindQuery.hasData.value)
 const canEdit = computed(() => (
-  formDataReady.value
-  && !isSaving.value
-  && !updateCommand.isSuccess.value
+    formDataReady.value
+    && !isSaving.value
+    && !planUpdateCommand.isSuccess.value
 ))
-const canEditVisits = computed(() => canEdit.value && placeQuery.isSuccess.value)
+const canEditVisits = computed(() => canEdit.value && placeListQuery.isSuccess.value)
 
 // 初回取得失敗の復旧に限定し、編集中の Form を手動再取得で置き換えない。
 const canRetryPlan = computed(() => (
-  findQuery.isError.value
-  && !isSaving.value
-  && !updateCommand.isSuccess.value
+    planFindQuery.isError.value
+    && !isSaving.value
+    && !planUpdateCommand.isSuccess.value
 ))
 
 // Plan の取得失敗中でも Place 単独の再試行を許す。保存・遷移中は再取得しない。
 const canRetryPlaces = computed(() => (
-  placeQuery.isError.value
-  && !isSaving.value
-  && !updateCommand.isSuccess.value
+    placeListQuery.isError.value
+    && !isSaving.value
+    && !planUpdateCommand.isSuccess.value
 ))
 
 const canSave = computed(() => (
-  canEditVisits.value
-  && TravelPlanContentForm.isValid(form.value)
-  && form.value.placeIdsToVisit.every(id => placeQuery.data.value?.some(place => place.id === id))
+    canEditVisits.value
+    && TravelPlanContentForm.isValid(form.value)
+    && form.value.placeIdsToVisit.every(id => placeListQuery.data.value?.some(place => place.id === id))
 ))
 
 
 /* ===== Synchronization / Reactions ===== */
 
-placeQuery.watch({
+placeListQuery.watch({
   onFailure(error) {
     if (import.meta.client) {
       toast.error(error)
@@ -113,7 +116,7 @@ placeQuery.watch({
   },
 })
 
-findQuery.watch({
+planFindQuery.watch({
   onDataUpdated(data) {
     // 初回取得と初回失敗からの Retry data で初期化する。編集中の手動 refresh は提供しない。
     form.value = TravelPlanContentForm.fromPlan(data)
@@ -125,7 +128,7 @@ findQuery.watch({
   },
 })
 
-updateCommand.watch({
+planUpdateCommand.watch({
   onSuccess() {
     toast.success('保存しました。')
 
@@ -150,9 +153,9 @@ async function savePlan(): Promise<void> {
   if (!canSave.value) {
     return
   }
-  await updateCommand.execute(
-    planId,
-    TravelPlanContentForm.toInput(form.value),
+  await planUpdateCommand.execute(
+      planId,
+      TravelPlanContentForm.toInput(form.value),
   )
 }
 
@@ -160,14 +163,14 @@ async function retryPlan(): Promise<void> {
   if (!canRetryPlan.value) {
     return
   }
-  await findQuery.refresh()
+  await planFindQuery.refresh()
 }
 
 async function retryPlaces(): Promise<void> {
   if (!canRetryPlaces.value) {
     return
   }
-  await placeQuery.refresh()
+  await placeListQuery.refresh()
 }
 
 function orderDates(): void {
@@ -190,7 +193,7 @@ function orderDates(): void {
           </div>
         </div>
 
-        <div v-if="findQuery.isError.value" class="message message--error" role="alert">
+        <div v-if="planFindQuery.isError.value" class="message message--error" role="alert">
           <span>旅行プランの読み込みに失敗しました。</span>
           <Button :disabled="!canRetryPlan" @click="retryPlan">
             もう一度読み込む
@@ -198,7 +201,7 @@ function orderDates(): void {
         </div>
         <p v-if="isFetching" role="status">旅行プランを読み込んでいます…</p>
 
-        <LoadingOverlay :active="isFetching && findQuery.hasData.value" label="旅行プランを読み込んでいます…">
+        <LoadingOverlay :active="isFetching && planFindQuery.hasData.value" label="旅行プランを読み込んでいます…">
           <form id="travel-plan-content-form" class="edit-form" @submit.prevent="savePlan">
             <fieldset :disabled="!canEdit">
               <legend class="visually-hidden">編集可能な基本情報</legend>
@@ -231,9 +234,9 @@ function orderDates(): void {
                   <label :for="`edit-highlight-${index}`" class="visually-hidden">ハイライト {{ index + 1 }}</label>
                   <input :id="`edit-highlight-${index}`" v-model="form.highlights[index]" required>
                   <Button
-                    :variant="ButtonVariant.Secondary"
-                    :aria-label="`ハイライト ${index + 1} を削除`"
-                    @click="form.highlights.splice(index, 1)"
+                      :variant="ButtonVariant.Secondary"
+                      :aria-label="`ハイライト ${index + 1} を削除`"
+                      @click="form.highlights.splice(index, 1)"
                   >
                     削除
                   </Button>
@@ -246,16 +249,16 @@ function orderDates(): void {
             </fieldset>
           </form>
         </LoadingOverlay>
-        <p v-if="placeQuery.isPending.value" role="status">場所を読み込んでいます…</p>
-        <div v-if="placeQuery.isError.value" class="message message--error" role="alert">
+        <p v-if="placeListQuery.isPending.value" role="status">場所を読み込んでいます…</p>
+        <div v-if="placeListQuery.isError.value" class="message message--error" role="alert">
           <span>場所の一覧を読み込めませんでした。入力を保持したまま再試行できます。</span>
           <Button :disabled="!canRetryPlaces" @click="retryPlaces">場所をもう一度読み込む</Button>
         </div>
         <TravelPlanVisitInput
-          v-if="hasPlan && placeQuery.hasData.value"
-          v-model="form.placeIdsToVisit"
-          :places="placeQuery.data.value!"
-          :can-edit="canEditVisits"
+            v-if="hasPlan && placeListQuery.hasData.value"
+            v-model="form.placeIdsToVisit"
+            :places="placeListQuery.data.value!"
+            :can-edit="canEditVisits"
         />
         <div class="edit-form__actions">
           <Button type="submit" form="travel-plan-content-form" :busy="isBusy" :disabled="!canSave">{{ isSaving ? '保存中' : '保存する' }}</Button>

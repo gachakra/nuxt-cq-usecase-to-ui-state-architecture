@@ -9,6 +9,7 @@ export const TravelPlanHttpErrorCode = {
   InvalidPatchRequest: 'INVALID_TRAVEL_PLAN_PATCH_REQUEST',
   InvalidCreateRequest: 'INVALID_TRAVEL_PLAN_CREATE_REQUEST',
   NotFound: 'TRAVEL_PLAN_NOT_FOUND',
+  VisitPlaceMissing: 'TRAVEL_PLAN_VISIT_PLACE_MISSING',
   PlaceNotFound: 'TRAVEL_PLAN_PLACE_NOT_FOUND',
 } as const
 

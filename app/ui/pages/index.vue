@@ -10,12 +10,12 @@ import { useTravelPlanFindUseCase } from '~/contexts/TravelPlanner/kernel/Travel
 import { useTravelPlanRenameUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanRenameUseCase'
 import { createCommandExecution } from '~/framework/cq-execution/command/createCommandExecution'
 import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
-import Button from '~/ui/components/Button.vue'
-import { ButtonVariant } from '~/ui/components/ButtonVariant'
-import LoadingOverlay from '~/ui/components/LoadingOverlay.vue'
-import { Toast } from '~/ui/feedback/Toast'
-import { RouteName } from '~/ui/navigation/RouteName'
-import TravelPlanCard from '~/ui/widgets/TravelPlanCard.vue'
+import Button from '~/ui/parts/Button.vue'
+import { ButtonVariant } from '~/ui/parts/ButtonVariant'
+import LoadingOverlay from '~/ui/parts/LoadingOverlay.vue'
+import { Toast } from '~/ui/support/feedback/Toast'
+import { RouteName } from '~/ui/support/navigation/RouteName'
+import TravelPlanCard from '~/ui/components/TravelPlanCard.vue'
 
 
 /* ===== Meta ===== */

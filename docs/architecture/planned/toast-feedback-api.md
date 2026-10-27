@@ -17,12 +17,12 @@ Page / watcher
   → ToastNotifications.use()
   → notifications.success(message) / notifications.error(uiError)
 
-app/ui/feedback/
+app/ui/support/feedback/
   ├─ ToastNotifications.ts           # UI-facing contract / DI
   └─ createToastNotifications.ts     # vue3-toastify adapter
 ```
 
-`plugins/` は browser app への初期化・登録タイミング、`ui/feedback/` は UI-facing concept と adapter の責務を持つ。**この配置は維持**する。Nuxt の `$toast` に直接切り替える議題ではない。
+`plugins/` は browser app への初期化・登録タイミング、`ui/support/feedback/` は UI-facing concept と adapter の責務を持つ。**この配置は維持**する。Nuxt の `$toast` に直接切り替える議題ではない。
 
 変更前の `ToastNotifications.use()` は `inject(key, serverNotifications)` を呼んでいた。この fallback は SSR では意図された no-op だが、Client に Provider がない構成ミスも silently no-op となり、発見しにくかった。
 
@@ -37,7 +37,7 @@ app/ui/feedback/
 採用した利用 API:
 
 ```ts
-import { Toast } from '~/ui/feedback/Toast'
+import { Toast } from '~/ui/support/feedback/Toast'
 
 const toast = Toast.use()
 
@@ -53,7 +53,7 @@ updateCommand.watch({
 
 候補 A（採用）: **UI-facing Concept 全体を `Toast` へ改名**。
 
-- `app/ui/feedback/Toast.ts` を中心とし、`export interface Toast`（instance contract）と `export const Toast`（concept-owned `register / use` operations）を同名で定義する。
+- `app/ui/support/feedback/Toast.ts` を中心とし、`export interface Toast`（instance contract）と `export const Toast`（concept-owned `register / use` operations）を同名で定義する。
 - 既存の `ToastNotifications.ts` は、新しい `Toast.ts` へ置き換える。利用側も `Toast.use()` に統一し、用途がない恒久 alias は残さない。
 - `ToastNotificationOptions` は「通知ごとの設定」を表しているので維持する。Factory は `createToastAdapter` とし、library を `Toast` contract へ適応する実装の生成を表す。単一通知の生成と混同し得る `createToast` は採用しない。
 - `vue3-toastify` の小文字 `toast` と区別する。UI Page は library を直接 import しない。
@@ -69,16 +69,16 @@ updateCommand.watch({
 
 ```text
 app/plugins/toast.client.ts
-app/ui/feedback/Toast.ts
-app/ui/feedback/createToastAdapter.ts
+app/ui/support/feedback/Toast.ts
+app/ui/support/feedback/createToastAdapter.ts
 ```
 
 ```ts
 // app/plugins/toast.client.ts
 import { defineNuxtPlugin } from '#imports'
 
-import { createToastAdapter } from '~/ui/feedback/createToastAdapter'
-import { Toast } from '~/ui/feedback/Toast'
+import { createToastAdapter } from '~/ui/support/feedback/createToastAdapter'
+import { Toast } from '~/ui/support/feedback/Toast'
 
 export default defineNuxtPlugin((nuxtApp) => {
   Toast.register(nuxtApp.vueApp, createToastAdapter(nuxtApp.vueApp))
@@ -113,7 +113,7 @@ use(): ToastNotifications {
 実装した contract の抜粋（`ToastNotificationOptions` の定義等は省略）:
 
 ```ts
-// app/ui/feedback/Toast.ts
+// app/ui/support/feedback/Toast.ts
 import { inject } from 'vue'
 import type { App, InjectionKey } from 'vue'
 
@@ -175,7 +175,7 @@ SSR suite は `true`、他の unit / UI suite は `false` とし、Node / happy-
 ## Scope / Non-goals
 
 - `Toast` の UI-facing contract と DI Boundary のみを変更する。UseCase / Domain / Execution は Toast を知らないままにする。
-- `ui/feedback/` と `.client` Nuxt Plugin の責務配置は維持する。Nuxt `$toast` を新規導入しない。
+- `ui/support/feedback/` と `.client` Nuxt Plugin の責務配置は維持する。Nuxt `$toast` を新規導入しない。
 - `vue3-toastify` の現在の通知 state / host / options、重複排除・表示時間・SPA lifetime は変更しない。
 - Page を離れたあとに完了した Command の通知保証、Modal lifetime、reload outcome recovery は [PR #27](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/27) の別テーマ。
 - [PR #37](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/37) の Detail / Edit Navigation 実装とは切り離す。
@@ -183,7 +183,7 @@ SSR suite は `true`、他の unit / UI suite は `false` とし、Node / happy-
 ## 採用判断
 
 1. UI-facing API の concept 名は `Toast` とし、Interface と Concept Object の両方を揃える候補 A を採用する。旧名の恒久 alias は残さない。
-2. Factory を `createToastAdapter`、plugin を `toast.client.ts` とし、`Toast` contract と実装の生成・初期化・登録の分担を名前にも表す。`ToastNotificationOptions` と `ui/feedback/` は維持する。
+2. Factory を `createToastAdapter`、plugin を `toast.client.ts` とし、`Toast` contract と実装の生成・初期化・登録の分担を名前にも表す。`ToastNotificationOptions` と `ui/support/feedback/` は維持する。
 3. `.client` plugin が Page setup より前に登録する既存 lifecycle を維持する。SSR の未登録だけ no-op、Client の未登録は native Error とする。
 4. 正常な SSR fallback の未登録 warning を抑え、runtime flag を明示した suite で登録済み / 未登録と app / request 分離を検証する。
 5. この Draft PR で runtime / tests / 確定 docs を揃える。PR #37 の Detail / Edit Navigation は含めない。

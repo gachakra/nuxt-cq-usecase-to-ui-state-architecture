@@ -7,6 +7,7 @@ import { DomainInvariantError } from '~/contexts/TravelPlanner/shared/errors/Dom
 export const TravelPlanInvariantErrorCode = {
   VisitParentMismatch: 'TRAVEL_PLAN_VISIT_PARENT_MISMATCH',
   DuplicateVisit: 'DUPLICATE_TRAVEL_PLAN_VISIT',
+  VisitPlaceMismatch: 'TRAVEL_PLAN_VISIT_PLACE_MISMATCH',
 } as const
 
 export type TravelPlanInvariantErrorCode = typeof TravelPlanInvariantErrorCode[
@@ -18,6 +19,8 @@ export type TravelPlanInvariantErrorCode = typeof TravelPlanInvariantErrorCode[
  * Domain Entity は判断のみを行い、診断文言を重複して所有しない。
  */
 const invariantMessages = {
+  [TravelPlanInvariantErrorCode.VisitPlaceMismatch]:
+    'A visit place ID must match its included place.',
   [TravelPlanInvariantErrorCode.VisitParentMismatch]:
     'A visit must belong to its parent plan.',
   [TravelPlanInvariantErrorCode.DuplicateVisit]:

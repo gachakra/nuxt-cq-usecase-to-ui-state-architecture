@@ -96,6 +96,11 @@ test('explicit root and subagent aggregate correctly, without inherited transcri
     assert.equal(result.activity.peak_observed_sessions_in_bucket, 2);
     assert.equal(result.activity.by_5minute_bucket[1].by_kind.subagent.input_tokens, 30);
     assert.equal(result.activity.by_5minute_bucket[1].observed_sessions, 2);
+    assert.equal(result.activity.by_5minute_bucket[1].by_root.length, 1);
+    assert.equal(result.activity.by_5minute_bucket[1].by_root[0].root_session_id, 'root');
+    assert.equal(result.activity.by_5minute_bucket[1].by_root[0].total.input_tokens, 60);
+    assert.deepEqual(result.activity.by_5minute_bucket[1].by_root[0].sessions.map((s) => s.id).sort(),
+      ['child', 'root']);
   });
 });
 
@@ -164,6 +169,16 @@ test('missing root ID resolves grandchild through observed parent chain, not imm
     assert.equal(pilot.observed_roots, 1);
     assert.equal(pilot.unknown_lineage, 4);
     assert.equal(pilot.tokens_per_observed_root.input_tokens, 60);
+    const activityBucket = result.activity.by_5minute_bucket[0];
+    assert.equal(activityBucket.by_root.length, 2);
+    const attributed = activityBucket.by_root.find((group) => group.root_session_id === 'A');
+    const unattributed = activityBucket.by_root.find((group) => group.root_session_id === null);
+    assert.equal(attributed.total.input_tokens, 60);
+    assert.equal(unattributed.total.input_tokens, 220);
+    assert.deepEqual(attributed.sessions.map((s) => s.id).sort(), ['A', 'B', 'C']);
+    assert.equal(unattributed.sessions.length, 4);
+    assert.equal(attributed.total.input_tokens + unattributed.total.input_tokens,
+      activityBucket.total.input_tokens);
   });
 });
 

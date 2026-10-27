@@ -1,9 +1,9 @@
 import type { App } from 'vue'
 
 import { UiError } from '~/framework/error/UiError'
-import { Toast } from '~/ui/feedback/Toast'
-import type { ToastNotificationOptions } from '~/ui/feedback/Toast'
-import { createToastAdapter } from '~/ui/feedback/createToastAdapter'
+import { Toast } from '~/ui/support/feedback/Toast'
+import type { ToastNotificationOptions } from '~/ui/support/feedback/Toast'
+import { createToastAdapter } from '~/ui/support/feedback/createToastAdapter'
 
 declare const app: App
 const adapter: Toast = createToastAdapter(app)

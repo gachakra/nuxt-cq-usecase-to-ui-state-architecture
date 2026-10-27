@@ -25,5 +25,5 @@ export default defineNuxtConfig({
     dirs: [],
   },
 
-  css: ['vue3-toastify/dist/index.css', '~/ui/assets/styles/main.css'],
+  css: ['~/ui/assets/styles/main.css'],
 })
