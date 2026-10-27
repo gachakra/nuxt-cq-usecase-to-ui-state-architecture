@@ -1,0 +1,104 @@
+# 複合 Capability における Query Interface と Domain Repository
+
+> **Status: Planned / Proposal**。将来の複数 Kernel Vertical Slice の候補。現行 TravelPlan Find の仕様を置き換えない。現在の Architecture の Source of Truth は [Contexts and Domain](../02-contexts-and-domain.md) と [Kernel / Capability の検討](kernel-capability-boundaries-and-evolution.md)。
+>
+> この検討は独立 Draft PR で保持し、具体的な業務要件が揃ったら同じ PR で実装する選択もある。その際は最新 main と差分を同期・再レビューする。
+
+## 1. 3つの独立した判断
+
+- **Domain 拡張**：取得した関連情報が業務概念として再利用できる。現行 `TravelPlanWithPlaces` が典型例。
+- **Application 固有の Output**：複数 Domain を特定の業務操作・参照目的で集計した結果を持つ。Domain Entity の不変条件に、特定画面の集計構造を加えない。
+- **Query Interface**：UseCase の読み取り依存契約を、Domain Repository と独立した Application Port にする。UI の `QueryExecution` とは違う。
+
+`TravelPlanFindOutput = TravelPlanWithPlaces` のような型エイリアスは**命名の選択肢**であり、複合 Application Output の新規構造を作ることとも Query Interface を分けることとも異なる。Query Port が Domain 派生型を返す構成も成立する。
+
+## 2. 第一候補：TravelBudgeting
+
+旅行の予算設定・費用登録・費用配分・残額算出・予算超過判定という**予算管理固有の業務目的**を所有する Capability。単なる表示用 Join だけでは Capability を増やさない。
+
+| 概念 | 想定 Owner | 目的 |
+| --- | --- | --- |
+| `TravelPlan` | `kernel/TravelPlan` | 旅行・Visit の Domain |
+| `Place` | `kernel/Place` | 訪問先の Domain |
+| `TravelBudget` | `capabilities/TravelBudgeting/domain` | 旅行に対する予算・規則 |
+| `TravelExpense` | `capabilities/TravelBudgeting/domain` | 支出・費目・任意の訪問先への配賦 |
+| `TravelBudgetOverview` | `capabilities/TravelBudgeting/usecases/outputs` | Plan / Place / Budget / Expense を合成した読み取り Snapshot |
+
+`Money` / 通貨、Expense の独立 Kernel 化、Budget と Expense の所有範囲などは実装時に決定する。下記は**説明用の TypeScript 契約**であり、現行の実装済み型を表さない。
+
+```ts
+// Capability Domain：永続化・取得の契約
+export interface TravelBudgetRepository {
+  find(planId: TravelPlanId): Promise<TravelBudget>
+  save(budget: TravelBudget): Promise<void>
+}
+
+// Application I/O：複合読み取り用の契約
+export interface TravelBudgetOverviewQuery {
+  find(planId: TravelPlanId): Promise<TravelBudgetOverview>
+}
+
+// Application UseCase Output：複数 Kernel + Capability Domain の集計
+export interface TravelBudgetOverview {
+  readonly plan: TravelPlan
+  readonly budget: TravelBudget
+  readonly expensesByPlace: readonly {
+    readonly place: Place
+    readonly expenses: readonly TravelExpense[]
+    readonly subtotal: Money
+  }[]
+  readonly unassignedExpenses: readonly TravelExpense[]
+  readonly totalSpent: Money
+  readonly remaining: Money
+}
+```
+
+- `TravelBudgetFindUseCase` / `TravelBudgetUpdateUseCase` は `TravelBudgetRepository` を利用する。
+- `TravelBudgetOverviewUseCase` は `TravelBudgetOverviewQuery` に依存し、集計を Application Output として公開する。HTTP / I/O は Infrastructure、Vue Reactivity は `createQueryExecution`、UI 文字列 / 表示変換は Presentation が担当。
+- 同じ Infrastructure Adapter が Repository と Query Interface の双方を implement してもよい。Interface の役割・Ownership が異なれば、必ずしも Adapter を分ける必要はない。
+- Domain Repository は Application 固有 Output に逆依存しない。Server 側で合成するか複数 I/O を調整するか、どの Aggregate が集計ルールを持つかは具体的 Slice で決める。
+
+```text
+TravelPlanner/
+├─ kernel/
+│  ├─ TravelPlan/
+│  └─ Place/
+└─ capabilities/
+   └─ TravelBudgeting/
+      ├─ domain/
+      │  ├─ TravelBudget.ts
+      │  ├─ TravelExpense.ts
+      │  └─ repositories/TravelBudgetRepository.ts
+      ├─ usecases/
+      │  ├─ TravelBudgetFindUseCase.ts
+      │  ├─ TravelBudgetUpdateUseCase.ts
+      │  ├─ TravelBudgetOverviewUseCase.ts
+      │  ├─ queries/TravelBudgetOverviewQuery.ts
+      │  └─ outputs/TravelBudgetOverview.ts
+      ├─ providers/
+      ├─ infrastructure/
+      └─ presentation/
+```
+
+上記は**Owner と責務の候補**であり、Layer / Directory を一律に Scaffold する規則ではない。Capability は TravelPlan / Place の二 Kernel の公開 Domain を利用できるが、Kernel から Capability への逆方向依存は作らない。
+
+## 3. 比較と併用
+
+| Operation | 自然な取得契約 | Output |
+| --- | --- | --- |
+| TravelPlan Detail | `TravelPlanRepository.find` | `TravelPlanWithPlaces`（Domain 派生） |
+| Budget 自体の取得・変更 | `TravelBudgetRepository` | `TravelBudget`（Domain） |
+| 場所別費用と予算・残額の横断集計 | `TravelBudgetOverviewQuery` | `TravelBudgetOverview`（Application 固有 Projection） |
+
+Query Interface と Domain 拡張は排他的ではない。例として `TravelBudgetQuery.find(): Promise<TravelBudget>` のように、Domain 型を返す別の読み取り Port も構成できる。**Repository が存在するから Query Interface は不要**、**Query Interface が存在するから Repository をなくす**、という規則は採用しない。
+
+## 4. 実装時に検証すること
+
+1. Budget 設定 / Expense 登録など、Query 以外にも Capability 固有の振る舞いが必要であること。単なるページ単位の Join のためだけに新設しない。
+2. 集計された `totalSpent` / `remaining` の **業務規則 Ownership** と表示用 ViewModel の境界。金額の単位・通貨・丸めを曖昧にしない。
+3. Plan / Budget / Expense / Place の Snapshot 一貫性、Missing Place の扱い、Transaction の要否、取得時点と Refresh の意味。単一 HTTP Request で取得しても Atomic Snapshot が自動保証されるわけではない。
+4. HTTP Transport DTO は Zod による Request/Response Schema を持ち、Domain / Application Output と分離する。Trace / Error cause を切らない。
+5. Query UseCase は Plain TypeScript の Imperative Operation。QueryExecution による Reactive State への適応・UI の宣言的な読み取りを維持する。複数 State の二重管理はしない。
+6. `TravelPreparation`（Plan + Place + Reservation / Checklist）、`TravelRecommendation`（Plan + Place + Preference）、`TravelItinerary`（Plan + Place + Schedule）も代替候補。意味と規模が自然な Vertical Slice を選ぶ。
+
+**作業順**：開発遅延 #60 の後は Template Formatting を優先し、複合 Capability の実装検証は後続の作業として扱う。
