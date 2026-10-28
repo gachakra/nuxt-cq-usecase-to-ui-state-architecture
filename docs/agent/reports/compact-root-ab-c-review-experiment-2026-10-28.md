@@ -219,7 +219,9 @@ G の Usage Event は **2026-10-29 00:30:13～00:44:30 JST**（最初と最後�
 
 **検証範囲:** Node 24.22.1、既存依存 (`npm ci` は Reviewer 自身は行わず `npm ls --depth=0`)、`npm test` **39ファイル・637件成功**、Typecheck、Production Build、`git diff --check` 成功を自己報告。Sandbox の localhost listen `EPERM` 後、許可された環境でテスト再実行に成功。Production Chrome は Desktop 1512×827 / Mobile 390×844、List refresh、Create の Place 503 → Retry と保存成功、Edit 保存失敗 → 復旧、Visit 追加 / 削除、操作別 Loading と必須 Query refresh を検証し、観測した Console に warning/error はなかったと報告。低い viewport は実施していない。**Chrome crash 候補0件はすべての Browser エラーがなかった証明ではない。**
 
-**Blind Review の残留制約:** Chrome に過去の比較結果が偶発的に表示されたという F の問題は **G では報告されなかった**。しかし、対象 PR #72 の文書差分に Designer の測定記録が埋め込まれており、G は初回評価前にそれを読んでいる。したがって「他 Trial の比較レポートを見なかった」と「レビューが完全に独立していた」は異なる。PR #75 は参照していないと自己報告。G を厳密な Blind Review として扱わない。
+**Blind Review の残留制約:** Chrome に過去の比較結果が偶発的に表示されたという F の問題は **G では報告されなかった**。しかし、対象 PR #72 の文書差分に Designer の測定記録が埋め込まれており、G は初回評価前にそれを読んでいる。これは同一 PR の差分内容そのものであり、他 Trial の比較結果を読んだこととは区別する。Reviewer は他の検証記録に引きずられず独立評価する意図を示したと利用者が報告しているが、実際の判断への影響は検証できない。PR #75 は参照していないと自己報告。G を厳密な Blind Review として扱わない。
+
+**ブラウザ承認プロンプトの差（利用者からの追記）:** G の実行中は Chrome 利用の承認を求められなかった。F では `Allow for this session` ではなく `Allow` を選択したとのこと。Codex CLI の MCP 承認 UI 実装では `Allow` は当該要求だけの承認（`accept_once`）、`Allow for this session` は当該 Session の承認、`Always allow` が将来の要求にも残る選択であり、**F の `Allow` が G に永続して承認を省いたと断定する根拠はない**。G で承認が発生しなかったのは、Browser 利用経路、保存済み Web サイト単位の権限、自動レビュー、承認対象操作の差など複数の要因が考えられ、いずれが実効したかは未確認。承認待ち・再試行の差は Token 比較の交絡要因として残す。Codex TUI の承認 UI 実装参考: [mcp_server_elicitation.rs](https://github.com/openai/codex/blob/main/codex-rs/tui/src/bottom_pane/mcp_server_elicitation.rs)。
 
 **最終的な読み方:** **Root のファイルサイズ −84.9% に対し、D→G の Total Input 観測値は −2.68%、Non-Cached Input は −2.45%**。G によって「新 Root では Total Input が必ず増える」という見方は否定された。ただし D が検証した viewport 欠陥の発見を G は再現しておらず、単独試行から Root 短縮の因果的な Token 削減効果やレビュー品質の完全維持は立証できない。**G を最後の追加試行として記録し、期待に沿う数字だけを選別せず A～G 全件を保持する。**
 
