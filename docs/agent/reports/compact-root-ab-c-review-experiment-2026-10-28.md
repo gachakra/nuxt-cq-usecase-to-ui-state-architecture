@@ -107,6 +107,29 @@ B では **17:14:06 JST** に `codex-orchestration.md` と Architecture / Framew
 
 B の Designer 系統では **17:17:46 JST** に Browser crash / closure / disconnect に相当する出力候補が1件検出され、その後 Root に Browser 操作が観測された。C は異常候補0件だが、C の Total Input は B より **68.6%多かった**。従って Chrome 異常を B の Token 増加の単独原因とする証拠はない。ブラウザ関連 Call 件数や異常検出0件は、ブラウザが常に正常だった証明ではない。
 
+## 補足試行 D：旧 Root・新規単独 Reviewer を意図したレビュー
+
+A/B/C と同じ固定 PR #72 を、**旧 Root で新規 Root Session に直接 Reviewer の責務を指示する方式**で再レビューした。Coordinator に委譲しない単独 Reviewer との参考比較を目的とし、`AGENTS.md` は A と同じ旧版、Owner 文書も A/B/C と同じ固定版を使用した。Consultation-only とし、Reviewer には A/B/C の結果を見せず、まず独立に指摘を形成するよう指示した。
+
+**実際には完全な単独実行ではなかった。** 起動手順では `-c 'agents.enabled=false'` を指定したが、Collector は **Root 1・Subagent 1** を検出した。子 Session の Role は明示されていない。なぜ子が生成されたか、設定がどの程度適用されたかは未監査のため、**D を「子なし単独 Reviewer の計測結果」として扱わない。** D は Orchestration の影響を分離した対照実験ではなく、補足的な実運用観測である。
+
+| 指標 | A：旧 Root + Coordinator | B：短縮 Root + Coordinator | C：短縮 Root + Coordinator | D：旧 Root・単独実行を意図 |
+|---|---:|---:|---:|---:|
+| Input Tokens | 11,200,485 | 13,043,818 | 21,993,466 | **10,804,963** |
+| うち Cached Input | 10,769,792 | 12,629,376 | 21,356,544 | **10,532,480** |
+| Non-Cached Input | 430,693 | 414,442 | 636,922 | **272,483** |
+| Output Tokens | 26,391 | 25,592 | 36,079 | **23,452** |
+| うち Reasoning Output | 8,766 | 9,063 | 13,230 | **9,373** |
+| Root / Subagent Sessions | 1 / 4 | 1 / 4 | 1 / 5 | **1 / 1** |
+
+D は開始前0 Session、終了後2 Session、使用イベント93件、未帰属 Token 0。Input の内訳は Root **8,706,901**、子 **2,098,062**。最初と最後の Usage Event の差は約 **14分42秒**（実作業時間ではない）。D の Total Input は A 比 **−3.5%**、B 比 **−17.2%**、C 比 **−50.9%** だったが、Review Scope / Browser 実行や Agent 構成が固定されていないため、**「単独方式が Token 効率に優れる」とは結論できない**。
+
+**レビュー結果:** D はコントラスト不足を P2（背景に応じて約2.59～2.76:1）とし、低い viewport におけるラベル見切れも **P2** と評価した。後者は A/C の P3 より重い Severity。D の独立報告は **320×180** でラベルの上端約178.8px・下端約204.4px、**568×240** でも下端約244px、document scroll lock / dialog の `touch-action: none` によるタッチ操作の救済不可を根拠とする。Severity の差は追加検討点であり、既存レポートの A/B/C 判定を遡って変更しない。
+
+D は Node 24.22.1 / npm 11.19.1 で、`npm ci --offline`、**39ファイル・637テスト**、Typecheck、Production Build、`git diff --check` の成功を自己報告。Production Chrome では複数ページの Loading、refresh、modal / focus / scroll、Place 503 → Retry、Visit 追加後の必須 GET、Edit 保存 422 後の入力保持などを検証。初回の Sandbox 内テストで localhost `listen EPERM` が発生したが、必要な権限の実行後は全テスト成功と報告した。コード修正・Commit / Push・GitHub 投稿は行っていないと報告した。
+
+**残留事項:** さらに単独実行を厳密に比較したい場合、D の子 Session が生じた Tool Call をローカルで追加監査し、単独実行の制御方法を実測してから別実験を設計する。今回の D の結果は A/B/C の探索的比較とは明確に区別する。
+
 ## 解釈上の限界と今後の判断
 
 1. **単一 PR・3試行の探索的比較。** 実行順、モデルの非決定性、Cache 状態、委譲人数・役割、検証方法、Browser 異常を固定できておらず、Root の差だけの因果効果は分離できない。
