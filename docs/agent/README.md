@@ -11,6 +11,7 @@
 | [GitHub Operations](github-operations.md) | Branch 命名、PR ごとの公開許可、Bot / Workflow、PR Lifecycle / Comment / Review の**正式な詳細契約**。操作前に必読 | Coordinator・Developer・Reviewer・Designer |
 | [GitHub App / Bot 移行](codex-github-app-migration.md) | Develop / Design の現行経路、実操作の検証記録、旧 Dev 経路の廃止と Actions 設定の後処理 | Repository 管理者・Coordinator |
 | [開発体制の定量計測](codex-metrics.md) | 追加の AI 推論を使わない Codex / GitHub 集計、実行コマンド、比較方法、計測の限界 | Architect・運用担当 |
+| [Compact Root A/B/C 実運用比較（2026-10-28）](reports/compact-root-ab-c-review-experiment-2026-10-28.md) | PR #75 の短縮 Root と旧 Root による固定 PR レビューの Token・品質・Owner 参照の比較と限界 | Architect・Reviewer・運用担当 |
 | [Architecture Rules](architecture-rules.md) | Domain / Application の設計原則 | 実装担当 |
 | [Framework Rules](framework-rules.md) | Nuxt / Vue に関する規則 | 実装担当 |
 | [Presentation Rules](presentation-rules.md) | UI / Presentation の責務と状態利用 | Developer・Designer |
