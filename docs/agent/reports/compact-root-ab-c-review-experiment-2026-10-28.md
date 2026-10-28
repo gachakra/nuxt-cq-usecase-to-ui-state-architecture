@@ -1,6 +1,6 @@
 # Compact Root AGENTS.md の A/B/C・D/E/F/G 実運用比較（2026-10-28〜29）
 
-> **位置づけ:** [PR #75](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/75) の Root Instruction 短縮について、新規 Codex Coordinator（A/B/C）および単独 Reviewer を意図した新規 Root Session（D/E/F/G）による [PR #72](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/72) の固定 HEAD レビューを用いた限定的な実測。**静的整合性の再審査でも、モデルの課金・利用枠計測でもない。** 実験結果から恒久的な Must Read 契約を変更しない。正式な運用規則は [Codex Multi-Agent 運用](../codex-orchestration.md)、計測仕様は [Codex Metrics](../codex-metrics.md) が所有する。
+> **位置づけ:** [PR #75](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/75) の Root Instruction 短縮について、新規 Codex Coordinator（A/B/C）および単独 Reviewer を意図した新規 Root Session（D/E/F/G）による [PR #72](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/72) の固定 HEAD レビューを用いた限定的な実測。**静的整合性の再審査や課金台帳の検証ではない。** 当初の Token 計測に加え、保存済み Session JSONL から5時間枠・週間枠の使用率を後追い復元した。 実験結果から恒久的な Must Read 契約を変更しない。正式な運用規則は [Codex Multi-Agent 運用](../codex-orchestration.md)、計測仕様は [Codex Metrics](../codex-metrics.md) が所有する。
 
 ## 当初計画と7試行に至った経緯
 
@@ -28,11 +28,13 @@
 
 ## A/B/C・D/E/F/G の比較サマリー
 
-**A〜G の Token 実測値とレビュー品質（Root と検出された子 Session の合計）**
+**A〜G の利用枠使用率・Token 実測値・レビュー品質（Token は Root と検出された子 Session の合計）**
 
 | 指標・レビュー観点 | A（旧） | B（短縮） | C（短縮） | D（旧） | E（短縮） | F（短縮） | G（短縮） |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | 実行方式 | Coordinator | Coordinator | Coordinator | Reviewer 直接 | Reviewer 直接 | Reviewer 直接 | Reviewer 直接 |
+| **5時間枠の使用率増加（pp）** | **+24** | **+27** | **+40** | **+18** | **+23** | **+21** | **+18** |
+| **週間枠の使用率増加（pp）** | **+4** | **+4** | **+6** | **+3** | **+4** | **+3** | **+3** |
 | **Total Input** | 11,200,485 | 13,043,818 | 21,993,466 | 10,804,963 | 14,808,785 | 12,188,372 | **10,515,289** |
 | Cached Input | 10,769,792 | 12,629,376 | 21,356,544 | 10,532,480 | 14,488,192 | 11,875,968 | 10,249,472 |
 | **Non-Cached Input** | **430,693** | **414,442** | **636,922** | **272,483** | **320,593** | **312,404** | **265,817** |
@@ -45,11 +47,33 @@
 | Typecheck / Build | 成功 / 成功 | 成功 / 成功 | 成功 / 成功 | 成功 / 成功 | 成功 / 成功 | 成功 / 成功 | 成功 / 成功 |
 | Production Browser | 実施 | 実施（異常候補） | 実施 | 実施 | 実施 | 実施（Timeout） | 実施 |
 
-**表の読み方:** Cached Input は Total Input の内数、Reasoning Output は Output の内数であり、二重加算しない。**品質欄は各 Trial の Codex によるレビュー・実行検証の自己報告**であり、本レポート著者による7回の独立再検証ではない。「新規違反の報告なし」は不具合不存在の証明ではない。
+**表の読み方:** 利用枠の「pp」は、使用率の**パーセントポイント**（例：24%→51% は +27pp）を表す。実行中に記録された最初→最後の `rate_limits.used_percent` 差であり、厳密な内部消費単位・請求額ではない。Cached Input は Total Input の内数、Reasoning Output は Output の内数であり、二重加算しない。**品質欄は各 Trial の Codex によるレビュー・実行検証の自己報告**であり、本レポート著者による7回の独立再検証ではない。「新規違反の報告なし」は不具合不存在の証明ではない。
 
 **検出と検証の区別:** B は低い viewport の見切れを認識したが正式な P3 指摘にはせず、F の P3 は既存 PR 議論との照合**後**に追加検証したもの。G は極端に低い viewport を**検証していない**ため、指摘がなかったことを問題の解消と解釈しない。Browser 異常・承認再試行・対話追加・ブラインド性の制約は前後の節に詳述する。A/B/C は Coordinator、D/E/F/G は Reviewer 直接依頼であり、**実行方式をまたぐ Token 差を同一条件の比較とみなさない**。
 
-**Token 削減率の実測を主目的とする。** Root `AGENTS.md` の UTF-8 サイズは **67,227 → 10,125 bytes（−84.9%）**。ただし、実行全体の **Total Input は A→B +16.5%、A→C +96.4%、D→E +37.1%、D→F +12.8%、D→G −2.68%**。5組の旧→短縮比較で初めて **G が Total Input の削減を観測**した。Non-Cached Input は A→B **−3.8%** と D→G **−2.45%** で減少した。以下の増減は各試行の観測差であり、Root 短縮の因果効果として推定した値ではない。
+### 利用枠消費の後追い復元（本来の主な関心事項）
+
+**重要な計測上の経緯:** 利用者が最も知りたかったのは、Root `AGENTS.md` の短縮によって**Codex の5時間枠・週間枠の消費が減るか**だった。しかし当初の実験設計では Token の Before / After 集計を優先し、試行開始直前・終了直後の利用枠を別途採取していなかった。後日、利用者が保存済み Codex Session JSONL に残る `token_count.rate_limits.used_percent` を抽出したため、**A〜G 全試行について使用率の推移を後追い比較**できた。これを「当初から利用枠を直接計測するよう設計していた」とは扱わない。
+
+| Trial | Root | 5時間枠（初回 → 最終） | **増加（pp）** | 週間枠（初回 → 最終） | **増加（pp）** |
+|---|---|---|---:|---|---:|
+| A | 旧 | 0% → 24% | **+24** | 0% → 4% | **+4** |
+| B | 短縮 | 24% → 51% | **+27** | 4% → 8% | **+4** |
+| C | 短縮 | 52% → 92% | **+40** | 8% → 14% | **+6** |
+| D | 旧 | 0% → 18% | **+18** | 14% → 17% | **+3** |
+| E | 短縮 | 18% → 41% | **+23** | 17% → 21% | **+4** |
+| F | 短縮 | 42% → 63% | **+21** | 21% → 24% | **+3** |
+| G | 短縮 | 63% → 81% | **+18** | 24% → 27% | **+3** |
+
+**比較結果:** 旧→短縮の **A→B** は5時間枠 **24→27pp**、週間枠 **4→4pp**。旧→短縮の **D→G** は5時間枠 **18→18pp**、週間枠 **3→3pp** で、**少なくとも記録された整数%の解像度では利用枠節約が見えなかった**。一方、D→G は Total Input −2.68% であり、**Token の減少率と利用枠の減少率は一致しない**。C / E / F は検証範囲・承認・ブラウザ障害・追加対話が異なるため、単純な割合比較を短縮 Root の因果効果としない。
+
+**リセットと外部利用:** 利用者が、**A〜G の各試行の途中では利用枠リセットが起きていないこと**、試行期間中に7回以外の Codex を実行しておらず、Codex Desktop App の独立レビュー2回は **G 終了（2026-10-29 00:44 JST）後の同日00:57 JST以降**だったことを確認した。5時間枠自体のリセットは **C と D の間**にある。初回抽出では A の5時間枠・週間枠の `reset_at` が3秒、D の5時間枠が4秒だけ変わったことを「リセット／不明」と機械判定したが、これらは試行中の実リセットではなく、各ケースの最初→最後の使用率増加を計算可能として訂正した。
+
+**精度と帰属の限界:** `used_percent` は記録された整数%であり、1pp 未満の差や丸めの影響は区別できない。最初の記録は試行開始直前ではなく、**初回ログより前の消費を含まない可能性**がある。実際に B 終了51%→C 初回52%、E 終了41%→F 初回42% の境界で1pp差があり、C は初回→最終 **+40pp**／前試行の終点→最終なら **+41pp**、F は **+21pp**／同 **+22pp** となる。この1ppを恣意的にいずれかの Trial に付け替えない。各値はサービスが Session に返した**アカウント水準の使用率スナップショット**であり、請求・Quota 内部計算の Ledger や厳密な Trial 別原価ではない。ただし、実行中の外部利用がなかったという利用者確認によって、各 Trial に帰属する解釈は従来より強くなる。
+
+**結論:** **短縮 Root の採用根拠は今回確認した起動時 Instruction 欠落の改善**にあり、少なくともこの7試行では**安定した利用枠消費削減は確認できない**。ユーザーの主目的に照らして、この利用枠指標を Token 集計と並ぶ主要結果として扱う。
+
+**以下は当初中心に計測した Token Usage の比較。** Root `AGENTS.md` の UTF-8 サイズは **67,227 → 10,125 bytes（−84.9%）**。ただし、実行全体の **Total Input は A→B +16.5%、A→C +96.4%、D→E +37.1%、D→F +12.8%、D→G −2.68%**。5組の旧→短縮比較で初めて **G が Total Input の削減を観測**した。Non-Cached Input は A→B **−3.8%** と D→G **−2.45%** で減少した。以下の増減は各試行の観測差であり、Root 短縮の因果効果として推定した値ではない。
 
 | 比較 | 構成 | Total Input の増減 | Non-Cached Input の増減 |
 |---|---|---:|---:|
@@ -77,11 +101,12 @@ D/E/F/G は明示的な `spawn_agent` がいずれも **0件**である一方、
 
 ## 目的と結論
 
-旧 Root と短縮 Root を比較し、(1) Owner 文書へのアクセス、(2) 独立レビューの主要な発見事項と検証範囲、(3) Coordinator と Subagent の実測 Token Usage を確認した。
+旧 Root と短縮 Root を比較し、(1) Owner 文書へのアクセス、(2) 独立レビューの主要な発見事項と検証範囲、(3) Coordinator と Subagent の実測 Token Usage、**(4) 後追いで復元した Codex の5時間枠・週間枠の使用率変化**を確認した。利用枠消費の節約こそ利用者の第一関心だったが、当初の計測設計では直接採取しなかったため、保存済みログで補った。
 
 - **Root のサイズは 67,227 bytes → 10,125 bytes（84.9%減）**。これは UTF-8 ファイルサイズであり、実行全体の Token 消費削減率ではない。
 - **この CLI Root Session に限定した初期 Instruction Injection の欠落回避を、後続の独立 Reviewer が確認した。** [Reviewer の7試行再照合](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/75#pullrequestreview-5685798495) では、保存済み Session JSONL の初期 user-role `AGENTS.md` 指示メッセージと実ファイルを比較し、**A/D は旧 Root の先頭32,768 bytesのみ、B/C/E/F/G は短縮 Root の全文（境界の改行を除く）**が収録され、短縮版の35 Rule ID も揃っていたと報告された。**本レポートの作成者自身が Raw Session を再照合した結果ではない。** この初期収録の確認と、Owner 文書の読込・指示の遵守は区別する。
 - **3試行とも Loading Overlay のコントラスト不足を P2 として発見**。短い viewport におけるラベル見切れも3試行で認識したが、B のみ正式な P3 ではなく残留リスクとして記録した。Architecture / Query・Command Execution 契約の新規違反は、各レビュー報告では見つからなかった。
+- **利用枠の使用率を後追い確認した結果、D→G の5時間枠は18→18pp、週間枠は3→3ppだった。** A→B は5時間枠24→27pp、週間枠4→4pp。試行中のリセットなし、A〜G 以外の Codex 利用なしという利用者確認を踏まえても、使用率の整数表示・最初の記録以前の消費・Browser 経路差があり、**利用枠の安定した節約は立証されていない**。
 - **Total Input の削減を D→G で初めて観測した。** A=11.20M、B=13.04M、C=21.99M、D=10.80M、E=14.81M、F=12.19M、G=10.52M。Non-Cached Input は A=430,693、B=414,442、C=636,922、D=272,483、E=320,593、F=312,404、G=265,817。D→G は Total Input **−2.68%**、Non-Cached Input **−2.45%**。しかし G は D が評価した低い viewport を検証していないため、検証 Scope の縮小や Agent の非決定性と Root 短縮を分離できない。A→B の Non-Cached Input −3.8% も含め、**全体の Token 削減効果を安定的に実証したとは言えない**。
 - 新 Root の B/C とも関連 Owner 文書の Tool Call 上の参照を観測。ただしこれだけでは Owner の全文受信や指示理解・遵守は確認できない。**初期 Root `AGENTS.md` の収録状況は、当初の Tool Call 監査とは別に、上記の後続 Reviewer が今回の7 Root Session に限って確認した。** 他の Role / nested cwd / クライアント条件へは外挿しない。
 - B は Chrome 異常候補1件、C は0件。C の方が Input を多く使用したため、B の増加を Chrome 異常だけで説明する根拠は得られなかった。
@@ -274,9 +299,9 @@ G の Usage Event は **2026-10-29 00:30:13～00:44:30 JST**（最初と最後�
 ## 解釈上の限界と今後の判断
 
 1. **単一 PR・7試行の探索的比較。** 実行順、モデルの非決定性、Cache 状態、委譲人数・役割、検証方法、Browser 異常を固定できておらず、Root の差だけの因果効果は分離できない。
-2. **Collector は活動計測。** Local JSONL は公式の課金／利用枠 Ledger ではない。Fork / Archive / 継承履歴や未収集 Session による誤差の可能性を残す。今回の Snapshot は未帰属 Token 0 として整合したが、普遍的な網羅性を意味しない。
+2. **Token Collector と利用枠使用率は異なる観測値。** Token 合計は Local JSONL の活動集計であり、Fork / Archive / 継承履歴や未収集 Session による誤差の可能性を残す（今回の Snapshot の未帰属 Token は0）。利用枠の使用率は同じ Session 内の `rate_limits.used_percent` を後追い抽出した**アカウント水準の整数%**で、課金・Quota 内部計算の Ledger ではない。利用者によれば各 Trial の途中の実リセットおよび他 Codex 実行はなく、Desktop の2回は G 終了後。ただし初回サンプル以前の消費や1ppの丸め・境界差は残る。
 3. **品質の評価は限定的。** Loading のコントラスト P2 は A～G で指摘されたが、G は D が指摘した低い viewport の見切れを検証・検出していない。未知の欠陥検出率、一般的なレビュー精度、すべての Must Read 履行を保証しない。
-4. **Root 短縮の運用可能性と Token 効率は分けて判断する。** Owner Routing に沿う参照候補は短縮 Root の各 Trial で観測された。Total Input は A→B/C、D→E/F では増加したが、**D→G では −2.68%**。一部で削減は観測されたものの、効果の一貫性や品質同等性が確認できない以上、**安定した Token 最適化の達成とは結論付けない**。
+4. **Root 短縮の運用可能性・Token 効率・利用枠消費を分けて判断する。** Owner Routing に沿う参照候補は短縮 Root の各 Trial で観測された。Total Input は A→B/C、D→E/F では増加し、D→G は **−2.68%**。しかし利用枠の使用率は **A→B：5時間枠24→27pp、D→G：18→18pp** であり、**安定した利用枠節約・Token 最適化・レビュー品質同等性の達成とは結論付けない**。
 5. **初期注入の確認済み範囲と残留 Gate:** 後続の独立 Reviewer により、**今回の7 CLI Root Session の初期 `AGENTS.md` メッセージ**について、旧版の32,768 bytes での切断と短縮版の全文収録が確認された。これは Root 注入の当該条件における限定的証拠であり、**Owner 文書の必要時点での全文読込、理解・遵守、Developer / Designer 単独 Role、nested cwd、他クライアント、GitHub mutation 前の Must Read 履行は未確認**。必要なら委譲人数・検証 Scope・入力ファイル・Browser 承認条件を固定した小規模比較で影響を分離する。Token を減らすために検証・独立性・契約を機械的に削らない。
 
 関連: [PR #75](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/75) / [PR #72](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/72) / [Compact Root 移行証跡](../../plans/agent-instruction-migration/compact-root-implementation.md) / [前日の Token 調査](codex-token-investigation-2026-10-27.md)。
