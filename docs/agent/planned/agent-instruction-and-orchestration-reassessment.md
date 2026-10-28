@@ -21,7 +21,7 @@
 2. **[#73](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/73)** — Root を短い共通契約とタスク別 Must Read へ分ける候補、35 Rule ID の移行表、日英 Candidate を検討。
 3. **[#74](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/74)** — GitHub Operations の規範 Owner と Designer `update-branch` 等の Operation 境界を整理。
 4. **[#75](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/75)** — Root `AGENTS.md` の実短縮（**67,227 → 10,125 UTF-8 bytes、約84.9%減**）、詳細 Owner への Routing、静的 Test、独立レビュー、A〜G の実運用比較。
-5. **[#75 の7試行レポート](../reports/compact-root-ab-c-review-experiment-2026-10-28.md)** — 上記リンク先は #75 の Branch に存在する検討成果であり、現行 `main` 上のパスとして存在するとは限らない。実体の参照は [#75 のレポート（Commit 固定）](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/blob/f84471b18d4cf0fb33a26ee73a33bb871c8782c3/docs/agent/reports/compact-root-ab-c-review-experiment-2026-10-28.md) を使う。
+5. **[#75 の7試行レポート（Commit 固定）](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/blob/f84471b18d4cf0fb33a26ee73a33bb871c8782c3/docs/agent/reports/compact-root-ab-c-review-experiment-2026-10-28.md)** — #75 の Branch 上の検討成果。#75 が未マージであるため、この Planned からの相対パスで `main` に存在すると仮定しない。
 6. **2026-10-29** — 利用枠のアカウント水準の `rate_limits.used_percent` 記録を Session JSONL から後追い復元。独立 Reviewer / 分身 Architect による総括を受け、Owner が #75 の採用判断を保留し Draft に戻す。次の構成候補として「3階層 + Analyst」を検討する。
 
 重要な発言：
