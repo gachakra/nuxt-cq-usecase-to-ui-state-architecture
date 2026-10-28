@@ -2,6 +2,22 @@
 
 > **位置づけ:** [PR #75](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/75) の Root Instruction 短縮について、新規 Codex Coordinator による [PR #72](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/72) の固定 HEAD レビューを用いた限定的な実測。**静的整合性の再審査でも、モデルの課金・利用枠計測でもない。** 実験結果から恒久的な Must Read 契約を変更しない。正式な運用規則は [Codex Multi-Agent 運用](../codex-orchestration.md)、計測仕様は [Codex Metrics](../codex-metrics.md) が所有する。
 
+## A/B/C の比較サマリー
+
+**Trial B（短縮 Root）で Chrome の異常が発生したため、同じ短縮 Root を新規 Worktree で再現する Trial C を追加した。** C は B の実行済みディレクトリのコピーや Session 再開ではなく、独立した新規レビューである。B の計測は破棄していない。
+
+| 比較項目 | Trial A | Trial B | Trial C（B の再試行） |
+|---|---|---|---|
+| Root 指示 | **旧 Root（67,227 bytes）** | **短縮 Root（10,125 bytes）** | **短縮 Root（10,125 bytes）** |
+| 実験の役割 | 比較基準 | 短縮版の初回試行 | **B の Chrome 異常を受けた追加試行** |
+| Browser 異常出力候補 | 0件 | **1件（Designer 系統）** | **0件（検出なし）** |
+| レビューでの P2 / P3 | P2・P3 | P2・見切れを残留リスクとして報告 | **P2・P3** |
+| Total Input（Root＋子） | 11.20M | 13.04M | 21.99M |
+| Non-Cached Input | 430,693 | 414,442 | 636,922 |
+| Subagent Session 数 | 4 | 4 | 5 |
+
+**読み方:** B の Chrome 異常はローカル監査による検出候補であり、実際のクラッシュ操作履歴の完全な再構成ではない。C で異常が検出されなかったことも「一度もクラッシュしなかった」の保証ではない。また C は委譲した Agent の人数・役割や検証経路が B と異なるため、**B→C の Token 差を Chrome 異常だけの影響と解釈しない**。詳細な数値、計測条件、証拠の限界は以下に記載する。
+
 ## 目的と結論
 
 旧 Root と短縮 Root を比較し、(1) Owner 文書へのアクセス、(2) 独立レビューの主要な発見事項と検証範囲、(3) Coordinator と Subagent の実測 Token Usage を確認した。
