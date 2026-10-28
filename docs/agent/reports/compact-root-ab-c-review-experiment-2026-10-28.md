@@ -2,6 +2,22 @@
 
 > **位置づけ:** [PR #75](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/75) の Root Instruction 短縮について、新規 Codex Coordinator（A/B/C）および単独 Reviewer を意図した新規 Root Session（D/E/F/G）による [PR #72](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/72) の固定 HEAD レビューを用いた限定的な実測。**静的整合性の再審査でも、モデルの課金・利用枠計測でもない。** 実験結果から恒久的な Must Read 契約を変更しない。正式な運用規則は [Codex Multi-Agent 運用](../codex-orchestration.md)、計測仕様は [Codex Metrics](../codex-metrics.md) が所有する。
 
+## A〜G の試行構成一覧（結果を読む前提）
+
+| Trial | Root `AGENTS.md` | 実行方式（指定） | 検出 Session（Root＋子） | 試行目的・実行上の相違点 |
+|---|---|---|---|---|
+| **A** | **旧版**（67,227 bytes） | **Coordinator**：複数 Agent への委譲を許可 | **1＋4**（Delegation Call 5件） | A/B/C 系統の旧 Root 比較基準 |
+| **B** | **短縮版**（10,125 bytes） | **Coordinator**：A と同方式 | **1＋4**（Delegation Call 5件） | A に対する短縮 Root の初回試行。Designer 系統で Chrome 異常候補1件 |
+| **C** | **短縮版**（10,125 bytes） | **Coordinator**：B と同方式 | **1＋5**（Delegation Call 5件） | B の Chrome 異常を受けた新規 Worktree / Session での再試行。子 Agent の構成は A/B と異なる |
+| **D** | **旧版**（67,227 bytes） | **直接 Reviewer を依頼**・`agents.enabled=false` | **1＋1**（Delegation Call 0件） | D/E/F/G 系統の旧 Root 比較基準。初回 Sandbox の localhost `EPERM` は再実行で解消 |
+| **E** | **短縮版**（10,125 bytes） | **直接 Reviewer を依頼**・`agents.enabled=false` | **1＋1**（Delegation Call 0件） | D の対応試行。Browser 送信承認拒否・再試行があり、初回レビュー後の追加対話2回を含む |
+| **F** | **短縮版**（10,125 bytes） | **直接 Reviewer を依頼**・`agents.enabled=false` | **1＋1**（Delegation Call 0件） | E の追加対話の影響を避ける再試行。Playwright timeout と Chrome 上で過去比較結果が偶発表示 |
+| **G** | **短縮版**（10,125 bytes） | **直接 Reviewer を依頼**・`agents.enabled=false` | **1＋1**（Delegation Call 0件） | 最終再試行。過去比較タブを閉じ、利用者はレビュー中の Mac 操作を控えた。Browser 承認プロンプトなし。極端に低い viewport は未検証 |
+
+**共通条件:** 全 Trial が PR #72 の **同じ固定 Base `a3de36271527cb77e9796b7bd0a22232da49539c` → HEAD `145df0036edd997b8622f71ad4be7781b68f0be6`（22ファイル）**を対象とし、`docs/agent/` Owner 文書は同一版に揃えた。独立 Worktree と新規 Codex CLI Session、Memory 無効化、Consultation-only（コード変更・GitHub 投稿・Merge 禁止）を基本とする。**A/B/C 内および D/E/F/G 内**ではそれぞれレビュー依頼とモデル・推論設定を揃えるよう指定したが、異なる方式をまたいで実行経路まで一致したわけではなく、設定の全項目が Tool Trace で独立検証されたわけでもない。
+
+**読み方:** 「実行方式」は起動・依頼時の**意図／設定**、「検出 Session」は終了後の Collector と Tool Call 監査による**観測結果**であり、同一視しない。特に D/E/F/G では `agents.enabled=false` と明示的委譲0件にもかかわらず子 Session が各1件見つかり、その生成機構・役割は未特定。Browser の承認・再試行や検証範囲は統制していないため、以下の Token 差を Root のサイズ変更だけの因果効果として扱わない。
+
 ## A/B/C・D/E/F/G の比較サマリー
 
 **Token 削減率の実測を主目的とする。** Root `AGENTS.md` の UTF-8 サイズは **67,227 → 10,125 bytes（−84.9%）**。ただし、実行全体の **Total Input は A→B +16.5%、A→C +96.4%、D→E +37.1%、D→F +12.8%、D→G −2.68%**。5組の旧→短縮比較で初めて **G が Total Input の削減を観測**した。Non-Cached Input は A→B **−3.8%** と D→G **−2.45%** で減少した。以下の増減は各試行の観測差であり、Root 短縮の因果効果として推定した値ではない。
