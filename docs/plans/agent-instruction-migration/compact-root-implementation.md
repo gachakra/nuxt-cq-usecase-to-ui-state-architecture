@@ -30,6 +30,7 @@
 - Document references: every `docs/agent/*.md` named by the Root exists in the repository.
 - Root bytes: **10125**, below an internal 16 KiB static budget. The Codex default `project_doc_max_bytes` is a **combined instruction-chain** limit and may differ by session.
 - The inactive header / planned-new-owner language is absent from the deployed Root. A dedicated static regression test is added in `tests/scripts/test_agent_root_instructions.py`.
+- **Reviewer P2 (latest follow-up):** The old Root's same-change formal documentation update and Code/Contract/Documentation review requirement now live under `architecture-rules.md` §18. The temporary `docs/plans/` Handoff cleanup / no sole source-of-truth rule now lives under `codex-orchestration.md` §議論・履歴・継続コンテキスト. A regression test checks those specific owners. The **Root text and its 10,125 UTF-8-byte measurement remain unchanged**.
 
 ## Still required before declaring operational rollout complete
 

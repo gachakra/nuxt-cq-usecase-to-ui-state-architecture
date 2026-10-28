@@ -892,3 +892,8 @@ Read-only UI は Presenter / ViewModel を機械的に挟まず、Execution data
 2. なぜ問題なのか
 3. 代替案
 4. 現 Architecture を維持する場合の実装案
+
+設計判断とその記録先は Architect が整理し、Developer は実装に対応する正式 Documentation
+（`AGENTS.md` / `docs/agent/` / 現行 Architecture / README）を**実装と同じ変更で更新する**。
+Reviewer は Code・Contract・Documentation の整合性を検証する。
+役割の分担は独立した検討・提案を制限しない。

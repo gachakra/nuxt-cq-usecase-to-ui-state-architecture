@@ -192,6 +192,10 @@ Developer の公開経路は `cdx-develop*` に統一しました。旧 `cdx-dev
 
 設計議論 PR と後続の実装 PR はリンクして、なぜその判断に至ったかを追えるようにします。Coordinator の要約だけを唯一の履歴にはしません。
 
+`docs/plans/` の一時 Handoff を唯一の Source of Truth にしない。
+正式 Documentation へ反映済みの Handoff は、引継ぎの役割を終えた時点で削除する。
+まだ未決の判断・未反映の実装要件が残っている場合は、削除を機械的に先行しない。
+
 `.codex/agents/*.toml` は**役割定義の永続化**であり、**サブエージェントの会話 Thread が PR をまたいで自動的に継続される保証ではありません**。実際に使用する Codex クライアントで再利用・スレッド閲覧・Browser/Tool 利用・共有 Workspace を検証し、確認できるまでは独立チャットも運用可能なまま維持します。
 
 ## Coordinator から Architect への引き継ぎ

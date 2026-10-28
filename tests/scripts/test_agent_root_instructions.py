@@ -13,6 +13,7 @@ ROOT = REPO / "AGENTS.md"
 REGISTRY = REPO / "docs/plans/agent-instruction-migration/rule-migration-map.md"
 OPERATIONS = REPO / "docs/agent/github-operations.md"
 ORCHESTRATION = REPO / "docs/agent/codex-orchestration.md"
+ARCHITECTURE = REPO / "docs/agent/architecture-rules.md"
 IDS = re.compile(r"\[([A-Z]+-\d{2})\]")
 MAP_IDS = re.compile(r"^\| ([A-Z]+-\d{2}) \|", re.MULTILINE)
 DOC_REFERENCES = re.compile(r"`(docs/agent/[-A-Za-z0-9_.]+\.md)`")
@@ -50,6 +51,18 @@ class CompactRootInstructionsTest(unittest.TestCase):
         current_target = "`docs/agent/github-operations.md` の `GitHub development task pull request lifecycle`"
         self.assertNotIn(legacy_target, orchestration)
         self.assertIn(current_target, orchestration)
+
+    def test_architecture_documentation_is_updated_with_implementation(self):
+        # 短縮 Root から移動した「同じ変更で更新」と Reviewer の検査責務を保持する。
+        architecture = ARCHITECTURE.read_text()
+        self.assertIn("正式 Documentation", architecture)
+        self.assertIn("実装と同じ変更で更新する", architecture)
+        self.assertIn("Code・Contract・Documentation の整合性を検証する", architecture)
+
+    def test_completed_handoff_is_not_permanent_source_of_truth(self):
+        orchestration = ORCHESTRATION.read_text()
+        self.assertIn("一時 Handoff を唯一の Source of Truth にしない", orchestration)
+        self.assertIn("引継ぎの役割を終えた時点で削除する", orchestration)
 
     def test_github_operations_owner_preserves_named_guards(self):
         operations = OPERATIONS.read_text()
