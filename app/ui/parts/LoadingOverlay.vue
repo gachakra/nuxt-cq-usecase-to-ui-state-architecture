@@ -140,7 +140,7 @@ onBeforeUnmount(() => {
   min-width: 0;
 }
 
-/* 単色のベールに桜色の円と明るい文字を重ねる。 */
+/* 明るい背景でも読める単色ベールに、桜色の円と白い文字を重ねる。 */
 .loading-overlay__local,
 .loading-overlay__dialog {
   color: #fff;
@@ -180,7 +180,7 @@ onBeforeUnmount(() => {
 
 .loading-overlay__local::before,
 .loading-overlay__dialog::backdrop {
-  background: rgba(28, 29, 28, 0.4);
+  background: rgba(28, 29, 28, 0.62);
 }
 
 .loading-overlay__local > .loading-overlay__status {
@@ -235,6 +235,23 @@ onBeforeUnmount(() => {
 .loading-overlay__dialog :deep(.loading-indicator) {
   max-height: 32dvh;
   max-width: 32dvh;
+}
+
+/* 高さ不足時は label も配置計算へ含め、通常時の下方向の余白を縮める。 */
+@media (max-height: 400px) {
+  .loading-overlay__dialog {
+    padding: min(24px, 4dvh);
+  }
+
+  .loading-overlay__dialog .loading-overlay__status {
+    gap: min(16px, 4dvh);
+    top: 0;
+  }
+
+  .loading-overlay__dialog .loading-overlay__label {
+    position: static;
+    width: min(32rem, 100%);
+  }
 }
 
 /* CSS による lock は複数 dialog の重複 / unmount にも追従し、元の inline style を変更しない。 */
