@@ -11,6 +11,7 @@ import { createQueryExecution } from '~/framework/cq-execution/query/createQuery
 import Button from '~/ui/parts/Button.vue'
 import { ButtonVariant } from '~/ui/parts/ButtonVariant'
 import LoadingOverlay from '~/ui/parts/LoadingOverlay.vue'
+import { useLoadingLabel } from '~/ui/support/feedback/useLoadingLabel'
 import { Toast } from '~/ui/support/feedback/Toast'
 import { RouteName } from '~/ui/support/navigation/RouteName'
 import TravelPlanVisitInput from '~/ui/components/TravelPlanVisitInput.vue'
@@ -44,6 +45,11 @@ const createCommand = createCommandExecution(useTravelPlanCreateUseCase())
 const form = ref(TravelPlanContentForm.new())
 
 const isCreating = computed(() => createCommand.isPending.value)
+
+const loadingLabel = useLoadingLabel({
+  TravelPlanSave: [createCommand.isPending],
+  PlaceFetch: [placeQuery.isPending],
+})
 
 // 作成成功後は navigation 完了を待つ間も再送しない。別の完了済み flag は持たない。
 const canEdit = computed(() => (
@@ -112,7 +118,11 @@ function orderDates(): void {
 </script>
 
 <template>
-  <LoadingOverlay :active="isCreating" full-screen label="旅行プランを作成しています…">
+  <LoadingOverlay
+    :active="isCreating || placeQuery.isPending.value"
+    full-screen
+    :label="loadingLabel"
+  >
     <div class="page create-page">
       <RouterLink class="text-button" :to="{ name: RouteName.TravelPlanList }">← 旅行プラン一覧へ戻る</RouterLink>
       <section class="workspace" aria-labelledby="create-title">
@@ -156,7 +166,6 @@ function orderDates(): void {
               <Button type="button" :variant="ButtonVariant.Secondary" @click="form.highlights.push('')">ハイライトを追加</Button>
             </div>
           </fieldset>
-          <p v-if="placeQuery.isPending.value" role="status">場所を読み込んでいます…</p>
           <div v-if="placeQuery.isError.value" class="message message--error" role="alert">
             <span>場所の一覧を読み込めませんでした。入力を保持したまま再試行できます。</span>
             <Button :disabled="!canRetryPlaces" @click="retryPlaces">場所をもう一度読み込む</Button>

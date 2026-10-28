@@ -13,6 +13,7 @@ import { createQueryExecution } from '~/framework/cq-execution/query/createQuery
 import Button from '~/ui/parts/Button.vue'
 import { ButtonVariant } from '~/ui/parts/ButtonVariant'
 import LoadingOverlay from '~/ui/parts/LoadingOverlay.vue'
+import { useLoadingLabel } from '~/ui/support/feedback/useLoadingLabel'
 import { Toast } from '~/ui/support/feedback/Toast'
 import { RouteName } from '~/ui/support/navigation/RouteName'
 import TravelPlanVisitInput from '~/ui/components/TravelPlanVisitInput.vue'
@@ -70,6 +71,12 @@ const form = ref(TravelPlanContentForm.fromPlan(planFindQuery.data.value))
 const isFetching = computed(() => planFindQuery.isPending.value)
 const isSaving = computed(() => planUpdateCommand.isPending.value)
 const isBusy = computed(() => isFetching.value || isSaving.value)
+
+const loadingLabel = useLoadingLabel({
+  TravelPlanSave: [planUpdateCommand.isPending],
+  TravelPlanFetch: [planFindQuery.isPending],
+  PlaceFetch: [placeListQuery.isPending],
+})
 
 // 取得 Query が成功し、編集元のプランを利用できる間だけ編集・保存を許す、この画面の UX policy。
 // retained Form / data があっても refresh pending / failure では操作を止める。
@@ -181,7 +188,11 @@ function orderDates(): void {
 </script>
 
 <template>
-  <LoadingOverlay :active="isSaving" full-screen label="旅行プランを保存しています…">
+  <LoadingOverlay
+    :active="isBusy || placeListQuery.isPending.value"
+    full-screen
+    :label="loadingLabel"
+  >
     <div class="page edit-page">
       <RouterLink class="text-button" :to="{ name: RouteName.TravelPlanDetail, params: { id: planId } }">← 旅行プラン詳細へ戻る</RouterLink>
 
@@ -199,57 +210,53 @@ function orderDates(): void {
             もう一度読み込む
           </Button>
         </div>
-        <p v-if="isFetching" role="status">旅行プランを読み込んでいます…</p>
 
-        <LoadingOverlay :active="isFetching && planFindQuery.hasData.value" label="旅行プランを読み込んでいます…">
-          <form id="travel-plan-content-form" class="edit-form" @submit.prevent="savePlan">
-            <fieldset :disabled="!canEdit">
-              <legend class="visually-hidden">編集可能な基本情報</legend>
+        <form id="travel-plan-content-form" class="edit-form" @submit.prevent="savePlan">
+          <fieldset :disabled="!canEdit">
+            <legend class="visually-hidden">編集可能な基本情報</legend>
 
-              <label for="edit-plan-title">プラン名</label>
-              <input id="edit-plan-title" v-model="form.title" required maxlength="80">
+            <label for="edit-plan-title">プラン名</label>
+            <input id="edit-plan-title" v-model="form.title" required maxlength="80">
 
-              <label for="edit-destination">行き先</label>
-              <input id="edit-destination" v-model="form.destination" required>
+            <label for="edit-destination">行き先</label>
+            <input id="edit-destination" v-model="form.destination" required>
 
-              <div class="edit-form__dates">
-                <div>
-                  <label for="edit-start-date">出発日</label>
-                  <input id="edit-start-date" v-model="form.startDate" type="date" required @change="orderDates">
-                </div>
-                <div>
-                  <label for="edit-end-date">帰着日</label>
-                  <input id="edit-end-date" v-model="form.endDate" type="date" required @change="orderDates">
-                </div>
+            <div class="edit-form__dates">
+              <div>
+                <label for="edit-start-date">出発日</label>
+                <input id="edit-start-date" v-model="form.startDate" type="date" required @change="orderDates">
               </div>
+              <div>
+                <label for="edit-end-date">帰着日</label>
+                <input id="edit-end-date" v-model="form.endDate" type="date" required @change="orderDates">
+              </div>
+            </div>
 
-              <label for="edit-description">旅程の補足説明</label>
-              <textarea id="edit-description" v-model="form.description" rows="4" aria-describedby="description-help" />
-              <p id="description-help" class="edit-form__help">空欄で保存すると、補足説明を解除します。</p>
+            <label for="edit-description">旅程の補足説明</label>
+            <textarea id="edit-description" v-model="form.description" rows="4" aria-describedby="description-help" />
+            <p id="description-help" class="edit-form__help">空欄で保存すると、補足説明を解除します。</p>
 
-              <fieldset class="edit-form__highlights">
-                <legend>旅のハイライト</legend>
-                <p v-if="form.highlights.length === 0" class="edit-form__help">ハイライトはありません。</p>
-                <div v-for="(_, index) in form.highlights" :key="index" class="edit-form__highlight">
-                  <label :for="`edit-highlight-${index}`" class="visually-hidden">ハイライト {{ index + 1 }}</label>
-                  <input :id="`edit-highlight-${index}`" v-model="form.highlights[index]" required>
-                  <Button
-                      :variant="ButtonVariant.Secondary"
-                      :aria-label="`ハイライト ${index + 1} を削除`"
-                      @click="form.highlights.splice(index, 1)"
-                  >
-                    削除
-                  </Button>
-                </div>
-                <Button :variant="ButtonVariant.Secondary" @click="form.highlights.push('')">
-                  ハイライトを追加
+            <fieldset class="edit-form__highlights">
+              <legend>旅のハイライト</legend>
+              <p v-if="form.highlights.length === 0" class="edit-form__help">ハイライトはありません。</p>
+              <div v-for="(_, index) in form.highlights" :key="index" class="edit-form__highlight">
+                <label :for="`edit-highlight-${index}`" class="visually-hidden">ハイライト {{ index + 1 }}</label>
+                <input :id="`edit-highlight-${index}`" v-model="form.highlights[index]" required>
+                <Button
+                    :variant="ButtonVariant.Secondary"
+                    :aria-label="`ハイライト ${index + 1} を削除`"
+                    @click="form.highlights.splice(index, 1)"
+                >
+                  削除
                 </Button>
-              </fieldset>
-
+              </div>
+              <Button :variant="ButtonVariant.Secondary" @click="form.highlights.push('')">
+                ハイライトを追加
+              </Button>
             </fieldset>
-          </form>
-        </LoadingOverlay>
-        <p v-if="placeListQuery.isPending.value" role="status">場所を読み込んでいます…</p>
+
+          </fieldset>
+        </form>
         <div v-if="placeListQuery.isError.value" class="message message--error" role="alert">
           <span>場所の一覧を読み込めませんでした。入力を保持したまま再試行できます。</span>
           <Button :disabled="!canRetryPlaces" @click="retryPlaces">場所をもう一度読み込む</Button>

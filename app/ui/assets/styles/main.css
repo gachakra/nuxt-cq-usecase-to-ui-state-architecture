@@ -46,7 +46,8 @@ a {
 
 .app-shell {
   min-height: 100vh;
-  overflow: hidden;
+  /* 見切れを抑えつつ、局所 Loading の sticky が viewport を参照できるようにする。 */
+  overflow: clip;
 }
 
 .site-header,
@@ -430,8 +431,9 @@ a {
 
 .plan-skeleton {
   align-items: center;
-  animation: pulse 1.6s ease-in-out infinite;
   background: var(--paper-deep);
+  flex-direction: column;
+  gap: 16px;
   border-radius: 20px;
   color: var(--ink-soft);
   display: flex;
@@ -468,10 +470,6 @@ a {
 
 @keyframes spin {
   to { transform: rotate(360deg); }
-}
-
-@keyframes pulse {
-  50% { opacity: 0.6; }
 }
 
 @media (max-width: 820px) {

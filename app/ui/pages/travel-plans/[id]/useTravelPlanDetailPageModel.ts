@@ -8,6 +8,7 @@ import { useTravelPlanVisitAddUseCase } from '~/contexts/TravelPlanner/kernel/Tr
 import { useTravelPlanVisitRemoveUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanVisitRemoveUseCase'
 import { createCommandExecution } from '~/framework/cq-execution/command/createCommandExecution'
 import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
+import { useLoadingLabel } from '~/ui/support/feedback/useLoadingLabel'
 import { Toast } from '~/ui/support/feedback/Toast'
 
 /**
@@ -60,7 +61,7 @@ export function useTravelPlanDetailPageModel(planId: TravelPlanId) {
 
   /* ===== Detail Activity ===== */
 
-  // Detail Container 全体を唯一の LoadingOverlay で覆う。
+  // Detail の全取得・Visit 操作を、一つの全画面 LoadingOverlay へ接続する。
   // Plan / Place の取得と Visit Add / Remove を共通の操作不可期間として扱う。
   const isTravelPlanDetailPending = computed(() => (
       planQuery.isPending.value
@@ -68,6 +69,14 @@ export function useTravelPlanDetailPageModel(planId: TravelPlanId) {
       || visitAddCommand.isPending.value
       || visitRemoveCommand.isPending.value
   ))
+
+  // 操作可否とは独立した表示用 projection。先に一致する Operation の文言を使う。
+  const loadingLabel = useLoadingLabel({
+    TravelPlanVisitAdd: [visitAddCommand.isPending],
+    TravelPlanVisitRemove: [visitRemoveCommand.isPending],
+    TravelPlanFetch: [planQuery.isPending],
+    PlaceFetch: [placeQuery.isPending],
+  })
 
 
   /* ===== Operation Availability ===== */
@@ -188,6 +197,7 @@ export function useTravelPlanDetailPageModel(planId: TravelPlanId) {
     availablePlacesToAdd,
 
     isTravelPlanDetailPending,
+    loadingLabel,
 
     canAddVisits,
     canRetryPlaces,
