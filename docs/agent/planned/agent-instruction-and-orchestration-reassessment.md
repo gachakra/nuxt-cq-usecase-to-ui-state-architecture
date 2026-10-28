@@ -154,6 +154,16 @@ Analyst 候補の責務：
 
 **Agent 文書の3階層と Analyst は独立した設計軸。** 「3階層 + Analyst」の語を1つの Agent 指揮系統と解釈しない。Analyzer Role の追加は Instruction Packaging の優劣を直接決めない。
 
+## 6.1 追加：利用枠復元方法を #76 に実際に保存した（2026-10-29）
+
+利用者の明示依頼により、次チャットへ引き継ぐだけでなく、**今回の計測方法を現在の Draft PR #76 に保存した**。これは、採用候補となる Analyst / Summary Layer の実装や通常の計測 Hook の有効化ではなく、再現性・引き継ぎを目的とする**計測資産の保存**である。
+
+- **[正式 Metrics 文書](../codex-metrics.md):** 5時間・週間枠の `rate_limits.used_percent` の扱い、最初/最後の記録に含まれない可能性のある消費、数秒の `resets_at` 揺れ、実リセット／他利用の確認、非公開ログの扱い、ローカルでの実行方法を追記した。
+- **[A〜G 専用の再現スクリプト](../../../scripts/codex_pr72_quota_reconstruct.py):** 既存 Collector の Before/After Snapshot とローカル Session JSONL から、Quota のメタデータだけを抽出する。A〜G の固定 Snapshot ファイル名を使い、通常の汎用 Collector にはまだ統合しない。
+- **[Regression Tests](../../../tests/scripts/test_codex_pr72_quota_reconstruct.py):** `resets_at` の3秒ずれ、実際のリセット時刻の跨ぎ、使用率急落、リセット時刻の大きな変化、秘匿 Text を結果に含めないこと、Synthetic End-to-end を検査する。
+- **公開しない情報:** Raw Codex Session、実際の Collector Snapshot、Session ID、ユーザーの絶対パス、認証・Token、個別の実使用 Timeline / `resets_at` を含む出力 JSON / Markdown。公開された A〜G の**集計値**は #75 のレポートに保持する。
+- **留保:** 元の v2 Python から、Repo へ保存するための安全注記・出力名・曖昧なリセットの表現を整理した。**正式な汎用 Quota API や内部消費量の推定器ではない**。60秒の `reset_at` 許容は今回用のヒューリスティックであって製品仕様ではない。実際のユーザーログは GitHub に追加しておらず、この PR で新たにユーザー環境の再実行を実施したことにはしない。
+
 ## 7. 先行しすぎない進め方
 
 1. 現行 Root / 主要 Owner 間の意味上の重複と参照関係を棚卸しする。これには設計背景を説明する**許容したい重複**が含まれる。
