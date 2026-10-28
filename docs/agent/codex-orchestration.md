@@ -180,7 +180,7 @@ Developer の公開経路は `cdx-develop*` に統一しました。旧 `cdx-dev
 - Commit / Push は、**対象 PR ごとにユーザーの明示的な許可**を必要とする。相談や実装依頼だけでは許可と見なさない。
 - Workflow が対象 PR / Branch / HEAD SHA と許可済み Operation を検証する。Merge、APPROVE、REQUEST_CHANGES、任意 API 書き込みは追加しない。
 - Bot の操作が失敗しても、別 identity や個人 token へ勝手に切り替えない。
-- Designer 用 Workflow は `.github/`、`.codex/`、`scripts/`、ルート `AGENTS.md`、`docs/agent/` への変更を投稿できないようにする。これはレビューの代替ではない。
+- Designer 用 Workflow は `.github/`、`.codex/`、`scripts/`、ルート `AGENTS.md`、`docs/agent/` への**直接の Patch Publication**を拒否する。ただし、同一 Repository・Base `main`・期待 Head SHA 固定の `update-branch` Named Operation で最新 `main` を取り込むことは許可する。GitHub Operations の契約（`github-operations.md`）に従い、通常の保護パス検査は解除しない。
 
 ## 議論・履歴・継続コンテキスト
 
