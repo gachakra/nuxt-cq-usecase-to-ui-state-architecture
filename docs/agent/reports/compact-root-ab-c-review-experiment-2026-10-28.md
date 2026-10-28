@@ -2,6 +2,14 @@
 
 > **位置づけ:** [PR #75](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/75) の Root Instruction 短縮について、新規 Codex Coordinator（A/B/C）および単独 Reviewer を意図した新規 Root Session（D/E/F/G）による [PR #72](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/72) の固定 HEAD レビューを用いた限定的な実測。**静的整合性の再審査でも、モデルの課金・利用枠計測でもない。** 実験結果から恒久的な Must Read 契約を変更しない。正式な運用規則は [Codex Multi-Agent 運用](../codex-orchestration.md)、計測仕様は [Codex Metrics](../codex-metrics.md) が所有する。
 
+## 当初計画と7試行に至った経緯
+
+**当初から7回のレビューを予定していたわけではない。** 出発点は、固定 PR #72 に対する旧 Root / 短縮 Root の **A/B 比較**だった。しかし、短縮 Root の B で Chrome の crash / closure / disconnect 出力候補が発生したため、新規 Worktree / Session で **C** を再試行した。Coordinator の委譲構成が実行ごとに変わる問題もあり、追加で「Reviewer を直接依頼する」方式による旧版 **D** と短縮版 **E** を比較した。
+
+その後、**E** では Browser 送信承認・再試行と、初回レビュー後の追加コメント／質問 **2回**が計測範囲に入ったため、追加対話を避けた **F** を実施。ところが F では Playwright timeout に加え、Chrome が意図しないウィンドウの**過去比較結果を偶発的に表示**したため、関連タブを閉じ、利用者もレビュー中の Mac 操作を控える条件で最終の **G** を実施した。G でも Browser 承認の有無や低い viewport の検証範囲は他試行と一致していない。
+
+つまり A〜G は、**予め設計した同条件の7反復ではなく、障害・追加対話・独立性の問題に対応した結果として7回になった探索的な比較**である。試行の追加によって条件差を完全には解消できなかったため、都合のよい G の値だけを選ばず、全7件の結果と交絡要因を残す。
+
 ## A〜G の試行構成一覧（結果を読む前提）
 
 | Trial | Root `AGENTS.md` | 実行方式（指定） | 検出 Session（Root＋子） | 試行目的・実行上の相違点 |
@@ -72,9 +80,10 @@ D/E/F/G は明示的な `spawn_agent` がいずれも **0件**である一方、
 旧 Root と短縮 Root を比較し、(1) Owner 文書へのアクセス、(2) 独立レビューの主要な発見事項と検証範囲、(3) Coordinator と Subagent の実測 Token Usage を確認した。
 
 - **Root のサイズは 67,227 bytes → 10,125 bytes（84.9%減）**。これは UTF-8 ファイルサイズであり、実行全体の Token 消費削減率ではない。
+- **この CLI Root Session に限定した初期 Instruction Injection の欠落回避を、後続の独立 Reviewer が確認した。** [Reviewer の7試行再照合](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/75#pullrequestreview-5685798495) では、保存済み Session JSONL の初期 user-role `AGENTS.md` 指示メッセージと実ファイルを比較し、**A/D は旧 Root の先頭32,768 bytesのみ、B/C/E/F/G は短縮 Root の全文（境界の改行を除く）**が収録され、短縮版の35 Rule ID も揃っていたと報告された。**本レポートの作成者自身が Raw Session を再照合した結果ではない。** この初期収録の確認と、Owner 文書の読込・指示の遵守は区別する。
 - **3試行とも Loading Overlay のコントラスト不足を P2 として発見**。短い viewport におけるラベル見切れも3試行で認識したが、B のみ正式な P3 ではなく残留リスクとして記録した。Architecture / Query・Command Execution 契約の新規違反は、各レビュー報告では見つからなかった。
 - **Total Input の削減を D→G で初めて観測した。** A=11.20M、B=13.04M、C=21.99M、D=10.80M、E=14.81M、F=12.19M、G=10.52M。Non-Cached Input は A=430,693、B=414,442、C=636,922、D=272,483、E=320,593、F=312,404、G=265,817。D→G は Total Input **−2.68%**、Non-Cached Input **−2.45%**。しかし G は D が評価した低い viewport を検証していないため、検証 Scope の縮小や Agent の非決定性と Root 短縮を分離できない。A→B の Non-Cached Input −3.8% も含め、**全体の Token 削減効果を安定的に実証したとは言えない**。
-- 新 Root の B/C とも関連 Owner 文書の Tool Call 上の参照を観測。ただし全文受信、指示理解、Codex による `AGENTS.md` 自動注入の完全性は検証できない。
+- 新 Root の B/C とも関連 Owner 文書の Tool Call 上の参照を観測。ただしこれだけでは Owner の全文受信や指示理解・遵守は確認できない。**初期 Root `AGENTS.md` の収録状況は、当初の Tool Call 監査とは別に、上記の後続 Reviewer が今回の7 Root Session に限って確認した。** 他の Role / nested cwd / クライアント条件へは外挿しない。
 - B は Chrome 異常候補1件、C は0件。C の方が Input を多く使用したため、B の増加を Chrome 異常だけで説明する根拠は得られなかった。
 
 本実験は **PR #75 の限定的な実運用成立を支持する資料**であって、「Token 最適化達成」や「全環境での Must Read 履行を証明」という Gate の代替にはしない。
@@ -268,6 +277,6 @@ G の Usage Event は **2026-10-29 00:30:13～00:44:30 JST**（最初と最後�
 2. **Collector は活動計測。** Local JSONL は公式の課金／利用枠 Ledger ではない。Fork / Archive / 継承履歴や未収集 Session による誤差の可能性を残す。今回の Snapshot は未帰属 Token 0 として整合したが、普遍的な網羅性を意味しない。
 3. **品質の評価は限定的。** Loading のコントラスト P2 は A～G で指摘されたが、G は D が指摘した低い viewport の見切れを検証・検出していない。未知の欠陥検出率、一般的なレビュー精度、すべての Must Read 履行を保証しない。
 4. **Root 短縮の運用可能性と Token 効率は分けて判断する。** Owner Routing に沿う参照候補は短縮 Root の各 Trial で観測された。Total Input は A→B/C、D→E/F では増加したが、**D→G では −2.68%**。一部で削減は観測されたものの、効果の一貫性や品質同等性が確認できない以上、**安定した Token 最適化の達成とは結論付けない**。
-5. **今後の測定:** 必要なら委譲人数・検証 Scope・入力ファイルを固定した小規模比較で Root / Owner 読込の影響を分離する。自動注入、nested cwd、役割別 Must Read の動作確認は独立した残留 Gate として扱う。Token を減らすために検証・独立性・契約を機械的に削らない。
+5. **初期注入の確認済み範囲と残留 Gate:** 後続の独立 Reviewer により、**今回の7 CLI Root Session の初期 `AGENTS.md` メッセージ**について、旧版の32,768 bytes での切断と短縮版の全文収録が確認された。これは Root 注入の当該条件における限定的証拠であり、**Owner 文書の必要時点での全文読込、理解・遵守、Developer / Designer 単独 Role、nested cwd、他クライアント、GitHub mutation 前の Must Read 履行は未確認**。必要なら委譲人数・検証 Scope・入力ファイル・Browser 承認条件を固定した小規模比較で影響を分離する。Token を減らすために検証・独立性・契約を機械的に削らない。
 
 関連: [PR #75](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/75) / [PR #72](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/72) / [Compact Root 移行証跡](../../plans/agent-instruction-migration/compact-root-implementation.md) / [前日の Token 調査](codex-token-investigation-2026-10-27.md)。
