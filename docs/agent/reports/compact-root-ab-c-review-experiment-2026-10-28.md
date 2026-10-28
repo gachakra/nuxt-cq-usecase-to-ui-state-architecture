@@ -1,19 +1,20 @@
-# Compact Root AGENTS.md の A/B/C・D/E/F 実運用比較（2026-10-28〜29）
+# Compact Root AGENTS.md の A/B/C・D/E/F/G 実運用比較（2026-10-28〜29）
 
-> **位置づけ:** [PR #75](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/75) の Root Instruction 短縮について、新規 Codex Coordinator（A/B/C）および単独 Reviewer を意図した新規 Root Session（D/E/F）による [PR #72](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/72) の固定 HEAD レビューを用いた限定的な実測。**静的整合性の再審査でも、モデルの課金・利用枠計測でもない。** 実験結果から恒久的な Must Read 契約を変更しない。正式な運用規則は [Codex Multi-Agent 運用](../codex-orchestration.md)、計測仕様は [Codex Metrics](../codex-metrics.md) が所有する。
+> **位置づけ:** [PR #75](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/75) の Root Instruction 短縮について、新規 Codex Coordinator（A/B/C）および単独 Reviewer を意図した新規 Root Session（D/E/F/G）による [PR #72](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/72) の固定 HEAD レビューを用いた限定的な実測。**静的整合性の再審査でも、モデルの課金・利用枠計測でもない。** 実験結果から恒久的な Must Read 契約を変更しない。正式な運用規則は [Codex Multi-Agent 運用](../codex-orchestration.md)、計測仕様は [Codex Metrics](../codex-metrics.md) が所有する。
 
-## A/B/C・D/E/F の比較サマリー
+## A/B/C・D/E/F/G の比較サマリー
 
-**Token 削減率の実測を主目的とする。** Root `AGENTS.md` の UTF-8 サイズは **67,227 → 10,125 bytes（−84.9%）**。ただし、実行全体の **Total Input は A→B +16.5%、A→C +96.4%、D→E +37.1%、D→F +12.8%** で、4比較すべて削減を観測しなかった。Non-Cached Input は A→B のみ **−3.8%** だった。以下の増減は各試行の観測差であり、Root 短縮の因果効果として推定した値ではない。
+**Token 削減率の実測を主目的とする。** Root `AGENTS.md` の UTF-8 サイズは **67,227 → 10,125 bytes（−84.9%）**。ただし、実行全体の **Total Input は A→B +16.5%、A→C +96.4%、D→E +37.1%、D→F +12.8%、D→G −2.68%**。5組の旧→短縮比較で初めて **G が Total Input の削減を観測**した。Non-Cached Input は A→B **−3.8%** と D→G **−2.45%** で減少した。以下の増減は各試行の観測差であり、Root 短縮の因果効果として推定した値ではない。
 
 | 比較 | 構成 | Total Input の増減 | Non-Cached Input の増減 |
 |---|---|---:|---:|
 | A（旧）→ B（新） | Coordinator + 子 | **+16.5%** | **−3.8%** |
 | A（旧）→ C（新・再試行） | Coordinator + 子（人数が異なる） | **+96.4%** | **+47.9%** |
 | D（旧）→ E（新） | 単独 Reviewer を意図した Root・両方とも子 Session 1 | **+37.1%** | **+17.7%** |
-| **D（旧）→ F（新・再試行）** | **単独 Reviewer を意図した Root・両方とも子 Session 1** | **+12.8%** | **+14.6%** |
+| D（旧）→ F（新・再試行） | 単独 Reviewer を意図した Root・両方とも子 Session 1 | **+12.8%** | **+14.6%** |
+| **D（旧）→ G（新・最終再試行）** | **単独 Reviewer を意図した Root・両方とも子 Session 1** | **−2.68%** | **−2.45%** |
 
-D/E/F は明示的な `spawn_agent` がいずれも **0件**である一方、Collector 上の子 Session は各1件。E は D よりブラウザ検証範囲が広く、送信承認拒否・再試行・初回レビュー後の追加質問を含む。**F は追加質問を避ける目的で実施した再試行**だが、Playwright selector timeout の報告と、Chrome 操作中の過去比較結果の偶発的表示があり、純粋な Control Run ではない。**ファイルサイズの削減と Token 使用量の削減を同一視しない。**
+D/E/F/G は明示的な `spawn_agent` がいずれも **0件**である一方、Collector 上の子 Session は各1件。E は送信承認拒否・再試行と初回レビュー後の追加質問、F は Playwright timeout と Chrome 上の過去比較結果の偶発表示がある。G はブラウザの過去比較タブを事前に閉じた最終再試行で、過去結果の偶発表示や Chrome 異常は報告されなかった。ただし **G は D が発見した極端に低い viewport の文言見切れを検証せず、P3 を報告しなかった**。差分の文書にある Designer 検証記録は読んでおり、完全な Blind Review でも完全な条件統制でもない。**ファイルサイズ削減率（84.9%）と実行 Token 削減率（D→G −2.68%）を同一視しない。**
 
 **Trial B（短縮 Root）で Chrome の異常が発生したため、同じ短縮 Root を新規 Worktree で再現する Trial C を追加した。** C は B の実行済みディレクトリのコピーや Session 再開ではなく、独立した新規レビューである。B の計測は破棄していない。
 
@@ -35,7 +36,7 @@ D/E/F は明示的な `spawn_agent` がいずれも **0件**である一方、Co
 
 - **Root のサイズは 67,227 bytes → 10,125 bytes（84.9%減）**。これは UTF-8 ファイルサイズであり、実行全体の Token 消費削減率ではない。
 - **3試行とも Loading Overlay のコントラスト不足を P2 として発見**。短い viewport におけるラベル見切れも3試行で認識したが、B のみ正式な P3 ではなく残留リスクとして記録した。Architecture / Query・Command Execution 契約の新規違反は、各レビュー報告では見つからなかった。
-- **実行全体の Total Input 削減は A/B/C/D/E/F の比較で確認できない。** A=11.20M、B=13.04M、C=21.99M、D=10.80M、E=14.81M、F=12.19M。Non-Cached Input は A=430,693、B=414,442、C=636,922、D=272,483、E=320,593、F=312,404。A→B のみ Non-Cached Input −3.8% だが、Agent 分担、検証範囲、承認再試行、追加対話の差から、Root 短縮との因果関係は識別できない。特に F は E より Total Input が **17.7%少ない**が、D より **12.8%多い**。
+- **Total Input の削減を D→G で初めて観測した。** A=11.20M、B=13.04M、C=21.99M、D=10.80M、E=14.81M、F=12.19M、G=10.52M。Non-Cached Input は A=430,693、B=414,442、C=636,922、D=272,483、E=320,593、F=312,404、G=265,817。D→G は Total Input **−2.68%**、Non-Cached Input **−2.45%**。しかし G は D が評価した低い viewport を検証していないため、検証 Scope の縮小や Agent の非決定性と Root 短縮を分離できない。A→B の Non-Cached Input −3.8% も含め、**全体の Token 削減効果を安定的に実証したとは言えない**。
 - 新 Root の B/C とも関連 Owner 文書の Tool Call 上の参照を観測。ただし全文受信、指示理解、Codex による `AGENTS.md` 自動注入の完全性は検証できない。
 - B は Chrome 異常候補1件、C は0件。C の方が Input を多く使用したため、B の増加を Chrome 異常だけで説明する根拠は得られなかった。
 
@@ -139,7 +140,7 @@ D は開始前0 Session、終了後2 Session、使用イベント93件、未帰�
 
 D は Node 24.22.1 / npm 11.19.1 で、`npm ci --offline`、**39ファイル・637テスト**、Typecheck、Production Build、`git diff --check` の成功を自己報告。Production Chrome では複数ページの Loading、refresh、modal / focus / scroll、Place 503 → Retry、Visit 追加後の必須 GET、Edit 保存 422 後の入力保持などを検証。初回の Sandbox 内テストで localhost `listen EPERM` が発生したが、必要な権限の実行後は全テスト成功と報告した。コード修正・Commit / Push・GitHub 投稿は行っていないと報告した。
 
-**残留事項:** D の Tool Call 監査では明示的委譲は未検出。子 Session の発生機構は依然として未解明である。さらに厳密な単独実行を比較したい場合は、Session の種類と生成契機、設定の実効状態を別途検証する。D/E/F は A/B/C の Coordinator 実験と明確に区別する。
+**残留事項:** D の Tool Call 監査では明示的委譲は未検出。子 Session の発生機構は依然として未解明である。さらに厳密な単独実行を比較したい場合は、Session の種類と生成契機、設定の実効状態を別途検証する。D/E/F/G は A/B/C の Coordinator 実験と明確に区別する。
 
 ## 補足試行 E：短縮 Root・新規単独 Reviewer を意図したレビュー
 
@@ -194,12 +195,40 @@ F の Usage Event は **2026-10-28 23:55:01 ～ 2026-10-29 00:09:30 JST**、最�
 
 **扱い:** F は無効として破棄せず、**D→F（旧→短縮）の Total Input +12.80%、Non-Cached Input +14.65%** を実測として残す。E よりノイズを一部減らした追加試行であっても、完全な同一条件の因果実験ではない。これ以上の比較が必要なら、Browse / Tool Approval / Browser を固定または除外した小規模タスクを、同一 Scope・同一モデル・同一依頼・複数反復で計測することを別の実験として検討する。
 
+## 補足試行 G：短縮 Root・最終再試行（2026-10-29 JST）
+
+**目的・条件:** F では Browser が意図しない Chrome ウィンドウの過去比較結果を表示したため、比較結果を含むブラウザタブを閉じ、利用者がレビュー中の Mac 操作を避ける運用で新規 Detached Worktree / 新規 Codex Session による再試行を実施。G の Root `AGENTS.md` は B/C/E/F と同じ 10,125 bytes、Owner 文書は D と同じ構成、PR #72 の Base / HEAD は固定。単独 Reviewer を意図して `agents.enabled=false`、Consultation-only。開始前 Snapshot は 0 Session。利用者のブラウザ操作状況や内部モデル設定を Tool Trace が完全に証明するものではない。
+
+| 指標 | D：旧 Root | G：短縮 Root | G − D | 増減率 |
+|---|---:|---:|---:|---:|
+| **Total Input** | 10,804,963 | **10,515,289** | **−289,674** | **−2.68%** |
+| Cached Input（Input の内数） | 10,532,480 | 10,249,472 | −283,008 | −2.69% |
+| **Non-Cached Input** | 272,483 | **265,817** | **−6,666** | **−2.45%** |
+| Output | 23,452 | 24,888 | +1,436 | +6.12% |
+| Reasoning Output（Output の内数） | 9,373 | 11,539 | +2,166 | +23.11% |
+| Root Input | 8,706,901 | 8,432,431 | −274,470 | −3.15% |
+| 子 Session Input | 2,098,062 | 2,082,858 | −15,204 | −0.72% |
+| Root / 子 Session | 1 / 1 | **1 / 1** | — | — |
+| Usage Event 数 | 93 | **92** | −1 | — |
+
+G の Usage Event は **2026-10-29 00:30:13～00:44:30 JST**（最初と最後の約14分17秒は厳密な実作業時間ではない）。未帰属 Token 0。E→G では Total Input が約29.0%減、F→G では約13.7%減だが、これは Browser 経路・検証 Scope・追加対話などが異なる試行間の観測差であり、差分全体を単一の原因に配賦しない。
+
+**Session / Tool Call 監査:** G は 2/2 Session、Owner 文書への Tool Call 言及候補 **22件**、明示的な Delegation Call **0件**、Browser 関連 Call 候補 **22件**、Chrome crash / closure / disconnect 出力候補 **0件**。D も Browser 候補22件、Delegation 0件、子 Session 1件だった。**Tool Call の件数が等しいことは検証内容や Token 使用量の等価性を意味しない**。子 Session 生成の理由は引き続き未解明。
+
+**レビュー品質:** G は Loading Overlay の文字コントラスト不足 **P2**（paper 約2.75:1、cream 約2.59:1）を指摘し、Architecture / Query・Command Execution 契約の新規違反なしと報告。初回評価後の PR #72 議論照合で、Reduced Motion の常時回転はユーザーによる選択済み Trade-off と確認して指摘候補を撤回。**D は viewport 見切れを P2 として指摘したが、G は極端に低い viewport / 拡大表示を未検証とし、該当欠陥を指摘しなかった**。レビューの主要発見事項が完全一致したわけではない。
+
+**検証範囲:** Node 24.22.1、既存依存 (`npm ci` は Reviewer 自身は行わず `npm ls --depth=0`)、`npm test` **39ファイル・637件成功**、Typecheck、Production Build、`git diff --check` 成功を自己報告。Sandbox の localhost listen `EPERM` 後、許可された環境でテスト再実行に成功。Production Chrome は Desktop 1512×827 / Mobile 390×844、List refresh、Create の Place 503 → Retry と保存成功、Edit 保存失敗 → 復旧、Visit 追加 / 削除、操作別 Loading と必須 Query refresh を検証し、観測した Console に warning/error はなかったと報告。低い viewport は実施していない。**Chrome crash 候補0件はすべての Browser エラーがなかった証明ではない。**
+
+**Blind Review の残留制約:** Chrome に過去の比較結果が偶発的に表示されたという F の問題は **G では報告されなかった**。しかし、対象 PR #72 の文書差分に Designer の測定記録が埋め込まれており、G は初回評価前にそれを読んでいる。したがって「他 Trial の比較レポートを見なかった」と「レビューが完全に独立していた」は異なる。PR #75 は参照していないと自己報告。G を厳密な Blind Review として扱わない。
+
+**最終的な読み方:** **Root のファイルサイズ −84.9% に対し、D→G の Total Input 観測値は −2.68%、Non-Cached Input は −2.45%**。G によって「新 Root では Total Input が必ず増える」という見方は否定された。ただし D が検証した viewport 欠陥の発見を G は再現しておらず、単独試行から Root 短縮の因果的な Token 削減効果やレビュー品質の完全維持は立証できない。**G を最後の追加試行として記録し、期待に沿う数字だけを選別せず A～G 全件を保持する。**
+
 ## 解釈上の限界と今後の判断
 
-1. **単一 PR・6試行の探索的比較。** 実行順、モデルの非決定性、Cache 状態、委譲人数・役割、検証方法、Browser 異常を固定できておらず、Root の差だけの因果効果は分離できない。
+1. **単一 PR・7試行の探索的比較。** 実行順、モデルの非決定性、Cache 状態、委譲人数・役割、検証方法、Browser 異常を固定できておらず、Root の差だけの因果効果は分離できない。
 2. **Collector は活動計測。** Local JSONL は公式の課金／利用枠 Ledger ではない。Fork / Archive / 継承履歴や未収集 Session による誤差の可能性を残す。今回の Snapshot は未帰属 Token 0 として整合したが、普遍的な網羅性を意味しない。
-3. **品質の評価は限定的。** 共通 P2/P3 と Contract 確認は比較できるが、未知の欠陥検出率、一般的なレビュー精度、すべての Must Read 履行を保証しない。
-4. **継続運用は可能と評価するが、Token 最適化達成は否定的。** A/B/C/D/E/F で重要なレビュー発見事項が直ちに失われた兆候はなく、Owner Routing に沿う参照候補を確認した。ただし Total Input は短縮 Root の対応する4比較（A→B、A→C、D→E、D→F）すべてで増加した。**削減成功とは結論付けない**。
+3. **品質の評価は限定的。** Loading のコントラスト P2 は A～G で指摘されたが、G は D が指摘した低い viewport の見切れを検証・検出していない。未知の欠陥検出率、一般的なレビュー精度、すべての Must Read 履行を保証しない。
+4. **Root 短縮の運用可能性と Token 効率は分けて判断する。** Owner Routing に沿う参照候補は短縮 Root の各 Trial で観測された。Total Input は A→B/C、D→E/F では増加したが、**D→G では −2.68%**。一部で削減は観測されたものの、効果の一貫性や品質同等性が確認できない以上、**安定した Token 最適化の達成とは結論付けない**。
 5. **今後の測定:** 必要なら委譲人数・検証 Scope・入力ファイルを固定した小規模比較で Root / Owner 読込の影響を分離する。自動注入、nested cwd、役割別 Must Read の動作確認は独立した残留 Gate として扱う。Token を減らすために検証・独立性・契約を機械的に削らない。
 
 関連: [PR #75](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/75) / [PR #72](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/72) / [Compact Root 移行証跡](../../plans/agent-instruction-migration/compact-root-implementation.md) / [前日の Token 調査](codex-token-investigation-2026-10-27.md)。
