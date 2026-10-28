@@ -32,6 +32,12 @@
 
 ## 実験設計・比較条件
 
+### PR #72 を比較対象に選んだ理由
+
+PR #72 は、単純な表示部品の変更ではなく、**複数ページの Query 再取得・Command 保存中の Loading 表示、既存データと編集導線の保持、native modal・focus 復元等の UI 操作制御**にまたがる変更だった。さらに Query Execution の実装・Architecture Documentation・UI Tests も差分に含まれるため、**Architecture / Framework / Presentation / Coding と Design の複数 Owner を参照するレビュー**に向いていた。固定 Base / HEAD の **22ファイル**を対象に、静的な契約確認だけでなく Test / Build / Browser で動作を検証できる点も採用理由である。
+
+一方、これは **UI / Execution を中心とする単一の実 PR** であり、Domain や GitHub Operation を主題とする PR に同じ結果が当てはまるとは限らない。全業務を代表する Benchmark としては扱わない。
+
 - **レビュー対象:** PR #72、Base `a3de36271527cb77e9796b7bd0a22232da49539c` → HEAD `145df0036edd997b8622f71ad4be7781b68f0be6` の固定差分（22ファイル）。
 - **比較する Root:** A は旧 `AGENTS.md`（PR #72 HEAD 由来、67,227 bytes）。B/C は PR #75 の `a56722dc21df9ab07e3621a8c44068fedd5d8fd3` にある短縮 `AGENTS.md`（10,125 bytes）。
 - A/B はそれぞれ固定 HEAD の独立 Git Worktree を作成。両者に **同一の PR #75 HEAD 由来の `docs/agent/` Owner 文書**を配置し、Root 以外に差がないことを `diff -qr` で事前確認した。従って A は「旧 Root ＋新 Owner 文書」という比較用構成であり、過去時点の Repository 全体をそのまま再現したものではない。
