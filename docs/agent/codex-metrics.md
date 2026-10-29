@@ -72,11 +72,13 @@ python3 -m unittest discover -s tests/scripts -p 'test_codex_pr72_quota_reconstr
 
 この Script では、`resets_at` の60秒以内の揺れを今回の**探索的ヒューリスティック**として許容し、使用率の大幅低下や予定時刻の跨ぎがある場合は「曖昧／要確認」とする。**60秒は Codex の仕様で定義された閾値ではない**。仕様変更や別条件の実測に横展開する際は再検討すること。
 
-### 運用・Analyst の区分（未決事項は確定させない）
+### 運用・Analyst の区分（#76 の検討記録から #78 の役割導入へ）
 
-Agent 体制に計測専門の Analyst を追加する場合も、**対象作業が終わってから非 AI 集計を実施し、その後 Analyst が分析する**順序を第一候補とする。分析 Agent を同時稼働させるとアカウント水準 Quota の試行帰属が混ざる。
+#76 時点で検討したAnalystの独立性と測定分離は、#78の[Analyst運用契約](analyst.md)と`.codex/agents/analyst.toml`として**役割定義を追加**した。ただしCodex Clientでの実稼働・自動Before/After Snapshot・収集精度の検証は別であり、導入の費用対効果は未判定。
 
-集計上は、対象実装・レビューの **work tokens**、Analyst の **analysis tokens**、両者合計の **end-to-end tokens** を区別する。Root / Child / Role の判定に証拠がない場合は推測で紐付けない。Quota pp の差は Token の比率で配分せず、分析実行前後の別時間帯 Snapshot と対象 Session の確認によって評価する。新 Custom Agent / Bot / Workflow をこの記録だけで有効化しない。
+Analystは実験前の準備と非AI Collectorの設定、対象作業の前後の記録、事後集計・分析を担当する。**対象の実行Window中はAnalystの追加推論を原則避け**、収集自体は非AIの操作で行う。分析 Agent を同時稼働させた場合はアカウント水準 Quota の比較に交絡を記録する。
+
+集計上は、対象実装・レビューの **work tokens**、Analyst の **analysis tokens**、両者合計の **end-to-end tokens** を区別する。Root / Child / Role の判定に証拠がない場合は推測で紐付けない。Quota pp の差は Token の比率で配分せず、分析実行前後の別時間帯 Snapshot と対象 Session の確認によって評価する。Analyst用Bot / Workflow / Coordinator自動Spawnは導入しない。
 
 **採用判定は Quota だけでも Token だけでも行わない。** Review の再現可能な欠陥発見、検証 Scope、重大度、Browser retry / Approval、人の介入、Total Cost と併せて判断する。今回の A〜G は条件差が大きく、Root 短縮による**安定した利用枠節約は観測されなかった**。
 
