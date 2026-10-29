@@ -10,8 +10,11 @@
 - Designer Agent の Interaction / User Flow / Visual Consistency / UX 評価方針: `DESIGN.md`
 - TypeScript / Vue / Nuxt の記述、命名、Formatting、Module Design: `docs/agent/coding-rules.md`
 - Coordinator / Multi-Agent の委譲、独立 Review、検証計画、GitHub 操作前の役割・権限: `docs/agent/codex-orchestration.md`
+- Independent Analyst の直接起動・収集・Targetとの計測分離: `docs/agent/analyst.md`
 
 関連領域を変更する場合は、実装前に該当文書を確認すること。
+
+**Analyst は原則ユーザー起動の独立Sessionとし、Coordinatorはユーザーの明示的な起動・委譲指示がない限りAnalystをspawnしない。** `.codex/agents/analyst.toml` の存在は起動許可ではない。実験対象のToken / WindowとAnalyst自身の推論・収集コストは分離し、Account-wide QuotaをRole間に按分しない。詳細は `docs/agent/analyst.md`。
 
 **Coordinator は、Agent への委譲・Review / Validation 計画・GitHub 操作の前に `docs/agent/codex-orchestration.md` を明示的に読むこと。** GitHub への書き込みや PR lifecycle / comment / review 操作の前には、この `AGENTS.md` 後半の `GitHub development operations`、`GitHub pull request conversation comments`、`GitHub development task pull request lifecycle`、`GitHub review operations` もファイルから直接確認する。長い初期指示に後半が含まれていると仮定しない。
 
@@ -664,6 +667,6 @@ Developer の公開経路は `cdx-develop*` に統一し、旧 `cdx-dev*` workfl
 
 ## Multi-Agent 開発体制の効果測定
 
-Multi-Agent 開発体制の効果測定は [Codex の定量計測](docs/agent/codex-metrics.md) を参照する。既存の Codex Session JSONL / GitHub 履歴の読み取りのみを行い、開発・Review Workflow に新しい AI 推論を追加しない。毎 PR の手動採点は要求せず、Raw Session を公開しない。役割別のトークン数や Review 品質を、取得できないデータから推測で確定値として提示しない。
+Multi-Agent 開発体制の効果測定は [Codex の定量計測](docs/agent/codex-metrics.md) を参照する。 Analystの独立運用・本人の計測コストは [Independent Analyst](docs/agent/analyst.md) を参照する。既存の Codex Session JSONL / GitHub 履歴の読み取りのみを行い、開発・Review Workflow に新しい AI 推論を追加しない。毎 PR の手動採点は要求せず、Raw Session を公開しない。役割別のトークン数や Review 品質を、取得できないデータから推測で確定値として提示しない。
 
 [Codex Agent 文書の入口](docs/agent/README.md) / [Coordinator 運用](docs/agent/codex-orchestration.md) / [GitHub App 移行](docs/agent/codex-github-app-migration.md) を参照する。
