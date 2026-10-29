@@ -27,28 +27,28 @@ interface TracedHttpErrorOptions {
  * Context を知らず、Nitro でも利用できる technical utility のままとする。
  */
 export function createTracedHttpError(
-  event: H3Event,
-  options: TracedHttpErrorOptions,
+    event: H3Event,
+    options: TracedHttpErrorOptions,
 ) {
 
   const traceId = TraceId.tryParse(event.context.traceId)
-    ?? TraceId.parse('missing-trace-id')
+      ?? TraceId.parse('missing-trace-id')
 
   const logError = new Error(
-    `[TravelPlanner/${options.subject ?? 'TravelPlan'}] ${options.code} (traceId: ${traceId})`,
-    { cause: options.error },
+      `[TravelPlanner/${options.subject ?? 'TravelPlan'}] ${options.code} (traceId: ${traceId})`,
+      { cause: options.error },
   )
 
   Loggers.error(logError)
 
   return createError({
-    cause: options.error,
-    data: {
-      code: options.code,
-      message: options.publicMessage,
-      traceId,
-    },
-    statusCode: options.statusCode,
-    statusMessage: options.statusMessage,
+      cause:         options.error,
+      data:          {
+          code:    options.code,
+          message: options.publicMessage,
+          traceId,
+      },
+      statusCode:    options.statusCode,
+      statusMessage: options.statusMessage,
   })
 }

@@ -11,24 +11,24 @@ import Button from '~/ui/parts/Button.vue'
  * 取得失敗からの Retry は Page が所有し、この入力 Widget は通信操作を公開しない。
  */
 const props = defineProps<{
-  modelValue: readonly PlaceId[]
-  places: readonly Place[]
-  canEdit: boolean
+    modelValue: readonly PlaceId[]
+    places: readonly Place[]
+    canEdit: boolean
 }>()
 
 const emit = defineEmits<{
-  'update:modelValue': [value: PlaceId[]]
+    'update:modelValue': [value: PlaceId[]]
 }>()
 const selectedPlaceId = ref('')
 
 const availablePlaces = computed(() => props.places
-  .filter(place => !props.modelValue.includes(place.id)))
+    .filter(place => !props.modelValue.includes(place.id)))
 
 const selectedPlace = computed(() => availablePlaces.value
-  .find(place => place.id === selectedPlaceId.value))
+    .find(place => place.id === selectedPlaceId.value))
 
 const visitPlaces = computed(() => props.modelValue
-  .map(id => ({ id, name: props.places.find(place => place.id === id)?.name })))
+    .map(id => ({ id, name: props.places.find(place => place.id === id)?.name })))
 
 function canAddVisit(place: Place | undefined): place is Place {
   return props.canEdit && place !== undefined
@@ -58,31 +58,59 @@ function removeVisit(placeId: PlaceId): void {
 </script>
 
 <template>
-  <section class="visit-input" aria-labelledby="visit-input-title">
+  <section
+      class="visit-input"
+      aria-labelledby="visit-input-title"
+  >
     <h2 id="visit-input-title">訪問予定の場所</h2>
     <p id="visit-input-help">場所の追加・削除は、プランと一緒に保存されます。</p>
     <p v-if="visitPlaces.length === 0">訪問予定はまだありません。</p>
-    <ul v-else aria-label="訪問予定">
-      <li v-for="place in visitPlaces" :key="place.id">
+    <ul v-else
+        aria-label="訪問予定"
+    >
+      <li v-for="place in visitPlaces"
+          :key="place.id"
+      >
         <span>{{ place.name ?? '取得できない場所' }}</span>
         <button
-          type="button"
-          :disabled="!canRemoveVisit(place.id)"
-          :aria-label="`${place.name ?? '取得できない場所'}を訪問予定から削除`"
-          @click="removeVisit(place.id)"
-        ><span aria-hidden="true">×</span></button>
+            type="button"
+            :disabled="!canRemoveVisit(place.id)"
+            :aria-label="`${place.name ?? '取得できない場所'}を訪問予定から削除`"
+            @click="removeVisit(place.id)"
+        >
+          <span aria-hidden="true">×</span>
+        </button>
       </li>
     </ul>
-    <div v-if="visitPlaces.some(place => place.name === undefined)" class="message message--error" role="alert">
+    <div v-if="visitPlaces.some(place => place.name === undefined)"
+         class="message message--error"
+         role="alert"
+    >
       <span>訪問予定に対応する場所が見つかりません。該当する選択を削除してから保存してください。</span>
     </div>
     <div class="visit-input__add">
       <label for="visit-place">訪問予定に追加する場所</label>
-      <select id="visit-place" v-model="selectedPlaceId" :disabled="!canEdit" aria-describedby="visit-input-help">
+      <select
+          id="visit-place"
+          v-model="selectedPlaceId"
+          :disabled="!canEdit"
+          aria-describedby="visit-input-help"
+      >
         <option value="" disabled>場所を選択してください</option>
-        <option v-for="place in availablePlaces" :key="place.id" :value="place.id">{{ place.name }}（{{ place.locality }}）</option>
+        <option
+            v-for="place in availablePlaces"
+            :key="place.id"
+            :value="place.id"
+        >
+          {{ place.name }}（{{ place.locality }}）
+        </option>
       </select>
-      <Button :disabled="!canAddVisit(selectedPlace)" @click="addVisit">訪問予定に追加</Button>
+      <Button
+          :disabled="!canAddVisit(selectedPlace)"
+          @click="addVisit"
+      >
+        訪問予定に追加
+      </Button>
     </div>
   </section>
 </template>
@@ -98,9 +126,7 @@ function removeVisit(placeId: PlaceId): void {
 }
 
 .visit-input h2,
-.visit-input p {
-  margin: 0;
-}
+.visit-input p { margin: 0; }
 
 .visit-input ul {
   display: grid;

@@ -12,8 +12,8 @@ import type { CommandUseCase } from '~/framework/cq-execution/usecases/CommandUs
  * identity / status は編集しない。Transport / Vue API は concrete implementation へ持ち込まない。
  */
 class TravelPlanUpdateUseCase implements CommandUseCase<
-  [planId: TravelPlanId, input: TravelPlanInput],
-  TravelPlan
+    [planId: TravelPlanId, input: TravelPlanInput],
+    TravelPlan
 > {
 
   public constructor(private readonly repository: TravelPlanRepository) {}
@@ -32,9 +32,9 @@ class TravelPlanUpdateUseCase implements CommandUseCase<
       TravelPlan.assertUniquePlaces(placeIdsToVisit)
 
       return await this.repository.update(
-        planId,
-        { ...content, title },
-        placeIdsToVisit,
+          planId,
+          { ...content, title },
+          placeIdsToVisit,
       )
     }
     catch (error) {
@@ -48,10 +48,9 @@ class TravelPlanUpdateUseCase implements CommandUseCase<
  * 呼び出しごとに UseCase を生成し、Vue DI はこの取得境界だけで使用する。
  */
 export function useTravelPlanUpdateUseCase(): CommandUseCase<
-  [planId: TravelPlanId, input: TravelPlanInput],
-  TravelPlan
+    [planId: TravelPlanId, input: TravelPlanInput],
+    TravelPlan
 > {
-
   const repository = useTravelPlanRepository()
   return new TravelPlanUpdateUseCase(repository)
 }

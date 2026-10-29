@@ -12,7 +12,7 @@ import type { QueryUseCase } from '~/framework/cq-execution/usecases/QueryUseCas
 class TravelPlanFindUseCase implements QueryUseCase<TravelPlanId, TravelPlanWithPlaces> {
 
   public constructor(
-    private readonly repository: TravelPlanRepository,
+      private readonly repository: TravelPlanRepository,
   ) {}
 
   /**
@@ -36,7 +36,6 @@ class TravelPlanFindUseCase implements QueryUseCase<TravelPlanId, TravelPlanWith
  * 呼び出すたびに新しい UseCase instance を返す。instance identity / lifetime は共有しない。
  */
 export function useTravelPlanFindUseCase(): QueryUseCase<TravelPlanId, TravelPlanWithPlaces> {
-
   const repository = useTravelPlanRepository()
   return new TravelPlanFindUseCase(repository)
 }

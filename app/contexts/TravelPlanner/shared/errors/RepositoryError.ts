@@ -15,11 +15,15 @@ export abstract class RepositoryError<Code extends string = string> extends AppE
 
   public readonly code: Code
 
-  protected constructor(code: Code, message: string, cause: unknown) {
+  protected constructor(
+      code: Code,
+      message: string,
+      cause: unknown
+  ) {
     super({
-      message,
-      cause,
-      traceId: Errors.extractTraceId(cause),
+        message,
+        cause,
+        traceId: Errors.extractTraceId(cause),
     })
     this.code = code
   }

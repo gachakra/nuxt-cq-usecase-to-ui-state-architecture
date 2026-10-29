@@ -11,21 +11,22 @@ import { DomainInvariantError } from '~/contexts/TravelPlanner/shared/errors/Dom
  */
 export const TravelPlanRepositoryErrorCode = {
 
-  Conflict: 'TRAVEL_PLAN_CONFLICT',
-  InvalidRequest: 'INVALID_TRAVEL_PLAN_REQUEST',
-  InvalidResponse: 'INVALID_TRAVEL_PLAN_RESPONSE',
-  NotFound: 'TRAVEL_PLAN_NOT_FOUND',
-  PlaceNotFound: 'TRAVEL_PLAN_PLACE_NOT_FOUND',
-  Unavailable: 'TRAVEL_PLAN_UNAVAILABLE',
-  Unexpected: 'TRAVEL_PLAN_REPOSITORY_UNEXPECTED',
+    Conflict:        'TRAVEL_PLAN_CONFLICT',
+    InvalidRequest:  'INVALID_TRAVEL_PLAN_REQUEST',
+    InvalidResponse: 'INVALID_TRAVEL_PLAN_RESPONSE',
+    NotFound:        'TRAVEL_PLAN_NOT_FOUND',
+    PlaceNotFound:   'TRAVEL_PLAN_PLACE_NOT_FOUND',
+    Unavailable:     'TRAVEL_PLAN_UNAVAILABLE',
+    Unexpected:      'TRAVEL_PLAN_REPOSITORY_UNEXPECTED',
 } as const
 
 /**
  * TravelPlanRepositoryErrorCode が取り得る値。
  */
-export type TravelPlanRepositoryErrorCode = typeof TravelPlanRepositoryErrorCode[
-  keyof typeof TravelPlanRepositoryErrorCode
-]
+export type TravelPlanRepositoryErrorCode =
+    typeof TravelPlanRepositoryErrorCode[
+        keyof typeof TravelPlanRepositoryErrorCode
+        ]
 
 /**
  * TravelPlanRepository adapter の failure。HTTP / Schema の詳細をここで閉じ込め、
@@ -34,12 +35,15 @@ export type TravelPlanRepositoryErrorCode = typeof TravelPlanRepositoryErrorCode
 export class TravelPlanRepositoryError extends RepositoryError<TravelPlanRepositoryErrorCode> {
 
   protected constructor(
-    code: TravelPlanRepositoryErrorCode,
-    message: string,
-    cause: unknown,
+      code: TravelPlanRepositoryErrorCode,
+      message: string,
+      cause: unknown,
   ) {
-
-    super(code, message, cause)
+    super(
+        code,
+        message,
+        cause
+    )
   }
 
   /**
@@ -49,7 +53,6 @@ export class TravelPlanRepositoryError extends RepositoryError<TravelPlanReposit
    * 保持し、HttpApiError の status と schema violation の方向を区別する。
    */
   public static from(error: unknown): TravelPlanRepositoryError {
-
     if (error instanceof TravelPlanRepositoryError) {
       return error
     }
@@ -57,12 +60,12 @@ export class TravelPlanRepositoryError extends RepositoryError<TravelPlanReposit
     // Response から Domain を復元できない failure は、入力由来の invariant 違反と区別する。
     // Domain Error を素通しすると、UseCase が不正な応答までユーザー入力の不備と解釈してしまう。
     if (error instanceof ApiResponseSchemaContractError
-      || error instanceof RangeError
-      || error instanceof DomainInvariantError) {
+        || error instanceof RangeError
+        || error instanceof DomainInvariantError) {
       return new TravelPlanRepositoryError(
-        TravelPlanRepositoryErrorCode.InvalidResponse,
-        'The travel plan response did not match the transport contract.',
-        error,
+          TravelPlanRepositoryErrorCode.InvalidResponse,
+          'The travel plan response did not match the transport contract.',
+          error,
       )
     }
 
@@ -71,54 +74,56 @@ export class TravelPlanRepositoryError extends RepositoryError<TravelPlanReposit
       const data = Objects.isRecord(response) ? response.data : undefined
       if (Objects.isRecord(data) && data.code === 'TRAVEL_PLAN_PLACE_NOT_FOUND') {
         return new TravelPlanRepositoryError(
-          TravelPlanRepositoryErrorCode.PlaceNotFound,
-          'A selected place was not found.',
-          error,
+            TravelPlanRepositoryErrorCode.PlaceNotFound,
+            'A selected place was not found.',
+            error,
         )
       }
       return new TravelPlanRepositoryError(
-        TravelPlanRepositoryErrorCode.NotFound,
-        'The requested travel plan was not found.',
-        error,
+          TravelPlanRepositoryErrorCode.NotFound,
+          'The requested travel plan was not found.',
+          error,
       )
     }
 
     if (error instanceof HttpApiError && error.status === HttpStatus.Conflict) {
       return new TravelPlanRepositoryError(
-        TravelPlanRepositoryErrorCode.Conflict,
-        'The travel plan was changed by another operation.',
-        error,
+          TravelPlanRepositoryErrorCode.Conflict,
+          'The travel plan was changed by another operation.',
+          error,
       )
     }
 
-    if (error instanceof HttpApiError && error.status !== undefined && error.status >= 500) {
+    if (error instanceof HttpApiError
+        && error.status !== undefined
+        && error.status >= 500) {
       return new TravelPlanRepositoryError(
-        TravelPlanRepositoryErrorCode.Unavailable,
-        'The travel plan service is unavailable.',
-        error,
+          TravelPlanRepositoryErrorCode.Unavailable,
+          'The travel plan service is unavailable.',
+          error,
       )
     }
 
     if (error instanceof ApiRequestSchemaContractError) {
       return new TravelPlanRepositoryError(
-        TravelPlanRepositoryErrorCode.InvalidRequest,
-        'The travel plan request did not match the transport contract.',
-        error,
+          TravelPlanRepositoryErrorCode.InvalidRequest,
+          'The travel plan request did not match the transport contract.',
+          error,
       )
     }
 
     if (error instanceof HttpApiError && error.status === HttpStatus.UnprocessableEntity) {
       return new TravelPlanRepositoryError(
-        TravelPlanRepositoryErrorCode.InvalidRequest,
-        'The travel plan service rejected the requested information.',
-        error,
+          TravelPlanRepositoryErrorCode.InvalidRequest,
+          'The travel plan service rejected the requested information.',
+          error,
       )
     }
 
     return new TravelPlanRepositoryError(
-      TravelPlanRepositoryErrorCode.Unexpected,
-      'Unexpected failure in the travel plan repository.',
-      error,
+        TravelPlanRepositoryErrorCode.Unexpected,
+        'Unexpected failure in the travel plan repository.',
+        error,
     )
   }
 }

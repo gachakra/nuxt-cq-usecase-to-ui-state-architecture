@@ -6,9 +6,9 @@ import { HttpApiError } from '~/support/Http/errors/HttpApiError'
  * read-only Place Repository の取得失敗。HTTP detail はここで閉じ込める。
  */
 export const PlaceRepositoryErrorCode = {
-  InvalidResponse: 'INVALID_PLACE_RESPONSE',
-  Unavailable: 'PLACE_UNAVAILABLE',
-  Unexpected: 'PLACE_REPOSITORY_UNEXPECTED',
+    InvalidResponse: 'INVALID_PLACE_RESPONSE',
+    Unavailable:     'PLACE_UNAVAILABLE',
+    Unexpected:      'PLACE_REPOSITORY_UNEXPECTED',
 } as const
 
 export type PlaceRepositoryErrorCode = typeof PlaceRepositoryErrorCode[keyof typeof PlaceRepositoryErrorCode]
@@ -19,19 +19,23 @@ export type PlaceRepositoryErrorCode = typeof PlaceRepositoryErrorCode[keyof typ
 export class PlaceRepositoryError extends RepositoryError<PlaceRepositoryErrorCode> {
 
   private constructor(code: PlaceRepositoryErrorCode, cause: unknown) {
-
-    super(code, `Place repository failure: ${code}`, cause)
+    super(
+        code,
+        `Place repository failure: ${code}`,
+        cause
+    )
   }
 
   public static from(error: unknown): PlaceRepositoryError {
-
     if (error instanceof PlaceRepositoryError) {
       return error
     }
     if (error instanceof ApiResponseSchemaContractError || error instanceof RangeError) {
       return new PlaceRepositoryError(PlaceRepositoryErrorCode.InvalidResponse, error)
     }
-    if (error instanceof HttpApiError && error.status !== undefined && error.status >= 500) {
+    if (error instanceof HttpApiError
+        && error.status !== undefined
+        && error.status >= 500) {
       return new PlaceRepositoryError(PlaceRepositoryErrorCode.Unavailable, error)
     }
 

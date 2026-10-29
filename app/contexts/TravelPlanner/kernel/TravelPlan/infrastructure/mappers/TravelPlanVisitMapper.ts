@@ -7,7 +7,7 @@ import type { TravelPlanVisitResponse } from '../schemas/TravelPlanVisitResponse
  * 検証済み DTO と呼出し context から関係を構成する。ID 形式の複製や cast は行わない。
  */
 export const TravelPlanVisitMapper = {
-  toDomain(planId: TravelPlanId, response: TravelPlanVisitResponse): TravelPlanVisit {
-    return { travelPlanId: planId, placeId: PlaceId.parse(response.place_id) }
-  },
+    toDomain(planId: TravelPlanId, response: TravelPlanVisitResponse): TravelPlanVisit {
+      return { travelPlanId: planId, placeId: PlaceId.parse(response.place_id) }
+    },
 } as const

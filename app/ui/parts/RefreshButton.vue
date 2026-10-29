@@ -8,9 +8,9 @@ import { ButtonVariant } from '~/ui/parts/ButtonVariant'
  * Query / Command や再取得の対象・順序は所有しない。
  */
 withDefaults(defineProps<{
-  label: string
-  disabled?: boolean
-  busy?: boolean
+    label: string
+    disabled?: boolean
+    busy?: boolean
 }>(), { disabled: false, busy: false })
 
 const emit = defineEmits<{ click: [] }>()
@@ -18,28 +18,27 @@ const emit = defineEmits<{ click: [] }>()
 
 <template>
   <Button
-    class="refresh-button"
-    :variant="ButtonVariant.Secondary"
-    :disabled="disabled || busy"
-    :aria-busy="busy"
-    :aria-label="label"
-    :title="label"
-    @click="emit('click')"
+      class="refresh-button"
+      :variant="ButtonVariant.Secondary"
+      :disabled="disabled || busy"
+      :aria-busy="busy"
+      :aria-label="label"
+      :title="label"
+      @click="emit('click')"
   >
-    <svg
-      class="refresh-button__icon"
-      :class="{ 'refresh-button__icon--busy': busy }"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="1.8"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-      aria-hidden="true"
-      focusable="false"
+    <svg class="refresh-button__icon"
+         :class="{ 'refresh-button__icon--busy': busy }"
+         viewBox="0 0 24 24"
+         fill="none"
+         stroke="currentColor"
+         stroke-width="1.8"
+         stroke-linecap="round"
+         stroke-linejoin="round"
+         aria-hidden="true"
+         focusable="false"
     >
-      <path d="M20 7v5h-5M4 17v-5h5" />
-      <path d="M6.1 6.1A8 8 0 0 1 20 12M4 12a8 8 0 0 0 13.9 5.9" />
+      <path d="M20 7v5h-5M4 17v-5h5"/>
+      <path d="M6.1 6.1A8 8 0 0 1 20 12M4 12a8 8 0 0 0 13.9 5.9"/>
     </svg>
   </Button>
 </template>
@@ -70,17 +69,13 @@ const emit = defineEmits<{ click: [] }>()
   width: 22px;
 }
 
-.refresh-button__icon--busy {
-  animation: refresh-spin 1s linear infinite;
-}
+.refresh-button__icon--busy { animation: refresh-spin 1s linear infinite; }
 
 @keyframes refresh-spin {
   to { transform: rotate(360deg); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .refresh-button__icon--busy {
-    animation: none;
-  }
+  .refresh-button__icon--busy { animation: none; }
 }
 </style>

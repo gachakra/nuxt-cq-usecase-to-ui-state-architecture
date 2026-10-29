@@ -22,9 +22,9 @@ import TravelPlanVisitInput from '~/ui/components/TravelPlanVisitInput.vue'
 /* ===== Meta ===== */
 
 definePageMeta({
-  name: 'travel-plan-edit',
-  key: route => `travel-plan:edit:${String(route.params.id)}`,
-  validate: route => TravelPlanId.isValid(route.params.id),
+    name:     'travel-plan-edit',
+    key:      route => `travel-plan:edit:${String(route.params.id)}`,
+    validate: route => TravelPlanId.isValid(route.params.id),
 })
 
 useHead({ title: '旅行プランを編集 — Michi' })
@@ -73,9 +73,9 @@ const isSaving = computed(() => planUpdateCommand.isPending.value)
 const isBusy = computed(() => isFetching.value || isSaving.value)
 
 const loadingLabel = useLoadingLabel({
-  TravelPlanSave: [planUpdateCommand.isPending],
-  TravelPlanFetch: [planFindQuery.isPending],
-  PlaceFetch: [placeListQuery.isPending],
+    TravelPlanSave:  [planUpdateCommand.isPending],
+    TravelPlanFetch: [planFindQuery.isPending],
+    PlaceFetch:      [placeListQuery.isPending],
 })
 
 // 取得 Query が成功し、編集元のプランを利用できる間だけ編集・保存を許す、この画面の UX policy。
@@ -116,41 +116,41 @@ const canSave = computed(() => (
 /* ===== Synchronization / Reactions ===== */
 
 placeListQuery.watch({
-  onFailure(error) {
-    if (import.meta.client) {
-      toast.error(error)
-    }
-  },
+    onFailure(error) {
+      if (import.meta.client) {
+        toast.error(error)
+      }
+    },
 })
 
 planFindQuery.watch({
-  onDataUpdated(data) {
+    onDataUpdated(data) {
     // 初回取得と初回失敗からの Retry data で初期化する。編集中の手動 refresh は提供しない。
-    form.value = TravelPlanContentForm.fromPlan(data)
-  },
-  onFailure(error) {
-    if (import.meta.client) {
-      toast.error(error)
-    }
-  },
+      form.value = TravelPlanContentForm.fromPlan(data)
+    },
+    onFailure(error) {
+      if (import.meta.client) {
+        toast.error(error)
+      }
+    },
 })
 
 planUpdateCommand.watch({
-  onSuccess() {
-    toast.success('保存しました。')
+    onSuccess() {
+      toast.success('保存しました。')
 
-    if (import.meta.server) {
-      return
-    }
+      if (import.meta.server) {
+        return
+      }
 
-    // 保存後は詳細へ戻る。遷移完了までは Command の success state で再送を抑止する。
-    void navigateTo({ name: RouteName.TravelPlanDetail, params: { id: planId } })
-  },
-  onFailure(error) {
-    if (import.meta.client) {
-      toast.error(error)
-    }
-  },
+      // 保存後は詳細へ戻る。遷移完了までは Command の success state で再送を抑止する。
+      void navigateTo({ name: RouteName.TravelPlanDetail, params: { id: planId } })
+    },
+    onFailure(error) {
+      if (import.meta.client) {
+        toast.error(error)
+      }
+    },
 })
 
 
@@ -189,12 +189,13 @@ function orderDates(): void {
 
 <template>
   <LoadingOverlay
-    :active="isBusy || placeListQuery.isPending.value"
-    full-screen
-    :label="loadingLabel"
+      :active="isBusy || placeListQuery.isPending.value"
+      full-screen
+      :label="loadingLabel"
   >
     <div class="page edit-page">
-      <RouterLink class="text-button" :to="{ name: RouteName.TravelPlanDetail, params: { id: planId } }">← 旅行プラン詳細へ戻る</RouterLink>
+      <RouterLink class="text-button" :to="{ name: RouteName.TravelPlanDetail, params: { id: planId } }">←
+        旅行プラン詳細へ戻る</RouterLink>
 
       <section class="workspace" aria-labelledby="edit-title" :aria-busy="isBusy">
         <div class="section-heading">
@@ -233,7 +234,7 @@ function orderDates(): void {
             </div>
 
             <label for="edit-description">旅程の補足説明</label>
-            <textarea id="edit-description" v-model="form.description" rows="4" aria-describedby="description-help" />
+            <textarea id="edit-description" v-model="form.description" rows="4" aria-describedby="description-help"/>
             <p id="description-help" class="edit-form__help">空欄で保存すると、補足説明を解除します。</p>
 
             <fieldset class="edit-form__highlights">
@@ -268,7 +269,8 @@ function orderDates(): void {
             :can-edit="canEditVisits"
         />
         <div class="edit-form__actions">
-          <Button type="submit" form="travel-plan-content-form" :busy="isBusy" :disabled="!canSave">{{ isSaving ? '保存中' : '保存する' }}</Button>
+          <Button type="submit" form="travel-plan-content-form" :busy="isBusy" :disabled="!canSave">{{ isSaving ? '保存中'
+            : '保存する' }}</Button>
         </div>
       </section>
     </div>

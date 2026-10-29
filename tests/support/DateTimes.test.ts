@@ -80,7 +80,9 @@ describe('DateTimes.parseYmdAsUtcDate', () => {
     ['2026-10-11', '2026-10-11T00:00:00.000Z'],
     ['9999-12-31', '9999-12-31T00:00:00.000Z'],
   ])('%s を年の補正なく UTC 00:00 へ変換する', (value, expected) => {
-    expect(DateTimes.parseYmdAsUtcDate(value).toISOString()).toBe(expected)
+    expect(DateTimes
+        .parseYmdAsUtcDate(value)
+        .toISOString()).toBe(expected)
   })
 
   it.each([
@@ -88,7 +90,9 @@ describe('DateTimes.parseYmdAsUtcDate', () => {
     ['2026/10/11', YmdFormat.Slash],
     ['20261011', YmdFormat.Compact],
   ] as const)('%s の明示形式を UTC Date へ変換する', (value, format) => {
-    expect(DateTimes.parseYmdAsUtcDate(value, format).toISOString()).toBe('2026-10-11T00:00:00.000Z')
+    expect(DateTimes
+        .parseYmdAsUtcDate(value, format)
+        .toISOString()).toBe('2026-10-11T00:00:00.000Z')
   })
 
   it.each(['2026-02-30', '0000-01-01', '2026/10/11', '2026-10-11T00:00:00Z', '2026-10-11\n'])('不正な %j を繰り上げたり暗黙変換しない', (value) => {
@@ -107,10 +111,14 @@ describe('DateTimes.differenceInUtcCalendarDays', () => {
     // New York の DST 開始日と、Apia の local calendar で失われた日付を含む。
     ['2026-03-08', '2026-03-09', 1],
     ['2011-12-29', '2011-12-31', 2],
-  ] as const)('%s → %s の日数差は %i（開始日を加算しない）', (start, end, expected) => {
+  ] as const)('%s → %s の日数差は %i（開始日を加算しない）', (
+      start,
+      end,
+      expected
+  ) => {
     expect(DateTimes.differenceInUtcCalendarDays(
-      DateTimes.parseYmdAsUtcDate(start),
-      DateTimes.parseYmdAsUtcDate(end),
+        DateTimes.parseYmdAsUtcDate(start),
+        DateTimes.parseYmdAsUtcDate(end),
     )).toBe(expected)
   })
 

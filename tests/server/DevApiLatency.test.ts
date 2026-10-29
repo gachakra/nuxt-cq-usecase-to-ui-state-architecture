@@ -84,7 +84,7 @@ describe('開発専用 API 遅延 middleware', () => {
   it('同時 request の timer を直列化しない', async () => {
     const completion = vi.fn()
     const operations = ['/api/places', '/api/travel-plans']
-      .map(path => middleware(createRequest(path)).then(completion))
+        .map(path => middleware(createRequest(path)).then(completion))
 
     expect(vi.getTimerCount()).toBe(2)
     await vi.advanceTimersByTimeAsync(500)

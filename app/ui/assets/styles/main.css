@@ -15,9 +15,7 @@
   font-synthesis: none;
 }
 
-* {
-  box-sizing: border-box;
-}
+* { box-sizing: border-box; }
 
 html {
   background: var(--paper);
@@ -30,14 +28,10 @@ body {
 }
 
 button,
-input {
-  font: inherit;
-}
+input { font: inherit; }
 
 button,
-a {
-  -webkit-tap-highlight-color: transparent;
-}
+a { -webkit-tap-highlight-color: transparent; }
 
 a {
   color: inherit;
@@ -85,9 +79,7 @@ a {
 }
 
 .brand strong,
-.brand small {
-  display: block;
-}
+.brand small { display: block; }
 
 .brand strong {
   font-family: 'Noto Serif JP', serif;
@@ -187,9 +179,7 @@ a {
   margin-bottom: 30px;
 }
 
-.section-heading .kicker {
-  margin-bottom: 8px;
-}
+.section-heading .kicker { margin-bottom: 8px; }
 
 .section-heading h2 {
   font-size: clamp(2rem, 4vw, 3.5rem);
@@ -204,9 +194,7 @@ a {
   padding: 10px 0;
 }
 
-.text-button:hover {
-  color: var(--ink);
-}
+.text-button:hover { color: var(--ink); }
 
 .plan-card {
   background: var(--paper);
@@ -276,9 +264,7 @@ a {
   z-index: 1;
 }
 
-.plan-card__content {
-  padding: clamp(28px, 5vw, 58px);
-}
+.plan-card__content { padding: clamp(28px, 5vw, 58px); }
 
 .eyebrow-row {
   align-items: center;
@@ -286,9 +272,7 @@ a {
   justify-content: space-between;
 }
 
-.eyebrow {
-  color: var(--coral);
-}
+.eyebrow { color: var(--coral); }
 
 .status-pill {
   background: rgba(82, 109, 92, 0.12);
@@ -415,9 +399,7 @@ a {
   flex-direction: column;
 }
 
-.message--success {
-  color: var(--moss-dark);
-}
+.message--success { color: var(--moss-dark); }
 
 .message__icon {
   background: var(--moss);
@@ -485,13 +467,9 @@ a {
     padding: 20px 0 0;
   }
 
-  .plan-card {
-    grid-template-columns: 1fr;
-  }
+  .plan-card { grid-template-columns: 1fr; }
 
-  .plan-card__visual {
-    min-height: 300px;
-  }
+  .plan-card__visual { min-height: 300px; }
 
   .flow-strip {
     align-items: flex-start;
@@ -500,25 +478,17 @@ a {
     margin-left: 12px;
   }
 
-  .flow-strip i {
-    transform: rotate(90deg);
-  }
+  .flow-strip i { transform: rotate(90deg); }
 }
 
 @media (max-width: 560px) {
   .site-header,
   .site-footer,
-  .page {
-    width: calc(100% - 28px);
-  }
+  .page { width: calc(100% - 28px); }
 
-  .prototype-label {
-    display: none;
-  }
+  .prototype-label { display: none; }
 
-  .hero h1 {
-    font-size: 3.15rem;
-  }
+  .hero h1 { font-size: 3.15rem; }
 
   .workspace {
     border-radius: 18px;
@@ -531,9 +501,7 @@ a {
     gap: 12px;
   }
 
-  .rename-form__controls {
-    flex-direction: column;
-  }
+  .rename-form__controls { flex-direction: column; }
 
   .site-footer {
     flex-direction: column;

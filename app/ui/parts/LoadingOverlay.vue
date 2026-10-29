@@ -11,12 +11,12 @@ import { LoadingLabel } from '~/ui/support/feedback/LoadingLabel'
  * Execution、cancellation、多重実行制御は所有しない。
  */
 const props = withDefaults(defineProps<{
-  active: boolean
-  fullScreen?: boolean
-  label?: string
+    active: boolean
+    fullScreen?: boolean
+    label?: string
 }>(), {
-  fullScreen: false,
-  label: LoadingLabel.Default,
+    fullScreen: false,
+    label:      LoadingLabel.Default,
 })
 
 const labelId = useId()
@@ -68,8 +68,8 @@ watch(() => props.active, (active) => {
   else if (!active) {
     // Local loading 中に利用者が領域外へ移動した場合、その focus を奪わない。
     shouldRestoreFocus = Boolean(
-      dialog.value?.contains(document.activeElement)
-      || localStatus.value?.contains(document.activeElement),
+        dialog.value?.contains(document.activeElement)
+        || localStatus.value?.contains(document.activeElement),
     )
   }
 }, { flush: 'sync' })
@@ -93,34 +93,33 @@ onBeforeUnmount(() => {
 <template>
   <div class="loading-overlay" :aria-busy="active">
     <div class="loading-overlay__content" :inert="active">
-      <slot />
+      <slot/>
     </div>
 
-    <div
-      v-if="active && !fullScreen"
-      ref="localStatus"
-      class="loading-overlay__local"
-      role="status"
-      aria-live="polite"
-      tabindex="-1"
+    <div v-if="active && !fullScreen"
+         ref="localStatus"
+         class="loading-overlay__local"
+         role="status"
+         aria-live="polite"
+         tabindex="-1"
     >
       <div class="loading-overlay__status">
-        <LoadingIndicator :size="110" />
+        <LoadingIndicator :size="110"/>
         <span class="loading-overlay__label">{{ label }}</span>
       </div>
     </div>
 
     <dialog
-      ref="dialog"
-      class="loading-overlay__dialog"
-      :aria-labelledby="labelId"
-      aria-modal="true"
-      tabindex="-1"
-      @cancel.prevent
-      @keydown.tab.prevent
+        ref="dialog"
+        class="loading-overlay__dialog"
+        :aria-labelledby="labelId"
+        aria-modal="true"
+        tabindex="-1"
+        @cancel.prevent
+        @keydown.tab.prevent
     >
       <div class="loading-overlay__status" role="status" aria-live="polite">
-        <LoadingIndicator :size="110" />
+        <LoadingIndicator :size="110"/>
         <span :id="labelId" class="loading-overlay__label">{{ label }}</span>
       </div>
     </dialog>

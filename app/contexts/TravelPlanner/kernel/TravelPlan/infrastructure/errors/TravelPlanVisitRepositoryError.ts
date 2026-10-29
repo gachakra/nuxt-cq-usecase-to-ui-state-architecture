@@ -7,12 +7,12 @@ import { HttpApiError } from '~/support/Http/errors/HttpApiError'
  * Content 更新の conflict と、Visit の重複を混同しない関係専用の失敗カテゴリ。
  */
 export const TravelPlanVisitRepositoryErrorCode = {
-  Duplicate: 'TRAVEL_PLAN_VISIT_DUPLICATE',
-  NotFound: 'TRAVEL_PLAN_VISIT_TARGET_NOT_FOUND',
-  InvalidRequest: 'INVALID_TRAVEL_PLAN_VISIT_REQUEST',
-  InvalidResponse: 'INVALID_TRAVEL_PLAN_VISIT_RESPONSE',
-  Unavailable: 'TRAVEL_PLAN_VISIT_UNAVAILABLE',
-  Unexpected: 'TRAVEL_PLAN_VISIT_REPOSITORY_UNEXPECTED',
+    Duplicate:       'TRAVEL_PLAN_VISIT_DUPLICATE',
+    NotFound:        'TRAVEL_PLAN_VISIT_TARGET_NOT_FOUND',
+    InvalidRequest:  'INVALID_TRAVEL_PLAN_VISIT_REQUEST',
+    InvalidResponse: 'INVALID_TRAVEL_PLAN_VISIT_RESPONSE',
+    Unavailable:     'TRAVEL_PLAN_VISIT_UNAVAILABLE',
+    Unexpected:      'TRAVEL_PLAN_VISIT_REPOSITORY_UNEXPECTED',
 } as const
 
 export type TravelPlanVisitRepositoryErrorCode = typeof TravelPlanVisitRepositoryErrorCode[keyof typeof TravelPlanVisitRepositoryErrorCode]
@@ -23,12 +23,14 @@ export type TravelPlanVisitRepositoryErrorCode = typeof TravelPlanVisitRepositor
 export class TravelPlanVisitRepositoryError extends RepositoryError<TravelPlanVisitRepositoryErrorCode> {
 
   private constructor(code: TravelPlanVisitRepositoryErrorCode, cause: unknown) {
-
-    super(code, `Travel plan visit repository failure: ${code}`, cause)
+    super(
+        code,
+        `Travel plan visit repository failure: ${code}`,
+        cause
+    )
   }
 
   public static from(error: unknown): TravelPlanVisitRepositoryError {
-
     if (error instanceof TravelPlanVisitRepositoryError) {
       return error
     }

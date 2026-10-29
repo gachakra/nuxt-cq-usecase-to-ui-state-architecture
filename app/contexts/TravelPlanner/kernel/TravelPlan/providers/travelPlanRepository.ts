@@ -10,7 +10,7 @@ import { TravelPlanHttpApi } from '~/contexts/TravelPlanner/kernel/TravelPlan/in
 import { createHttpApiClient } from '~/support/Http/createHttpApiClient'
 
 const TravelPlanRepositoryKey: InjectionKey<TravelPlanRepository>
-  = Symbol('TravelPlanRepository')
+    = Symbol('TravelPlanRepository')
 
 /**
  * public runtime config に対応する TravelPlanRepository を生成し、指定された Vue app へ登録する。
@@ -23,14 +23,13 @@ const TravelPlanRepositoryKey: InjectionKey<TravelPlanRepository>
  * @param repository test や明示的な composition で既定の具象を差し替える場合の Repository。
  */
 export function registerTravelPlanRepository(
-  vueApp: App,
-  publicConfig: PublicRuntimeConfig,
-  repository: TravelPlanRepository = createTravelPlanRepository(publicConfig),
+    vueApp: App,
+    publicConfig: PublicRuntimeConfig,
+    repository: TravelPlanRepository = createTravelPlanRepository(publicConfig),
 ): void {
-
   vueApp.provide(
-    TravelPlanRepositoryKey,
-    repository,
+      TravelPlanRepositoryKey,
+      repository,
   )
 }
 
@@ -56,9 +55,8 @@ export function useTravelPlanRepository(): TravelPlanRepository {
  * 具象が増えた場合の selection policy はこの operation 内へ閉じ込める。
  */
 function createTravelPlanRepository(
-  _publicConfig: PublicRuntimeConfig,
+    _publicConfig: PublicRuntimeConfig,
 ): TravelPlanRepository {
-
   const httpClient = createHttpApiClient()
 
   return new TravelPlanHttpApi(httpClient)

@@ -18,11 +18,11 @@ export default defineEventHandler(async (event) => {
   const parsed = TravelPlanCreateRequestSchema.safeParse(body)
   if (!parsed.success) {
     throw createTracedHttpError(event, {
-      code: TravelPlanHttpErrorCode.InvalidCreateRequest,
-      error: parsed.error,
-      publicMessage: 'The travel plan creation request is invalid.',
-      statusCode: 422,
-      statusMessage: 'Invalid request',
+        code:          TravelPlanHttpErrorCode.InvalidCreateRequest,
+        error:         parsed.error,
+        publicMessage: 'The travel plan creation request is invalid.',
+        statusCode:    422,
+        statusMessage: 'Invalid request',
     })
   }
 
@@ -35,11 +35,11 @@ export default defineEventHandler(async (event) => {
   catch (error) {
     if (error instanceof TravelPlanPlaceNotFoundError) {
       throw createTracedHttpError(event, {
-        code: TravelPlanHttpErrorCode.PlaceNotFound,
-        error,
-        publicMessage: 'A selected place was not found.',
-        statusCode: 404,
-        statusMessage: 'Place not found',
+          code:          TravelPlanHttpErrorCode.PlaceNotFound,
+          error,
+          publicMessage: 'A selected place was not found.',
+          statusCode:    404,
+          statusMessage: 'Place not found',
       })
     }
     throw error

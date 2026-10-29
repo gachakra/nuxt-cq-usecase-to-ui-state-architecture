@@ -19,34 +19,33 @@ export function createToastAdapter(app: App): Toast {
   clearContainers(false)
 
   const options: ToastContainerOptions = {
-    autoClose: false,
-    clearOnUrlChange: false,
-    closeButton: true,
-    closeOnClick: true,
-    dangerouslyHTMLString: false,
-    multiple: true,
-    newestOnTop: true,
-    pauseOnFocusLoss: true,
-    pauseOnHover: true,
-    position: 'top-right',
-    // 全件を残したまま、画面外へ積み上がる古い通知にも直接到達できるようにする。
-    // Library の上端位置（1em）と下端の余白を確保し、通知領域だけを縦スクロールする。
-    style: {
-      maxHeight: 'calc(100dvh - 2em)',
-      overflowY: 'auto',
-      overscrollBehavior: 'contain',
-    },
-    theme: 'light',
+      autoClose:             false,
+      clearOnUrlChange:      false,
+      closeButton:           true,
+      closeOnClick:          true,
+      dangerouslyHTMLString: false,
+      multiple:              true,
+      newestOnTop:           true,
+      pauseOnFocusLoss:      true,
+      pauseOnHover:          true,
+      position:              'top-right',
+      // 全件を残したまま、画面外へ積み上がる古い通知にも直接到達できるようにする。
+      // Library の上端位置（1em）と下端の余白を確保し、通知領域だけを縦スクロールする。
+      style: {
+          maxHeight:          'calc(100dvh - 2em)',
+          overflowY:          'auto',
+          overscrollBehavior: 'contain',
+      },
+      theme: 'light',
   }
   app.use(Vue3Toastify, options)
   app.onUnmount(() => clearContainers(false))
 
   function notify(
-    type: 'success' | 'error',
-    message: string,
-    notificationOptions?: ToastNotificationOptions,
+      type: 'success' | 'error',
+      message: string,
+      notificationOptions?: ToastNotificationOptions,
   ): void {
-
     const requestedDuration = notificationOptions?.autoClose ?? (type === 'success' ? 2500 : false)
     const autoClose = Numbers.isFinite(requestedDuration) && requestedDuration > 0 ? requestedDuration : false
 
@@ -56,7 +55,15 @@ export function createToastAdapter(app: App): Toast {
   }
 
   return {
-    success: (message, notificationOptions) => notify('success', message, notificationOptions),
-    error: (error, notificationOptions) => notify('error', error.userMessage, notificationOptions),
+      success: (message, notificationOptions) => notify(
+          'success',
+          message,
+          notificationOptions
+      ),
+      error:   (error, notificationOptions) => notify(
+          'error',
+          error.userMessage,
+          notificationOptions
+      ),
   }
 }

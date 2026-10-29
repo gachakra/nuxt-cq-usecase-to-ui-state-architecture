@@ -6,7 +6,7 @@ import { LoadingLabel } from '~/ui/support/feedback/LoadingLabel'
 type LoadingLabelKey = Exclude<keyof typeof LoadingLabel, 'Default'>
 
 type LoadingLabelRules = Partial<
-  Record<LoadingLabelKey, readonly Readonly<Ref<boolean>>[]>
+    Record<LoadingLabelKey, readonly Readonly<Ref<boolean>>[]>
 >
 
 /**
@@ -17,14 +17,14 @@ type LoadingLabelRules = Partial<
  * - Execution State を変更しない。
  */
 export function useLoadingLabel(
-  rules: LoadingLabelRules,
+    rules: LoadingLabelRules,
 ): ComputedRef<LoadingLabel> {
   return computed(() => {
     const key = (Object.keys(rules) as LoadingLabelKey[])
-      .find(key => rules[key]?.some(pending => pending.value))
+        .find(key => rules[key]?.some(pending => pending.value))
 
     return key === undefined
-      ? LoadingLabel.Default
-      : LoadingLabel[key]
+        ? LoadingLabel.Default
+        : LoadingLabel[key]
   })
 }

@@ -16,25 +16,27 @@ describe('Button', () => {
   })
 
   it.each([{ busy: true }, { disabled: true }, { busy: true, disabled: true }])(
-    '%j は click を抑止する', async (props) => {
-      const onClick = vi.fn()
-      const button = mount(Button, { props, attrs: { onClick } })
-      expect(button.element.disabled).toBe(true)
-      expect(button.find('.button-spinner').exists()).toBe(props.busy === true)
-      await button.trigger('click')
-      expect(onClick).not.toHaveBeenCalled()
-      button.unmount()
-    },
+      '%j は click を抑止する', async (props) => {
+        const onClick = vi.fn()
+        const button = mount(Button, { props, attrs: { onClick } })
+        expect(button.element.disabled).toBe(true)
+        expect(button
+            .find('.button-spinner')
+            .exists()).toBe(props.busy === true)
+        await button.trigger('click')
+        expect(onClick).not.toHaveBeenCalled()
+        button.unmount()
+      },
   )
 
   it('通常 click / submit と busy 解除を維持する', async () => {
     const click = vi.fn()
     const submit = vi.fn()
     const wrapper = mount(defineComponent({
-      components: { Button },
-      props: { busy: Boolean },
-      setup: () => ({ click, submit }),
-      template: '<form @submit.prevent="submit"><Button type="submit" :busy="busy" @click="click">送信</Button></form>',
+        components: { Button },
+        props:      { busy: Boolean },
+        setup:      () => ({ click, submit }),
+        template:   '<form @submit.prevent="submit"><Button type="submit" :busy="busy" @click="click">送信</Button></form>',
     }), { attachTo: document.body })
     wrapper.get('button').element.click()
     expect(click).toHaveBeenCalledOnce()

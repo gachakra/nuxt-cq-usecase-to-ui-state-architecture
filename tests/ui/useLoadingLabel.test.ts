@@ -10,9 +10,9 @@ describe('useLoadingLabel', () => {
     const planFindPending = ref(false)
     const placeListPending = ref(false)
     const label = useLoadingLabel({
-      TravelPlanVisitAdd: [visitAddPending],
-      TravelPlanFetch: [planFindPending],
-      PlaceFetch: [placeListPending],
+        TravelPlanVisitAdd: [visitAddPending],
+        TravelPlanFetch:    [planFindPending],
+        PlaceFetch:         [placeListPending],
     })
 
     expect(label.value).toBe(LoadingLabel.Default)
@@ -38,7 +38,7 @@ describe('useLoadingLabel', () => {
     const planFindPending = ref(false)
     const planListPending = ref(false)
     const label = useLoadingLabel({
-      TravelPlanFetch: [planFindPending, planListPending],
+        TravelPlanFetch: [planFindPending, planListPending],
     })
 
     expect(label.value).toBe(LoadingLabel.Default)
@@ -54,7 +54,7 @@ describe('useLoadingLabel', () => {
   it('ComputedRef の変化にも追従し、関係しない Execution を変更しない', () => {
     const pending = ref(false)
     const label = useLoadingLabel({
-      TravelPlanSave: [computed(() => pending.value)],
+        TravelPlanSave: [computed(() => pending.value)],
     })
 
     expect(label.value).toBe(LoadingLabel.Default)

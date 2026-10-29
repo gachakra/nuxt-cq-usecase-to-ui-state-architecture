@@ -35,26 +35,32 @@ import { UiError } from '~/framework/error/UiError'
 import { HttpApiClient } from '~/support/Http/HttpApiClient'
 import { Loggers } from '~/support/Logging/Loggers'
 
-const placeIds = PlaceStore.list().slice(0, 2).map(place => PlaceId.parse(place.id))
+const placeIds = PlaceStore
+    .list()
+    .slice(0, 2)
+    .map(place => PlaceId.parse(place.id))
 const unknownPlace = '01a16700-0000-7000-8000-000000000099'
 const body = {
-  plan_title: '一括保存の旅', destination: '京都',
-  start_date: '2027-05-01', end_date: '2027-05-03',
-  description: null, highlights: ['庭園'], place_ids_to_visit: placeIds,
+    plan_title:  '一括保存の旅', destination: '京都',
+    start_date:  '2027-05-01', end_date: '2027-05-03',
+    description: null, highlights: ['庭園'], place_ids_to_visit: placeIds,
 }
 const router = createRouter()
-  .post('/api/travel-plans', postPlan)
-  .get('/api/travel-plans', listPlans)
-  .get('/api/travel-plans/:id', findPlan)
-  .put('/api/travel-plans/:id', putPlan)
-  .patch('/api/travel-plans/:id', renamePlan)
-  .post('/api/travel-plans/:id/visits', postVisit)
-  .delete('/api/travel-plans/:id/visits/:placeId', deleteVisit)
-const server = createServer(toNodeListener(createApp().use(traceMiddleware).use(router)))
+    .post('/api/travel-plans', postPlan)
+    .get('/api/travel-plans', listPlans)
+    .get('/api/travel-plans/:id', findPlan)
+    .put('/api/travel-plans/:id', putPlan)
+    .patch('/api/travel-plans/:id', renamePlan)
+    .post('/api/travel-plans/:id/visits', postVisit)
+    .delete('/api/travel-plans/:id/visits/:placeId', deleteVisit)
+const server = createServer(toNodeListener(createApp()
+    .use(traceMiddleware)
+    .use(router)))
 let baseURL: string
 
 beforeAll(async () => {
-  vi.spyOn(Loggers, 'error').mockImplementation(() => undefined)
+  vi.spyOn(Loggers, 'error')
+      .mockImplementation(() => undefined)
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
   const address = server.address()
@@ -74,7 +80,11 @@ describe('Plan / Visit 一括保存の実 HTTP contract', () => {
     const selected = [...placeIds]
     const plan = TravelPlanStore.create({ ...body, place_ids_to_visit: selected })
     selected.pop()
-    Reflect.set(plan.visits[0]!, 'place_id', unknownPlace)
+    Reflect.set(
+        plan.visits[0]!,
+        'place_id',
+        unknownPlace
+    )
     plan.visits.pop()
     expect(TravelPlanVisitStore.list(plan.id)).toEqual(placeIds)
   })
@@ -82,12 +92,18 @@ describe('Plan / Visit 一括保存の実 HTTP contract', () => {
   it('Create は一回の POST で複数 Visit を保存し、Find / List / Domain / Form で同じ関係を返す', async () => {
     const transport = vi.fn((path, options) => $fetch(path, { baseURL, ...options, retry: 0 }))
     const repository = new TravelPlanHttpApi(new HttpApiClient(transport))
-    const content = TravelPlanMapper.toDomain(TravelPlanResponseSchema.parse(TravelPlanStore.create({ ...body, place_ids_to_visit: [] })))
+    const content = TravelPlanMapper.toDomain(TravelPlanResponseSchema.parse(TravelPlanStore.create({
+        ...body,
+        place_ids_to_visit: []
+    })))
     const created = await repository.create(content, placeIds)
     expect(transport).toHaveBeenCalledOnce()
     expect(transport.mock.calls[0]![1]).toMatchObject({ method: 'POST', body: { place_ids_to_visit: placeIds } })
     expect(created.visits).toEqual(placeIds.map(placeId => ({ travelPlanId: created.id, placeId })))
-    expect((await repository.find(created.id)).visits.map(({ travelPlanId, placeId }) => ({ travelPlanId, placeId }))).toEqual(created.visits)
+    expect((await repository.find(created.id)).visits.map(({ travelPlanId, placeId }) => ({
+        travelPlanId,
+        placeId
+    }))).toEqual(created.visits)
     expect((await repository.list()).find(plan => plan.id === created.id)?.visits).toEqual(created.visits)
     const form = TravelPlanContentForm.fromPlan(created)
     const input = TravelPlanContentForm.toInput(form)
@@ -102,14 +118,26 @@ describe('Plan / Visit 一括保存の実 HTTP contract', () => {
     const path = `/api/travel-plans/${created.id}`
     await $fetch(`${path}/visits/${placeIds[0]}`, { baseURL, method: 'DELETE' })
     expect(TravelPlanVisitStore.list(created.id)).toEqual([placeIds[1]])
-    const replaced = await $fetch(path, { baseURL, method: 'PUT', body: { ...body, plan_title: 'まとめて置換', place_ids_to_visit: [placeIds[0]] } })
+    const replaced = await $fetch(path, {
+        baseURL,
+        method: 'PUT',
+        body:   { ...body, plan_title: 'まとめて置換', place_ids_to_visit: [placeIds[0]] }
+    })
     expect(replaced).toMatchObject({ title: 'まとめて置換', visits: [{ place_id: placeIds[0] }] })
     expect(TravelPlanVisitStore.list(created.id)).toEqual([placeIds[0]])
     await $fetch(path, { baseURL, method: 'PATCH', body: { plan_title: 'Rename' } })
     expect(TravelPlanVisitStore.list(created.id)).toEqual([placeIds[0]])
     await $fetch(`${path}/visits`, { baseURL, method: 'POST', body: { place_id: placeIds[1] } })
-    await expect($fetch(`${path}/visits`, { baseURL, method: 'POST', body: { place_id: placeIds[1] }, retry: 0 })).rejects.toMatchObject({ statusCode: 409 })
-    expect((await $fetch(path, { baseURL })).visits).toEqual(placeIds.map(place_id => ({ place_id, place: PlaceStore.findById(place_id) })))
+    await expect($fetch(`${path}/visits`, {
+        baseURL,
+        method: 'POST',
+        body:   { place_id: placeIds[1] },
+        retry:  0
+    })).rejects.toMatchObject({ statusCode: 409 })
+    expect((await $fetch(path, { baseURL })).visits).toEqual(placeIds.map(place_id => ({
+        place_id,
+        place: PlaceStore.findById(place_id)
+    })))
     const cleared = await $fetch(path, { baseURL, method: 'PUT', body: { ...body, place_ids_to_visit: [] } })
     expect(cleared.visits).toEqual([])
     expect(TravelPlanVisitStore.list(created.id)).toEqual([])
@@ -123,11 +151,12 @@ describe('Plan / Visit 一括保存の実 HTTP contract', () => {
     try {
       const found = await $fetch(`/api/travel-plans/${plan.id}`, { baseURL })
       expect(found.visits).toEqual(placeIds.map(place_id => ({ place_id, place: PlaceStore.findById(place_id) })))
-      expect(lookup.mock.calls.slice(0, 2).map(([id]) => id)).toEqual(placeIds)
+      expect(lookup.mock.calls
+          .slice(0, 2)
+          .map(([id]) => id)).toEqual(placeIds)
       expect(TravelPlanStore.findById(plan.id)).toEqual(snapshot)
       expect(TravelPlanResponseSchema.parse(plan).visits.every(visit => !Object.hasOwn(visit, 'place'))).toBe(true)
-    }
-    finally {
+    } finally {
       lookup.mockRestore()
     }
   })
@@ -135,30 +164,36 @@ describe('Plan / Visit 一括保存の実 HTTP contract', () => {
   it('保存済み Place 欠落は Find の500で全体失敗し、safe code / trace と内部 cause を分ける', async () => {
     const plan = TravelPlanStore.create(body)
     const findPlace = PlaceStore.findById
-    const lookup = vi.spyOn(PlaceStore, 'findById').mockImplementation(id => id === placeIds[0] ? undefined : findPlace(id))
+    const lookup = vi.spyOn(PlaceStore, 'findById')
+        .mockImplementation(id => id === placeIds[0] ? undefined : findPlace(id))
     try {
       const response = await $fetch.raw(`/api/travel-plans/${plan.id}`, {
-        baseURL, retry: 0, ignoreResponseError: true, headers: { 'x-trace-id': 'missing-place-trace' },
+          baseURL, retry: 0, ignoreResponseError: true, headers: { 'x-trace-id': 'missing-place-trace' },
       })
       expect(response.status).toBe(500)
       expect(response._data.data).toEqual({
-        code: 'TRAVEL_PLAN_VISIT_PLACE_MISSING',
-        message: 'The travel plan details could not be loaded.',
-        traceId: 'missing-place-trace',
+          code:    'TRAVEL_PLAN_VISIT_PLACE_MISSING',
+          message: 'The travel plan details could not be loaded.',
+          traceId: 'missing-place-trace',
       })
       expect(JSON.stringify(response._data.data)).not.toContain(placeIds[0])
       expect(vi.mocked(Loggers.error).mock.lastCall?.[0].cause).toEqual(expect.objectContaining({ message: expect.stringContaining(placeIds[0]!) }))
-      const repository = new TravelPlanHttpApi(new HttpApiClient((path, options) => $fetch(path, { baseURL, ...options, retry: 0, headers: { 'x-trace-id': 'missing-place-trace' } })))
-      const failure = await repository.find(TravelPlanMapper.toDomain(TravelPlanResponseSchema.parse(plan)).id).catch(error => error)
+      const repository = new TravelPlanHttpApi(new HttpApiClient((path, options) => $fetch(path, {
+          baseURL, ...options,
+          retry:   0,
+          headers: { 'x-trace-id': 'missing-place-trace' }
+      })))
+      const failure = await repository
+          .find(TravelPlanMapper.toDomain(TravelPlanResponseSchema.parse(plan)).id)
+          .catch(error => error)
       expect(failure).toMatchObject({ code: TravelPlanRepositoryErrorCode.Unavailable, cause: expect.any(Error) })
       expect(TravelPlanFindUseCaseError.from(failure)).toMatchObject({
-        code: TravelPlanFindUseCaseErrorCode.Unavailable,
-        traceId: 'missing-place-trace',
-        cause: failure,
+          code:    TravelPlanFindUseCaseErrorCode.Unavailable,
+          traceId: 'missing-place-trace',
+          cause:   failure,
       })
       expect(TravelPlanStore.findById(plan.id)).toEqual(plan)
-    }
-    finally {
+    } finally {
       lookup.mockRestore()
     }
   })
@@ -176,7 +211,13 @@ describe('Plan / Visit 一括保存の実 HTTP contract', () => {
       [{ end_date: '2027-04-01' }, 422],
     ] as const) {
       const before = TravelPlanStore.list()
-      const response = await $fetch.raw(path, { baseURL, method, body: { ...body, ...invalid }, retry: 0, ignoreResponseError: true })
+      const response = await $fetch.raw(path, {
+          baseURL,
+          method,
+          body:                { ...body, ...invalid },
+          retry:               0,
+          ignoreResponseError: true
+      })
       expect(response.status).toBe(status)
       expect(response._data.data.traceId).toBe(response.headers.get('x-trace-id'))
       expect(TravelPlanStore.list()).toEqual(before)
@@ -189,18 +230,18 @@ describe('Plan / Visit 一括保存の実 HTTP contract', () => {
     const before = TravelPlanStore.list()
     const clone = structuredClone
     let count = 0
-    const spy = vi.spyOn(globalThis, 'structuredClone').mockImplementation(value => {
-      if (++count === 2) throw new Error('injected preparation failure')
-      return clone(value)
-    })
+    const spy = vi.spyOn(globalThis, 'structuredClone')
+        .mockImplementation(value => {
+          if (++count === 2) throw new Error('injected preparation failure')
+          return clone(value)
+        })
     try {
       // [] なら Place lookup の clone を挟まず、commit の2回目の clone へ故障を注入できる。
       const candidate = { ...body, plan_title: '確定されない変更', place_ids_to_visit: [] }
       expect(() => operation === 'create'
-        ? TravelPlanStore.create(candidate)
-        : TravelPlanStore.replacePlan(plan.id, candidate)).toThrow('injected preparation failure')
-    }
-    finally {
+          ? TravelPlanStore.create(candidate)
+          : TravelPlanStore.replacePlan(plan.id, candidate)).toThrow('injected preparation failure')
+    } finally {
       spy.mockRestore()
     }
     expect(TravelPlanStore.list()).toEqual(before)
@@ -212,7 +253,13 @@ describe('Plan / Visit 一括保存の実 HTTP contract', () => {
     const transport = vi.fn((path, options) => $fetch(path, { baseURL, ...options, retry: 0 }))
     const repository = new TravelPlanHttpApi(new HttpApiClient(transport))
     const before = TravelPlanStore.findById(plan.id)
-    const failure = await repository.update(plan.id, plan, [PlaceId.parse(unknownPlace)]).catch(error => error)
+    const failure = await repository
+        .update(
+            plan.id,
+            plan,
+            [PlaceId.parse(unknownPlace)]
+        )
+        .catch(error => error)
     expect(transport).toHaveBeenCalledOnce()
     expect(failure.code).toBe(TravelPlanRepositoryErrorCode.PlaceNotFound)
     const applicationError = TravelPlanUpdateUseCaseError.from(failure)
@@ -230,16 +277,23 @@ describe('Domain invariant の Application meaning', () => {
     let create!: ReturnType<typeof useTravelPlanCreateUseCase>
     let update!: ReturnType<typeof useTravelPlanUpdateUseCase>
     const app = createSSRApp(defineComponent({
-      setup() {
-        create = useTravelPlanCreateUseCase()
-        update = useTravelPlanUpdateUseCase()
-        return () => null
-      },
+        setup() {
+          create = useTravelPlanCreateUseCase()
+          update = useTravelPlanUpdateUseCase()
+          return () => null
+        },
     }))
-    registerTravelPlanRepository(app, {}, repository)
+    registerTravelPlanRepository(
+        app,
+        {},
+        repository
+    )
     await renderToString(app)
     const plan = TravelPlanMapper.toDomain(TravelPlanResponseSchema.parse(TravelPlanStore.create(body)))
-    const input = { ...TravelPlanContentForm.toInput(TravelPlanContentForm.fromPlan(plan)), placeIdsToVisit: [placeIds[0]!, placeIds[0]!] }
+    const input = {
+        ...TravelPlanContentForm.toInput(TravelPlanContentForm.fromPlan(plan)),
+        placeIdsToVisit: [placeIds[0]!, placeIds[0]!]
+    }
     await expect(create.execute(input)).rejects.toMatchObject({ code: TravelPlanCreateUseCaseErrorCode.InvalidInformation })
     await expect(update.execute(plan.id, input)).rejects.toMatchObject({ code: TravelPlanUpdateUseCaseErrorCode.InvalidInformation })
     expect(transport).not.toHaveBeenCalled()
@@ -265,11 +319,19 @@ describe('Domain invariant の Application meaning', () => {
 
   it('重複した response は transport parse 後の Domain 構築で拒否され、入力不備へ誤変換しない', async () => {
     const response = { ...TravelPlanStore.create(body), visits: [{ place_id: placeIds[0] }, { place_id: placeIds[0] }] }
-    const repository = new TravelPlanHttpApi(new HttpApiClient(async path => path === '/api/travel-plans' ? [response] : { ...response, visits: response.visits.map(visit => ({ ...visit, place: PlaceStore.findById(visit.place_id) })) }))
+    const repository = new TravelPlanHttpApi(new HttpApiClient(async path => path === '/api/travel-plans' ? [response] : {
+        ...response,
+        visits: response.visits.map(visit => ({ ...visit, place: PlaceStore.findById(visit.place_id) }))
+    }))
     await expect(repository.list()).rejects.toMatchObject({ code: TravelPlanRepositoryErrorCode.InvalidResponse })
-    const failure = await repository.find(TravelPlanMapper.toDomain(TravelPlanResponseSchema.parse(TravelPlanStore.create(body))).id).catch(error => error)
+    const failure = await repository
+        .find(TravelPlanMapper.toDomain(TravelPlanResponseSchema.parse(TravelPlanStore.create(body))).id)
+        .catch(error => error)
     expect(failure.code).toBe(TravelPlanRepositoryErrorCode.InvalidResponse)
     expect(failure.cause).toMatchObject({ code: TravelPlanInvariantErrorCode.DuplicateVisit })
-    expect(TravelPlanCreateRequestSchema.safeParse({ ...body, place_ids_to_visit: [placeIds[0], placeIds[0]] }).success).toBe(false)
+    expect(TravelPlanCreateRequestSchema.safeParse({
+        ...body,
+        place_ids_to_visit: [placeIds[0], placeIds[0]]
+    }).success).toBe(false)
   })
 })

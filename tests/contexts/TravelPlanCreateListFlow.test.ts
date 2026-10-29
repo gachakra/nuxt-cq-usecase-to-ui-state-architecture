@@ -24,8 +24,23 @@ import { useTravelPlanListUseCase } from '~/contexts/TravelPlanner/kernel/Travel
 import { HttpApiClient } from '~/support/Http/HttpApiClient'
 import { Loggers } from '~/support/Logging/Loggers'
 
-const body = { plan_title: '新しい旅行', destination: '東京', start_date: '2027-04-01', end_date: '2027-04-02', highlights: [], place_ids_to_visit: [] }
-const input: TravelPlanInput = { description: undefined, title: body.plan_title, destination: body.destination, startDate: body.start_date, endDate: body.end_date, highlights: [], placeIdsToVisit: [] }
+const body = {
+    plan_title:         '新しい旅行',
+    destination:        '東京',
+    start_date:         '2027-04-01',
+    end_date:           '2027-04-02',
+    highlights:         [],
+    place_ids_to_visit: []
+}
+const input: TravelPlanInput = {
+    description:     undefined,
+    title:           body.plan_title,
+    destination:     body.destination,
+    startDate:       body.start_date,
+    endDate:         body.end_date,
+    highlights:      [],
+    placeIdsToVisit: []
+}
 let server: Server
 let baseURL: string
 let repository: TravelPlanHttpApi
@@ -33,12 +48,15 @@ let createUseCase: ReturnType<typeof useTravelPlanCreateUseCase>
 let listUseCase: ReturnType<typeof useTravelPlanListUseCase>
 
 beforeAll(async () => {
-  vi.spyOn(Loggers, 'error').mockImplementation(() => undefined)
-  const app = createApp().use(traceMiddleware).use(createRouter()
-    .get('/api/travel-plans', listHandler)
-    .post('/api/travel-plans', createHandler)
-    .get('/api/travel-plans/:id', findHandler)
-    .patch('/api/travel-plans/:id', patchHandler))
+  vi.spyOn(Loggers, 'error')
+      .mockImplementation(() => undefined)
+  const app = createApp()
+      .use(traceMiddleware)
+      .use(createRouter()
+          .get('/api/travel-plans', listHandler)
+          .post('/api/travel-plans', createHandler)
+          .get('/api/travel-plans/:id', findHandler)
+          .patch('/api/travel-plans/:id', patchHandler))
   server = createServer(toNodeListener(app))
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
@@ -46,20 +64,24 @@ beforeAll(async () => {
   if (address === null || typeof address === 'string') throw new Error('Missing HTTP test address')
   baseURL = `http://127.0.0.1:${address.port}`
   repository = new TravelPlanHttpApi(new HttpApiClient((path, options) => $fetch(path, {
-    baseURL,
-    retry: 0,
-    method: options.method,
-    body: options.body === undefined ? undefined : JSON.stringify(options.body),
-    headers: { 'content-type': 'application/json' },
+      baseURL,
+      retry:   0,
+      method:  options.method,
+      body:    options.body === undefined ? undefined : JSON.stringify(options.body),
+      headers: { 'content-type': 'application/json' },
   })))
   const appWithDependencies = createSSRApp(defineComponent({
-    setup() {
-      createUseCase = useTravelPlanCreateUseCase()
-      listUseCase = useTravelPlanListUseCase()
-      return () => null
-    },
+      setup() {
+        createUseCase = useTravelPlanCreateUseCase()
+        listUseCase = useTravelPlanListUseCase()
+        return () => null
+      },
   }))
-  registerTravelPlanRepository(appWithDependencies, {}, repository)
+  registerTravelPlanRepository(
+      appWithDependencies,
+      {},
+      repository
+  )
   await renderToString(appWithDependencies)
 })
 
@@ -116,7 +138,9 @@ describe('UUID v7 Create / List の実 HTTP Vertical Slice', () => {
 
   it('同時の POST でも、作成ごとに異なる ID を201で返し保存する', async () => {
     const before = TravelPlanStore.list().length
-    const responses = await Promise.all(Array.from({ length: 10 }, () => $fetch.raw<{ id: string }>('/api/travel-plans', { baseURL, method: 'POST', body })))
+    const responses = await Promise.all(Array.from({ length: 10 }, () => $fetch.raw<{
+        id: string
+    }>('/api/travel-plans', { baseURL, method: 'POST', body })))
     expect(responses.every(response => response.status === 201)).toBe(true)
     const ids = responses.map(response => response._data!.id)
     expect(new Set(ids).size).toBe(10)
@@ -135,13 +159,16 @@ describe('UUID v7 Create / List の実 HTTP Vertical Slice', () => {
   ])('不正 POST %j は422で拒否し、ID を発行・保存しない', async (invalidBody) => {
     const count = TravelPlanStore.list().length
     await expect($fetch('/api/travel-plans', { baseURL, method: 'POST', body: invalidBody, retry: 0 }))
-      .rejects.toMatchObject({ statusCode: 422, data: { data: { code: 'INVALID_TRAVEL_PLAN_CREATE_REQUEST' } } })
+        .rejects.toMatchObject({ statusCode: 422, data: { data: { code: 'INVALID_TRAVEL_PLAN_CREATE_REQUEST' } } })
     expect(TravelPlanStore.list().length).toBe(count)
   })
 
   it.each(['demo', TravelPlanDemoIds.Naoshima.toUpperCase(), TravelPlanDemoIds.Naoshima.replace('-708d-', '-408d-')])('API は不正 ID %s を400、有効な未知 ID を404に分ける', async (id) => {
     await expect($fetch(`/api/travel-plans/${id}`, { baseURL, retry: 0 })).rejects.toMatchObject({ statusCode: 400 })
-    await expect($fetch('/api/travel-plans/00000000-0000-7000-8000-000000000099', { baseURL, retry: 0 })).rejects.toMatchObject({ statusCode: 404 })
+    await expect($fetch('/api/travel-plans/00000000-0000-7000-8000-000000000099', {
+        baseURL,
+        retry: 0
+    })).rejects.toMatchObject({ statusCode: 404 })
   })
 
   it.each([
