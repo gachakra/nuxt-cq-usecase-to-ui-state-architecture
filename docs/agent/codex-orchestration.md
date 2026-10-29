@@ -108,6 +108,29 @@ Coordinator は、変更対象と依存経路が既に明確な場合、不要�
 
 Explorer を含む Subagent の行動指示は、独立した OS Sandbox や権限制限を新設しない。利用できる機能と実効権限は Codex Client / 親 Session の設定に従う（[Codex Subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents)）。必要性が実測できるまで、Explorer 固有の設定や自動計測 Hook は増やさない。
 
+### Tool Response の段階的取得
+
+Coordinator / Developer / Reviewer / Designer は、Tool の結果をモデルへ表示する前に、確認したい問いと必要な証拠を明確にする。**取得範囲とモデルへの出力範囲は区別する。** API が全文を返す場合も、まず必要なフィールドだけを抽出して表示できるか確認する。
+
+- Commit / PR / Workflow の公開確認は SHA、Tree、Author / Committer、Status、URL、変更ファイル、必要な Check 結果など、目的に合うメタデータを優先する。全文 Diff、全 Job Log、巨大な PR Body を無目的に一括出力しない。
+- 詳細が必要なら対象 File / Hunk / Log の失敗箇所と関連範囲を読む。Security、Contract、Error、Concurrency、Regression 等の評価に必要な証拠を省略しない。必要なら全体を段階的に確認する。
+- 取得済みの Tool Result から再抽出できるなら、同じ Remote Request を理由なく再発行しない。既知の File Path / Symbol / 対象 SHA を探索の入口に使うが、他 Agent の評価・結論を自身の独立判断の代わりにはしない。
+- **打ち切られた応答を全文確認済みと扱わない。** 欠けた箇所が判断に必要なら、対象を絞って再取得し、取得できない場合は未検証と明記する。
+
+この規則は検証項目・Tool 回数・出力 Token の上限ではない。証拠の完全性と判断品質が優先される。
+
+### Early Review と Final Candidate Validation
+
+段階的な実装では、Coordinator は **レビューを始める時期**と **最終候補に対して必要な検証を行う時期**を区別して委譲する。Reviewer は検証の必要性を独立して決める。
+
+1. **Early Review（中間 SHA）:** 確認済みの対象 SHA で、変更された Contract、Dependency Boundary、Error、Concurrency、Security、Regression Risk を独立に点検する。静的・差分レビューを先行できるが、問題の再現や重大リスクの確認に必要なら、この段階でも Test / Typecheck / Build / Browser 等を実施する。
+2. **Final Candidate（HEAD / Tree 固定後）:** Developer は自身の責務に必要な検証と対象 SHA / 環境 / 未実施事項を報告する。Reviewer は独立した一時 Clone または安全な Detached HEAD Worktree で対象を固定し、Scope と Risk に応じて必要な独立検証を実施する。Developer の成功報告だけで Reviewer の必要な検証を省略しない。
+3. **候補更新と再検証:** 中間 SHA から最終 SHA への Diff・依存影響・設定・Fixture・環境を確認し、再実行の範囲を独立して判断する。前の SHA の成功を後の SHA にそのまま適用しない。検証を再利用する場合は何が同一で、何を確認していないか明記する。
+4. **不確実性が残るとき:** 実質的変更、広い影響範囲、Security / Concurrency / Contract 上の疑義、検証環境の不一致があれば、追加または中間段階の Full Validation を躊躇しない。
+5. **引き継ぎ:** Early と Final のどちらの結果か、対象 SHA / Tree、実行した Test / Typecheck / Build / Browser、未実施と残留 Risk を区別する。
+
+**フル検証の回数制限は設けない。** 独立 Reviewer の検証品質を守りながら、最終候補の確定前に同じ Full Suite を機械的に繰り返すことを標準手順にはしない。
+
 ## 委譲された Reviewer のレビュー完了報告
 
 **この節は Coordinator による Reviewer Subagent 委譲だけの規則**であり、単独 Reviewer チャットでのユーザー指示に応じた都度投稿を変更しない。
@@ -157,7 +180,7 @@ Developer の公開経路は `cdx-develop*` に統一しました。旧 `cdx-dev
 - Commit / Push は、**対象 PR ごとにユーザーの明示的な許可**を必要とする。相談や実装依頼だけでは許可と見なさない。
 - Workflow が対象 PR / Branch / HEAD SHA と許可済み Operation を検証する。Merge、APPROVE、REQUEST_CHANGES、任意 API 書き込みは追加しない。
 - Bot の操作が失敗しても、別 identity や個人 token へ勝手に切り替えない。
-- Designer 用 Workflow は `.github/`、`.codex/`、`scripts/`、ルート `AGENTS.md`、`docs/agent/` への変更を投稿できないようにする。これはレビューの代替ではない。
+- Designer 用 Workflow は `.github/`、`.codex/`、`scripts/`、ルート `AGENTS.md`、`docs/agent/` への**直接の Patch Publication**を拒否する。ただし、同一 Repository・Base `main`・期待 Head SHA 固定の `update-branch` Named Operation で最新 `main` を取り込むことは許可する。GitHub Operations の契約（`github-operations.md`）に従い、通常の保護パス検査は解除しない。
 
 ## 議論・履歴・継続コンテキスト
 

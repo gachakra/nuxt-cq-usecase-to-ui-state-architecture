@@ -6,7 +6,9 @@ import { RouterLink } from 'vue-router'
 import { TravelPlanStatus } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/enums/TravelPlanStatus'
 import { useTravelPlanListUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanListUseCase'
 import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
+import LoadingOverlay from '~/ui/parts/LoadingOverlay.vue'
 import RefreshButton from '~/ui/parts/RefreshButton.vue'
+import { LoadingLabel } from '~/ui/support/feedback/LoadingLabel'
 import { Toast } from '~/ui/support/feedback/Toast'
 import { RouteName } from '~/ui/support/navigation/RouteName'
 
@@ -37,7 +39,6 @@ const listQuery = createQueryExecution(
 const plans = computed(() => listQuery.data.value)
 
 const isPending = computed(() => listQuery.isPending.value)
-const isLoading = computed(() => isPending.value && !listQuery.hasData.value)
 const isEmpty = computed(() => listQuery.isSuccess.value && plans.value?.length === 0)
 
 const canRefreshPlans = computed(() => !isPending.value)
@@ -66,6 +67,7 @@ async function refreshPlans(): Promise<void> {
 
 <template>
   <div class="page list-page">
+    <LoadingOverlay :active="isPending" full-screen :label="LoadingLabel.TravelPlanFetch" />
     <RouterLink class="text-button" :to="{ name: RouteName.Home }">← 次の旅へ戻る</RouterLink>
     <RouterLink class="text-button" :to="{ name: RouteName.PlaceList }">場所の一覧を見る</RouterLink>
     <section class="workspace" aria-labelledby="list-title" :aria-busy="isPending">
@@ -79,7 +81,6 @@ async function refreshPlans(): Promise<void> {
       <div v-if="listQuery.isError.value" class="message message--error" role="alert">
         <span>旅行プランの読み込みに失敗しました。右上の更新ボタンから再試行できます。</span>
       </div>
-      <p v-if="isLoading" role="status">旅行プランを読み込んでいます…</p>
       <p v-if="isEmpty" class="empty-message">旅行プランはまだありません。最初の旅を作成してください。</p>
       <ul v-if="plans?.length" class="plan-list" aria-label="旅行プラン">
         <li v-for="plan in plans" :key="plan.id" class="plan-item">

@@ -8,12 +8,14 @@
 |---|---|---|
 | [Design Principles / UX Guidelines](../../DESIGN.md) | 既存ビジュアルを活かした Interaction・User Flow・Visual Consistency の判断と UX Audit | Designer・Developer・Architect |
 | [Codex Multi-Agent 運用](codex-orchestration.md) | Coordinator / Developer / Reviewer / Designer の責務、相談と実装の区別、議論・レビュー・履歴の扱い | Architect・全 Agent |
+| [GitHub Operations（移行準備）](github-operations.md) | Branch 命名、PR ごとの公開許可、Bot / Workflow、PR Lifecycle / Comment / Review の恒久的な操作契約。現行 Root と原文照合中 | Coordinator・Developer・Reviewer・Designer |
 | [GitHub App / Bot 移行](codex-github-app-migration.md) | Develop / Design の現行経路、実操作の検証記録、旧 Dev 経路の廃止と Actions 設定の後処理 | Repository 管理者・Coordinator |
 | [開発体制の定量計測](codex-metrics.md) | 追加の AI 推論を使わない Codex / GitHub 集計、実行コマンド、比較方法、計測の限界 | Architect・運用担当 |
 | [Architecture Rules](architecture-rules.md) | Domain / Application の設計原則 | 実装担当 |
 | [Framework Rules](framework-rules.md) | Nuxt / Vue に関する規則 | 実装担当 |
 | [Presentation Rules](presentation-rules.md) | UI / Presentation の責務と状態利用 | Developer・Designer |
 | [Coding Rules](coding-rules.md) | 命名、Import、実装規約 | 実装担当 |
+| [Documentation Rules](documentation-rules.md) | README / Architecture / Agent / Planned / Report の図表・Mermaid、段階的改善、Semanticsの正確性 | Architect・Developer・Reviewer・Designer |
 
 共通の入口はリポジトリ直下の [AGENTS.md](../../AGENTS.md) です。 Designer の UX 判断基準はルートの [DESIGN.md](../../DESIGN.md) に集約し、Codex の役割 / GitHub 権限と Presentation の実装規約とは分離します。アプリケーションの確定した設計仕様は [Architecture Specification](../architecture/README.md) を参照します。**本ディレクトリの運用文書は、確定済みのアーキテクチャ契約を上書きしません。**
 

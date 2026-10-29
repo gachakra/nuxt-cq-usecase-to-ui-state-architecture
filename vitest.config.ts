@@ -24,7 +24,23 @@ export default defineConfig({
           name: 'unit',
           environment: 'node',
           include: ['tests/**/*.test.ts'],
-          exclude: ['tests/ui/**'],
+          exclude: ['tests/ui/**', 'tests/server/**'],
+        },
+      },
+      {
+        define: { 'import.meta.dev': true },
+        test: {
+          name: 'server-dev',
+          environment: 'node',
+          include: ['tests/server/DevApiLatency.test.ts'],
+        },
+      },
+      {
+        define: { 'import.meta.dev': false },
+        test: {
+          name: 'server-production',
+          environment: 'node',
+          include: ['tests/server/DevApiLatencyProduction.test.ts'],
         },
       },
       {

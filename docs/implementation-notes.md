@@ -8,6 +8,53 @@
 
 Architecture Specification へ昇格していない項目を含む。実際の Vertical Slice を通して責務と必要性を確認し、確定したものだけを Architecture Rules / Specification へ反映する。
 
+## Query Execution / SSR / SPA Navigation 調査（PR #72）
+
+[Designer の最終調査報告](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/72#issuecomment-6451811047) と [前段の SSR 比較](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/72#issuecomment-6449286822) を記録する。**現行契約**は [CQ UseCases and Execution](architecture/03-cq-usecases-and-execution.md#synchronous-factory-and-asynchronous-query同期-factory-と非同期-query) に集約し、この節は **実測条件・試作結果・採否** を残す。
+
+### 実測条件と境界
+
+- Nuxt **4.6.2** / Node.js **24.22.1**。production build の独立環境で、同じ Plan の取得 API に意図的に **3000ms 遅延**を追加して比較。
+- API 応答や localhost 環境による単回測定であり、一般的なパフォーマンス benchmark ではない。
+- `await` × `lazy` の 4 通りは **`useAsyncData` を直接呼ぶ比較**。`createQueryExecution` の async 化、または await 可能な QueryExecution Factory の検証ではない。
+- 初回 SSR の 3 通りは **現行 QueryExecution 経由**で Overview を一時変更して比較。4 通りの直接比較とは別実験。
+- 比較用 Page / Middleware 等は製品コードには残していない。採用済みの `initial` / `lazy` / Error・watcher 契約は変更していない。
+
+### `useAsyncData` 直接比較：4 通り
+
+`server: true`、同じ Plan / 3000ms API 遅延での実測。
+
+| `await` | `lazy` | 呼び出し / await 直後 | SPA 遷移中の表示 | 初回 SSR HTML 応答 |
+| --- | --- | --- | --- | ---: |
+| なし | `false` | `pending` | 遷移先 + Loading | 3021ms |
+| なし | `true` | `idle` | 遷移先 + Loading | 3025ms |
+| あり | `false` | `success` | 旧画面を保持 | 3017ms |
+| あり | `true` | `idle` | 遷移先 + Loading | 3016ms |
+
+4 通りとも Query の最終状態は success。比較中の browser console warning / error は 0 件。独立コピーの型検査・production build も成功した。`lazy: true` は初回 SPA setup 直後は idle、その後に自動取得が始まり pending となった。`await` なし + `lazy: false` でも遷移先 Loading を確認した。これは [Nuxt 4.6.2 公式の await 説明](https://github.com/nuxt/nuxt/blob/v4.6.2/docs/4.api/2.composables/use-async-data.md#usage) と整合する。
+
+### 現行 QueryExecution 経由：初回 SSR
+
+Overview の Query 設定だけを変え、API に 3000ms の遅延を加えた production 比較。
+
+| `QueryExecution` 初回方針 | 最初の HTML 応答 | 初回取得中の Loading |
+| --- | ---: | --- |
+| `initial: 'server', lazy: false` | 3095ms | 先行表示なし。取得済み HTML |
+| `initial: 'server', lazy: true` | 3006ms | 先行表示なし。取得済み HTML |
+| `initial: 'client', lazy: true` | 4ms | HTML 到着・hydration 開始後に Spinner。ただし mismatch を観測 |
+
+`server: true` に対応する `initial: 'server'` では、`lazy` にかかわらず SSR が Query を待った。`server: false` に対応する `initial: 'client'` の比較では Loading を確認したが、**Overview で hydration mismatch を再現**したため採用していない。初回 HTML の早さは、取得済みデータの表示完了の早さを保証しない。
+
+また `initial: 'manual'` + `await execute()` を Home に試した際にも、入力・ボタンの hydration 属性不一致を観測したため撤回した。これは当該試作構成の観測であり、全ての明示実行 / await に共通する欠陥と断定しない。
+
+### 採用判断・次の検討単位
+
+現行の `createQueryExecution` は **同期 Factory** とし、`useAsyncData` を await しない。`initial: 'server'` / `lazy: false` を維持し、`lazy: true` や client-only 取得を一律適用しない。SPA Navigation 時の Loading と、HTML 未到着時の初回 SSR Loading は別の UI / 配信課題として扱う。
+
+今後、直接アクセス直後の Loading を要件とする Page ができたら、`server: false` での SSR / hydration 一致、Loading 用 HTML と native dialog mount の境界、payload / Form 初期化、実データが表示されるまでの UX を **その Page の Vertical Slice** で検証する。SSR Streaming は別の配信設計とし、`lazy` オプションの効果として扱わない。
+
+今回の Designer の公開コード検証は `dd8c802` で **39 ファイル・637 テスト成功**、typecheck / production build 成功。調査用の一時差分を含まないコードに対する結果であり、実験ケースの成功と混ぜない。実測比較の詳細は上記 PR コメントを参照する。
+
 ## Refresh / Feedback の整理（PR #45）
 
 PR #44 の事後レビューで、Visit の成功後同期が手動 refresh の pending guard により欠落することが

@@ -13,6 +13,7 @@ import { createQueryExecution } from '~/framework/cq-execution/query/createQuery
 import Button from '~/ui/parts/Button.vue'
 import { ButtonVariant } from '~/ui/parts/ButtonVariant'
 import LoadingOverlay from '~/ui/parts/LoadingOverlay.vue'
+import { useLoadingLabel } from '~/ui/support/feedback/useLoadingLabel'
 import { Toast } from '~/ui/support/feedback/Toast'
 import { RouteName } from '~/ui/support/navigation/RouteName'
 import TravelPlanCard from '~/ui/components/TravelPlanCard.vue'
@@ -64,6 +65,11 @@ const plan = computed(() => findQuery.data.value)
 const isFetching = computed(() => findQuery.isPending.value)
 const isSaving = computed(() => renameCommand.isPending.value)
 const isLoading = computed(() => isFetching.value || isSaving.value)
+
+const loadingLabel = useLoadingLabel({
+  TravelPlanRename: [renameCommand.isPending],
+  TravelPlanFetch: [findQuery.isPending],
+})
 
 const canRetryPlan = computed(() => findQuery.isError.value && !isSaving.value)
 const canEditTitle = computed(() => (
@@ -123,6 +129,11 @@ async function saveTitle(): Promise<void> {
 
 <template>
   <div class="page">
+    <LoadingOverlay
+      :active="isLoading"
+      full-screen
+      :label="loadingLabel"
+    />
     <section class="hero">
       <div class="hero__copy">
         <p class="kicker">PLAN LESS. FEEL MORE.</p>
@@ -169,22 +180,19 @@ async function saveTitle(): Promise<void> {
       <div
         v-if="isFetching && !plan"
         class="plan-skeleton"
-        aria-live="polite"
-      >
-        <span>旅程を読み込んでいます…</span>
-      </div>
+        aria-hidden="true"
+      />
 
-      <LoadingOverlay v-if="plan" :active="isFetching" label="旅行プランを読み込んでいます…">
-        <TravelPlanCard
-          :plan="plan"
-          :form="renameForm"
-          :is-saving="isSaving"
-          :can-edit-title="canEditTitle"
-          :can-save-title="canSaveTitle"
-          @update:form="renameForm = $event"
-          @save="saveTitle"
-        />
-      </LoadingOverlay>
+      <TravelPlanCard
+        v-if="plan"
+        :plan="plan"
+        :form="renameForm"
+        :is-saving="isSaving"
+        :can-edit-title="canEditTitle"
+        :can-save-title="canSaveTitle"
+        @update:form="renameForm = $event"
+        @save="saveTitle"
+      />
 
       <RouterLink v-if="plan" class="text-button" :to="{ name: RouteName.TravelPlanDetail, params: { id: plan.id } }">
         旅行プランの詳細を見る ↗

@@ -17,8 +17,10 @@ import { UseCaseErrorPayload } from '~/framework/error/UseCaseErrorPayload'
  *
  * `initial` は自動実行する runtime を表す。`server` は SSR、`client` は browser、
  * `manual` は自動実行なしであり、`execute()` / `refresh()` の呼び出し側が timing を決める。
- * `lazy` は automatic execution の navigation blocking policy、`deep` は Query Output を
+ * `lazy` は automatic execution の navigation blocking policy。`deep` は Query Output を
  * deep reactive に保持する必要がある場合だけ有効にする。
+ * Nuxt useAsyncData 自体は await しないため、lazy:false でも SPA 遷移先で
+ * Pending UI を描画できる。初回 SSR は lazy にかかわらず Query を待つ。
  *
  * `initial: server` の Query Output は Nuxt payload を通って browser へ渡り得るため、
  * serialize 可能であり、かつ browser へ公開してよい Domain / Application representation
@@ -65,6 +67,13 @@ export type QueryBuilder<Query> = () => Query
  * UseCase Output はそのまま `QueryExecution.data` へ保持する。
  * Presenter / ViewModel / Form への変換は行わず、Application と Presentation の Boundary を
  * CQ Execution 内へ取り込まない。
+ *
+ * Factory 自体は同期的に QueryExecution を返す。useAsyncData は await せず、
+ * 初回 Query が pending の間も UI が Reactive State と watcher を組み立てられる。
+ * 非同期なのは内部の QueryUseCase handler と Execution.execute() / refresh() である。
+ * 現構成では lazy:false でも SPA 遷移先が pending を表示し得る一方、
+ * initial:'server' の通常 SSR は lazy に関係なく取得完了後に HTML を返す。
+ * await / lazy / SSR の詳細は docs/architecture/03-cq-usecases-and-execution.md に記載する。
  *
  * Error だけは Nuxt AsyncData 自身が createError() normalization を行うため、
  * Query boundary で `createExecutionError()` を通してから throw する。

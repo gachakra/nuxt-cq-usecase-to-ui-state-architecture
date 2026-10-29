@@ -3,10 +3,20 @@ import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import LoadingOverlay from '~/ui/parts/LoadingOverlay.vue'
+import { LoadingLabel } from '~/ui/support/feedback/LoadingLabel'
 
 afterEach(() => { document.body.innerHTML = '' })
 
 describe('LoadingOverlay', () => {
+  it('label 未指定時は共通の Default 文言を使う', () => {
+    const wrapper = mount(LoadingOverlay, {
+      attachTo: document.body,
+      props: { active: true, fullScreen: true },
+    })
+    expect(wrapper.get('dialog').text()).toBe(LoadingLabel.Default)
+    wrapper.unmount()
+  })
+
   it('Local は対象 slot を inert にし、領域内の focus を移して解除時に復元する', async () => {
     const outside = document.createElement('button')
     document.body.append(outside)
@@ -24,6 +34,7 @@ describe('LoadingOverlay', () => {
     expect(wrapper.get('.loading-overlay__content').attributes('inert')).toBeDefined()
     expect(wrapper.get('.loading-overlay__local').attributes('role')).toBe('status')
     expect(wrapper.get('.loading-overlay__local').text()).toBe('再取得中')
+    expect(wrapper.get('.loading-overlay__local').findAll('.loading-indicator__circle')).toHaveLength(7)
     expect(document.activeElement).toBe(wrapper.get('.loading-overlay__local').element)
     expect(wrapper.get('dialog').element.open).toBe(false)
     outside.focus()
@@ -51,6 +62,7 @@ describe('LoadingOverlay', () => {
     expect(dialog.open).toBe(true)
     expect(wrapper.find('.loading-overlay__local').exists()).toBe(false)
     expect(dialog.getAttribute('aria-modal')).toBe('true')
+    expect(wrapper.get('.loading-overlay__dialog').findAll('.loading-indicator__circle')).toHaveLength(7)
     const labelId = dialog.getAttribute('aria-labelledby')!
     expect(document.getElementById(labelId)?.textContent).toBe('保存しています')
 

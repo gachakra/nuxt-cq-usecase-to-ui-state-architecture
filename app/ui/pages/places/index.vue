@@ -5,7 +5,9 @@ import { RouterLink } from 'vue-router'
 
 import { usePlaceListUseCase } from '~/contexts/TravelPlanner/kernel/Place/usecases/usePlaceListUseCase'
 import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
+import LoadingOverlay from '~/ui/parts/LoadingOverlay.vue'
 import RefreshButton from '~/ui/parts/RefreshButton.vue'
+import { LoadingLabel } from '~/ui/support/feedback/LoadingLabel'
 import { Toast } from '~/ui/support/feedback/Toast'
 import { RouteName } from '~/ui/support/navigation/RouteName'
 
@@ -37,7 +39,6 @@ const listQuery = createQueryExecution(
 const places = computed(() => listQuery.data.value)
 
 const isPending = computed(() => listQuery.isPending.value)
-const isLoading = computed(() => isPending.value && !listQuery.hasData.value)
 const isEmpty = computed(() => listQuery.isSuccess.value && places.value?.length === 0)
 
 const canRefreshPlaces = computed(() => !isPending.value)
@@ -66,6 +67,7 @@ async function refreshPlaces(): Promise<void> {
 
 <template>
   <div class="page place-page">
+    <LoadingOverlay :active="isPending" full-screen :label="LoadingLabel.PlaceFetch" />
     <RouterLink class="text-button" :to="{ name: RouteName.TravelPlanList }">← 旅行プラン一覧へ</RouterLink>
     <section class="workspace" aria-labelledby="place-list-title" :aria-busy="isPending">
       <header class="place-heading">
@@ -79,7 +81,6 @@ async function refreshPlaces(): Promise<void> {
       <div v-if="listQuery.isError.value" class="message message--error" role="alert">
         <span>場所の一覧を読み込めませんでした。右上の更新ボタンから再試行できます。</span>
       </div>
-      <p v-if="isLoading" role="status">場所を読み込んでいます…</p>
       <p v-if="isEmpty">登録された場所はまだありません。</p>
       <ul v-if="places?.length" class="place-list" aria-label="登録された場所">
         <li v-for="place in places" :key="place.id">
