@@ -201,3 +201,110 @@ Analyst 候補の責務：
 - [#76 — 次期 Agent 指示構造と Analyst の議論](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/76)
 
 **変更判断の Source of Truth:** 今後も、適用済みの正式 Architecture Specification / Agent 運用文書を確認する。Planned は、未決を確定したことにするための文書ではない。
+
+---
+
+## 10. 追記：文書構造・Rich Root・Role TOML の選択肢を全面的に保持（2026-10-29）
+
+> **状態:** ここからの A〜E、Root サイズ、TOML、読込分析、Reviewer 提案はすべて **検討候補**。§2 の3階層を採用済みとするのではなく、2階層・知識グラフ・タスク別導線まで並列比較する。#75 の短縮 Root をそのまま採用・マージせず、本 PR の変更で `AGENTS.md`、`.codex/config.toml`、Role TOML、実効 Sandbox、Bot Permission を変更しない。
+>
+> **判断の優先順位:** (1) 規則遵守・欠陥発見・独立レビュー品質、(2) Codex の実際の5時間／週間利用枠、(3) Agent 全体の Token・待機・Retry・人間介入、(4) 文書整合・保守性。文字数削減や階層数の固定そのものは目的ではない。
+
+### 10.1 文書構造の候補 A〜E
+
+| 案 | 形 | 利点 | 問題・留保 |
+|---|---|---|---|
+| **A: 厳格な3階層** | Root → Summary → Detail | 背景→詳細を一貫した順序で理解しやすい | 小さな作業・GitHub Permission 確認も3ホップにすると冗長。Summary を読んだだけで Detail を読んだと誤認し得る |
+| **B: 選択型3階層** | Root → Summary → 複数 Detail、または Root → Detail | 横断的な設計と直接的な操作規則の両方に対応 | Task の読込経路の判断・説明が必要。巨大なルーティング表にしない |
+| **C: 充実した2階層** | Rich Root → Detail Owner | 初期知識が豊富で構造が単純。Summary の別保守がない | Root の肥大化・正本との意味的重複・初期収録上限を管理する必要 |
+| **D: 知識グラフ型** | Root + Concept Maps ↔ Formal Owners（読込順序を固定しない） | 概念同士の横断的関係と正式契約の分離に最も自然 | Concept Map の粒度、説明の同期、過剰な分割に注意 |
+| **E: Task / Workflow Guide 型3階層** | Root → Task Guide / 必要に応じ Skill → Formal Rules | 反復作業の再現性・検証手順の案内に有効 | Architecture の理解を機械的 Checklist に還元する危険。既存 Orchestration / Operations との重複 |
+
+初期の構想は B に近い。設計上の第一候補として **D（規範の正本と概念の関係を区別）**、3層という整理を残す場合は **B** を比較する。一方、#75 の結果を踏まえると **C は排除できない有力対案**であり、Summary に実際の追加価値が確認できなければ C を選ぶのが自然。A を全作業に強制することや、E を Application Architecture の説明の代替にすることは現時点では勧めない。
+
+**「3種類の文書」≠「常に3つの文書を順番に読む」**。GitHub の権限・PR 操作などの不可逆な変更は Root から正式 Owner に直行する。複数領域の設計変更・初めて扱う概念では Concept Map と複数 Owner を参照する。細かな CSS 変更なら Designer UX / 関係する Presentation の正式規則へ直接進んでよい。
+
+### 10.2 Root / Concept Map / Formal Owner / Role TOML の責務
+
+| 位置 | 主な情報 | 避けること |
+|---|---|---|
+| Root `AGENTS.md` | 重要な共通 Architecture の不変条件・具体的な罠・GitHub 等の安全ガード・情報の発見方法 | ただのリンク一覧化、正式 Owner の全詳細を無差別に複製 |
+| Concept / Relationship Summary | 概念の意味、背景、理由、相互作用、変更時に影響する領域、複数 Detail への導線 | 独立した第二の正式契約、細かい例外の無断変更 |
+| Formal Detail Owner | 禁止事項、条件付き許可、例外、実行 Semantics、契約の正本 | あらゆる Concept の横断解説を強制 |
+| Role TOML | Developer / Reviewer / Designer 固有の判断視点、責務、相談と実装のモード、委譲選択を助ける説明 | 共通 Architecture 詳細のコピペ、別 Identity の権限付与を装う指示 |
+| Workflow Guide / Skill（任意） | 再現が必要な具体的反復手順・実行資産 | Source of Truth のすり替えや無条件な Workflow 強制 |
+| Planned / Reports | 未採用案・設計経緯・実験の結果と限界 | 正式に有効な規則のような命令 |
+
+新しい Concept Map の初期試作候補は **Application / CQ Execution / UI State**（UseCase、Query / Command、Nuxt AsyncData、SSR / Hydration、Watcher、Form、Error、State Lifetime）と **Context / Domain Ownership**（Context、Kernel / Capability、Domain、Repository、Infrastructure、Presentation）。将来必要なら **Agent Collaboration / Governance** や **Presentation State / Lifecycle** を追加する。1 Concept = 1 File は強制しない。既存 `docs/architecture-motivation.md` と重複する場合は新ファイルありきにせず既存文書の説明 Owner を見直す。
+
+Concept Map には、Central Question、Concept / Rationale、Relationship、Design Consequences、Formal Owner への参照、Non-goals を持たせる案。例えば QueryExecution の Concept から `architecture-rules.md`、`framework-rules.md`、`presentation-rules.md`、必要時の `coding-rules.md` へ接続する。Concept の「関係」は意味・判断の関係であり、禁止された Kernel → Capability 等の Source Dependency を緩めない。
+
+Summary の意図的な説明上の重複は認めるが、**規範の正本は一つ**に保つ。Formal Owner を変更する PR で対応する Root / Concept Map の陳腐化を同時に点検する。Link / Rule ID の静的検査と、契約の意味・例外を照合する Review を区別する。
+
+### 10.3 Root `AGENTS.md` の情報量と収録上限を再検討
+
+#75 の旧 Root **67,227 UTF-8 bytes** は初期 CLI Instruction に **先頭32,768 bytesのみ**収録され、短縮 Root **10,125 bytes** は全文収録された。しかし A旧→B短縮の5時間枠は **24→27pp**、D旧→G短縮は **18→18pp**。短縮による実利用枠節約も品質同等性も確認されていない。逆に旧 Root 優位を因果的に証明したわけでもない。
+
+このため **上限をなるべく使って初期の共通知識を充実させる**仮説を追加する。ただし「無意味な文章で上限を埋める」ことは目的としない。Root に残す候補は、Context / Kernel / Capability、Query / Command と Execution、Command の invocation-specific completion と aggregate Pending、`clear()` 非 cancellation、State-driven UI と Watcher の限定用途、Error cause / Zod HTTP Boundary、明示 Import・Domain-first Naming、Review の独立性、GitHub / Consultation-only の安全ガード等。
+
+| Root 試行案 | 概要 | 検証の焦点 |
+|---|---|---|
+| R0: #75 短縮 | 約10 KiB・Task-based Owner Routing | 初期全文収録と後続の必要 Detail 読込 |
+| R1: 32 KiB以内の Rich Root | 重要契約と設計関係を具体的に初期提示 | 規則の発見・判断品質・後続 Tool Read と Quota |
+| R2: `project_doc_max_bytes` 拡張 Root | 旧 Root 全文や最適化した約64 KiB超候補 | 全文収録と実効品質の変化、Context / Quota の負担 |
+| R3: 上記 Root + Concept Maps | B または D の知識導線を追加 | Summary が独立の価値を持つか |
+| 対照: 現行旧 Root | 67,227 bytes、32 KiB初期切断 | 実際の旧 Root 条件を維持した比較 |
+
+Codex の設定リファレンスには `project_doc_max_bytes` があり、通常の上限を増やす設定を **試行候補**にできる。旧 Root の67,227 bytesは 65,536 bytes（64 KiB）では収まらず、例えば `project_doc_max_bytes = 81920` を `.codex/config.toml` のトップレベルで試す案がある。**設定の採用・効果・Client 間の再現性は未検証**で、Home / Root / nested `AGENTS.md` 等の合計・設定の読み込まれ方を実 Session で確認する。最適 Root サイズは決め打ちしない。Root の初期収録、Owner の追加読込、契約遵守、品質、Quota は別指標。
+
+### 10.4 Agent TOML 活用案（共通 Root と別軸）
+
+現行 `.codex/config.toml` は Multi-Agent 有効化と同時数3、`.codex/agents/{developer,reviewer,designer}.toml` は主に `name`、`description`、`developer_instructions` を使用している。候補：
+
+| 設定 | 検討内容 | 留保 |
+|---|---|---|
+| `description` | 「どんなタスクで委譲すべきか」「委譲すべきでないか」を明確にし、役割選択を助ける | 実装上の強制的な Routing ではない |
+| `developer_instructions` | 各役割の専門的な判断視点・独立評価・確認観点を強化 | 共通 Detail をそのまま複製せず、現在の Permission / Isolation / Publication 契約を削除しない |
+| `model` | 必要な役割だけ適切なモデルを選ぶ比較 | Root 実験と同時に変えて因果を混同しない |
+| `model_reasoning_effort` | 深い Architecture Review と軽微作業で異なる設定を比較 | 高強度の常時固定が最適とは限らない |
+| `sandbox_mode` | 役割に応じた実効制約の検討 | 親 Session / Client の Sandbox・Approval が優先・再適用され得る。TOML は絶対的な権限境界ではない |
+| `mcp_servers` | Designer の実ブラウザ、必要な調査 Tool 等を役割別に整理 | 記述だけでは Tool は提供されない。権限・Context・Retry・Client 差を確認 |
+| `skills.config` | 反復 Workflow で必要な Skill の範囲を調整 | Formal Architecture Contract を Skill の内部に閉じ込めない |
+
+**Developer:** Application Meaning と Execution / Presentation の責務、テスト・形式的契約の更新、Designer と重なる SFC 編集の調整を考える。**Reviewer:** 独立した根拠形成、Contract / Security / Error / Concurrency / Regression、複数 Owner の交差影響、異論の有無と証拠、Early / Final SHA Verification を考える。**Designer:** `DESIGN.md` に基づく UX、Accessibility、実 Browser（Focus・Keyboard・Overflow・Loading / Error / Empty）、Application Semantics 変更の Developer との調整を考える。いずれも Role TOML の変更だけで GitHub App 権限を増やさない。
+
+Reviewer の `sandbox_mode = "read-only"` は特に注意。Review Target の共有 Checkout / Branch を変えない契約と、固定 SHA の一時 Clone / Worktree に書き込んで検証する能力を区別する。Sandbox を厳しくして `npm ci` / Test / Build の独立検証を阻害しない。実行時制約・承認・隔離は現行 Contract を守り、実機確認の後に調整する。最初は `description` と `developer_instructions` の質を評価し、モデル・Sandbox・Tool 構成は独立した比較軸にする。
+
+### 10.5 A〜G の「文書を何からどの順で読んだか」の事後調査案
+
+既存 #75 レポート §Local Session Tool Call 監査は、対象 Session に限定した **Document Path / Tool 名 / Timestamp / Role / Browser 診断候補**を抽出済み。例として B は委譲前の複数 Owner の `possible-read` を観測した。一方、`possible-read` や `search/partial` は **Path 言及・Command 形状からの推定**であって、全文受信・理解・遵守の証拠ではない。初期 Root 注入については別の独立 Reviewer が A〜G の収録範囲を確認している。
+
+**優先手順:** (1) A〜G の既存 Raw Session JSONL / Snapshot をユーザーのローカルで保全し、調査を始める前の状態を確定する。(2) Root / 子 Session ごとに時系列で Tool Call と Result を対応付け、実際に指定した File / Range / Command、成功・失敗・途中切断、初回参照と再参照を可能な範囲で抽出する。(3) Prompt の自動注入と Agent による能動的 Read を分離し、既存の公開集計と照合する。(4) なお不明な「なぜその文書を選んだか」「何を読み落としたと認識したか」を、開いている A〜G のチャットへ任意で同一質問として聞く。
+
+**Chat 質問は補助資料:** 本人の自己報告は Tool Trace より弱く、Compaction・記憶・終了後の追加対話で変わり得る。追質問による新規 Token / Quota と Log の混入を既存 Trial と混同しない。必要なら同一の短い質問を送り、回想と確実な Tool 証拠を区別させる。新たな質問に対する回答を、当時の未検証ログの代替としない。
+
+**公開範囲:** GitHub に Raw 会話、Tool Result 全文、ユーザーのローカルパス、Session ID、認証情報を掲載しない。公開は安全に要約した Trial 別の「自動注入／直接 Read 候補／読込成功を確認できた範囲／未検証」まで。現行 Collector が時系列の**完全な読込証明**を提供しているとは認定しない。汎用ログ解析ツールを先回りで追加せず、まず小さな調査で必要性を検証する。
+
+### 10.6 Reviewer 追加提案：localhost 待受テストと Sandbox Approval
+
+[#76 Reviewer 提案](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/76#issuecomment-6478072855)を検討に追加する。PR #72 の独立レビューでは、`server.listen(0, '127.0.0.1')` を使う6テストファイルが `listen EPERM: operation not permitted 127.0.0.1` で失敗。その他486件は成功し、同一 HEAD を承認された Sandbox 外で実行すると **39ファイル・637件成功**した。これは Node / Vitest の実 HTTP テストであり、Desktop Browser と CLI Chrome の選択だけでは解消しない。
+
+**提案する条件付き規則（未採用）:** 同一実行環境・Sandbox 設定で localhost 待受拒否が確認済みなら、対象コマンド・作業場所・必要性と既知制限を明示し、初回から所定の実行承認を申請する。権限エラーを再現するだけの「通常実行→既知 EPERM→再実行」を機械的に繰り返さない。環境・設定が変われば適用条件を再確認する。承認拒否時は迂回せず、実行不可の検証を明記する。
+
+- **Root:** 確認済み環境制限では無駄な失敗往復を避け、適切な実行承認を求める短い原則。
+- **Concept Map（必要なら）:** Browser UI 確認、Node HTTP Server Test、独立隔離環境、Sandbox / Approval の異なる責務と関係。
+- **Formal Owner:** `codex-orchestration.md` の独立検証手順を第一候補に、権限確認・拒否時・対象 SHA の不変性を持たせる。
+- **Non-goals:** `npm test` の永久無審査許可、Full Access 化、Sandbox の自動迂回、Reviewer の共有 Checkout 変更。Command Rules で `npm test` を許可することは「localhost 待受だけを開く」のと同義でない。任意の Test / Dependency Code の Sandbox 外実行を許す影響を区別する。
+
+### 10.7 実験設計・段階的導入（採用前の Plan）
+
+1. 現行 Root、Detail Owners、`architecture-motivation.md` の説明・規範・重複と参照関係を分類する。既存の決定・例外を消さない。
+2. Application / CQ Execution / UI State の **Concept Map 1件** を試作し、既存 Owner と実際に相互参照できるか評価。効果が弱ければ C（Rich Root 2階層）に戻る。
+3. Root の **現行旧版 / #75 短縮 / 32 KiB以内 Rich / 上限拡張 Rich** を比較する候補を作る。ただし設定・Root 情報量・Concept Map 有無・モデル / 推論強度を一斉に変えない。
+4. Role TOML の **Routing Description と Role-specific Judgment** を小さく改善する対案を作り、共通 Root の契約を二重保守していないか点検。モデル・Sandbox・MCP・Skills は別の試行へ分離する。
+5. A〜G の Read Trace をまずローカルログで事後検証。古い Chat への補足質問はログで分からない点だけに限定し、Trial 本体の計測から分離する。
+6. Reviewer の localhost Approval 提案を独立した運用改善として評価し、Client / Sandbox 環境条件を確認してから正式 Owner への導入要否を決める。
+7. 試行時は HEAD、同一 Task Scope、Reviewer の独立性、検証項目、Browser / Approval、Quota の開始前後 Snapshot、Root+子の Token、品質・再試行・人間介入を可能な範囲で固定・記録する。Collector → 必要なら Analyst の事後分析。#75 の7試行を同条件7反復とみなさず、巨大な8回目を機械的に追加しない。
+8. 方式決定後に、正式 Rules / Root / Role TOML / Config / Skills へ **別 Scope で**反映する。#75 Draft を現時点でマージ・Ready 化しない。#76 Draft は設計候補・実験設計の記録として維持する。
+
+**未決のまま維持する事項:** Root の最適サイズ・`project_doc_max_bytes` の有効値 / Client 別適用、Summary の有無と粒度、A〜E からの選択、TOML の具体的変更、Analyst 導入、Desktop Browser の優位性、A〜G の文書読込の実態、localhost Approval の正式規則化、#75 の採用判断。上記は既存 §8 の未決事項を拡張する記録であり、採用宣言ではない。
