@@ -38,7 +38,7 @@ flowchart TD
     CSTATE -.->|"watch"| REACT
 ```
 
-**図の意味:** 実線は UseCase → Execution → Reactive State → 宣言的UIの適応、破線はUseCase背後の通信とWatcherによる命令的UI操作を表す。**Query と Command は内部実装の仕組みを無理に共通化しない。** UI vocabularyは可能な範囲で揃えるが、Commandの各invocation completionとaggregate pending、QueryのAsyncData semanticsは維持する。
+**図の意味:** 実線は UseCase → Execution → Reactive State → 宣言的UIの適応、破線はUseCase背後の通信とWatcherによる命令的UI操作を表す。 Repository / Infrastructure 通信は必要なUseCaseでのみ利用する任意の接続で、UseCaseがHTTP DTOやTransportを直接所有することは意味しない。**Query と Command は内部実装の仕組みを無理に共通化しない。** UI vocabularyは可能な範囲で揃えるが、Commandの各invocation completionとaggregate pending、QueryのAsyncData semanticsは維持する。
 
 一方、UI から見た語彙 は、意味を歪めない範囲で揃える。
 
