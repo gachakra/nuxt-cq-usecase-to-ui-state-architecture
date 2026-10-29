@@ -9,6 +9,7 @@
 - Presentation / Form / ViewModel / PageModel / State scope: `docs/agent/presentation-rules.md`
 - Designer Agent の Interaction / User Flow / Visual Consistency / UX 評価方針: `DESIGN.md`
 - TypeScript / Vue / Nuxt の記述、命名、Formatting、Module Design: `docs/agent/coding-rules.md`
+- README / Architecture / Agent / Planned / Report の図表・Mermaid・文章の整合: `docs/agent/documentation-rules.md`
 - Coordinator / Multi-Agent の委譲、独立 Review、検証計画、GitHub 操作前の役割・権限: `docs/agent/codex-orchestration.md`
 
 関連領域を変更する場合は、実装前に該当文書を確認すること。

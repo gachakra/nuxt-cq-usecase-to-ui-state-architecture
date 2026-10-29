@@ -10,19 +10,21 @@ UseCase は Query と Command に分かれますが、どちらも Reactive Stat
 
 Query と Command では、求められる キャッシュ / 再利用 / 実行特性 が異なります。それぞれに適した実行方式を維持しながら、`data` / `error` / `status` / `isPending` を持つ Reactive State として UI へ接続します。
 
-```text
-Communication / Transport / DTO Schemas
-(通信・送受信スキーマなど、UseCase の背後で扱う詳細)
-        ↑
-Imperative Command / Query UseCases
-(取得・状態変更を行う命令的な UseCase)
-        ↓
-Reactive Execution State
-(取得データ・通信や処理のエラー・実行状態)
-        ↓
-Declarative UI
-(状態に応じて表示を決める UI)
+```mermaid
+flowchart TD
+    QUERY["QueryUseCase<br/>imperative read operation"] --> QEXEC["createQueryExecution<br/>Nuxt AsyncData-backed"]
+    COMMAND["CommandUseCase<br/>imperative mutation request"] --> CEXEC["createCommandExecution<br/>Custom CommandExecution"]
+    QUERY -.->|"Promise-based I/O via Repository"| IOB["Infrastructure / Transport<br/>HTTP DTO + Zod boundary"]
+    COMMAND -.->|"Promise-based I/O via Repository"| IOB
+    QEXEC --> QSTATE["Reactive Query State"]
+    CEXEC --> CSTATE["Reactive Command State"]
+    QSTATE -->|"computed / template"| UI["Declarative UI"]
+    CSTATE -->|"computed / template"| UI
+    QSTATE -.->|"watcher"| REACTION["Imperative UI reaction<br/>toast / navigation / refresh"]
+    CSTATE -.->|"watcher"| REACTION
 ```
+
+図の実線は UseCase の Execution への適応と State から UI への接続、破線は UseCase 背後の通信と UI reaction を示します。 破線の Repository / Infrastructure I/O は **必要な場合に限る任意の接続**であり、すべての UseCase に Repository や HTTP Transport が必須という意味ではありません。UseCase は HTTP DTO を直接所有せず、通信が必要なら Repository / Infrastructure Boundary に委ねます。Query と Command の Execution は内部実装を統一せず、Watcher は表示用 State の複製ではなく命令的な UI 操作のために使います。詳細は [CQ UseCases and Execution](docs/architecture/03-cq-usecases-and-execution.md) を参照してください。
 
 同時に、フロントエンドで散らかりがちな責務を、その意味と役割に沿って整理し、それぞれを適切な場所へ配置します。
 
@@ -635,6 +637,8 @@ app/ui/pages/index.vue
 現在の旅行プラン領域は仮実装です。Context / Kernel の境界を保ったまま、実際のプロダクト定義に応じて Kernel や Capability を追加します。
 
 ## Documentation（ドキュメント）
+
+図・フローチャート・Sequence / State Diagram・比較表を、Architecture の意味と判断を読み取りやすくするために積極的に活用します。README、正式仕様、横断的な設計文書、Agent規則、Planned、Reportで、改善できる箇所を見つけたときに段階的に図表化します。**図は正式なContractの代用ではなく、文章・コード例・Invariantと併用**し、矢印や状態の意味を明示します。MarkdownではMermaidを第一候補とし、詳細は [Documentation Rules](docs/agent/documentation-rules.md) に記録しています。
 
 - [Architecture Motivation](docs/architecture-motivation.md) — なぜこの Architecture が必要なのか
 - [Architecture Specification](docs/architecture/README.md) — 構造 / Context / CQ Execution / Presentation / Transport / Error / Logging などの 現在の仕様

@@ -15,6 +15,7 @@
 | [Framework Rules](framework-rules.md) | Nuxt / Vue に関する規則 | 実装担当 |
 | [Presentation Rules](presentation-rules.md) | UI / Presentation の責務と状態利用 | Developer・Designer |
 | [Coding Rules](coding-rules.md) | 命名、Import、実装規約 | 実装担当 |
+| [Documentation Rules](documentation-rules.md) | README / Architecture / Agent / Planned / Report の図表・Mermaid、段階的改善、Semanticsの正確性 | Architect・Developer・Reviewer・Designer |
 
 共通の入口はリポジトリ直下の [AGENTS.md](../../AGENTS.md) です。 Designer の UX 判断基準はルートの [DESIGN.md](../../DESIGN.md) に集約し、Codex の役割 / GitHub 権限と Presentation の実装規約とは分離します。アプリケーションの確定した設計仕様は [Architecture Specification](../architecture/README.md) を参照します。**本ディレクトリの運用文書は、確定済みのアーキテクチャ契約を上書きしません。**
 
