@@ -56,20 +56,30 @@ flowchart TD
 
 ## 4. Initial vertical slice: repeatable local collection
 
-最初の作業対象は **L0: 同一の旧Root内容 / 固定SHAで`project_doc_max_bytes`だけを比較**する。L1（Rich Root内容）・L2（Concept Map）・L3（Role TOML）は、複数の独立変数を同時変更せず順次評価する。設計背景は[PR #76](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/76)のPlanned §12〜15を参照（このBranchへ文書再編を取り込む意味ではない）。
+最初の作業対象は **L0: 同一Root内容で`project_doc_max_bytes`だけを比較**し、続けて **L1: 同一容量でRich Root本文だけを比較**する。L2（Concept Map）・L3（他Role TOML）は別の意思決定・実験とし、一度に混ぜない。設計背景は[マージ済みPR #76](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/76)のPlanned §12〜15。PR #78の正式な適用先はこの文書、`AGENTS.md`、`.codex/config.toml`である。
+
+### #78内の固定された比較地点（実測ではない）
+
+| Trial | 固定Commit | Root UTF-8 bytes / blob | Config |
+|---|---|---|---|
+| **L0-A** | [`c51faf9`](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/commit/c51faf92db75978795030eb3ec4d53b17d14306c) | **67,980** / `c3fe3fe6` | 容量指定なし（既定値候補） |
+| **L0-B / L1-A** | [`2d001e0`](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/commit/2d001e09d8bbd13ddcbcfc9f0da4c86af918b1db) | **67,980** / `c3fe3fe6` | `project_doc_max_bytes = 98304` |
+| **L1-B** | [`8444571`](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/commit/8444571e0a2f4be75bda2a7ea89cd7ba7bbdac19) | **72,200** / `2bc2b565` | 同じ`98304` |
+
+**確認済みの静的事実:** L0-A/BはGitHub上の`AGENTS.md` Blob SHAが一致する。L1-A/BはConfigのテキストが一致する。BytesはRoot本文のUTF-8サイズ。**実効初期注入Bytes・個人設定によるOverride・Token / Quota / Qualityは未計測**。比較は固定Task/Role/Model・環境・Global/Nested文書・承認/Browser条件を揃えた別のTarget Sessionで行い、Analyst自身の推論と記録は区別する。過去のA〜Gや#75のTrialを同一条件の反復とはみなさない。
 
 **実施手順:**
 
 1. **Preflight:** 対象Repository/Commit SHA、旧Rootの固定Bytes、Client/Model/Role/CWD、Global/Nested `AGENTS.md`、実効Codex設定・Sandbox/Approval、比較するTask・Reviewer Scopeを記録。入力元が欠ける場合は実験可否を判断する。
 2. **Collection setup:** セッションJSONLと、既存の[`scripts/codex-metrics.mjs`](../../scripts/codex-metrics.mjs)（必要なら`--local-only`）を確認。`CODEX_HOME`、`--repo-dir` / `--extra-repo-dir` の対象を固定。ローカル出力（例: `.codex-metrics/`）へ保存し、秘密情報をGitHubへ公開しない。
-3. **Trial boundary:** Before Snapshotを対象実験の直前、After Snapshotを終了直後に非AIの操作で取得する。収集元のRevision・生成時刻・対象Session集合を残し、**同Sessionを後日再開したログを過去Trialへ混ぜない**。Collectorが時刻・Session境界を提供できなければ推定不能として明示する。
+3. **Trial boundary:** Analystは事前に比較条件を固定し、Target Window中は原則推論せず、Before Snapshotを対象実験の直前、After Snapshotを終了直後に非AIの操作で取得する。収集元のRevision・生成時刻・対象Session集合を残し、**同Sessionを後日再開したログを過去Trialへ混ぜない**。Collectorが時刻・Session境界を提供できなければ推定不能として明示する。
 4. **Local validation:** Eventの採取範囲、Scope一致、継承履歴、Root/Child/Roleの根拠、欠損・重複、Read Callと実際に取得できたResultの差を確認。Full read・Rule遵守・理解をTool Call回数から推定しない。
 5. **Analysis/report:** Target TokenとAnalyst Tokenを別集計、Quotaはアカウント水準の前後観測として記録。初期注入量・切断位置・Formal Ownerへの到達と正しい適用・品質Gateを区別し、言える結論だけを書く。
 
 **いま利用できる機構と未実装を分ける:**
 
 - 現在の`main`にある`scripts/codex-metrics.mjs`は、利用可能なローカルCodexログとGitHub履歴の非AI集計を行う。`--local-only`でローカルのみ実行可能。使用方法・前提は[Codex Metrics](codex-metrics.md)が正本。
-- [PR #76](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/76)には歴史的A〜GのQuota/Document Traceスクリプトがあるが、**このBranchの`main`基点に存在すると仮定しない**。必要になれば承認済みの独立PRで安全に取り込む。
+- [マージ済み#76](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/76)の`scripts/codex_pr72_quota_reconstruct.py`と`scripts/codex_pr72_document_read_trace.py`はこのBranchに存在する。ただし**過去のA〜G Collector Snapshotに特化した履歴再現用**であり、新しいL0/L1 Trialに対する汎用の自動Collectorとみなさない。使う場合は入力形式・時間境界・適用範囲を検証する。
 - **Analyst TOML・本書だけでは自動Before/After収集は起動しない。** Analystが直接実行できる環境なら既存非AI Scriptを使う。別チャットからローカルログへアクセスできない、または実験終了時の自動トリガーがない場合は、そのBlockerと必要な最小の計測Adapterを報告する。実際に収集できないデータを取得済みと主張しない。
 - Hook/常時監視/全面的なTelemetry/OS権限変更は初期導入の対象外。最初の実験で必要と分かった最小Adapterだけ別途検討する。
 
