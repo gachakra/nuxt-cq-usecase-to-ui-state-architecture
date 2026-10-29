@@ -107,6 +107,9 @@ class QuotaReconstructionTests(unittest.TestCase):
             }
             for name, ids in snapshots.items():
                 (experiments / name).write_text(json.dumps({
+                    "generated_at": (
+                        self.start + timedelta(minutes=2 if name == "01-after-old.json" else -1)
+                    ).isoformat(),
                     "codex": {"sessions": [{"id": item} for item in ids]}
                 }), encoding="utf-8")
             path = sessions / f"rollout-2026-10-28T07-00-00-{sid}.jsonl"
@@ -136,6 +139,66 @@ class QuotaReconstructionTests(unittest.TestCase):
             self.assertNotIn(private_marker, published)
             self.assertNotIn(str(root), published)
             self.assertTrue(report["warnings"])  # B-G snapshots are intentionally absent.
+
+
+    def test_resumed_session_does_not_change_fixed_snapshot_trial(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            experiments = root / "experiments"
+            sessions = root / "codex" / "sessions" / "2026" / "10" / "28"
+            experiments.mkdir()
+            sessions.mkdir(parents=True)
+            sid = "00000000-0000-0000-0000-000000000111"
+            for name, ids, minute in (
+                ("00-before.json", [], -1),
+                ("01-after-old.json", [sid], 2),
+            ):
+                (experiments / name).write_text(json.dumps({
+                    "generated_at": (self.start + timedelta(minutes=minute)).isoformat(),
+                    "codex": {"sessions": [{"id": item} for item in ids]},
+                }), encoding="utf-8")
+            path = sessions / f"rollout-2026-10-28T07-00-00-{sid}.jsonl"
+
+            def event(minute, value):
+                return json.dumps({
+                    "timestamp": (self.start + timedelta(minutes=minute)).isoformat(),
+                    "type": "event_msg",
+                    "payload": {"type": "token_count", "rate_limits": {
+                        "primary": {"used_percent": value, "window_minutes": 300,
+                                    "resets_at": self.reset}}},
+                })
+
+            # The before snapshot has already been taken; an event at -2 is
+            # outside the historical window, just like a later resumed chat.
+            path.write_text("\n".join((event(-2, 91), event(0, 0), event(1, 24))) + "\n",
+                            encoding="utf-8")
+            first = quota.reconstruct(experiments, root / "codex")
+            with path.open("a", encoding="utf-8") as handle:
+                handle.write(event(20, 40) + "\n")
+            second = quota.reconstruct(experiments, root / "codex")
+            self.assertEqual(first["trials"]["A"], second["trials"]["A"])
+            result = second["trials"]["A"]["windows"]["300m"]
+            self.assertEqual(result["samples"], 2)
+            self.assertEqual(result["observed_change_pp"], 24)
+            self.assertEqual(second["trials"]["A"]["window_end_utc"],
+                             (self.start + timedelta(minutes=2)).isoformat(timespec="seconds"))
+
+    def test_invalid_capture_time_skips_trial_instead_of_scanning_to_present(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            experiments = root / "experiments"
+            (root / "codex" / "sessions").mkdir(parents=True)
+            experiments.mkdir()
+            for name, data in (
+                ("00-before.json", {"generated_at": "2026-10-28T07:00:00Z"}),
+                ("01-after-old.json", {"generated_at": "not a timestamp"}),
+            ):
+                (experiments / name).write_text(json.dumps({
+                    **data, "codex": {"sessions": [{"id": "not-a-real-session"}]}
+                }), encoding="utf-8")
+            report = quota.reconstruct(experiments, root / "codex")
+            self.assertNotIn("A", report["trials"])
+            self.assertTrue(any("invalid collector time window" in w for w in report["warnings"]))
 
 
 if __name__ == "__main__":
