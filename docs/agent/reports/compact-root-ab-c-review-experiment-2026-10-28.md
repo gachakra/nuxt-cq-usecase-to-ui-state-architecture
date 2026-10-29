@@ -304,7 +304,7 @@ G の Usage Event は **2026-10-29 00:30:13～00:44:30 JST**（最初と最後�
 4. **Root 短縮の運用可能性・Token 効率・利用枠消費を分けて判断する。** Owner Routing に沿う参照候補は短縮 Root の各 Trial で観測された。Total Input は A→B/C、D→E/F では増加し、D→G は **−2.68%**。しかし利用枠の使用率は **A→B：5時間枠24→27pp、D→G：18→18pp** であり、**安定した利用枠節約・Token 最適化・レビュー品質同等性の達成とは結論付けない**。
 5. **初期注入の確認済み範囲と残留 Gate:** 後続の独立 Reviewer により、**今回の7 CLI Root Session の初期 `AGENTS.md` メッセージ**について、旧版の32,768 bytes での切断と短縮版の全文収録が確認された。これは Root 注入の当該条件における限定的証拠であり、**Owner 文書の必要時点での全文読込、理解・遵守、Developer / Designer 単独 Role、nested cwd、他クライアント、GitHub mutation 前の Must Read 履行は未確認**。必要なら委譲人数・検証 Scope・入力ファイル・Browser 承認条件を固定した小規模比較で影響を分離する。Token を減らすために検証・独立性・契約を機械的に削らない。
 
-関連: [PR #75](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/75) / [PR #72](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/72) / [Compact Root 移行証跡](../../plans/agent-instruction-migration/compact-root-implementation.md) / [前日の Token 調査](codex-token-investigation-2026-10-27.md)。
+関連: [PR #75](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/75) / [PR #72](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/72) / [Compact Root 移行証跡](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/blob/f84471b18d4cf0fb33a26ee73a33bb871c8782c3/docs/plans/agent-instruction-migration/compact-root-implementation.md) / [前日の Token 調査](codex-token-investigation-2026-10-27.md)。
 
 
 ---
