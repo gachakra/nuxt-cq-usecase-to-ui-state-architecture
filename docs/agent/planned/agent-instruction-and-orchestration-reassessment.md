@@ -489,3 +489,41 @@ flowchart TD
 - **Visualization quality:** 表や図がGitHubで読め、矢印・条件・例外・注記が正確であることを確認。未描画のものを描画確認済みとしない。
 
 **現在の結論:** §13 の文書構造は**採用済みの設計方針**。本節の図表利用も**正式なDocumentation表現方針**。一方、Rootの再設計・上限拡張の実行・Concept Mapの具体化・Analystの採用・新Agent運用変更は **Review と必要な追加検証を待つ**。#75 / #76 のDraftを維持し、別の採用決定があるまで既存Agent運用を変更しない。
+
+---
+
+## 15. 独立2レビューへの対応と実験設計の精緻化（2026-10-29）
+
+> **Status: 指摘への修正と検証計画の追記。** [分身 Architect の Review](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/76#issuecomment-6490516613) と [単独 Reviewer の Review](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/76#pullrequestreview-5694262818) を受けた。両者は §13 の方針を概ね支持したが、正式契約の表現・歴史的試行境界・リンク切れを指摘した。修正後の再ReviewやL0〜L3の品質・Quota改善が検証済みという意味ではない。
+
+### 15.1 P2 / P3 修正
+
+| 優先度 | 指摘 | 対応 |
+|---|---|---|
+| P2 両者 | Documentation Rule が Kernel → Kernel の条件付き許可を欠落 | [Documentation Rules](../documentation-rules.md)で、Capability → Kernel は許可、Kernel → Capability は禁止、必要な Kernel → Kernel の公開Domain Concept参照は正式 [Architecture Rules §3](../architecture-rules.md#3-context-boundary) の条件に従い許容とした。Capability → Capability は未採用のPlanned Proposalのまま |
+| P2 Reviewer | 過去Trialに同一Sessionの後続会話を含めてしまう | [Quota Script](../../../scripts/codex_pr72_quota_reconstruct.py) と [Document Trace Script](../../../scripts/codex_pr72_document_read_trace.py)でCollectorのBefore/After `generated_at` を用い、`before < event <= after` に固定。境界欠落・逆転ではTrialをSkipしてWarningを出す。最初のToken EventをRead Traceの開始に使わない |
+| P3 Reviewer | 移植レポートの#76で解決しない相対リンク | [Report](../reports/compact-root-ab-c-review-experiment-2026-10-28.md)の証跡を#75固定Commitの絶対URLへ修正 |
+| 非Blocker | UseCaseからInfrastructureへの破線が必須依存に見える | トップREADMEとArchitecture入口の図の説明で、Repository/Transportは必要に応じた背後のI/OでありUseCaseの必須Scaffoldではないと明記 |
+| 非Blocker | Root / Concept Map / Formal Owner の説明的重複のDrift | Formal Owner変更時に関連Root / Concept Map / 図を **要更新・確認済み変更不要・未確認** と分類する軽量Reviewを[Documentation Rules](../documentation-rules.md)に追加 |
+
+**Regression:** [Quota Test](../../../tests/scripts/test_codex_pr72_quota_reconstruct.py) / [Document Trace Test](../../../tests/scripts/test_codex_pr72_document_read_trace.py)に、After Snapshotを固定したまま後続の同Sessionイベントを追記しても過去Trial結果が変化しない合成ケースを追加。終了後に到達したTool Resultは当時の取得結果として計上しない。変更コードを実ユーザーのRaw A〜Gログで再解析したわけではなく、既存の公開レポート数値は再確定していない。
+
+**限界:** Collectorの生成時刻は厳密なAgent開始・終了ではなく、観測境界の近似。並行Session、ログ時刻・収集時刻の誤差、継承履歴、終了時点にまだ完了していない処理は別に考慮する。Trialを固定しても、Quota ppのAccount-wide性や文書到達・理解の推論限界は残る。
+
+### 15.2 Concept Map の導入条件
+
+**Ownerが複数あるだけではMapを必須にしない。** 導入価値があるのは、(a)必要な契約を発見するのが非自明、(b)複数Invariantの組み合わせで初めて正しい設計判断になる、(c)SSR / watcher / Form / Error / Cache等で過去に部分的な判断ミスがある、(d)初見の設計者に変更影響と反例を伝える必要がある場合。
+
+最初は **1つのDecision Question**（例: Query DataのSSR/Hydration、Form Replacement、Watcher ReactionをいつDeclarative/Imperativeに分けるか）を題材とする。候補Mapの最小構成は `Central Question / Why Concepts Interact / Key Constraints & Counterexamples / Multiple Formal Owner Links / Non-goals`。リンク集だけにも第二のNormative Ownerにもせず、既存 [Architecture Motivation](../../architecture-motivation.md)を再利用できるか先に確認する。意味が増えなければ Rich Root → Formal Ownerの直接経路を維持する。
+
+### 15.3 L0〜L3 と実験の追記
+
+- **L0:** 旧Rootの固定SHA/同一Bytesで上限のみ32KiB → 80/96KiBへ変更。最初に実効注入Bytes / 切断位置を検証し、品質・Quota改善とは区別。Global / Nested AGENTS、cwd、Client、Trust、実効Configを記録。
+- **L1:** Full-injected旧Root vs Rich Root。Model、Role、Task SHA、Scope、Browser/Approval等を可能な範囲で固定し、Rich Rootが必ず勝つとは考えない。
+- **L2:** 事前に具体的な横断判断と正しいFormal Owner・Invariant・反例を定義。**Mapが存在 / 提供 / 実際に読まれた / 判断に適用された**を分けて観測。未読Trialを恣意的に除外せず、Mapの提供効果と利用時の効果を分ける。保守価値が小さければ2階層のままでよい。
+- **全比較:** 質のGate・終了条件・比較順・反復・計測期間を事前固定。Tokenと5時間/週間Quota ppを別指標とし、整数ppの解像度以下の差を1試行で断定しない。Browser / Approval、Human Intervention、再試行、独立欠陥発見、Tool切断、Root / Childの履歴継承を交絡として記録する。
+- **別軸:** Role TOML（L3）、Analyst、Desktop Browser、Node localhost待受の実効権限を文書構造変更と混ぜない。既知のlocalhost失敗での無駄な再試行回避は、無審査の権限拡張とは別の検討事項。
+
+### 15.4 Review境界
+
+2件のReviewは元のHEAD `c52bc48` を対象とする。この追記とスクリプト修正が**再レビュー済みとは主張しない**。今回の変更ではRoot/Role TOMLの再構成、Codex Config、Workflow、App Code、GitHub権限は変更していない。#75と#76のDraft、Root容量・Concept Map・Analystの実運用未採用を維持し、修正HEADでのFocused Reviewが必要なら別に実施する。
