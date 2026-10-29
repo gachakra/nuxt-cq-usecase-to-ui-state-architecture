@@ -11,6 +11,7 @@
 | [GitHub Operations（移行準備）](github-operations.md) | Branch 命名、PR ごとの公開許可、Bot / Workflow、PR Lifecycle / Comment / Review の恒久的な操作契約。現行 Root と原文照合中 | Coordinator・Developer・Reviewer・Designer |
 | [GitHub App / Bot 移行](codex-github-app-migration.md) | Develop / Design の現行経路、実操作の検証記録、旧 Dev 経路の廃止と Actions 設定の後処理 | Repository 管理者・Coordinator |
 | [開発体制の定量計測](codex-metrics.md) | 追加の AI 推論を使わない Codex / GitHub 集計、実行コマンド、比較方法、計測の限界 | Architect・運用担当 |
+| [Independent Analyst](analyst.md) | ユーザー起動の独立計測Agent。既存Collector実行、Before/After、Target/Analystコスト分離、証跡・権限の契約 | Analyst・Architect・Coordinator |
 | [Architecture Rules](architecture-rules.md) | Domain / Application の設計原則 | 実装担当 |
 | [Framework Rules](framework-rules.md) | Nuxt / Vue に関する規則 | 実装担当 |
 | [Presentation Rules](presentation-rules.md) | UI / Presentation の責務と状態利用 | Developer・Designer |
@@ -23,6 +24,7 @@
 Codex のカスタムエージェント定義と GitHub Bot 用 workflow / helper は PR #47 で導入しました。PR #55 では Coordinator から Developer / Designer へ委譲し、実際の GitHub App 操作を確認して旧 Dev 経路を廃止しています。設定ファイルの存在と、未検証のクライアント特性は区別します。
 
 - **実装済み**：3役の Agent 定義、役割別 GitHub 投稿経路、ローカル集計コマンドと単体テスト。Developer は `cdx-develop*` に統一し、旧設定への fallback を持ちません。
+- **追加の役割定義（独立運用が原則）**：`.codex/agents/analyst.toml` と [Analyst運用契約](analyst.md)。これはCodexのCustom Subagent定義として解釈されるため、**独立Root Sessionへの自動適用・自動起動を意味しません**。Coordinatorによる起動はユーザーの明示指示まで禁止。ログ実収集・独立Sessionでの動作検証はまだ未実施です。
 - **実操作を確認済み**：Develop / Design の Commit / Push、Develop の PR タイトル更新・新規 Draft PR 作成・Close、Design の COMMENT Review と保護パス拒否。実行・actor・対象 commit の証拠と、実施していない操作は [移行記録](codex-github-app-migration.md) に記載しています。
 - **管理者の後処理**：Cleanup の main 反映と旧 revision の利用停止を確認してから、不要な旧 Actions 設定を廃止します。Secret 値を Agent に渡しません。
 - **未検証の運用特性**：複数 PR をまたぐ Subagent Thread の継続、利用クライアントごとの Browser / Tool 提供、効果測定の有効性。Reviewer の行動上の読み取り専用指示を OS の書き込み禁止と混同しません。
