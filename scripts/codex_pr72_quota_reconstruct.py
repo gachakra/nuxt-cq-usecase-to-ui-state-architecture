@@ -50,6 +50,13 @@ def parse_time(value: Any) -> datetime | None:
         return None
 
 
+def snapshot_time(snapshot_path: Path) -> datetime | None:
+    """Return collector snapshot generation time; missing/naive times are not bounds."""
+    with snapshot_path.open(encoding="utf-8") as file:
+        report = json.load(file)
+    return parse_time(report.get("generated_at"))
+
+
 def session_ids(snapshot_path: Path) -> set[str]:
     with snapshot_path.open(encoding="utf-8") as file:
         report = json.load(file)
@@ -60,7 +67,11 @@ def session_ids(snapshot_path: Path) -> set[str]:
     }
 
 
-def inspect_rollout(rollout_path: Path) -> list[dict]:
+def inspect_rollout(
+    rollout_path: Path, *,
+    start_at: datetime | None = None,
+    end_at: datetime | None = None,
+) -> list[dict]:
     """Extract only rate-limit metadata from JSONL; do not serialize messages.
 
     Never return an event payload to the caller: even unrelated token_count
@@ -84,6 +95,12 @@ def inspect_rollout(rollout_path: Path) -> list[dict]:
                 observed_at = parse_time(event.get("timestamp"))
                 limits = payload.get("rate_limits")
                 if observed_at is None or not isinstance(limits, dict):
+                    continue
+                # Collector Before/After snapshots fix the historical trial
+                # window. A resumed conversation must never extend the trial.
+                if start_at is not None and observed_at <= start_at:
+                    continue
+                if end_at is not None and observed_at > end_at:
                     continue
                 for slot in ("primary", "secondary"):
                     window = limits.get(slot)
@@ -154,6 +171,7 @@ def summarize_window(readings: list[dict]) -> dict:
 def reconstruct(experiment_dir: Path, codex_home: Path) -> dict:
     """Return sanitized, account-level observations for the fixed A-G set."""
     selected: dict[str, str] = {}
+    bounds: dict[str, tuple[datetime, datetime]] = {}
     trials: dict[str, dict] = {}
     warnings: list[str] = []
     for name, before, after in TRIALS:
@@ -162,8 +180,19 @@ def reconstruct(experiment_dir: Path, codex_home: Path) -> dict:
         if not previous.is_file() or not current.is_file():
             warnings.append(f"{name}: missing collector snapshot")
             continue
+        start_at = snapshot_time(previous)
+        end_at = snapshot_time(current)
+        if start_at is None or end_at is None or start_at >= end_at:
+            warnings.append(f"{name}: missing or invalid collector time window; trial skipped")
+            continue
         new_ids = session_ids(current) - session_ids(previous)
-        trials[name] = {"collector_session_count": len(new_ids), "windows": {}}
+        bounds[name] = (start_at, end_at)
+        trials[name] = {
+            "collector_session_count": len(new_ids),
+            "window_start_utc": start_at.isoformat(timespec="seconds"),
+            "window_end_utc": end_at.isoformat(timespec="seconds"),
+            "windows": {},
+        }
         if not new_ids:
             warnings.append(f"{name}: no new collector-selected sessions")
         for sid in new_ids:
@@ -182,7 +211,11 @@ def reconstruct(experiment_dir: Path, codex_home: Path) -> dict:
         if sid is None:
             continue
         found[sid] += 1
-        by_trial[selected[sid]].extend(inspect_rollout(rollout))
+        trial_name = selected[sid]
+        start_at, end_at = bounds[trial_name]
+        by_trial[trial_name].extend(inspect_rollout(
+            rollout, start_at=start_at, end_at=end_at
+        ))
     if any(count == 0 for count in found.values()):
         warnings.append("Some collector-selected sessions lacked local rollout logs")
 
@@ -201,9 +234,11 @@ def reconstruct(experiment_dir: Path, codex_home: Path) -> dict:
             warnings.append(f"{name}: no rate-limit samples available")
     return {
         "purpose": "PR #72 A-G historical quota observations; not account billing",
-        "method": "Collector-selected sessions; token_count.rate_limits metadata only",
+        "method": "Collector-selected sessions and snapshot generated_at trial bounds; token_count.rate_limits only",
         "caveats": [
-            "First sample is after work begins, not a pre-execution baseline.",
+            "Trial window is (before.generated_at, after.generated_at]; events outside are excluded.",
+            "Missing/invalid snapshot timestamps skip the trial; no unbounded fallback.",
+            "First usage sample can be later than work start; this is not an exact pre-execution baseline.",
             "used_percent is account-level and may include other activity.",
             "Integer percent readings hide sub-1pp changes and may be rounded.",
             "Reset detection uses a 60-second drift heuristic, NOT a product contract.",
@@ -243,6 +278,7 @@ def render_markdown(report: dict) -> str:
         "",
         "### Important limits",
         "",
+        "- Events outside the Before/After collector snapshot window are excluded.",
         "- Initial usage before the first event can be missing.",
         "- No reset detected is not a product-level guarantee.",
         "- Concurrent account usage must be checked independently.",
