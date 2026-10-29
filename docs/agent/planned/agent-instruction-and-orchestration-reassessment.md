@@ -327,3 +327,82 @@ Reviewer の `sandbox_mode = "read-only"` は特に注意。Review Target の共
 今回のスクリプトを恒久的な計測基盤とみなさず、正式導入時に **自動注入 vs 能動的 Read、親の継承履歴 vs 子の独立操作、Tool Call vs Result、単一文書 vs 複合コマンド、切断の発生 vs 各文書への実際の到達範囲**を分離する。特に `result_character_count` は **Tool Result 全体**であり、個々の文書に配賦しない。依存する Codex JSONL Schema と Client の差、ログ欠落、Role 不明、Snapshot の境界を明記する。
 
 **今回の比較は、旧 Root と短縮 Root の優劣、Quota 削減、レビュー品質の同等性を証明しない。** 個別 Tool Output の切断と `AGENTS.md` の初期自動注入上限も別問題。Analyst へ統合する時期・汎用 API・追加の運用フックは未決であり、この Commit では新しい Agent や権限を有効化しない。
+
+---
+
+## 12. A〜G Document Read Trace を踏まえた文書 Architecture の改訂案（2026-10-29）
+
+> **Status: Proposed / 未採用。** §10 の A〜E / Root R0〜R3 を破棄せず、今回の追加実測で優先順位と評価観点を更新する。**この節の追加では `AGENTS.md`、`.codex/config.toml`、Role TOML、Formal Owner、権限を変更しない。** #75 / #76 の Draft を維持する。
+
+### 12.1 実測が更新した判断
+
+[#75 由来の比較レポート＋#76 文書トレース追補](../reports/compact-root-ab-c-review-experiment-2026-10-28.md)では、A〜Gの24 Session / 146 Tool Call参照候補から、子Sessionが継承したと判定できる22件を区別し、**124件の独立した参照候補**を確認した。Tool Result全体の出力切断文字列が検出されたものは **43件**。特に D旧Rootは11件中4件、G短縮Rootは14件中10件の切断兆候がある。A旧24件 / B短縮25件のように、**Root短縮が必ず大量の後続Readを引き起こすという単純な構図も観測されない**。一方で各 Tool Call の文書単位到達範囲、内容理解、独立した欠陥発見の差はまだ測定できない。
+
+この結果から、次の3つを**別の設計変数**とする必要がある。
+
+1. **Instruction Placement:** Rootに何を初期提供し、Role TOML / Concept Map / Formal Ownerに何を残すか。
+2. **Instruction Delivery:** `project_doc_max_bytes`、Global / Project / Nested `AGENTS.md`、Client / Worktree / Trust条件により何バイトが実際に注入されたか。
+3. **On-demand Document Retrieval:** Tool Callのファイル読込、部分取得、検索、複合コマンド、結果の切断、再取得、親履歴の継承。**初期注入上限と Tool Output の切断は別問題**。
+
+#75 の「短縮すればQuota節約」という目的は実証されていない。これに加え、**「階層を増やせば参照が必ず効率化される」も未実証**。根拠のない強制3ホップではなく、用途別の読込経路を試す。
+
+### 12.2 更新された第一候補：Rich Root + Selective Routing + Optional Concept Maps
+
+```text
+Codex Instruction Delivery / Config  [容量は独立に検証]
+    └─ Rich Root AGENTS.md              [共通意味・不変条件・安全ガード・必要時の導線]
+          ├─ Narrow / explicit task ────────→ Formal Detail Owner
+          ├─ Cross-cutting architecture ────→ Concept Map ─→ multiple Formal Detail Owners
+          └─ Privileged GitHub operations ──→ Github Operations formal Owner (direct Must Read)
+
+Role-specific TOML (Developer / Reviewer / Designer)
+    └─ 上記経路を各Roleの責務・独立性・確認観点に応じて使う別軸
+```
+
+**Rootは「薄い目次」ではなく共通の意味・判断基準を持つ。** 特に Context / Kernel / Capability依存方向、UseCaseとExecutionの責務、QueryのAsyncDataと独自CommandExecution、Concurrent Commandのinvocation completionとaggregate pending、clearの非取消、State-driven UI / Watcher用途、Error cause chain、明示的Imports、Review独立性、GitHub mutation安全境界などを必要な具体性で記述する。Rule ID・正式Ownerの参照も併記する。**初期収録の余地は意味のある情報に使い、満杯まで文章を増やすこと自体を目標にしない。**
+
+**Formal Ownerは規範の正本であり続ける。** Rootに説明を重複させても、例外・条件付き許可・詳細Semanticsの正本はFormal Ownerに集約し、変更時に意味の同期を確認する。Rootには「毎回全部の文書を読む」と命じず、タスクの影響範囲と危険度で読込対象を判断させる。
+
+**Concept Mapは必要な横断的関係がある場合だけ1〜2件試作する。** 第一候補は `Application / CQ Execution / UI State`、第二候補は `Context / Domain Ownership`。既存 `docs/architecture-motivation.md` が説明Ownerとして十分な内容を持つなら流用する。Concept Mapは第二の規範的Ownerにも、全Taskの中間Mandatory Gateにもならない。評価時は Rich Root → Formal Owner の2階層対案を必ず残す。
+
+**Role TOMLは文書階層外の専門的視点。** Reviewer は独立検証・Risk・Confidence・固定SHA、DesignerはDESIGN / Accessibility / Browser、DeveloperはApplication MeaningとTest。共通Architectureを全Roleへ複製しない。実際のSandbox / Approval / Bot権限と指示文書を混同しない。
+
+### 12.3 詳細取得を「確実にする」運用契約の検討（未採用）
+
+今回の切断兆候を受け、**多数の大きなOwnerを一括で出力することを初期設定として強制しない**。必要な文書をTask別に選び、長い文書は見出し / Rule ID / 問題範囲を先に確認して、必要箇所を範囲指定して取得する。Tool Outputにtruncation bannerや失敗があれば、失われた可能性のある範囲を分割して読み直す。検索Hit / File名言及 / Tool Call成功を文書全文確認と同義にしない。権限・不可逆操作に関するFormal Must Readは該当の条件付き許可と禁止規則を実際に確認する。
+
+「細切れに読む」ことが常に最適とも限らず、複数回のTool Call / Roundtripのコストや理解の断片化を含めて判断する。**結果切断の兆候43件はTool Result全体であって、どの文書が欠落したか、実際のモデルの理解が阻害されたかを示す数字ではない。** 将来のAnalystでは Tool Call × Document の対応、抽出範囲、Output切断、再読込を精密化する。
+
+### 12.4 `AGENTS.md` のサイズ制限緩和も第一級の比較対象にする
+
+OpenAIの[Codex公式設定リファレンス](https://learn.chatgpt.com/docs/config-file/config-reference)に `project_doc_max_bytes` があり、[AGENTS.mdの説明](https://learn.chatgpt.com/docs/agent-configuration/agents-md)では、**複数の自動収録文書の合計サイズ**がデフォルト **32 KiB** に達すると追加収録を止めるとされる。信頼済みProjectの `.codex/config.toml` はOverride可能だが、実際に当該Client / 起動条件で採用されたかは、Session JSONLの初期Instructionを検証する必要がある。
+
+**実験候補（未適用）:**
+
+```toml
+# .codex/config.toml のトップレベル。既存 [agents] より前に置く
+project_doc_max_bytes = 81920
+
+[agents]
+enabled = true
+max_concurrent_threads_per_session = 3
+```
+
+`81920` bytes（80 KiB）なら旧Root **67,227 bytes** 単体は収容可能。ただしGlobal / Nested指示の合計が残容量を超えれば全文注入を保証しない。必要に応じて **`98304` bytes（96 KiB）** も候補に含める。**リポジトリの実効上限設定とRootの分量は別の意思決定**とし、上限を拡げたからといって同じ量だけ文章を追加することを正当化しない。Unicodeを含む文字数でなくUTF-8 bytesを計る。
+
+| 比較 | 固定するもの | 変えるもの | 主に分かること |
+|---|---|---|---|
+| **L0** 旧Root・既定32 KiB vs 同一旧Root・80/96 KiB | Root内容、Owner、Role、Task / SHA | `project_doc_max_bytes` のみ | 初期Instructionの欠落解消自体の効果 |
+| **L1** 旧Root全文 vs 再編集したRich Root（両方全文注入可能） | 上限、Task、Role、モデル等 | Rootの構成・分量 | 有用な共通知識の配置と冗長性の差 |
+| **L2** Rich Root + 直接Formal Owner vs 同Root + 1 Concept Map | Root内容・上限・正式Owner | Concept Mapの提供 / Routing | 中間の概念説明が横断Taskで意味を持つか |
+| **L3** 同構成でRole TOMLの指示改善あり / なし | Root / Map / Owner / 上限 | Role TOML | 役割別判断と読込品質の差 |
+
+**L0を優先する。** 過去の旧Rootは初期32,768 bytesで切断されていたため、まず **内容を変えずに制限だけ拡張する**比較が重要。次に Rich Root の改稿と Concept Map の効果を分離する。全比較を一度に実施する必要はなく、小規模・固定Scopeで実証価値の高いものから始める。
+
+### 12.5 判定基準と残留課題
+
+**測定する:** 初期自動注入されたRoot / Global / Nestedの実バイト、Session毎のRead Trace（ParentとChildを区別し継承イベントを除外）、複数文書同時取得・truncationと補完、実際のRule適用・レビュー検証Scope、独立発見欠陥、同じTask / SHA条件での全体Input/Cached/Output、Codexの5時間・週間枠 `used_percent` の試行前後とReset/丸め、Browser/Approval/人間介入の交絡。Quota ppはアカウント水準でありChildへ按分しない。D/GのようなViewport検証Scopeの違いを無視して品質同等としない。
+
+**判定保留:** Rootの適正bytes（32 KiB未満 / 40〜65 KiB / 旧Root全文など）、拡張上限80 KiBか96 KiBか、Concept Mapの追加価値、Role TOML強化の効果、各Client・Worker環境での設定有効性、Quota / Qualityへの因果効果。**Rootの「全文注入」だけで最適化成功と判定しない。**
+
+**Source of Truth:** この章は設計仮説を整理するPlannedであり、[#75 / #76 の実測レポート](../reports/compact-root-ab-c-review-experiment-2026-10-28.md)が観測値、各Formal OwnerがArchitecture契約の正本である。実行設定の変更は別Scope・実機検証を伴って決定する。
