@@ -1,3 +1,7 @@
+# Trial capacity for Rich Root. Verify effective instruction injection per client.
+# Do not infer token/quota savings from a higher byte limit alone.
+project_doc_max_bytes = 98304
+
 [agents]
 enabled = true
 max_concurrent_threads_per_session = 3
