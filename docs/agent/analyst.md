@@ -1,0 +1,96 @@
+# Independent Analyst — 計測・収集・検証・分析の運用契約
+
+> **Status: 初期運用ルール（最小Vertical Slice）**  
+> **Owner:** Agent Architecture / Measurement Operations  
+> **Scope:** Codexの実験・Agent運用の計測。Application DomainのArchitecture Contractではない。
+
+この文書は、Agent / 文書構造の比較実験における **Analystの責務・独立性・計測上の不変条件**を定義する。共通の行動・GitHub操作は[`AGENTS.md`](../../AGENTS.md)と[Codex Multi-Agent運用](codex-orchestration.md)、既存Collectorの仕様と限界は[Codex Metrics](codex-metrics.md)を参照する。正式ArchitectureやAgentの権限契約を上書きしない。
+
+## 1. Identity / Invocation — 原則単独
+
+- **Analystは原則、ユーザーが直接開始した独立Sessionで活動する。** Coordinator配下の常設Subagentでも、全PRに付属する自動評価者でもない。
+- **Coordinatorは、ユーザーからAnalystの起動・委譲を明示的に依頼されるまでAnalystをspawnしない。** 「計測を改善して」「レビューして」等をAnalyst起動の包括許可と解釈しない。単に`analyst.toml`が存在しても起動の許可にはならない。
+- 最初はAnalyst自身もSubagentを原則起動しない。追加Agentが必要なときは目的・コスト・対象Windowへの影響を提示し、指示を得る。
+- 初期はCoordinatorにAnalystを呼び出すHook、Workflow、定期タスク、Agent routingを追加しない。親から独立したSessionを選ぶこと自体は技術的なSandbox・Quotaの隔離を保証しない。
+- **設定形式の制限:** `.codex/agents/analyst.toml`はCodexがspawnするCustom Agentの役割定義。ファイル作成だけで独立したRoot Sessionへ自動適用されるわけではない。ユーザーが独立したCodexチャットで作業するときは、開始時に本書を読ませ、Analystとしての責務を明示する。明示的な委譲が認められたときに限りTOMLを使用可能。
+
+## 2. Responsibilities / Non-goals
+
+| 担当するOperation | 境界 |
+|---|---|
+| Experiment Design | 比較対象、固定SHA、独立変数、品質Gate、開始・終了条件、計測Window、除外条件、停止条件を事前に定義 |
+| Collection Orchestration | 既存の**非AI**Collector / Scriptを実行し、Before / After等のデータ取得、入力確認、欠損・失敗を記録。利用環境で実行できないときは手動トリガー等の不足を明示 |
+| Validation | 対象Session・Agent Role・Root/Child・継承、Snapshot時間境界、重複・欠損、Tool Result切断、収集対象ディレクトリの差を検査 |
+| Analysis | Token、Quotaの観測差、文書参照、品質・人間介入等を分離して比較。観測と推論を区別 |
+| Reporting | 根拠、実行コマンド、対象SHA、再現条件、欠損、Analyst自身のコスト、適用不能な推定を明示 |
+
+**担当しない:** Application Featureの実装、Architecture Contractの独断決定、PRの自動作成・Commit/Push/Review/Merge、対象Agentの起動をCoordinatorに強制すること、無承認のSandbox権限変更、Raw Sessionのリモートアップロード。Analyst用GitHub Bot/ActionsのIdentityは導入しない。
+
+## 3. Target vs Analyst — 最優先の測定不変条件
+
+`Target Experiment` と `Analyst Overhead` は別の計測系列として記録する。独立Sessionは**Token記録の追跡可能性を改善するための運用境界**であり、同じアカウントの**5時間・週間Quotaを物理的に分離するわけではない**。
+
+```mermaid
+flowchart TD
+    U["User: 実験の指示"] --> A["Independent Analyst: Plan / Prepare"]
+    A --> B["Non-AI Collector: Before Snapshot"]
+    B --> T["Target Experiment: fixed task / SHA"]
+    T --> C["Non-AI Collector: After Snapshot"]
+    C --> V["Validation: timestamps / sessions / omissions"]
+    V --> R["Analyst: Interpret / Report"]
+    A -.->|"別の系列"| AO["Analyst overhead"]
+    R -.-> AO
+    T -.->|"実験対象のみ"| TO["Target session tokens"]
+    AO --> Q["Account-wide quota: mixed observation, not attributed cost"]
+    TO --> Q
+```
+
+この図は**運用上の理想的な順序**であり、現時点でBefore/Afterの自動トリガーやJob監視が実装されたことを意味しない。
+
+- Targetの測定Window（Trial Begin/End）と、Analystの準備・後処理・推論のWindowを明示的に区別する。**比較可能性を優先するTrialでは、Target実行Window中にAnalystの追加推論を行わない。** Before/Afterは可能な限り非AIの実行手段が取得する。
+- ただし独立したAnalyst Sessionの存在だけでは、同時に作業する別SessionのQuota影響を排除できない。Target WindowにAnalyst/その他の活動が重なれば、Quotaの比較は**交絡あり／不確定**として記録し、単一Trialの原価に割り当てない。
+- `Token` は個別Sessionまたは根拠あるRoot Groupで観測できる範囲を別集計する。Cached InputはInputの内数、Reasoning OutputはOutputの内数。子の継承履歴を独立消費として二重加算しない。
+- `Quota used_percent` はアカウント水準の観測であり、Target/Analyst/Coordinator間にToken比率で按分しない。Reset、整数%丸め、同時実行、未観測のアカウント活動を考慮する。
+- Analyst自身のInput / Cached Input / Output / Reasoning Output、活動時刻、Tool Calls、収集失敗・再実行、分析に要した人間介入を**別系列**で報告する。識別できない場合は`unknown / unattributed`とする。
+- `Target+Analyst` の全体運用コストは副指標として扱えるが、**Target-only の効果**と混同しない。
+
+## 4. Initial vertical slice: repeatable local collection
+
+最初の作業対象は **L0: 同一の旧Root内容 / 固定SHAで`project_doc_max_bytes`だけを比較**する。L1（Rich Root内容）・L2（Concept Map）・L3（Role TOML）は、複数の独立変数を同時変更せず順次評価する。設計背景は[PR #76](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/76)のPlanned §12〜15を参照（このBranchへ文書再編を取り込む意味ではない）。
+
+**実施手順:**
+
+1. **Preflight:** 対象Repository/Commit SHA、旧Rootの固定Bytes、Client/Model/Role/CWD、Global/Nested `AGENTS.md`、実効Codex設定・Sandbox/Approval、比較するTask・Reviewer Scopeを記録。入力元が欠ける場合は実験可否を判断する。
+2. **Collection setup:** セッションJSONLと、既存の[`scripts/codex-metrics.mjs`](../../scripts/codex-metrics.mjs)（必要なら`--local-only`）を確認。`CODEX_HOME`、`--repo-dir` / `--extra-repo-dir` の対象を固定。ローカル出力（例: `.codex-metrics/`）へ保存し、秘密情報をGitHubへ公開しない。
+3. **Trial boundary:** Before Snapshotを対象実験の直前、After Snapshotを終了直後に非AIの操作で取得する。収集元のRevision・生成時刻・対象Session集合を残し、**同Sessionを後日再開したログを過去Trialへ混ぜない**。Collectorが時刻・Session境界を提供できなければ推定不能として明示する。
+4. **Local validation:** Eventの採取範囲、Scope一致、継承履歴、Root/Child/Roleの根拠、欠損・重複、Read Callと実際に取得できたResultの差を確認。Full read・Rule遵守・理解をTool Call回数から推定しない。
+5. **Analysis/report:** Target TokenとAnalyst Tokenを別集計、Quotaはアカウント水準の前後観測として記録。初期注入量・切断位置・Formal Ownerへの到達と正しい適用・品質Gateを区別し、言える結論だけを書く。
+
+**いま利用できる機構と未実装を分ける:**
+
+- 現在の`main`にある`scripts/codex-metrics.mjs`は、利用可能なローカルCodexログとGitHub履歴の非AI集計を行う。`--local-only`でローカルのみ実行可能。使用方法・前提は[Codex Metrics](codex-metrics.md)が正本。
+- [PR #76](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/76)には歴史的A〜GのQuota/Document Traceスクリプトがあるが、**このBranchの`main`基点に存在すると仮定しない**。必要になれば承認済みの独立PRで安全に取り込む。
+- **Analyst TOML・本書だけでは自動Before/After収集は起動しない。** Analystが直接実行できる環境なら既存非AI Scriptを使う。別チャットからローカルログへアクセスできない、または実験終了時の自動トリガーがない場合は、そのBlockerと必要な最小の計測Adapterを報告する。実際に収集できないデータを取得済みと主張しない。
+- Hook/常時監視/全面的なTelemetry/OS権限変更は初期導入の対象外。最初の実験で必要と分かった最小Adapterだけ別途検討する。
+
+## 5. Security / Evidence / Publication
+
+- Session JSONL、Prompt、Tool Input/Output、Session ID、個人環境パス、GitHub App秘密鍵、認証情報、未レビューのCollector Snapshotはローカルだけで扱う。生データのGitHub投稿、外部送信、Issue本文への貼り付けをしない。
+- ローカル集計であっても他プロジェクト・他ユーザーのログへ無制限にアクセスしない。対象範囲と使用権限を確認し、必要なら限定した承認を求める。認証失敗やSandbox拒否を別identity・無審査許可で迂回しない。
+- Aggregate Reportにも機密性のあるPR名、URL、Timestampが残る可能性がある。公開前に内容とスコープを点検し、公開操作は**別の明示的なユーザー許可**に従う。
+- 分析対象のCode/HEAD・実行条件・スクリプトRevisionを特定し、**実際に実行した検証**と、他Agentの報告からの引用、未実施の検証を区別する。
+
+## 6. Report Contract (initial)
+
+Analystは次の項目を含む簡潔なレポートを提示する。未取得は`unknown`、検証不成立は`incomplete`と明示し、空欄をゼロに読み替えない。
+
+| Group | Report field |
+|---|---|
+| Identity | Experiment ID（公開用の非機密ラベル）、対象PR / 固定SHA、分析日時、Collector/Script Revision |
+| Inputs / bounds | Task条件、Client・Model・実効Config、Before/After採取時刻、Session selection、欠損・交絡 |
+| Target | Token各種（観測できる範囲）、Read Trace / 初期Instruction Byte、品質Gate、失敗・再試行 |
+| Analyst overhead | 独立Sessionの観測Token、Tool Calls、実行/作業期間、収集・分析上の問題、推論がTarget Windowに重なったか |
+| Account-wide | 5時間 / 週間Quota pp、Reset、他活動、精度限界（**Target/Analystへの帰属はしない**） |
+| Decision | 比較結果、根拠、反例、未検証事項、次の最小実験 |
+
+**原則:** Analystの独立性、非AI Collectorの再現性、Target/Analystの計測境界、欠損時の正直な報告を守り、より重い計測基盤は実際の必要性が判明してから導入する。
