@@ -308,3 +308,22 @@ Reviewer の `sandbox_mode = "read-only"` は特に注意。Review Target の共
 8. 方式決定後に、正式 Rules / Root / Role TOML / Config / Skills へ **別 Scope で**反映する。#75 Draft を現時点でマージ・Ready 化しない。#76 Draft は設計候補・実験設計の記録として維持する。
 
 **未決のまま維持する事項:** Root の最適サイズ・`project_doc_max_bytes` の有効値 / Client 別適用、Summary の有無と粒度、A〜E からの選択、TOML の具体的変更、Analyst 導入、Desktop Browser の優位性、A〜G の文書読込の実態、localhost Approval の正式規則化、#75 の採用判断。上記は既存 §8 の未決事項を拡張する記録であり、採用宣言ではない。
+
+
+---
+
+## 11. A〜G Document Read Trace の保存（2026-10-29 / #76）
+
+#75 の Root 短縮実験に対する追加計測として、**#75 で作成済みの A〜G 比較レポートを本 #76 Branch へ取り込み、同じレポートの末尾に新しい調査結果と全124件の時系列を追補した**。#75 自体は Draft / 採用保留のままであり、その Branch / HEAD は変更していない。2つの PR へ同じレポートを別々に更新し続ける計画ではなく、#76 の計測・次期構造検討の入力として #75 の固定版を保全した。
+
+- **[A〜G 比較レポート＋Document Read Trace 追補](../reports/compact-root-ab-c-review-experiment-2026-10-28.md)**: #75 固定 HEAD `f84471b` の元本文に、v2 の時系列、Root / Subagent の分類、継承履歴の除外、Tool Result 切断兆候、比較解釈を追加。
+- **[ローカル Document Read Trace 抽出スクリプト](../../../scripts/codex_pr72_document_read_trace.py)**: A〜G の Before/After Collector Snapshot ZIP とローカル Codex JSONL から、文書パスへの参照候補・時刻・結果メタデータを抽出。**Historical A〜G 専用の暫定ツール**であり、正式な汎用 Analyst Collector ではない。
+- **[合成ログ Regression Test](../../../tests/scripts/test_codex_pr72_document_read_trace.py)**: JSONL の Tool Call / Result 対応、結果なし、`ordinal` による継承判定、ZIP Snapshot の Trial 選択、機密情報の非出力を確認。ユーザーの実セッションを Fixture に含めない。
+- **調査対象:** 24 Session / 146参照候補。22件を親から子への継承と判定して独立候補は **124件**。v2 ではそれらの Tool Result テキストが検出でき、**43件**に切断文字列の兆候。A旧24件・B短縮25件、D旧11件・G短縮14件。これらは文書単位の全文到達や理解の証拠ではなく、コマンド全体の出力文字数や検索・パス言及を含む。
+- **Privacy:** Raw JSONL、Snapshot、元の Session ID、Command / Tool Result 本文、個人環境パス、認証情報は GitHub に保存しない。時刻・対象文書パス等を安全な集計として残す。
+
+### 次期 Analyst / 文書構造への引き継ぎ
+
+今回のスクリプトを恒久的な計測基盤とみなさず、正式導入時に **自動注入 vs 能動的 Read、親の継承履歴 vs 子の独立操作、Tool Call vs Result、単一文書 vs 複合コマンド、切断の発生 vs 各文書への実際の到達範囲**を分離する。特に `result_character_count` は **Tool Result 全体**であり、個々の文書に配賦しない。依存する Codex JSONL Schema と Client の差、ログ欠落、Role 不明、Snapshot の境界を明記する。
+
+**今回の比較は、旧 Root と短縮 Root の優劣、Quota 削減、レビュー品質の同等性を証明しない。** 個別 Tool Output の切断と `AGENTS.md` の初期自動注入上限も別問題。Analyst へ統合する時期・汎用 API・追加の運用フックは未決であり、この Commit では新しい Agent や権限を有効化しない。
