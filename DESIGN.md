@@ -78,6 +78,43 @@ Page 単体の見た目より、利用者が**目的を達成するまでの一�
 
 **同じ意味の UI には同じ Design Vocabulary** を使用します。ただし、見た目が似ているという理由だけで意味の異なる Component を無理に共通化しません。実際の複数画面で一貫して必要な規則が確認されたときに、小さな Component / Variant / Token を導入します。
 
+### 5.1 Design System — Meaning, Ownership and Evolution
+
+本Repositoryの **Design System** は、TravelPlannerの既存Visual Identityを土台に、**同じ意味のAction、Navigation、State、Layout、UIを、画面をまたいで一貫して判断するための共通の設計体系**です。Visual Identityそのものでも、実装済みのComponent Libraryの一覧でもありません。
+
+- **Foundations:** Typography、Spacing、Color / Semantic Color、Border / Radius、Surface、Iconography、Responsiveなど、既存の視覚的な語彙。値やTokenの新設を先行させず、同じ意味に異なる表現が使われる理由を確認します。
+- **Components:** Button、Link、Form Control、Card、Page Header、Navigationなどの意味、利用条件、状態、サイズ・配置。コンポーネント化は、繰り返される安定した責務が確認された場合に行います。
+- **Patterns:** 単一部品では閉じないCreate / Detail / Edit、Action Area、保存・戻る・再試行、Loading / Error / Empty / Success、Keyboard / Focusを含むUser Task全体の一貫性。
+- **Evolution:** 実画面のInventory / Flow Audit → 問題と利用者への影響の特定 → 小さなConsistency Ruleの提案 → 必要ならPart / Component / Variant / Tokenの抽出 → 実画面での検証と理由の記録。
+
+これらは**検討観点であり、4つの必須Directoryや新しいLayerではありません**。同じ見た目でもApplication Meaningが違う場合は統合しません。また、Design SystemはUIの表現・操作の意味を判断しますが、CQ UseCase / Execution / Domain契約やRepositoryの[UI Composition Units](docs/architecture/10-ui-composition-units.md)のPart / Component / Widget / Page分類を置き換えません。
+
+### 5.2 Action semantics, visual hierarchy and placement
+
+**操作の意味、視覚的な優先度、HTML / Navigation semanticsは区別して判断**します。
+
+| 観点 | 設計時に決めること |
+| --- | --- |
+| Actionの意味 | 作成・保存などの状態変更、再試行・更新、場所やプランへの移動、削除・除外、キャンセル・戻る等を区別する |
+| Visual Priority | 現在のタスクにおけるPrimary / Supporting / Low-emphasis / Destructive等の強調度。画面全体と局所Action Groupの優先度を混同しない |
+| Markup / Interaction | Navigationは原則として適切なLink、実行操作はButton等のSemantic HTMLを使う。**強調されたLinkも、動作としてはNavigation**である |
+| Placement / Label | 対象との距離、Page Header / Form Footer / Section内の一貫した配置、予測可能な動詞、Responsiveでの見つけやすさ |
+| State / Feedback | Disabled / Pending / Focus、成功・失敗・Recoveryを、実行中Operationの意味と一致させる |
+
+現行の`Button`や`RouterLink`を、見た目だけを理由に一律置換しません。特に一覧からCreateへ移動するLinkが視覚的なPrimary Actionとなる場合でも、NavigationとCommand実行を同一視しません。Primary / Secondary等のVariant名・数、Delete用Style、共通ActionGroup ComponentのAPIは、Auditから確認できた要件に基づき別途決めます（§3も参照）。
+
+### 5.3 Page composition and navigation patterns
+
+Create / Detail / Edit / List等のPageは、**目的 → 主要操作 → 関連Navigation → 実行結果 → Recovery / Cancel** が予測できる構成を目指します。Page Header（タイトル、現在位置、主Action、補助操作）、Content、Form Action Area、戻り経路の役割を各Pageで比較します。ただし、全Pageに同じDOM構造や共通Layout Componentを強制しません。
+
+**「戻る」ことと「キャンセルして変更を破棄する」ことは同義と決めつけません。** 未保存変更での離脱確認、作成・保存成功後のNavigation、失敗時の入力保持は、現在の実装・Form Lifecycle・User Flowを監査してから契約を決めます。単なるLink名変更を理由に破棄・確認処理を追加しません（§4、§8、§10参照）。
+
+### 5.4 Decision record and gradual adoption
+
+共通Ruleの新設・例外の採用では、**対象User Task、観察した不整合、理由、代替案、影響Page、既存Visual Identityとの整合、Architecture上の境界、検証済み内容と未確認事項**を残します。UX Auditでの仮説、採用したDesign Rule、実装済みComponentを区別します。
+
+Design Systemの導入を理由に、巨大なToken Set / Component Libraryや全画面の一括リデザインを先行させません。既存の良い表現は残し、複数画面で意味的に同じと確認できたものから小さく統一します。継続的な改善・検証は§11〜12に従います。
+
 ## 6. Interaction Polish（後続の改善候補）
 
 基本的な Action・Navigation・Consistency を整えた後、以下を評価します。
@@ -148,6 +185,17 @@ Apple HIG と Material Design 3 の外観・ルールを、文脈なく混合し
 
 初回の UX Audit では、**Pencil & Paper を基本**とし、Navigation / Form Flow には GOV.UK、Visual Hierarchy / Consistency には Refactoring UI を必要に応じて併用します。Loading / Notification の問題が観察されれば Carbon、具体的な Accessibility の実装判断が必要なら W3C APG、入力検証の問題なら Baymard、独自 Widget の場合は Inclusive Components へ進みます。**資料を集めるために UX 改善や実装を遅らせません。**
 
+### Design System / Navigation を検討するときの補助資料
+
+次の資料は§3〜5の意思決定を深めるために、対象課題に応じて参照します。Pencil & Paperを主要な実務参考とする方針は変更しません。
+
+| 参照先 | 今回の主な用途 | 無条件には採用しないこと |
+| --- | --- | --- |
+| [Atlassian Design System — Foundations / Tokens](https://atlassian.design/foundations/design-tokens) | Semantic Token、Typography / Color / Spacingにおける意味とOwnership | 大規模なToken体系やテーマ |
+| [IBM Carbon — Button Guidelines](https://www.carbondesignsystem.com/building-blocks/core/components/button/guidelines) | Primary / Secondaryの視覚的優先度、Placement、State | Variant数やPrimary数の画一的制限 |
+| [GitHub Primer — Product UI](https://primer.style/product/) | Page Header、Navigation、UI PatternsとPrimitivesの関係 | GitHub規模のNavigation / React実装 |
+| [GOV.UK Design System — Components / Patterns](https://design-system.service.gov.uk/patterns/) | 単一Componentと複数画面のUser Task Pattern、保存・エラーからの復旧 | 公共サービス固有の外観・タスク前提 |
+
 ## 8. 実際の User Journey と非同期 UX
 
 ### TravelPlanner の観察候補
@@ -160,6 +208,34 @@ Apple HIG と Material Design 3 の外観・ルールを、文脈なく混合し
 - Place 一覧を確認する
 - 取得に失敗してから回復する
 - 未保存入力がある状態で Navigation / Retry を行う
+
+### 現行コードで確認できる主要なPage Navigation（Auditの初期Baseline）
+
+以下はTravelPlannerのPageコードから読み取れる**主な画面遷移の抜粋**です。2026-10-29時点の`main`を基準とした**静的な観察結果**であり、全ての利用者経路、UIの完成度、実Browserでの動作確認、将来の理想的なFlowを保証するものではありません。
+
+```mermaid
+flowchart TD
+    L["Plan List"]
+    C["Create"]
+    D["Detail"]
+    E["Edit"]
+    P["Place List"]
+
+    L -->|"新規作成"| C
+    L -->|"プラン選択"| D
+    C -->|"作成成功"| D
+    C -->|"戻る"| L
+    D -->|"編集"| E
+    E -->|"保存成功"| D
+    E -->|"戻る"| D
+    D -->|"一覧へ"| L
+    L -->|"場所一覧"| P
+    P -->|"戻る"| L
+```
+
+**図の範囲:** 矢印はPage NavigationとCommand成功時のNavigationを示し、QueryのRetry、Detail内のVisit追加・削除、Home、Error時の滞留、Form離脱確認は省略しています。`Create → Detail` と `Edit → Detail` はCommand成功後のNavigationです。**「戻る」は既存Linkの意味を記述したもので、未保存入力を破棄するCancel仕様を確定したものではありません。**
+
+このBaselineを起点に、Navigation / Page Header / Action Priority / Back・Cancel・Save / Responsive / Focus等を実画面で監査します。将来の改善でFlowを変更した場合は、対応する図・本文・[UI Audit Plan](docs/plans/travel-planner-design-system-ui-audit.md)の判断を同期します。図だけでUser Flowの例外やApplication Semanticsを定義しません。
 
 すべての Flow が現行 UI で完成しているとは限りません。Repository の現在のコード・実際の Browser 表示を確認してください。
 
@@ -251,5 +327,8 @@ Designer は Semantic HTML、Vue Template / Style、CSS、Layout、Presentationa
 7. 改善の優先順位と、最初の小さな UI 改善 PR の適切な範囲
 
 最初の実装は、問題が明確な**1画面または1つの共通 Interaction Pattern**を対象とし、巨大な Design System や全画面一括変更から始めません。
+
+
+**後続のUI統一タスクへの引継ぎ:** [TravelPlanner Design System / UI Audit Plan](docs/plans/travel-planner-design-system-ui-audit.md) を参照し、UI Inventory、Action Matrix、User Journey、Issue / Evidence、最小改善Sliceを作成します。現時点の文書化は、実画面のAuditやUI改善の実装完了を意味しません。
 
 **Good visual foundation → Coherent interaction design → Consistent application-wide UX.**
