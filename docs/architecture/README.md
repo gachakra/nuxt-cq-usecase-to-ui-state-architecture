@@ -4,6 +4,8 @@
 
 設計の背景・動機は [`../architecture-motivation.md`](../architecture-motivation.md) を参照する。実装時に Coding Agent が従う運用ルール は `AGENTS.md` と `docs/agent/` が所有する。
 
+文書・既存のASCII構造図は、正確な意味を保てる場合に随時 Mermaid や Markdown Table へ改善する。図表化の原則は [Documentation Rules](../agent/documentation-rules.md) を参照し、図が正式な詳細Contractを置き換えるものとはしない。
+
 ```text
 Architecture Motivation
 → なぜこの設計を採るか
@@ -22,28 +24,21 @@ implementation-notes.md
 
 この Architecture の中心は、Communication / Application Operation と UI を、Query / Command ごとの正しい実行ライフサイクル を保ったまま Reactive State で接続することにある。
 
-```text
-Communication / Transport
-        ↓
-Imperative Query / Command UseCases
-        ↓
-Reactive Execution State
-├─ template / computed → Declarative UI
-└─ Execution watcher   → Imperative UI reaction
+```mermaid
+flowchart TD
+    QUC["QueryUseCase"] --> QEX["createQueryExecution<br/>Nuxt AsyncData-backed QueryExecution"]
+    CUC["CommandUseCase"] --> CEX["createCommandExecution<br/>Custom CommandExecution"]
+    QUC -.->|"Promise-based Repository I/O"| API["Infrastructure / Transport<br/>Zod DTO boundary"]
+    CUC -.->|"Promise-based Repository I/O"| API
+    QEX --> QSTATE["Query Reactive Execution State"]
+    CEX --> CSTATE["Command Reactive Execution State"]
+    QSTATE -->|"computed / template"| UI["Declarative UI"]
+    CSTATE -->|"computed / template"| UI
+    QSTATE -.->|"watch"| REACT["Imperative UI reaction<br/>toast / navigation / related refresh"]
+    CSTATE -.->|"watch"| REACT
 ```
 
-Query と Command は 内部実装の仕組み を無理に共通化しない。
-
-```text
-QueryUseCase
-→ QueryExecution
-→ Nuxt AsyncData
-→ Reactive State
-
-CommandUseCase
-→ CommandExecution
-→ Custom Reactive State
-```
+**図の意味:** 実線は UseCase → Execution → Reactive State → 宣言的UIの適応、破線はUseCase背後の通信とWatcherによる命令的UI操作を表す。**Query と Command は内部実装の仕組みを無理に共通化しない。** UI vocabularyは可能な範囲で揃えるが、Commandの各invocation completionとaggregate pending、QueryのAsyncData semanticsは維持する。
 
 一方、UI から見た語彙 は、意味を歪めない範囲で揃える。
 
