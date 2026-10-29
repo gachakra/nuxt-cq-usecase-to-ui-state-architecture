@@ -19,6 +19,26 @@
 
 **Coordinator は、Agent への委譲・Review / Validation 計画・GitHub 操作の前に `docs/agent/codex-orchestration.md` を明示的に読むこと。** GitHub への書き込みや PR lifecycle / comment / review 操作の前には、この `AGENTS.md` 後半の `GitHub development operations`、`GitHub pull request conversation comments`、`GitHub development task pull request lifecycle`、`GitHub review operations` もファイルから直接確認する。長い初期指示に後半が含まれていると仮定しない。
 
+## Rich Root と Selective Routing — 共通判断と正式Ownerの関係
+
+このRootは単なる目次ではなく、**全Roleに共通するArchitectureの意味・不変条件・安全上の禁止事項**を説明する。初期Instructionに入ったRootの説明だけで関連契約をすべて把握したと見なさず、変更する責務の**Formal Detail Owner**を必要な範囲で確認する。Rootの説明的な重複は許容するが、詳細条件・例外・正式な改訂の正本は各Ownerに置く。
+
+**読み方はTaskの意味で選択する。** 小さな変更でOwnerが明確ならRootから該当Formal Ownerへ直接進む。Contextの依存、SSR/AsyncData、Form/Watcher/Executionなど複数の不変条件の**関係そのもの**が判断を左右する場合だけ、横断的なConcept Mapまたは既存の`docs/architecture-motivation.md`を理解の補助として選ぶ。Concept Mapは任意であり、存在しないMapの読込も、Root → Map → Ownerの固定3段階も要求しない。
+
+| Task / Decision Question | 必ず検討する意味と読み先 |
+|---|---|
+| Context/Kernel/Capabilityの依存を変える | `docs/agent/architecture-rules.md` §Context Boundary。Capability→Kernelは許可、Kernel→Capabilityは禁止。Kernel→Kernelの**必要な公開Domain Concept参照は条件付きで許可**。Capability→Capabilityは未採用のPlannedと区別 |
+| UseCase / Transport / Errorを変更する | `docs/agent/architecture-rules.md` と関連`docs/architecture/`。UseCaseは命令的Application OperationでVue/Nuxt Reactive APIを知らない。TransportのRequest/Response DTOとDomain / ViewModelを同一視せず、Error cause/traceを保持 |
+| Query ExecutionのSSR・Key・Refreshを変える | `docs/agent/framework-rules.md`、`docs/agent/presentation-rules.md` と該当Execution契約。QueryはNuxt AsyncData、`server` / `lazy`、KeyとState SharingはNuxtの実際のScopeを確認。独自の`ssr`OptionをUseCaseに持ち込まない |
+| Command Concurrency / Result表示を変える | `docs/agent/framework-rules.md`。**各invocation completionを一度通知**し、`pending`は全未完了Operation、`data/error`はlatest completed snapshot。`clear()`は表示StateのResetでありCancel/Completion抑止ではない |
+| Page/Form/Toast/Navigationを変える | `docs/agent/presentation-rules.md` と`DESIGN.md`。宣言的表示はExecution Stateから導出し、WatcherはToast・Refresh・Navigation・Focus等の命令的Reactionへ。Formの入力StateとQuery Dataを無条件に混同しない |
+| GitHub mutation / Reviewer verification | このRoot後半のGitHub操作節と`docs/agent/codex-orchestration.md`の該当権限・独立性規則を**実際に読む**。PR/Operation単位の許可、対象SHA、Bot経路、Reviewer read-onlyの意味を確認。既知の古い成功・切断されたTool結果を証拠として流用しない |
+| 計測・Agent文書の変更 | `docs/agent/analyst.md`、`docs/agent/codex-metrics.md`、`docs/agent/documentation-rules.md`。Analystは原則独立起動、対象と自身の計測を分離。Diagram/Root/Ownerを変更したらSemantic Driftを確認 |
+
+**読込と検証の原則:** 取得前に問い・Owner・重要な例外を絞る。長いFormal Ownerは見出しや関連範囲から読み始めてよいが、権限・不可逆Operationに必要な規則は全文か十分な原文範囲を確かめる。Tool Resultの**切断・途中終了・取得失敗**があれば欠落箇所を補完し、成功したTool Callや検索Hitを全文到達・理解・遵守と混同しない。文書を読んだかどうかと、適切に適用したかどうかを別々に検証する。
+
+**Deliveryと品質は別:** `.codex/config.toml` の`project_doc_max_bytes`は指示文書の収録容量の実験設定であり、実効初期Instruction・Global/Nested文書との合計・利用Clientを確認する。容量を拡げたこと自体をToken/Quota/Review品質の改善と判定しない。厳密なL0/L1比較条件は`docs/agent/analyst.md`と`docs/agent/planned/agent-instruction-and-orchestration-reassessment.md`を参照する。
+
 ## Documentation priority
 
 人間向けの設計背景・動機は `docs/architecture-motivation.md`、現在の Architecture Specification は `docs/architecture-specification.md` を参照する。
