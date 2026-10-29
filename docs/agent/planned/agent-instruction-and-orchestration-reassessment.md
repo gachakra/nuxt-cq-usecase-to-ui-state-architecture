@@ -529,3 +529,32 @@ flowchart TD
 ### 15.4 Review境界
 
 2件のReviewは元のHEAD `c52bc48` を対象とする。この追記とスクリプト修正が**再レビュー済みとは主張しない**。今回の変更ではRoot/Role TOMLの再構成、Codex Config、Workflow、App Code、GitHub権限は変更していない。#75と#76のDraft、Root容量・Concept Map・Analystの実運用未採用を維持し、修正HEADでのFocused Reviewが必要なら別に実施する。
+
+---
+
+## 16. #76マージ後の次期Vertical Slice — #78 Analyst / Rich Root（2026-10-29）
+
+> **Status:** #76（Documentation Rule・設計方向・履歴解析補助）は[通常のMerge Commit `66804e3`](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/commit/66804e3c801d75a3d6b85ea547fc06f9c07cfa7a)として`main`へ反映済み。この§16はその後の#78の**実装準備と計測計画**を記録する。§1〜15の当時のDraft・未導入という記述は履歴として残し、現在の状態は本節を優先して読む。
+
+### 16.1 #78に集約する具体的なScope
+
+- **Independent Analyst:** `docs/agent/analyst.md`と`.codex/agents/analyst.toml`を追加。Analystはユーザー直接起動の独立Sessionを原則とし、Coordinatorは明示指示なしに起動しない。計測準備・非AI Collectorによる収集・検証・解釈・報告を担当するが、Custom Agent TOMLだけで独立Root Sessionが自動生成されるわけではない。
+- **Rich Root:** `AGENTS.md`の既存Architectureの説明・具体例・GitHub安全契約を維持し、Task別のFormal Owner直接参照、横断Concept理解の任意経由、切断時の補完、見落としやすい不変条件を明示する。Formal Ownerの全文複製や固定3ホップはしない。Concept Mapの新規導入は今回のScopeに含めない。
+- **Capacity Trial:** `.codex/config.toml`に`project_doc_max_bytes = 98304`（96 KiB）を**試験候補**として設定。実効化・最適値・Token/Quota節約は未実証。ユーザー環境やGlobal/Nested Instructionの影響を確認する。
+- **Measurements:** Target/Analyst/OtherのSession別Tokenと、Account-wide Quotaを分離する。Raw Logと機密Snapshotはローカルのみ。#76で追加されたA〜G解析Scriptは過去Trial再現用であり、新しいL0/L1用の自動Collectorが完成したことを意味しない。
+
+### 16.2 変更を分離した検証用Commit
+
+| Phase | Target commit | 比較する変更 |
+|---|---|---|
+| L0-A | [`c51faf9`](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/commit/c51faf92db75978795030eb3ec4d53b17d14306c) | #76を取り込んだAnalyst契約あり・初期容量設定なし・Root 67,980 UTF-8 bytes |
+| L0-B / L1-A | [`2d001e0`](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/commit/2d001e09d8bbd13ddcbcfc9f0da4c86af918b1db) | **RootのBlob SHA同一**、設定のみ96 KiBに変更 |
+| L1-B | [`8444571`](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/commit/8444571e0a2f4be75bda2a7ea89cd7ba7bbdac19) | **容量設定は同一**、RootにSelective RoutingとDecision Guideを追加（72,200 UTF-8 bytes） |
+
+上記のGitHub Blob/Config整合は静的確認済み。**新しいCodex Trialや初期注入・実効Quota計測を実施した記録ではない。** 計測では固定Task/SHA/Role/Model、独立したTarget Session、Client・Trust・Working Directory・Global/Nested Agent指示・Browser/Approval条件を記録し、測定時間帯にAnalystの推論が重なった場合は交絡として扱う。
+
+### 16.3 次の判定
+
+**最初に見る:** 実効的なRoot初期注入Byteと切断位置、Formal Ownerの到達・必要なContractの適用、対象SessionとAnalyst自身のToken、Review品質・未検証事項、Account-wide Quotaの観測差。容量を増やしただけで品質が改善するとは判断しない。
+
+**適用後の判断:** 96 KiBの維持 / 縮小、Rich Rootの説明量、任意Concept Mapの追加価値、Analyst Collectorの不足と最小Adapterは実測に基づき決める。#75は引き続き採用保留。今回の変更を理由にCodex Browser/Approval/GitHub Bot権限を拡張しない。
