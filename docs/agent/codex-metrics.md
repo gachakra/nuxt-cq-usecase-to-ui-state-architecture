@@ -8,6 +8,10 @@
 
 この計測はアプリケーションの CQ UseCase ではなく開発運用の補助機能です。現時点では Developer / Reviewer / Designer の Workflow に計測用 Hook を挟まず、**必要なときにローカルコマンドを実行する方式**です。常時監視や自動スケジュールは設定していません。
 
+**Independent Analyst の導入:** [Analyst運用契約](analyst.md) により、ユーザーから直接依頼されたAnalystが**計測準備・既存の非AI Collector実行・データ検証・比較分析・報告**を一貫して担当できる。これは既存Scriptの動作や非AI集計の境界を変えない。**Analyst自身のAI推論コストは収集・分析のOverheadとしてTargetと別計上し、実験比較に無断で混ぜない。** CoordinatorがAnalystを自動spawnすることも、常時実行するHookを追加することもない。
+
+AnalystのTOML設定だけでは、別Sessionのログへのアクセス、Trial終了時のBefore/After自動取得、実効Quotaの分離は実現しない。手元のクライアントで既存Collectorを実行できるか確認し、取得できない場合はその不足と未計測の指標を報告する。
+
 ## 現在の実装とデータ元
 
 | 項目 | 自動集計する内容 | データ元 |
@@ -26,6 +30,19 @@
 `scripts/codex-metrics.mjs` は `session_meta.payload.cwd` によって対象リポジトリのセッションを選び、`event_msg` / `token_count` の**累積値の差分**を集計します。全イベントの累積値を単純加算しません。Cached Input は Input の内数、Reasoning Output は Output の内数として扱い、二重計上しません。
 
 同じ Session ID の重複はできる範囲で除外しますが、Fork / Archive、別の Working Tree、欠損ログ、非標準クライアントなどで不完全になる場合があります。Subagent ごとの利用量を正確に分割できる保証はありません。
+
+### Target / Analyst / Account-wide の分離
+
+| 区分 | 記録内容 | 帰属の境界 |
+|---|---|---|
+| Target | 固定したTrial / Session / Root Groupの観測Token、試行条件、品質・読込結果 | Session・時刻・明示Roleが確認できる範囲だけを算入 |
+| Analyst overhead | 独立SessionのInput / Cached / Output / Reasoning Output、実行期間、Tool利用、分析・収集の手戻り | AnalystをTargetの削減効果へ含めない。Roleを名前や作業内容から断定しない |
+| Other / Unattributed | 時間窓の重複活動、判別できないSession、欠損データ | 無理にTargetまたはAnalystへ割り当てない |
+| Account-wide Quota | 5時間・週間の used_percent、reset、丸め、同時活動の有無 | **Token比率でTarget/Analyst/他Agentへ按分しない** |
+
+TrialではBefore/After Snapshotの時間境界と固定SHAを記録し、同Sessionを後から再開したイベントを過去のTrialへ加えない。現在の`scripts/codex-metrics.mjs` は一般的な活動集計であり、固定TrialのSnapshot取得・開始終了自動トリガーの完全な代用ではない。後処理のAnalyst自身の推論をTargetの測定Windowから分ける必要がある。
+
+**Analystの実測値を報告できるのは、当該ClientでRole / Sessionの識別とログアクセスを確認した範囲に限る。** Analyst独自の正確な利用枠原価を保証せず、TargetのQuotaへ分析時の消費を紛れ込ませない。詳細は[Analyst運用契約](analyst.md)。
 
 ## セッション別と Coordinator 導入前後の計測
 
