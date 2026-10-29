@@ -32,7 +32,7 @@
 - **矢印の意味を明示する。** UseCase→Executionは適応、Execution→UIはState供給、Watcher→UIはimperative reactionなど、単一図に複数の関係が混じるならラベルまたは凡例を付ける。
 - **CQの意味を維持する。** QueryExecutionはNuxt AsyncData-backed、CommandExecutionは独自のReactive Stateであり、対称性のために同じ実装に見せない。
 - **ConcurrencyとStateを正確に扱う。** Commandのcompletionは各invocationの通知、data / errorはlatest completed snapshot、pendingはaggregate lifecycle。単純なSuccess / Errorへの排他的分岐図だけでこれらを表現しない。clearは取消ではない。
-- **Domain所有関係を維持する。** Context / Kernel / Capabilityは最上位の意味的な境界と構成であり、Capability → Kernelのみが許される依存。文書参照経路・ファイル配置・実行フローを、ドメイン依存関係に読み替えない。
+- **Domain所有関係を維持する。** Context / Kernel / Capabilityは最上位の意味的な境界と構成であり、`Capability → Kernel` は許可、`Kernel → Capability` は禁止する。必要な `Kernel → Kernel` の公開 Domain Concept 参照は [Architecture Rules §3](architecture-rules.md#3-context-boundary) の条件で許容する。`Capability → Capability` 等は現時点で Planned Proposal であり、図で確定済みの許可・禁止として扱わない。文書参照経路・ファイル配置・実行フローを、ドメイン依存関係に読み替えない。
 - **例外と条件を落とさない。** Error cause chain、HTTP/DTO Boundary、Server-side concurrency、GitHub mutation must-readのような条件付き規則を図の単純化によって消さない。
 - **独立した評価と観測限界を明示する。** Plannedの仮説を実測済み、Tool Callを文書の理解済みなどとして図示しない。
 
