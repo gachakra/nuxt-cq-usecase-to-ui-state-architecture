@@ -16,6 +16,7 @@ import json
 import re
 import zipfile
 from collections import Counter
+from datetime import datetime, timezone
 from pathlib import Path
 
 TRIALS = (
@@ -36,6 +37,34 @@ SEARCH_OP = re.compile(r'\b(?:rg|grep|find|ls|git\s+grep|search|glob)\b', re.I)
 RANGE = re.compile(r'\bsed\s+-n\s+[\'\"]?(\d{1,6})(?:,|\s*[-:]\s*)(\d{1,6})p?', re.I)
 TRUNCATED = re.compile(r'(?:output truncated|warning: truncated|original token count|tokens truncated)', re.I)
 FAIL = re.compile(r'(?:process exited with code [1-9]\d*|exit code [1-9]\d*|permission denied|file not found|no such file|tool error)', re.I)
+
+
+def parse_time(value: object) -> datetime | None:
+    """Require an offset-aware timestamp for immutable trial-window filtering."""
+    if not isinstance(value, str):
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.replace('Z', '+00:00'))
+        return parsed.astimezone(timezone.utc) if parsed.tzinfo else None
+    except ValueError:
+        return None
+
+
+def trial_windows(z: zipfile.ZipFile) -> dict[str, tuple[datetime, datetime] | None]:
+    """Use collector capture times, never token-event times, to bound a trial."""
+    result = {}
+    for trial, before, after in TRIALS:
+        try:
+            before_at = parse_time(json.loads(z.read(before)).get('generated_at'))
+            after_at = parse_time(json.loads(z.read(after)).get('generated_at'))
+        except (KeyError, ValueError, TypeError):
+            before_at = after_at = None
+        result[trial] = (
+            (before_at, after_at)
+            if before_at is not None and after_at is not None and before_at < after_at
+            else None
+        )
+    return result
 
 
 def get_trials(z: zipfile.ZipFile) -> dict[str, list[dict]]:
@@ -90,7 +119,11 @@ def fingerprint(e: dict) -> tuple:
     return (tuple(e['documents']), e['classification'], e.get('requested_range_hint'))
 
 
-def read_trace(file: Path, trial: str, label: str) -> tuple[list[dict], int]:
+def read_trace(
+    file: Path, trial: str, label: str, *,
+    start_at: datetime | None = None,
+    end_at: datetime | None = None,
+) -> tuple[list[dict], int]:
     events = []
     calls = {}
     invalid = 0
@@ -112,6 +145,14 @@ def read_trace(file: Path, trial: str, label: str) -> tuple[list[dict], int]:
                 if isinstance(index, int) and index >= 0:
                     history_start = index
             typ = payload.get('type')
+            if obj.get('type') == 'response_item' and (start_at is not None or end_at is not None):
+                at = parse_time(obj.get('timestamp'))
+                # Undated events cannot be proved within the trial; skip them.
+                # This also excludes late tool results from resumed sessions.
+                if at is None or (start_at is not None and at <= start_at) or (
+                    end_at is not None and at > end_at
+                ):
+                    continue
             if obj.get('type') == 'response_item' and typ in ('function_call', 'custom_tool_call'):
                 cmd = command_text(payload)
                 docs = sorted(set(x.group().strip('\"\'`),;') for x in DOCUMENT.finditer(cmd)))
@@ -162,8 +203,14 @@ def main() -> None:
     args = cli.parse_args()
     with zipfile.ZipFile(args.snapshots) as z:
         trials = get_trials(z)
+        windows = trial_windows(z)
+    warnings = [f'{trial}: missing/invalid snapshot time window; trial skipped'
+                for trial, bounds in windows.items() if bounds is None]
+    # No unbounded fallback: missing boundaries make the trial unreportable.
+    eligible = {trial: sessions for trial, sessions in trials.items()
+                if windows[trial] is not None}
     wanted = {s['id']: (t, f'{t}-root' if s.get('kind') == 'root' else f'{t}-child{i}')
-              for t, ss in trials.items() for i, s in enumerate(ss)}
+              for t, ss in eligible.items() for i, s in enumerate(ss)}
     found = {}
     for folder in ('sessions','archived_sessions'):
         root = args.codex_home / folder
@@ -179,15 +226,23 @@ def main() -> None:
     missing = Counter()
     invalid = 0
     for trial, ss in trials.items():
+        bounds = windows[trial]
         counts[trial] = dict(selected_sessions=len(ss),found_logs=0,candidate_events=0,
-                             probable_inherited_prefix_events=0)
+                             probable_inherited_prefix_events=0,
+                             window_valid=bounds is not None)
+        if bounds is None:
+            continue
+        start_at, end_at = bounds
         for session in ss:
             sid=session['id']
             if sid not in found:
                 missing[trial] += 1
                 continue
             counts[trial]['found_logs']+=1
-            rows,bad=read_trace(found[sid],trial,wanted[sid][1])
+            rows,bad=read_trace(
+                found[sid],trial,wanted[sid][1],
+                start_at=start_at,end_at=end_at
+            )
             invalid += bad
             counts[trial]['candidate_events']+=len(rows)
             events.extend(rows)
@@ -217,9 +272,12 @@ def main() -> None:
             'Events across concurrently running sessions do not establish a causal order.',
             'Root initial instruction injection needs independent evidence.',
             'Result text can contain truncation banners; no lack of banner proves complete reception.',
+            'Trial events are bounded by (before.generated_at, after.generated_at].',
+            'Undated tool events and invalid collector windows are excluded, not counted.',
+            'Logs resumed after the capture window cannot extend historical results.',
         ],
         'trials':counts,'missing_sessions_by_trial':dict(missing),
-        'invalid_jsonl_lines':invalid,'events':events,
+        'invalid_jsonl_lines':invalid,'warnings':warnings,'events':events,
     }
     args.output.parent.mkdir(parents=True,exist_ok=True)
     args.output.write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
@@ -228,6 +286,8 @@ def main() -> None:
     except OSError:
         pass
     print('Selected sessions:',sum(len(v) for v in trials.values()))
+    if warnings:
+        print('Warnings:', '; '.join(warnings))
     print('Found:',len(found),'Missing:',sum(missing.values()))
     print('Document candidates:',len(events))
     print('Result text available:',sum(e['result_text_available'] for e in events))
