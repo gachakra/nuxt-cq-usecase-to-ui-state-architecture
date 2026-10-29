@@ -463,9 +463,9 @@ flowchart TD
 
 今後のREADME・Architecture・Agent文書・横断的Concept Mapの更新時も、**関連箇所での図表化機会を見つけ次第、意味を検証しながら置換・追加する**。変更対象外の全ファイルを一度に図表化する作業は採らない。
 
-### 14.2 分身 Architect と独立 Reviewer に確認してもらう論点（Reviewは未依頼）
+### 14.2 分身 Architect と独立 Reviewer の初回レビュー論点（実施済み・回答は§15）
 
-ユーザーはこの**新しい文書構造案と検証方法**について、分身Architectと単独Reviewerから独立した意見を得る予定。現時点でReviewの実行、レビュー完了、賛成の確認を主張しない。両者には [§12（A〜G実測からの提案）](#12-ag-document-read-trace-を踏まえた文書-architecture-の改訂案2026-10-29)、[§13（採用された設計方向）](#13-決定rich-root--selective-routing--optional-concept-maps2026-10-29)、[A〜G 追加実測](../reports/compact-root-ab-c-review-experiment-2026-10-28.md)、[Documentation Rules](../documentation-rules.md)を入力とする。
+ユーザーはこの**新しい文書構造案と検証方法**について、分身Architectと単独Reviewerから独立した意見を得る予定。この節は当初の依頼前チェックリストを記録した履歴である。**初回レビューは実施済み**であり、結果・修正・再レビュー未実施の境界は§15を参照する。両者には [§12（A〜G実測からの提案）](#12-ag-document-read-trace-を踏まえた文書-architecture-の改訂案2026-10-29)、[§13（採用された設計方向）](#13-決定rich-root--selective-routing--optional-concept-maps2026-10-29)、[A〜G 追加実測](../reports/compact-root-ab-c-review-experiment-2026-10-28.md)、[Documentation Rules](../documentation-rules.md)を入力とする。
 
 **Architect（設計の妥当性と代替案の探索）:**
 1. Rich Root / Selective Routing / Optional Concept Maps / Formal Owner / Role TOML の分離は、責務の重複、正本の分裂、Ownerへの導線の欠落を生まないか。特に **Concept Map のない2階層**で十分なケースと、横断Mapが必要なケースの判断基準は適切か。
@@ -489,6 +489,8 @@ flowchart TD
 - **Visualization quality:** 表や図がGitHubで読め、矢印・条件・例外・注記が正確であることを確認。未描画のものを描画確認済みとしない。
 
 **現在の結論:** §13 の文書構造は**採用済みの設計方針**。本節の図表利用も**正式なDocumentation表現方針**。一方、Rootの再設計・上限拡張の実行・Concept Mapの具体化・Analystの採用・新Agent運用変更は **Review と必要な追加検証を待つ**。#75 / #76 のDraftを維持し、別の採用決定があるまで既存Agent運用を変更しない。
+
+*2026-10-29追記: 上記は初回レビュー前の判断。レビューに基づく修正は§15、次の判断には修正HEADの検証が必要。*
 
 ---
 
