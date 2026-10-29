@@ -13,7 +13,9 @@ import { createToastAdapter } from '~/ui/support/feedback/createToastAdapter'
 import { Toast } from '~/ui/support/feedback/Toast'
 
 const apps: VueWrapper[] = []
-beforeEach(() => { vi.useFakeTimers() })
+beforeEach(() => {
+  vi.useFakeTimers()
+})
 afterEach(() => {
   for (const app of apps.splice(0)) app.unmount()
   clearContainers(false)
@@ -26,35 +28,36 @@ function mountFeedbackApp() {
 
   let notifications!: Toast
   const router = createRouter({
-    history: createWebHistory(),
-    routes: [
-      { path: '/', component: { template: '<p>Overview</p>' } },
-      { path: '/travel-plan/edit', component: { template: '<p>Edit</p>' } },
-    ],
+      history: createWebHistory(),
+      routes:  [
+        { path: '/', component: { template: '<p>Overview</p>' } },
+        { path: '/travel-plan/edit', component: { template: '<p>Edit</p>' } },
+      ],
   })
   const wrapper = mount(defineComponent({
-    components: { RouterView },
-    setup() {
-      notifications = Toast.use()
-    },
-    template: '<RouterView />',
+      components: { RouterView },
+      setup() {
+        notifications = Toast.use()
+      },
+      template: '<RouterView />',
   }), {
-    attachTo: document.body,
-    global: {
-      plugins: [router, {
-        install(app) {
-          Toast.register(app, createToastAdapter(app))
-        },
-      }],
-    },
+      attachTo: document.body,
+      global:   {
+          plugins: [router, {
+              install(app) {
+                Toast.register(app, createToastAdapter(app))
+              },
+          }],
+      },
   })
   apps.push(wrapper)
   return { wrapper, notifications, router }
 }
 
 function toastElement(message: string): HTMLElement {
-  return Array.from(document.querySelectorAll<HTMLElement>('.Toastify__toast'))
-    .find(element => element.textContent?.includes(message))!
+  return Array
+      .from(document.querySelectorAll<HTMLElement>('.Toastify__toast'))
+      .find(element => element.textContent?.includes(message))!
 }
 
 async function settle(): Promise<void> {
@@ -64,6 +67,7 @@ async function settle(): Promise<void> {
 }
 
 async function closeToast(element: HTMLElement): Promise<void> {
+
   // happy-dom は CSS animation を実行しないので、入場 / 退場の終了 event を送る。
   element.dispatchEvent(new Event('animationend'))
   element.querySelector<HTMLButtonElement>('button')!.click()
@@ -84,7 +88,9 @@ describe('Toast / vue3-toastify 実 library', () => {
     expect(success.querySelector('[role="status"]')).not.toBeNull()
     expect(error.querySelector('[role="alert"]')).not.toBeNull()
     expect(document.body.textContent).not.toContain('秘密の内部詳細')
-    expect(success.querySelector('button')?.getAttribute('aria-label')).toBe('close')
+    expect(success
+        .querySelector('button')
+        ?.getAttribute('aria-label')).toBe('close')
     expect(getAllToast().find(item => item.type === 'success')?.autoClose).toBe(2500)
     expect(getAllToast().find(item => item.type === 'error')?.autoClose).toBe(false)
     expect(getAllToast().every(item => item.closeOnClick)).toBe(true)
@@ -175,8 +181,9 @@ describe('Toast / vue3-toastify 実 library', () => {
     expect(document.querySelectorAll('.Toastify__toast')).toHaveLength(10)
     expect(queue.items).toHaveLength(0)
     expect(getAllToast().map(item => item.content)).toEqual([...messages].reverse())
-    expect(Array.from(document.querySelectorAll('.Toastify__toast [data-testid="toast-content"]'))
-      .map(element => element.textContent)).toEqual([...messages].reverse())
+    expect(Array
+        .from(document.querySelectorAll('.Toastify__toast [data-testid="toast-content"]'))
+        .map(element => element.textContent)).toEqual([...messages].reverse())
   })
 
   it.each(['success', 'error'] as const)('同じ文言の %s も 2 回通知し、それぞれ独立して閉じられる', async (type) => {
@@ -220,9 +227,9 @@ describe('Toast / vue3-toastify 実 library', () => {
     const execute = vi.fn(async () => undefined)
     const command = createCommandExecution({ execute })
     const stop = watchCommandExecution(command, {
-      onSuccess() {
-        notifications.success('保存しました。')
-      },
+        onSuccess() {
+          notifications.success('保存しました。')
+        },
     })
 
     try {
@@ -232,8 +239,7 @@ describe('Toast / vue3-toastify 実 library', () => {
       expect(execute).toHaveBeenCalledTimes(2)
       expect(getAllToast().map(item => item.content)).toEqual(['保存しました。', '保存しました。'])
       expect(document.querySelectorAll('.Toastify__toast')).toHaveLength(2)
-    }
-    finally {
+    } finally {
       stop()
     }
   })

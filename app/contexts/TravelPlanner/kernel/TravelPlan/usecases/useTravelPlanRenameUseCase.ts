@@ -10,12 +10,12 @@ import type { CommandUseCase } from '~/framework/cq-execution/usecases/CommandUs
  * TravelPlan title の validation と変更を行う framework-independent Application Operation。
  */
 class TravelPlanRenameUseCase implements CommandUseCase<
-  [planId: TravelPlanId, title: string],
-  TravelPlan
+    [planId: TravelPlanId, title: string],
+    TravelPlan
 > {
 
   public constructor(
-    private readonly repository: TravelPlanRepository,
+      private readonly repository: TravelPlanRepository,
   ) {}
 
   /**
@@ -41,10 +41,9 @@ class TravelPlanRenameUseCase implements CommandUseCase<
  * 呼び出すたびに新しい UseCase instance を返す。instance identity / lifetime は共有しない。
  */
 export function useTravelPlanRenameUseCase(): CommandUseCase<
-  [planId: TravelPlanId, title: string],
-  TravelPlan
+    [planId: TravelPlanId, title: string],
+    TravelPlan
 > {
-
   const repository = useTravelPlanRepository()
   return new TravelPlanRenameUseCase(repository)
 }

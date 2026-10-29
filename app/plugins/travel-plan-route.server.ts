@@ -9,17 +9,18 @@ import { defineNuxtPlugin, useRequestURL } from '#imports'
  * state は current request の ssrContext / payload のみ。上流の修正後に削除を検討する。
  */
 export default defineNuxtPlugin({
-  name: 'travel-plan-route',
-  // built-in nuxt:router の pre (-20) より先に初期 URL を確定する。
-  order: -30,
-  setup(nuxtApp) {
-    const requestURL = useRequestURL()
-    if (!requestURL.pathname.startsWith('/travel-plans/') || nuxtApp.ssrContext === undefined) {
-      return
-    }
+    name: 'travel-plan-route',
+    // built-in nuxt:router の pre (-20) より先に初期 URL を確定する。
+    order: -30,
+    setup(nuxtApp) {
 
-    const path = requestURL.pathname + requestURL.search
-    nuxtApp.ssrContext.url = path
-    nuxtApp.payload.path = path
-  },
+      const requestURL = useRequestURL()
+      if (!requestURL.pathname.startsWith('/travel-plans/') || nuxtApp.ssrContext === undefined) {
+        return
+      }
+
+      const path = requestURL.pathname + requestURL.search
+      nuxtApp.ssrContext.url = path
+      nuxtApp.payload.path = path
+    },
 })

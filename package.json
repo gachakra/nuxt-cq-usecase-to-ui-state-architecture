@@ -11,6 +11,8 @@
     "generate": "nuxt generate",
     "postinstall": "nuxt prepare",
     "preview": "nuxt preview",
+    "format:indent": "eslint . --fix",
+    "format:indent:check": "eslint . --max-warnings 0",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:types": "vue-tsc --noEmit --project tests/types/tsconfig.json",
@@ -26,12 +28,16 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@stylistic/eslint-plugin": "^5.10.0",
+    "@typescript-eslint/parser": "^8.72.1",
     "@vitejs/plugin-vue": "^6.0.10",
     "@vue/test-utils": "^2.5.1",
+    "eslint": "^10.13.0",
     "happy-dom": "^21.0.4",
     "ofetch": "^1.5.1",
     "typescript": "~6.0.3",
     "vitest": "^5.0.5",
+    "vue-eslint-parser": "^10.4.1",
     "vue-tsc": "^3.3.13"
   }
 }

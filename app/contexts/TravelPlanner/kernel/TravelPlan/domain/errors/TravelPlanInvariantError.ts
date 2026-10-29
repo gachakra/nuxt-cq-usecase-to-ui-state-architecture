@@ -5,26 +5,27 @@ import { DomainInvariantError } from '~/contexts/TravelPlanner/shared/errors/Dom
  * HTTP / browser に公開する Application Error Code とは異なる。
  */
 export const TravelPlanInvariantErrorCode = {
-  VisitParentMismatch: 'TRAVEL_PLAN_VISIT_PARENT_MISMATCH',
-  DuplicateVisit: 'DUPLICATE_TRAVEL_PLAN_VISIT',
-  VisitPlaceMismatch: 'TRAVEL_PLAN_VISIT_PLACE_MISMATCH',
+    VisitParentMismatch: 'TRAVEL_PLAN_VISIT_PARENT_MISMATCH',
+    DuplicateVisit:      'DUPLICATE_TRAVEL_PLAN_VISIT',
+    VisitPlaceMismatch:  'TRAVEL_PLAN_VISIT_PLACE_MISMATCH',
 } as const
 
-export type TravelPlanInvariantErrorCode = typeof TravelPlanInvariantErrorCode[
-  keyof typeof TravelPlanInvariantErrorCode
-]
+export type TravelPlanInvariantErrorCode =
+    typeof TravelPlanInvariantErrorCode[
+        keyof typeof TravelPlanInvariantErrorCode
+        ]
 
 /**
  * Domain の違反 Code と診断 Message の対応。
  * Domain Entity は判断のみを行い、診断文言を重複して所有しない。
  */
 const invariantMessages = {
-  [TravelPlanInvariantErrorCode.VisitPlaceMismatch]:
-    'A visit place ID must match its included place.',
-  [TravelPlanInvariantErrorCode.VisitParentMismatch]:
-    'A visit must belong to its parent plan.',
-  [TravelPlanInvariantErrorCode.DuplicateVisit]:
-    'A place must occur only once in the current visit model.',
+    [TravelPlanInvariantErrorCode.VisitPlaceMismatch]:
+        'A visit place ID must match its included place.',
+    [TravelPlanInvariantErrorCode.VisitParentMismatch]:
+        'A visit must belong to its parent plan.',
+    [TravelPlanInvariantErrorCode.DuplicateVisit]:
+        'A place must occur only once in the current visit model.',
 } as const satisfies Record<TravelPlanInvariantErrorCode, string>
 
 /**

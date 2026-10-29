@@ -3,8 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Loggers } from '~/support/Logging/Loggers'
 
 beforeEach(() => {
-  vi.spyOn(console, 'error').mockImplementation(() => undefined)
-  vi.spyOn(console, 'debug').mockImplementation(() => undefined)
+  vi.spyOn(console, 'error')
+      .mockImplementation(() => undefined)
+  vi.spyOn(console, 'debug')
+      .mockImplementation(() => undefined)
 })
 
 afterEach(() => {
@@ -15,7 +17,8 @@ afterEach(() => {
 
 describe('Loggers', () => {
   it('formats a full trace in one call without repeating the stack header', () => {
-    class RepositoryError extends Error {}
+    class RepositoryError extends Error {
+    }
 
     const root = new Error('transport detail')
     const error = new RepositoryError('repository detail', { cause: root })
@@ -23,14 +26,14 @@ describe('Loggers', () => {
     root.stack = 'Error: transport detail\n    at transport.ts:3:4'
 
     Loggers.error(error, {
-      title: 'UseCase execution failed',
-      metadata: { boundary: 'DirectCaller', useCase: 'FindUseCase', omitted: undefined },
+        title:    'UseCase execution failed',
+        metadata: { boundary: 'DirectCaller', useCase: 'FindUseCase', omitted: undefined },
     })
 
     expect(console.error).toHaveBeenCalledExactlyOnceWith(
-      'UseCase execution failed\nboundary: DirectCaller\nuseCase: FindUseCase\nruntime: server\n\n'
-      + '[RepositoryError]\nrepository detail\n    at repository.ts:1:2\n\n'
-      + '[Error]\ntransport detail\n    at transport.ts:3:4',
+        'UseCase execution failed\nboundary: DirectCaller\nuseCase: FindUseCase\nruntime: server\n\n'
+        + '[RepositoryError]\nrepository detail\n    at repository.ts:1:2\n\n'
+        + '[Error]\ntransport detail\n    at transport.ts:3:4',
     )
     expect(error.cause).toBe(root)
   })
@@ -44,9 +47,9 @@ describe('Loggers', () => {
     Loggers.error(error)
 
     expect(console.error).toHaveBeenCalledExactlyOnceWith(
-      'Operation failed\nruntime: server\n\n'
-      + '[Error]\nfirst line\nsecond line\n    at caller.ts:1:1\n\n'
-      + '[Error]\nwithout stack',
+        'Operation failed\nruntime: server\n\n'
+        + '[Error]\nfirst line\nsecond line\n    at caller.ts:1:1\n\n'
+        + '[Error]\nwithout stack',
     )
   })
 
@@ -58,7 +61,7 @@ describe('Loggers', () => {
 
     expect(console.error).toHaveBeenCalledOnce()
     expect(vi.mocked(console.error).mock.calls[0]?.[0])
-      .toContain(`[Non-Error cause]\n${String(cause)}`)
+        .toContain(`[Non-Error cause]\n${String(cause)}`)
   })
 
   it('continues through a non-Error object to an inner native Error', () => {
@@ -75,7 +78,11 @@ describe('Loggers', () => {
   it('terminates cycles involving Error and non-Error objects', () => {
     const error = new Error('cyclic')
     const cause = { cause: error }
-    Object.defineProperty(error, 'cause', { value: cause })
+    Object.defineProperty(
+        error,
+        'cause',
+        { value: cause }
+    )
 
     Loggers.error(error)
 
@@ -116,19 +123,45 @@ describe('Loggers', () => {
   it('uses fallbacks when custom diagnostic properties cannot be read', () => {
     const error = new Error('detail')
     error.stack = undefined
-    Object.defineProperty(error, 'constructor', { get: () => { throw new Error('getter failed') } })
-    Object.defineProperty(error, 'name', { value: undefined })
-    Object.defineProperty(error, 'message', { get: () => { throw new Error('getter failed') } })
+    Object.defineProperty(
+        error,
+        'constructor',
+        {
+            get: () => {
+              throw new Error('getter failed')
+            }
+        }
+    )
+    Object.defineProperty(
+        error,
+        'name',
+        { value: undefined }
+    )
+    Object.defineProperty(
+        error,
+        'message',
+        {
+            get: () => {
+              throw new Error('getter failed')
+            }
+        }
+    )
 
     expect(() => Loggers.error(error)).not.toThrow()
     expect(console.error).toHaveBeenCalledExactlyOnceWith(
-      'Operation failed\nruntime: server\n\n[Error]\nUnknown error',
+        'Operation failed\nruntime: server\n\n[Error]\nUnknown error',
     )
   })
 
   it('does not propagate sink failures', () => {
-    vi.mocked(console.error).mockImplementation(() => { throw new Error('sink failed') })
-    vi.mocked(console.debug).mockImplementation(() => { throw new Error('sink failed') })
+    vi.mocked(console.error)
+        .mockImplementation(() => {
+          throw new Error('sink failed')
+        })
+    vi.mocked(console.debug)
+        .mockImplementation(() => {
+          throw new Error('sink failed')
+        })
 
     expect(() => Loggers.error(new Error('original'))).not.toThrow()
     expect(() => Loggers.debug({ title: 'reaction' })).not.toThrow()
@@ -137,10 +170,20 @@ describe('Loggers', () => {
   it('disables production client logging before reading trace or metadata', () => {
     vi.stubGlobal('window', {})
     vi.stubEnv('DEV', false)
-    const inspect = vi.fn(() => { throw new Error('must not inspect') })
+    const inspect = vi.fn(() => {
+      throw new Error('must not inspect')
+    })
     const error = new Error('private detail')
-    Object.defineProperty(error, 'stack', { get: inspect })
-    const context = { title: 'private title', get metadata() { return inspect() } }
+    Object.defineProperty(
+        error,
+        'stack',
+        { get: inspect }
+    )
+    const context = {
+        title: 'private title', get metadata() {
+          return inspect()
+        }
+    }
 
     Loggers.error(error, context)
     Loggers.debug(context)
@@ -160,7 +203,7 @@ describe('Loggers', () => {
     Loggers.debug({ title: 'reaction', metadata: { boundary: 'Caller' } })
 
     expect(console.error).toHaveBeenCalledExactlyOnceWith(
-      'Operation failed\nruntime: client\n\n[Error]\ndevelopment detail',
+        'Operation failed\nruntime: client\n\n[Error]\ndevelopment detail',
     )
     expect(console.debug).toHaveBeenCalledExactlyOnceWith('reaction\nboundary: Caller\nruntime: client')
   })

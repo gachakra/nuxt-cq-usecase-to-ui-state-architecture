@@ -44,15 +44,15 @@ interface CommandState<Output> {
  * flush: 'sync'のwatcherがexecute() / clear()へ再入しても新しい状態を上書きしない。
  */
 export function createCommandExecution<Inputs extends unknown[], Output>(
-  commandUseCase: CommandUseCase<Inputs, Output>,
+    commandUseCase: CommandUseCase<Inputs, Output>,
 ): CommandExecution<Output, Inputs> {
 
   // 共有表示stateは一つのrefにまとめ、部分的な更新を同期watcherへ見せない。
   const state = shallowRef<CommandState<Output>>({
-    data: undefined,
-    error: undefined,
-    pendingCount: 0,
-    status: ExecutionStatus.Idle,
+      data:         undefined,
+      error:        undefined,
+      pendingCount: 0,
+      status:       ExecutionStatus.Idle,
   })
 
   // 個別の完了eventは内部refから発行し、公開時はcomputedでread-onlyにする。
@@ -91,10 +91,10 @@ export function createCommandExecution<Inputs extends unknown[], Output>(
 
     // まずこの呼び出しを未完了に加え、前回のdata / errorは次の完了まで保持する。
     state.value = {
-      data: state.value.data,
-      error: state.value.error,
-      pendingCount: state.value.pendingCount + 1,
-      status: ExecutionStatus.Pending,
+        data:         state.value.data,
+        error:        state.value.error,
+        pendingCount: state.value.pendingCount + 1,
+        status:       ExecutionStatus.Pending,
     }
 
     let result: Output
@@ -107,16 +107,16 @@ export function createCommandExecution<Inputs extends unknown[], Output>(
       // JavaScriptはError以外もthrowできる。公開errorのError型を守るため、
       // その場合だけ包み、元の値はcauseに残す。
       const errorObject = thrown instanceof Error
-        ? thrown
-        : new Error(
-            'CommandUseCase threw a non-Error value.',
-            { cause: thrown },
+          ? thrown
+          : new Error(
+              'CommandUseCase threw a non-Error value.',
+              { cause: thrown },
           )
 
       ExecutionLogger.commandFailed(
-        errorObject,
-        commandUseCase,
-        invocationId,
+          errorObject,
+          commandUseCase,
+          invocationId,
       )
       settle({ type: CommandExecutionCompletionType.Failure, error: errorObject })
       return undefined
@@ -144,25 +144,25 @@ export function createCommandExecution<Inputs extends unknown[], Output>(
 
     // 直近結果とaggregateな件数 / statusを一つのsnapshotで公開する。
     const statusAfterAllComplete = event.type === CommandExecutionCompletionType.Success
-      ? ExecutionStatus.Success
-      : ExecutionStatus.Error
+        ? ExecutionStatus.Success
+        : ExecutionStatus.Error
 
     const nextStatus = remainingCount > 0
-      ? ExecutionStatus.Pending
-      : statusAfterAllComplete
+        ? ExecutionStatus.Pending
+        : statusAfterAllComplete
 
     state.value = event.type === CommandExecutionCompletionType.Success
-      ? {
-          data: event.data,
-          error: undefined,
-          pendingCount: remainingCount,
-          status: nextStatus,
+        ? {
+            data:         event.data,
+            error:        undefined,
+            pendingCount: remainingCount,
+            status:       nextStatus,
         }
-      : {
-          data: undefined,
-          error: event.error,
-          pendingCount: remainingCount,
-          status: nextStatus,
+        : {
+            data:         undefined,
+            error:        event.error,
+            pendingCount: remainingCount,
+            status:       nextStatus,
         }
 
     // 共有statusがpendingのままでも、今回の完了を個別に通知する。
@@ -179,10 +179,10 @@ export function createCommandExecution<Inputs extends unknown[], Output>(
   function clear(): void {
 
     state.value = {
-      data: undefined,
-      error: undefined,
-      pendingCount: state.value.pendingCount,
-      status: state.value.pendingCount > 0 ? ExecutionStatus.Pending : ExecutionStatus.Idle,
+        data:         undefined,
+        error:        undefined,
+        pendingCount: state.value.pendingCount,
+        status:       state.value.pendingCount > 0 ? ExecutionStatus.Pending : ExecutionStatus.Idle,
     }
 
     // 過去の完了eventだけを消す。進行中の実行は後で新しいeventを発行できる。
@@ -198,18 +198,18 @@ export function createCommandExecution<Inputs extends unknown[], Output>(
   }
 
   const execution: CommandExecution<Output, Inputs> = {
-    clear,
-    completion,
-    data,
-    error,
-    execute,
-    isError,
-    isIdle,
-    isPending,
-    isSuccess,
-    pendingCount,
-    status,
-    watch,
+      clear,
+      completion,
+      data,
+      error,
+      execute,
+      isError,
+      isIdle,
+      isPending,
+      isSuccess,
+      pendingCount,
+      status,
+      watch,
   }
 
   return execution

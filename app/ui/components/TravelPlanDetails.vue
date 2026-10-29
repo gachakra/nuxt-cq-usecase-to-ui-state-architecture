@@ -7,7 +7,7 @@ import type { TravelPlanDetailOverview } from '~/contexts/TravelPlanner/kernel/T
  * 未取得の空 ViewModel でも同じ UI 構造を mount する。
  */
 defineProps<{
-  overview: TravelPlanDetailOverview
+    overview: TravelPlanDetailOverview
 }>()
 </script>
 
@@ -41,7 +41,11 @@ defineProps<{
     <section class="travel-plan-details__section" aria-labelledby="travel-plan-highlights-title">
       <h3 id="travel-plan-highlights-title">旅のハイライト</h3>
       <ul v-if="overview.highlights.length > 0" class="travel-plan-details__highlights">
-        <li v-for="(highlight, index) in overview.highlights" :key="index">{{ highlight }}</li>
+        <li v-for="(highlight, index) in overview.highlights"
+            :key="index"
+        >
+          {{ highlight }}
+        </li>
       </ul>
       <p v-else class="travel-plan-details__empty">{{ overview.highlightsPlaceholder }}</p>
     </section>
@@ -93,13 +97,9 @@ defineProps<{
   margin: 8px 0 0;
 }
 
-.travel-plan-details__section {
-  margin-top: 32px;
-}
+.travel-plan-details__section { margin-top: 32px; }
 
-.travel-plan-details h3 {
-  margin: 0 0 12px;
-}
+.travel-plan-details h3 { margin: 0 0 12px; }
 
 .travel-plan-details__description {
   line-height: 1.9;

@@ -36,8 +36,8 @@ export interface TravelPlanRepository {
    * 未知 ID は失敗し、Create / upsert は行わない。version 条件のない全体置換なので競合防止は保証しない。
    */
   update(
-    id: TravelPlanId,
-    content: TravelPlanContent,
-    placeIdsToVisit: readonly PlaceId[],
+      id: TravelPlanId,
+      content: TravelPlanContent,
+      placeIdsToVisit: readonly PlaceId[],
   ): Promise<TravelPlan>
 }

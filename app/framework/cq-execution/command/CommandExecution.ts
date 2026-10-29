@@ -9,16 +9,17 @@ import type { ExecutionStatus } from '~/framework/cq-execution/shared/ExecutionS
  * aggregateなExecutionStatusとは独立し、実行中でも個別の完了を表せる。
  */
 export const CommandExecutionCompletionType = {
-  Failure: 'failure',
-  Success: 'success',
+    Failure: 'failure',
+    Success: 'success',
 } as const
 
 /**
  * CommandExecutionCompletionTypeが公開するliteral値のunion。
  */
-export type CommandExecutionCompletionType = typeof CommandExecutionCompletionType[
-  keyof typeof CommandExecutionCompletionType
-]
+export type CommandExecutionCompletionType =
+    typeof CommandExecutionCompletionType[
+        keyof typeof CommandExecutionCompletionType
+        ]
 
 /**
  * 実際に完了した各Command invocationの結果を表す。
@@ -26,8 +27,8 @@ export type CommandExecutionCompletionType = typeof CommandExecutionCompletionTy
  * 共有statusがpendingのままでも、このeventは実行ごとに発行される。
  */
 export type CommandExecutionCompletion<Data> =
-  | { readonly type: typeof CommandExecutionCompletionType.Success, readonly data: Data }
-  | { readonly type: typeof CommandExecutionCompletionType.Failure, readonly error: Error }
+    | { readonly type: typeof CommandExecutionCompletionType.Success, readonly data: Data }
+    | { readonly type: typeof CommandExecutionCompletionType.Failure, readonly error: Error }
 
 /**
  * CommandUseCase の imperative な実行を Reactive State として表す。

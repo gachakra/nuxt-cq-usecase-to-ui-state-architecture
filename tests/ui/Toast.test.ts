@@ -13,7 +13,7 @@ describe('Toast client provider contract', () => {
     app.config.warnHandler = warning
 
     expect(() => app.runWithContext(() => Toast.use())).toThrowError(
-      new Error('Toast provider is not registered in the client app.'),
+        new Error('Toast provider is not registered in the client app.'),
     )
     expect(warning).not.toHaveBeenCalled()
   })
@@ -33,7 +33,7 @@ describe('Toast client provider contract', () => {
     expect(first.runWithContext(() => Toast.use())).toBe(firstAdapter)
     expect(secondToast).toBe(secondAdapter)
     expect(() => missing.runWithContext(() => Toast.use())).toThrowError(
-      'Toast provider is not registered in the client app.',
+        'Toast provider is not registered in the client app.',
     )
 
     const error = UiError.from(new Error('internal detail'))

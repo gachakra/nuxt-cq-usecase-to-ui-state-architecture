@@ -27,10 +27,10 @@ const toast = Toast.use()
 
 // Detail の候補選択とは key を分け、Page の取得・再試行を独立して所有する。
 const listQuery = createQueryExecution(
-  'place:list',
-  usePlaceListUseCase(),
-  () => undefined,
-  { initial: 'server' },
+    'place:list',
+    usePlaceListUseCase(),
+    () => undefined,
+    { initial: 'server' },
 )
 
 
@@ -47,11 +47,11 @@ const canRefreshPlaces = computed(() => !isPending.value)
 /* ===== Synchronization / Reactions ===== */
 
 listQuery.watch({
-  onFailure(error) {
-    if (import.meta.client) {
-      toast.error(error)
-    }
-  },
+    onFailure(error) {
+      if (import.meta.client) {
+        toast.error(error)
+      }
+    },
 })
 
 
@@ -67,23 +67,40 @@ async function refreshPlaces(): Promise<void> {
 
 <template>
   <div class="page place-page">
-    <LoadingOverlay :active="isPending" full-screen :label="LoadingLabel.PlaceFetch" />
+    <LoadingOverlay :active="isPending" full-screen :label="LoadingLabel.PlaceFetch"/>
     <RouterLink class="text-button" :to="{ name: RouteName.TravelPlanList }">← 旅行プラン一覧へ</RouterLink>
-    <section class="workspace" aria-labelledby="place-list-title" :aria-busy="isPending">
+    <section
+        class="workspace"
+        aria-labelledby="place-list-title"
+        :aria-busy="isPending"
+    >
       <header class="place-heading">
         <div>
           <p class="kicker">PLACES TO VISIT</p>
           <h1 id="place-list-title">場所の一覧</h1>
           <p>気になる場所を見つけたら、旅行プランの詳細画面で訪問予定に追加できます。</p>
         </div>
-        <RefreshButton label="場所の一覧を更新" :disabled="!canRefreshPlaces" :busy="isPending" @click="refreshPlaces" />
+        <RefreshButton
+            label="場所の一覧を更新"
+            :disabled="!canRefreshPlaces"
+            :busy="isPending"
+            @click="refreshPlaces"
+        />
       </header>
-      <div v-if="listQuery.isError.value" class="message message--error" role="alert">
+      <div v-if="listQuery.isError.value"
+           class="message message--error"
+           role="alert"
+      >
         <span>場所の一覧を読み込めませんでした。右上の更新ボタンから再試行できます。</span>
       </div>
       <p v-if="isEmpty">登録された場所はまだありません。</p>
-      <ul v-if="places?.length" class="place-list" aria-label="登録された場所">
-        <li v-for="place in places" :key="place.id">
+      <ul v-if="places?.length"
+          class="place-list"
+          aria-label="登録された場所"
+      >
+        <li v-for="place in places"
+            :key="place.id"
+        >
           <h2>{{ place.name }}</h2>
           <p>{{ place.locality }}</p>
         </li>
@@ -98,9 +115,7 @@ async function refreshPlaces(): Promise<void> {
   padding: 32px 0 80px;
 }
 
-.workspace {
-  margin-top: 28px;
-}
+.workspace { margin-top: 28px; }
 
 .place-heading {
   align-items: flex-start;
@@ -109,9 +124,7 @@ async function refreshPlaces(): Promise<void> {
   justify-content: space-between;
 }
 
-.place-heading > div {
-  min-width: 0;
-}
+.place-heading > div { min-width: 0; }
 
 h1 {
   font-family: 'Noto Serif JP', serif;
@@ -119,9 +132,7 @@ h1 {
   font-weight: 500;
 }
 
-.kicker {
-  color: var(--ink-soft);
-}
+.kicker { color: var(--ink-soft); }
 
 .place-list {
   list-style: none;

@@ -8,12 +8,12 @@
  * QueryExecution key は cache / Execution identity であり RouteName と統合しない。
  */
 export const RouteName = {
-  Home: 'index',
-  PlaceList: 'place-list',
-  TravelPlanList: 'travel-plan-list',
-  TravelPlanCreate: 'travel-plan-create',
-  TravelPlanDetail: 'travel-plan-detail',
-  TravelPlanEdit: 'travel-plan-edit',
+    Home:             'index',
+    PlaceList:        'place-list',
+    TravelPlanList:   'travel-plan-list',
+    TravelPlanCreate: 'travel-plan-create',
+    TravelPlanDetail: 'travel-plan-detail',
+    TravelPlanEdit:   'travel-plan-edit',
 } as const
 
 export type RouteName = typeof RouteName[keyof typeof RouteName]

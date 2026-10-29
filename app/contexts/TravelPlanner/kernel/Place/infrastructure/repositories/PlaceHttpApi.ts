@@ -17,8 +17,8 @@ export class PlaceHttpApi implements PlaceRepository {
   public async list(): Promise<readonly Place[]> {
     try {
       const response = await this.httpClient.request('/api/places', {
-        method: HttpMethod.Get,
-        responseSchema: PlaceResponseSchema.array(),
+          method:         HttpMethod.Get,
+          responseSchema: PlaceResponseSchema.array(),
       })
       return response.map(PlaceMapper.toDomain)
     }

@@ -299,18 +299,24 @@ rename(planId: TravelPlanId, title: TravelPlanTitle): Promise<TravelPlan>
 単一 operation の引数を包むだけの `XxxInputs` 型 alias や object Input を機械的に作らない。同じ UseCase の実装・取得関数・test でその型を参照するだけでは、独立した再利用とはみなさない。複数の独立した contract で共有する場合、入力自体に固有の意味・不変条件がある場合、または引数や optional 項目が多く位置引数では読みにくい場合に named Input を検討する。
 
 function / method / constructor の parameter、または呼び出しの argument が3つ以上ある場合は、括弧内を改行し、各 parameter / argument を別の行から記述する。2つ以下でも、式の長さや scanability に応じて改行してよい。
+ただし Vue の `watch` は監視対象が一つで短く読めるなら `watch(execution.completion,` のように最初の引数を同行へ置き、callback / options から改行してよい。複数 source の配列や長い getter へ強制しない。
 
 ### Array / method chains
 
-`map` / `filter` / `find` / `some` 等、callback を取る配列操作や method chain が続く場合は、
-読みやすさを優先して `.` / `?.` の前で改行し、各操作を別行から記述する。
-短い単独の property access を一律に改行する必要はない。
-callback の中で別の chain を扱う場合も、外側と内側の操作を追えるように改行・indent する。
+`map` / `filter` / `find` / `some` 等の chain は、長さと操作のまとまり・リズムを見て改行する。
+起点が短い（4文字以内程度）場合は最初の呼び出しを同行に置き、次の操作から `.` / `?.` の前で改行してよい。
+4文字は機械的なしきい値ではなく、長い引数や callback があれば最初から改行してよい。
+短い単独の property access を一律に改行せず、callback 内も外側と内側の操作を追えるようにする。
+
+Zod Schema は `z.string()` / `z.object(...)` / `z.iso.date()` 等の型の入口をひとまとまりにする。
+`z.string().min(1)` 等の短い定義は一行を基本にし、長い検証や複数の検証は型の入口の次から改行する。
+配列要素の短い Schema も `z.array(z.string().min(1))` のように読めるなら一行でよい。
+`z` と `.string()` のような型の入口を機械的に分割しない。
 
 ```ts
 const visitPlaces = computed(() => visitQuery.data.value
-  ?.map(visit => placesById.value.get(visit.placeId))
-  .filter(place => place !== undefined) ?? [])
+    ?.map(visit => placesById.value.get(visit.placeId))
+    .filter(place => place !== undefined) ?? [])
 ```
 
 ## 6. File responsibility
@@ -382,7 +388,8 @@ export interface QueryExecution<Data> {
 
 Function declaration / method / constructor では、body が複数 statement / declaration / processing phase を持つなど一定の大きさになる場合、opening brace と最初の statement の間に空行を入れる。
 
-単一 statement だけの very small body では省略してよい。line count 自体を機械的なしきい値にはせず、body の scanability と processing structure を基準にする。
+短い body では statement が複数でも省略してよい。例えば `onSuccess` 内の短い通知と refresh は、opening brace の直後から続けて記述する。
+statement 数や line count 自体を機械的なしきい値にはせず、body の scanability と processing structure を基準にする。
 
 opening brace 直後の空行は、その body の直下で処理がどう並ぶかを見て判断する。`try/catch` が関数本体の唯一の top-level processing unit なら、その内側が長いことだけを理由に `try` の前へ空行を入れない。前処理や後続処理がある場合も固定形式にはせず、body 全体の scanability に合わせる。
 
@@ -582,11 +589,11 @@ Whitespace を最大化することが目的ではない。
 - 複数 member を持つ named class / interface declaration
 - 複数 statement / declaration / processing phase を持つ function declaration / method / constructor
 
-単一 member / 単一 statement の very small body では省略してよい。固定の行数 threshold ではなく、scanability を基準に判断する。
+単一 member / 単一 statement に限らず、短い guard と後続処理や短い callback body でも省略してよい。固定の statement 数・行数 threshold ではなく、scanability を基準に判断する。
 
 Object literal、object type、control-flow block 等へこの Rule を一般化しない。
 
-Formatter と継続的に衝突する Formatting Rule を作らない。
+通常運用で使用するFormatterと継続的に衝突するFormatting Ruleを作らない。object literal / 型リテラルの4-space indentは、必要なときだけStylisticで補正できる記述規約とする。IntelliJの一括整形を使う場合は、最後にStylisticを実行する。
 
 ## 10. Return object readability
 
@@ -614,13 +621,13 @@ const refresh = async (): Promise<void> => {
 }
 
 return {
-  clear,
-  data,
-  error,
-  execute,
-  isPending,
-  refresh,
-  status,
+    clear,
+    data,
+    error,
+    execute,
+    isPending,
+    refresh,
+    status,
 }
 ```
 
@@ -742,15 +749,15 @@ Named Constant Set は原則として次を使用する。
 
 ```ts
 export const TravelPlanStatus = {
-  Draft: 'draft',
-  Confirmed: 'confirmed',
-  Cancelled: 'cancelled',
+    Draft: 'draft',
+    Confirmed: 'confirmed',
+    Cancelled: 'cancelled',
 } as const
 
 export type TravelPlanStatus =
-  typeof TravelPlanStatus[
-    keyof typeof TravelPlanStatus
-  ]
+    typeof TravelPlanStatus[
+        keyof typeof TravelPlanStatus
+        ]
 ```
 
 Runtime Value と Type は同じ名前を使用してよい。
@@ -819,6 +826,78 @@ actual bundle measurement
 Domain / Application API を hypothetical bundle concern だけで redesign しない。
 
 ## 15. Formatting principle
+
+### Indent / continuation / line width
+
+以下は2026-10-29時点の暫定運用とする。現時点の新規作成・編集には適用し、比較・使用感に応じて見直す。
+
+JS / TS / Vue Template / HTML は通常の階層を2 spaces、引数・式等の continuation を
+元の行の開始位置から追加4 spacesとする。callback の `{ ... }` 内は通常の Block として
+2 spacesずつ深くする。すべての「2行目以降」を continuation とみなさない。
+配列、class / interface、destructuring は通常の2-space indent とする。
+**複数行のobject literalと型リテラルは、内側のmemberを追加4 spacesで記述する。**
+値側のproperty / shorthand / spread / methodに加え、型側のproperty / method signature / index signatureも含む。
+`defineProps<{ ... }>()` の型引数、`TravelPlanContent & { ... }` の交差型、型の中にnestedした `{ ... }` にも適用する。
+そのobject内にあるfunction / if等のBlockは、引き続き2 spacesずつ深くする。
+閉じ波括弧は囲む式に応じたFormatterの位置に揃える。一行で読めるobjectを機械的に展開しない。
+template literal等の文字列内容やVue Template / CSSへこの規則を適用しない。
+この規則は今後の新規作成・編集でも適用する。
+Objects の `Align on value` を現在の試用設定とし、複数行のobjectでは値の開始位置を揃える。
+これはpropertyの4-space indentとは別に、キーの長さに応じてコロンの後ろへ空白を加える整列である。
+
+通常のindent / spacing等は共有の.editorconfigを参照する。
+object literal / 型リテラルの4-space indentは、新規作成・編集でも記述・レビューで維持する。
+補正が楽になる場合は `npm run format:indent` を任意で実行してよい。
+`npm run format:indent:check` は変更せずに確認する。ファイルを限定する場合は
+`npx eslint app/path/to/file.ts --fix` のように指定できる。
+毎回の実行、保存時の自動修正、Git hook、CIへの組み込みは要求しない。
+IntelliJの一括整形を再実行する必要はない。実行した場合は、最後にStylisticで内側4を復元する。
+
+`eslint.config.mjs` では `@stylistic/indent` 一つだけを有効にする。
+基本幅2に対して `ObjectExpression: 2`（倍率）を指定するため、内側は4 spacesになる。
+この設定はruntimeのobject literalと型リテラルに適用される。
+引数・チェーンの継続4を保つ補助指定を加え、destructuring、indexed access type、
+式body等の既存alignmentは除外指定でIntelliJ / 記述規約に委ねる。
+Align on valueのコロン後の空白、改行位置、importの一行表記を変更する規則は追加しない。
+VueはScriptを解析するparserだけを設定し、Template / Styleの整形規則は追加しない。
+120文字程度は折り返しを検討する目安であり、
+一律の上限ではない。意味的にまとまった140〜160文字程度の行や、長い import の一行表記を許容する。
+import は `{ name }`、object literal は `{ initial: 'server' }` のように内側へ空白を入れ、
+import を長さだけで自動分割しない。
+
+### Compact bodies / control flow / CSS
+
+- `catch` / `else` / `else if` は直前の `}` と別の行に置く。
+- 空の constructor / function / method は `{}` の一行形式を保つ。
+- 短い guard / early return の前後や、短い callback の body 冒頭に空行を機械的に追加しない。
+- CSS は短い1プロパティの rule / keyframe を `.spinner { animation: none; }` のように一行でよい。長い値・selector・comment がある場合は複数行を選ぶ。
+- indexed access type の `typeof` / `keyof` / 閉じ `]` は IntelliJ の整形結果に従う。通常の配列と見え方が異なっても、閉じ `]` の位置だけを手動で補正しない。
+
+### Vue Template attributes
+
+属性順、Directive / Binding / Event の意味、DOM 構造、Text / Interpolation / slot の
+意味のある whitespace を保持する。属性を並べ替える操作は Formatting と分ける。
+
+- 0〜1属性、短い通常の2属性は一行を基本にする。長い Component 名や複雑な式なら少数属性でも改行してよい。
+- 3属性以上、または複数の Vue 関連属性は複数行を優先する。ただし、非常に短く一行の方が読みやすい例外を認める。
+- `ul` / `li` / `div` / `input` / `label` 等、5文字以下のタグは先頭属性を同行に残す形を優先する。複雑な値まで強制しない。
+- 長いタグ・Component は先頭属性から改行してよい。タグ名の文字数だけで一律に決めない。
+- 複数行では属性を縦に揃える。先頭属性が同行にある場合、その桁への alignment が continuation の幅より優先される。
+- 属性選択と先頭属性の位置は人が判断し、IntelliJ はその手動改行を保持する。属性数・Directive・タグ名長による選別を Formatter の保証としない。
+
+開始タグが複数行なら、本文は基本として次の行へ置き、閉じタグも別の行へ置く。
+ただし、隣接する inline 要素や slot 内の空白が意味を持つ場合は、機械的に改行しない。
+本文改行で Vue の Text node の前後へ空白が加わることがあるため、DOM / 属性 / 式の一致に加え、変更された文字列と表示境界を確認する。
+
+本文を持つタグでは、閉じタグ前への自動改行も Vue の Text node を変え得る。
+`.editorconfig` の inline-content 保持対象は今回の代表 SFC で検証したタグを含む。
+新しい Component に広げるときは本文の whitespace と再整形2回目の安定性も確認する。
+
+IntelliJ の `ij_*` は Prettier / ESLint の規則ではない。別 Formatter の導入時は
+インデント、属性 alignment、手動改行が往復しないことを別途検証する。
+実測と制約は [Formatting 検証記録](reports/formatting-intellij-2026-10-29.md) を参照する。
+
+### Vertical whitespace
 
 > Vertical whitespace を使って conceptual boundary を可視化する。
 

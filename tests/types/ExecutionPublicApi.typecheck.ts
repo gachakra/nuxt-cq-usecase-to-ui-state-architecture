@@ -6,25 +6,25 @@ import type { UiError } from '~/framework/error/UiError'
 
 // 実行せず型検査する。通知引数と公開範囲を固定し、旧APIや未採用overloadの再導入を防ぐ。
 function assertExecutionApi(
-  query: QueryExecution<string | null>,
-  command: CommandExecution<void, [title: string]>,
+    query: QueryExecution<string | null>,
+    command: CommandExecution<void, [title: string]>,
 ): void {
 
   const queryStop: WatchStopHandle = query.watch({
-    onDataUpdated(data) {
-      const value: string | null = data
-      void value
-    },
-    onFailure(error) {
-      const uiError: UiError = error
-      void uiError
-    },
+      onDataUpdated(data) {
+        const value: string | null = data
+        void value
+      },
+      onFailure(error) {
+        const uiError: UiError = error
+        void uiError
+      },
   })
   const commandStop: WatchStopHandle = command.watch({
-    onSuccess(data) {
-      const value: void = data
-      void value
-    },
+      onSuccess(data) {
+        const value: void = data
+        void value
+      },
   })
   const count: ComputedRef<number> = command.pendingCount
   void [queryStop, commandStop, count]
