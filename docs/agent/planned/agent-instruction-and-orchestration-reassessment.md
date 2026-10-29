@@ -2,7 +2,7 @@
 
 > **Status: 文書構造の設計方針は採用済み / 実装・数値設定は Planned — 2026-10-29**
 >
-> この文書は [#76](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/76) の設計検討・引き継ぎのための記録。現時点で `AGENTS.md`、正式 Agent Rules、`.codex/agents/*.toml`、Workflow、Application Code、GitHub 権限を変更しない。**§13 で文書構造の設計方針を決定したが、まだ適用済みの運用契約ではない。**
+> この文書は [#76](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/76) の設計検討・引き継ぎのための記録。§13 で文書構造の設計方針を決定した。さらに §14 で横断的な Documentation Visualization ルールを導入し、その導線のために `AGENTS.md` 冒頭とREADME群を最小限更新した。**Rich Root の再構成、`project_doc_max_bytes`、Role TOML、Workflow、Application Code、GitHub 権限は未変更であり、次期 Agent 指示構造はまだ運用へ適用していない。**
 >
 > **訂正履歴:** この PR の初回文書・PR 本文は、本来の継続アーキテクトチャットへの依頼を誤って別の「分身アーキテクト」チャットへ送ったことで作成された。初版は「3階層」を Agent の役職・責務階層と誤解していた。**本来の3階層は「Agent 向け文書の3階層」であり、Analyst は独立した構想**。同じ Draft PR 上で誤解を訂正し、判断経緯を残す。
 >
@@ -206,7 +206,7 @@ Analyst 候補の責務：
 
 ## 10. 追記：文書構造・Rich Root・Role TOML の選択肢を全面的に保持（2026-10-29）
 
-> **状態:** ここからの A〜E、Root サイズ、TOML、読込分析、Reviewer 提案はすべて **検討候補**。§2 の3階層を採用済みとするのではなく、2階層・知識グラフ・タスク別導線まで並列比較する。#75 の短縮 Root をそのまま採用・マージせず、本 PR の変更で `AGENTS.md`、`.codex/config.toml`、Role TOML、実効 Sandbox、Bot Permission を変更しない。
+> **状態:** ここからの A〜E、Root サイズ、TOML、読込分析、Reviewer 提案はすべて **検討候補**。§2 の3階層を採用済みとするのではなく、2階層・知識グラフ・タスク別導線まで並列比較する。#75 の短縮 Root をそのまま採用・マージせず、この節の作成時点では `AGENTS.md`、`.codex/config.toml`、Role TOML、実効 Sandbox、Bot Permission を変更していなかった。後続の §14 では可視化ルールへの案内のみ `AGENTS.md` に追加するが、Root 全体の再構成や設定は引き続き未適用。
 >
 > **判断の優先順位:** (1) 規則遵守・欠陥発見・独立レビュー品質、(2) Codex の実際の5時間／週間利用枠、(3) Agent 全体の Token・待機・Retry・人間介入、(4) 文書整合・保守性。文字数削減や階層数の固定そのものは目的ではない。
 
@@ -416,7 +416,7 @@ max_concurrent_threads_per_session = 3
 > **この決定が確定する範囲:** 文書構造の責務・Routingの原則・Root容量拡張を試験対象とする方針。
 > **まだ未決定:** Root 具体的bytes / 内容の確定、`project_doc_max_bytes` の値・適用、Concept Map の有無・数・文面、Role TOMLの変更、Tool Retrieval 規則の詳細、Analyst の実装、最終Quota / 品質優劣。
 >
-> **現状:** #75 / #76 は Draft。`AGENTS.md`、`.codex/config.toml`、Role TOML、Formal Rules / Permission は今回変更していない。
+> **この決定時点の現状:** #75 / #76 は Draftで、Root / Config / Role TOML 等の構造変更は未適用。その後の §14 は Documentation 表現ルールの新設と案内の追加であり、Rich Rootの再設計やInstruction容量の実験を行ったものではない。
 
 ### 13.1 GitHub Markdown 上の文書構造（Mermaid）
 
@@ -446,3 +446,46 @@ flowchart TD
 **実装に進む際の順番:** (1) 設定のみのL0比較で初期収録を検証、(2) その結果を踏まえてRich Rootを編集、(3) 直接Ownerルートを基準にConcept Mapを小さく試作、(4) 必要時にRole TOMLやAnalystへ段階的に反映。検証条件は§12.4〜12.5とA〜G追補を参照し、複数の設計変数を同時に変更して因果を混同しない。
 
 **過去の案の扱い:** §2 の「3階層モデル」は検討経緯であり、以後の実装の採用済み構造ではない。§10 のA〜Eは比較候補、§12は実測に基づく判断の根拠、**本節が現在の採用済み方向性**。どの文書も正式Architecture Ownerに優先する新規運用規則ではない。
+
+---
+
+## 14. Documentation Visualization の横断方針とレビュー準備（2026-10-29）
+
+> **Decision: Documentation の可視化方針は正式Ruleとして導入。** この節は §13 の Rich Root + Selective Routing + Optional Concept Maps の設計方向を変更しない。**Diagram化は Architecture Contract を置き換える操作ではなく、その正確な理解を促す表現上の改善**である。
+
+### 14.1 Formal Owner / 適用範囲
+
+- **Formal Owner:** [Documentation Rules](../documentation-rules.md)。Markdown / Architecture Documentation におけるMermaid、表、Flowchart、Sequence / State Diagram、段階的な既存文書改善、図とContractの整合を所有する。
+- **Agent-facing Routing:** [Root AGENTS.md](../../../AGENTS.md) 冒頭に正式Ownerへの参照を追加。[Agent文書索引](../README.md)にも記載。これは **Documentation Ruleへの導線だけ**の変更であり、旧RootからRich Rootへの実体変更ではない。
+- **Repository-wide application:** [トップREADME](../../../README.md)、[Architecture Specification入口](../../architecture/README.md)、Architecture各Detail、Planned、Concept Map、Agent文書、実測Report、その他Markdown説明で、関連修正・レビュー・調査のたびに改善できる図表を発見したら検討する。
+- **First vertical slice:** READMEのCore IdeaとArchitecture入口のCore FlowにあるASCII説明を、Query / Command 別Execution とUI reactionの区別を保つMermaidへ段階的に移行した。両方とも意味を説明する文章を併置している。残りのASCII図や記述の一斉置換は行わない。
+- **制限:** 図によりConcurrent Commandのinvocation completion / aggregate pending / latest snapshot、Context内のCapability → Kernel依存、SSR / Hydration、Error trace、GitHub Must Read等を誤った単純化で削除しない。図の矢印の意味と正本への導線を明示する。
+
+今後のREADME・Architecture・Agent文書・横断的Concept Mapの更新時も、**関連箇所での図表化機会を見つけ次第、意味を検証しながら置換・追加する**。変更対象外の全ファイルを一度に図表化する作業は採らない。
+
+### 14.2 分身 Architect と独立 Reviewer に確認してもらう論点（Reviewは未依頼）
+
+ユーザーはこの**新しい文書構造案と検証方法**について、分身Architectと単独Reviewerから独立した意見を得る予定。現時点でReviewの実行、レビュー完了、賛成の確認を主張しない。両者には [§12（A〜G実測からの提案）](#12-ag-document-read-trace-を踏まえた文書-architecture-の改訂案2026-10-29)、[§13（採用された設計方向）](#13-決定rich-root--selective-routing--optional-concept-maps2026-10-29)、[A〜G 追加実測](../reports/compact-root-ab-c-review-experiment-2026-10-28.md)、[Documentation Rules](../documentation-rules.md)を入力とする。
+
+**Architect（設計の妥当性と代替案の探索）:**
+1. Rich Root / Selective Routing / Optional Concept Maps / Formal Owner / Role TOML の分離は、責務の重複、正本の分裂、Ownerへの導線の欠落を生まないか。特に **Concept Map のない2階層**で十分なケースと、横断Mapが必要なケースの判断基準は適切か。
+2. Rootの共通知識と各Detail Ownerの説明的な重複は何を許容し、どこから同期コストやドリフトが問題になるか。文書容量を増やしても情報を増やすこと自体が目的にならないか。
+3. `project_doc_max_bytes` の **L0（Root同一で上限だけ変更） → L1（Root内容変更） → L2（Mapあり/なし） → L3（Role TOML）** の順序は妥当か。他により小さく有意義な実験があるか。
+4. GUI / Desktop / CLI / Roleでの適用差、nested AGENTS、Coordinated Reviewの独立性を保ちながら、次期構造をどう検証するのがよいか。
+
+**Independent Reviewer（証拠・再現性・失敗モード）:**
+1. L0は旧Rootの**固定内容・固定SHA/固定タスク**で比較し、Documentation Ruleへの案内を追加した現在のRootをそのまま「同一Root」として扱わない。Global / Nested 指示を含む初期注入の実効byte数を、どう証拠化するか。
+2. A〜Gの**124独立参照候補・43切断候補**はTool Call / Output単位のヒューリスティックであり、実際のファイル単位到達・遵守・Review品質の因果効果ではない。この限界を計測・結論へ反映できるか。
+3. 5時間・週間のQuota pp、Rootと子のToken、Tool Result切断、Issue / PRの固定Scope、Browser/Approval、独立欠陥発見、再試行・人間介入をどう別指標として比較するか。前提差のあるA〜Gを同条件反復として扱っていないか。
+4. Mermaid化したREADME/Architecture図に、依存方向の誤読やQuery/Commandの意味の変化がないか。図表と文章・正式Ownerを同期する仕組みは十分か。
+5. 実装・設定・権限の変更をReview前に進めていないか。**Documentation可視化ルールの導入と、未実装のRoot/Config実験を分離**して評価できるか。
+
+### 14.3 Review の受け入れ基準・次の進め方
+
+- **Review対象の固定:** Reviewerが参照する #76 HEAD SHA、#75の元実験結果、比較予定のRoot内容を記録。Review途中の新Commitは再確認対象とする。
+- **Architecture correctness:** Diagram/Root/Map/OwnerとApplication ArchitectureのSemanticsに明確な矛盾がない。Normative Source of Truth、Role責務、GitHub権限の境界が追える。
+- **Experiment integrity:** L0はRoot本文の同一性を確保し、上限値のみ変え、各環境で設定が実効化されたことを確認。L1/L2の比較では他の変数を固定し、まず探索的測定と因果の推定を区別する。
+- **Operational scope:** このReview準備自体で専用Reviewer Bot、Role TOML、Workflow、Config変更を始めない。Review結果を受け、必要性が明らかになった変更のみ別Scopeで適用する。
+- **Visualization quality:** 表や図がGitHubで読め、矢印・条件・例外・注記が正確であることを確認。未描画のものを描画確認済みとしない。
+
+**現在の結論:** §13 の文書構造は**採用済みの設計方針**。本節の図表利用も**正式なDocumentation表現方針**。一方、Rootの再設計・上限拡張の実行・Concept Mapの具体化・Analystの採用・新Agent運用変更は **Review と必要な追加検証を待つ**。#75 / #76 のDraftを維持し、別の採用決定があるまで既存Agent運用を変更しない。
