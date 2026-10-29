@@ -1,8 +1,8 @@
-# Agent 向け文書の3階層化・Analyst・Desktop Browser 運用の再検討
+# Agent 向け文書構造・Analyst・Desktop Browser 運用の再検討
 
-> **Status: Planned / Discussion-only — 2026-10-29**
+> **Status: 文書構造の設計方針は採用済み / 実装・数値設定は Planned — 2026-10-29**
 >
-> この文書は [#76](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/76) の設計検討・引き継ぎのための記録。現時点で `AGENTS.md`、正式 Agent Rules、`.codex/agents/*.toml`、Workflow、Application Code、GitHub 権限を変更しない。**採用済みの新規運用契約ではない。**
+> この文書は [#76](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/76) の設計検討・引き継ぎのための記録。現時点で `AGENTS.md`、正式 Agent Rules、`.codex/agents/*.toml`、Workflow、Application Code、GitHub 権限を変更しない。**§13 で文書構造の設計方針を決定したが、まだ適用済みの運用契約ではない。**
 >
 > **訂正履歴:** この PR の初回文書・PR 本文は、本来の継続アーキテクトチャットへの依頼を誤って別の「分身アーキテクト」チャットへ送ったことで作成された。初版は「3階層」を Agent の役職・責務階層と誤解していた。**本来の3階層は「Agent 向け文書の3階層」であり、Analyst は独立した構想**。同じ Draft PR 上で誤解を訂正し、判断経緯を残す。
 >
@@ -20,7 +20,7 @@ Root へ残す原則の**候補**：
 
 「互いに関連する」とは**判断・説明の意味的な関係**。`Kernel → Capability` など禁止されるソース依存方向の緩和を意味しない。
 
-## 2. 文書の3階層モデル（候補）
+## 2. 文書の3階層モデル（初期候補・§13の方針で更新）
 
 ```text
 Level 1: AGENTS.md
@@ -332,7 +332,7 @@ Reviewer の `sandbox_mode = "read-only"` は特に注意。Review Target の共
 
 ## 12. A〜G Document Read Trace を踏まえた文書 Architecture の改訂案（2026-10-29）
 
-> **Status: Proposed / 未採用。** §10 の A〜E / Root R0〜R3 を破棄せず、今回の追加実測で優先順位と評価観点を更新する。**この節の追加では `AGENTS.md`、`.codex/config.toml`、Role TOML、Formal Owner、権限を変更しない。** #75 / #76 の Draft を維持する。
+> **Status: §12.2 の Rich Root + Selective Routing + Optional Concept Maps を§13で設計方針として採用。実装・数値の最適化は未決定。** §10 の A〜E / Root R0〜R3 は比較検討の履歴として保持する。**この節の追加では `AGENTS.md`、`.codex/config.toml`、Role TOML、Formal Owner、権限を変更しない。** #75 / #76 の Draft を維持する。
 
 ### 12.1 実測が更新した判断
 
@@ -406,3 +406,43 @@ max_concurrent_threads_per_session = 3
 **判定保留:** Rootの適正bytes（32 KiB未満 / 40〜65 KiB / 旧Root全文など）、拡張上限80 KiBか96 KiBか、Concept Mapの追加価値、Role TOML強化の効果、各Client・Worker環境での設定有効性、Quota / Qualityへの因果効果。**Rootの「全文注入」だけで最適化成功と判定しない。**
 
 **Source of Truth:** この章は設計仮説を整理するPlannedであり、[#75 / #76 の実測レポート](../reports/compact-root-ab-c-review-experiment-2026-10-28.md)が観測値、各Formal OwnerがArchitecture契約の正本である。実行設定の変更は別Scope・実機検証を伴って決定する。
+
+---
+
+## 13. 決定：Rich Root + Selective Routing + Optional Concept Maps（2026-10-29）
+
+> **Decision: Adopted as design direction（実装は未適用）。** A〜G の追加 Document Read Trace を踏まえ、固定の3階層を全Agent / 全Taskへ強制する方針は採らない。Root を有意義な共通知識で充実させ、作業に応じて Formal Owner へ直接進むか、任意の Concept Map を経由する構成を**採用する**。Root 初期注入上限の緩和を設計上の選択肢として正式に残す。
+>
+> **この決定が確定する範囲:** 文書構造の責務・Routingの原則・Root容量拡張を試験対象とする方針。
+> **まだ未決定:** Root 具体的bytes / 内容の確定、`project_doc_max_bytes` の値・適用、Concept Map の有無・数・文面、Role TOMLの変更、Tool Retrieval 規則の詳細、Analyst の実装、最終Quota / 品質優劣。
+>
+> **現状:** #75 / #76 は Draft。`AGENTS.md`、`.codex/config.toml`、Role TOML、Formal Rules / Permission は今回変更していない。
+
+### 13.1 GitHub Markdown 上の文書構造（Mermaid）
+
+GitHub は Markdown の `mermaid` fenced code block によるダイアグラム表示をサポートしている。これは **文書参照・判断の経路**であり、Context / Kernel / Capability のソースコード依存関係を表す図ではない。
+
+```mermaid
+flowchart TD
+    CONFIG["Codex Config<br/>Instruction capacity"] -.->|"experiment with higher limit"| ROOT["Rich Root<br/>AGENTS.md"]
+    ROOT -->|"Direct task-specific read"| OWNER["Formal Detail Owner<br/>Normative source of truth"]
+    ROOT -->|"Cross-cutting decision"| MAP["Concept Map<br/>Optional explanation"]
+    MAP -->|"Read relevant contracts"| OWNER
+    ROOT -->|"GitHub mutation must-read"| GITHUB["GitHub Operations<br/>Formal permission and safety rules"]
+    ROLE["Role TOML<br/>Developer / Reviewer / Designer"] -.->|"Role-specific judgment"| ROOT
+```
+
+**解釈:** 上段の `Codex Config` は文書の第1階層ではなく、Root の **Instruction Delivery の設定**。`Role TOML` も文書階層の別Levelではなく、役割別の判断方針・権限境界を明記する別軸。Concept Map は Formal Owner の正本性を置き換えず、単純な Task では省略する。GitHub 操作のように安全上の Must Read が必要なものは、Root から該当 Formal Owner を直接確認する。
+
+### 13.2 採用方針の具体化
+
+- **Rich Root:** 初期Instructionに保持したい共通の意味・不変条件・Architectureの要点・安全ガード・明示的な文書導線を充実させる。ただし、容量を使い切るためだけの記述や、Detail Ownerの全規則複製は行わない。
+- **Formal Owner:** 規範の Source of Truth を維持する。RootやConcept Mapに説明が重複しても、詳細契約・例外の意味を同期させる。
+- **Selective Routing:** Taskに関係するOwnerを必要な粒度で確認する。全員一律に Root → Summary → Detail を義務付けない。Read時の切断を検出し、必要範囲を補完する。
+- **Concept Maps:** Application / CQ Execution / UI State などの横断的理解に有用な場合だけ少数試作。Rich Root → Formal Owner という2層経路も主経路として残す。
+- **Role TOML:** Developer / Reviewer / Designer の判断視点、分担・独立性を表す。共有規則の複製や権限付与の代用にはしない。
+- **容量拡張:** 既定32KiBを前提にRich Rootを不自然に削らない。`project_doc_max_bytes` の **80KiB / 96KiB** 候補を含め、まず**旧Rootの内容を変えず容量だけ変える L0 試験**を優先する。初期収録の実バイト、他の`AGENTS.md`との合算、後続Tool切断、Quota・品質を区別する。
+
+**実装に進む際の順番:** (1) 設定のみのL0比較で初期収録を検証、(2) その結果を踏まえてRich Rootを編集、(3) 直接Ownerルートを基準にConcept Mapを小さく試作、(4) 必要時にRole TOMLやAnalystへ段階的に反映。検証条件は§12.4〜12.5とA〜G追補を参照し、複数の設計変数を同時に変更して因果を混同しない。
+
+**過去の案の扱い:** §2 の「3階層モデル」は検討経緯であり、以後の実装の採用済み構造ではない。§10 のA〜Eは比較候補、§12は実測に基づく判断の根拠、**本節が現在の採用済み方向性**。どの文書も正式Architecture Ownerに優先する新規運用規則ではない。
