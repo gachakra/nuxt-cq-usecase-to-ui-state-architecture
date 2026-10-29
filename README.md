@@ -24,7 +24,7 @@ flowchart TD
     CSTATE -.->|"watcher"| REACTION
 ```
 
-図の実線は UseCase の Execution への適応と State から UI への接続、破線は UseCase 背後の通信と UI reaction を示します。Query と Command の Execution は内部実装を統一せず、Watcher は表示用 State の複製ではなく命令的な UI 操作のために使います。詳細は [CQ UseCases and Execution](docs/architecture/03-cq-usecases-and-execution.md) を参照してください。
+図の実線は UseCase の Execution への適応と State から UI への接続、破線は UseCase 背後の通信と UI reaction を示します。 破線の Repository / Infrastructure I/O は **必要な場合に限る任意の接続**であり、すべての UseCase に Repository や HTTP Transport が必須という意味ではありません。UseCase は HTTP DTO を直接所有せず、通信が必要なら Repository / Infrastructure Boundary に委ねます。Query と Command の Execution は内部実装を統一せず、Watcher は表示用 State の複製ではなく命令的な UI 操作のために使います。詳細は [CQ UseCases and Execution](docs/architecture/03-cq-usecases-and-execution.md) を参照してください。
 
 同時に、フロントエンドで散らかりがちな責務を、その意味と役割に沿って整理し、それぞれを適切な場所へ配置します。
 
