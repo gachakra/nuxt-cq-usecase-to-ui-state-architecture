@@ -33,6 +33,8 @@ Architect ── 未解決論点の裁定・最終マージ判断
 
 Designer の UX 評価基準・Visual Identity の維持・Interaction / Navigation / Consistency の優先順位はルート [DESIGN.md](../../DESIGN.md) に集約する。本書は委譲、実装範囲、レビュー、Bot Identity 等の運用境界を所有する。
 
+**Analystは上記のCoordinator標準委譲ツリーに含めない。** 原則としてユーザーが直接開始する独立Sessionが[計測・収集・分析](analyst.md)を担当する。Coordinatorは、**ユーザーから明示的なAnalyst起動・委譲指示があるまでspawnしない**。Analyst TOMLは自動起動設定ではなく、将来の常設Monitorや必須Subagentを意味しない。
+
 3専門 Agent は担当範囲を分担しますが、**設計に意見を持つ権利・責任は同格**です。合理的な根拠があれば担当領域を越えて問題を指摘できます。一方、無理に反論を作ったり、形式上の全員一致を演出したりしません。
 
 ## Reviewer の Read-only、独立検証環境、実行時権限
@@ -105,6 +107,7 @@ Coordinator は、変更対象と依存経路が既に明確な場合、不要�
 - **結果の引き継ぎ**：関係するファイル・主要 Symbol・依存関係・参照すべき仕様を、確認済みの事実と未確認の推測を区別して簡潔に返す。Coordinator と Developer は探索結果を入口として再利用できるが、実装に必要な契約や変更箇所は自ら確かめる。調査ログ全量をそのまま各 Agent に転送しない。
 - **レビューの独立性**：Reviewer は調査結果やファイルへのポインタを参照してよいが、Explorer / Developer の結論で独立した設計評価や対象コードの検証を置き換えない。既存の Read-only・検証環境・Bot 投稿の契約を維持する。
 - **評価単位**：個別 Subagent の Token Usage ではなく、同等のタスクを終えるまでの Root と関連 Subagent の**総実行コスト**、完了時間、成果・検証品質、人間の介入負担で判断する。Subagent が増えてもタスク全体のコストと品質が改善するなら、それ自体を問題としない。現行の集計では Task / PR ごとの正確な Token 帰属や実作業時間は保証されないため、比較を確定的な因果評価として扱わない。
+- **独立Analystの実験**：Target SessionとAnalyst Sessionを別系列に記録し、AnalystがTargetの測定Windowで推論するとQuota比較に交絡が生じることを記録する。非AI Collectorへの実行指示はAnalystが担当してよいが、Coordinatorが計測のためにAnalystを自動起動してはならない。
 
 Explorer を含む Subagent の行動指示は、独立した OS Sandbox や権限制限を新設しない。利用できる機能と実効権限は Codex Client / 親 Session の設定に従う（[Codex Subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents)）。必要性が実測できるまで、Explorer 固有の設定や自動計測 Hook は増やさない。
 
@@ -198,4 +201,4 @@ Developer の公開経路は `cdx-develop*` に統一しました。旧 `cdx-dev
 
 最終報告には、PR / Commit リンク、実施したテスト、Browser で実際に確認した内容、各 Agent の独立した評価、採用した修正・代替案、残った異論、Architect の判断が必要な点を含めます。Coordinator が通常 PR Review を委譲した場合、Reviewer 専用 Bot の最終 Review / 保留報告が PR に記録されたことを確認し、その URL と対象 HEAD SHA を添える。
 
-導入前後の効果は [Codex / GitHub の定量計測](codex-metrics.md) に従って比較します。計測のためだけに追加の Agent を起動したり、品質指標を単なるコメント件数だけで評価したりしません。
+導入前後の効果は [Codex / GitHub の定量計測](codex-metrics.md) に従って比較します。**Coordinatorは計測のためにAnalystを自動起動しません。** ユーザーから直接起動された独立Analystは非AIの収集Scriptを実行・分析でき、その推論コストはTarget実験とは分けて扱います。品質指標を単なるコメント件数だけで評価しません。
