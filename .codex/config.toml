@@ -1,3 +1,8 @@
+# Adopted project instruction capacity: 96 KiB. Keep root AGENTS.md within this UTF-8 byte budget.
+# Global / root / nested AGENTS.md share the effective instruction limit; verify per client / trust / CWD.
+# Do not infer full injection or token/quota savings from configuration alone.
+project_doc_max_bytes = 98304
+
 [agents]
 enabled = true
 max_concurrent_threads_per_session = 3

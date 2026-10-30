@@ -11,10 +11,33 @@
 - TypeScript / Vue / Nuxt の記述、命名、Formatting、Module Design: `docs/agent/coding-rules.md`
 - README / Architecture / Agent / Planned / Report の図表・Mermaid・文章の整合: `docs/agent/documentation-rules.md`
 - Coordinator / Multi-Agent の委譲、独立 Review、検証計画、GitHub 操作前の役割・権限: `docs/agent/codex-orchestration.md`
+- Independent Analyst の直接起動・収集・Targetとの計測分離: `docs/agent/analyst.md`
 
 関連領域を変更する場合は、実装前に該当文書を確認すること。
 
+**Analyst は原則ユーザー起動の独立Sessionとし、Coordinatorはユーザーの明示的な起動・委譲指示がない限りAnalystをspawnしない。** `.codex/agents/analyst.toml` の存在は起動許可ではない。実験対象のToken / WindowとAnalyst自身の推論・収集コストは分離し、Account-wide QuotaをRole間に按分しない。詳細は `docs/agent/analyst.md`。
+
 **Coordinator は、Agent への委譲・Review / Validation 計画・GitHub 操作の前に `docs/agent/codex-orchestration.md` を明示的に読むこと。** GitHub への書き込みや PR lifecycle / comment / review 操作の前には、この `AGENTS.md` 後半の `GitHub development operations`、`GitHub pull request conversation comments`、`GitHub development task pull request lifecycle`、`GitHub review operations` もファイルから直接確認する。長い初期指示に後半が含まれていると仮定しない。
+
+## Rich Root と Formal Owner — 共通の意味と安全な導線
+
+このRootは単なる目次ではなく、**全Roleに共通するArchitectureの意味・Invariant・安全上の禁止事項**を説明する。冒頭の「詳細規約」を**Formal Ownerへの一つの入口**とし、各Ownerの詳細条件・例外・正式な改訂の正本をRootが置き換えない。**Task別のSelective RoutingとRole別の判断視点は本書末尾のDecision Guide**を参照する。Owner一覧は末尾に重複掲載しない。
+
+**公開APIと内部Adapterを区別:** QueryExecutionはNuxt AsyncData-backedだが、現行の公開Execution Optionは`initial: 'server' | 'client' | 'manual'`、`lazy`、`deep`。内部のNuxt `server` / `immediate` と同一視しない。SSR / Key / State Sharing / Hydrationは関連Formal Ownerと実コードで確認する。UseCaseにNuxt Execution Optionを漏らさない。
+
+**容量の保守:** `.codex/config.toml`の`project_doc_max_bytes = 98304`（96 KiB）を採用する。Root `AGENTS.md`単体は**UTF-8で98,304 bytes以下**を維持し、上限を埋めることを目的としない。容量設定が有効でもGlobal / Root / Nested instructionの**合計**、Client、Trust、起動CWDで実効注入量は変わる。Root単体のサイズ適合は初期全文収録の保証でもToken/Quota削減の証明でもない。
+
+**既知の検証環境制限:** 同じSandbox/Client/Approval条件でlocalhostの待受が既に拒否されると確認済みなら、既知の`listen EPERM`を繰り返すためだけにテストを無駄に実行しない。必要なコマンド・作業場所・理由・実効権限を明示し、**所定の承認を事前に求める**。無審査許可・自動昇格・拒否時の迂回は禁止する。詳細は`docs/agent/codex-orchestration.md`のlocalhost検証節が所有する。
+
+**読込と検証は別:** Ownerへの検索Hit、Tool Call、本文の受信、正しい契約適用を混同しない。切断・途中終了・取得失敗があれば必要な範囲を補完する。長文Ownerは必要箇所から確認してよいが、権限・不可逆Operationの条件を省略しない。L0/L1の歴史的実験は、その調査が依頼された場合だけAnalystとPlannedを読む。
+
+## Non-normative Reports / Planned — 通常業務では読まない
+
+`docs/agent/reports/` と `docs/agent/planned/`（他領域の同種のReport / Plannedも同様）は、**過去の計測・判断過程・候補・未採用案を記録する非規範的資料**であり、通常の実装、変更箇所の調査、コードレビュー、テスト、PR作業の**Must Readではない**。通常業務では入口探索や全文検索の対象へ機械的に含めず、必要なFormal Owner・Current Specification・Code・Testsから判断を開始する。これらを網羅的に読むことを深い調査や品質の条件としない。
+
+**例外:** ユーザーが明示的に履歴・計測・設計候補の調査を依頼したとき、対象Report/Planned自体を変更・レビューするとき、または現行Formal Owner/実装の具体的な判断に必要な過去の採否・根拠を確認するときは、**問いを限定して該当箇所だけ**読む。読んだ場合も冒頭のStatus・日付・対象範囲と、後続の採用記録・現在のFormal Ownerを照合する。過去のSnapshotや未採用Proposalを現行Contractとみなさず、HistoryとCurrent Codeの差だけで過去文書を書き換えない。
+
+独立Reviewer・Blindな評価では、過去TrialのReportや他Agentの結論を初回判断前に不用意に参照しない。必要な独立検証・正式Ownerの取得を省く趣旨ではなく、**無関係な履歴の読込コストと判断汚染を避けるためのDefault**である。
 
 ## Documentation priority
 
@@ -665,6 +688,32 @@ Developer の公開経路は `cdx-develop*` に統一し、旧 `cdx-dev*` workfl
 
 ## Multi-Agent 開発体制の効果測定
 
-Multi-Agent 開発体制の効果測定は [Codex の定量計測](docs/agent/codex-metrics.md) を参照する。既存の Codex Session JSONL / GitHub 履歴の読み取りのみを行い、開発・Review Workflow に新しい AI 推論を追加しない。毎 PR の手動採点は要求せず、Raw Session を公開しない。役割別のトークン数や Review 品質を、取得できないデータから推測で確定値として提示しない。
+Multi-Agent 開発体制の効果測定は [Codex の定量計測](docs/agent/codex-metrics.md) を参照する。 Analystの独立運用・本人の計測コストは [Independent Analyst](docs/agent/analyst.md) を参照する。既存の Codex Session JSONL / GitHub 履歴の読み取りのみを行い、開発・Review Workflow に新しい AI 推論を追加しない。毎 PR の手動採点は要求せず、Raw Session を公開しない。役割別のトークン数や Review 品質を、取得できないデータから推測で確定値として提示しない。
 
 [Codex Agent 文書の入口](docs/agent/README.md) / [Coordinator 運用](docs/agent/codex-orchestration.md) / [GitHub App 移行](docs/agent/codex-github-app-migration.md) を参照する。
+
+## Selective Routing — TaskとRoleに応じたDecision Guide
+
+これは**読み進め方の判断補助**であり、正式Ownerの第二の規範やRole別の参照制限ではない。冒頭のOwner一覧からTaskに関係するFormal Ownerを選び、必要なら複数のOwner・Code・Testsを横断する。**既知のScopeなら直接深掘りし、問題や影響範囲が未確定なら探索を広げ、Formal Ownerで検証して再探索する**。探索量やDocument変更数を目的にしない。
+
+### Task別の入口
+
+- **Context / Kernel / Capability:** 変更するDomain Conceptと依存方向を検証する。Capability→Kernelの許可、Kernel→Capabilityの禁止、必要なKernel→Kernel公開Domain Conceptの条件付き許可、Capability→Capability未採用を混同しない。
+- **UseCase / Transport / Error:** 命令的UseCaseとPromise-based I/O、HTTP DTOとDomain/UI representationの境界、Error cause/traceを確認する。
+- **Query / SSR / Hydration:** 公開`initial / lazy / deep`と内部Nuxt `server / immediate`、Key/Sharing、SSR PayloadとWatcherの同期、初回取得とRefreshを区別する。
+- **Command / Concurrency:** 各invocationのcompletionと最新完了snapshot、aggregate pendingと表示Stateのclear、Server-side ordering保証の違いを検証する。
+- **Page / Form / UX:** 宣言的なExecution State表示とimperative UI reactionを分け、未保存入力を**暗黙に破棄しない**。Query Data再取得時の初期化・置換・保持はPresenter / Vertical Sliceごとの契約で判断する。UXの実画面検証が必要ならDesignerの観点も採用する。
+- **GitHub / Verification:** 不可逆なOperationの前に冒頭の安全ガード・Root後半の操作規則・正式Ownerの実際の条件を必ず確認する。固定HEAD、認証とIdentity、独立環境、Approval境界を省略しない。
+
+### Role別の判断の出発点
+
+- **Coordinator:** Taskの目的・影響範囲・必要なRoleとOwnerへの入口、横断的な未検証事項を確認する。専門Agentの深い探索を無条件に再演せず、Evidenceの不足とDecision Pointを統合する。
+- **Developer:** 要求・変更対象・関連Formal Owner・実コードとTestを起点に、実装前に必要なContractを確認し、影響が見つかれば探索を広げる。
+- **Reviewer:** 固定SHAのDiffと変更目的から独立のリスク仮説を立て、正式Owner、関連Code、Test/Browserの必要性を**自分で**評価する。他AgentのHandoffは入口であって結論の代わりではない。Historyや過去Trialの結論は、独立判断を先取りしない必要最小限で使う。
+- **Designer:** `DESIGN.md`、Presentation Contract、変更画面と実際の状態・操作を起点に、必要ならExecution/Form等の意味を確認する。Application Semanticsを独断で変更しない。
+
+### Exploration / Formal Owner の往復と時点の判断
+
+説明用READMEなどの**仮想Example**は、現行AppのFieldや引数と異なるだけで欠陥としない。説明目的、例内整合性、公開Framework Contractで評価する。歴史的Snapshot・Inventory・Plannedに変更の必要が生じた場合だけ**冒頭のStatus・日付・Scopeと採用経緯**を確認し、過去の記録を今のCodeに無条件で合わせない。
+
+Concept Mapは横断的な**意味関係そのものが判断を左右する場合だけ**任意で利用する。単にOwnerが複数あるだけでMap必読にはしない。必要なFormal Ownerに到達・適用できたか、重要な例外と周辺影響を検証し、未確認事項を残す。
