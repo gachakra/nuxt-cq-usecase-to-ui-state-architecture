@@ -8,6 +8,22 @@
 
 アプリケーション側の確定仕様は [Architecture Specification](../architecture/README.md)、Repository の Agent 共通規則は [AGENTS.md](../../AGENTS.md) が優先します。Multi-Agent 導入を理由に Context / Kernel / Capability、CQ UseCase、Execution State、Presentation の責務を変更しません。
 
+## 作業開始・再開時のCheckout確認と開示（Preflight）
+
+通常の実装・修正・検証を始めるCoordinator / Developerは、作業開始時と中断後の再開時に、**実際に使用するCheckout**の状態を確認し、ユーザーへの最初の作業報告に次を簡潔に示す。
+
+- Worktreeの絶対パス（`git rev-parse --show-toplevel`）、現在のBranch（detached HEADならその旨）、HEAD SHA。
+- Working Treeの未コミット変更の有無。未追跡ファイルも確認し、他人・他Agentの作業を勝手に破棄しない。
+- 対象のPR / Remote Headとの同期状態、最新`main`を含むか、または意図的に別の基準Revisionを使用する理由。Remoteが更新されていない場合は取得時点を明示する。
+
+**通常の開発・実装では、作業開始前にLocalとRemoteのBranch/HEADを照合し、安全に同期したうえで、原則として最新`main`の変更を取り込んだ状態で着手する。** 単に最新`main`やRemoteを閲覧しただけで、作業Checkoutへ反映済みとは扱わない。最新`main`の先端（取得したSHA）が対象Branchの祖先にあるかを確認し、既に取り込み済みなら重複してMergeしない。
+
+比較実装、再現実験、特定RevisionのRegression調査、固定HEADでの独立Review等で、**ユーザーまたはタスクが別の基準Revisionを明示した場合は例外**とする。目的・基準SHA・最新`main`との差を開示し、無断で最新`main`へ更新しない。例外は指定されたTaskに限り、通常開発のDefaultを変更しない。
+
+Remoteだけが進んでいるときは、未コミット変更や他Agentの作業、Branchの分岐を確認したうえで安全なFast-forward同期を検討する。最新`main`の統合が必要なら既存のDeveloper BotのMain Merge契約に従い、Publicationの権限・PR単位の許可を拡大しない。Conflict、未追跡ファイルとの衝突、Local独自Commit等で安全に同期できない場合、`reset --hard`・強制Rebase/Push等で迂回せず、状況と次の選択肢を報告する。Reviewerは共有Checkoutを変更せず、既存の固定SHA・独立検証環境の規則を優先する。
+
+**CheckoutのGit更新と、開始済みAgent SessionへのInstruction適用は別。** `AGENTS.md`やFormal Ownerが途中で更新された場合は、変更対象の最新規則を明示的に読み直し、初期Instructionが自動的に差し替わったと仮定しない。必要なOwnerを確認し、取得できなかった範囲は未確認として扱う。
+
 ## 体制と責務
 
 ```text
