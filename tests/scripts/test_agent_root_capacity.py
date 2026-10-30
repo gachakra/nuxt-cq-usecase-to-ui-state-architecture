@@ -5,6 +5,7 @@ depends on global/nested AGENTS.md, client, trust and the launching directory.
 """
 
 from pathlib import Path
+import tomllib
 import unittest
 
 
@@ -13,6 +14,15 @@ CAPACITY_BYTES = 98_304
 
 
 class TestAgentRootCapacity(unittest.TestCase):
+    def test_configured_project_doc_budget_matches_guard(self) -> None:
+        config_path = ROOT / ".codex" / "config.toml"
+        config = tomllib.loads(config_path.read_text(encoding="utf-8"))
+        self.assertEqual(
+            config["project_doc_max_bytes"],
+            CAPACITY_BYTES,
+            "Configured Codex instruction capacity and root-size guard differ.",
+        )
+
     def test_root_agents_utf8_bytes_do_not_exceed_configured_capacity(self) -> None:
         root_bytes = (ROOT / "AGENTS.md").read_bytes()
         self.assertLessEqual(
