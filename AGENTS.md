@@ -19,25 +19,17 @@
 
 **Coordinator は、Agent への委譲・Review / Validation 計画・GitHub 操作の前に `docs/agent/codex-orchestration.md` を明示的に読むこと。** GitHub への書き込みや PR lifecycle / comment / review 操作の前には、この `AGENTS.md` 後半の `GitHub development operations`、`GitHub pull request conversation comments`、`GitHub development task pull request lifecycle`、`GitHub review operations` もファイルから直接確認する。長い初期指示に後半が含まれていると仮定しない。
 
-## Rich Root と Selective Routing — 共通判断と正式Ownerの関係
+## Rich Root と Formal Owner — 共通の意味と安全な導線
 
-このRootは単なる目次ではなく、**全Roleに共通するArchitectureの意味・不変条件・安全上の禁止事項**を説明する。初期Instructionに入ったRootの説明だけで関連契約をすべて把握したと見なさず、変更する責務の**Formal Detail Owner**を必要な範囲で確認する。Rootの説明的な重複は許容するが、詳細条件・例外・正式な改訂の正本は各Ownerに置く。
+このRootは単なる目次ではなく、**全Roleに共通するArchitectureの意味・Invariant・安全上の禁止事項**を説明する。冒頭の「詳細規約」を**Formal Ownerへの一つの入口**とし、各Ownerの詳細条件・例外・正式な改訂の正本をRootが置き換えない。**Task別のSelective RoutingとRole別の判断視点は本書末尾のDecision Guide**を参照する。Owner一覧は末尾に重複掲載しない。
 
-**読み方はTaskの意味で選択する。** 小さな変更でOwnerが明確ならRootから該当Formal Ownerへ直接進む。Contextの依存、SSR/AsyncData、Form/Watcher/Executionなど複数の不変条件の**関係そのもの**が判断を左右する場合だけ、横断的なConcept Mapまたは既存の`docs/architecture-motivation.md`を理解の補助として選ぶ。Concept Mapは任意であり、存在しないMapの読込も、Root → Map → Ownerの固定3段階も要求しない。
+**公開APIと内部Adapterを区別:** QueryExecutionはNuxt AsyncData-backedだが、現行の公開Execution Optionは`initial: 'server' | 'client' | 'manual'`、`lazy`、`deep`。内部のNuxt `server` / `immediate` と同一視しない。SSR / Key / State Sharing / Hydrationは関連Formal Ownerと実コードで確認する。UseCaseにNuxt Execution Optionを漏らさない。
 
-| Task / Decision Question | 必ず検討する意味と読み先 |
-|---|---|
-| Context/Kernel/Capabilityの依存を変える | `docs/agent/architecture-rules.md` §Context Boundary。Capability→Kernelは許可、Kernel→Capabilityは禁止。Kernel→Kernelの**必要な公開Domain Concept参照は条件付きで許可**。Capability→Capabilityは未採用のPlannedと区別 |
-| UseCase / Transport / Errorを変更する | `docs/agent/architecture-rules.md` と関連`docs/architecture/`。UseCaseは命令的Application OperationでVue/Nuxt Reactive APIを知らない。TransportのRequest/Response DTOとDomain / ViewModelを同一視せず、Error cause/traceを保持 |
-| Query ExecutionのSSR・Key・Refreshを変える | `docs/agent/framework-rules.md`、`docs/agent/presentation-rules.md` と該当Execution契約。QueryはNuxt AsyncData、`server` / `lazy`、KeyとState SharingはNuxtの実際のScopeを確認。独自の`ssr`OptionをUseCaseに持ち込まない |
-| Command Concurrency / Result表示を変える | `docs/agent/framework-rules.md`。**各invocation completionを一度通知**し、`pending`は全未完了Operation、`data/error`はlatest completed snapshot。`clear()`は表示StateのResetでありCancel/Completion抑止ではない |
-| Page/Form/Toast/Navigationを変える | `docs/agent/presentation-rules.md` と`DESIGN.md`。宣言的表示はExecution Stateから導出し、WatcherはToast・Refresh・Navigation・Focus等の命令的Reactionへ。Formの入力StateとQuery Dataを無条件に混同しない |
-| GitHub mutation / Reviewer verification | このRoot後半のGitHub操作節と`docs/agent/codex-orchestration.md`の該当権限・独立性規則を**実際に読む**。PR/Operation単位の許可、対象SHA、Bot経路、Reviewer read-onlyの意味を確認。既知の古い成功・切断されたTool結果を証拠として流用しない |
-| 計測・Agent文書の変更 | `docs/agent/analyst.md`、`docs/agent/codex-metrics.md`、`docs/agent/documentation-rules.md`。Analystは原則独立起動、対象と自身の計測を分離。Diagram/Root/Ownerを変更したらSemantic Driftを確認 |
+**容量の保守:** `.codex/config.toml`の`project_doc_max_bytes = 98304`（96 KiB）を採用する。Root `AGENTS.md`単体は**UTF-8で98,304 bytes以下**を維持し、上限を埋めることを目的としない。容量設定が有効でもGlobal / Root / Nested instructionの**合計**、Client、Trust、起動CWDで実効注入量は変わる。Root単体のサイズ適合は初期全文収録の保証でもToken/Quota削減の証明でもない。
 
-**読込と検証の原則:** 取得前に問い・Owner・重要な例外を絞る。長いFormal Ownerは見出しや関連範囲から読み始めてよいが、権限・不可逆Operationに必要な規則は全文か十分な原文範囲を確かめる。Tool Resultの**切断・途中終了・取得失敗**があれば欠落箇所を補完し、成功したTool Callや検索Hitを全文到達・理解・遵守と混同しない。文書を読んだかどうかと、適切に適用したかどうかを別々に検証する。
+**既知の検証環境制限:** 同じSandbox/Client/Approval条件でlocalhostの待受が既に拒否されると確認済みなら、既知の`listen EPERM`を繰り返すためだけにテストを無駄に実行しない。必要なコマンド・作業場所・理由・実効権限を明示し、**所定の承認を事前に求める**。無審査許可・自動昇格・拒否時の迂回は禁止する。詳細は`docs/agent/codex-orchestration.md`のlocalhost検証節が所有する。
 
-**Deliveryと品質は別:** `.codex/config.toml` の`project_doc_max_bytes`は指示文書の収録容量の実験設定であり、実効初期Instruction・Global/Nested文書との合計・利用Clientを確認する。容量を拡げたこと自体をToken/Quota/Review品質の改善と判定しない。**L0/L1実験自体を調査する場合に限り**、`docs/agent/analyst.md`および関連するPlannedの該当履歴を確認する。通常の実装・レビューでは過去実験文書の読込を要求しない。
+**読込と検証は別:** Ownerへの検索Hit、Tool Call、本文の受信、正しい契約適用を混同しない。切断・途中終了・取得失敗があれば必要な範囲を補完する。長文Ownerは必要箇所から確認してよいが、権限・不可逆Operationの条件を省略しない。L0/L1の歴史的実験は、その調査が依頼された場合だけAnalystとPlannedを読む。
 
 ## Non-normative Reports / Planned — 通常業務では読まない
 
@@ -699,3 +691,29 @@ Developer の公開経路は `cdx-develop*` に統一し、旧 `cdx-dev*` workfl
 Multi-Agent 開発体制の効果測定は [Codex の定量計測](docs/agent/codex-metrics.md) を参照する。 Analystの独立運用・本人の計測コストは [Independent Analyst](docs/agent/analyst.md) を参照する。既存の Codex Session JSONL / GitHub 履歴の読み取りのみを行い、開発・Review Workflow に新しい AI 推論を追加しない。毎 PR の手動採点は要求せず、Raw Session を公開しない。役割別のトークン数や Review 品質を、取得できないデータから推測で確定値として提示しない。
 
 [Codex Agent 文書の入口](docs/agent/README.md) / [Coordinator 運用](docs/agent/codex-orchestration.md) / [GitHub App 移行](docs/agent/codex-github-app-migration.md) を参照する。
+
+## Selective Routing — TaskとRoleに応じたDecision Guide
+
+これは**読み進め方の判断補助**であり、正式Ownerの第二の規範やRole別の参照制限ではない。冒頭のOwner一覧からTaskに関係するFormal Ownerを選び、必要なら複数のOwner・Code・Testsを横断する。**既知のScopeなら直接深掘りし、問題や影響範囲が未確定なら探索を広げ、Formal Ownerで検証して再探索する**。探索量やDocument変更数を目的にしない。
+
+### Task別の入口
+
+- **Context / Kernel / Capability:** 変更するDomain Conceptと依存方向を検証する。Capability→Kernelの許可、Kernel→Capabilityの禁止、必要なKernel→Kernel公開Domain Conceptの条件付き許可、Capability→Capability未採用を混同しない。
+- **UseCase / Transport / Error:** 命令的UseCaseとPromise-based I/O、HTTP DTOとDomain/UI representationの境界、Error cause/traceを確認する。
+- **Query / SSR / Hydration:** 公開`initial / lazy / deep`と内部Nuxt `server / immediate`、Key/Sharing、SSR PayloadとWatcherの同期、初回取得とRefreshを区別する。
+- **Command / Concurrency:** 各invocationのcompletionと最新完了snapshot、aggregate pendingと表示Stateのclear、Server-side ordering保証の違いを検証する。
+- **Page / Form / UX:** 宣言的なExecution State表示とimperative UI reactionを分け、Formの未保存入力をQuery Dataで上書きしない。UXの実画面検証が必要ならDesignerの観点も採用する。
+- **GitHub / Verification:** 不可逆なOperationの前に冒頭の安全ガード・Root後半の操作規則・正式Ownerの実際の条件を必ず確認する。固定HEAD、認証とIdentity、独立環境、Approval境界を省略しない。
+
+### Role別の判断の出発点
+
+- **Coordinator:** Taskの目的・影響範囲・必要なRoleとOwnerへの入口、横断的な未検証事項を確認する。専門Agentの深い探索を無条件に再演せず、Evidenceの不足とDecision Pointを統合する。
+- **Developer:** 要求・変更対象・関連Formal Owner・実コードとTestを起点に、実装前に必要なContractを確認し、影響が見つかれば探索を広げる。
+- **Reviewer:** 固定SHAのDiffと変更目的から独立のリスク仮説を立て、正式Owner、関連Code、Test/Browserの必要性を**自分で**評価する。他AgentのHandoffは入口であって結論の代わりではない。Historyや過去Trialの結論は、独立判断を先取りしない必要最小限で使う。
+- **Designer:** `DESIGN.md`、Presentation Contract、変更画面と実際の状態・操作を起点に、必要ならExecution/Form等の意味を確認する。Application Semanticsを独断で変更しない。
+
+### Exploration / Formal Owner の往復と時点の判断
+
+説明用READMEなどの**仮想Example**は、現行AppのFieldや引数と異なるだけで欠陥としない。説明目的、例内整合性、公開Framework Contractで評価する。歴史的Snapshot・Inventory・Plannedに変更の必要が生じた場合だけ**冒頭のStatus・日付・Scopeと採用経緯**を確認し、過去の記録を今のCodeに無条件で合わせない。
+
+Concept Mapは横断的な**意味関係そのものが判断を左右する場合だけ**任意で利用する。単にOwnerが複数あるだけでMap必読にはしない。必要なFormal Ownerに到達・適用できたか、重要な例外と周辺影響を検証し、未確認事項を残す。
