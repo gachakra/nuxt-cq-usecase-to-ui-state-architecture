@@ -1,0 +1,72 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+
+const result = createQueryExecution(
+    'travel-plan:detail:test',
+    useTravelPlanFindUseCase(),
+    () => planId,
+    { initial: 'server' },
+)
+</script>
+
+<template>
+  <div class="container">
+    <p class="kicker">PLAN YOUR JOURNEY</p>
+    <button type="button" class="primary-action">Short</button>
+    <button
+        type="button"
+        class="primary-action"
+        :disabled="pending"
+    >
+      Three
+    </button>
+    <input id="title"
+           v-model="title"
+           type="text"
+           required
+    >
+    <ul v-if="hasPlaces"
+        aria-label="訪問予定"
+    >
+      <li v-for="place in places"
+          :key="place.id"
+      >
+        {{ place.name }}
+      </li>
+    </ul>
+    <TravelPlanVisitInput
+        v-if="hasPlan"
+        v-model="form.placeIdsToVisit"
+        :places="places"
+    />
+    <TravelPlanVisitDestinationSelector
+        v-model="selectedDestination"
+    />
+    <div v-if="hasPlaces"
+         class="message"
+         role="alert"
+    >
+      Notice
+    </div>
+    <TravelPlanVisitDestinationSelector
+        v-model="aVeryLongSelectedDestinationNameWhoseValueIsStillASingleBinding"
+        aria-describedby="destination-long-help"
+    />
+    <p><span>Next</span> <strong>{{ destination }}</strong>!</p>
+  </div>
+</template>
+
+<style scoped>
+.example {
+  color: red;
+  padding: 0 4px;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .example { animation: none; }
+}
+</style>

@@ -13,17 +13,18 @@ describe('HttpApiClient', () => {
   it('requestSchema の parse output を実際の HTTP body に使う', async () => {
     const transport = vi.fn(async () => ({ ok: true }))
     const client = new HttpApiClient(transport)
-    const requestSchema = z.string().transform(value => ({ title: value.trim() }))
+    const requestSchema = z.string()
+        .transform(value => ({ title: value.trim() }))
 
     await client.request('/plans', {
-      body: '  title  ',
-      method: HttpMethod.Patch,
-      requestSchema,
+        body:   '  title  ',
+        method: HttpMethod.Patch,
+        requestSchema,
     })
 
     expect(transport).toHaveBeenCalledExactlyOnceWith('/plans', {
-      body: { title: 'title' },
-      method: HttpMethod.Patch,
+        body:   { title: 'title' },
+        method: HttpMethod.Patch,
     })
   })
 
@@ -31,10 +32,12 @@ describe('HttpApiClient', () => {
     const transport = vi.fn(async () => undefined)
     const client = new HttpApiClient(transport)
 
-    const failure = await client.request('/plans', {
-      body: 'invalid' as unknown as number,
-      requestSchema: z.number(),
-    }).catch(error => error)
+    const failure = await client
+        .request('/plans', {
+            body:          'invalid' as unknown as number,
+            requestSchema: z.number(),
+        })
+        .catch(error => error)
 
     expect(transport).not.toHaveBeenCalled()
     expect(failure).toBeInstanceOf(ApiRequestSchemaContractError)
@@ -53,9 +56,11 @@ describe('HttpApiClient', () => {
   it('response contract 違反なら original ZodError を cause に保持する', async () => {
     const client = new HttpApiClient(async () => ({ count: 'invalid' }))
 
-    const failure = await client.request('/plans', {
-      responseSchema: z.object({ count: z.number() }),
-    }).catch(error => error)
+    const failure = await client
+        .request('/plans', {
+            responseSchema: z.object({ count: z.number() }),
+        })
+        .catch(error => error)
 
     expect(failure).toBeInstanceOf(ApiResponseSchemaContractError)
     expect(failure.cause).toBeInstanceOf(ZodError)
@@ -65,11 +70,19 @@ describe('HttpApiClient', () => {
     { statusCode: 404, expectedStatus: 404 },
     { status: 599, expectedStatus: 599 },
     { expectedStatus: undefined },
-  ])('transport failure を status $expectedStatus とともに正規化する', async ({ statusCode, status, expectedStatus }) => {
+  ])('transport failure を status $expectedStatus とともに正規化する', async ({
+    statusCode,
+    status,
+    expectedStatus
+  }) => {
     const original = Object.assign(new Error('transport failure'), { statusCode, status })
-    const client = new HttpApiClient(async () => { throw original })
+    const client = new HttpApiClient(async () => {
+      throw original
+    })
 
-    const failure = await client.request('/plans').catch(error => error)
+    const failure = await client
+        .request('/plans')
+        .catch(error => error)
 
     expect(failure).toBeInstanceOf(HttpApiError)
     expect(failure.status).toBe(expectedStatus)

@@ -25,43 +25,43 @@ const maxCauseDepth = 64
  */
 export const Loggers = {
 
-  /**
-   * native wrapper を含む実際の cause chain を、一つの文字列・一回の sink call で出力する。
-   *
-   * 循環と過大な深さでは打ち切りを明記する。non-Error cause と stack 不在も扱い、
-   * Error instance を変更しない。direct UseCase caller も同じ format を再利用できる。
-   */
-  error(error: Error, context?: LogContext): void {
-    try {
-      if (!isEnabled()) {
-        return
-      }
+    /**
+     * native wrapper を含む実際の cause chain を、一つの文字列・一回の sink call で出力する。
+     *
+     * 循環と過大な深さでは打ち切りを明記する。non-Error cause と stack 不在も扱い、
+     * Error instance を変更しない。direct UseCase caller も同じ format を再利用できる。
+     */
+    error(error: Error, context?: LogContext): void {
+      try {
+        if (!isEnabled()) {
+          return
+        }
 
-      const output = [formatHeader(context), formatCauseChain(error)].join('\n\n')
-      console.error(output)
-    }
-    catch {
+        const output = [formatHeader(context), formatCauseChain(error)].join('\n\n')
+        console.error(output)
+      }
+      catch {
       // log の失敗を再度 log すると再帰し得るため、元の処理へ伝播させず終了する。
-    }
-  },
-
-  /**
-   * caller が選んだ event と scalar metadata のみを出力する。
-   *
-   * Error trace や operation の入出力を暗黙に付加しない。
-   */
-  debug(context: LogContext): void {
-    try {
-      if (!isEnabled()) {
-        return
       }
+    },
 
-      console.debug(formatHeader(context))
-    }
-    catch {
+    /**
+     * caller が選んだ event と scalar metadata のみを出力する。
+     *
+     * Error trace や operation の入出力を暗黙に付加しない。
+     */
+    debug(context: LogContext): void {
+      try {
+        if (!isEnabled()) {
+          return
+        }
+
+        console.debug(formatHeader(context))
+      }
+      catch {
       // debug 出力の失敗によって caller の reaction を中断しない。
-    }
-  },
+      }
+    },
 } as const
 
 /**
@@ -69,7 +69,6 @@ export const Loggers = {
  * 未知の client environment は development とみなさず、出力を無効にする。
  */
 function isEnabled(): boolean {
-
   const isClient = import.meta.client ?? (typeof window !== 'undefined')
   const isDevelopment = import.meta.dev ?? import.meta.env?.DEV ?? false
 
@@ -102,7 +101,7 @@ function formatCauseChain(error: Error): string {
 
   for (let depth = 0; depth < maxCauseDepth; depth += 1) {
     const isObject = current !== null
-      && (typeof current === 'object' || typeof current === 'function')
+        && (typeof current === 'object' || typeof current === 'function')
 
     if (isObject) {
       const reference = current as object
@@ -116,8 +115,8 @@ function formatCauseChain(error: Error): string {
     }
 
     blocks.push(current instanceof Error
-      ? formatErrorBlock(current)
-      : `[Non-Error cause]\n${formatValue(current)}`)
+        ? formatErrorBlock(current)
+        : `[Non-Error cause]\n${formatValue(current)}`)
 
     if (!isObject || !Reflect.has(current as object, 'cause')) {
       return blocks.join('\n\n')
@@ -141,18 +140,21 @@ function formatErrorBlock(error: Error): string {
 
   // V8 / H3 の stack header は title / message と重複する。独自 stack はそのまま残す。
   const frames = stack === header
-    ? undefined
-    : stack?.startsWith(`${header}\n`)
-      ? stack.slice(header.length + 1)
-      : stack
+      ? undefined
+      : stack?.startsWith(`${header}\n`)
+          ? stack.slice(header.length + 1)
+          : stack
 
-  return [`[${displayName}]`, message, frames].filter(value => value !== undefined).join('\n')
+  return [`[${displayName}]`, message, frames]
+      .filter(value => value !== undefined)
+      .join('\n')
 }
 
 /**
  * custom getter の失敗でも、取得できる diagnostic 情報の formatting を続ける。
  */
 function readProperty(value: unknown, key: string): unknown {
+
   try {
     if (value !== null && (typeof value === 'object' || typeof value === 'function')) {
       return Reflect.get(value, key)
@@ -172,8 +174,8 @@ function nonEmptyString(value: unknown): string | undefined {
 function formatValue(value: unknown): string {
   try {
     return typeof value === 'object' && value !== null
-      ? JSON.stringify(value) ?? '[Unserializable cause]'
-      : String(value)
+        ? JSON.stringify(value) ?? '[Unserializable cause]'
+        : String(value)
   }
   catch {
     return '[Unserializable cause]'

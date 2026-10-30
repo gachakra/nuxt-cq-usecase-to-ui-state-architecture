@@ -17,8 +17,10 @@ import { UseCaseErrorPayload } from '~/framework/error/UseCaseErrorPayload'
  *
  * `initial` は自動実行する runtime を表す。`server` は SSR、`client` は browser、
  * `manual` は自動実行なしであり、`execute()` / `refresh()` の呼び出し側が timing を決める。
- * `lazy` は automatic execution の navigation blocking policy、`deep` は Query Output を
+ * `lazy` は automatic execution の navigation blocking policy。`deep` は Query Output を
  * deep reactive に保持する必要がある場合だけ有効にする。
+ * Nuxt useAsyncData 自体は await しないため、lazy:false でも SPA 遷移先で
+ * Pending UI を描画できる。初回 SSR は lazy にかかわらず Query を待つ。
  *
  * `initial: server` の Query Output は Nuxt payload を通って browser へ渡り得るため、
  * serialize 可能であり、かつ browser へ公開してよい Domain / Application representation
@@ -50,9 +52,9 @@ export interface QueryExecutionOptions {
  * - `manual`: server / clientのどちらでも自動実行しない
  */
 export type QueryExecutionInitial =
-  | 'server'
-  | 'client'
-  | 'manual'
+    | 'server'
+    | 'client'
+    | 'manual'
 
 /**
  * QueryUseCase へ渡す query を execution ごとに生成する。
@@ -66,6 +68,13 @@ export type QueryBuilder<Query> = () => Query
  * Presenter / ViewModel / Form への変換は行わず、Application と Presentation の Boundary を
  * CQ Execution 内へ取り込まない。
  *
+ * Factory 自体は同期的に QueryExecution を返す。useAsyncData は await せず、
+ * 初回 Query が pending の間も UI が Reactive State と watcher を組み立てられる。
+ * 非同期なのは内部の QueryUseCase handler と Execution.execute() / refresh() である。
+ * 現構成では lazy:false でも SPA 遷移先が pending を表示し得る一方、
+ * initial:'server' の通常 SSR は lazy に関係なく取得完了後に HTML を返す。
+ * await / lazy / SSR の詳細は docs/architecture/03-cq-usecases-and-execution.md に記載する。
+ *
  * Error だけは Nuxt AsyncData 自身が createError() normalization を行うため、
  * Query boundary で `createExecutionError()` を通してから throw する。
  * 同一 runtime の original Error は cause に保持し、SSR hydration を越えて必要な
@@ -77,37 +86,37 @@ export type QueryBuilder<Query> = () => Query
  * AsyncData の handler output / payload reuse policy や最新 lifecycle の判定は変更しない。
  */
 export function createQueryExecution<Query, Output>(
-  key: string,
-  queryUseCase: QueryUseCase<Query, Output>,
-  queryBuilder: QueryBuilder<Query>,
-  options: QueryExecutionOptions = {},
+    key: string,
+    queryUseCase: QueryUseCase<Query, Output>,
+    queryBuilder: QueryBuilder<Query>,
+    options: QueryExecutionOptions = {},
 ): QueryExecution<Output> {
 
   const initial = options.initial ?? 'server'
 
   const asyncData = useAsyncData<Output, UseCaseErrorPayload | undefined>(
-    key,
-    async () => {
-      try {
-        return await queryUseCase.execute(queryBuilder())
-      }
-      catch (error) {
-        // wrapper を先に生成し、log と AsyncData が同じ actual cause chain を観測する。
-        const executionError = createExecutionError(error)
-        ExecutionLogger.queryFailed(
-          executionError,
-          queryUseCase,
-          key,
-        )
-        throw executionError
-      }
-    },
-    {
-      deep: options.deep ?? false,
-      lazy: options.lazy ?? false,
-      immediate: initial !== 'manual',
-      server: initial === 'server',
-    },
+      key,
+      async () => {
+        try {
+          return await queryUseCase.execute(queryBuilder())
+        }
+        catch (error) {
+          // wrapper を先に生成し、log と AsyncData が同じ actual cause chain を観測する。
+          const executionError = createExecutionError(error)
+          ExecutionLogger.queryFailed(
+              executionError,
+              queryUseCase,
+              key,
+          )
+          throw executionError
+        }
+      },
+      {
+          deep:      options.deep ?? false,
+          lazy:      options.lazy ?? false,
+          immediate: initial !== 'manual',
+          server:    initial === 'server',
+      },
   )
 
   const clear = asyncData.clear
@@ -122,13 +131,13 @@ export function createQueryExecution<Query, Output>(
   // error 更新時の同期 watcher ではまだ false の場合があるため、
   // error の存在ではなく status による lifecycle の判定として公開する。
   const isError = computed(
-    () => status.value === ExecutionStatus.Error,
+      () => status.value === ExecutionStatus.Error,
   )
 
   // AsyncData は data と status を別々に更新する。data 更新時の同期 watcher では
   // まだ false の場合があるため、data の利用可否ではなく lifecycle の判定として公開する。
   const isSuccess = computed(
-    () => status.value === ExecutionStatus.Success,
+      () => status.value === ExecutionStatus.Success,
   )
 
   const isIdle = computed(() => status.value === ExecutionStatus.Idle)
@@ -150,19 +159,19 @@ export function createQueryExecution<Query, Output>(
   }
 
   const execution: QueryExecution<Output> = {
-    clear,
-    data,
-    error,
-    execute,
-    key,
-    hasData,
-    isError,
-    isIdle,
-    isPending,
-    isSuccess,
-    refresh,
-    status,
-    watch,
+      clear,
+      data,
+      error,
+      execute,
+      key,
+      hasData,
+      isError,
+      isIdle,
+      isPending,
+      isSuccess,
+      refresh,
+      status,
+      watch,
   }
 
   return execution
@@ -174,19 +183,18 @@ const executionErrorMessage = 'QueryUseCase execution failed.'
  * QueryUseCase Error を Nuxt AsyncData が安全に保持できる Error へ正規化する。
  */
 function createExecutionError(
-  error: unknown,
+    error: unknown,
 ): ReturnType<typeof createError> {
-
   if (error instanceof UseCaseError) {
     return createError({
-      cause: error,
-      data: UseCaseErrorPayload.from(error),
-      message: executionErrorMessage,
+        cause:   error,
+        data:    UseCaseErrorPayload.from(error),
+        message: executionErrorMessage,
     })
   }
 
   return createError({
-    cause: error,
-    message: executionErrorMessage,
+      cause:   error,
+      message: executionErrorMessage,
   })
 }

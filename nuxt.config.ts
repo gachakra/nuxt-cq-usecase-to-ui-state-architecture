@@ -1,29 +1,29 @@
 import { defineNuxtConfig } from 'nuxt/config'
 
 export default defineNuxtConfig({
-  compatibilityDate: '2026-09-06',
+    compatibilityDate: '2026-09-06',
 
-  imports: {
-    autoImport: false,
-  },
+    imports: {
+        autoImport: false,
+    },
 
-  devtools: {
-    enabled: true,
-  },
+    devtools: {
+        enabled: true,
+    },
 
-  dir: {
-    layouts: 'ui/layouts',
-    pages: 'ui/pages',
-  },
+    dir: {
+        layouts: 'ui/layouts',
+        pages:   'ui/pages',
+    },
 
-  // PageModel を Page と colocate できるよう、route entrypoint は Vue SFC だけを収集する。
-  pages: {
-    pattern: '**/*.vue',
-  },
+    // PageModel を Page と colocate できるよう、route entrypoint は Vue SFC だけを収集する。
+    pages: {
+        pattern: '**/*.vue',
+    },
 
-  components: {
-    dirs: [],
-  },
+    components: {
+        dirs: [],
+    },
 
-  css: ['~/ui/assets/styles/main.css'],
+    css: ['~/ui/assets/styles/main.css'],
 })

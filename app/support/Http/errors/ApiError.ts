@@ -9,7 +9,6 @@ export abstract class ApiError extends Error {
   public declare cause: unknown
 
   protected constructor(message: string, cause: unknown) {
-
     super(message, { cause })
     this.name = new.target.name
   }

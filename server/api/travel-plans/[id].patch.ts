@@ -16,11 +16,11 @@ export default defineEventHandler(async (event) => {
 
     if (plan === undefined) {
       throw createTracedHttpError(event, {
-        code: TravelPlanHttpErrorCode.NotFound,
-        error: new Error(`Travel plan ${JSON.stringify(id)} was not found.`),
-        publicMessage: 'The requested travel plan was not found.',
-        statusCode: 404,
-        statusMessage: 'Travel plan not found',
+          code:          TravelPlanHttpErrorCode.NotFound,
+          error:         new Error(`Travel plan ${JSON.stringify(id)} was not found.`),
+          publicMessage: 'The requested travel plan was not found.',
+          statusCode:    404,
+          statusMessage: 'Travel plan not found',
       })
     }
 
@@ -29,11 +29,11 @@ export default defineEventHandler(async (event) => {
   catch (error) {
     if (error instanceof z.ZodError) {
       throw createTracedHttpError(event, {
-        code: TravelPlanHttpErrorCode.InvalidPatchRequest,
-        error,
-        publicMessage: 'The request body is invalid.',
-        statusCode: 422,
-        statusMessage: 'Invalid request',
+          code:          TravelPlanHttpErrorCode.InvalidPatchRequest,
+          error,
+          publicMessage: 'The request body is invalid.',
+          statusCode:    422,
+          statusMessage: 'Invalid request',
       })
     }
 

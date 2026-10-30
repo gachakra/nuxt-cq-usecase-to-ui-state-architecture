@@ -8,14 +8,14 @@ import { TravelPlanContentForm } from '~/contexts/TravelPlanner/kernel/TravelPla
 import { TravelPlanRenameForm } from '~/contexts/TravelPlanner/kernel/TravelPlan/presentation/view-models/TravelPlanRenameForm'
 
 const travelPlan = TravelPlan.create({
-  destination: '直島',
-  endDate: '2026-10-14',
-  highlights: ['美術館'],
-  visits: [],
-  id: TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651789'),
-  startDate: '2026-10-11',
-  status: TravelPlanStatus.Draft,
-  title: TravelPlanTitle.parse('秋の旅'),
+    destination: '直島',
+    endDate:     '2026-10-14',
+    highlights:  ['美術館'],
+    visits:      [],
+    id:          TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651789'),
+    startDate:   '2026-10-11',
+    status:      TravelPlanStatus.Draft,
+    title:       TravelPlanTitle.parse('秋の旅'),
 })
 
 describe('TravelPlanContentForm の content validity', () => {
@@ -64,25 +64,25 @@ describe('TravelPlanContentForm の content validity', () => {
 
   it('実在する日付の同日指定を許可する', () => {
     const form = {
-      ...TravelPlanContentForm.fromPlan(travelPlan),
-      startDate: '2026-10-11',
-      endDate: '2026-10-11',
+        ...TravelPlanContentForm.fromPlan(travelPlan),
+        startDate: '2026-10-11',
+        endDate:   '2026-10-11',
     }
     expect(TravelPlanContentForm.isValid(form)).toBe(true)
   })
 
   it('開始日 <= 終了日を保存条件とし、判定で逆転した日付を交換しない', () => {
     const form = Object.freeze({
-      ...TravelPlanContentForm.fromPlan(travelPlan),
-      startDate: '2026-10-14',
-      endDate: '2026-10-11',
+        ...TravelPlanContentForm.fromPlan(travelPlan),
+        startDate: '2026-10-14',
+        endDate:   '2026-10-11',
     })
     expect(TravelPlanContentForm.isValid(form)).toBe(false)
     expect(form.startDate).toBe('2026-10-14')
     expect(form.endDate).toBe('2026-10-11')
     expect(TravelPlanContentForm.toInput(form)).toMatchObject({
-      startDate: '2026-10-14',
-      endDate: '2026-10-11',
+        startDate: '2026-10-14',
+        endDate:   '2026-10-11',
     })
   })
 
@@ -111,13 +111,13 @@ describe('TravelPlanContentForm の content validity', () => {
 describe('TravelPlanContentForm の明示的な日付調整', () => {
   it('他項目が invalid でも有効な逆順日付を交換し、元 Form と他 field を変更しない', () => {
     const form = {
-      ...TravelPlanContentForm.fromPlan(travelPlan),
-      startDate: '2026-10-14',
-      endDate: '2026-10-11',
-      title: '',
-      destination: '',
-      description: '  補足  ',
-      highlights: [''],
+        ...TravelPlanContentForm.fromPlan(travelPlan),
+        startDate:   '2026-10-14',
+        endDate:     '2026-10-11',
+        title:       '',
+        destination: '',
+        description: '  補足  ',
+        highlights:  [''],
     }
     Object.freeze(form.highlights)
     Object.freeze(form)

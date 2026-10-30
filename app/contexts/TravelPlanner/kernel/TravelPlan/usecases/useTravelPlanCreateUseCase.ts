@@ -27,10 +27,10 @@ class TravelPlanCreateUseCase implements CommandUseCase<[input: TravelPlanInput]
       TravelPlan.assertUniquePlaces(placeIdsToVisit)
 
       if (input.destination.length === 0
-        || !DateTimes.isValidYmd(input.startDate)
-        || !DateTimes.isValidYmd(input.endDate)
-        || input.startDate > input.endDate
-        || input.highlights.some(value => value.length === 0)) {
+          || !DateTimes.isValidYmd(input.startDate)
+          || !DateTimes.isValidYmd(input.endDate)
+          || input.startDate > input.endDate
+          || input.highlights.some(value => value.length === 0)) {
         throw new TypeError('Invalid travel plan creation information.')
       }
 

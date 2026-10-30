@@ -16,9 +16,9 @@ import { HttpApiClient } from '~/support/Http/HttpApiClient'
  */
 export function createHttpApiClient(): HttpApiClient {
   return new HttpApiClient((request, options) => $fetch(request, {
-    // Nuxt 4.6 の typed fetch の body 型は、この transport adapter 内で閉じる。
-    // request schema の検証済み値を変換せず渡し、HttpApiClient の unknown contract を保つ。
-    body: options.body as FetchOptions['body'],
-    method: options.method,
+      // Nuxt 4.6 の typed fetch の body 型は、この transport adapter 内で閉じる。
+      // request schema の検証済み値を変換せず渡し、HttpApiClient の unknown contract を保つ。
+      body:   options.body as FetchOptions['body'],
+      method: options.method,
   }))
 }

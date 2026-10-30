@@ -75,8 +75,8 @@ export interface QueryExecutionWatcher<Data> {
  * Nuxt/H3-normalized Query Error の両方を安全な表示用 Error へ正規化する。
  */
 export function watchQueryExecution<Data>(
-  execution: QueryExecution<Data>,
-  watcher: QueryExecutionWatcher<Data>,
+    execution: QueryExecution<Data>,
+    watcher: QueryExecutionWatcher<Data>,
 ): WatchStopHandle {
 
   const stops: WatchStopHandle[] = []
@@ -84,47 +84,43 @@ export function watchQueryExecution<Data>(
   const onDataUpdated = watcher.onDataUpdated
   if (onDataUpdated) {
     stops.push(
-      watch(
-        execution.data,
-        (data) => {
+        watch(execution.data,
+            (data) => {
+              // undefinedは未取得state。Outputとしてのnullは通知対象。
+              if (data === undefined) {
+                return
+              }
 
-          // undefinedは未取得state。Outputとしてのnullは通知対象。
-          if (data === undefined) {
-            return
-          }
-
-          ExecutionLogger.queryReaction(execution.key, 'dataUpdated')
-          onDataUpdated(data)
-        },
-        {
-          flush: 'sync',
-          immediate: true,
-        },
-      ),
+              ExecutionLogger.queryReaction(execution.key, 'dataUpdated')
+              onDataUpdated(data)
+            },
+            {
+                flush:     'sync',
+                immediate: true,
+            },
+        ),
     )
   }
 
   const onFailure = watcher.onFailure
   if (onFailure) {
     stops.push(
-      watch(
-        execution.error,
-        (error) => {
+        watch(execution.error,
+            (error) => {
+              // 初期状態やclear / successでErrorがない更新はfailureとして通知しない。
+              if (!error) {
+                return
+              }
 
-          // 初期状態やclear / successでErrorがない更新はfailureとして通知しない。
-          if (!error) {
-            return
-          }
-
-          const uiError = UiError.from(error)
-          ExecutionLogger.queryReaction(execution.key, 'failure')
-          onFailure(uiError)
-        },
-        {
-          flush: 'sync',
-          immediate: true,
-        },
-      ),
+              const uiError = UiError.from(error)
+              ExecutionLogger.queryReaction(execution.key, 'failure')
+              onFailure(uiError)
+            },
+            {
+                flush:     'sync',
+                immediate: true,
+            },
+        ),
     )
   }
 

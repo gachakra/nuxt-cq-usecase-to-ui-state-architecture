@@ -13,9 +13,9 @@ const PlaceRepositoryKey: InjectionKey<PlaceRepository> = Symbol('PlaceRepositor
  * UseCase instance や mutable Query state は共有しない。
  */
 export function registerPlaceRepository(
-  vueApp: App,
-  publicConfig: PublicRuntimeConfig,
-  repository: PlaceRepository = createPlaceRepository(publicConfig),
+    vueApp: App,
+    publicConfig: PublicRuntimeConfig,
+    repository: PlaceRepository = createPlaceRepository(publicConfig),
 ): void {
   vueApp.provide(PlaceRepositoryKey, repository)
 }

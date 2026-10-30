@@ -34,8 +34,8 @@ export class TravelPlanHttpApi implements TravelPlanRepository {
   public async list(): Promise<readonly TravelPlan[]> {
     try {
       const response = await this.httpClient.request('/api/travel-plans', {
-        method: HttpMethod.Get,
-        responseSchema: TravelPlanListResponseSchema,
+          method:         HttpMethod.Get,
+          responseSchema: TravelPlanListResponseSchema,
       })
       return response.map(TravelPlanMapper.toDomain)
     }
@@ -50,10 +50,10 @@ export class TravelPlanHttpApi implements TravelPlanRepository {
   public async create(content: TravelPlanContent, placeIdsToVisit: readonly PlaceId[]): Promise<TravelPlan> {
     try {
       const response = await this.httpClient.request('/api/travel-plans', {
-        body: TravelPlanMapper.toCreateRequest(content, placeIdsToVisit),
-        method: HttpMethod.Post,
-        requestSchema: TravelPlanCreateRequestSchema,
-        responseSchema: TravelPlanResponseSchema,
+          body:           TravelPlanMapper.toCreateRequest(content, placeIdsToVisit),
+          method:         HttpMethod.Post,
+          requestSchema:  TravelPlanCreateRequestSchema,
+          responseSchema: TravelPlanResponseSchema,
       })
       return TravelPlanMapper.toDomain(response)
     }
@@ -69,9 +69,9 @@ export class TravelPlanHttpApi implements TravelPlanRepository {
     try {
       const response = await this.httpClient.request(
           this.pathFor(id), {
-        method: HttpMethod.Get,
-        responseSchema: TravelPlanFindResponseSchema,
-      })
+              method:         HttpMethod.Get,
+              responseSchema: TravelPlanFindResponseSchema,
+          })
 
       return TravelPlanMapper.toWithPlaces(response)
     }
@@ -89,11 +89,11 @@ export class TravelPlanHttpApi implements TravelPlanRepository {
 
       const response = await this.httpClient.request(
           this.pathFor(id), {
-        body: request,
-        method: HttpMethod.Patch,
-        requestSchema: TravelPlanRenameRequestSchema,
-        responseSchema: TravelPlanResponseSchema,
-      })
+              body:           request,
+              method:         HttpMethod.Patch,
+              requestSchema:  TravelPlanRenameRequestSchema,
+              responseSchema: TravelPlanResponseSchema,
+          })
 
       return TravelPlanMapper.toDomain(response)
     }
@@ -108,20 +108,20 @@ export class TravelPlanHttpApi implements TravelPlanRepository {
    * parse timing は HttpApiClient が所有する。
    */
   public async update(
-    id: TravelPlanId,
-    content: TravelPlanContent,
-    placeIdsToVisit: readonly PlaceId[],
+      id: TravelPlanId,
+      content: TravelPlanContent,
+      placeIdsToVisit: readonly PlaceId[],
   ): Promise<TravelPlan> {
     try {
       const request = TravelPlanMapper.toUpdateRequest(content, placeIdsToVisit)
 
       const response = await this.httpClient.request(
           this.pathFor(id), {
-        body: request,
-        method: HttpMethod.Put,
-        requestSchema: TravelPlanUpdateRequestSchema,
-        responseSchema: TravelPlanResponseSchema,
-      })
+              body:           request,
+              method:         HttpMethod.Put,
+              requestSchema:  TravelPlanUpdateRequestSchema,
+              responseSchema: TravelPlanResponseSchema,
+          })
 
       return TravelPlanMapper.toDomain(response)
     }

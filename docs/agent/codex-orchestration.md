@@ -33,6 +33,8 @@ Architect ── 未解決論点の裁定・最終マージ判断
 
 Designer の UX 評価基準・Visual Identity の維持・Interaction / Navigation / Consistency の優先順位はルート [DESIGN.md](../../DESIGN.md) に集約する。本書は委譲、実装範囲、レビュー、Bot Identity 等の運用境界を所有する。
 
+**Analystは上記のCoordinator標準委譲ツリーに含めない。** 原則としてユーザーが直接開始する独立Sessionが[計測・収集・分析](analyst.md)を担当する。Coordinatorは、**ユーザーから明示的なAnalyst起動・委譲指示があるまでspawnしない**。Analyst TOMLは自動起動設定ではなく、将来の常設Monitorや必須Subagentを意味しない。
+
 3専門 Agent は担当範囲を分担しますが、**設計に意見を持つ権利・責任は同格**です。合理的な根拠があれば担当領域を越えて問題を指摘できます。一方、無理に反論を作ったり、形式上の全員一致を演出したりしません。
 
 ## Reviewer の Read-only、独立検証環境、実行時権限
@@ -59,6 +61,18 @@ Codex Custom Agent は親 Coordinator の Sandbox / Approval 設定を継承す�
 5. 作成やコマンドが Sandbox / Approval で拒否された場合は、迂回や無断昇格をせず、独立 Clone 等の許可された代替案を検討し、不可なら未検証として報告する。
 
 `git merge --ff-only origin/<branch>` は Remote を更新しなくても**共有 Checkout の HEAD / Branch を移動させる**ため、Reviewer の対象取得方法として禁止する。`git fetch` も共有 Repository の Remote-tracking refs を変える可能性があるため、原則として独立 Clone 側で実施する。ユーザーの現在の作業ツリーを動かさずに検証する。
+
+### localhost 待受を伴う検証 — 既知のSandbox制限と実行承認
+
+Node.js / VitestのHTTPテストや一時Serverは、`server.listen(0, '127.0.0.1')`などでlocalhostの待受を必要とする。**BrowserでのUI検証とNode側のHTTP待受は別のOperation**であり、Browserを切り替えるだけではNodeの`listen EPERM`を解決できない。
+
+- **対象環境を確かめる:** 同じClient、Sandbox、Approval設定、実行主体、検証環境でlocalhost待受が拒否されたという確かなEvidenceがある場合、同じ条件で`npm test`等を機械的に再実行して既知の`EPERM`を再現しない。設定、実行環境、対象コマンド、依存関係が変われば、既知の制限が現在も当てはまるか確認する。
+- **所定の承認を先に求める:** Sandbox外など許可が必要な実行しか現実的でないと判明している場合、**コマンド、作業場所／独立検証環境、必要な理由、既知の失敗、実効的に拡がる権限**を提示し、実行前に所定のApprovalを申請する。許可を得るまでは実行しない。事前承認機構がない／申請できない環境なら無断実行をしない。
+- **権限の範囲:** `npm test`のSandbox外実行を許すことは**localhost待受だけの限定許可ではない**。テスト、設定、依存パッケージ等の任意コードもその環境で実行され得る。包括的な無審査許可、Full access化、永続的なCommand Rule追加を、この最適化の当然の帰結として要求しない。
+- **拒否・失敗:** 承認拒否、Sandbox不可、検証環境の用意不能を別Identity・権限昇格・未許可の経路で迂回しない。許可された代替を検討し、実施できないテストは**未検証**として、正確な対象／理由／代替Evidenceを報告する。
+- **Reviewerの境界:** 必要な独立検証は、固定SHAの隔離されたClone／Worktreeなど許可された環境で実施し、既存Branch、共有Checkout、Review Targetを変更しない。同一HEADでSandbox内失敗、承認されたSandbox外成功という観測は**環境差の証拠**であり、無条件に他Client/PRへ転用しない。
+
+この条件付き手順は、[PR #76で記録されたlocalhost待受の事例](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/76#issuecomment-6478072855)を一般化した**検証準備の運用規則**であり、Sandbox実効設定やAgent自身の操作権限を変更しない。
 
 ### GitHub への書き込みと例外
 
@@ -105,8 +119,32 @@ Coordinator は、変更対象と依存経路が既に明確な場合、不要�
 - **結果の引き継ぎ**：関係するファイル・主要 Symbol・依存関係・参照すべき仕様を、確認済みの事実と未確認の推測を区別して簡潔に返す。Coordinator と Developer は探索結果を入口として再利用できるが、実装に必要な契約や変更箇所は自ら確かめる。調査ログ全量をそのまま各 Agent に転送しない。
 - **レビューの独立性**：Reviewer は調査結果やファイルへのポインタを参照してよいが、Explorer / Developer の結論で独立した設計評価や対象コードの検証を置き換えない。既存の Read-only・検証環境・Bot 投稿の契約を維持する。
 - **評価単位**：個別 Subagent の Token Usage ではなく、同等のタスクを終えるまでの Root と関連 Subagent の**総実行コスト**、完了時間、成果・検証品質、人間の介入負担で判断する。Subagent が増えてもタスク全体のコストと品質が改善するなら、それ自体を問題としない。現行の集計では Task / PR ごとの正確な Token 帰属や実作業時間は保証されないため、比較を確定的な因果評価として扱わない。
+- **独立Analystの実験**：Target SessionとAnalyst Sessionを別系列に記録し、AnalystがTargetの測定Windowで推論するとQuota比較に交絡が生じることを記録する。非AI Collectorへの実行指示はAnalystが担当してよいが、Coordinatorが計測のためにAnalystを自動起動してはならない。
 
 Explorer を含む Subagent の行動指示は、独立した OS Sandbox や権限制限を新設しない。利用できる機能と実効権限は Codex Client / 親 Session の設定に従う（[Codex Subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents)）。必要性が実測できるまで、Explorer 固有の設定や自動計測 Hook は増やさない。
+
+### Tool Response の段階的取得
+
+Coordinator / Developer / Reviewer / Designer は、Tool の結果をモデルへ表示する前に、確認したい問いと必要な証拠を明確にする。**取得範囲とモデルへの出力範囲は区別する。** API が全文を返す場合も、まず必要なフィールドだけを抽出して表示できるか確認する。
+
+- Commit / PR / Workflow の公開確認は SHA、Tree、Author / Committer、Status、URL、変更ファイル、必要な Check 結果など、目的に合うメタデータを優先する。全文 Diff、全 Job Log、巨大な PR Body を無目的に一括出力しない。
+- 詳細が必要なら対象 File / Hunk / Log の失敗箇所と関連範囲を読む。Security、Contract、Error、Concurrency、Regression 等の評価に必要な証拠を省略しない。必要なら全体を段階的に確認する。
+- 取得済みの Tool Result から再抽出できるなら、同じ Remote Request を理由なく再発行しない。既知の File Path / Symbol / 対象 SHA を探索の入口に使うが、他 Agent の評価・結論を自身の独立判断の代わりにはしない。
+- **打ち切られた応答を全文確認済みと扱わない。** 欠けた箇所が判断に必要なら、対象を絞って再取得し、取得できない場合は未検証と明記する。
+
+この規則は検証項目・Tool 回数・出力 Token の上限ではない。証拠の完全性と判断品質が優先される。
+
+### Early Review と Final Candidate Validation
+
+段階的な実装では、Coordinator は **レビューを始める時期**と **最終候補に対して必要な検証を行う時期**を区別して委譲する。Reviewer は検証の必要性を独立して決める。
+
+1. **Early Review（中間 SHA）:** 確認済みの対象 SHA で、変更された Contract、Dependency Boundary、Error、Concurrency、Security、Regression Risk を独立に点検する。静的・差分レビューを先行できるが、問題の再現や重大リスクの確認に必要なら、この段階でも Test / Typecheck / Build / Browser 等を実施する。
+2. **Final Candidate（HEAD / Tree 固定後）:** Developer は自身の責務に必要な検証と対象 SHA / 環境 / 未実施事項を報告する。Reviewer は独立した一時 Clone または安全な Detached HEAD Worktree で対象を固定し、Scope と Risk に応じて必要な独立検証を実施する。Developer の成功報告だけで Reviewer の必要な検証を省略しない。
+3. **候補更新と再検証:** 中間 SHA から最終 SHA への Diff・依存影響・設定・Fixture・環境を確認し、再実行の範囲を独立して判断する。前の SHA の成功を後の SHA にそのまま適用しない。検証を再利用する場合は何が同一で、何を確認していないか明記する。
+4. **不確実性が残るとき:** 実質的変更、広い影響範囲、Security / Concurrency / Contract 上の疑義、検証環境の不一致があれば、追加または中間段階の Full Validation を躊躇しない。
+5. **引き継ぎ:** Early と Final のどちらの結果か、対象 SHA / Tree、実行した Test / Typecheck / Build / Browser、未実施と残留 Risk を区別する。
+
+**フル検証の回数制限は設けない。** 独立 Reviewer の検証品質を守りながら、最終候補の確定前に同じ Full Suite を機械的に繰り返すことを標準手順にはしない。
 
 ## 委譲された Reviewer のレビュー完了報告
 
@@ -157,7 +195,7 @@ Developer の公開経路は `cdx-develop*` に統一しました。旧 `cdx-dev
 - Commit / Push は、**対象 PR ごとにユーザーの明示的な許可**を必要とする。相談や実装依頼だけでは許可と見なさない。
 - Workflow が対象 PR / Branch / HEAD SHA と許可済み Operation を検証する。Merge、APPROVE、REQUEST_CHANGES、任意 API 書き込みは追加しない。
 - Bot の操作が失敗しても、別 identity や個人 token へ勝手に切り替えない。
-- Designer 用 Workflow は `.github/`、`.codex/`、`scripts/`、ルート `AGENTS.md`、`docs/agent/` への変更を投稿できないようにする。これはレビューの代替ではない。
+- Designer 用 Workflow は `.github/`、`.codex/`、`scripts/`、ルート `AGENTS.md`、`docs/agent/` への**直接の Patch Publication**を拒否する。ただし、同一 Repository・Base `main`・期待 Head SHA 固定の `update-branch` Named Operation で最新 `main` を取り込むことは許可する。GitHub Operations の契約（`github-operations.md`）に従い、通常の保護パス検査は解除しない。
 
 ## 議論・履歴・継続コンテキスト
 
@@ -175,4 +213,4 @@ Developer の公開経路は `cdx-develop*` に統一しました。旧 `cdx-dev
 
 最終報告には、PR / Commit リンク、実施したテスト、Browser で実際に確認した内容、各 Agent の独立した評価、採用した修正・代替案、残った異論、Architect の判断が必要な点を含めます。Coordinator が通常 PR Review を委譲した場合、Reviewer 専用 Bot の最終 Review / 保留報告が PR に記録されたことを確認し、その URL と対象 HEAD SHA を添える。
 
-導入前後の効果は [Codex / GitHub の定量計測](codex-metrics.md) に従って比較します。計測のためだけに追加の Agent を起動したり、品質指標を単なるコメント件数だけで評価したりしません。
+導入前後の効果は [Codex / GitHub の定量計測](codex-metrics.md) に従って比較します。**Coordinatorは計測のためにAnalystを自動起動しません。** ユーザーから直接起動された独立Analystは非AIの収集Scriptを実行・分析でき、その推論コストはTarget実験とは分けて扱います。品質指標を単なるコメント件数だけで評価しません。

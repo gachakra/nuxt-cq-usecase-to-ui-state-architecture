@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 
+import LoadingIndicator from '~/ui/parts/LoadingIndicator.vue'
+import { LoadingLabel } from '~/ui/support/feedback/LoadingLabel'
+
 /**
  * active は呼び出し側が Execution.isPending 等から導出する。
  * default slot の領域を inert にし、fullScreen では native modal dialog の
@@ -8,12 +11,12 @@ import { onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
  * Execution、cancellation、多重実行制御は所有しない。
  */
 const props = withDefaults(defineProps<{
-  active: boolean
-  fullScreen?: boolean
-  label?: string
+    active: boolean
+    fullScreen?: boolean
+    label?: string
 }>(), {
-  fullScreen: false,
-  label: '読み込んでいます…',
+    fullScreen: false,
+    label:      LoadingLabel.Default,
 })
 
 const labelId = useId()
@@ -65,8 +68,8 @@ watch(() => props.active, (active) => {
   else if (!active) {
     // Local loading 中に利用者が領域外へ移動した場合、その focus を奪わない。
     shouldRestoreFocus = Boolean(
-      dialog.value?.contains(document.activeElement)
-      || localStatus.value?.contains(document.activeElement),
+        dialog.value?.contains(document.activeElement)
+        || localStatus.value?.contains(document.activeElement),
     )
   }
 }, { flush: 'sync' })
@@ -90,33 +93,34 @@ onBeforeUnmount(() => {
 <template>
   <div class="loading-overlay" :aria-busy="active">
     <div class="loading-overlay__content" :inert="active">
-      <slot />
+      <slot/>
     </div>
 
-    <div
-      v-if="active && !fullScreen"
-      ref="localStatus"
-      class="loading-overlay__local"
-      role="status"
-      aria-live="polite"
-      tabindex="-1"
+    <div v-if="active && !fullScreen"
+         ref="localStatus"
+         class="loading-overlay__local"
+         role="status"
+         aria-live="polite"
+         tabindex="-1"
     >
-      <span class="loading-overlay__spinner" aria-hidden="true" />
-      <span>{{ label }}</span>
+      <div class="loading-overlay__status">
+        <LoadingIndicator :size="110"/>
+        <span class="loading-overlay__label">{{ label }}</span>
+      </div>
     </div>
 
     <dialog
-      ref="dialog"
-      class="loading-overlay__dialog"
-      :aria-labelledby="labelId"
-      aria-modal="true"
-      tabindex="-1"
-      @cancel.prevent
-      @keydown.tab.prevent
+        ref="dialog"
+        class="loading-overlay__dialog"
+        :aria-labelledby="labelId"
+        aria-modal="true"
+        tabindex="-1"
+        @cancel.prevent
+        @keydown.tab.prevent
     >
       <div class="loading-overlay__status" role="status" aria-live="polite">
-        <span class="loading-overlay__spinner" aria-hidden="true" />
-        <span :id="labelId">{{ label }}</span>
+        <LoadingIndicator :size="110"/>
+        <span :id="labelId" class="loading-overlay__label">{{ label }}</span>
       </div>
     </dialog>
   </div>
@@ -124,7 +128,21 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .loading-overlay {
+  /* 短い slot でも status の高さを確保し、対象外の UI へのはみ出しを防ぐ。 */
+  display: grid;
   position: relative;
+}
+
+.loading-overlay__content,
+.loading-overlay__local {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+/* 明るい背景でも読める単色ベールに、桜色の円と白い文字を重ねる。 */
+.loading-overlay__local,
+.loading-overlay__dialog {
+  color: #fff;
 }
 
 .loading-overlay__content[inert] {
@@ -143,20 +161,37 @@ onBeforeUnmount(() => {
 }
 
 .loading-overlay__local {
-  background: rgba(247, 244, 235, 0.92);
   border-radius: inherit;
-  inset: 0;
-  min-height: 100px;
   overscroll-behavior: contain;
-  position: absolute;
+  padding: 16px;
   touch-action: none;
   z-index: 1;
+}
+
+/* Grid の高さを保ちながら、外側の padding を含む対象全体へベールを広げる。 */
+.loading-overlay__local::before {
+  border-radius: inherit;
+  content: '';
+  inset: 0;
+  position: absolute;
+  z-index: -1;
+}
+
+.loading-overlay__local::before,
+.loading-overlay__dialog::backdrop {
+  background: rgba(28, 29, 28, 0.62);
+}
+
+.loading-overlay__local > .loading-overlay__status {
+  /* 領域の中央を基本とし、長い内容では現在の viewport 内に留める。 */
+  position: sticky;
+  top: 16px;
+  bottom: 16px;
 }
 
 .loading-overlay__dialog {
   background: transparent;
   border: 0;
-  color: var(--ink);
   height: 100dvh;
   inset: 0;
   margin: 0;
@@ -174,23 +209,48 @@ onBeforeUnmount(() => {
   place-items: center;
 }
 
-.loading-overlay__dialog::backdrop {
-  background: rgba(28, 39, 34, 0.55);
-}
-
 .loading-overlay__status {
-  background: var(--cream, #f7f4eb);
-  border-radius: 16px;
-  padding: 32px;
+  font-weight: 600;
+  line-height: 1.6;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  padding: 8px 0;
+  text-align: center;
 }
 
-.loading-overlay__spinner {
-  animation: overlay-spin 0.8s linear infinite;
-  border: 3px solid rgba(82, 109, 92, 0.25);
-  border-radius: 50%;
-  border-top-color: var(--moss, #526d5c);
-  height: 32px;
-  width: 32px;
+/* Spinner は viewport の中央より少し下へ置き、label を添える。 */
+.loading-overlay__dialog .loading-overlay__status {
+  padding: 0;
+  position: relative;
+  top: 32px;
+}
+
+.loading-overlay__dialog .loading-overlay__label {
+  position: absolute;
+  top: calc(100% + 28px);
+  width: min(32rem, calc(100vw - 48px));
+}
+
+.loading-overlay__dialog :deep(.loading-indicator) {
+  max-height: 32dvh;
+  max-width: 32dvh;
+}
+
+/* 高さ不足時は label も配置計算へ含め、通常時の下方向の余白を縮める。 */
+@media (max-height: 400px) {
+  .loading-overlay__dialog {
+    padding: min(24px, 4dvh);
+  }
+
+  .loading-overlay__dialog .loading-overlay__status {
+    gap: min(16px, 4dvh);
+    top: 0;
+  }
+
+  .loading-overlay__dialog .loading-overlay__label {
+    position: static;
+    width: min(32rem, 100%);
+  }
 }
 
 /* CSS による lock は複数 dialog の重複 / unmount にも追従し、元の inline style を変更しない。 */
@@ -199,11 +259,4 @@ onBeforeUnmount(() => {
   overflow: hidden;
 }
 
-@keyframes overlay-spin {
-  to { transform: rotate(360deg); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .loading-overlay__spinner { animation: none; }
-}
 </style>

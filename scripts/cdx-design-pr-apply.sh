@@ -22,7 +22,7 @@ case "${PR_OPERATION:-}" in
       exit 64
     fi
     ;;
-  update-body|ready-for-review|convert-to-draft|close|reopen)
+  update-body|ready-for-review|convert-to-draft|update-branch|close|reopen)
     if [[ -n "$PR_TITLE" ]]; then
       echo 'A title is only accepted for create or update-title.' >&2
       exit 64
@@ -79,6 +79,12 @@ for field in BRANCH_NAME SOURCE_SHA MERGE_MAIN_SHA EXPECTED_TREE_SHA COMMIT_MESS
     exit 64
   fi
 done
+# update-branch は新規 Commit を作る書き込みであるため、事前に両 Selector を固定する。
+# 既存の他 PR lifecycle operation（少なくとも一方で anchoring）とは区別する。
+if [[ "$PR_OPERATION" == 'update-branch' && ( -z "$EXPECTED_HEAD_REF" || -z "$EXPECTED_HEAD_SHA" ) ]]; then
+  echo 'update-branch requires both the expected task head ref and exact current head SHA.' >&2
+  exit 64
+fi
 if [[ "${CREATE_PULL_REQUEST:-false}" != 'false' ]]; then
   echo 'Use the named create operation for PR lifecycle creation.' >&2
   exit 64
@@ -128,7 +134,7 @@ if [[ -n "$EXPECTED_HEAD_SHA" && "$(jq -r '.head.sha' <<< "$snapshot")" != "$EXP
 fi
 
 case "$PR_OPERATION" in
-  close|reopen|ready-for-review|convert-to-draft)
+  close|reopen|ready-for-review|convert-to-draft|update-branch)
     if [[ "$(jq -r '.merged' <<< "$snapshot")" != 'false' ]]; then
       echo "Refusing to change the state of merged PR #${PR_NUMBER}." >&2
       exit 65
@@ -142,6 +148,21 @@ case "$PR_OPERATION" in
   update-body) gh api --method PATCH "$endpoint" --raw-field "body=$PR_BODY" --jq "$summary" ;;
   close) gh api --method PATCH "$endpoint" --raw-field 'state=closed' --jq "$summary" ;;
   reopen) gh api --method PATCH "$endpoint" --raw-field 'state=open' --jq "$summary" ;;
+  update-branch)
+    # Base 取り込みは patch publication とは異なる専用 Operation。
+    # 実際の更新先 head.ref が予約 Branch の場合は、認証された SHA と一致しても拒否する。
+    # Designer の通常 Publication にある main/master 禁止を API 経路にも適用する。
+    actual_head_ref="$(jq -r '.head.ref' <<< "$snapshot")"
+    if [[ "$(jq -r '.state' <<< "$snapshot")" != 'open' \
+       || "$(jq -r '.base.ref' <<< "$snapshot")" != 'main' \
+       || "$actual_head_ref" == 'main' || "$actual_head_ref" == 'master' ]]; then
+      echo 'update-branch requires an open PR targeting main with a non-reserved head ref.' >&2
+      exit 65
+    fi
+    gh api --method PUT "$endpoint/update-branch" \
+      --raw-field "expected_head_sha=$EXPECTED_HEAD_SHA" \
+      --jq '{message: .message, url: .url}'
+    ;;
   ready-for-review|convert-to-draft)
     if [[ "$(jq -r '.state' <<< "$snapshot")" != 'open' ]]; then
       echo 'Ready / Draft changes require an open PR.' >&2
