@@ -558,3 +558,16 @@ flowchart TD
 **最初に見る:** 実効的なRoot初期注入Byteと切断位置、Formal Ownerの到達・必要なContractの適用、対象SessionとAnalyst自身のToken、Review品質・未検証事項、Account-wide Quotaの観測差。容量を増やしただけで品質が改善するとは判断しない。
 
 **適用後の判断:** 96 KiBの維持 / 縮小、Rich Rootの説明量、任意Concept Mapの追加価値、Analyst Collectorの不足と最小Adapterは実測に基づき決める。#75は引き続き採用保留。今回の変更を理由にCodex Browser/Approval/GitHub Bot権限を拡張しない。
+
+
+---
+
+## 17. #78のレビュー後に正式化したAgent運用変更（2026-10-31）
+
+> **Status: 本PRに実装済み・Focused Review待ち。** §10.6の「未採用」は当時の検討状態を示す履歴であり、ここでは採否を事後追記する。§16の固定L0/L1 Baselineをこの変更後のRootと同一視しない。
+
+- [#76のlocalhost待受・Approval提案](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/76#issuecomment-6478072855)を、`docs/agent/codex-orchestration.md`の条件付き検証Preflightとして採用。Rootには短い原則と正式Owner導線を残す。既知の`listen EPERM`を機械的に再発生させず、必要なコマンド・作業場所・理由・実効権限を明示して所定の承認を求める。**無審査許可やSandboxの自動昇格ではない**。
+- 2件の[#78分身Review](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/78#issuecomment-6529402551)・[Independent Reviewer](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/78#pullrequestreview-5716396431)のP2を受け、RootのQuery Optionを公開`initial / lazy / deep`と内部Nuxt`server / immediate`に区別。
+- [96 KiB・Routing重複排除の決定](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/78#issuecomment-6529539652)に従い、`project_doc_max_bytes=98304`を採用。Root単体のUTF-8サイズ上限を98,304 bytesとし、軽量な回帰テストを追加。**Global / Nestedを含む実効注入・Quota節約を保証しない**。
+- Root冒頭のFormal Owner一覧を一つ維持し、Task別／Role別の選択的Decision Guideを文末へ移す。E型の直接Owner到達、F型の条件付きExploration/検証往復を取り入れるが、各Roleの参照範囲を制限せずReviewerの独立判断を保つ。
+- これらは**採用案を文書・Configへ実装した状態**であり、新RootでのCodex Target実験・全ClientのInstruction収録検証・Quota改善・Browser/localhost承認経路の実行を新たに検証したわけではない。修正HEADを2名が独立にFocused Reviewしてから採用・Mergeの最終判断を行う。
