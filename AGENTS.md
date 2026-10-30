@@ -37,7 +37,15 @@
 
 **読込と検証の原則:** 取得前に問い・Owner・重要な例外を絞る。長いFormal Ownerは見出しや関連範囲から読み始めてよいが、権限・不可逆Operationに必要な規則は全文か十分な原文範囲を確かめる。Tool Resultの**切断・途中終了・取得失敗**があれば欠落箇所を補完し、成功したTool Callや検索Hitを全文到達・理解・遵守と混同しない。文書を読んだかどうかと、適切に適用したかどうかを別々に検証する。
 
-**Deliveryと品質は別:** `.codex/config.toml` の`project_doc_max_bytes`は指示文書の収録容量の実験設定であり、実効初期Instruction・Global/Nested文書との合計・利用Clientを確認する。容量を拡げたこと自体をToken/Quota/Review品質の改善と判定しない。厳密なL0/L1比較条件は`docs/agent/analyst.md`と`docs/agent/planned/agent-instruction-and-orchestration-reassessment.md`を参照する。
+**Deliveryと品質は別:** `.codex/config.toml` の`project_doc_max_bytes`は指示文書の収録容量の実験設定であり、実効初期Instruction・Global/Nested文書との合計・利用Clientを確認する。容量を拡げたこと自体をToken/Quota/Review品質の改善と判定しない。**L0/L1実験自体を調査する場合に限り**、`docs/agent/analyst.md`および関連するPlannedの該当履歴を確認する。通常の実装・レビューでは過去実験文書の読込を要求しない。
+
+## Non-normative Reports / Planned — 通常業務では読まない
+
+`docs/agent/reports/` と `docs/agent/planned/`（他領域の同種のReport / Plannedも同様）は、**過去の計測・判断過程・候補・未採用案を記録する非規範的資料**であり、通常の実装、変更箇所の調査、コードレビュー、テスト、PR作業の**Must Readではない**。通常業務では入口探索や全文検索の対象へ機械的に含めず、必要なFormal Owner・Current Specification・Code・Testsから判断を開始する。これらを網羅的に読むことを深い調査や品質の条件としない。
+
+**例外:** ユーザーが明示的に履歴・計測・設計候補の調査を依頼したとき、対象Report/Planned自体を変更・レビューするとき、または現行Formal Owner/実装の具体的な判断に必要な過去の採否・根拠を確認するときは、**問いを限定して該当箇所だけ**読む。読んだ場合も冒頭のStatus・日付・対象範囲と、後続の採用記録・現在のFormal Ownerを照合する。過去のSnapshotや未採用Proposalを現行Contractとみなさず、HistoryとCurrent Codeの差だけで過去文書を書き換えない。
+
+独立Reviewer・Blindな評価では、過去TrialのReportや他Agentの結論を初回判断前に不用意に参照しない。必要な独立検証・正式Ownerの取得を省く趣旨ではなく、**無関係な履歴の読込コストと判断汚染を避けるためのDefault**である。
 
 ## Documentation priority
 
