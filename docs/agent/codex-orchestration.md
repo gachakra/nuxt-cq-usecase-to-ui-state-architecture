@@ -62,6 +62,18 @@ Codex Custom Agent は親 Coordinator の Sandbox / Approval 設定を継承す�
 
 `git merge --ff-only origin/<branch>` は Remote を更新しなくても**共有 Checkout の HEAD / Branch を移動させる**ため、Reviewer の対象取得方法として禁止する。`git fetch` も共有 Repository の Remote-tracking refs を変える可能性があるため、原則として独立 Clone 側で実施する。ユーザーの現在の作業ツリーを動かさずに検証する。
 
+### localhost 待受を伴う検証 — 既知のSandbox制限と実行承認
+
+Node.js / VitestのHTTPテストや一時Serverは、`server.listen(0, '127.0.0.1')`などでlocalhostの待受を必要とする。**BrowserでのUI検証とNode側のHTTP待受は別のOperation**であり、Browserを切り替えるだけではNodeの`listen EPERM`を解決できない。
+
+- **対象環境を確かめる:** 同じClient、Sandbox、Approval設定、実行主体、検証環境でlocalhost待受が拒否されたという確かなEvidenceがある場合、同じ条件で`npm test`等を機械的に再実行して既知の`EPERM`を再現しない。設定、実行環境、対象コマンド、依存関係が変われば、既知の制限が現在も当てはまるか確認する。
+- **所定の承認を先に求める:** Sandbox外など許可が必要な実行しか現実的でないと判明している場合、**コマンド、作業場所／独立検証環境、必要な理由、既知の失敗、実効的に拡がる権限**を提示し、実行前に所定のApprovalを申請する。許可を得るまでは実行しない。事前承認機構がない／申請できない環境なら無断実行をしない。
+- **権限の範囲:** `npm test`のSandbox外実行を許すことは**localhost待受だけの限定許可ではない**。テスト、設定、依存パッケージ等の任意コードもその環境で実行され得る。包括的な無審査許可、Full access化、永続的なCommand Rule追加を、この最適化の当然の帰結として要求しない。
+- **拒否・失敗:** 承認拒否、Sandbox不可、検証環境の用意不能を別Identity・権限昇格・未許可の経路で迂回しない。許可された代替を検討し、実施できないテストは**未検証**として、正確な対象／理由／代替Evidenceを報告する。
+- **Reviewerの境界:** 必要な独立検証は、固定SHAの隔離されたClone／Worktreeなど許可された環境で実施し、既存Branch、共有Checkout、Review Targetを変更しない。同一HEADでSandbox内失敗、承認されたSandbox外成功という観測は**環境差の証拠**であり、無条件に他Client/PRへ転用しない。
+
+この条件付き手順は、[PR #76で記録されたlocalhost待受の事例](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/76#issuecomment-6478072855)を一般化した**検証準備の運用規則**であり、Sandbox実効設定やAgent自身の操作権限を変更しない。
+
 ### GitHub への書き込みと例外
 
 通常 Review の投稿は `scripts/cdx-review.sh` / `scripts/cdx-review-comment.sh` から `gachakra-cdx-review[bot]` に委ねる。これは **Review / Comment の投稿**であって、Code Publication や汎用 GitHub API 書き込みではない。Consultation-only はこの投稿自体を行わない。
