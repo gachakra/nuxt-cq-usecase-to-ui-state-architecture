@@ -18,6 +18,8 @@
 | [Coding Rules](coding-rules.md) | 命名、Import、実装規約 | 実装担当 |
 | [Documentation Rules](documentation-rules.md) | README / Architecture / Agent / Planned / Report の図表・Mermaid、段階的改善、Semanticsの正確性 | Architect・Developer・Reviewer・Designer |
 
+**読み方:** 通常のApplication実装・Reviewは現行の正式Rules、Specification、Codeを起点とする。`reports/`と`planned/`は歴史的な実測・提案資料であり、通常業務のMust Readではない。明示された調査・履歴の採否確認・当該資料の編集/Reviewのときだけ、必要な範囲に限定して参照する。過去の結果で独立したレビュー判断を事前に誘導しない。
+
 共通の入口はリポジトリ直下の [AGENTS.md](../../AGENTS.md) です。 Designer の UX 判断基準はルートの [DESIGN.md](../../DESIGN.md) に集約し、Codex の役割 / GitHub 権限と Presentation の実装規約とは分離します。アプリケーションの確定した設計仕様は [Architecture Specification](../architecture/README.md) を参照します。**本ディレクトリの運用文書は、確定済みのアーキテクチャ契約を上書きしません。**
 
 ## 導入状態
@@ -25,7 +27,7 @@
 Codex のカスタムエージェント定義と GitHub Bot 用 workflow / helper は PR #47 で導入しました。PR #55 では Coordinator から Developer / Designer へ委譲し、実際の GitHub App 操作を確認して旧 Dev 経路を廃止しています。設定ファイルの存在と、未検証のクライアント特性は区別します。
 
 - **実装済み**：3役の Agent 定義、役割別 GitHub 投稿経路、ローカル集計コマンドと単体テスト。Developer は `cdx-develop*` に統一し、旧設定への fallback を持ちません。
-- **追加の役割定義（独立運用が原則）**：`.codex/agents/analyst.toml` と [Analyst運用契約](analyst.md)。これはCodexのCustom Subagent定義として解釈されるため、**独立Root Sessionへの自動適用・自動起動を意味しません**。Coordinatorによる起動はユーザーの明示指示まで禁止。ログ実収集・独立Sessionでの動作検証はまだ未実施です。
+- **追加の役割定義（独立運用が原則）**：`.codex/agents/analyst.toml` と [Analyst運用契約](analyst.md)。これはCodexのCustom Subagent定義として解釈されるため、**独立Root Sessionへの自動適用・自動起動を意味しません**。Coordinatorによる起動はユーザーの明示指示まで禁止。2026-10-30までに独立SessionによるL0/L1試行A〜Fと非AI収集・監査を実施しました。ただし専用RunnerやScope監視が汎用の正式Collectorとして導入されたわけではなく、運用上の制約は[Analyst運用契約](analyst.md)に従います。
 - **実操作を確認済み**：Develop / Design の Commit / Push、Develop の PR タイトル更新・新規 Draft PR 作成・Close、Design の COMMENT Review と保護パス拒否。実行・actor・対象 commit の証拠と、実施していない操作は [移行記録](codex-github-app-migration.md) に記載しています。
 - **管理者の後処理**：Cleanup の main 反映と旧 revision の利用停止を確認してから、不要な旧 Actions 設定を廃止します。Secret 値を Agent に渡しません。
 - **未検証の運用特性**：複数 PR をまたぐ Subagent Thread の継続、利用クライアントごとの Browser / Tool 提供、効果測定の有効性。Reviewer の行動上の読み取り専用指示を OS の書き込み禁止と混同しません。
