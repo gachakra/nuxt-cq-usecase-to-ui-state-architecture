@@ -702,7 +702,7 @@ Multi-Agent 開発体制の効果測定は [Codex の定量計測](docs/agent/co
 - **UseCase / Transport / Error:** 命令的UseCaseとPromise-based I/O、HTTP DTOとDomain/UI representationの境界、Error cause/traceを確認する。
 - **Query / SSR / Hydration:** 公開`initial / lazy / deep`と内部Nuxt `server / immediate`、Key/Sharing、SSR PayloadとWatcherの同期、初回取得とRefreshを区別する。
 - **Command / Concurrency:** 各invocationのcompletionと最新完了snapshot、aggregate pendingと表示Stateのclear、Server-side ordering保証の違いを検証する。
-- **Page / Form / UX:** 宣言的なExecution State表示とimperative UI reactionを分け、Formの未保存入力をQuery Dataで上書きしない。UXの実画面検証が必要ならDesignerの観点も採用する。
+- **Page / Form / UX:** 宣言的なExecution State表示とimperative UI reactionを分け、未保存入力を**暗黙に破棄しない**。Query Data再取得時の初期化・置換・保持はPresenter / Vertical Sliceごとの契約で判断する。UXの実画面検証が必要ならDesignerの観点も採用する。
 - **GitHub / Verification:** 不可逆なOperationの前に冒頭の安全ガード・Root後半の操作規則・正式Ownerの実際の条件を必ず確認する。固定HEAD、認証とIdentity、独立環境、Approval境界を省略しない。
 
 ### Role別の判断の出発点
