@@ -1,3 +1,6 @@
+import { registerCostEstimateRepository } from '~/contexts/TravelPlanner/kernel/CostEstimate/providers/costEstimateRepository'
+import { registerBudgetSettingRepository } from '~/contexts/TravelPlanner/capabilities/Budgeting/providers/budgetSettingRepository'
+import { registerBudgetQuery } from '~/contexts/TravelPlanner/capabilities/Budgeting/providers/budgetQuery'
 import { defineNuxtPlugin, useRuntimeConfig } from '#imports'
 
 import { registerTravelPlanRepository } from '~/contexts/TravelPlanner/kernel/TravelPlan/providers/travelPlanRepository'
@@ -17,5 +20,8 @@ export default defineNuxtPlugin((nuxtApp) => {
 
   registerTravelPlanRepository(vueApp, publicConfig)
   registerPlaceRepository(vueApp, publicConfig)
+  registerCostEstimateRepository(vueApp, publicConfig)
+  registerBudgetSettingRepository(vueApp, publicConfig)
+  registerBudgetQuery(vueApp, publicConfig)
   registerTravelPlanVisitRepository(vueApp, publicConfig)
 })

@@ -1,0 +1,44 @@
+import { CostEstimateId } from '../ids/CostEstimateId'
+import { TravelPlanId } from '../../../TravelPlan/domain/ids/TravelPlanId'
+import { TravelPlanVisitId } from '../../../TravelPlan/domain/ids/TravelPlanVisitId'
+import { PlaceId } from '../../../Place/domain/ids/PlaceId'
+import { Money } from '../../../../shared/domain/Money'
+import { DomainInvariantError } from '../../../../shared/errors/DomainInvariantError'
+
+/**
+ * Plan に必ず属する見積費用。実支出ではない。
+ * visit は関連時点の snapshot で、Visit 削除や同 Place 再追加後も書き換えない。
+ */
+export interface CostEstimate {
+
+  readonly id: CostEstimateId
+
+  readonly planId: TravelPlanId
+
+  readonly name: string
+
+  readonly amount: Money
+
+  readonly visit?: { readonly id: TravelPlanVisitId; readonly placeId: PlaceId }
+}
+
+export const CostEstimate = {
+    parseName(name: string): string {
+      if (typeof name !== 'string' || name.trim().length === 0 || name.trim().length > 120) {
+        throw new DomainInvariantError('invalid-cost-estimate-name', 'Cost estimate name must contain 1 to 120 characters.')
+      }
+      return name.trim()
+    },
+    create(values: CostEstimate): CostEstimate {
+      return {
+          id: CostEstimateId.parse(values.id),
+          planId: TravelPlanId.parse(values.planId),
+          name: CostEstimate.parseName(values.name),
+          amount: Money.create(values.amount.amount, values.amount.currency),
+          ...(values.visit === undefined ? {} : { visit: {
+              id: TravelPlanVisitId.parse(values.visit.id),
+              placeId: PlaceId.parse(values.visit.placeId),
+          } }),
+      }
+    },
+} as const

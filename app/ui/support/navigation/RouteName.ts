@@ -14,6 +14,7 @@ export const RouteName = {
     TravelPlanCreate: 'travel-plan-create',
     TravelPlanDetail: 'travel-plan-detail',
     TravelPlanEdit:   'travel-plan-edit',
+    TravelPlanBudget: 'travel-plan-budget',
 } as const
 
 export type RouteName = typeof RouteName[keyof typeof RouteName]

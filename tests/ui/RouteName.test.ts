@@ -14,6 +14,7 @@ const explicitRoutes = [
   { name: RouteName.TravelPlanCreate, page: 'app/ui/pages/travel-plans/new.vue' },
   { name: RouteName.TravelPlanDetail, page: 'app/ui/pages/travel-plans/[id]/index.vue' },
   { name: RouteName.TravelPlanEdit, page: 'app/ui/pages/travel-plans/[id]/edit.vue' },
+  { name: RouteName.TravelPlanBudget, page: 'app/ui/pages/travel-plans/[id]/budget.vue' },
 ] as const
 
 describe('RouteName', () => {

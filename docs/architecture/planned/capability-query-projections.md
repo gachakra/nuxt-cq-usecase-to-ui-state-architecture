@@ -1,6 +1,6 @@
 # Budgeting Capability / CostEstimate Kernel — 設計判断と検証記録
 
-> **Status: Proposed implementation decision / 2026-10-31**。PR #66 の実装前合意を記録したもので、**現行実装や正式な Architecture Rule を置き換えない**。Vertical Slice 実装・独立 Review で再検証し、変更があれば理由とともに更新する。実装の具体的な実行計画は [Coordinator 向け指示書](../../plans/budgeting-capability-implementation.md) を参照。
+> **Status: Implementation decision record / PR #66 / 2026-10-31**。実装前の合意と、Vertical Slice で具体化した判断を記録する。**この記録は正式な Architecture Rule を置き換えない**。現行契約は [Contexts and Domain](../02-contexts-and-domain.md#budgeting--costestimatepr-66)、[CQ Execution](../03-cq-usecases-and-execution.md#budgeting-の具体例pr-66)、[Transport](../05-transport-and-api-boundary.md#budgeting--costestimate-の-http-契約pr-66) を参照。特定 SHA の検証・独立レビュー・採用判断は [PR #66 Conversation](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/66) に残す。
 >
 > このファイルは当初の `TravelBudgeting` / `TravelBudget` / `TravelExpense` という**未実装の説明例**を、ユーザーとの議論で具体化した現在の意思決定案に改訂したもの。過去の例を実装済み契約として扱わない。
 
@@ -131,3 +131,20 @@ QueryExecution の `key` は `data` だけでなく `error` / `status` / `pendin
 - 本文には **何を選んだか、なぜ選んだか、棄却した選択肢、実装で何が変わったか** を追記する。Planned / implementation handoff を実装済み Source of Truth と誤認させず、正式規約と矛盾する古い案は status を明示する。
 - Mermaid / 文書表現の改善は [Documentation Rules](../../agent/documentation-rules.md) の方針で、関連変更の都度、意味・矢印・条件を確認しながら適用する。一括置換は不要。
 - PR #66 の Discussion に重要な再検討、差分、代替案、確定事項のリンクを残し、今後の Reviewer / Architect が結論へ到達できるようにする。
+
+## 10. Vertical Slice で具体化した判断（2026-10-31）
+
+既存 Architecture の依存方向・Execution semantics は維持する。下記は合意済み責務を具体化したもので、Capability 条件の一般緩和や新たな汎用 Framework の採用ではない。
+
+| 論点 | 採用した具体化 | 理由 / 残る制約 |
+| --- | --- | --- |
+| Visit の全体更新 | Create は `TravelPlanInput.placeIdsToVisit`、Update は `TravelPlanUpdateInput.visits` に分離 | 新規作成に既存 ID を要求せず、更新は既存 ID を明示する。同 Place による ID の暗黙復元を排除 |
+| Visit の個別削除 | URL / UseCase / Repository の対象を VisitId に変更 | 同 Place 再追加後の古い削除再試行が新 Visit を消さない。削除済み ID の再試行は204 |
+| ID の安定性 | 既存 ID は同 Plan / Place の有効 Visit だけ保持。削除 ID の復活・転用は禁止 | CostEstimate の historical association を守る。一般的な version / precondition は未導入 |
+| 符号付き残額 | `BudgetBalance` を Application Output に置き、Money と区別 | Money の非負 invariant を変更せず超過を表す。JPY only を維持 |
+| 金額の集計 | safe integer の合計を検証し、overflow は見積保存確定前に拒否 | 正常保存状態から Overview が計算不能になることを避ける。上限超過による登録拒否とは別 |
+| 削除済み Visit の Place 表示 | `BudgetOverview.historicalPlaces` に取得可能な公開 Place を含める | UI の別 HTTP 取得を増やさず取得 snapshot 内で名前を表示。取得不能を削除済みと断定しない |
+| historical 関連の編集 | 関連変更なしの PATCH は visitId を省略し、解除は own undefined → null | 削除済み Visit の見積でも名称・金額を変更可能。新規指定・関連変更は有効 Visit を検証 |
+| CQ / Form | Budget 専用 Plan key、4 Commands、成功 completion ごとの refresh、初期化と保存成功以外は編集中入力を保持 | Query 結果の mirror や Command cache を追加せず、Form lifecycle は Page が所有 |
+
+Prototype の Store / Projection は同一 process の同期操作と defensive copy を使う。永続 DB transaction、認証、複数 process、同時編集の version 検査は実装していない。CostEstimate が Kernel、Budgeting が Capability であるという意味的 Owner と、Domain Repository / Application Read Port の分離は当初合意を維持する。

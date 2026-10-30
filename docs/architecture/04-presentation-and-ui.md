@@ -89,6 +89,10 @@ UserEditDraft
 = server-side persisted WIP with 独立した同一性 / ライフサイクル
 ```
 
+TravelPlan の Create / Edit は共通 Form を使い、選択に既存 Visit ID があれば保持する。作成は Place ID 一覧、更新は既存 ID を含む Visit 一覧という別 Application Input に変換し、HTTP DTO を Form から参照しない。
+
+Budget Page は見積 Form と上限 Form を Page instance ごとに所有する。Query は表示用 snapshot、Form は未保存入力であり、別操作の成功後 refresh で編集中の入力を暗黙破棄しない。削除済み Visit の関連を保つ編集では関連 field を省略し、明示解除は Form companion から Application changes に変換する。表示用の関連文言・金額表記は Presentation が所有する。
+
 ## Concept-owned Presentation conversion（プレゼンテーション概念が所有する変換）
 
 ViewModel / Form にとって 標準的かつ一意な 純粋な変換 は 同名の companion object が所有してよい。

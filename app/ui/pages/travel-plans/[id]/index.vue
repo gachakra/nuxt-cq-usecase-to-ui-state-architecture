@@ -91,6 +91,15 @@ const overview = computed(() => TravelPlanDetailOverview.from(planQuery.data.val
             >
               編集する <span aria-hidden="true">↗</span>
             </RouterLink>
+            <RouterLink
+                v-if="plan && (planQuery.isSuccess.value || planQuery.isPending.value)"
+                class="detail-page__edit-link"
+                :aria-disabled="isTravelPlanDetailPending"
+                :tabindex="isTravelPlanDetailPending ? -1 : undefined"
+                :to="{ name: RouteName.TravelPlanBudget, params: { id: plan.id } }"
+            >
+              見積・予算を管理 <span aria-hidden="true">↗</span>
+            </RouterLink>
             <RefreshButton
                 label="旅行プランを更新"
                 :disabled="isTravelPlanDetailPending"
