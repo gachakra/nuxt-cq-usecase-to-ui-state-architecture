@@ -5,6 +5,7 @@ import type { TravelPlanCreateRequest } from '../http/schemas/TravelPlanCreateRe
 import type { StoredTravelPlan } from './StoredTravelPlan'
 import { StoredTravelPlanStatus } from './StoredTravelPlanStatus'
 import type { TravelPlanUpdateRequest } from '../http/schemas/TravelPlanUpdateRequestSchema'
+import { TravelPlanVisitInvalidError } from './TravelPlanVisitInvalidError'
 import { PlaceStore } from './PlaceStore'
 import { TravelPlanPlaceNotFoundError } from './TravelPlanPlaceNotFoundError'
 
@@ -48,7 +49,7 @@ export const TravelPlanStore = {
           end_date:    request.end_date,
           ...(Object.hasOwn(request, 'description') ? { description: request.description } : {}),
           highlights: [...request.highlights],
-          visits:     request.place_ids_to_visit.map(place_id => ({ place_id })),
+          visits:     request.place_ids_to_visit.map(place_id => ({ id: v7(), place_id })),
       }
       return commit(plan)
     },
@@ -85,7 +86,17 @@ export const TravelPlanStore = {
       if (plan === undefined) {
         return undefined
       }
-      assertPlaces(request.place_ids_to_visit)
+      assertPlaces(request.visits.map(visit => visit.place_id))
+      const retainedIds = request.visits.flatMap(visit => visit.id === undefined ? [] : [visit.id])
+      if (new Set(retainedIds).size !== retainedIds.length) {
+        throw new TravelPlanVisitInvalidError()
+      }
+      for (const visit of request.visits) {
+        if (visit.id !== undefined && !plan.visits.some(current => current.id === visit.id && current.place_id === visit.place_id)) {
+          throw new TravelPlanVisitInvalidError()
+        }
+      }
+      const visits = request.visits.map(visit => ({ id: visit.id ?? v7(), place_id: visit.place_id }))
 
       const updatedPlan: StoredTravelPlan = {
           ...plan,
@@ -95,7 +106,7 @@ export const TravelPlanStore = {
           end_date:    request.end_date,
           description: request.description,
           highlights:  [...request.highlights],
-          visits:      request.place_ids_to_visit.map(place_id => ({ place_id })),
+          visits,
       }
       return commit(updatedPlan)
     },
@@ -104,14 +115,14 @@ export const TravelPlanStore = {
      * Detail の個別操作も同じレコードを更新する。別の Relation Map に状態を重ねない。
      * 存在確認と候補の構築から確定まで同期的に行い、基本情報を変更しない。
      */
-    replaceVisits(id: string, placeIds: readonly string[]): StoredTravelPlan | undefined {
+    replaceVisits(id: string, visits: StoredTravelPlan['visits']): StoredTravelPlan | undefined {
 
       const plan = plans.get(id)
       if (plan === undefined) {
         return undefined
       }
-      assertPlaces(placeIds)
-      return commit({ ...plan, visits: placeIds.map(place_id => ({ place_id })) })
+      assertPlaces(visits.map(visit => visit.place_id))
+      return commit({ ...plan, visits })
     },
 } as const
 

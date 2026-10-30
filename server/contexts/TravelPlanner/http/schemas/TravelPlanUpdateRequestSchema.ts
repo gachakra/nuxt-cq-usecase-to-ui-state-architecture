@@ -1,18 +1,36 @@
 import { z } from 'zod'
 
-import { TravelPlanCreateRequestSchema } from './TravelPlanCreateRequestSchema'
+import { PlaceIdSchema } from './PlaceIdSchema'
+import { TravelPlanVisitIdSchema } from './TravelPlanVisitIdSchema'
 
 /**
- * 既存 Plan の全 Content / Visit 置換（PUT）の Server ingress contract。
- * 同一 Server boundary の Create と内容制約を共有し、description の presence だけを厳格化する。
- * safeExtend は日付順序の refinement と strict policy を維持する。Client Schema は参照しない。
- * description null / highlights [] / place_ids_to_visit [] は明示的な値。未知 field、ID / status は受け付けない。
+ * 全体 PUT の独立 Transport contract。既存 Visit ID は明示し、新規 ID は Server が発行する。
+ * Create の Place 配列と混同せず、description null と visits [] は明示的な全体置換値。
  */
-export const TravelPlanUpdateRequestSchema = TravelPlanCreateRequestSchema.safeExtend({
+export const TravelPlanUpdateRequestSchema = z.object({
+    plan_title:  z.string().min(1).max(80),
+    destination: z.string().min(1),
+    start_date:  z.iso.date(),
+    end_date:    z.iso.date(),
     description: z.string().nullable(),
+    highlights:  z.array(z.string().min(1)),
+    visits:      z.array(z.object({
+        id:       TravelPlanVisitIdSchema.optional(),
+        place_id: PlaceIdSchema,
+    }).strict())
+        .refine(visits => new Set(visits.map(visit => visit.place_id)).size === visits.length, 'Duplicate places are not allowed.')
+        .refine(visits => {
+          const ids = visits.flatMap(visit => visit.id === undefined ? [] : [visit.id])
+          return new Set(ids).size === ids.length
+        }, 'Duplicate visit IDs are not allowed.'),
 })
+    .strict()
+    .refine(value => value.start_date <= value.end_date, {
+        message: 'End date must not precede start date.',
+        path:    ['end_date'],
+    })
 
 /**
- * Server ingress で検証済みの全 Content / Visit 置換値。description は required nullable。
+ * 全 Content / Visit 置換の検証済み JSON body。Domain / Application Input と独立した DTO。
  */
 export type TravelPlanUpdateRequest = z.infer<typeof TravelPlanUpdateRequestSchema>

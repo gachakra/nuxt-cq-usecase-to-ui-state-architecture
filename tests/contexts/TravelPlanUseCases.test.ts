@@ -1,3 +1,4 @@
+import { TravelPlanVisitId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanVisitId'
 import { describe, expect, it, vi } from 'vitest'
 import {
   createSSRApp,
@@ -163,7 +164,7 @@ function repositoryStub(
         ...content,
         id:     plan.id,
         status: plan.status,
-        visits: placeIds.map(placeId => ({ travelPlanId: plan.id, placeId }))
+        visits: placeIds.map(visit => ({ id: visit.id ?? TravelPlanVisitId.parse(visit.placeId), travelPlanId: plan.id, placeId: visit.placeId }))
     }),
       ...overrides,
   }

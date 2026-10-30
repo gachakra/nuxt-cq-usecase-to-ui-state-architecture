@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import type { TravelPlanVisitWithPlace } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/TravelPlanVisitWithPlace'
 import type { Place } from '~/contexts/TravelPlanner/kernel/Place/domain/entities/Place'
+import type { TravelPlanVisitId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanVisitId'
 import type { PlaceId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/PlaceId'
 import Button from '~/ui/parts/Button.vue'
 
@@ -17,9 +18,9 @@ const props = withDefaults(defineProps<{
     canAddVisits: boolean
     canRetryPlaces: boolean
     canAddVisit: (placeId: PlaceId | undefined) => boolean
-    canRemoveVisit: (placeId: PlaceId) => boolean
+    canRemoveVisit: (visitId: TravelPlanVisitId) => boolean
     addVisit: (placeId: PlaceId) => Promise<boolean>
-    removeVisit: (placeId: PlaceId) => Promise<void>
+    removeVisit: (visitId: TravelPlanVisitId) => Promise<void>
     retryPlaces: () => Promise<void>
     headingLevel?: 'h2' | 'h3'
 }>(), { headingLevel: 'h3' })
@@ -80,7 +81,7 @@ async function addSelectedVisit(): Promise<void> {
           aria-label="訪問予定"
       >
         <li v-for="visit in visits"
-            :key="visit.placeId"
+            :key="visit.id"
         >
           <div class="plan-visits__place">
             <strong>{{ visit.place.name }}</strong>
@@ -90,8 +91,8 @@ async function addSelectedVisit(): Promise<void> {
               class="plan-visits__remove"
               type="button"
               :aria-label="`${visit.place.name}を訪問予定から削除`"
-              :disabled="!canRemoveVisit(visit.placeId)"
-              @click="removeVisit(visit.placeId)"
+              :disabled="!canRemoveVisit(visit.id)"
+              @click="removeVisit(visit.id)"
           >
             <span aria-hidden="true">×</span>
           </button>

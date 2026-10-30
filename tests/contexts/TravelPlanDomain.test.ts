@@ -1,3 +1,4 @@
+import { TravelPlanVisitId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanVisitId'
 import { describe, expect, it } from 'vitest'
 
 import { TravelPlan } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlan'
@@ -24,7 +25,7 @@ describe('TravelPlan の値構築', () => {
   const placeId = PlaceId.parse('01a16700-0000-7000-8000-000000000001')
 
   it('Visit の配列と各 object をコピーし、呼び出し元の変更から Domain 値を隔離する', () => {
-    const visit = { travelPlanId: values.id, placeId }
+    const visit = { id: TravelPlanVisitId.parse(placeId), travelPlanId: values.id, placeId }
     const source = { ...values, visits: [visit] }
     const created = TravelPlan.create(source)
     expect(created.visits).toEqual(source.visits)
@@ -32,16 +33,16 @@ describe('TravelPlan の値構築', () => {
     expect(created.visits[0]).not.toBe(visit)
     source.visits.pop()
     visit.placeId = PlaceId.parse('01a16700-0000-7000-8000-000000000002')
-    expect(created.visits).toEqual([{ travelPlanId: values.id, placeId }])
+    expect(created.visits).toEqual([{ id: TravelPlanVisitId.parse(placeId), travelPlanId: values.id, placeId }])
   })
 
   it.each([
     {
-        visits: [{ travelPlanId: TravelPlanId.parse('01a162e1-5b05-71f7-8d1f-cf8f4a2dc8af'), placeId }],
+        visits: [{ id: TravelPlanVisitId.parse(placeId), travelPlanId: TravelPlanId.parse('01a162e1-5b05-71f7-8d1f-cf8f4a2dc8af'), placeId }],
         code:   TravelPlanInvariantErrorCode.VisitParentMismatch
     },
     {
-        visits: [{ travelPlanId: values.id, placeId }, { travelPlanId: values.id, placeId }],
+        visits: [{ id: TravelPlanVisitId.parse(placeId), travelPlanId: values.id, placeId }, { id: TravelPlanVisitId.parse(placeId), travelPlanId: values.id, placeId }],
         code:   TravelPlanInvariantErrorCode.DuplicateVisit
     },
   ])('親の不一致と現在の Visit identity の重複を code $code で区別する', ({ visits, code }) => {
@@ -76,7 +77,7 @@ describe('TravelPlan の値構築', () => {
 
   it('Place を伴う構築は nested Place / Visit / 配列を独立してcopyする', () => {
     const place = { id: placeId, name: '清水寺', locality: '京都市東山区' }
-    const visit = { travelPlanId: values.id, placeId, place }
+    const visit = { id: TravelPlanVisitId.parse(placeId), travelPlanId: values.id, placeId, place }
     const source = { ...values, visits: [visit] }
     const created = TravelPlan.createWithPlaces(source)
     expect(created.visits[0]).not.toBe(visit)
@@ -99,6 +100,7 @@ describe('TravelPlan の値構築', () => {
     { parent: values.id, duplicate: false, mismatch: true, code: TravelPlanInvariantErrorCode.VisitPlaceMismatch },
   ])('Place を伴う構築でも invariant $code を維持する', ({ parent, duplicate, mismatch, code }) => {
     const visit = {
+        id: TravelPlanVisitId.parse(placeId),
         travelPlanId: TravelPlanId.parse(parent),
         placeId,
         place:        {
@@ -111,4 +113,16 @@ describe('TravelPlan の値構築', () => {
         .toThrow(expect.objectContaining({ code }))
   })
 
+})
+
+it('同じVisit IDを異なるPlaceへ重複使用したDomain値を拒否する', () => {
+  const placeId = PlaceId.parse('01a16700-0000-7000-8000-000000000001')
+  const id = TravelPlanVisitId.parse(placeId)
+  expect(() => TravelPlan.create({
+      ...values,
+      visits: [
+        { id, travelPlanId: values.id, placeId },
+        { id, travelPlanId: values.id, placeId: PlaceId.parse('01a16700-0000-7000-8000-000000000002') },
+      ],
+  })).toThrow(expect.objectContaining({ code: TravelPlanInvariantErrorCode.DuplicateVisitId }))
 })

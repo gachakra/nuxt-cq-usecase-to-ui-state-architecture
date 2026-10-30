@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 
 import type { Place } from '~/contexts/TravelPlanner/kernel/Place/domain/entities/Place'
+import type { TravelPlanVisitInput } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/TravelPlanVisitInput'
 import type { PlaceId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/PlaceId'
 import Button from '~/ui/parts/Button.vue'
 
@@ -11,31 +12,31 @@ import Button from '~/ui/parts/Button.vue'
  * 取得失敗からの Retry は Page が所有し、この入力 Widget は通信操作を公開しない。
  */
 const props = defineProps<{
-    modelValue: readonly PlaceId[]
+    modelValue: readonly TravelPlanVisitInput[]
     places: readonly Place[]
     canEdit: boolean
 }>()
 
 const emit = defineEmits<{
-    'update:modelValue': [value: PlaceId[]]
+    'update:modelValue': [value: TravelPlanVisitInput[]]
 }>()
 const selectedPlaceId = ref('')
 
 const availablePlaces = computed(() => props.places
-    .filter(place => !props.modelValue.includes(place.id)))
+    .filter(place => !props.modelValue.some(visit => visit.placeId === place.id)))
 
 const selectedPlace = computed(() => availablePlaces.value
     .find(place => place.id === selectedPlaceId.value))
 
 const visitPlaces = computed(() => props.modelValue
-    .map(id => ({ id, name: props.places.find(place => place.id === id)?.name })))
+    .map(visit => ({ id: visit.placeId, name: props.places.find(place => place.id === visit.placeId)?.name })))
 
 function canAddVisit(place: Place | undefined): place is Place {
   return props.canEdit && place !== undefined
 }
 
 function canRemoveVisit(placeId: PlaceId): boolean {
-  return props.canEdit && props.modelValue.includes(placeId)
+  return props.canEdit && props.modelValue.some(visit => visit.placeId === placeId)
 }
 
 function addVisit(): void {
@@ -44,7 +45,7 @@ function addVisit(): void {
   if (!canAddVisit(place)) {
     return
   }
-  emit('update:modelValue', [...props.modelValue, place.id])
+  emit('update:modelValue', [...props.modelValue, { placeId: place.id }])
   selectedPlaceId.value = ''
 }
 
@@ -52,7 +53,7 @@ function removeVisit(placeId: PlaceId): void {
   if (!canRemoveVisit(placeId)) {
     return
   }
-  emit('update:modelValue', props.modelValue.filter(id => id !== placeId))
+  emit('update:modelValue', props.modelValue.filter(visit => visit.placeId !== placeId))
 }
 
 </script>

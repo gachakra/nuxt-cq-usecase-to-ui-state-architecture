@@ -18,7 +18,7 @@ import { TravelPlanUpdateRequestSchema } from '~/contexts/TravelPlanner/kernel/T
 import type { TravelPlanUpdateRequest } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/schemas/TravelPlanUpdateRequestSchema'
 import { registerTravelPlanRepository } from '~/contexts/TravelPlanner/kernel/TravelPlan/providers/travelPlanRepository'
 import { TravelPlanContentForm } from '~/contexts/TravelPlanner/kernel/TravelPlan/presentation/view-models/TravelPlanContentForm'
-import type { TravelPlanInput } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/dto/TravelPlanInput'
+import type { TravelPlanUpdateInput } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/dto/TravelPlanUpdateInput'
 import { TravelPlanUpdateUseCaseErrorCode } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/errors/TravelPlanUpdateUseCaseError'
 import { useTravelPlanFindUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanFindUseCase'
 import { useTravelPlanRenameUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanRenameUseCase'
@@ -150,7 +150,7 @@ describe('TravelPlanContentForm の blank 生成', () => {
         destination:     '',
         endDate:         '',
         highlights:      [],
-        placeIdsToVisit: [],
+        visits: [],
         startDate:       '',
         title:           '',
     })
@@ -234,7 +234,7 @@ describe('TravelPlan 基本情報編集の HTTP Vertical Slice', () => {
       expect(flow.form.value.description).toBe('')
       const initial = flow.query.data.value!
 
-      const save = async (input: TravelPlanInput) => {
+      const save = async (input: TravelPlanUpdateInput) => {
         requests.length = 0
         await flow.command.execute(planId, input)
         await flow.afterRefresh()
@@ -247,7 +247,7 @@ describe('TravelPlan 基本情報編集の HTTP Vertical Slice', () => {
       // whitespace は description 固有の空入力変換以外では変更しない。
       for (const description of ['  文章  ', '   ']) {
         flow.form.value.description = description
-        const input = TravelPlanContentForm.toInput(flow.form.value)
+        const input = TravelPlanContentForm.toUpdateInput(flow.form.value)
         const body = await save(input)
 
         expect(body.description).toBe(description)
@@ -260,7 +260,7 @@ describe('TravelPlan 基本情報編集の HTTP Vertical Slice', () => {
       await flow.query.refresh()
       expect(flow.form.value.description).toBe('   ')
 
-      const { description: _description, ...withoutDescription } = TravelPlanContentForm.toInput(flow.form.value)
+      const { description: _description, ...withoutDescription } = TravelPlanContentForm.toUpdateInput(flow.form.value)
       expect(Object.hasOwn(withoutDescription, 'description')).toBe(false)
       const absentBody = await save(withoutDescription)
       expect(absentBody.description).toBeNull()
@@ -273,7 +273,7 @@ describe('TravelPlan 基本情報編集の HTTP Vertical Slice', () => {
       flow.form.value.destination = '  新しい行き先  '
       flow.form.value.startDate = '2026-11-01'
       flow.form.value.endDate = '2026-11-03'
-      const noValueInput = TravelPlanContentForm.toInput(flow.form.value)
+      const noValueInput = TravelPlanContentForm.toUpdateInput(flow.form.value)
       expect(Object.hasOwn(noValueInput, 'description')).toBe(true)
       expect(noValueInput.description).toBeUndefined()
 
@@ -295,7 +295,7 @@ describe('TravelPlan 基本情報編集の HTTP Vertical Slice', () => {
           .mockRejectedValueOnce(new Error('一時的な取得失敗'))
       const formBeforeFailedRefresh = flow.form.value
       await flow.command.execute(planId, {
-          ...TravelPlanContentForm.toInput(flow.form.value),
+          ...TravelPlanContentForm.toUpdateInput(flow.form.value),
           destination: '再取得で反映される行き先',
       })
       await flow.afterRefresh()
@@ -379,7 +379,7 @@ describe('TravelPlan 基本情報編集の HTTP Vertical Slice', () => {
 
   it('不正な基本情報を安全な Application Error に変換し、HTTP を送らない', async () => {
     const source = await repository.find(planId)
-    const input = TravelPlanContentForm.toInput(TravelPlanContentForm.fromPlan(source))
+    const input = TravelPlanContentForm.toUpdateInput(TravelPlanContentForm.fromPlan(source))
     requests.length = 0
 
     const failure = await useCases.update

@@ -25,7 +25,7 @@ repository.update(
 repository.update(
     plan.id,
     plan,
-    plan.visits.map(visit => visit.placeId)
+    plan.visits.map(({ id, placeId }) => ({ id, placeId }))
 )
 
 // @ts-expect-error Changes に identity の書き換えは公開しない。

@@ -109,7 +109,7 @@ const canRetryPlaces = computed(() => (
 const canSave = computed(() => (
     canEditVisits.value
     && TravelPlanContentForm.isValid(form.value)
-    && form.value.placeIdsToVisit.every(id => placeListQuery.data.value?.some(place => place.id === id))
+    && form.value.visits.every(visit => placeListQuery.data.value?.some(place => place.id === visit.placeId))
 ))
 
 
@@ -162,7 +162,7 @@ async function savePlan(): Promise<void> {
   }
   await planUpdateCommand.execute(
       planId,
-      TravelPlanContentForm.toInput(form.value),
+      TravelPlanContentForm.toUpdateInput(form.value),
   )
 }
 
@@ -264,7 +264,7 @@ function orderDates(): void {
         </div>
         <TravelPlanVisitInput
             v-if="hasPlan && placeListQuery.hasData.value"
-            v-model="form.placeIdsToVisit"
+            v-model="form.visits"
             :places="placeListQuery.data.value!"
             :can-edit="canEditVisits"
         />

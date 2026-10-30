@@ -64,7 +64,7 @@ const canRetryPlaces = computed(() => canEdit.value && placeQuery.isError.value)
 const canCreate = computed(() => (
     canEditVisits.value
     && TravelPlanContentForm.isValid(form.value)
-    && form.value.placeIdsToVisit.every(id => placeQuery.data.value?.some(place => place.id === id))
+    && form.value.visits.every(visit => placeQuery.data.value?.some(place => place.id === visit.placeId))
 ))
 
 
@@ -179,7 +179,7 @@ function orderDates(): void {
           </div>
           <TravelPlanVisitInput
               v-if="placeQuery.hasData.value"
-              v-model="form.placeIdsToVisit"
+              v-model="form.visits"
               :places="placeQuery.data.value!"
               :can-edit="canEditVisits"
           />

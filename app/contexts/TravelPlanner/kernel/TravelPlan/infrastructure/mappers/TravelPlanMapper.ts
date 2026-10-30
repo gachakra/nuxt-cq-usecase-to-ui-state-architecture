@@ -1,3 +1,4 @@
+import type { TravelPlanVisitInput } from '../../domain/TravelPlanVisitInput'
 import type { TravelPlanWithPlaces } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlanWithPlaces'
 import type { TravelPlanFindResponse } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/schemas/TravelPlanFindResponseSchema'
 import { TravelPlanTitle } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/value-objects/TravelPlanTitle'
@@ -89,7 +90,7 @@ export const TravelPlanMapper = {
      * 既存 Plan の全 Content / Visit 置換 request を作る。description の省略 / undefined は説明なしを意味する。
      * 必ず description を出力し、値なしは null に写す。JSON serialization で消去対象が落ちるのを防ぐ。
      */
-    toUpdateRequest(content: TravelPlanContent, placeIdsToVisit: readonly PlaceId[]): TravelPlanUpdateRequest {
+    toUpdateRequest(content: TravelPlanContent, visits: readonly TravelPlanVisitInput[]): TravelPlanUpdateRequest {
       return {
           plan_title:         content.title,
           destination:        content.destination,
@@ -97,7 +98,7 @@ export const TravelPlanMapper = {
           end_date:           content.endDate,
           description:        content.description ?? null,
           highlights:         [...content.highlights],
-          place_ids_to_visit: [...placeIdsToVisit],
+          visits: visits.map(visit => ({ ...(visit.id === undefined ? {} : { id: visit.id }), place_id: visit.placeId })),
       }
     },
 } as const
