@@ -226,6 +226,8 @@ export function useTravelPlanBudgetPageModel(planId: TravelPlanId) {
 
   return {
       overviewQuery,
+      // DOM を所有する Page が、削除 completion に対する focus reaction を登録する。
+      removeCommand,
       overview,
       estimateItems,
       visits,

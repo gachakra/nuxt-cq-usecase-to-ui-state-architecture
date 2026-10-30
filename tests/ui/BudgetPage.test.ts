@@ -136,16 +136,18 @@ beforeEach(() => {
 
 afterEach(() => {
   pages.splice(0).forEach(page => page.unmount())
+  document.body.innerHTML = ''
   vi.restoreAllMocks()
 })
 
-async function mountPage(): Promise<VueWrapper> {
+async function mountPage(useRealOverlay = false): Promise<VueWrapper> {
   const page = mount(BudgetPage, {
+      attachTo: document.body,
       global: {
           plugins: [{ install(app: App) { Toast.register(app, notifications) } }],
           stubs:   {
               RouterLink:     RouterLinkStub,
-              LoadingOverlay: { template: '<div><slot /></div>' },
+              LoadingOverlay: useRealOverlay ? false : { template: '<div><slot /></div>' },
           },
       },
   })
@@ -309,5 +311,81 @@ describe('Budget Page', () => {
     expect((page.get('#estimate-name').element as HTMLInputElement).value).toBe('未保存')
     expect(CostEstimateForm.isValid({ name: 'x', amount: '-1', visitId: '' })).toBe(false)
     expect(CostEstimateForm.isValid({ name: 'x', amount: '1.5', visitId: '' })).toBe(false)
+  })
+
+  it('returns focus to the row trigger when removal confirmation is cancelled', async () => {
+    snapshot = { ...snapshot, estimates: [{ id: estimateId, planId, name: '宿泊費', amount: Money.create(500) }] }
+    const page = await mountPage(true)
+    const trigger = button(page, '宿泊費を削除')
+    trigger.element.focus()
+    await trigger.trigger('click')
+    const cancel = button(page, '取り消す')
+    cancel.element.focus()
+    await cancel.trigger('click')
+    await flushPromises()
+    expect(page.find('.budget-page__remove-confirm').exists()).toBe(false)
+    expect(document.activeElement).toBe(trigger.element)
+    expect(operations.remove).not.toHaveBeenCalled()
+  })
+
+  it('focuses the list only after removal, mandatory refresh and the modal have completed', async () => {
+    snapshot = { ...snapshot, estimates: [{ id: estimateId, planId, name: '宿泊費', amount: Money.create(500) }] }
+    let completeRemoval!: () => void
+    let completeRefresh!: (data: BudgetOverview) => void
+    operations.remove.mockImplementationOnce(() => new Promise<void>(resolve => { completeRemoval = resolve }))
+    const page = await mountPage(true)
+    operations.find.mockImplementationOnce(() => new Promise<BudgetOverview>(resolve => { completeRefresh = resolve }))
+    await button(page, '宿泊費を削除').trigger('click')
+    const confirm = button(page, '削除する')
+    confirm.element.focus()
+    await confirm.trigger('click')
+    expect((page.get('dialog').element as HTMLDialogElement).open).toBe(true)
+
+    completeRemoval()
+    await flushPromises()
+    expect(operations.find).toHaveBeenCalledTimes(2)
+    expect((page.get('dialog').element as HTMLDialogElement).open).toBe(true)
+    expect(document.activeElement).not.toBe(page.get('#estimate-list-heading').element)
+
+    completeRefresh({ ...snapshot, estimates: [] })
+    await flushPromises()
+    expect((page.get('dialog').element as HTMLDialogElement).open).toBe(false)
+    expect(page.get('.loading-overlay__content').attributes('inert')).toBeUndefined()
+    expect(document.activeElement).toBe(page.get('#estimate-list-heading').element)
+    expect(page.text()).toContain('見積はまだありません')
+  })
+
+  it('keeps the confirmation and restores its action focus when removal fails', async () => {
+    snapshot = { ...snapshot, estimates: [{ id: estimateId, planId, name: '宿泊費', amount: Money.create(500) }] }
+    let failRemoval!: (error: Error) => void
+    operations.remove.mockImplementationOnce(() => new Promise((_resolve, reject) => { failRemoval = reject }))
+    const page = await mountPage(true)
+    await button(page, '宿泊費を削除').trigger('click')
+    const confirm = button(page, '削除する')
+    confirm.element.focus()
+    await confirm.trigger('click')
+    failRemoval(new Error('failed to remove'))
+    await flushPromises()
+    expect(page.find('.budget-page__remove-confirm').exists()).toBe(true)
+    expect((page.get('dialog').element as HTMLDialogElement).open).toBe(false)
+    expect(document.activeElement).toBe(confirm.element)
+    expect(operations.find).toHaveBeenCalledTimes(1)
+    expect(notifications.error).toHaveBeenCalledTimes(1)
+  })
+
+  it('focuses the recovery message if the post-removal refresh fails', async () => {
+    snapshot = { ...snapshot, estimates: [{ id: estimateId, planId, name: '宿泊費', amount: Money.create(500) }] }
+    const page = await mountPage(true)
+    operations.find.mockRejectedValueOnce(new Error('failed to refresh'))
+    await button(page, '宿泊費を削除').trigger('click')
+    const confirm = button(page, '削除する')
+    confirm.element.focus()
+    await confirm.trigger('click')
+    await flushPromises()
+    expect(page.find('#estimate-list-heading').exists()).toBe(false)
+    expect((page.get('dialog').element as HTMLDialogElement).open).toBe(false)
+    expect(document.activeElement).toBe(page.get('[role="alert"]').element)
+    expect(notifications.success).toHaveBeenCalledWith('見積を削除しました。')
+    expect(notifications.error).toHaveBeenCalledTimes(1)
   })
 })

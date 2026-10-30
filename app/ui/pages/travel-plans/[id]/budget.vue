@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { definePageMeta, useHead, useRoute } from '#imports'
-import { nextTick, ref } from 'vue'
+import { nextTick, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import type { CostEstimateId } from '~/contexts/TravelPlanner/kernel/CostEstimate/domain/ids/CostEstimateId'
@@ -27,6 +27,7 @@ useHead({ title: '見積・予算を管理 — Michi' })
 const planId = TravelPlanId.parse(useRoute().params.id as string)
 const {
   overviewQuery,
+  removeCommand,
   overview,
   estimateItems,
   visits,
@@ -57,7 +58,36 @@ const {
 } = useTravelPlanBudgetPageModel(planId)
 
 const nameInput = ref<HTMLInputElement>()
+const estimateListHeading = ref<HTMLElement>()
+const queryFailure = ref<HTMLElement>()
+const removalFocus = ref<'list' | 'confirmation'>()
+let removeTrigger: HTMLElement | undefined
+let removeConfirmation: HTMLElement | undefined
 const yenFormatter = new Intl.NumberFormat('ja-JP', { style: 'currency', currency: 'JPY' })
+
+// 成功で消える行と、失敗で残る確認操作の focus 先を区別する。
+// Command completion 自体は抑止せず、Model が開始する必須 refresh / modal の解除を待つ。
+removeCommand.watch({
+    onSuccess() {
+      if (import.meta.client) removalFocus.value = 'list'
+    },
+    onFailure() {
+      if (import.meta.client) removalFocus.value = 'confirmation'
+    },
+})
+
+watch([isBusy, removalFocus], async ([busy, target]) => {
+  if (!import.meta.client || busy || target === undefined) return
+  // Child LoadingOverlay の post-flush dialog.close() と、inert / disabled の DOM 更新後に移動する。
+  await nextTick()
+  if (isBusy.value || removalFocus.value !== target) return
+
+  removalFocus.value = undefined
+  const destination = target === 'list'
+      ? estimateListHeading.value ?? queryFailure.value
+      : removeConfirmation
+  if (destination?.isConnected) destination.focus()
+}, { flush: 'post' })
 
 function formatYen(amount: number): string {
   return yenFormatter.format(amount)
@@ -68,6 +98,25 @@ async function editEstimate(id: CostEstimateId): Promise<void> {
   startEdit(id)
   await nextTick()
   nameInput.value?.focus()
+}
+
+function requestRemoval(id: CostEstimateId, event: Event): void {
+  if (!canRemove(id)) return
+  removeTrigger = event.currentTarget as HTMLElement
+  requestRemove(id)
+}
+
+async function cancelRemoval(): Promise<void> {
+  if (isBusy.value) return
+  cancelRemove()
+  await nextTick()
+  if (!isBusy.value && removeTrigger?.isConnected) removeTrigger.focus()
+}
+
+async function confirmRemoval(id: CostEstimateId, event: Event): Promise<void> {
+  if (!canRemove(id) || removeTargetId.value !== id) return
+  removeConfirmation = event.currentTarget as HTMLElement
+  await removeEstimate(id)
 }
 </script>
 
@@ -100,7 +149,12 @@ async function editEstimate(id: CostEstimateId): Promise<void> {
           />
         </header>
 
-        <div v-if="overviewQuery.isError.value" class="message message--error" role="alert">
+        <div v-if="overviewQuery.isError.value"
+             ref="queryFailure"
+             class="message message--error"
+             role="alert"
+             tabindex="-1"
+        >
           見積・予算の読み込みに失敗しました。入力は保持しています。右上の更新ボタンから再試行してください。
         </div>
 
@@ -209,7 +263,7 @@ async function editEstimate(id: CostEstimateId): Promise<void> {
         </section>
 
         <section v-if="overview" class="budget-page__section" aria-labelledby="estimate-list-heading">
-          <h2 id="estimate-list-heading">見積一覧 <span class="budget-page__count">{{ estimateItems.length }}件</span></h2>
+          <h2 id="estimate-list-heading" ref="estimateListHeading" tabindex="-1">見積一覧 <span class="budget-page__count">{{ estimateItems.length }}件</span></h2>
           <p v-if="estimateItems.length === 0" class="budget-page__empty">見積はまだありません。交通費や宿泊費など、予定する費用を追加しましょう。</p>
           <p v-if="hasEstimateInput" class="budget-page__help">別の見積を編集するには、現在の入力を保存するか取り消してください。</p>
           <ul v-if="estimateItems.length > 0" class="budget-page__estimates" aria-label="登録した見積">
@@ -223,14 +277,14 @@ async function editEstimate(id: CostEstimateId): Promise<void> {
                 <Button :disabled="!canStartEdit(item.id)" :variant="ButtonVariant.Secondary" @click="editEstimate(item.id)">
                   <span class="budget-page__sr-only">{{ item.name }}を</span>編集
                 </Button>
-                <Button :disabled="!canRemove(item.id)" :variant="ButtonVariant.Secondary" @click="requestRemove(item.id)">
+                <Button :disabled="!canRemove(item.id)" :variant="ButtonVariant.Secondary" @click="requestRemoval(item.id, $event)">
                   <span class="budget-page__sr-only">{{ item.name }}を</span>削除
                 </Button>
               </div>
               <div v-if="removeTargetId === item.id" class="budget-page__remove-confirm" role="group" :aria-label="`${item.name}の削除確認`">
                 <p>「{{ item.name }}」の見積を削除しますか？</p>
-                <Button :disabled="!canRemove(item.id)" :variant="ButtonVariant.Secondary" @click="removeEstimate(item.id)">削除する</Button>
-                <Button :disabled="isBusy" :variant="ButtonVariant.Secondary" @click="cancelRemove">取り消す</Button>
+                <Button :disabled="!canRemove(item.id)" :variant="ButtonVariant.Secondary" @click="confirmRemoval(item.id, $event)">削除する</Button>
+                <Button :disabled="isBusy" :variant="ButtonVariant.Secondary" @click="cancelRemoval">取り消す</Button>
               </div>
             </li>
           </ul>

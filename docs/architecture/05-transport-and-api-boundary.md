@@ -261,6 +261,7 @@ Client は CostEstimate Repository / BudgetSetting Repository / BudgetQuery の 
 | API | 意味 |
 | --- | --- |
 | GET /api/travel-plans/:id/budget | Plan（現行 Visit の Place 必須）・上限・見積・集計・取得可能な過去関連 Place を返す一つの複合取得 |
+| GET /api/travel-plans/:id/budget/limit | Plan の任意上限を取得。設定レコードなしは未設定、Plan 不在は404 |
 | PUT /api/travel-plans/:id/budget/limit | required `limit` を設定・変更。`null` は明示解除、省略は不正 |
 | GET /api/travel-plans/:id/cost-estimates | その Plan の見積一覧。既存 Plan の0件と Plan 不在404を区別 |
 | POST /api/travel-plans/:id/cost-estimates | 名称・金額・任意 `visit_id` を受け新規作成。Visit の所属を検証して Place snapshot を保存 |
