@@ -104,3 +104,34 @@ Analystは次の項目を含む簡潔なレポートを提示する。未取得�
 | Decision | 比較結果、根拠、反例、未検証事項、次の最小実験 |
 
 **原則:** Analystの独立性、非AI Collectorの再現性、Target/Analystの計測境界、欠損時の正直な報告を守り、より重い計測基盤は実際の必要性が判明してから導入する。
+
+
+## 7. Post-trial operating guidance — L0/L1 A〜F・Multi-Agent再分析からの教訓（2026-10-31）
+
+> **Status:** 上記§4の「初期Vertical Slice」以後に実施した試行から抽出した運用ルール。歴史的な§4の比較地点や計測結果は書き換えない。個別Trialの採点・Token数・未適用Routing案は[非規範の詳細レポート](reports/rich-root-routing-l0-l1-abcdef-experiment-2026-10-31.md)を、実Multi-Agent費用は[総括](reports/agent-instruction-routing-and-multi-agent-cost-synthesis-2026-10-31.md)を**計測・設計判断の際だけ**参照する。通常のApplication開発にレポート読込は不要。
+
+### 7.1 Analystの使い方
+
+- **原則はユーザーが必要時に開始する独立Session。** 全PR、全Agent作業、全レビューで自動的にAnalystを起動しない。実験前には目的、事前Gold/品質Gate、固定SHA、Scope、Model/effort、Client、承認、Tool/Browser、終了条件を確認する。
+- 実験開始前にPrompt本文とHash、BaselineとGit Blob、ScopeのTarget CWD/Session帰属、Root全文の実効注入、Quota reset予定、非AI Collector/Runnerを検査する。**Scope未登録・Prompt不一致・Runtime不整合ならBeforeを開始せず停止**する。
+- 必要なら小さな**非AI Runner**で`Before → Target Phase(s) → After → Delta`の順序と完了イベントを管理する。GUIの自動操作を安全制限に反して迂回しない。Desktopで必要な人間のPrompt送信と、Target外のAnalyst推論を分離する。
+- Targetの各Phaseが完了したかと、Delta/Collectorの成否は別の判定にする。**Delta停止＝Target失敗と即断しない**。Snapshotを保全して原因を調べ、勝手な再試行・元Evidenceの上書きをしない。
+- 比較可能なTrial WindowではAnalyst自身の推論をBefore/Afterの間に挟まない。間に別Session活動が混入した場合はPhaseごとに切り、Account-wide QuotaをTargetへ無理に配賦しない。
+
+### 7.2 Session・Guard・計測精度
+
+- **明示spawn、Delegation call、実活動した業務Agent、検出Child Session、guardian/承認審査Sessionを別々に数える。** `guardian_review`等の実行種別から業務Roleを推定しない。
+- Childの継承prefix・cumulative tokenをRootと二重加算しない。Before/After時点に存在するSessionと、Windowで新規発生・増分を持ったSessionを区別する。
+- 既存Sessionの継承警告を一律に全Trial失敗にしない。同時に**無条件無視もしない**。Target本人／新規活動Session／増分ありSession／既存不変Sessionを分類し、対象Sessionの状態、prefix hash、増分、Windowの帰属を監査する。元Deltaが`incomplete`なら保全し、採用監査結果を別ファイルとして記録する。
+- 同一SessionでA/B等を続ける場合は「新規Root検証」と「既存Sessionの期間差分」を別の判定へ分ける。Phase間の人間待機・他Agent・Analyst誤送信・Quota resetは計測境界を分離する。
+- TokenはInput/Cached/Noncached/Output/Reasoningの内数関係を維持。Quotaの整数pp・reset timestamp・アカウント共通性・範囲外活動を明示し、Role別原価・節約率を憶測で確定しない。
+
+### 7.3 Document / Quality evidence と公開境界
+
+- 文書について**検索Hit・ファイル名・Tool Call・本文実受信・その文面の正しい適用**を別々に記録する。Tool Result切断と補完の範囲も区別する。
+- READMEの概念説明用仮想例を、現行ApplicationのField/UseCase引数と違うという理由だけで欠陥にしない。Framework Contract違反・例内矛盾・説明目的を見分ける。
+- History/Planned/Inventoryを評価・改訂する場合、部分引用だけでなく冒頭の**Status、Snapshot日付、対象Scope、後続の採用記録**を照合する。過去時点の記録を現行Codeとの差だけで現在形へ書き換えない。
+- 事前Rubric/Goldと試行後の再評価を分ける。Gold不足なら合計・Precision/Recall・「条件の勝利」を確定しない。
+- 公開してよいものは匿名化した集計・一般的な手順・非機密の未適用提案。**Raw JSONL、Snapshot、Prompt全文、Session ID、個人パス、Quota Timeline、承認内容、private evidence mapはローカル保管**。一時Runnerや実験固有の絶対Pathに依存するスクリプトは、そのままRepositoryの常設能力として追加しない。再利用が必要になったときのみ安全な入出力契約とSynthetic Fixture Testsを持つ最小機能を選別する。
+
+**運用上の結論:** Independent Analystは計測が必要な節目の品質・コスト分析に利用し、日々のCoordinator→Developer→Reviewerの通常経路へ常駐させない。一般化できる測定Invariantと再発防止策はこのFormal Ownerへ、試行の詳細は通常非必読のReportへ置く。
