@@ -34,6 +34,8 @@ Rootのサイズだけを減らすこと、Agent数を減らすこと、個々�
 
 ## 3. #78のL0/L1：Instruction容量・Routing・Documentation判断の比較
 
+A〜FのRoot差分、Document Read Matrix、修正の正確性・見落とし、README事後再評価、D/E/Fの監査、Analyst活用方法については、[A〜F詳細レポート](rich-root-routing-l0-l1-abcdef-experiment-2026-10-31.md)を参照。**これは設計・計測Review用の非規範資料であり、通常のApplication作業のMust Readではない。**
+
 こちらのA〜Fは**#75のA〜Gと別系列**。主に新規Codex Desktop Root Sessionで、CQ / SSR / Form / Commandに関するArchitecture探索とDocumentation修正を行った。通常のCoordinator＋Subagents運用の比較ではない。
 
 | 条件 | Initial Root | 差分 | Input | Noncached | Output | Reasoning（Output内数） | A+B活動時間 |
