@@ -16,12 +16,12 @@ export default defineEventHandler(async (event) => {
   const parsed = TravelPlanVisitAddRequestSchema.safeParse(body)
   if (!parsed.success) {
     throw createTracedHttpError(event, {
-      subject: 'TravelPlanVisit',
-      code: TravelPlanVisitHttpErrorCode.InvalidRequest,
-      error: parsed.error,
-      publicMessage: 'The visit request body is invalid.',
-      statusCode: 422,
-      statusMessage: 'Invalid visit request',
+        subject:       'TravelPlanVisit',
+        code:          TravelPlanVisitHttpErrorCode.InvalidRequest,
+        error:         parsed.error,
+        publicMessage: 'The visit request body is invalid.',
+        statusCode:    422,
+        statusMessage: 'Invalid visit request',
     })
   }
 
@@ -30,18 +30,18 @@ export default defineEventHandler(async (event) => {
   if (result !== TravelPlanVisitAddResult.Added) {
     const duplicate = result === TravelPlanVisitAddResult.Duplicate
     const code = duplicate
-      ? TravelPlanVisitHttpErrorCode.Duplicate
-      : result === TravelPlanVisitAddResult.PlanNotFound
-        ? TravelPlanVisitHttpErrorCode.PlanNotFound
-        : TravelPlanVisitHttpErrorCode.PlaceNotFound
+        ? TravelPlanVisitHttpErrorCode.Duplicate
+        : result === TravelPlanVisitAddResult.PlanNotFound
+            ? TravelPlanVisitHttpErrorCode.PlanNotFound
+            : TravelPlanVisitHttpErrorCode.PlaceNotFound
 
     throw createTracedHttpError(event, {
-      subject: 'TravelPlanVisit',
-      code,
-      error: new Error(`Visit could not be added: ${result}.`),
-      publicMessage: duplicate ? 'The place is already included in this plan.' : 'The requested plan or place was not found.',
-      statusCode: duplicate ? 409 : 404,
-      statusMessage: duplicate ? 'Duplicate travel plan visit' : 'Visit target not found',
+        subject:       'TravelPlanVisit',
+        code,
+        error:         new Error(`Visit could not be added: ${result}.`),
+        publicMessage: duplicate ? 'The place is already included in this plan.' : 'The requested plan or place was not found.',
+        statusCode:    duplicate ? 409 : 404,
+        statusMessage: duplicate ? 'Duplicate travel plan visit' : 'Visit target not found',
     })
   }
 

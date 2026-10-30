@@ -7,25 +7,42 @@ import { collectCodexUsage, sessionIdentity } from '../lib/codex-session-usage.m
 import { parseArgs } from '../codex-metrics.mjs';
 
 const usage = (input, output = 1) => ({
-  input_tokens: input, cached_input_tokens: Math.floor(input / 2),
-  output_tokens: output, reasoning_output_tokens: 1,
+    input_tokens:  input, cached_input_tokens: Math.floor(input / 2),
+    output_tokens: output, reasoning_output_tokens: 1,
 });
-const event = (timestamp, ordinal, input, output = 1) => ({
-  timestamp, ordinal, type: 'event_msg',
-  payload: { type: 'token_count', info: { total_token_usage: usage(input, output) } },
+const event = (
+    timestamp,
+    ordinal,
+    input,
+    output = 1
+) => ({
+    timestamp, ordinal, type: 'event_msg',
+    payload:                  { type: 'token_count', info: { total_token_usage: usage(input, output) } },
 });
 const fixture = async (run) => {
   const root = mkdtempSync(join(tmpdir(), 'codex-session-usage-'));
   try {
-    const sessions = join(root, 'sessions', '2026', '10', '24');
+    const sessions = join(
+        root,
+        'sessions',
+        '2026',
+        '10',
+        '24'
+    );
     const archived = join(root, 'archived_sessions');
     const repo = join(root, 'project');
     mkdirSync(sessions, { recursive: true });
     mkdirSync(archived, { recursive: true });
     mkdirSync(repo);
-    const put = (name, records, archive = false) => writeFileSync(
-      join(archive ? archived : sessions, 'rollout-' + name + '.jsonl'),
-      records.map((row) => JSON.stringify(row)).join('\n') + '\n',
+    const put = (
+        name,
+        records,
+        archive = false
+    ) => writeFileSync(
+        join(archive ? archived : sessions, 'rollout-' + name + '.jsonl'),
+        records
+            .map((row) => JSON.stringify(row))
+            .join('\n') + '\n',
     );
     await run({ root, repo, put });
   } finally {
@@ -35,10 +52,14 @@ const fixture = async (run) => {
 
 test('Codex source metadata identifies parent and role without guessing', () => {
   const meta = sessionIdentity({
-    id: 'child', session_id: 'root', thread_source: 'subagent',
-    source: { subagent: { thread_spawn: {
-      parent_thread_id: 'root', agent_role: 'reviewer', agent_nickname: 'Atlas',
-    } } },
+      id:     'child', session_id: 'root', thread_source: 'subagent',
+      source: {
+          subagent: {
+              thread_spawn: {
+                  parent_thread_id: 'root', agent_role: 'reviewer', agent_nickname: 'Atlas',
+              }
+          }
+      },
   });
   assert.equal(meta.id, 'child');
   assert.equal(meta.root_session_id, 'root');
@@ -56,22 +77,48 @@ test('explicit root and subagent aggregate correctly, without inherited transcri
     const after = '2026-10-24T15:01:00Z'; // JST 10/25 00:01
     put('root', [
       { type: 'session_meta', payload: { id: 'root', session_id: 'root', cwd: repo } },
-      event(before, 0, 20, 2),
-      event(after, 1, 50, 4),
+      event(
+          before,
+          0,
+          20,
+          2
+      ),
+      event(
+          after,
+          1,
+          50,
+          4
+      ),
     ]);
     const child = [
-      { type: 'session_meta', payload: {
-        id: 'child', session_id: 'root', parent_thread_id: 'root', cwd: repo,
-        thread_source: 'subagent', agent_role: 'developer', subagent_history_start_ordinal: 2,
-      } },
-      event(before, 0, 50, 4), // inherited cumulative snapshot; should not count
-      event(after, 2, 80, 6), // delta 30 / 2
+      {
+          type: 'session_meta', payload: {
+              id:            'child', session_id: 'root', parent_thread_id: 'root', cwd: repo,
+              thread_source: 'subagent', agent_role: 'developer', subagent_history_start_ordinal: 2,
+          }
+      },
+      event(
+          before,
+          0,
+          50,
+          4
+      ), // inherited cumulative snapshot; should not count
+      event(
+          after,
+          2,
+          80,
+          6
+      ), // delta 30 / 2
     ];
     put('child', child);
-    put('duplicate', child, true); // one child is not twice counted
+    put(
+        'duplicate',
+        child,
+        true
+    ); // one child is not twice counted
     const result = await collectCodexUsage({
-      codexHome: root, repoDirectories: [repo], since: '2026-10-20',
-      timezone: 'Asia/Tokyo', cutoverAt: '2026-10-25T00:00:00+09:00',
+        codexHome: root, repoDirectories: [repo], since: '2026-10-20',
+        timezone:  'Asia/Tokyo', cutoverAt: '2026-10-25T00:00:00+09:00',
     });
     assert.equal(result.matched_sessions, 2);
     assert.equal(result.duplicate_session_files, 1);
@@ -96,19 +143,30 @@ test('explicit root and subagent aggregate correctly, without inherited transcri
     assert.equal(result.activity.peak_observed_sessions_in_bucket, 2);
     assert.equal(result.activity.by_5minute_bucket[1].by_kind.subagent.input_tokens, 30);
     assert.equal(result.activity.by_5minute_bucket[1].observed_sessions, 2);
+    assert.equal(result.activity.by_5minute_bucket[1].by_root.length, 1);
+    assert.equal(result.activity.by_5minute_bucket[1].by_root[0].root_session_id, 'root');
+    assert.equal(result.activity.by_5minute_bucket[1].by_root[0].total.input_tokens, 60);
+    assert.deepEqual(result.activity.by_5minute_bucket[1].by_root[0].sessions.map((s) => s.id).sort(),
+        ['child', 'root']);
   });
 });
 
 test('forks and unknown roles retain uncertainty instead of inventing attribution', async () => {
   await fixture(async ({ root, repo, put }) => {
     put('fork', [
-      { type: 'session_meta', payload: {
-        id: 'fork', session_id: 'root', cwd: repo, forked_from_id: 'root',
-      } },
-      event('2026-10-25T12:00:00Z', 1, 10),
+      {
+          type: 'session_meta', payload: {
+              id: 'fork', session_id: 'root', cwd: repo, forked_from_id: 'root',
+          }
+      },
+      event(
+          '2026-10-25T12:00:00Z',
+          1,
+          10
+      ),
     ]);
     const result = await collectCodexUsage({
-      codexHome: root, repoDirectories: [repo], since: '2026-10-20',
+        codexHome: root, repoDirectories: [repo], since: '2026-10-20',
     });
     assert.equal(result.sessions[0].kind, 'fork');
     assert.equal(result.sessions[0].role, null);
@@ -140,12 +198,16 @@ test('missing root ID resolves grandchild through observed parent chain, not imm
     for (const [name, metadata, input] of cases) {
       put(name, [
         { type: 'session_meta', payload: { ...metadata, cwd: repo } },
-        event(at, 1, input),
+        event(
+            at,
+            1,
+            input
+        ),
       ]);
     }
     const result = await collectCodexUsage({
-      codexHome: root, repoDirectories: [repo], since: '2026-10-20',
-      cutoverAt: '2026-10-25T00:00:00+09:00',
+        codexHome: root, repoDirectories: [repo], since: '2026-10-20',
+        cutoverAt: '2026-10-25T00:00:00+09:00',
     });
     const byId = Object.fromEntries(result.sessions.map((item) => [item.id, item]));
     for (const id of ['A', 'B', 'C']) assert.equal(byId[id].root_session_id, 'A');
@@ -164,19 +226,37 @@ test('missing root ID resolves grandchild through observed parent chain, not imm
     assert.equal(pilot.observed_roots, 1);
     assert.equal(pilot.unknown_lineage, 4);
     assert.equal(pilot.tokens_per_observed_root.input_tokens, 60);
+    const activityBucket = result.activity.by_5minute_bucket[0];
+    assert.equal(activityBucket.by_root.length, 2);
+    const attributed = activityBucket.by_root.find((group) => group.root_session_id === 'A');
+    const unattributed = activityBucket.by_root.find((group) => group.root_session_id === null);
+    assert.equal(attributed.total.input_tokens, 60);
+    assert.equal(unattributed.total.input_tokens, 220);
+    assert.deepEqual(attributed.sessions.map((s) => s.id).sort(), ['A', 'B', 'C']);
+    assert.equal(unattributed.sessions.length, 4);
+    assert.equal(attributed.total.input_tokens + unattributed.total.input_tokens,
+        activityBucket.total.input_tokens);
   });
 });
 
 test('an unresolved-only phase has no root denominator or average', async () => {
   await fixture(async ({ root, repo, put }) => {
     put('orphan', [
-      { type: 'session_meta', payload: { id: 'orphan', cwd: repo,
-        thread_source: 'subagent' } },
-      event('2026-10-25T12:00:00Z', 1, 75),
+      {
+          type: 'session_meta', payload: {
+              id:            'orphan', cwd: repo,
+              thread_source: 'subagent'
+          }
+      },
+      event(
+          '2026-10-25T12:00:00Z',
+          1,
+          75
+      ),
     ]);
     const result = await collectCodexUsage({
-      codexHome: root, repoDirectories: [repo], since: '2026-10-20',
-      cutoverAt: '2026-10-25T00:00:00+09:00',
+        codexHome: root, repoDirectories: [repo], since: '2026-10-20',
+        cutoverAt: '2026-10-25T00:00:00+09:00',
     });
     assert.equal(result.root_groups.length, 0);
     assert.equal(result.comparison.pilot.observed_roots, 0);

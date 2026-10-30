@@ -11,6 +11,7 @@ import { createQueryExecution } from '~/framework/cq-execution/query/createQuery
 import Button from '~/ui/parts/Button.vue'
 import { ButtonVariant } from '~/ui/parts/ButtonVariant'
 import LoadingOverlay from '~/ui/parts/LoadingOverlay.vue'
+import { useLoadingLabel } from '~/ui/support/feedback/useLoadingLabel'
 import { Toast } from '~/ui/support/feedback/Toast'
 import { RouteName } from '~/ui/support/navigation/RouteName'
 import TravelPlanVisitInput from '~/ui/components/TravelPlanVisitInput.vue'
@@ -30,10 +31,10 @@ const toast = Toast.use()
 /* ===== Command / Query Executions ===== */
 
 const placeQuery = createQueryExecution(
-  'travel-plan:create:places',
-  usePlaceListUseCase(),
-  () => undefined,
-  { initial: 'server' },
+    'travel-plan:create:places',
+    usePlaceListUseCase(),
+    () => undefined,
+    { initial: 'server' },
 )
 
 const createCommand = createCommandExecution(useTravelPlanCreateUseCase())
@@ -45,10 +46,15 @@ const form = ref(TravelPlanContentForm.new())
 
 const isCreating = computed(() => createCommand.isPending.value)
 
+const loadingLabel = useLoadingLabel({
+    TravelPlanSave: [createCommand.isPending],
+    PlaceFetch:     [placeQuery.isPending],
+})
+
 // 作成成功後は navigation 完了を待つ間も再送しない。別の完了済み flag は持たない。
 const canEdit = computed(() => (
-  !isCreating.value
-  && !createCommand.isSuccess.value
+    !isCreating.value
+    && !createCommand.isSuccess.value
 ))
 const canEditVisits = computed(() => canEdit.value && placeQuery.isSuccess.value)
 
@@ -56,37 +62,37 @@ const canEditVisits = computed(() => canEdit.value && placeQuery.isSuccess.value
 const canRetryPlaces = computed(() => canEdit.value && placeQuery.isError.value)
 
 const canCreate = computed(() => (
-  canEditVisits.value
-  && TravelPlanContentForm.isValid(form.value)
-  && form.value.placeIdsToVisit.every(id => placeQuery.data.value?.some(place => place.id === id))
+    canEditVisits.value
+    && TravelPlanContentForm.isValid(form.value)
+    && form.value.placeIdsToVisit.every(id => placeQuery.data.value?.some(place => place.id === id))
 ))
 
 
 /* ===== Synchronization / Reactions ===== */
 
 placeQuery.watch({
-  onFailure(error) {
-    if (import.meta.client) {
-      toast.error(error)
-    }
-  },
+    onFailure(error) {
+      if (import.meta.client) {
+        toast.error(error)
+      }
+    },
 })
 
 createCommand.watch({
-  onSuccess(created) {
+    onSuccess(created) {
     // 共通 data ref の後続上書きに依存せず、この invocation が作成した ID で移動する。
     // Command 自体は SSR を隠蔽しないため、navigation は利用側で browser に限定する。
-    if (import.meta.server) {
-      return
-    }
-    toast.success('旅行プランを作成しました。')
-    void navigateTo({ name: RouteName.TravelPlanDetail, params: { id: created.id } })
-  },
-  onFailure(error) {
-    if (import.meta.client) {
-      toast.error(error)
-    }
-  },
+      if (import.meta.server) {
+        return
+      }
+      toast.success('旅行プランを作成しました。')
+      void navigateTo({ name: RouteName.TravelPlanDetail, params: { id: created.id } })
+    },
+    onFailure(error) {
+      if (import.meta.client) {
+        toast.error(error)
+      }
+    },
 })
 
 
@@ -112,7 +118,11 @@ function orderDates(): void {
 </script>
 
 <template>
-  <LoadingOverlay :active="isCreating" full-screen label="旅行プランを作成しています…">
+  <LoadingOverlay
+      :active="isCreating || placeQuery.isPending.value"
+      full-screen
+      :label="loadingLabel"
+  >
     <div class="page create-page">
       <RouterLink class="text-button" :to="{ name: RouteName.TravelPlanList }">← 旅行プラン一覧へ戻る</RouterLink>
       <section class="workspace" aria-labelledby="create-title">
@@ -142,7 +152,7 @@ function orderDates(): void {
             </div>
             <div class="field">
               <label for="create-description">旅程の補足説明</label>
-              <textarea id="create-description" v-model="form.description" rows="4" />
+              <textarea id="create-description" v-model="form.description" rows="4"/>
             </div>
             <div class="highlights">
               <p>旅のハイライト</p>
@@ -151,21 +161,27 @@ function orderDates(): void {
                   <label :for="`create-highlight-${index}`">ハイライト {{ index + 1 }}</label>
                   <input :id="`create-highlight-${index}`" v-model="form.highlights[index]" type="text" required>
                 </div>
-                <Button type="button" :variant="ButtonVariant.Secondary" :aria-label="`ハイライト ${index + 1} を削除`" @click="form.highlights.splice(index, 1)">削除</Button>
+                <Button type="button"
+                        :variant="ButtonVariant.Secondary"
+                        :aria-label="`ハイライト ${index + 1} を削除`"
+                        @click="form.highlights.splice(index, 1)"
+                >
+                  削除
+                </Button>
               </div>
-              <Button type="button" :variant="ButtonVariant.Secondary" @click="form.highlights.push('')">ハイライトを追加</Button>
+              <Button type="button" :variant="ButtonVariant.Secondary" @click="form.highlights.push('')">
+                ハイライトを追加</Button>
             </div>
           </fieldset>
-          <p v-if="placeQuery.isPending.value" role="status">場所を読み込んでいます…</p>
           <div v-if="placeQuery.isError.value" class="message message--error" role="alert">
             <span>場所の一覧を読み込めませんでした。入力を保持したまま再試行できます。</span>
             <Button :disabled="!canRetryPlaces" @click="retryPlaces">場所をもう一度読み込む</Button>
           </div>
           <TravelPlanVisitInput
-            v-if="placeQuery.hasData.value"
-            v-model="form.placeIdsToVisit"
-            :places="placeQuery.data.value!"
-            :can-edit="canEditVisits"
+              v-if="placeQuery.hasData.value"
+              v-model="form.placeIdsToVisit"
+              :places="placeQuery.data.value!"
+              :can-edit="canEditVisits"
           />
           <Button class="create-form__submit" type="submit" :disabled="!canCreate" :busy="isCreating">作成する</Button>
         </form>
@@ -247,6 +263,7 @@ input, textarea {
 .highlight-field .field {
   flex: 1;
 }
+
 .sr-only {
   position: absolute;
   width: 1px;

@@ -4,7 +4,7 @@
  * 固定設定の Intl formatter だけを共有し、request / user ごとの入力や reactive state は保持しない。
  */
 export const UtcMonthDayFormatter = new Intl.DateTimeFormat('ja-JP', {
-  day: 'numeric',
-  month: 'short',
-  timeZone: 'UTC',
+    day:      'numeric',
+    month:    'short',
+    timeZone: 'UTC',
 })

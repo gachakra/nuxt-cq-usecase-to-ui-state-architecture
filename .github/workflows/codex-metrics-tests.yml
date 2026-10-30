@@ -11,6 +11,9 @@ on:
       - '.codex/agents/*.toml'
       - 'docs/agent/codex-orchestration.md'
       - 'tests/scripts/test_cdx_*.py'
+      - 'AGENTS.md'
+      - '.codex/config.toml'
+      - 'tests/scripts/test_agent_root_capacity.py'
       - 'scripts/tests/*.test.mjs'
       - '.github/workflows/codex-metrics-tests.yml'
   workflow_dispatch:
@@ -36,6 +39,8 @@ jobs:
           python-version: '3.12'
       - name: Run Bot and Designer guard regression tests
         run: python -m unittest discover -s tests/scripts -p 'test_cdx_*.py'
+      - name: Validate 96 KiB agent instruction budget
+        run: python -m unittest discover -s tests/scripts -p 'test_agent_root_capacity.py'
       - name: Validate JavaScript syntax
         run: |
           node --check scripts/codex-metrics.mjs

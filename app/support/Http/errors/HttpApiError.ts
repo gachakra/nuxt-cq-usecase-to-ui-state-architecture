@@ -11,7 +11,6 @@ export class HttpApiError extends ApiError {
   public readonly status?: number
 
   public constructor(cause: unknown, status?: number) {
-
     super('HTTP API request failed.', cause)
     this.status = status
   }

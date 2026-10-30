@@ -7,5 +7,5 @@ import type { TravelPlanVisitWithPlace } from '~/contexts/TravelPlanner/kernel/T
  * 構築と nested copy は TravelPlan.createWithPlaces が所有する。
  */
 export type TravelPlanWithPlaces = Omit<TravelPlan, 'visits'> & {
-  readonly visits: readonly TravelPlanVisitWithPlace[]
+    readonly visits: readonly TravelPlanVisitWithPlace[]
 }

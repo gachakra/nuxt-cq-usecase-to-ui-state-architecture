@@ -16,33 +16,33 @@ import CreatePage from '~/ui/pages/travel-plans/new.vue'
 vi.mock('#imports', async () => {
   const { shallowRef } = await import('vue')
   return {
-    $fetch: vi.fn(),
-    definePageMeta: vi.fn(),
-    useHead: vi.fn(),
-    useRoute: () => ({ params: { id: '01a162e1-5b04-708d-b034-8f69ae651789' } }),
-    navigateTo: vi.fn(),
-    // SSR 登録時の既存 Error を immediate watcher が観測する fixture。
-    // asyncData の取得・dedupe は Page integration / 実ブラウザで別に検証する。
-    useAsyncData: () => ({
-      data: shallowRef(),
-      error: shallowRef(new Error('private SSR failure')),
-      status: shallowRef('error'),
-      pending: shallowRef(false),
-      clear: vi.fn(),
-      execute: vi.fn(),
-      refresh: vi.fn(),
-    }),
+      $fetch:         vi.fn(),
+      definePageMeta: vi.fn(),
+      useHead:        vi.fn(),
+      useRoute:       () => ({ params: { id: '01a162e1-5b04-708d-b034-8f69ae651789' } }),
+      navigateTo:     vi.fn(),
+      // SSR 登録時の既存 Error を immediate watcher が観測する fixture。
+      // asyncData の取得・dedupe は Page integration / 実ブラウザで別に検証する。
+      useAsyncData: () => ({
+          data:    shallowRef(),
+          error:   shallowRef(new Error('private SSR failure')),
+          status:  shallowRef('error'),
+          pending: shallowRef(false),
+          clear:   vi.fn(),
+          execute: vi.fn(),
+          refresh: vi.fn(),
+      }),
   }
 })
 
 vi.mock('vue-router', async () => {
   const { defineComponent, h } = await import('vue')
   return {
-    RouterLink: defineComponent({
-      setup(_props, { slots }) {
-        return () => h('a', slots.default?.())
-      },
-    }),
+      RouterLink: defineComponent({
+          setup(_props, { slots }) {
+            return () => h('a', slots.default?.())
+          },
+      }),
   }
 })
 
@@ -54,11 +54,23 @@ describe('TravelPlanner の Query failure SSR', () => {
     const toast: Toast = { success: vi.fn(), error: vi.fn() }
     const app = createSSRApp(component)
     Toast.register(app, toast)
-    registerTravelPlanRepository(app, {}, {
-      list: vi.fn(), create: vi.fn(), find: vi.fn(), rename: vi.fn(), update: vi.fn(),
-    })
-    registerPlaceRepository(app, {}, { list: vi.fn() })
-    registerTravelPlanVisitRepository(app, {}, { list: vi.fn(), add: vi.fn(), remove: vi.fn() })
+    registerTravelPlanRepository(
+        app,
+        {},
+        {
+            list: vi.fn(), create: vi.fn(), find: vi.fn(), rename: vi.fn(), update: vi.fn(),
+        }
+    )
+    registerPlaceRepository(
+        app,
+        {},
+        { list: vi.fn() }
+    )
+    registerTravelPlanVisitRepository(
+        app,
+        {},
+        { list: vi.fn(), add: vi.fn(), remove: vi.fn() }
+    )
     const html = await renderToString(app)
     expect(html).toContain('role="alert"')
     expect(html).toMatch(/読み込みに失敗|読み込めません/)

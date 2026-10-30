@@ -7,10 +7,10 @@ import { Errors } from '~/support/Error/Errors'
  * 訪問予定一覧取得の Application failure category。
  */
 export const TravelPlanVisitListUseCaseErrorCode = {
-  NotFound: 'TRAVEL_PLAN_NOT_FOUND',
-  InvalidData: 'INVALID_TRAVEL_PLAN_VISIT_DATA',
-  Unavailable: 'TRAVEL_PLAN_VISIT_UNAVAILABLE',
-  Unexpected: 'TRAVEL_PLAN_VISIT_LIST_UNEXPECTED',
+    NotFound:    'TRAVEL_PLAN_NOT_FOUND',
+    InvalidData: 'INVALID_TRAVEL_PLAN_VISIT_DATA',
+    Unavailable: 'TRAVEL_PLAN_VISIT_UNAVAILABLE',
+    Unexpected:  'TRAVEL_PLAN_VISIT_LIST_UNEXPECTED',
 } as const
 
 export type TravelPlanVisitListUseCaseErrorCode = typeof TravelPlanVisitListUseCaseErrorCode[keyof typeof TravelPlanVisitListUseCaseErrorCode]
@@ -25,7 +25,6 @@ export class TravelPlanVisitListUseCaseError extends UseCaseError<TravelPlanVisi
   }
 
   public static from(error: unknown): TravelPlanVisitListUseCaseError {
-
     if (error instanceof TravelPlanVisitListUseCaseError) {
       return error
     }
@@ -50,11 +49,11 @@ export class TravelPlanVisitListUseCaseError extends UseCaseError<TravelPlanVisi
     }
 
     return new TravelPlanVisitListUseCaseError({
-      code,
-      userMessage,
-      cause: error,
-      message: 'Failed to list travel plan visits.',
-      traceId: Errors.extractTraceId(error),
+        code,
+        userMessage,
+        cause:   error,
+        message: 'Failed to list travel plan visits.',
+        traceId: Errors.extractTraceId(error),
     })
   }
 }

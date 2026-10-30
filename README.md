@@ -10,19 +10,21 @@ UseCase は Query と Command に分かれますが、どちらも Reactive Stat
 
 Query と Command では、求められる キャッシュ / 再利用 / 実行特性 が異なります。それぞれに適した実行方式を維持しながら、`data` / `error` / `status` / `isPending` を持つ Reactive State として UI へ接続します。
 
-```text
-Communication / Transport / DTO Schemas
-(通信・送受信スキーマなど、UseCase の背後で扱う詳細)
-        ↑
-Imperative Command / Query UseCases
-(取得・状態変更を行う命令的な UseCase)
-        ↓
-Reactive Execution State
-(取得データ・通信や処理のエラー・実行状態)
-        ↓
-Declarative UI
-(状態に応じて表示を決める UI)
+```mermaid
+flowchart TD
+    QUERY["QueryUseCase<br/>imperative read operation"] --> QEXEC["createQueryExecution<br/>Nuxt AsyncData-backed"]
+    COMMAND["CommandUseCase<br/>imperative mutation request"] --> CEXEC["createCommandExecution<br/>Custom CommandExecution"]
+    QUERY -.->|"Promise-based I/O via Repository"| IOB["Infrastructure / Transport<br/>HTTP DTO + Zod boundary"]
+    COMMAND -.->|"Promise-based I/O via Repository"| IOB
+    QEXEC --> QSTATE["Reactive Query State"]
+    CEXEC --> CSTATE["Reactive Command State"]
+    QSTATE -->|"computed / template"| UI["Declarative UI"]
+    CSTATE -->|"computed / template"| UI
+    QSTATE -.->|"watcher"| REACTION["Imperative UI reaction<br/>toast / navigation / refresh"]
+    CSTATE -.->|"watcher"| REACTION
 ```
+
+図の実線は UseCase の Execution への適応と State から UI への接続、破線は UseCase 背後の通信と UI reaction を示します。 破線の Repository / Infrastructure I/O は **必要な場合に限る任意の接続**であり、すべての UseCase に Repository や HTTP Transport が必須という意味ではありません。UseCase は HTTP DTO を直接所有せず、通信が必要なら Repository / Infrastructure Boundary に委ねます。Query と Command の Execution は内部実装を統一せず、Watcher は表示用 State の複製ではなく命令的な UI 操作のために使います。詳細は [CQ UseCases and Execution](docs/architecture/03-cq-usecases-and-execution.md) を参照してください。
 
 同時に、フロントエンドで散らかりがちな責務を、その意味と役割に沿って整理し、それぞれを適切な場所へ配置します。
 
@@ -636,6 +638,8 @@ app/ui/pages/index.vue
 
 ## Documentation（ドキュメント）
 
+図・フローチャート・Sequence / State Diagram・比較表を、Architecture の意味と判断を読み取りやすくするために積極的に活用します。README、正式仕様、横断的な設計文書、Agent規則、Planned、Reportで、改善できる箇所を見つけたときに段階的に図表化します。**図は正式なContractの代用ではなく、文章・コード例・Invariantと併用**し、矢印や状態の意味を明示します。MarkdownではMermaidを第一候補とし、詳細は [Documentation Rules](docs/agent/documentation-rules.md) に記録しています。
+
 - [Architecture Motivation](docs/architecture-motivation.md) — なぜこの Architecture が必要なのか
 - [Architecture Specification](docs/architecture/README.md) — 構造 / Context / CQ Execution / Presentation / Transport / Error / Logging などの 現在の仕様
 - [AGENTS.md](AGENTS.md) / [Agent 運用ドキュメント](docs/agent/README.md) — 実装規則、Codex の役割分担・GitHub Bot 運用
@@ -718,6 +722,22 @@ npm run dev
 ```
 
 開発サーバーは通常 `http://localhost:3000` で起動します。
+
+### 開発時の API 遅延観測
+
+Query / Command の Pending や SSR / SPA navigation を観測するときだけ、Server-only の環境変数で API を遅延させます。
+
+```bash
+DEV_API_DELAY_MS=3000 npm run dev
+```
+
+未設定・空文字・`0` は無効です。ASCII 数字だけの整数 `1`〜`3000`（ms）を受け付け、負数・小数・空白・範囲外等の異常値は遅延を無効にします。
+変更・無効化するときは環境変数を変更または外して開発サーバーを再起動します。
+`CI` が空でない場合（`false` / `0` という文字列も含む）は無効です。Production build は Nitro の compile-time dev flag で無条件に除外するため、起動時に環境変数が残っていても待機しません。
+
+対象は raw pathname が `/api` または `/api/` で始まる request だけです。Page HTML・`/api-other`・Nuxt internal・Assets・DevTools 自体は遅延しません。
+各 request が独立して待機し、body / URL / response / Error / traceId の内容は変更しません。SSR 中の内部 API fetch への到達と UI の待機挙動は、実際の開発サーバーで観測した結果を PR Conversation に記録します。
+これは開発用の観測機構であり、Query の `lazy`、Loading UI、navigation、CQ Execution Contract の変更を伴いません。
 
 ## Verification（検証）
 

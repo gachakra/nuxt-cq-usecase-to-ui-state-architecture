@@ -13,6 +13,7 @@ import { createQueryExecution } from '~/framework/cq-execution/query/createQuery
 import Button from '~/ui/parts/Button.vue'
 import { ButtonVariant } from '~/ui/parts/ButtonVariant'
 import LoadingOverlay from '~/ui/parts/LoadingOverlay.vue'
+import { useLoadingLabel } from '~/ui/support/feedback/useLoadingLabel'
 import { Toast } from '~/ui/support/feedback/Toast'
 import { RouteName } from '~/ui/support/navigation/RouteName'
 import TravelPlanCard from '~/ui/components/TravelPlanCard.vue'
@@ -21,13 +22,13 @@ import TravelPlanCard from '~/ui/components/TravelPlanCard.vue'
 /* ===== Meta ===== */
 
 useHead({
-  title: 'Michi — Travel plan prototype',
-  meta: [
-    {
-      name: 'description',
-      content: 'Nuxt 4 CQ-separated travel planner architecture prototype.',
-    },
-  ],
+    title: 'Michi — Travel plan prototype',
+    meta:  [
+      {
+          name:    'description',
+          content: 'Nuxt 4 CQ-separated travel planner architecture prototype.',
+      },
+    ],
 })
 
 
@@ -46,10 +47,10 @@ const toast = Toast.use()
 /* ===== Command / Query Executions ===== */
 
 const findQuery = createQueryExecution(
-  `travel-plan:overview:${planId}`,
-  findUseCase,
-  () => planId,
-  { initial: 'server' },
+    `travel-plan:overview:${planId}`,
+    findUseCase,
+    () => planId,
+    { initial: 'server' },
 )
 
 const renameCommand = createCommandExecution(renameUseCase)
@@ -65,11 +66,16 @@ const isFetching = computed(() => findQuery.isPending.value)
 const isSaving = computed(() => renameCommand.isPending.value)
 const isLoading = computed(() => isFetching.value || isSaving.value)
 
+const loadingLabel = useLoadingLabel({
+    TravelPlanRename: [renameCommand.isPending],
+    TravelPlanFetch:  [findQuery.isPending],
+})
+
 const canRetryPlan = computed(() => findQuery.isError.value && !isSaving.value)
 const canEditTitle = computed(() => (
-  findQuery.isSuccess.value
-  && findQuery.hasData.value
-  && !isLoading.value
+    findQuery.isSuccess.value
+    && findQuery.hasData.value
+    && !isLoading.value
 ))
 const canSaveTitle = computed(() => canEditTitle.value && renameForm.value.title.trim().length > 0)
 
@@ -77,26 +83,26 @@ const canSaveTitle = computed(() => canEditTitle.value && renameForm.value.title
 /* ===== Synchronization / Reactions ===== */
 
 findQuery.watch({
-  onDataUpdated(output) {
-    renameForm.value = TravelPlanRenameForm.fromPlan(output)
-  },
-  onFailure(error) {
-    if (import.meta.client) {
-      toast.error(error)
-    }
-  },
+    onDataUpdated(output) {
+      renameForm.value = TravelPlanRenameForm.fromPlan(output)
+    },
+    onFailure(error) {
+      if (import.meta.client) {
+        toast.error(error)
+      }
+    },
 })
 
 renameCommand.watch({
-  onSuccess() {
-    toast.success('プラン名を保存しました。')
-    void findQuery.refresh()
-  },
-  onFailure(error) {
-    if (import.meta.client) {
-      toast.error(error)
-    }
-  },
+    onSuccess() {
+      toast.success('プラン名を保存しました。')
+      void findQuery.refresh()
+    },
+    onFailure(error) {
+      if (import.meta.client) {
+        toast.error(error)
+      }
+    },
 })
 
 
@@ -115,14 +121,19 @@ async function saveTitle(): Promise<void> {
   }
 
   await renameCommand.execute(
-    planId,
-    renameForm.value.title,
+      planId,
+      renameForm.value.title,
   )
 }
 </script>
 
 <template>
   <div class="page">
+    <LoadingOverlay
+        :active="isLoading"
+        full-screen
+        :label="loadingLabel"
+    />
     <section class="hero">
       <div class="hero__copy">
         <p class="kicker">PLAN LESS. FEEL MORE.</p>
@@ -140,9 +151,9 @@ async function saveTitle(): Promise<void> {
     </section>
 
     <section
-      class="workspace"
-      aria-labelledby="workspace-title"
-      :aria-busy="isLoading"
+        class="workspace"
+        aria-labelledby="workspace-title"
+        :aria-busy="isLoading"
     >
       <div class="section-heading">
         <div>
@@ -151,31 +162,27 @@ async function saveTitle(): Promise<void> {
         </div>
       </div>
 
-      <div
-        v-if="findQuery.isError.value"
-        class="message message--error"
-        role="alert"
+      <div v-if="findQuery.isError.value"
+           class="message message--error"
+           role="alert"
       >
         <span>旅行プランの読み込みに失敗しました。</span>
         <Button
-          :variant="ButtonVariant.Secondary"
-          :disabled="!canRetryPlan"
-          @click="retryPlan"
+            :variant="ButtonVariant.Secondary"
+            :disabled="!canRetryPlan"
+            @click="retryPlan"
         >
           もう一度試す
         </Button>
       </div>
 
-      <div
-        v-if="isFetching && !plan"
-        class="plan-skeleton"
-        aria-live="polite"
-      >
-        <span>旅程を読み込んでいます…</span>
-      </div>
+      <div v-if="isFetching && !plan"
+           class="plan-skeleton"
+           aria-hidden="true"
+      />
 
-      <LoadingOverlay v-if="plan" :active="isFetching" label="旅行プランを読み込んでいます…">
-        <TravelPlanCard
+      <TravelPlanCard
+          v-if="plan"
           :plan="plan"
           :form="renameForm"
           :is-saving="isSaving"
@@ -183,8 +190,7 @@ async function saveTitle(): Promise<void> {
           :can-save-title="canSaveTitle"
           @update:form="renameForm = $event"
           @save="saveTitle"
-        />
-      </LoadingOverlay>
+      />
 
       <RouterLink v-if="plan" class="text-button" :to="{ name: RouteName.TravelPlanDetail, params: { id: plan.id } }">
         旅行プランの詳細を見る ↗

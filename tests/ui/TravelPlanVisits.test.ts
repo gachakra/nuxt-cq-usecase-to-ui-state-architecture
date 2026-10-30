@@ -6,23 +6,23 @@ import { PlaceId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/PlaceI
 import TravelPlanVisits from '~/ui/components/TravelPlanVisits.vue'
 
 const place = {
-  id: PlaceId.parse('01a16700-0000-7000-8000-000000000001'),
-  name: '清水寺',
-  locality: '京都市東山区',
+    id:       PlaceId.parse('01a16700-0000-7000-8000-000000000001'),
+    name:     '清水寺',
+    locality: '京都市東山区',
 }
 
 function createProps() {
   return {
-    visits: [],
-    availablePlaces: [place],
-    hasPlaceError: false,
-    canAddVisits: true,
-    canRetryPlaces: false,
-    canAddVisit: (placeId: PlaceId | undefined) => placeId === place.id,
-    canRemoveVisit: vi.fn(() => false),
-    addVisit: vi.fn(async () => false),
-    removeVisit: vi.fn(async () => undefined),
-    retryPlaces: vi.fn(async () => undefined),
+      visits:          [],
+      availablePlaces: [place],
+      hasPlaceError:   false,
+      canAddVisits:    true,
+      canRetryPlaces:  false,
+      canAddVisit:     (placeId: PlaceId | undefined) => placeId === place.id,
+      canRemoveVisit:  vi.fn(() => false),
+      addVisit:        vi.fn(async () => false),
+      removeVisit:     vi.fn(async () => undefined),
+      retryPlaces:     vi.fn(async () => undefined),
   }
 }
 
@@ -30,17 +30,21 @@ describe('親の data / state / Action を受け取る TravelPlanVisits', () => 
   it('provider なしで描画し、Action failure は選択保持・success はその選択を解除する', async () => {
     const props = createProps()
     const wrapper = mount(TravelPlanVisits, {
-      props,
+        props,
     })
     const select = wrapper.get<HTMLSelectElement>('#visit-place')
     await select.setValue(place.id)
-    await wrapper.get('.visit-form').trigger('submit')
+    await wrapper
+        .get('.visit-form')
+        .trigger('submit')
     await flushPromises()
     expect(props.addVisit).toHaveBeenCalledExactlyOnceWith(place.id)
     expect(select.element.value).toBe(place.id)
 
     props.addVisit.mockResolvedValueOnce(true)
-    await wrapper.get('.visit-form').trigger('submit')
+    await wrapper
+        .get('.visit-form')
+        .trigger('submit')
     await flushPromises()
     expect(select.element.value).toBe('')
     expect(props.availablePlaces).toEqual([place])
@@ -66,12 +70,18 @@ describe('親の data / state / Action を受け取る TravelPlanVisits', () => 
   it('親の availability を Button と直接 submit guard の両方で利用する', async () => {
     const props = { ...createProps(), canAddVisits: false, canAddVisit: () => false }
     const wrapper = mount(TravelPlanVisits, {
-      props,
+        props,
     })
-    await wrapper.get('#visit-place').setValue(place.id)
-    expect(wrapper.get('.visit-form fieldset').attributes('disabled')).toBeDefined()
+    await wrapper
+        .get('#visit-place')
+        .setValue(place.id)
+    expect(wrapper
+        .get('.visit-form fieldset')
+        .attributes('disabled')).toBeDefined()
     expect(wrapper.get<HTMLButtonElement>('button[type="submit"]').element.disabled).toBe(true)
-    await wrapper.get('.visit-form').trigger('submit')
+    await wrapper
+        .get('.visit-form')
+        .trigger('submit')
     expect(props.addVisit).not.toHaveBeenCalled()
     wrapper.unmount()
   })

@@ -24,18 +24,17 @@ export class UiError extends AppError {
   public readonly userMessage: string
 
   private constructor(
-    userMessage: string,
-    options: {
-      readonly cause?: unknown
-      readonly code?: string
-      readonly traceId?: TraceId
-    } = {},
+      userMessage: string,
+      options: {
+          readonly cause?: unknown
+          readonly code?: string
+          readonly traceId?: TraceId
+      } = {},
   ) {
-
     super({
-      cause: options.cause,
-      message: userMessage,
-      traceId: options.traceId,
+        cause:   options.cause,
+        message: userMessage,
+        traceId: options.traceId,
     })
     this.code = options.code
     this.userMessage = userMessage
@@ -50,19 +49,18 @@ export class UiError extends AppError {
    * - その他の Error / unknown は内部情報を表示せず generic message へ fallback する。
    */
   public static from(error: unknown): UiError {
-
     if (error instanceof UiError) {
       return error
     }
 
     if (error instanceof UseCaseError) {
       return new UiError(
-        error.userMessage,
-        {
-          cause: error,
-          code: error.code,
-          traceId: error.traceId,
-        },
+          error.userMessage,
+          {
+              cause:   error,
+              code:    error.code,
+              traceId: error.traceId,
+          },
       )
     }
 
@@ -70,24 +68,23 @@ export class UiError extends AppError {
 
     if (payload !== undefined) {
       return new UiError(
-        payload.userMessage,
-        {
-          cause: error,
-          code: payload.code,
-          traceId: payload.traceId,
-        },
+          payload.userMessage,
+          {
+              cause:   error,
+              code:    payload.code,
+              traceId: payload.traceId,
+          },
       )
     }
 
     return new UiError(
-      unexpectedErrorMessage,
-      { cause: error },
+        unexpectedErrorMessage,
+        { cause: error },
     )
   }
 }
 
 function errorDataOf(error: unknown): unknown {
-
   if (!Objects.isRecord(error)) {
     return undefined
   }

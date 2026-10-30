@@ -13,8 +13,12 @@ import { TraceId } from '../../app/support/Tracing/TraceId'
 export default defineEventHandler((event) => {
   const incomingTraceId = getRequestHeader(event, 'x-trace-id')
   const traceId = TraceId.tryParse(incomingTraceId)
-    ?? TraceId.parse(randomUUID())
+      ?? TraceId.parse(randomUUID())
 
   event.context.traceId = traceId
-  setResponseHeader(event, 'x-trace-id', traceId)
+  setResponseHeader(
+      event,
+      'x-trace-id',
+      traceId
+  )
 })

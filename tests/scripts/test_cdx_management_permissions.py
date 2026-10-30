@@ -32,9 +32,9 @@ class ManagementPermissionsTest(unittest.TestCase):
         for workflow in WORKFLOWS:
             job = management_job(workflow)
             for operation in ('create', 'update-title', 'update-body', 'ready-for-review',
-                              'convert-to-draft', 'close', 'reopen', 'merge', 'unknown'):
+                              'convert-to-draft', 'update-branch', 'close', 'reopen', 'merge', 'unknown'):
                 with self.subTest(workflow=workflow, operation=operation):
-                    expected = {'create': 'read', 'ready-for-review': 'write', 'convert-to-draft': 'write'}.get(operation, '')
+                    expected = {'create': 'read', 'ready-for-review': 'write', 'convert-to-draft': 'write', 'update-branch': 'write'}.get(operation, '') if workflow == 'cdx-design.yml' else {'create': 'read', 'ready-for-review': 'write', 'convert-to-draft': 'write'}.get(operation, '')
                     self.assertEqual(contents_scope(job, operation), expected)
             self.assertIn('permission-pull-requests: write', job)
 

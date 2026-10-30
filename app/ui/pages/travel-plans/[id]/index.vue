@@ -17,9 +17,9 @@ import RefreshButton from '~/ui/parts/RefreshButton.vue'
  * 他画面と Query lifecycle を共有しないため、Detail 固有の key を使用する。
  */
 definePageMeta({
-  name: 'travel-plan-detail',
-  key: route => `travel-plan:detail:${String(route.params.id)}`,
-  validate: route => TravelPlanId.isValid(route.params.id),
+    name:     'travel-plan-detail',
+    key:      route => `travel-plan:detail:${String(route.params.id)}`,
+    validate: route => TravelPlanId.isValid(route.params.id),
 })
 
 useHead({ title: '旅行プラン詳細 — Michi' })
@@ -39,6 +39,7 @@ const {
   availablePlacesToAdd,
 
   isTravelPlanDetailPending,
+  loadingLabel,
 
   canAddVisits,
   canRetryPlaces,
@@ -60,7 +61,7 @@ const overview = computed(() => TravelPlanDetailOverview.from(planQuery.data.val
 
 <template>
   <div class="page detail-page">
-    <!-- 操作領域が Loading 中でも、他の画面へ移動できる。 -->
+    <!-- Loading 中の操作は native modal の全画面 Overlay で止める。 -->
     <RouterLink class="text-button" :to="{ name: RouteName.Home }">← 次の旅へ戻る</RouterLink>
     <RouterLink class="text-button" :to="{ name: RouteName.TravelPlanList }">旅行プラン一覧へ</RouterLink>
     <RouterLink class="text-button" :to="{ name: RouteName.PlaceList }">場所の一覧を見る</RouterLink>
@@ -68,7 +69,8 @@ const overview = computed(() => TravelPlanDetailOverview.from(planQuery.data.val
     <LoadingOverlay
         class="detail-page__content"
         :active="isTravelPlanDetailPending"
-        label="旅行プランを読み込んでいます…"
+        full-screen
+        :label="loadingLabel"
     >
       <section class="workspace" aria-labelledby="detail-page-title">
         <header class="detail-page__heading">
@@ -77,9 +79,14 @@ const overview = computed(() => TravelPlanDetailOverview.from(planQuery.data.val
             <h1 id="detail-page-title">旅行プラン詳細</h1>
           </div>
           <div class="detail-page__actions">
+            <!-- 再取得中も導線と幅を保つ。操作は全画面 modal の inert semantics で停止する。 -->
             <RouterLink
-                v-if="plan && planQuery.isSuccess.value"
+                v-if="plan
+                  && (planQuery.isSuccess.value || planQuery.isPending.value)
+                "
                 class="detail-page__edit-link"
+                :aria-disabled="isTravelPlanDetailPending"
+                :tabindex="isTravelPlanDetailPending ? -1 : undefined"
                 :to="{ name: RouteName.TravelPlanEdit, params: { id: plan.id } }"
             >
               編集する <span aria-hidden="true">↗</span>
@@ -97,7 +104,7 @@ const overview = computed(() => TravelPlanDetailOverview.from(planQuery.data.val
           <span>旅行プランの読み込みに失敗しました。表示を復旧するには右上の更新ボタンから再試行してください。</span>
         </div>
 
-        <TravelPlanDetails :overview="overview" />
+        <TravelPlanDetails :overview="overview"/>
 
         <TravelPlanVisits
             :visits="plan?.visits"

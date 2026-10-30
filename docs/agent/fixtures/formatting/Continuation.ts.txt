@@ -1,0 +1,91 @@
+import { useTravelPlanVisitDestinationSelectorUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanVisitDestinationSelectorUseCase'
+
+function example() {
+
+  const query = createQueryExecution(
+      'travel-plan:detail:test',
+      findUseCase,
+      () => planId,
+      { initial: 'server' },
+  )
+  const visits = computed(() =>
+      query.data.value?.visits ?? []
+  )
+  const available = computed(() => {
+    if (!query.hasData.value) {
+      return []
+    }
+    return query.data.value
+        .filter(place => place.active)
+        .map(place => place.id)
+  })
+  const values = [
+    first,
+    second,
+  ]
+  const content = {
+      title: 'Plan',
+      values,
+  }
+  return { query, visits, available, content }
+}
+
+function selectPlans(
+    plans,
+    activeOnly,
+    limit,
+) {
+  return { plans, activeOnly, limit }
+}
+
+class Api {
+  constructor(private readonly client: HttpClient) {}
+}
+
+const feedback = {
+    success() {},
+    error() {},
+}
+
+watch(query.data,
+    value => {
+      handle(value)
+    },
+    { flush: 'sync' },
+)
+
+const schema = z.object({
+    title:       z.string().min(1),
+    description: z.string()
+        .nullable()
+        .optional(),
+})
+    .strict()
+
+try {
+  submit()
+}
+catch (error) {
+  feedback.error()
+}
+if (ready) {
+  submit()
+}
+else if (failed) {
+  feedback.error()
+}
+
+
+const props = defineProps<{
+    form: TravelPlanRenameForm
+    isSaving: boolean
+    canEditTitle: boolean
+    canSaveTitle: boolean
+    plan: TravelPlan
+}>()
+
+type Plan = TravelPlanContent & {
+    readonly id: TravelPlanId
+    readonly status: TravelPlanStatus
+    readonly visits: readonly TravelPlanVisit[]
+}

@@ -9,7 +9,7 @@ import { TravelPlanCreateRequestSchema } from './TravelPlanCreateRequestSchema'
  * description null / highlights [] / place_ids_to_visit [] は明示的な値。未知 field、ID / status は受け付けない。
  */
 export const TravelPlanUpdateRequestSchema = TravelPlanCreateRequestSchema.safeExtend({
-  description: z.string().nullable(),
+    description: z.string().nullable(),
 })
 
 /**

@@ -6,7 +6,16 @@ import { TravelPlanResponseSchema } from '~/contexts/TravelPlanner/kernel/Travel
 import { TravelPlanIdSchema } from '../../server/contexts/TravelPlanner/http/schemas/TravelPlanIdSchema'
 
 const id = TravelPlanDemoIds.Naoshima
-const response = { id, title: '旅', destination: '京都', start_date: '2026-11-01', end_date: '2026-11-02', highlights: [], visits: [], status: 'draft' }
+const response = {
+    id,
+    title:       '旅',
+    destination: '京都',
+    start_date:  '2026-11-01',
+    end_date:    '2026-11-02',
+    highlights:  [],
+    visits:      [],
+    status:      'draft'
+}
 
 describe('TravelPlanId の Client / Server contract', () => {
   it.each(Object.values(TravelPlanDemoIds))('固定 Seed %s は正規化なしで全 boundary が受理する', (value) => {
