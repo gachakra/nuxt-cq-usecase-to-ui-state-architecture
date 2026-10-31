@@ -13,8 +13,8 @@ import Button from '~/ui/parts/Button.vue'
  */
 const props = defineProps<{
     modelValue: readonly TravelPlanVisitInput[]
-    places: readonly Place[]
-    canEdit: boolean
+    places:     readonly Place[]
+    canEdit:    boolean
 }>()
 
 const emit = defineEmits<{

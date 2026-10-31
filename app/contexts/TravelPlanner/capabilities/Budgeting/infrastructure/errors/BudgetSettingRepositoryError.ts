@@ -9,10 +9,17 @@ import { DomainInvariantError } from '~/contexts/TravelPlanner/shared/errors/Dom
  */
 export type BudgetSettingRepositoryErrorCode = 'not-found' | 'invalid-input' | 'invalid-response' | 'unavailable' | 'unexpected'
 
+/**
+ * 任意上限の保存境界で失敗を分類する。Application の安全な文言への変換は UseCase が所有する。
+ */
 export class BudgetSettingRepositoryError extends RepositoryError<BudgetSettingRepositoryErrorCode> {
 
   private constructor(code: BudgetSettingRepositoryErrorCode, cause: unknown) {
-    super(code, 'BudgetSettingRepositoryError: ' + code, cause)
+    super(
+        code,
+        'BudgetSettingRepositoryError: ' + code,
+        cause
+    )
   }
 
   public static from(error: unknown): BudgetSettingRepositoryError {

@@ -9,7 +9,11 @@ import { BudgetSettingRepositoryError } from '../../infrastructure/errors/Budget
  */
 export class BudgetLimitSetUseCaseError extends UseCaseError {
 
-  private constructor(code: string, userMessage: string, cause: unknown) {
+  private constructor(
+      code: string,
+      userMessage: string,
+      cause: unknown
+  ) {
     super({ code, userMessage, message: 'BudgetLimitSet failed: ' + code, cause, traceId: Errors.extractTraceId(cause) })
   }
 
@@ -17,14 +21,30 @@ export class BudgetLimitSetUseCaseError extends UseCaseError {
     if (error instanceof BudgetLimitSetUseCaseError) return error
     if (error instanceof DomainInvariantError || error instanceof RangeError
         || (error instanceof BudgetSettingRepositoryError && error.code === 'invalid-input')) {
-      return new BudgetLimitSetUseCaseError('BUDGETLIMITSET_INVALID_INPUT', '予算上限の設定に必要な入力を確認してください。', error)
+      return new BudgetLimitSetUseCaseError(
+          'BUDGETLIMITSET_INVALID_INPUT',
+          '予算上限の設定に必要な入力を確認してください。',
+          error
+      )
     }
     if (error instanceof BudgetSettingRepositoryError && error.code === 'not-found') {
-      return new BudgetLimitSetUseCaseError('BUDGETLIMITSET_NOT_FOUND', '対象の旅行プランまたは見積が見つかりません。', error)
+      return new BudgetLimitSetUseCaseError(
+          'BUDGETLIMITSET_NOT_FOUND',
+          '対象の旅行プランまたは見積が見つかりません。',
+          error
+      )
     }
     if (error instanceof BudgetSettingRepositoryError && (error.code === 'unavailable' || error.code === 'invalid-response')) {
-      return new BudgetLimitSetUseCaseError('BUDGETLIMITSET_UNAVAILABLE', '予算上限の設定ができませんでした。再試行してください。', error)
+      return new BudgetLimitSetUseCaseError(
+          'BUDGETLIMITSET_UNAVAILABLE',
+          '予算上限の設定ができませんでした。再試行してください。',
+          error
+      )
     }
-    return new BudgetLimitSetUseCaseError('BUDGETLIMITSET_UNEXPECTED', '予算上限の設定ができませんでした。', error)
+    return new BudgetLimitSetUseCaseError(
+        'BUDGETLIMITSET_UNEXPECTED',
+        '予算上限の設定ができませんでした。',
+        error
+    )
   }
 }

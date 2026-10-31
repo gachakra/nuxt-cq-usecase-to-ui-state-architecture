@@ -11,7 +11,11 @@ const key: InjectionKey<BudgetQuery> = Symbol('BudgetQuery')
  * Request / current Nuxt app ごとの infrastructure-backed dependency を登録する。
  * UseCase instance 自体は共有しない。
  */
-export function registerBudgetQuery(app: App, _config: PublicRuntimeConfig, dependency: BudgetQuery = new BudgetHttpQuery(createHttpApiClient())): void {
+export function registerBudgetQuery(
+    app: App,
+    _config: PublicRuntimeConfig,
+    dependency: BudgetQuery = new BudgetHttpQuery(createHttpApiClient())
+): void {
   app.provide(key, dependency)
 }
 

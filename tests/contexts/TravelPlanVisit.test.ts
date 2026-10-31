@@ -157,7 +157,11 @@ describe('Visit の実 HTTP / 保存契約', () => {
   it('同一組の同時 POST は一件だけ201、残り409で部分保存を残さない', async () => {
     const plan = newPlan()
     const results = await Promise.all(Array.from({ length: 8 }, () => $fetch.raw(pathFor(plan.id), {
-        baseURL, method: 'POST', body: { place_id: placeId }, retry: 0, ignoreResponseError: true,
+        baseURL,
+        method:              'POST',
+        body:                { place_id: placeId },
+        retry:               0,
+        ignoreResponseError: true,
     })))
     expect(results.filter(result => result.status === 201)).toHaveLength(1)
     expect(results.filter(result => result.status === 409)).toHaveLength(7)
@@ -210,8 +214,11 @@ describe('Visit の実 HTTP / 保存契約', () => {
     for (const path of [pathFor(plan.id + suffix), pathFor(plan.id) + suffix]) {
       for (const method of ['GET', 'POST'] as const) {
         const response = await $fetch.raw(path, {
-            baseURL, method, body: method === 'POST' ? { place_id: placeId } : undefined,
-            retry:                 0, ignoreResponseError: true,
+            baseURL,
+            method,
+            body:                method === 'POST' ? { place_id: placeId } : undefined,
+            retry:               0,
+            ignoreResponseError: true,
         })
         // Router が handler へ到達させた不正 raw path は400、route 自体がなければ404。
         expect([400, 404]).toContain(response.status)
@@ -242,7 +249,9 @@ describe('Visit Infrastructure / CQ UseCases', () => {
     TravelPlanVisitStore.add(planId, placeId)
     const visitId = TravelPlanVisitId.parse(TravelPlanStore.findById(planId)!.visits[0]!.id)
     const repository = new TravelPlanVisitHttpApi(new HttpApiClient((url, options) => $fetch(url, {
-        baseURL, method: options.method, retry: 0,
+        baseURL,
+        method: options.method,
+        retry:  0,
     })))
     const { remove } = await resolveUseCases(repository)
     const scope = effectScope()
@@ -281,7 +290,8 @@ describe('Visit Infrastructure / CQ UseCases', () => {
         .execute(planId, `${placeId}?other` as TravelPlanVisitId)
         .catch(error => error)
     expect(transport).toHaveBeenCalledExactlyOnceWith(`${pathFor(planId)}/${placeId}%3Fother`, {
-        method: 'DELETE', body: undefined,
+        method: 'DELETE',
+        body:   undefined,
     })
     expect(error.code).toBe(TravelPlanVisitRemoveUseCaseErrorCode.Unavailable)
     expect(error.cause.cause.cause).toBe(original)
@@ -376,10 +386,10 @@ describe('Visit Infrastructure / CQ UseCases', () => {
 async function resolveUseCases(repository: TravelPlanVisitHttpApi) {
 
   let result!: {
-      remove: ReturnType<typeof useTravelPlanVisitRemoveUseCase>,
-      add: ReturnType<typeof useTravelPlanVisitAddUseCase>,
+      remove:    ReturnType<typeof useTravelPlanVisitRemoveUseCase>,
+      add:       ReturnType<typeof useTravelPlanVisitAddUseCase>,
       secondAdd: ReturnType<typeof useTravelPlanVisitAddUseCase>,
-      list: ReturnType<typeof useTravelPlanVisitListUseCase>
+      list:      ReturnType<typeof useTravelPlanVisitListUseCase>
   }
   const app = createSSRApp(defineComponent({
       setup() {

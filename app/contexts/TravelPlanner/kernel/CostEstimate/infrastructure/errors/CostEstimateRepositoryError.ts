@@ -9,10 +9,17 @@ import { DomainInvariantError } from '~/contexts/TravelPlanner/shared/errors/Dom
  */
 export type CostEstimateRepositoryErrorCode = 'not-found' | 'invalid-input' | 'invalid-response' | 'unavailable' | 'unexpected'
 
+/**
+ * 見積 persistence の失敗。HTTP の詳細は cause に閉じ込め、UseCase が操作の意味へ変換する。
+ */
 export class CostEstimateRepositoryError extends RepositoryError<CostEstimateRepositoryErrorCode> {
 
   private constructor(code: CostEstimateRepositoryErrorCode, cause: unknown) {
-    super(code, 'CostEstimateRepositoryError: ' + code, cause)
+    super(
+        code,
+        'CostEstimateRepositoryError: ' + code,
+        cause
+    )
   }
 
   public static from(error: unknown): CostEstimateRepositoryError {

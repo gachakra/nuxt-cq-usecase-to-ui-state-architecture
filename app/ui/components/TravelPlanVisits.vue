@@ -12,17 +12,17 @@ import Button from '~/ui/parts/Button.vue'
  * 追加成功時の選択解除はその Action の結果に従い、失敗時は選択を維持する。
  */
 const props = withDefaults(defineProps<{
-    visits: readonly TravelPlanVisitWithPlace[] | undefined
+    visits:          readonly TravelPlanVisitWithPlace[] | undefined
     availablePlaces: readonly Place[]
-    hasPlaceError: boolean
-    canAddVisits: boolean
-    canRetryPlaces: boolean
-    canAddVisit: (placeId: PlaceId | undefined) => boolean
-    canRemoveVisit: (visitId: TravelPlanVisitId) => boolean
-    addVisit: (placeId: PlaceId) => Promise<boolean>
-    removeVisit: (visitId: TravelPlanVisitId) => Promise<void>
-    retryPlaces: () => Promise<void>
-    headingLevel?: 'h2' | 'h3'
+    hasPlaceError:   boolean
+    canAddVisits:    boolean
+    canRetryPlaces:  boolean
+    canAddVisit:     (placeId: PlaceId | undefined) => boolean
+    canRemoveVisit:  (visitId: TravelPlanVisitId) => boolean
+    addVisit:        (placeId: PlaceId) => Promise<boolean>
+    removeVisit:     (visitId: TravelPlanVisitId) => Promise<void>
+    retryPlaces:     () => Promise<void>
+    headingLevel?:   'h2' | 'h3'
 }>(), { headingLevel: 'h3' })
 
 const selectedPlaceId = ref('')

@@ -7,6 +7,9 @@ declare const costEstimateIdBrand: unique symbol
  */
 export type CostEstimateId = string & { readonly [costEstimateIdBrand]: 'CostEstimateId' }
 
+/**
+ * 識別子の受理形式を所有する。発行・存在確認・URL encoding は各境界へ委ねる。
+ */
 export const CostEstimateId = {
     isValid(value: unknown): value is CostEstimateId {
       return typeof value === 'string' && value.length === 36

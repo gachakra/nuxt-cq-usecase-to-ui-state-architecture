@@ -21,7 +21,8 @@ export class CostEstimateHttpApi implements CostEstimateRepository {
   public async list(planId: TravelPlanId): Promise<readonly CostEstimate[]> {
     try {
       const response = await this.client.request(`/api/travel-plans/${encodeURIComponent(planId)}/cost-estimates`, {
-          method: HttpMethod.Get, responseSchema: CostEstimateResponseSchema.array(),
+          method:         HttpMethod.Get,
+          responseSchema: CostEstimateResponseSchema.array(),
       })
       const estimates = response.map(CostEstimateMapper.toDomain)
       if (estimates.some(estimate => estimate.planId !== planId)) throw new DomainInvariantError('inconsistent-estimate-response', 'Response belongs to a different plan.')
@@ -33,8 +34,10 @@ export class CostEstimateHttpApi implements CostEstimateRepository {
   public async create(input: CostEstimateInput): Promise<CostEstimate> {
     try {
       const response = await this.client.request(`/api/travel-plans/${encodeURIComponent(input.planId)}/cost-estimates`, {
-          method: HttpMethod.Post, body: CostEstimateMapper.toCreateRequest(input),
-          requestSchema: CostEstimateCreateRequestSchema, responseSchema: CostEstimateResponseSchema,
+          method:         HttpMethod.Post,
+          body:           CostEstimateMapper.toCreateRequest(input),
+          requestSchema:  CostEstimateCreateRequestSchema,
+          responseSchema: CostEstimateResponseSchema,
       })
       const estimate = CostEstimateMapper.toDomain(response)
       if (estimate.planId !== input.planId) throw new DomainInvariantError('inconsistent-estimate-response', 'Created response belongs to a different plan.')
@@ -46,8 +49,10 @@ export class CostEstimateHttpApi implements CostEstimateRepository {
   public async update(id: CostEstimateId, changes: CostEstimateChanges): Promise<CostEstimate> {
     try {
       const response = await this.client.request(`/api/cost-estimates/${encodeURIComponent(id)}`, {
-          method: HttpMethod.Patch, body: CostEstimateMapper.toUpdateRequest(changes),
-          requestSchema: CostEstimateUpdateRequestSchema, responseSchema: CostEstimateResponseSchema,
+          method:         HttpMethod.Patch,
+          body:           CostEstimateMapper.toUpdateRequest(changes),
+          requestSchema:  CostEstimateUpdateRequestSchema,
+          responseSchema: CostEstimateResponseSchema,
       })
       const estimate = CostEstimateMapper.toDomain(response)
       if (estimate.id !== id) throw new DomainInvariantError('inconsistent-estimate-response', 'Updated response belongs to a different estimate.')

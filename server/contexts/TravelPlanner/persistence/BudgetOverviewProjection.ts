@@ -28,15 +28,19 @@ export const BudgetOverviewProjection = {
         return place === undefined ? [] : [place]
       })
       const parsed = BudgetOverviewResponseSchema.safeParse({
-          plan: { ...plan, visits },
+          plan:              { ...plan, visits },
           setting,
           estimates,
-          estimated_total: { value: total, currency: 'JPY' },
-          remaining: setting.limit === null ? null : { value: setting.limit.value - total, currency: 'JPY' },
-          is_over_budget: setting.limit === null ? null : total > setting.limit.value,
+          estimated_total:   { value: total, currency: 'JPY' },
+          remaining:         setting.limit === null ? null : { value: setting.limit.value - total, currency: 'JPY' },
+          is_over_budget:    setting.limit === null ? null : total > setting.limit.value,
           historical_places: historicalPlaces,
       })
-      if (!parsed.success) throw new CostEstimateStoreError('inconsistent', 'Stored budget snapshot violates the egress contract.', parsed.error)
+      if (!parsed.success) throw new CostEstimateStoreError(
+          'inconsistent',
+          'Stored budget snapshot violates the egress contract.',
+          parsed.error
+      )
       return parsed.data
     },
 } as const

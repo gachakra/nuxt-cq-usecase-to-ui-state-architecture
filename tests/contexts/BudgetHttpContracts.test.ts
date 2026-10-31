@@ -49,8 +49,12 @@ const log = vi.spyOn(Loggers, 'error').mockImplementation(() => {})
 const placeId = PlaceStore.list()[0]!.id
 const money = (value: number) => ({ value, currency: 'JPY' as const })
 const createPlan = () => TravelPlanStore.create({
-    plan_title: 'HTTP budget', destination: '京都', start_date: '2027-01-01', end_date: '2027-01-03',
-    highlights: [], place_ids_to_visit: [placeId],
+    plan_title:         'HTTP budget',
+    destination:        '京都',
+    start_date:         '2027-01-01',
+    end_date:           '2027-01-03',
+    highlights:         [],
+    place_ids_to_visit: [placeId],
 })
 const budgetPath = (id: string) => `/api/travel-plans/${id}/budget`
 const estimatePath = (id: string) => `/api/travel-plans/${id}/cost-estimates`
@@ -85,12 +89,28 @@ function resolveUseCases() {
   const client = new HttpApiClient((request, options) => $fetch(request, { baseURL, ...options }))
   const app = createSSRApp({ render: () => null })
   const config = {} as PublicRuntimeConfig
-  registerCostEstimateRepository(app, config, new CostEstimateHttpApi(client))
-  registerBudgetSettingRepository(app, config, new BudgetSettingHttpApi(client))
-  registerBudgetQuery(app, config, new BudgetHttpQuery(client))
+  registerCostEstimateRepository(
+      app,
+      config,
+      new CostEstimateHttpApi(client)
+  )
+  registerBudgetSettingRepository(
+      app,
+      config,
+      new BudgetSettingHttpApi(client)
+  )
+  registerBudgetQuery(
+      app,
+      config,
+      new BudgetHttpQuery(client)
+  )
   return app.runWithContext(() => ({
-      create: useCostEstimateCreateUseCase(), update: useCostEstimateUpdateUseCase(), remove: useCostEstimateRemoveUseCase(),
-      limit: useBudgetLimitSetUseCase(), find: useBudgetOverviewFindUseCase(), secondFind: useBudgetOverviewFindUseCase(),
+      create:     useCostEstimateCreateUseCase(),
+      update:     useCostEstimateUpdateUseCase(),
+      remove:     useCostEstimateRemoveUseCase(),
+      limit:      useBudgetLimitSetUseCase(),
+      find:       useBudgetOverviewFindUseCase(),
+      secondFind: useBudgetOverviewFindUseCase(),
   }))
 }
 

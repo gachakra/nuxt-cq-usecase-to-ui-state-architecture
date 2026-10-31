@@ -38,7 +38,11 @@ vi.mock('#imports', async () => {
       useRoute:       () => route,
       definePageMeta: vi.fn(),
       useHead:        vi.fn(),
-      useAsyncData:   vi.fn((key: string, handler: () => Promise<unknown>, options: { immediate: boolean }) => {
+      useAsyncData:   vi.fn((
+          key: string,
+          handler: () => Promise<unknown>,
+          options: { immediate: boolean }
+      ) => {
         const data = shallowRef<unknown>()
         const error = shallowRef<Error>()
         const status = shallowRef('idle')
@@ -143,7 +147,7 @@ afterEach(() => {
 async function mountPage(useRealOverlay = false): Promise<VueWrapper> {
   const page = mount(BudgetPage, {
       attachTo: document.body,
-      global: {
+      global:   {
           plugins: [{ install(app: App) { Toast.register(app, notifications) } }],
           stubs:   {
               RouterLink:     RouterLinkStub,
@@ -156,7 +160,11 @@ async function mountPage(useRealOverlay = false): Promise<VueWrapper> {
   return page
 }
 
-async function enterEstimate(page: VueWrapper, name = '交通費', amount = '1200'): Promise<void> {
+async function enterEstimate(
+    page: VueWrapper,
+    name = '交通費',
+    amount = '1200'
+): Promise<void> {
   await page.get('#estimate-name').setValue(name)
   await page.get('#estimate-amount').setValue(amount)
 }
@@ -213,7 +221,11 @@ describe('Budget Page', () => {
 
   it('keeps dirty estimate and limit input through refresh failure and recovery', async () => {
     const page = await mountPage()
-    await enterEstimate(page, '未保存', '300')
+    await enterEstimate(
+        page,
+        '未保存',
+        '300'
+    )
     await page.get('#budget-limit').setValue('5000')
     operations.find.mockRejectedValueOnce(new Error('internal server failure'))
     await page.get('button[aria-label="見積・予算を更新"]').trigger('click')
@@ -257,9 +269,14 @@ describe('Budget Page', () => {
     snapshot = {
         ...snapshot,
         historicalPlaces: [],
-        estimates:        [{ id: estimateId, planId, name: '歴史的見積', amount: Money.create(100), visit: {
-            id: TravelPlanVisitId.parse('01a16700-0000-7000-8000-000000000004'), placeId,
-        } }],
+        estimates:        [{ id: estimateId,
+            planId,
+            name:   '歴史的見積',
+            amount: Money.create(100),
+            visit:  {
+                id: TravelPlanVisitId.parse('01a16700-0000-7000-8000-000000000004'),
+                placeId,
+            } }],
     }
     const page = await mountPage()
     expect(page.text()).toContain('場所の情報を取得できません')
@@ -268,7 +285,11 @@ describe('Budget Page', () => {
 
   it('sets and clears the limit without replacing dirty estimate input and refreshes every completion', async () => {
     const page = await mountPage()
-    await enterEstimate(page, '保存前の宿泊費', '30000')
+    await enterEstimate(
+        page,
+        '保存前の宿泊費',
+        '30000'
+    )
     await page.get('#budget-limit').setValue('0')
     await page.get('.budget-page__limit-form').trigger('submit')
     await flushPromises()
@@ -304,7 +325,11 @@ describe('Budget Page', () => {
   it('does not dispatch invalid or unsafe money and does not silently replace another Form', async () => {
     snapshot = { ...snapshot, estimates: [{ id: estimateId, planId, name: '登録済', amount: Money.create(0) }] }
     const page = await mountPage()
-    await enterEstimate(page, '未保存', '9007199254740992')
+    await enterEstimate(
+        page,
+        '未保存',
+        '9007199254740992'
+    )
     await page.get('.budget-page__estimate-form').trigger('submit')
     expect(operations.create).not.toHaveBeenCalled()
     expect(button(page, '登録済を編集').attributes('disabled')).toBeDefined()

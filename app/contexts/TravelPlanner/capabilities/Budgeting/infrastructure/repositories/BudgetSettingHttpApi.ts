@@ -19,7 +19,8 @@ export class BudgetSettingHttpApi implements BudgetSettingRepository {
   public async find(planId: TravelPlanId): Promise<BudgetSetting> {
     try {
       const response = await this.client.request(`/api/travel-plans/${encodeURIComponent(planId)}/budget/limit`, {
-          method: HttpMethod.Get, responseSchema: BudgetSettingResponseSchema,
+          method:         HttpMethod.Get,
+          responseSchema: BudgetSettingResponseSchema,
       })
       const setting = BudgetMapper.toSetting(response)
       if (setting.planId !== planId) throw new DomainInvariantError('inconsistent-budget-setting-response', 'Response belongs to a different plan.')
@@ -31,9 +32,10 @@ export class BudgetSettingHttpApi implements BudgetSettingRepository {
   public async setLimit(planId: TravelPlanId, limit: Money | undefined): Promise<BudgetSetting> {
     try {
       const response = await this.client.request(`/api/travel-plans/${encodeURIComponent(planId)}/budget/limit`, {
-          method: HttpMethod.Put,
-          body: { limit: limit === undefined ? null : { value: limit.amount, currency: limit.currency } },
-          requestSchema: BudgetLimitRequestSchema, responseSchema: BudgetSettingResponseSchema,
+          method:         HttpMethod.Put,
+          body:           { limit: limit === undefined ? null : { value: limit.amount, currency: limit.currency } },
+          requestSchema:  BudgetLimitRequestSchema,
+          responseSchema: BudgetSettingResponseSchema,
       })
       const setting = BudgetMapper.toSetting(response)
       if (setting.planId !== planId) throw new DomainInvariantError('inconsistent-budget-setting-response', 'Response belongs to a different plan.')

@@ -19,8 +19,8 @@ export type TravelPlanVisitAddResult = typeof TravelPlanVisitAddResult[keyof typ
  * 削除後に関係が存在しないことを成功とする。未知 Plan は関係の未登録と区別する。
  */
 export const TravelPlanVisitRemoveResult = {
-    Removed:       'removed',
-    PlanNotFound:  'plan-not-found',
+    Removed:      'removed',
+    PlanNotFound: 'plan-not-found',
 } as const
 
 export type TravelPlanVisitRemoveResult = typeof TravelPlanVisitRemoveResult[keyof typeof TravelPlanVisitRemoveResult]

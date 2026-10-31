@@ -134,32 +134,55 @@ function orderDates(): void {
             <legend class="sr-only">新しい旅行プランの基本情報</legend>
             <div class="field">
               <label for="create-plan-title">プラン名</label>
-              <input id="create-plan-title" v-model="form.title" type="text" maxlength="80" required>
+              <input id="create-plan-title"
+                     v-model="form.title"
+                     type="text"
+                     maxlength="80"
+                     required>
             </div>
             <div class="field">
               <label for="create-destination">行き先</label>
-              <input id="create-destination" v-model="form.destination" type="text" required>
+              <input id="create-destination"
+                     v-model="form.destination"
+                     type="text"
+                     required>
             </div>
             <div class="date-fields">
               <div class="field">
                 <label for="create-start-date">出発日</label>
-                <input id="create-start-date" v-model="form.startDate" type="date" required @change="orderDates">
+                <input id="create-start-date"
+                       v-model="form.startDate"
+                       type="date"
+                       required
+                       @change="orderDates">
               </div>
               <div class="field">
                 <label for="create-end-date">帰着日</label>
-                <input id="create-end-date" v-model="form.endDate" type="date" required @change="orderDates">
+                <input id="create-end-date"
+                       v-model="form.endDate"
+                       type="date"
+                       required
+                       @change="orderDates">
               </div>
             </div>
             <div class="field">
               <label for="create-description">旅程の補足説明</label>
-              <textarea id="create-description" v-model="form.description" rows="4"/>
+              <textarea
+                  id="create-description"
+                  v-model="form.description"
+                  rows="4"/>
             </div>
             <div class="highlights">
               <p>旅のハイライト</p>
-              <div v-for="(_, index) in form.highlights" :key="index" class="highlight-field">
+              <div v-for="(_, index) in form.highlights"
+                   :key="index"
+                   class="highlight-field">
                 <div class="field">
                   <label :for="`create-highlight-${index}`">ハイライト {{ index + 1 }}</label>
-                  <input :id="`create-highlight-${index}`" v-model="form.highlights[index]" type="text" required>
+                  <input :id="`create-highlight-${index}`"
+                         v-model="form.highlights[index]"
+                         type="text"
+                         required>
                 </div>
                 <Button type="button"
                         :variant="ButtonVariant.Secondary"
@@ -169,13 +192,20 @@ function orderDates(): void {
                   削除
                 </Button>
               </div>
-              <Button type="button" :variant="ButtonVariant.Secondary" @click="form.highlights.push('')">
+              <Button
+                  type="button"
+                  :variant="ButtonVariant.Secondary"
+                  @click="form.highlights.push('')">
                 ハイライトを追加</Button>
             </div>
           </fieldset>
-          <div v-if="placeQuery.isError.value" class="message message--error" role="alert">
+          <div v-if="placeQuery.isError.value"
+               class="message message--error"
+               role="alert">
             <span>場所の一覧を読み込めませんでした。入力を保持したまま再試行できます。</span>
-            <Button :disabled="!canRetryPlaces" @click="retryPlaces">場所をもう一度読み込む</Button>
+            <Button
+                :disabled="!canRetryPlaces"
+                @click="retryPlaces">場所をもう一度読み込む</Button>
           </div>
           <TravelPlanVisitInput
               v-if="placeQuery.hasData.value"
@@ -183,7 +213,11 @@ function orderDates(): void {
               :places="placeQuery.data.value!"
               :can-edit="canEditVisits"
           />
-          <Button class="create-form__submit" type="submit" :disabled="!canCreate" :busy="isCreating">作成する</Button>
+          <Button
+              class="create-form__submit"
+              type="submit"
+              :disabled="!canCreate"
+              :busy="isCreating">作成する</Button>
         </form>
       </section>
     </div>

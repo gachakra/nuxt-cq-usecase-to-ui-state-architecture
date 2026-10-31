@@ -22,6 +22,9 @@ export interface CostEstimate {
   readonly visit?: { readonly id: TravelPlanVisitId; readonly placeId: PlaceId }
 }
 
+/**
+ * 見積の canonical value を検証・構築する。関連先の存在や所属の検証は Server が所有する。
+ */
 export const CostEstimate = {
     parseName(name: string): string {
       if (typeof name !== 'string' || name.trim().length === 0 || name.trim().length > 120) {
@@ -31,12 +34,12 @@ export const CostEstimate = {
     },
     create(values: CostEstimate): CostEstimate {
       return {
-          id: CostEstimateId.parse(values.id),
+          id:     CostEstimateId.parse(values.id),
           planId: TravelPlanId.parse(values.planId),
-          name: CostEstimate.parseName(values.name),
+          name:   CostEstimate.parseName(values.name),
           amount: Money.create(values.amount.amount, values.amount.currency),
           ...(values.visit === undefined ? {} : { visit: {
-              id: TravelPlanVisitId.parse(values.visit.id),
+              id:      TravelPlanVisitId.parse(values.visit.id),
               placeId: PlaceId.parse(values.visit.placeId),
           } }),
       }

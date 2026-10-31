@@ -48,8 +48,8 @@ export const TravelPlanStore = {
           start_date:  request.start_date,
           end_date:    request.end_date,
           ...(Object.hasOwn(request, 'description') ? { description: request.description } : {}),
-          highlights: [...request.highlights],
-          visits:     request.place_ids_to_visit.map(place_id => ({ id: v7(), place_id })),
+          highlights:  [...request.highlights],
+          visits:      request.place_ids_to_visit.map(place_id => ({ id: v7(), place_id })),
       }
       return commit(plan)
     },

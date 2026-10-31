@@ -11,7 +11,7 @@ import { TravelPlanInvariantError, TravelPlanInvariantErrorCode } from '~/contex
  * 6基本項目の Content、必須の identity / status、Visit を持つ。HTTP DTO / Form とは別の意味を所有する。
  */
 export type TravelPlan = TravelPlanContent & {
-    readonly id: TravelPlanId
+    readonly id:     TravelPlanId
     readonly status: TravelPlanStatus
     readonly visits: readonly TravelPlanVisit[]
 }

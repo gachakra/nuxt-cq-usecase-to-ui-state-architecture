@@ -13,6 +13,9 @@ export interface BudgetEstimateItem {
   readonly association: string
 }
 
+/**
+ * Application snapshot から表示文言を導出する stateless な companion。取得 lifecycle は所有しない。
+ */
 export const BudgetEstimateItem = {
     fromEstimate(estimate: CostEstimate, overview: BudgetOverview): BudgetEstimateItem {
       let association = '旅行全体'

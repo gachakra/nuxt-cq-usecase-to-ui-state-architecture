@@ -25,10 +25,10 @@ export const TravelPlanMapper = {
      */
     toCreateRequest(content: TravelPlanContent, placeIdsToVisit: readonly PlaceId[]): TravelPlanCreateRequest {
       return {
-          plan_title:  content.title,
-          destination: content.destination,
-          start_date:  content.startDate,
-          end_date:    content.endDate,
+          plan_title:         content.title,
+          destination:        content.destination,
+          start_date:         content.startDate,
+          end_date:           content.endDate,
           ...(Object.hasOwn(content, 'description') ? { description: content.description ?? null } : {}),
           highlights:         [...content.highlights],
           place_ids_to_visit: [...placeIdsToVisit],
@@ -52,8 +52,8 @@ export const TravelPlanMapper = {
           ...(Object.hasOwn(response, 'description')
           ? { description: response.description ?? undefined }
           : {}),
-          highlights: response.highlights,
-          visits:     response.visits.map(visit => TravelPlanVisitMapper.toDomain(id, visit)),
+          highlights:  response.highlights,
+          visits:      response.visits.map(visit => TravelPlanVisitMapper.toDomain(id, visit)),
       })
     },
 
@@ -92,13 +92,13 @@ export const TravelPlanMapper = {
      */
     toUpdateRequest(content: TravelPlanContent, visits: readonly TravelPlanVisitInput[]): TravelPlanUpdateRequest {
       return {
-          plan_title:         content.title,
-          destination:        content.destination,
-          start_date:         content.startDate,
-          end_date:           content.endDate,
-          description:        content.description ?? null,
-          highlights:         [...content.highlights],
-          visits: visits.map(visit => ({ ...(visit.id === undefined ? {} : { id: visit.id }), place_id: visit.placeId })),
+          plan_title:  content.title,
+          destination: content.destination,
+          start_date:  content.startDate,
+          end_date:    content.endDate,
+          description: content.description ?? null,
+          highlights:  [...content.highlights],
+          visits:      visits.map(visit => ({ ...(visit.id === undefined ? {} : { id: visit.id }), place_id: visit.placeId })),
       }
     },
 } as const

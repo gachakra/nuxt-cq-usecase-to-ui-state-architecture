@@ -15,12 +15,12 @@ import type { CostEstimateResponseSchema } from '../schemas/CostEstimateSchemas'
 export const CostEstimateMapper = {
     toDomain(response: z.infer<typeof CostEstimateResponseSchema>): CostEstimate {
       return CostEstimate.create({
-          id: CostEstimateId.parse(response.id),
+          id:     CostEstimateId.parse(response.id),
           planId: TravelPlanId.parse(response.plan_id),
-          name: response.name,
+          name:   response.name,
           amount: Money.create(response.amount.value, response.amount.currency),
           ...(response.visit === null ? {} : { visit: {
-              id: TravelPlanVisitId.parse(response.visit.id),
+              id:      TravelPlanVisitId.parse(response.visit.id),
               placeId: PlaceId.parse(response.visit.place_id),
           } }),
       })
@@ -32,7 +32,8 @@ export const CostEstimateMapper = {
       return {
           ...(Object.hasOwn(changes, 'name') ? { name: changes.name } : {}),
           ...(Object.hasOwn(changes, 'amount') ? { amount: changes.amount === undefined ? undefined : {
-              value: changes.amount.amount, currency: changes.amount.currency,
+              value:    changes.amount.amount,
+              currency: changes.amount.currency,
           } } : {}),
           ...(Object.hasOwn(changes, 'visitId') ? { visit_id: changes.visitId ?? null } : {}),
       }

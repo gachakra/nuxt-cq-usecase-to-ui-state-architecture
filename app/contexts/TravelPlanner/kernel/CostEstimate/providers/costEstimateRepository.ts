@@ -11,7 +11,11 @@ const key: InjectionKey<CostEstimateRepository> = Symbol('CostEstimateRepository
  * Request / current Nuxt app ごとの infrastructure-backed dependency を登録する。
  * UseCase instance 自体は共有しない。
  */
-export function registerCostEstimateRepository(app: App, _config: PublicRuntimeConfig, dependency: CostEstimateRepository = new CostEstimateHttpApi(createHttpApiClient())): void {
+export function registerCostEstimateRepository(
+    app: App,
+    _config: PublicRuntimeConfig,
+    dependency: CostEstimateRepository = new CostEstimateHttpApi(createHttpApiClient())
+): void {
   app.provide(key, dependency)
 }
 

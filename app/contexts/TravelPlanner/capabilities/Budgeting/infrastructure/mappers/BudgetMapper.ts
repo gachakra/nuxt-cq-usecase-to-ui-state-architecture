@@ -34,7 +34,10 @@ export const BudgetMapper = {
         throw new DomainInvariantError('inconsistent-budget-response', 'Budget response does not describe one consistent plan snapshot.')
       }
       return {
-          plan, setting, estimates, estimatedTotal,
+          plan,
+          setting,
+          estimates,
+          estimatedTotal,
           ...(remaining === undefined ? {} : { remaining, isOverBudget }),
           historicalPlaces: response.historical_places.map(PlaceMapper.toDomain),
       }

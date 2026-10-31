@@ -41,13 +41,13 @@ export const TravelPlanContentForm = {
      */
     new(): TravelPlanContentForm {
       return {
-          title:           '',
-          destination:     '',
-          startDate:       '',
-          endDate:         '',
-          description:     '',
-          highlights:      [],
-          visits: [],
+          title:       '',
+          destination: '',
+          startDate:   '',
+          endDate:     '',
+          description: '',
+          highlights:  [],
+          visits:      [],
       }
     },
 
@@ -64,13 +64,13 @@ export const TravelPlanContentForm = {
       }
 
       return {
-          title:           plan.title,
-          destination:     plan.destination,
-          startDate:       plan.startDate,
-          endDate:         plan.endDate,
-          description:     plan.description ?? '',
-          highlights:      [...plan.highlights],
-          visits: plan.visits.map(visit => ({ id: visit.id, placeId: visit.placeId })),
+          title:       plan.title,
+          destination: plan.destination,
+          startDate:   plan.startDate,
+          endDate:     plan.endDate,
+          description: plan.description ?? '',
+          highlights:  [...plan.highlights],
+          visits:      plan.visits.map(visit => ({ id: visit.id, placeId: visit.placeId })),
       }
     },
 

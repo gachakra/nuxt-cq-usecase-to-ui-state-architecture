@@ -9,7 +9,11 @@ import { BudgetQueryError } from '../../infrastructure/errors/BudgetQueryError'
  */
 export class BudgetOverviewFindUseCaseError extends UseCaseError {
 
-  private constructor(code: string, userMessage: string, cause: unknown) {
+  private constructor(
+      code: string,
+      userMessage: string,
+      cause: unknown
+  ) {
     super({ code, userMessage, message: 'BudgetOverviewFind failed: ' + code, cause, traceId: Errors.extractTraceId(cause) })
   }
 
@@ -17,14 +21,30 @@ export class BudgetOverviewFindUseCaseError extends UseCaseError {
     if (error instanceof BudgetOverviewFindUseCaseError) return error
     if (error instanceof DomainInvariantError || error instanceof RangeError
         || (error instanceof BudgetQueryError && error.code === 'invalid-input')) {
-      return new BudgetOverviewFindUseCaseError('BUDGETOVERVIEWFIND_INVALID_INPUT', '予算情報の取得に必要な入力を確認してください。', error)
+      return new BudgetOverviewFindUseCaseError(
+          'BUDGETOVERVIEWFIND_INVALID_INPUT',
+          '予算情報の取得に必要な入力を確認してください。',
+          error
+      )
     }
     if (error instanceof BudgetQueryError && error.code === 'not-found') {
-      return new BudgetOverviewFindUseCaseError('BUDGETOVERVIEWFIND_NOT_FOUND', '対象の旅行プランまたは見積が見つかりません。', error)
+      return new BudgetOverviewFindUseCaseError(
+          'BUDGETOVERVIEWFIND_NOT_FOUND',
+          '対象の旅行プランまたは見積が見つかりません。',
+          error
+      )
     }
     if (error instanceof BudgetQueryError && (error.code === 'unavailable' || error.code === 'invalid-response')) {
-      return new BudgetOverviewFindUseCaseError('BUDGETOVERVIEWFIND_UNAVAILABLE', '予算情報の取得ができませんでした。再試行してください。', error)
+      return new BudgetOverviewFindUseCaseError(
+          'BUDGETOVERVIEWFIND_UNAVAILABLE',
+          '予算情報の取得ができませんでした。再試行してください。',
+          error
+      )
     }
-    return new BudgetOverviewFindUseCaseError('BUDGETOVERVIEWFIND_UNEXPECTED', '予算情報の取得ができませんでした。', error)
+    return new BudgetOverviewFindUseCaseError(
+        'BUDGETOVERVIEWFIND_UNEXPECTED',
+        '予算情報の取得ができませんでした。',
+        error
+    )
   }
 }

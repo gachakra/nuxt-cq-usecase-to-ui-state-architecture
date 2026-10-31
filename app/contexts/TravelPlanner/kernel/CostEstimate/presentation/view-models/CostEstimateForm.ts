@@ -16,6 +16,9 @@ export interface CostEstimateForm {
   readonly originalVisitId?: TravelPlanVisitId
 }
 
+/**
+ * 新規・編集入力の検証と Application 入力への変換。歴史的 Visit 関連の保持と解除を区別する。
+ */
 export const CostEstimateForm = {
     new(): CostEstimateForm {
       return { name: '', amount: '', visitId: '' }

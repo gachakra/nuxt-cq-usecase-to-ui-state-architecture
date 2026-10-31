@@ -9,7 +9,11 @@ import { CostEstimateRepositoryError } from '../../infrastructure/errors/CostEst
  */
 export class CostEstimateUpdateUseCaseError extends UseCaseError {
 
-  private constructor(code: string, userMessage: string, cause: unknown) {
+  private constructor(
+      code: string,
+      userMessage: string,
+      cause: unknown
+  ) {
     super({ code, userMessage, message: 'CostEstimateUpdate failed: ' + code, cause, traceId: Errors.extractTraceId(cause) })
   }
 
@@ -17,14 +21,30 @@ export class CostEstimateUpdateUseCaseError extends UseCaseError {
     if (error instanceof CostEstimateUpdateUseCaseError) return error
     if (error instanceof DomainInvariantError || error instanceof RangeError
         || (error instanceof CostEstimateRepositoryError && error.code === 'invalid-input')) {
-      return new CostEstimateUpdateUseCaseError('COSTESTIMATEUPDATE_INVALID_INPUT', '見積の変更に必要な入力を確認してください。', error)
+      return new CostEstimateUpdateUseCaseError(
+          'COSTESTIMATEUPDATE_INVALID_INPUT',
+          '見積の変更に必要な入力を確認してください。',
+          error
+      )
     }
     if (error instanceof CostEstimateRepositoryError && error.code === 'not-found') {
-      return new CostEstimateUpdateUseCaseError('COSTESTIMATEUPDATE_NOT_FOUND', '対象の旅行プランまたは見積が見つかりません。', error)
+      return new CostEstimateUpdateUseCaseError(
+          'COSTESTIMATEUPDATE_NOT_FOUND',
+          '対象の旅行プランまたは見積が見つかりません。',
+          error
+      )
     }
     if (error instanceof CostEstimateRepositoryError && (error.code === 'unavailable' || error.code === 'invalid-response')) {
-      return new CostEstimateUpdateUseCaseError('COSTESTIMATEUPDATE_UNAVAILABLE', '見積の変更ができませんでした。再試行してください。', error)
+      return new CostEstimateUpdateUseCaseError(
+          'COSTESTIMATEUPDATE_UNAVAILABLE',
+          '見積の変更ができませんでした。再試行してください。',
+          error
+      )
     }
-    return new CostEstimateUpdateUseCaseError('COSTESTIMATEUPDATE_UNEXPECTED', '見積の変更ができませんでした。', error)
+    return new CostEstimateUpdateUseCaseError(
+        'COSTESTIMATEUPDATE_UNEXPECTED',
+        '見積の変更ができませんでした。',
+        error
+    )
   }
 }

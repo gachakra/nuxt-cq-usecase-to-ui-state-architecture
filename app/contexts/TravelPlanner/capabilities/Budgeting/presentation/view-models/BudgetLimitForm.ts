@@ -9,6 +9,9 @@ export interface BudgetLimitForm {
   amount: string
 }
 
+/**
+ * 空欄と0円を区別した入力・変換を所有する。Form instance の保持や同期は Page が判断する。
+ */
 export const BudgetLimitForm = {
     fromSetting(setting: BudgetSetting): BudgetLimitForm {
       return { amount: setting.limit === undefined ? '' : String(setting.limit.amount) }

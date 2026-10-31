@@ -26,13 +26,13 @@ const log = vi.spyOn(Loggers, 'error')
     .mockImplementation(() => {})
 const path = `/api/travel-plans/${TravelPlanDemoIds.Naoshima}`
 const body = {
-    plan_title:         '新しい旅',
-    destination:        '京都',
-    start_date:         '2027-05-01',
-    end_date:           '2027-05-03',
-    description:        '旅のメモ',
-    highlights:         ['美術館'],
-    visits: []
+    plan_title:  '新しい旅',
+    destination: '京都',
+    start_date:  '2027-05-01',
+    end_date:    '2027-05-03',
+    description: '旅のメモ',
+    highlights:  ['美術館'],
+    visits:      []
 }
 
 beforeAll(async () => {

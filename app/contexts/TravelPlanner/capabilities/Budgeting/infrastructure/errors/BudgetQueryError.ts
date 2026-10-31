@@ -10,6 +10,9 @@ import { DomainInvariantError } from '~/contexts/TravelPlanner/shared/errors/Dom
  */
 export type BudgetQueryErrorCode = 'not-found' | 'invalid-input' | 'invalid-response' | 'unavailable' | 'unexpected'
 
+/**
+ * 複合取得 Port 固有の失敗。Repository の保存エラーとは区別し、下位 cause / trace を保つ。
+ */
 export class BudgetQueryError extends AppError {
 
   public readonly code: BudgetQueryErrorCode

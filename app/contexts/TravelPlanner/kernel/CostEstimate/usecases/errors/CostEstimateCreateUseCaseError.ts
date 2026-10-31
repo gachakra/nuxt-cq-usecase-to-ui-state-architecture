@@ -9,7 +9,11 @@ import { CostEstimateRepositoryError } from '../../infrastructure/errors/CostEst
  */
 export class CostEstimateCreateUseCaseError extends UseCaseError {
 
-  private constructor(code: string, userMessage: string, cause: unknown) {
+  private constructor(
+      code: string,
+      userMessage: string,
+      cause: unknown
+  ) {
     super({ code, userMessage, message: 'CostEstimateCreate failed: ' + code, cause, traceId: Errors.extractTraceId(cause) })
   }
 
@@ -17,14 +21,30 @@ export class CostEstimateCreateUseCaseError extends UseCaseError {
     if (error instanceof CostEstimateCreateUseCaseError) return error
     if (error instanceof DomainInvariantError || error instanceof RangeError
         || (error instanceof CostEstimateRepositoryError && error.code === 'invalid-input')) {
-      return new CostEstimateCreateUseCaseError('COSTESTIMATECREATE_INVALID_INPUT', '見積の登録に必要な入力を確認してください。', error)
+      return new CostEstimateCreateUseCaseError(
+          'COSTESTIMATECREATE_INVALID_INPUT',
+          '見積の登録に必要な入力を確認してください。',
+          error
+      )
     }
     if (error instanceof CostEstimateRepositoryError && error.code === 'not-found') {
-      return new CostEstimateCreateUseCaseError('COSTESTIMATECREATE_NOT_FOUND', '対象の旅行プランまたは見積が見つかりません。', error)
+      return new CostEstimateCreateUseCaseError(
+          'COSTESTIMATECREATE_NOT_FOUND',
+          '対象の旅行プランまたは見積が見つかりません。',
+          error
+      )
     }
     if (error instanceof CostEstimateRepositoryError && (error.code === 'unavailable' || error.code === 'invalid-response')) {
-      return new CostEstimateCreateUseCaseError('COSTESTIMATECREATE_UNAVAILABLE', '見積の登録ができませんでした。再試行してください。', error)
+      return new CostEstimateCreateUseCaseError(
+          'COSTESTIMATECREATE_UNAVAILABLE',
+          '見積の登録ができませんでした。再試行してください。',
+          error
+      )
     }
-    return new CostEstimateCreateUseCaseError('COSTESTIMATECREATE_UNEXPECTED', '見積の登録ができませんでした。', error)
+    return new CostEstimateCreateUseCaseError(
+        'COSTESTIMATECREATE_UNEXPECTED',
+        '見積の登録ができませんでした。',
+        error
+    )
   }
 }

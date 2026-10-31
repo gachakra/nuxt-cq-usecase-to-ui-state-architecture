@@ -22,23 +22,23 @@ import { Toast } from '~/ui/support/feedback/Toast'
 export function useTravelPlanBudgetPageModel(planId: TravelPlanId) {
 
   const toast = Toast.use()
-  const overviewQuery = createQueryExecution(
+  const budgetOverviewQuery = createQueryExecution(
       `travel-plan:budget:${planId}`,
       useBudgetOverviewFindUseCase(),
       () => planId,
       { initial: 'server' },
   )
-  const createCommand = createCommandExecution(useCostEstimateCreateUseCase())
-  const updateCommand = createCommandExecution(useCostEstimateUpdateUseCase())
-  const removeCommand = createCommandExecution(useCostEstimateRemoveUseCase())
-  const limitCommand = createCommandExecution(useBudgetLimitSetUseCase())
+  const estimateCreateCommand = createCommandExecution(useCostEstimateCreateUseCase())
+  const estimateUpdateCommand = createCommandExecution(useCostEstimateUpdateUseCase())
+  const estimateRemoveCommand = createCommandExecution(useCostEstimateRemoveUseCase())
+  const budgetLimitSetCommand = createCommandExecution(useBudgetLimitSetUseCase())
 
   const estimateForm = ref(CostEstimateForm.new())
   const editingEstimateId = ref<CostEstimateId>()
   const removeTargetId = ref<CostEstimateId>()
   const limitForm = ref<BudgetLimitForm>()
 
-  const overview = computed(() => overviewQuery.data.value)
+  const overview = computed(() => budgetOverviewQuery.data.value)
   const estimateItems = computed(() => {
     const data = overview.value
     return data === undefined ? [] : data.estimates.map(estimate => BudgetEstimateItem.fromEstimate(estimate, data))
@@ -50,32 +50,32 @@ export function useTravelPlanBudgetPageModel(planId: TravelPlanId) {
   ))
   const editingEstimateMissing = computed(() => (
       editingEstimateId.value !== undefined
-      && overviewQuery.isSuccess.value
+      && budgetOverviewQuery.isSuccess.value
       && !overview.value?.estimates.some(estimate => estimate.id === editingEstimateId.value)
   ))
 
-  const isBusy = computed(() => (
-      overviewQuery.isPending.value
-      || createCommand.isPending.value
-      || updateCommand.isPending.value
-      || removeCommand.isPending.value
-      || limitCommand.isPending.value
+  const isBudgetPending = computed(() => (
+      budgetOverviewQuery.isPending.value
+      || estimateCreateCommand.isPending.value
+      || estimateUpdateCommand.isPending.value
+      || estimateRemoveCommand.isPending.value
+      || budgetLimitSetCommand.isPending.value
   ))
-  const loadingLabel = computed(() => {
-    if (createCommand.isPending.value || updateCommand.isPending.value) return '見積を保存しています…'
-    if (removeCommand.isPending.value) return '見積を削除しています…'
-    if (limitCommand.isPending.value) return '予算上限を保存しています…'
+  const budgetLoadingLabel = computed(() => {
+    if (estimateCreateCommand.isPending.value || estimateUpdateCommand.isPending.value) return '見積を保存しています…'
+    if (estimateRemoveCommand.isPending.value) return '見積を削除しています…'
+    if (budgetLimitSetCommand.isPending.value) return '予算上限を保存しています…'
     return '見積・予算を読み込んでいます…'
   })
-  const canRefresh = computed(() => !isBusy.value)
-  const canEdit = computed(() => overviewQuery.isSuccess.value && !isBusy.value)
+  const canRefresh = computed(() => !isBudgetPending.value)
+  const canEdit = computed(() => budgetOverviewQuery.isSuccess.value && !isBudgetPending.value)
   const hasEstimateInput = computed(() => (
       editingEstimateId.value !== undefined
       || estimateForm.value.name !== ''
       || estimateForm.value.amount !== ''
       || estimateForm.value.visitId !== ''
   ))
-  const canCancelEstimate = computed(() => !isBusy.value && hasEstimateInput.value)
+  const canCancelEstimate = computed(() => !isBudgetPending.value && hasEstimateInput.value)
   const canSaveEstimate = computed(() => (
       canEdit.value
       && !editingEstimateMissing.value
@@ -105,7 +105,7 @@ export function useTravelPlanBudgetPageModel(planId: TravelPlanId) {
     editingEstimateId.value = undefined
   }
 
-  overviewQuery.watch({
+  budgetOverviewQuery.watch({
       onDataUpdated(data) {
         // SSR / hydration の初回観測も同じ同期。別 Command の refresh は dirty Form を保持する。
         if (limitForm.value === undefined) {
@@ -118,14 +118,14 @@ export function useTravelPlanBudgetPageModel(planId: TravelPlanId) {
         }
       },
   })
-  createCommand.watch({
+  estimateCreateCommand.watch({
       onSuccess() {
         resetEstimate()
         if (import.meta.client) {
           toast.success('見積を追加しました。')
         }
         // 各 invocation の必須同期。手動 refresh の pending guard を通さない。
-        void overviewQuery.refresh()
+        void budgetOverviewQuery.refresh()
       },
       onFailure(error) {
         if (import.meta.client) {
@@ -133,13 +133,13 @@ export function useTravelPlanBudgetPageModel(planId: TravelPlanId) {
         }
       },
   })
-  updateCommand.watch({
+  estimateUpdateCommand.watch({
       onSuccess() {
         resetEstimate()
         if (import.meta.client) {
           toast.success('見積を更新しました。')
         }
-        void overviewQuery.refresh()
+        void budgetOverviewQuery.refresh()
       },
       onFailure(error) {
         if (import.meta.client) {
@@ -147,13 +147,13 @@ export function useTravelPlanBudgetPageModel(planId: TravelPlanId) {
         }
       },
   })
-  removeCommand.watch({
+  estimateRemoveCommand.watch({
       onSuccess() {
         removeTargetId.value = undefined
         if (import.meta.client) {
           toast.success('見積を削除しました。')
         }
-        void overviewQuery.refresh()
+        void budgetOverviewQuery.refresh()
       },
       onFailure(error) {
         if (import.meta.client) {
@@ -161,13 +161,13 @@ export function useTravelPlanBudgetPageModel(planId: TravelPlanId) {
         }
       },
   })
-  limitCommand.watch({
+  budgetLimitSetCommand.watch({
       onSuccess(setting) {
         limitForm.value = BudgetLimitForm.fromSetting(setting)
         if (import.meta.client) {
           toast.success(setting.limit === undefined ? '予算上限を解除しました。' : '予算上限を保存しました。')
         }
-        void overviewQuery.refresh()
+        void budgetOverviewQuery.refresh()
       },
       onFailure(error) {
         if (import.meta.client) {
@@ -178,7 +178,7 @@ export function useTravelPlanBudgetPageModel(planId: TravelPlanId) {
 
   async function refreshOverview(): Promise<void> {
     if (!canRefresh.value) return
-    await overviewQuery.refresh()
+    await budgetOverviewQuery.refresh()
   }
 
   function startEdit(id: CostEstimateId): void {
@@ -197,10 +197,10 @@ export function useTravelPlanBudgetPageModel(planId: TravelPlanId) {
   async function saveEstimate(): Promise<void> {
     if (!canSaveEstimate.value) return
     if (editingEstimateId.value === undefined) {
-      await createCommand.execute(CostEstimateForm.toInput(estimateForm.value, planId))
+      await estimateCreateCommand.execute(CostEstimateForm.toInput(estimateForm.value, planId))
     }
     else {
-      await updateCommand.execute(editingEstimateId.value, CostEstimateForm.toChanges(estimateForm.value))
+      await estimateUpdateCommand.execute(editingEstimateId.value, CostEstimateForm.toChanges(estimateForm.value))
     }
   }
 
@@ -210,24 +210,24 @@ export function useTravelPlanBudgetPageModel(planId: TravelPlanId) {
   }
 
   function cancelRemove(): void {
-    if (isBusy.value) return
+    if (isBudgetPending.value) return
     removeTargetId.value = undefined
   }
 
   async function removeEstimate(id: CostEstimateId): Promise<void> {
     if (!canRemove(id) || removeTargetId.value !== id) return
-    await removeCommand.execute(id)
+    await estimateRemoveCommand.execute(id)
   }
 
   async function saveLimit(): Promise<void> {
     if (!canSaveLimit.value) return
-    await limitCommand.execute(planId, BudgetLimitForm.toLimit(limitForm.value!))
+    await budgetLimitSetCommand.execute(planId, BudgetLimitForm.toLimit(limitForm.value!))
   }
 
   return {
-      overviewQuery,
+      budgetOverviewQuery,
       // DOM を所有する Page が、削除 completion に対する focus reaction を登録する。
-      removeCommand,
+      estimateRemoveCommand,
       overview,
       estimateItems,
       visits,
@@ -238,8 +238,8 @@ export function useTravelPlanBudgetPageModel(planId: TravelPlanId) {
       hasEstimateInput,
       removeTargetId,
       limitForm,
-      isBusy,
-      loadingLabel,
+      isBudgetPending,
+      budgetLoadingLabel,
       canRefresh,
       canEdit,
       canSaveEstimate,

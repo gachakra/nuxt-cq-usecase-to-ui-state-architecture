@@ -42,9 +42,13 @@ const placeIds = PlaceStore
     .map(place => PlaceId.parse(place.id))
 const unknownPlace = '01a16700-0000-7000-8000-000000000099'
 const body = {
-    plan_title:  '一括保存の旅', destination: '京都',
-    start_date:  '2027-05-01', end_date: '2027-05-03',
-    description: null, highlights: ['庭園'], place_ids_to_visit: placeIds,
+    plan_title:         '一括保存の旅',
+    destination:        '京都',
+    start_date:         '2027-05-01',
+    end_date:           '2027-05-03',
+    description:        null,
+    highlights:         ['庭園'],
+    place_ids_to_visit: placeIds,
 }
 const router = createRouter()
     .post('/api/travel-plans', postPlan)
@@ -164,7 +168,10 @@ describe('Plan / Visit 一括保存の実 HTTP contract', () => {
         .mockImplementation(id => id === placeIds[0] ? undefined : findPlace(id))
     try {
       const response = await $fetch.raw(`/api/travel-plans/${plan.id}`, {
-          baseURL, retry: 0, ignoreResponseError: true, headers: { 'x-trace-id': 'missing-place-trace' },
+          baseURL,
+          retry:               0,
+          ignoreResponseError: true,
+          headers:             { 'x-trace-id': 'missing-place-trace' },
       })
       expect(response.status).toBe(500)
       expect(response._data.data).toEqual({
@@ -175,7 +182,8 @@ describe('Plan / Visit 一括保存の実 HTTP contract', () => {
       expect(JSON.stringify(response._data.data)).not.toContain(placeIds[0])
       expect(vi.mocked(Loggers.error).mock.lastCall?.[0].cause).toEqual(expect.objectContaining({ message: expect.stringContaining(placeIds[0]!) }))
       const repository = new TravelPlanHttpApi(new HttpApiClient((path, options) => $fetch(path, {
-          baseURL, ...options,
+          baseURL,
+          ...options,
           retry:   0,
           headers: { 'x-trace-id': 'missing-place-trace' }
       })))
@@ -379,8 +387,11 @@ describe('安定 Visit ID の全体更新と削除', () => {
     ]) {
       const before = TravelPlanStore.list()
       const response = await $fetch.raw(path, {
-          baseURL, method: 'PUT', retry: 0, ignoreResponseError: true,
-          body: { ...content, plan_title: '保存されない変更', visits },
+          baseURL,
+          method:              'PUT',
+          retry:               0,
+          ignoreResponseError: true,
+          body:                { ...content, plan_title: '保存されない変更', visits },
       })
       expect(response.status).toBe(422)
       expect(response._data.data.traceId).toBe(response.headers.get('x-trace-id'))

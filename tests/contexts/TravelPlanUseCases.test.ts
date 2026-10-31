@@ -157,15 +157,15 @@ function repositoryStub(
       find:   async () => plan,
       rename: async (_id, title) => TravelPlan.create({ ...plan, title }),
       update: async (
-        _id,
-        content,
-        placeIds
-    ) => TravelPlan.create({
-        ...content,
-        id:     plan.id,
-        status: plan.status,
-        visits: placeIds.map(visit => ({ id: visit.id ?? TravelPlanVisitId.parse(visit.placeId), travelPlanId: plan.id, placeId: visit.placeId }))
-    }),
+          _id,
+          content,
+          placeIds
+      ) => TravelPlan.create({
+          ...content,
+          id:     plan.id,
+          status: plan.status,
+          visits: placeIds.map(visit => ({ id: visit.id ?? TravelPlanVisitId.parse(visit.placeId), travelPlanId: plan.id, placeId: visit.placeId }))
+      }),
       ...overrides,
   }
 }

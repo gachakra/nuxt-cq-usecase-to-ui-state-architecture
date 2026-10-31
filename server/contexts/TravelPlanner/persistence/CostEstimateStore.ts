@@ -10,7 +10,11 @@ import type { CostEstimateCreateRequest, CostEstimateUpdateRequest, CostEstimate
 export class CostEstimateStoreError extends AppError {
 
   public readonly code = 'cost-estimate-store-failure'
-  public constructor(public readonly kind: 'plan-not-found' | 'not-found' | 'invalid-visit' | 'overflow' | 'inconsistent', message: string, cause?: unknown) {
+  public constructor(
+      public readonly kind: 'plan-not-found' | 'not-found' | 'invalid-visit' | 'overflow' | 'inconsistent',
+      message: string,
+      cause?: unknown
+  ) {
     super({ message, cause })
   }
 }
@@ -33,9 +37,9 @@ export const CostEstimateStore = {
       const candidate = CostEstimateResponseSchema.parse({
           id,
           plan_id: planId,
-          name: input.name,
-          amount: input.amount,
-          visit: resolveVisit(planId, input.visit_id),
+          name:    input.name,
+          amount:  input.amount,
+          visit:   resolveVisit(planId, input.visit_id),
       })
       assertTotal(candidate)
       return commit(candidate)

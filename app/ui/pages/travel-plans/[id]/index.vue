@@ -109,7 +109,9 @@ const overview = computed(() => TravelPlanDetailOverview.from(planQuery.data.val
           </div>
         </header>
 
-        <div v-if="planQuery.isError.value" class="message message--error" role="alert">
+        <div v-if="planQuery.isError.value"
+             class="message message--error"
+             role="alert">
           <span>旅行プランの読み込みに失敗しました。表示を復旧するには右上の更新ボタンから再試行してください。</span>
         </div>
 

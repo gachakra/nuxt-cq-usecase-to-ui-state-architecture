@@ -18,7 +18,8 @@ export class BudgetHttpQuery implements BudgetQuery {
   public async findOverview(planId: TravelPlanId): Promise<BudgetOverview> {
     try {
       const response = await this.client.request(`/api/travel-plans/${encodeURIComponent(planId)}/budget`, {
-          method: HttpMethod.Get, responseSchema: BudgetOverviewResponseSchema,
+          method:         HttpMethod.Get,
+          responseSchema: BudgetOverviewResponseSchema,
       })
       const overview = BudgetMapper.toOverview(response)
       if (overview.plan.id !== planId) throw new DomainInvariantError('inconsistent-budget-response', 'Response belongs to a different plan.')

@@ -78,7 +78,7 @@ let baseURL: string
 const requests: { method: string; body: unknown; json: string | undefined }[] = []
 let repository: TravelPlanHttpApi
 let useCases: {
-    find: ReturnType<typeof useTravelPlanFindUseCase>
+    find:   ReturnType<typeof useTravelPlanFindUseCase>
     rename: ReturnType<typeof useTravelPlanRenameUseCase>
     update: ReturnType<typeof useTravelPlanUpdateUseCase>
 }
@@ -146,13 +146,13 @@ describe('TravelPlanContentForm の blank 生成', () => {
     const second = TravelPlanContentForm.new()
 
     expect(first).toEqual({
-        description:     '',
-        destination:     '',
-        endDate:         '',
-        highlights:      [],
-        visits: [],
-        startDate:       '',
-        title:           '',
+        description: '',
+        destination: '',
+        endDate:     '',
+        highlights:  [],
+        visits:      [],
+        startDate:   '',
+        title:       '',
     })
     expect(second).not.toBe(first)
     expect(second.highlights).not.toBe(first.highlights)

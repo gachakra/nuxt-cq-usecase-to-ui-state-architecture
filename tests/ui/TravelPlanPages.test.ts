@@ -160,7 +160,8 @@ beforeEach(() => {
   repository = {
       list:   vi.fn(async () => [TravelPlan.create(stored)]),
       create: vi.fn(async (content, placeIds) => TravelPlan.create({
-          ...stored, ...content,
+          ...stored,
+          ...content,
           visits: placeIds.map(placeId => ({ id: TravelPlanVisitId.parse(placeId), travelPlanId: stored.id, placeId }))
       })),
       find:   vi.fn(async id => TravelPlan.createWithPlaces({
@@ -175,7 +176,11 @@ beforeEach(() => {
         stored = TravelPlan.create({ ...stored, title })
         return TravelPlan.create(stored)
       }),
-      update: vi.fn(async (_id, content, inputs) => {
+      update: vi.fn(async (
+          _id,
+          content,
+          inputs
+      ) => {
         const visits = inputs.map(input => ({ id: input.id ?? TravelPlanVisitId.parse(input.placeId), travelPlanId: stored.id, placeId: input.placeId }))
         storedVisits.set(stored.id, visits)
         stored = TravelPlan.create({ ...content, id: stored.id, status: stored.status, visits })
@@ -264,7 +269,11 @@ describe('操作可否と handler guard', () => {
     ['Plan 一覧', ListPage, '旅行プラン一覧を更新'],
     ['Place 一覧', PlacePage, '場所の一覧を更新'],
     ['Detail', DetailPage, '旅行プランを更新'],
-  ] as const)('%s は手動更新を一つ提供し、DOM 更新前の連打でも一度だけ取得する', async (_label, component, label) => {
+  ] as const)('%s は手動更新を一つ提供し、DOM 更新前の連打でも一度だけ取得する', async (
+      _label,
+      component,
+      label
+  ) => {
     const page = mountPage(component)
     await flushPromises()
     const operation = component === ListPage ? repository.list
@@ -314,7 +323,11 @@ describe('操作可否と handler guard', () => {
     ['Plan 一覧', ListPage, '旅行プラン一覧を更新'],
     ['Place 一覧', PlacePage, '場所の一覧を更新'],
     ['Detail', DetailPage, '旅行プランを更新'],
-  ] as const)('%s は初回失敗の Retry を DOM 更新前に連打しても一度だけ再取得する', async (_label, component, label) => {
+  ] as const)('%s は初回失敗の Retry を DOM 更新前に連打しても一度だけ再取得する', async (
+      _label,
+      component,
+      label
+  ) => {
     const initialFailure = new Error('private initial failure')
     if (component === ListPage) vi.mocked(repository.list).mockRejectedValueOnce(initialFailure)
     else if (component === PlacePage) vi.mocked(placeRepository.list).mockRejectedValueOnce(initialFailure)
@@ -409,7 +422,9 @@ describe('操作可否と handler guard', () => {
 describe('TravelPlan List / Create Page', () => {
   it.each([
     {
-        label:          'Plan List', component: ListPage, refreshLabel: '旅行プラン一覧を更新',
+        label:          'Plan List',
+        component:      ListPage,
+        refreshLabel:   '旅行プラン一覧を更新',
         visibleContent: () => stored.title,
         loadingLabel:   LoadingLabel.TravelPlanFetch,
         defer() {
@@ -419,7 +434,9 @@ describe('TravelPlan List / Create Page', () => {
         },
     },
     {
-        label:          'Place List', component: PlacePage, refreshLabel: '場所の一覧を更新',
+        label:          'Place List',
+        component:      PlacePage,
+        refreshLabel:   '場所の一覧を更新',
         visibleContent: () => places[0]!.name,
         loadingLabel:   LoadingLabel.PlaceFetch,
         defer() {

@@ -100,7 +100,7 @@ describe('TravelPlan の値構築', () => {
     { parent: values.id, duplicate: false, mismatch: true, code: TravelPlanInvariantErrorCode.VisitPlaceMismatch },
   ])('Place を伴う構築でも invariant $code を維持する', ({ parent, duplicate, mismatch, code }) => {
     const visit = {
-        id: TravelPlanVisitId.parse(placeId),
+        id:           TravelPlanVisitId.parse(placeId),
         travelPlanId: TravelPlanId.parse(parent),
         placeId,
         place:        {

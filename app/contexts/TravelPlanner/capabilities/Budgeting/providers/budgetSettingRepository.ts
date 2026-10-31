@@ -11,7 +11,11 @@ const key: InjectionKey<BudgetSettingRepository> = Symbol('BudgetSettingReposito
  * Request / current Nuxt app ごとの infrastructure-backed dependency を登録する。
  * UseCase instance 自体は共有しない。
  */
-export function registerBudgetSettingRepository(app: App, _config: PublicRuntimeConfig, dependency: BudgetSettingRepository = new BudgetSettingHttpApi(createHttpApiClient())): void {
+export function registerBudgetSettingRepository(
+    app: App,
+    _config: PublicRuntimeConfig,
+    dependency: BudgetSettingRepository = new BudgetSettingHttpApi(createHttpApiClient())
+): void {
   app.provide(key, dependency)
 }
 
