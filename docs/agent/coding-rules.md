@@ -865,6 +865,30 @@ VueはScriptを解析するparserだけを設定し、Template / Styleの整形�
 import は `{ name }`、object literal は `{ initial: 'server' }` のように内側へ空白を入れ、
 import を長さだけで自動分割しない。
 
+### ローカルでのまとまった自動整形
+
+通常の新規作成・小規模編集はこの節の記述規則を守って行い、毎回のFormatter実行は要求しない。
+一方、**ローカルで複数ファイルのまとまった自動整形が必要な場合は、IntelliJ IDEAのCLI `format.sh` を第一候補**とする。
+既存の`.editorconfig`を使い、対象ファイルを明示して実行する。Repository全体の無関係な再整形や、
+Agentによる大量の機械的な手動書換えを、最初から標準手段にしない。
+
+- 実行前にWorking Treeと対象差分を確認し、他者や他Agentの未コミット変更を保護する。必要なら独立した検証用Cloneやファイルのコピーで試す。
+- macOSの既定のインストール例は`/Applications/IntelliJ IDEA.app/Contents/bin/format.sh`。
+  実際のインストール先・使用できるClientは確認する。CLIの`-allowDefaults`と、
+  必要に応じて`IDEA_PROPERTIES`でconfig / system / plugins / logを隔離した実行例は
+  [Formatting検証記録](reports/formatting-intellij-2026-10-29.md)を参照する。
+- **IntelliJ CLIのあとにStylisticを適用**し、object literal / 型リテラルの内側4-spaceを復元する。
+  `npm run format:indent`、または対象ファイルを絞った`npx eslint <file> --fix`を利用できる。
+  `npm run format:indent:check`は非変更の検証であり、自動整形の代替ではない。
+- `format.sh`もStylisticも、Vue Templateの属性選択・本文Whitespaceや、全てのAlign on value・
+  意味的な改行を自動保証しない。出力Diffを確認し、必要な個別調整、再整形時の安定性、
+  変更されたUI Text/DOMの意味と必要なテスト・型検証を確かめる。
+- IDEがない、SandboxがCLIのSocket利用等を拒否する、または対象範囲では自動整形が不適切な場合は、
+  未許可の権限昇格や無理な一括実行を行わず、理由を示して限定的な手動編集など安全な代替を選ぶ。
+
+この手順は**自動整形が必要なときの標準的な道具の選び方**であり、
+IntelliJの一括整形を毎回必須にするものでも、Stylisticや人による最終判断を置き換えるものでもない。
+
 ### Compact bodies / control flow / CSS
 
 - `catch` / `else` / `else if` は直前の `}` と別の行に置く。
