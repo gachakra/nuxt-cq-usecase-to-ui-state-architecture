@@ -851,7 +851,7 @@ object literal / 型リテラルの4-space indentは、新規作成・編集で�
 `npm run format:indent:check` は変更せずに確認する。ファイルを限定する場合は
 `npx eslint app/path/to/file.ts --fix` のように指定できる。
 毎回の実行、保存時の自動修正、Git hook、CIへの組み込みは要求しない。
-IntelliJの一括整形を再実行する必要はない。実行した場合は、最後にStylisticで内側4を復元する。
+IntelliJ CLIは必要なら1ファイルから使ってよい。使用の要否はファイル数ではなく、実行後のStylisticや個別調整も含む作業コストと品質で判断する。実行した場合は、最後にStylisticで内側4を復元する。
 
 `eslint.config.mjs` では `@stylistic/indent` 一つだけを有効にする。
 基本幅2に対して `ObjectExpression: 2`（倍率）を指定するため、内側は4 spacesになる。
@@ -865,19 +865,24 @@ VueはScriptを解析するparserだけを設定し、Template / Styleの整形�
 import は `{ name }`、object literal は `{ initial: 'server' }` のように内側へ空白を入れ、
 import を長さだけで自動分割しない。
 
-### ローカルでのまとまった自動整形
+### ローカルFormattingにおけるIntelliJ CLIの利用
 
-通常の新規作成・小規模編集はこの節の記述規則を守って行い、毎回のFormatter実行は要求しない。
-一方、**ローカルで複数ファイルのまとまった自動整形が必要な場合は、IntelliJ IDEAのCLI `format.sh` を第一候補**とする。
-既存の`.editorconfig`を使い、対象ファイルを明示して実行する。Repository全体の無関係な再整形や、
-Agentによる大量の機械的な手動書換えを、最初から標準手段にしない。
+**IntelliJ IDEAのCLI `format.sh` は、単体ファイルでも少数ファイルでも、必要なら積極的に利用してよい。**
+複数ファイルの自動整形だけに利用範囲を限定しない。既存の`.editorconfig`を使い、対象ファイルを明示して実行する。
+IntelliJ CLIは自動整形が有効な場合の第一候補だが、**ファイル数を機械的な使用条件にはしない。**
+
+使用するかどうかは、IntelliJ CLIの起動・対象指定・実行後のStylistic適用・個別の手動補正・
+差分確認まで含めた**作業全体のコストと品質**で判断する。
+たとえば単体ファイルでもIDE整形の方が効率的なら利用し、少数ファイルでStylisticや手動補正だけの方が
+速く正確ならCLIを省略してよい。都度の厳密なコスト計測や両方式の試行を求めるものではない。
+Agentによる大量の機械的な手動書換えを当然の第一手段にせず、無関係なRepository全体の一括整形もしない。
 
 - 実行前にWorking Treeと対象差分を確認し、他者や他Agentの未コミット変更を保護する。必要なら独立した検証用Cloneやファイルのコピーで試す。
 - macOSの既定のインストール例は`/Applications/IntelliJ IDEA.app/Contents/bin/format.sh`。
   実際のインストール先・使用できるClientは確認する。CLIの`-allowDefaults`と、
   必要に応じて`IDEA_PROPERTIES`でconfig / system / plugins / logを隔離した実行例は
   [Formatting検証記録](reports/formatting-intellij-2026-10-29.md)を参照する。
-- **IntelliJ CLIのあとにStylisticを適用**し、object literal / 型リテラルの内側4-spaceを復元する。
+- IntelliJ CLIで整形した後は**対象範囲へStylisticを適用**し、object literal / 型リテラルの内側4-spaceを復元する。
   `npm run format:indent`、または対象ファイルを絞った`npx eslint <file> --fix`を利用できる。
   `npm run format:indent:check`は非変更の検証であり、自動整形の代替ではない。
 - `format.sh`もStylisticも、Vue Templateの属性選択・本文Whitespaceや、全てのAlign on value・
@@ -886,8 +891,8 @@ Agentによる大量の機械的な手動書換えを、最初から標準手段
 - IDEがない、SandboxがCLIのSocket利用等を拒否する、または対象範囲では自動整形が不適切な場合は、
   未許可の権限昇格や無理な一括実行を行わず、理由を示して限定的な手動編集など安全な代替を選ぶ。
 
-この手順は**自動整形が必要なときの標準的な道具の選び方**であり、
-IntelliJの一括整形を毎回必須にするものでも、Stylisticや人による最終判断を置き換えるものでもない。
+この手順は**自動整形が適切な場合の道具の選択基準**であり、
+IntelliJ CLIの毎回の実行を義務づけるものでも、Stylisticや人による最終判断を置き換えるものでもない。
 
 ### Compact bodies / control flow / CSS
 
