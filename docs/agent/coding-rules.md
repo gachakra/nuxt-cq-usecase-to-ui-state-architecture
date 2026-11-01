@@ -301,12 +301,23 @@ rename(planId: TravelPlanId, title: TravelPlanTitle): Promise<TravelPlan>
 function / method / constructor の parameter、または呼び出しの argument が3つ以上ある場合は、括弧内を改行し、各 parameter / argument を別の行から記述する。2つ以下でも、式の長さや scanability に応じて改行してよい。
 ただし Vue の `watch` は監視対象が一つで短く読めるなら `watch(execution.completion,` のように最初の引数を同行へ置き、callback / options から改行してよい。複数 source の配列や長い getter へ強制しない。
 
+関数の return type が長く、宣言全体を一行で追いにくい場合は、`():` の直後で改行して型を追加4 spacesの continuation として記述してよい。これを全ての戻り値型へ機械的に適用しない。型パラメータや tuple 自体の改行は、型の構造・入れ子を判別しやすい位置を優先する。
+
+```ts
+export function useCostEstimateCreateUseCase():
+    CommandUseCase<[input: CostEstimateInput], CostEstimate> {
+
+  return new CostEstimateCreateUseCase(useCostEstimateRepository())
+}
+```
+
 ### Array / method chains
 
 `map` / `filter` / `find` / `some` 等の chain は、長さと操作のまとまり・リズムを見て改行する。
 起点が短い（4文字以内程度）場合は最初の呼び出しを同行に置き、次の操作から `.` / `?.` の前で改行してよい。
 4文字は機械的なしきい値ではなく、長い引数や callback があれば最初から改行してよい。
 短い単独の property access を一律に改行せず、callback 内も外側と内側の操作を追えるようにする。
+`plan.visits` のような短い連続 property access は一つの receiver として保ち、長い chain は `.some` / `.find` 等の操作の直前で改行すると読み取りやすい。receiver を `plan` と `.visits` に機械的に分断しない。
 
 Zod Schema は `z.string()` / `z.object(...)` / `z.iso.date()` 等の型の入口をひとまとまりにする。
 `z.string().min(1)` 等の短い定義は一行を基本にし、長い検証や複数の検証は型の入口の次から改行する。
@@ -384,6 +395,32 @@ export interface QueryExecution<Data> {
 }
 ```
 
+### Named Companion Object と Named Constant Set の余白
+
+`CostEstimate` / `Money` / `BudgetMapper` のような、**名前付き Concept に属する複数の Operation を持つ Companion Object** は、構文上は object literal でも、操作の集合を宣言している。method の区切りが見える場合は opening brace の直後と method 間に空行を置いてよい。各 method body の空行は後述の Function Body Rule で個別に判断し、短い単一 Operation へ余白を強制しない。
+
+一方、`HttpMethod` / `HttpStatus` のような値のみを並べる **Named Constant Set** は、method body の余白ルールを適用しない。先頭 Property の前へ空行を機械的に追加せず、関連する Constant をまとまりとして読む。
+
+```ts
+export const Money = {
+
+    create(amount: number): Money {
+      return { amount, currency: CurrencyCode.JPY }
+    },
+
+    sum(values: readonly Money[]): Money {
+      // ...
+    },
+} as const
+
+export const HttpMethod = {
+    Get: 'GET',
+    Put: 'PUT',
+} as const
+```
+
+この区別は Domain / Application の Ownership や Conceptual Namespace に基づくものであり、任意の object literal に opening blank line を追加する一般規則ではない。
+
 ## 8. Function body spacing
 
 ### `if` / `else if` / `else` の明示的な Block
@@ -430,6 +467,20 @@ const message = error !== undefined
 ```
 
 これは条件演算子の使用そのものを禁止するものではない。多段にネストして条件分岐を読みにくくする場合は、条件を別の named expression に分離するか、`if` / `else` を検討する。1行に収まるかどうかを固定の文字数だけで判定せず、scanability を優先する。既存の `@stylistic/indent` では `ConditionalExpression` の alignment を Formatter に委ねているため、**この改行方針を ESLint で自動強制できているとは扱わない**。対象ファイルでの新規・変更部分から遵守し、無関係な一括改行は要求しない。
+
+### 長い複合条件の改行
+
+`if` / `return` 等の `&&` / `||` が長くなる場合は、左側の条件と演算子から始まる後続条件を分け、**`&&` / `||` を継続行の先頭**へ置くことを基本とする。特に独立した不変条件や Error 分類を並べる場合は、各条件を見つけやすくする。括弧によるグループ・短絡評価・評価順を改行のために変更しない。短い単一行の条件式を一律に展開しない。
+
+```ts
+if (typeof name !== 'string'
+    || name.trim().length === 0
+    || name.trim().length > 120) {
+  throw new DomainInvariantError('invalid-name', 'Invalid name.')
+}
+```
+
+`if` body が一つの `throw` / `return` だけなら、改行した条件の長さだけを理由に opening brace 直後へ空行を追加しない。複数の処理段階がある場合は Function Body Rule に従う。
 
 
 Function declaration / method / constructor では、body が複数 statement / declaration / processing phase を持つなど一定の大きさになる場合、opening brace と最初の statement の間に空行を入れる。
@@ -890,6 +941,8 @@ template literal等の文字列内容やVue Template / CSSへこの規則を適�
 この規則は今後の新規作成・編集でも適用する。
 Objects の `Align on value` を現在の試用設定とし、複数行のobjectでは値の開始位置を揃える。
 これはpropertyの4-space indentとは別に、キーの長さに応じてコロンの後ろへ空白を加える整列である。
+
+長い `super({ ... })` や `return { ... }`、Conditional Spread の内側でも、**複数行 object literal の member は囲む `{` から追加4 spaces** を保つ。`if` / callback 等の通常の Block（追加2 spaces）と混同しない。複雑な nested object / conditional ternary は外側と内側の境界が読めるように改行するが、短い一行の object literal は維持してよい。
 
 通常のindent / spacing等は共有の.editorconfigを参照する。
 object literal / 型リテラルの4-space indentは、新規作成・編集でも記述・レビューで維持する。
