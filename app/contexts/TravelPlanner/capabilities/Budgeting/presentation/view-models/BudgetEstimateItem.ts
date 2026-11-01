@@ -37,10 +37,10 @@ export const BudgetEstimateItem = {
       }
 
       return {
-        id: estimate.id,
-        name: estimate.name,
-        amount: estimate.amount.amount,
-        association
+          id: estimate.id,
+          name: estimate.name,
+          amount: estimate.amount.amount,
+          association
       }
     },
 }

@@ -19,9 +19,9 @@ export class BudgetQueryError extends AppError {
 
   private constructor(code: BudgetQueryErrorCode, cause: unknown) {
     super({
-      message: 'BudgetQueryError: ' + code,
-      cause,
-      traceId: Errors.extractTraceId(cause)
+        message: 'BudgetQueryError: ' + code,
+        cause,
+        traceId: Errors.extractTraceId(cause)
     })
     this.code = code
   }
