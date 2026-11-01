@@ -4,11 +4,14 @@ import { ApiResponseSchemaContractError } from '~/support/Http/errors/ApiRespons
 import { ApiRequestSchemaContractError } from '~/support/Http/errors/ApiRequestSchemaContractError'
 import { HttpApiError } from '~/support/Http/errors/HttpApiError'
 import { DomainInvariantError } from '~/contexts/TravelPlanner/shared/errors/DomainInvariantError'
+import { HttpStatus } from '~/support/Http/HttpStatus'
+import { HttpRequestFailureStatus } from '~/contexts/TravelPlanner/shared/infrastructure/HttpRequestFailureStatus'
+import { BudgetPortErrorCode } from './BudgetPortErrorCode'
 
 /**
  * BudgetQueryError が公開する Port 固有の失敗分類。HTTP detail は Application へ流さない。
  */
-export type BudgetQueryErrorCode = 'not-found' | 'invalid-input' | 'invalid-response' | 'unavailable' | 'unexpected'
+export type BudgetQueryErrorCode = BudgetPortErrorCode
 
 /**
  * 複合取得 Port 固有の失敗。Repository の保存エラーとは区別し、下位 cause / trace を保つ。
@@ -32,22 +35,22 @@ export class BudgetQueryError extends AppError {
       return error
     }
     if (error instanceof ApiResponseSchemaContractError || error instanceof DomainInvariantError) {
-      return new BudgetQueryError('invalid-response', error)
+      return new BudgetQueryError(BudgetPortErrorCode.InvalidResponse, error)
     }
     if (error instanceof ApiRequestSchemaContractError || error instanceof RangeError) {
-      return new BudgetQueryError('invalid-input', error)
+      return new BudgetQueryError(BudgetPortErrorCode.InvalidInput, error)
     }
     if (error instanceof HttpApiError) {
-      if (error.status === 404) {
-        return new BudgetQueryError('not-found', error)
+      if (error.status === HttpStatus.NotFound) {
+        return new BudgetQueryError(BudgetPortErrorCode.NotFound, error)
       }
-      if (error.status === 400 || error.status === 409 || error.status === 422) {
-        return new BudgetQueryError('invalid-input', error)
+      if (HttpRequestFailureStatus.isInvalidInput(error.status)) {
+        return new BudgetQueryError(BudgetPortErrorCode.InvalidInput, error)
       }
-      if (error.status === undefined || error.status >= 500) {
-        return new BudgetQueryError('unavailable', error)
+      if (error.status === undefined || error.status >= HttpStatus.InternalServerError) {
+        return new BudgetQueryError(BudgetPortErrorCode.Unavailable, error)
       }
     }
-    return new BudgetQueryError('unexpected', error)
+    return new BudgetQueryError(BudgetPortErrorCode.Unexpected, error)
   }
 }

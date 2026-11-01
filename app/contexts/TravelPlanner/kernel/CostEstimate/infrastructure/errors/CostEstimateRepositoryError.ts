@@ -3,11 +3,22 @@ import { ApiResponseSchemaContractError } from '~/support/Http/errors/ApiRespons
 import { ApiRequestSchemaContractError } from '~/support/Http/errors/ApiRequestSchemaContractError'
 import { HttpApiError } from '~/support/Http/errors/HttpApiError'
 import { DomainInvariantError } from '~/contexts/TravelPlanner/shared/errors/DomainInvariantError'
+import { HttpStatus } from '~/support/Http/HttpStatus'
+import { HttpRequestFailureStatus } from '~/contexts/TravelPlanner/shared/infrastructure/HttpRequestFailureStatus'
 
 /**
  * CostEstimateRepositoryError が公開する Port 固有の失敗分類。HTTP detail は Application へ流さない。
  */
-export type CostEstimateRepositoryErrorCode = 'not-found' | 'invalid-input' | 'invalid-response' | 'unavailable' | 'unexpected'
+export const CostEstimateRepositoryErrorCode = {
+    NotFound:        'COST_ESTIMATE_NOT_FOUND',
+    InvalidInput:    'INVALID_COST_ESTIMATE_REQUEST',
+    InvalidResponse: 'INVALID_COST_ESTIMATE_RESPONSE',
+    Unavailable:     'COST_ESTIMATE_UNAVAILABLE',
+    Unexpected:      'COST_ESTIMATE_REPOSITORY_UNEXPECTED',
+} as const
+
+export type CostEstimateRepositoryErrorCode =
+    typeof CostEstimateRepositoryErrorCode[keyof typeof CostEstimateRepositoryErrorCode]
 
 /**
  * 見積 persistence の失敗。HTTP の詳細は cause に閉じ込め、UseCase が操作の意味へ変換する。
@@ -28,22 +39,22 @@ export class CostEstimateRepositoryError extends RepositoryError<CostEstimateRep
     }
 
     if (error instanceof ApiResponseSchemaContractError || error instanceof DomainInvariantError) {
-      return new CostEstimateRepositoryError('invalid-response', error)
+      return new CostEstimateRepositoryError(CostEstimateRepositoryErrorCode.InvalidResponse, error)
     }
     if (error instanceof ApiRequestSchemaContractError || error instanceof RangeError) {
-      return new CostEstimateRepositoryError('invalid-input', error)
+      return new CostEstimateRepositoryError(CostEstimateRepositoryErrorCode.InvalidInput, error)
     }
     if (error instanceof HttpApiError) {
-      if (error.status === 404) {
-        return new CostEstimateRepositoryError('not-found', error)
+      if (error.status === HttpStatus.NotFound) {
+        return new CostEstimateRepositoryError(CostEstimateRepositoryErrorCode.NotFound, error)
       }
-      if (error.status === 400 || error.status === 409 || error.status === 422) {
-        return new CostEstimateRepositoryError('invalid-input', error)
+      if (HttpRequestFailureStatus.isInvalidInput(error.status)) {
+        return new CostEstimateRepositoryError(CostEstimateRepositoryErrorCode.InvalidInput, error)
       }
-      if (error.status === undefined || error.status >= 500) {
-        return new CostEstimateRepositoryError('unavailable', error)
+      if (error.status === undefined || error.status >= HttpStatus.InternalServerError) {
+        return new CostEstimateRepositoryError(CostEstimateRepositoryErrorCode.Unavailable, error)
       }
     }
-    return new CostEstimateRepositoryError('unexpected', error)
+    return new CostEstimateRepositoryError(CostEstimateRepositoryErrorCode.Unexpected, error)
   }
 }

@@ -2,6 +2,8 @@ import { UseCaseError } from '~/framework/error/UseCaseError'
 import { DomainInvariantError } from '~/contexts/TravelPlanner/shared/errors/DomainInvariantError'
 import { Errors } from '~/support/Error/Errors'
 import { BudgetSettingRepositoryError } from '../../infrastructure/errors/BudgetSettingRepositoryError'
+import { BudgetPortErrorCode } from '../../infrastructure/errors/BudgetPortErrorCode'
+import { BudgetUseCaseErrorCode } from './BudgetUseCaseErrorCode'
 
 /**
  * 予算上限の設定の失敗を安全な Application Meaning へ変換する。
@@ -10,7 +12,7 @@ import { BudgetSettingRepositoryError } from '../../infrastructure/errors/Budget
 export class BudgetLimitSetUseCaseError extends UseCaseError {
 
   private constructor(
-      code: string,
+      code: BudgetUseCaseErrorCode,
       userMessage: string,
       cause: unknown
   ) {
@@ -22,29 +24,29 @@ export class BudgetLimitSetUseCaseError extends UseCaseError {
       return error
     }
     if (error instanceof DomainInvariantError || error instanceof RangeError
-        || (error instanceof BudgetSettingRepositoryError && error.code === 'invalid-input')) {
+        || (error instanceof BudgetSettingRepositoryError && error.code === BudgetPortErrorCode.InvalidInput)) {
       return new BudgetLimitSetUseCaseError(
-          'BUDGETLIMITSET_INVALID_INPUT',
+          BudgetUseCaseErrorCode.InvalidInput,
           '予算上限の設定に必要な入力を確認してください。',
           error
       )
     }
-    if (error instanceof BudgetSettingRepositoryError && error.code === 'not-found') {
+    if (error instanceof BudgetSettingRepositoryError && error.code === BudgetPortErrorCode.NotFound) {
       return new BudgetLimitSetUseCaseError(
-          'BUDGETLIMITSET_NOT_FOUND',
+          BudgetUseCaseErrorCode.NotFound,
           '対象の旅行プランまたは見積が見つかりません。',
           error
       )
     }
-    if (error instanceof BudgetSettingRepositoryError && (error.code === 'unavailable' || error.code === 'invalid-response')) {
+    if (error instanceof BudgetSettingRepositoryError && (error.code === BudgetPortErrorCode.Unavailable || error.code === BudgetPortErrorCode.InvalidResponse)) {
       return new BudgetLimitSetUseCaseError(
-          'BUDGETLIMITSET_UNAVAILABLE',
+          BudgetUseCaseErrorCode.Unavailable,
           '予算上限の設定ができませんでした。再試行してください。',
           error
       )
     }
     return new BudgetLimitSetUseCaseError(
-        'BUDGETLIMITSET_UNEXPECTED',
+        BudgetUseCaseErrorCode.Unexpected,
         '予算上限の設定ができませんでした。',
         error
     )

@@ -4,6 +4,7 @@ import { TravelPlanVisitId } from '../../../TravelPlan/domain/ids/TravelPlanVisi
 import { PlaceId } from '../../../Place/domain/ids/PlaceId'
 import { Money } from '../../../../shared/domain/Money'
 import { DomainInvariantError } from '../../../../shared/errors/DomainInvariantError'
+import { Strings } from '~/support/String/Strings'
 
 /**
  * Plan に必ず属する見積費用。実支出ではない。
@@ -29,9 +30,7 @@ export const CostEstimate = {
 
     parseName(name: string): string {
 
-      if (typeof name !== 'string'
-          || name.trim().length === 0
-          || name.trim().length > 120) {
+      if (!Strings.hasTrimmedLengthBetween(name, 1, 120)) {
 
         throw new DomainInvariantError('invalid-cost-estimate-name', 'Cost estimate name must contain 1 to 120 characters.')
       }

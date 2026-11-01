@@ -5,9 +5,11 @@
  * 未知の status も保持できるよう number のまま扱う。
  */
 export const HttpStatus = {
+    BadRequest:          400,
     NotFound:            404,
     Conflict:            409,
     UnprocessableEntity: 422,
+    InternalServerError: 500,
 } as const
 
 /**

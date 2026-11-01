@@ -863,6 +863,17 @@ Runtime Value と Type は同じ名前を使用してよい。
 
 Magic String や意味のある Anonymous Literal Union を必要以上にばらまかない。
 
+### Validation Syntax と Domain Invariant の Ownership
+
+`Uuids.isCanonicalV7(value)` や `Strings.hasTrimmedLengthBetween(value, min, max)` のような **domain-agnostic な判定処理**は Support へ置ける。一方、`TravelPlanId.isValid` / `CostEstimate.parseName` 等の Named Concept は、自分の受理条件、Brand、正規化結果、違反時の Error の意味を引き続き所有する。Support の汎用検証関数に Domain 固有の範囲値や Error Mapping を押し込まない。
+
+### Error Code と HTTP 分類
+
+同じ領域内で同じ Application Meaning を表す Error Code は、`as const` Object + 同名 Literal Union Type の Named Constant Set で共有し、**外部へ公開する Error Code の文字列は大文字の `UPPER_SNAKE_CASE`** に揃える。比較時にも文字列リテラルを散在させず、Named Constant を参照する。UseCase ごとの `from(...)` と userMessage、元の cause / traceId は各 Concrete Error が所有する。内部の Domain invariant kind や HTTP status と Application Error Code を無条件に同一視しない。
+
+`HttpStatus` は普遍的な HTTP status 数値を保持する。複数 Context Port が共有する「400 / 409 / 422 をこの API では入力拒否と見なす」といった**契約固有の分類**は、Support ではなく Context の Infrastructure 側で名前付き predicate として表現する。特に HTTP 409 は常に入力不正とは限らず、他の Repository へ分類を強制しない。
+
+
 ## 13. Concept-owned operations
 
 Operation が自然に Named Concept に属する場合は `Concept.operation()` を優先する。

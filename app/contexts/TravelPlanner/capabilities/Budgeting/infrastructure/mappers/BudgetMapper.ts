@@ -41,12 +41,23 @@ export const BudgetMapper = {
           ? undefined
           : remaining.amount < 0
 
-      if (setting.planId !== plan.id
-          || estimates.some(estimate => estimate.planId !== plan.id)
-          || new Set(estimates.map(estimate => estimate.id)).size !== estimates.length
-          || estimatedTotal.amount !== response.estimated_total.value
-          || (remaining?.amount ?? null) !== (response.remaining?.value ?? null)
-          || (isOverBudget ?? null) !== response.is_over_budget) {
+      // Transport Schema が保証しない所属・集合・集計の snapshot 整合性を確認する。
+      const settingBelongsToPlan = setting.planId === plan.id
+      const allEstimatesBelongToPlan = estimates.every(estimate => estimate.planId === plan.id)
+      const estimateIdsAreUnique = new Set(estimates.map(estimate => estimate.id)).size === estimates.length
+
+      const estimatedTotalMatches = estimatedTotal.amount === response.estimated_total.value
+      const remainingMatches = (remaining?.amount ?? null) === (response.remaining?.value ?? null)
+      const overBudgetMatches = (isOverBudget ?? null) === response.is_over_budget
+
+      const isConsistentSnapshot = settingBelongsToPlan
+          && allEstimatesBelongToPlan
+          && estimateIdsAreUnique
+          && estimatedTotalMatches
+          && remainingMatches
+          && overBudgetMatches
+
+      if (!isConsistentSnapshot) {
 
         throw new DomainInvariantError(
             'inconsistent-budget-response',

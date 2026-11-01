@@ -1,7 +1,8 @@
 import { UseCaseError } from '~/framework/error/UseCaseError'
 import { DomainInvariantError } from '~/contexts/TravelPlanner/shared/errors/DomainInvariantError'
 import { Errors } from '~/support/Error/Errors'
-import { CostEstimateRepositoryError } from '../../infrastructure/errors/CostEstimateRepositoryError'
+import { CostEstimateRepositoryError, CostEstimateRepositoryErrorCode } from '../../infrastructure/errors/CostEstimateRepositoryError'
+import { CostEstimateUseCaseErrorCode } from './CostEstimateUseCaseErrorCode'
 
 /**
  * 見積の削除の失敗を安全な Application Meaning へ変換する。
@@ -10,7 +11,7 @@ import { CostEstimateRepositoryError } from '../../infrastructure/errors/CostEst
 export class CostEstimateRemoveUseCaseError extends UseCaseError {
 
   private constructor(
-      code: string,
+      code: CostEstimateUseCaseErrorCode,
       userMessage: string,
       cause: unknown
   ) {
@@ -25,35 +26,35 @@ export class CostEstimateRemoveUseCaseError extends UseCaseError {
     if (error instanceof DomainInvariantError
         || error instanceof RangeError
         || (error instanceof CostEstimateRepositoryError
-            && error.code === 'invalid-input')) {
+            && error.code === CostEstimateRepositoryErrorCode.InvalidInput)) {
 
       return new CostEstimateRemoveUseCaseError(
-          'COSTESTIMATEREMOVE_INVALID_INPUT',
+          CostEstimateUseCaseErrorCode.InvalidInput,
           '見積の削除に必要な入力を確認してください。',
           error
       )
     }
     if (error instanceof CostEstimateRepositoryError
-        && error.code === 'not-found') {
+        && error.code === CostEstimateRepositoryErrorCode.NotFound) {
 
       return new CostEstimateRemoveUseCaseError(
-          'COSTESTIMATEREMOVE_NOT_FOUND',
+          CostEstimateUseCaseErrorCode.NotFound,
           '対象の旅行プランまたは見積が見つかりません。',
           error
       )
     }
     if (error instanceof CostEstimateRepositoryError
-        && (error.code === 'unavailable'
-            || error.code === 'invalid-response')) {
+        && (error.code === CostEstimateRepositoryErrorCode.Unavailable
+            || error.code === CostEstimateRepositoryErrorCode.InvalidResponse)) {
 
       return new CostEstimateRemoveUseCaseError(
-          'COSTESTIMATEREMOVE_UNAVAILABLE',
+          CostEstimateUseCaseErrorCode.Unavailable,
           '見積の削除ができませんでした。再試行してください。',
           error
       )
     }
     return new CostEstimateRemoveUseCaseError(
-        'COSTESTIMATEREMOVE_UNEXPECTED',
+        CostEstimateUseCaseErrorCode.Unexpected,
         '見積の削除ができませんでした。',
         error
     )
