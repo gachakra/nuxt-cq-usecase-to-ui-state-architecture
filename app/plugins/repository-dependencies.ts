@@ -14,6 +14,8 @@ import { registerTravelPlanVisitRepository } from '~/contexts/TravelPlanner/kern
  *
  * Nuxtがclient appごと、SSRではrequestごとにpluginを実行するため、Repository instanceを
  * module scopeで共有せずにapplication-level injectionとして利用できる。
+ * Budgeting だけは採用済みの限定例外として、同じ BudgetHttpApi を二つの独立 Port へ登録する。
+ * 各 Provider の InjectionKey と、UseCase から見える依存契約は分離したまま維持する。
  */
 export default defineNuxtPlugin((nuxtApp) => {
 
@@ -25,7 +27,15 @@ export default defineNuxtPlugin((nuxtApp) => {
   registerCostEstimateRepository(vueApp, publicConfig)
   // Domain Repository と Application Read Port は独立した契約だが、HTTP Adapter は共有する。
   const budgetHttpApi = new BudgetHttpApi(createHttpApiClient())
-  registerBudgetSettingRepository(vueApp, publicConfig, budgetHttpApi)
-  registerBudgetQuery(vueApp, publicConfig, budgetHttpApi)
+  registerBudgetSettingRepository(
+      vueApp,
+      publicConfig,
+      budgetHttpApi
+  )
+  registerBudgetQuery(
+      vueApp,
+      publicConfig,
+      budgetHttpApi
+  )
   registerTravelPlanVisitRepository(vueApp, publicConfig)
 })

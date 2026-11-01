@@ -93,6 +93,8 @@ TravelPlan の Create / Edit は共通 Form を使い、選択に既存 Visit ID
 
 Budget Page は見積 Form と上限 Form を Page instance ごとに所有する。Query は表示用 snapshot、Form は未保存入力であり、別操作の成功後 refresh で編集中の入力を暗黙破棄しない。削除済み Visit の関連を保つ編集では関連 field を省略し、明示解除は Form companion から Application changes に変換する。表示用の関連文言・金額表記は Presentation が所有する。
 
+上限 Form は、初回取得・未編集時の取得成功・自身の保存成功で値を採用する。PageModel は最後に Form へ実際に適用した raw 文字列を基準として保持し、現入力が基準と同じなら再取得した最新設定へ追従する。空欄（未設定）と `0` は区別し、基準と異なる入力は無効値や別表記も含めて保持する。dirty 中に受信しただけの Query 値では基準を進めず、元の基準値へ戻した後の次回取得成功で最新設定を採用する。取得失敗では入力・基準とも変更しない。
+
 ## Concept-owned Presentation conversion（プレゼンテーション概念が所有する変換）
 
 ViewModel / Form にとって 標準的かつ一意な 純粋な変換 は 同名の companion object が所有してよい。

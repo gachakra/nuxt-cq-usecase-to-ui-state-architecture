@@ -16,8 +16,8 @@ import { Toast } from '~/ui/support/feedback/Toast'
 
 /**
  * Budget Page instance の複合 Query、4 Command、未保存入力と保存後同期を所有する。
- * Query は Plan ID / 画面用途ごとに分離する。Form は初回取得とその Form の保存成功でのみ同期し、
- * 他の見積操作・再取得・取得失敗によって編集中の値を暗黙に破棄しない。
+ * Query は Plan ID / 画面用途ごとに分離する。上限 Form は未編集なら再取得へ追従し、
+ * 見積・上限の編集中の値は他の操作・再取得・取得失敗によって暗黙に破棄しない。
  */
 export function useTravelPlanBudgetPageModel(planId: TravelPlanId) {
 
@@ -37,6 +37,8 @@ export function useTravelPlanBudgetPageModel(planId: TravelPlanId) {
   const editingEstimateId = ref<CostEstimateId>()
   const removeTargetId = ref<CostEstimateId>()
   const limitForm = ref<BudgetLimitForm>()
+  // 最後に Form へ実際に採用した raw 文字列。dirty 中に受信しただけの Query 値では進めない。
+  let appliedLimitAmount: string | undefined
 
   const overview = computed(() => budgetOverviewQuery.data.value)
   const estimateItems = computed(() => {
@@ -105,11 +107,16 @@ export function useTravelPlanBudgetPageModel(planId: TravelPlanId) {
     editingEstimateId.value = undefined
   }
 
+  function applyLimitForm(form: BudgetLimitForm): void {
+    limitForm.value = form
+    appliedLimitAmount = form.amount
+  }
+
   budgetOverviewQuery.watch({
       onDataUpdated(data) {
-        // SSR / hydration の初回観測も同じ同期。別 Command の refresh は dirty Form を保持する。
-        if (limitForm.value === undefined) {
-          limitForm.value = BudgetLimitForm.fromSetting(data.setting)
+        // SSR / hydration も同じ同期。採用値へ戻した入力は未編集とみなし、次の取得成功で追従する。
+        if (limitForm.value === undefined || limitForm.value.amount === appliedLimitAmount) {
+          applyLimitForm(BudgetLimitForm.fromSetting(data.setting))
         }
       },
       onFailure(error) {
@@ -163,7 +170,7 @@ export function useTravelPlanBudgetPageModel(planId: TravelPlanId) {
   })
   budgetLimitSetCommand.watch({
       onSuccess(setting) {
-        limitForm.value = BudgetLimitForm.fromSetting(setting)
+        applyLimitForm(BudgetLimitForm.fromSetting(setting))
         if (import.meta.client) {
           toast.success(setting.limit === undefined ? '予算上限を解除しました。' : '予算上限を保存しました。')
         }

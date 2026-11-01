@@ -274,6 +274,8 @@ providers/<xxxRepository>.ts
 
 Repository ごとに一 file とし、generic な `provider.ts` / `repositories.ts` へ複数 binding を集約しない。`repository-dependencies` Nuxt plugin は各 `registerXxxRepository(nuxtApp.vueApp, publicConfig)` を列挙する全 Repository registration の composition root とするが、具象 class や constructor dependency を知らない。各 Provider が current configuration に対応する具象を選択・生成し、Vue app ごとに binding するため、SSR request 間で instance を共有しない。`app.vue` に Context dependency registration を列挙しない。
 
+**PR #66 / Budgeting の限定例外:** `BudgetHttpApi` が `BudgetSettingRepository` と `BudgetQuery` を実装する具体構成では、同 Plugin が `createHttpApiClient()` と Adapter の生成を所有し、request / app instance ごとに一つの Adapter を両 Provider へ明示的に渡す。Provider は別々の private InjectionKey・registration・accessor を維持し、UseCase は必要な Port だけに依存する。`find` / `setLimit` と `findOverview` の Error 変換は Port ごとに区別し、Adapter / Client を module scope で共有しない。この採用済み構成だけを例外とし、他の Repository の具象生成や任意の複数 binding 集約を Plugin へ一般化しない。
+
 UI / PageModel は Repository や Provider object を直接参照せず、`useXxxUseCase()` から Application Operation を取得する。Repository accessor は UseCase / Capability composition から利用し、UI が UseCase boundary を bypass する標準経路にはしない。
 
 ### 4.2 Query

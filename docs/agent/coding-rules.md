@@ -847,11 +847,11 @@ Objects の `Align on value` を現在の試用設定とし、複数行のobject
 
 通常のindent / spacing等は共有の.editorconfigを参照する。
 object literal / 型リテラルの4-space indentは、新規作成・編集でも記述・レビューで維持する。
-補正が楽になる場合は `npm run format:indent` を任意で実行してよい。
+Repository全体を明示的に整形する場合は `npm run format:indent` を任意で実行してよい。少数の変更対象を補正する場合は、対象ファイルを指定したESLintを優先する。
 `npm run format:indent:check` は変更せずに確認する。ファイルを限定する場合は
 `npx eslint app/path/to/file.ts --fix` のように指定できる。
 毎回の実行、保存時の自動修正、Git hook、CIへの組み込みは要求しない。
-IntelliJの一括整形を再実行する必要はない。実行した場合は、最後にStylisticで内側4を復元する。
+IntelliJ CLIは必要なら1ファイルから使ってよい。使用の要否はファイル数ではなく、実行後のStylisticや個別調整も含む作業コストと品質で判断する。実行した場合は、最後にStylisticで内側4を復元する。
 
 `eslint.config.mjs` では `@stylistic/indent` 一つだけを有効にする。
 基本幅2に対して `ObjectExpression: 2`（倍率）を指定するため、内側は4 spacesになる。
@@ -864,6 +864,35 @@ VueはScriptを解析するparserだけを設定し、Template / Styleの整形�
 一律の上限ではない。意味的にまとまった140〜160文字程度の行や、長い import の一行表記を許容する。
 import は `{ name }`、object literal は `{ initial: 'server' }` のように内側へ空白を入れ、
 import を長さだけで自動分割しない。
+
+### ローカルFormattingにおけるIntelliJ CLIの利用
+
+**IntelliJ IDEAのCLI `format.sh` は、単体ファイルでも少数ファイルでも、必要なら積極的に利用してよい。**
+複数ファイルの自動整形だけに利用範囲を限定しない。既存の`.editorconfig`を使い、対象ファイルを明示して実行する。
+IntelliJ CLIは自動整形が有効な場合の第一候補だが、**ファイル数を機械的な使用条件にはしない。**
+
+使用するかどうかは、IntelliJ CLIの起動・対象指定・実行後のStylistic適用・個別の手動補正・
+差分確認まで含めた**作業全体のコストと品質**で判断する。
+たとえば単体ファイルでもIDE整形の方が効率的なら利用し、少数ファイルでStylisticや手動補正だけの方が
+速く正確ならCLIを省略してよい。都度の厳密なコスト計測や両方式の試行を求めるものではない。
+Agentによる大量の機械的な手動書換えを当然の第一手段にせず、無関係なRepository全体の一括整形もしない。
+
+- 実行前にWorking Treeと対象差分を確認し、他者や他Agentの未コミット変更を保護する。必要なら独立した検証用Cloneやファイルのコピーで試す。
+- macOSの既定のインストール例は`/Applications/IntelliJ IDEA.app/Contents/bin/format.sh`。
+  実際のインストール先・使用できるClientは確認する。CLIの`-allowDefaults`と、
+  必要に応じて`IDEA_PROPERTIES`でconfig / system / plugins / logを隔離した実行例は
+  [Formatting検証記録](reports/formatting-intellij-2026-10-29.md)を参照する。
+- IntelliJ CLIで整形した後は**対象範囲へStylisticを適用**し、object literal / 型リテラルの内側4-spaceを復元する。
+  少数・個別ファイルでは`npx eslint <file> --fix`のように対象を限定する。`npm run format:indent`は`eslint . --fix`でRepository全体を変更し得るため、全体が明示的な整形対象である場合に限る。
+  `npm run format:indent:check`は非変更の検証であり、自動整形の代替ではない。
+- `format.sh`もStylisticも、Vue Templateの属性選択・本文Whitespaceや、全てのAlign on value・
+  意味的な改行を自動保証しない。出力Diffを確認し、必要な個別調整、再整形時の安定性、
+  変更されたUI Text/DOMの意味と必要なテスト・型検証を確かめる。
+- IDEがない、SandboxがCLIのSocket利用等を拒否する、または対象範囲では自動整形が不適切な場合は、
+  未許可の権限昇格や無理な一括実行を行わず、理由を示して限定的な手動編集など安全な代替を選ぶ。
+
+この手順は**自動整形が適切な場合の道具の選択基準**であり、
+IntelliJ CLIの毎回の実行を義務づけるものでも、Stylisticや人による最終判断を置き換えるものでもない。
 
 ### Compact bodies / control flow / CSS
 

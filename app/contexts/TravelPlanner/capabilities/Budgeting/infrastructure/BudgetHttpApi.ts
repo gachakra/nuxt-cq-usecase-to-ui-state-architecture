@@ -16,7 +16,7 @@ import { HttpMethod } from '~/support/Http/HttpMethod'
  * BudgetSetting の Domain Repository と BudgetOverview の Application Read Port を
  * 一つの HTTP Adapter で実現する。
  *
- * Port の責務 / 使用側の依存は混合しない。保存操作は BudgetSettingRepositoryError、
+ * Port の責務 / 使用側の依存は混合しない。find / setLimit は BudgetSettingRepositoryError、
  * 複合取得は BudgetQueryError へ変換し、各境界固有の Error semantics と cause を保持する。
  * Vue / Nuxt の Reactive State や CQ Execution に依存せず、Promise-based HTTP I/O のみを行う。
  */
@@ -24,6 +24,7 @@ export class BudgetHttpApi implements BudgetSettingRepository, BudgetQuery {
 
   public constructor(private readonly client: HttpApiClient) {}
 
+  /** 上限なしと Plan 不在を区別し、応答を Schema / Mapper / Plan identity の順に検証する。 */
   public async find(planId: TravelPlanId): Promise<BudgetSetting> {
     try {
       const response = await this.client.request(`/api/travel-plans/${encodeURIComponent(planId)}/budget/limit`, {
@@ -37,6 +38,7 @@ export class BudgetHttpApi implements BudgetSettingRepository, BudgetQuery {
     catch (error) { throw BudgetSettingRepositoryError.from(error) }
   }
 
+  /** undefined は明示解除。保存応答も取得と同じ boundary で検証する。 */
   public async setLimit(planId: TravelPlanId, limit: Money | undefined): Promise<BudgetSetting> {
     try {
       const response = await this.client.request(`/api/travel-plans/${encodeURIComponent(planId)}/budget/limit`, {
@@ -52,6 +54,7 @@ export class BudgetHttpApi implements BudgetSettingRepository, BudgetQuery {
     catch (error) { throw BudgetSettingRepositoryError.from(error) }
   }
 
+  /** 一つの Server snapshot を Application Output へ変換し、複合取得固有の失敗を保持する。 */
   public async findOverview(planId: TravelPlanId): Promise<BudgetOverview> {
     try {
       const response = await this.client.request(`/api/travel-plans/${encodeURIComponent(planId)}/budget`, {

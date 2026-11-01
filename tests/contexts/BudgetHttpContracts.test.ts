@@ -95,8 +95,16 @@ function resolveUseCases() {
       new CostEstimateHttpApi(client)
   )
   const budgetHttpApi = new BudgetHttpApi(client)
-  registerBudgetSettingRepository(app, config, budgetHttpApi)
-  registerBudgetQuery(app, config, budgetHttpApi)
+  registerBudgetSettingRepository(
+      app,
+      config,
+      budgetHttpApi
+  )
+  registerBudgetQuery(
+      app,
+      config,
+      budgetHttpApi
+  )
   return app.runWithContext(() => ({
       create:     useCostEstimateCreateUseCase(),
       update:     useCostEstimateUpdateUseCase(),

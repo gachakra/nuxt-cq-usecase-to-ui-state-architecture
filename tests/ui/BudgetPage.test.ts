@@ -238,6 +238,94 @@ describe('Budget Page', () => {
     expect((page.get('#budget-limit').element as HTMLInputElement).value).toBe('5000')
   })
 
+  it('updates untouched limit input after external changes, keeping unset distinct from zero', async () => {
+    const page = await mountPage()
+    expect((page.get('#budget-limit').element as HTMLInputElement).value).toBe('')
+
+    const changes = [[0, '0'], [1200, '1200'], [0, '0'], [undefined, ''], [2500, '2500'], [undefined, '']] as const
+    for (const [amount, expected] of changes) {
+      snapshot = { ...snapshot, setting: { planId, limit: amount === undefined ? undefined : Money.create(amount) } }
+      await page.get('button[aria-label="見積・予算を更新"]').trigger('click')
+      await flushPromises()
+      expect((page.get('#budget-limit').element as HTMLInputElement).value).toBe(expected)
+    }
+    expect(operations.limit).not.toHaveBeenCalled()
+    expect(operations.find).toHaveBeenCalledTimes(changes.length + 1)
+  })
+
+  it.each(['4500', '-1', '1.5', '9007199254740992', '01000', ' 1000 '])(
+      'preserves dirty raw limit input %j through successful refresh, failure and recovery',
+      async input => {
+        snapshot = { ...snapshot, setting: { planId, limit: Money.create(1000) } }
+        const page = await mountPage()
+        await page.get('#budget-limit').setValue(input)
+        snapshot = { ...snapshot, setting: { planId, limit: Money.create(2000) } }
+        await page.get('button[aria-label="見積・予算を更新"]').trigger('click')
+        await flushPromises()
+        expect((page.get('#budget-limit').element as HTMLInputElement).value).toBe(input)
+
+        operations.find.mockRejectedValueOnce(new Error('temporary failure'))
+        await page.get('button[aria-label="見積・予算を更新"]').trigger('click')
+        await flushPromises()
+        expect(page.text()).toContain('入力は保持しています')
+        snapshot = { ...snapshot, setting: { planId, limit: Money.create(3000) } }
+        await page.get('button[aria-label="見積・予算を更新"]').trigger('click')
+        await flushPromises()
+        expect((page.get('#budget-limit').element as HTMLInputElement).value).toBe(input)
+        expect(operations.limit).not.toHaveBeenCalled()
+      }
+  )
+
+  it('updates untouched limit input when a failed refresh recovers', async () => {
+    snapshot = { ...snapshot, setting: { planId, limit: Money.create(1000) } }
+    const page = await mountPage()
+    operations.find.mockRejectedValueOnce(new Error('temporary failure'))
+    await page.get('button[aria-label="見積・予算を更新"]').trigger('click')
+    await flushPromises()
+    expect(page.text()).toContain('入力は保持しています')
+
+    snapshot = { ...snapshot, setting: { planId, limit: Money.create(2000) } }
+    await page.get('button[aria-label="見積・予算を更新"]').trigger('click')
+    await flushPromises()
+    expect((page.get('#budget-limit').element as HTMLInputElement).value).toBe('2000')
+  })
+
+  it('follows the next refresh after dirty input is reverted to the last applied value', async () => {
+    snapshot = { ...snapshot, setting: { planId, limit: Money.create(1000) } }
+    const page = await mountPage()
+    await page.get('#budget-limit').setValue('1500')
+    snapshot = { ...snapshot, setting: { planId, limit: Money.create(2000) } }
+    await page.get('button[aria-label="見積・予算を更新"]').trigger('click')
+    await flushPromises()
+    expect((page.get('#budget-limit').element as HTMLInputElement).value).toBe('1500')
+
+    await page.get('#budget-limit').setValue('1000')
+    snapshot = { ...snapshot, setting: { planId, limit: Money.create(3000) } }
+    await page.get('button[aria-label="見積・予算を更新"]').trigger('click')
+    await flushPromises()
+    expect((page.get('#budget-limit').element as HTMLInputElement).value).toBe('3000')
+  })
+
+  it('adopts the saved canonical limit as the baseline for subsequent refreshes', async () => {
+    snapshot = { ...snapshot, setting: { planId, limit: Money.create(1000) } }
+    operations.limit.mockImplementationOnce(async (id, limit) => {
+      snapshot = { ...snapshot, setting: { planId: id, limit } }
+      return snapshot.setting
+    })
+    const page = await mountPage()
+    await page.get('#budget-limit').setValue(' 1500 ')
+    await page.get('.budget-page__limit-form').trigger('submit')
+    await flushPromises()
+    expect(operations.limit).toHaveBeenCalledWith(planId, Money.create(1500))
+    expect(operations.find).toHaveBeenCalledTimes(2)
+    expect((page.get('#budget-limit').element as HTMLInputElement).value).toBe('1500')
+
+    snapshot = { ...snapshot, setting: { planId, limit: Money.create(2000) } }
+    await page.get('button[aria-label="見積・予算を更新"]').trigger('click')
+    await flushPromises()
+    expect((page.get('#budget-limit').element as HTMLInputElement).value).toBe('2000')
+  })
+
   it('retains a removed Visit association while editing amount, then permits explicit unlink', async () => {
     const oldVisit = TravelPlanVisitId.parse('01a16700-0000-7000-8000-000000000004')
     snapshot = {

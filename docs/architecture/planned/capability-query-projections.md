@@ -148,3 +148,11 @@ QueryExecution の `key` は `data` だけでなく `error` / `status` / `pendin
 | CQ / Form | Budget 専用 Plan key、4 Commands、成功 completion ごとの refresh、初期化と保存成功以外は編集中入力を保持 | Query 結果の mirror や Command cache を追加せず、Form lifecycle は Page が所有 |
 
 Prototype の Store / Projection は同一 process の同期操作と defensive copy を使う。永続 DB transaction、認証、複数 process、同時編集の version 検査は実装していない。CostEstimate が Kernel、Budgeting が Capability であるという意味的 Owner と、Domain Repository / Application Read Port の分離は当初合意を維持する。
+
+### 上限 Form の再取得同期の追補（2026-11-01）
+
+別画面で上限が変わった後も未編集欄だけが古い値に残る不一致を防ぐため、最後に Form へ採用した raw 文字列と現入力が同じなら、取得成功時に最新設定へ追従する。dirty 中に受信した値で基準を進めず、無効値・別表記も保持する。自身の保存成功で Form と基準を更新し、編集中入力の保護と成功 completion ごとの refresh は維持する。現行契約は [Presentation / UI](../04-presentation-and-ui.md) に反映する。
+
+### HTTP Adapter の統合と DI 構成の追補（2026-11-02）
+
+Architect が採用した `15153ca` に合わせ、`BudgetHttpApi` が別々の Domain Repository / Application Read Port を実装し、Plugin が request / app instance ごとに同じ Adapter を両 Provider へ渡す。Port の分離は具象 class の一対一対応を要求しないため、重複する HTTP Adapter を統合しつつ、別 InjectionKey・UseCase の依存契約・Port 別 Error を維持する。既存の Provider 内具象生成を Default としたまま、Budgeting のこの構成だけを [Architecture Rules §4.1](../../agent/architecture-rules.md#41-usecase-composition--repository-di) の限定例外として同期する。
