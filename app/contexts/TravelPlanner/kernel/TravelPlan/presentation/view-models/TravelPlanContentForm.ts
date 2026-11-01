@@ -3,12 +3,13 @@ import { TravelPlanContentFormValidation } from '~/contexts/TravelPlanner/kernel
 import type { TravelPlanInput } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/dto/TravelPlanInput'
 import { DateTimes } from '~/support/DateTime/DateTimes'
 import { Strings } from '~/support/String/Strings'
-import type { PlaceId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/PlaceId'
+import type { TravelPlanVisitInput } from '../../domain/TravelPlanVisitInput'
+import type { TravelPlanUpdateInput } from '../../usecases/dto/TravelPlanUpdateInput'
 
 /**
  * Create / Edit がそれぞれ local に所有する、6つの基本項目と訪問予定の未保存入力。
  * Domain Content に Visit を含める意味ではなく、画面の一括保存範囲を表す。
- * ID / status は持たず、Transport DTO / Domain Content / persisted Draft ではない。
+ * Plan ID / status は持たず、既存 Visit ID は選択ごとに保持し、Transport DTO / Domain Content / persisted Draft ではない。
  * description は source の absence / undefined にかかわらず入力欄として構築する。
  */
 export interface TravelPlanContentForm {
@@ -25,7 +26,7 @@ export interface TravelPlanContentForm {
 
   highlights: string[]
 
-  placeIdsToVisit: PlaceId[]
+  visits: TravelPlanVisitInput[]
 }
 
 /**
@@ -40,13 +41,13 @@ export const TravelPlanContentForm = {
      */
     new(): TravelPlanContentForm {
       return {
-          title:           '',
-          destination:     '',
-          startDate:       '',
-          endDate:         '',
-          description:     '',
-          highlights:      [],
-          placeIdsToVisit: [],
+          title:       '',
+          destination: '',
+          startDate:   '',
+          endDate:     '',
+          description: '',
+          highlights:  [],
+          visits:      [],
       }
     },
 
@@ -63,13 +64,13 @@ export const TravelPlanContentForm = {
       }
 
       return {
-          title:           plan.title,
-          destination:     plan.destination,
-          startDate:       plan.startDate,
-          endDate:         plan.endDate,
-          description:     plan.description ?? '',
-          highlights:      [...plan.highlights],
-          placeIdsToVisit: plan.visits.map(visit => visit.placeId),
+          title:       plan.title,
+          destination: plan.destination,
+          startDate:   plan.startDate,
+          endDate:     plan.endDate,
+          description: plan.description ?? '',
+          highlights:  [...plan.highlights],
+          visits:      plan.visits.map(visit => ({ id: visit.id, placeId: visit.placeId })),
       }
     },
 
@@ -110,6 +111,15 @@ export const TravelPlanContentForm = {
      * 画面の保存は全編集項目を対象にする。description の空入力だけは内部の値なしに写す。
      * 空入力を対象外とはせず、own property を必ず作る。whitespace は一律 trim しない。
      */
+    toUpdateInput(form: TravelPlanContentForm): TravelPlanUpdateInput {
+
+      const { placeIdsToVisit: _places, ...content } = TravelPlanContentForm.toInput(form)
+      return { ...content, visits: form.visits.map(visit => ({ ...visit })) }
+    },
+
+    /**
+     * Create 専用の入力。全 Visit は新規であり persisted identity を送信しない。
+     */
     toInput(form: TravelPlanContentForm): TravelPlanInput {
       return {
           title:           form.title,
@@ -118,7 +128,7 @@ export const TravelPlanContentForm = {
           endDate:         form.endDate,
           description:     Strings.toUndefinedIfEmpty(form.description),
           highlights:      [...form.highlights],
-          placeIdsToVisit: [...form.placeIdsToVisit],
+          placeIdsToVisit: form.visits.map(visit => visit.placeId),
       }
     },
 } as const

@@ -173,7 +173,7 @@ app/
 
 ## 3. Context boundary
 
-最上位の Domain Boundary は Context。現在の Context は `TravelPlanner`、Kernel は `TravelPlan` / `Place`。
+最上位の Domain Boundary は Context。現在の Context は `TravelPlanner`、Kernel は `TravelPlan` / `Place` / `CostEstimate`、Capability は `Budgeting`。
 
 ```text
 Context
@@ -188,12 +188,13 @@ Kernel → Kernel は他 Kernel が所有する**必要な Domain Concept**へ�
 
 ### 3.1 Place / Visit — PR #44 の実装契約
 
-**既に実証した範囲**は TravelPlan → Place `PlaceId` 型と `parse/isValid` の Schema / Mapper 参照。Place → TravelPlan の逆依存と実行時循環は作らない。
+TravelPlan は Place の公開 ID / Domain 型を参照する。PR #66 の CostEstimate は Plan / Visit / Place の公開 ID を参照し、Budgeting は各 Kernel の公開 Concept を利用する。Provider / Infrastructure の Kernel 間依存、Kernel → Capability の逆依存と実行時循環は作らない。
 
 **2026-10-25 合意に基づく Domain / Application contract:**
 
 ```ts
 interface TravelPlanVisit {
+  readonly id: TravelPlanVisitId
   readonly travelPlanId: TravelPlanId
   readonly placeId: PlaceId
 }
@@ -206,17 +207,30 @@ interface TravelPlanInput {
   // title / destination / startDate / endDate / description? / highlights ...
   readonly placeIdsToVisit: readonly PlaceId[]
 }
+interface TravelPlanUpdateInput {
+  // title / destination / startDate / endDate / description? / highlights ...
+  readonly visits: readonly { id?: TravelPlanVisitId; placeId: PlaceId }[]
+}
 ```
 
-- `TravelPlanContent` は6基本情報を維持。`TravelPlan` が一つのプランの全訪問予定を所有。`TravelPlanVisit` を独立 Aggregate / Capability としない。現行 identity は `(travelPlanId, placeId)`。
+- `TravelPlanContent` は6基本情報を維持。`TravelPlan` が一つのプランの全訪問予定を所有。`TravelPlanVisit` を独立 Aggregate / Capability としない。PR #66 の identity は Server 発行 UUID v7 の `TravelPlanVisitId`。同一 Plan の重複 Place 禁止は維持し、重複 Visit ID も拒否する。
 - `TravelPlan.create(values: TravelPlan)` が各 Visit の親 ID 一致と、現 identity に限る同一 Place 重複禁止を検査して defensive copy。重複禁止は複数回訪問を将来永久禁止する規則ではない。raw title は UseCase 側で `TravelPlanTitle.parse(input.title)` を呼び出せる。
-- Create / Update Input は `placeIdsToVisit` を持ち、Create 時に Plan ID は不要。Create UI でも Visit を選べる。Create / Edit は **各一 Command・HTTP Request・Server-side 一保存単位**。全体 Update は Visit の置換後全リストを送り、空配列は全削除。title-only PATCH の意味は維持する。
-- Detail の Visit Add / Remove は個別 Command / POST / DELETE で即時反映する。個別保存が可能なことは別 Aggregate という意味ではない。Client の Content PUT + Visit API 連続送信を「一括保存」にしない。
+- Create Input は `placeIdsToVisit`、Update Input は `visits` を持つ。Create 時に Plan / Visit ID は不要。Create UI でも Visit を選べる。Create / Edit は **各一 Command・HTTP Request・Server-side 一保存単位**。全体 Update は Visit の置換後全リストを送り、空配列は全削除。既存 Visit は明示 ID で保持し、削除 ID の復活・別 Plan / Place への転用・Place からの暗黙照合は禁止する。title-only PATCH の意味は維持する。
+- Detail の Visit Add / Remove は個別 Command / POST / VisitId を指定する DELETE で即時反映する。個別保存が可能なことは別 Aggregate という意味ではない。Client の Content PUT + Visit API 連続送信を「一括保存」にしない。
 - Server は基本情報・全 Place を確定前に検証して、二つの Store があっても部分保存を起こさない。現行 Visit 重複 POST 409、全体 Create / PUT の重複 input 422、その他404等、raw path guard と Error cause を整合させる。
 - `app/contexts/TravelPlanner/shared/errors/DomainInvariantError.ts` を Context 共有 `AppError` 派生として実験導入し、`kernel/TravelPlan/domain/errors/TravelPlanInvariantError.ts` が固有 code と固定診断 message を所有。`TravelPlan.ts` は違反を判断し、UseCaseError は Concrete Domain Error を分類する。`shared/errors/RepositoryError.ts` は Repository Error に共通の cause / trace 継承だけを担い、各具体 RepositoryError の `from()` を共通化しない。Domain で invariant を判定し、Concrete UseCaseError で意味変換。`AppError / UseCaseError / UiError` は CQ Execution の一貫した Error Handling Framework に留める。
 - Query / Execution State を別 Ref へ二重保持せず、Create / Edit の未保存入力は Form として保持。Plan Output に visits を含め、Find / List / 個別 Visit Query の refresh / stale state と Reviewer の遅延 Visit 操作 → Save / navigation 競合を回帰テスト。
 
-Source of Truth: `docs/architecture/02-contexts-and-domain.md` / `05-transport-and-api-boundary.md` / `docs/plans/place-vertical-slice.md`。新たな Kernel 間依存や PR #43 Proposal の全面採用を無断で行わない。
+Source of Truth: `docs/architecture/02-contexts-and-domain.md` / `05-transport-and-api-boundary.md`。PR #44 の実装履歴は `docs/plans/place-vertical-slice.md` を参照し、VisitId 導入前の入力・削除 identity を現行契約と混同しない。新たな Kernel 間依存や PR #43 Proposal の全面採用を無断で行わない。
+
+### 3.2 Budgeting / CostEstimate — PR #66 の契約
+
+- `CostEstimate` は上限との比較なしでも成立する Kernel、`BudgetSetting` / `BudgetQuery` / `BudgetOverview` は予算管理を目的とする Capability が所有する。
+- Context shared の Money は JPY の非負・安全な整数。符号付き残額とは区別し、合計 overflow / 異通貨演算を拒否する。合計は見積から導出し永続化しない。
+- 見積は Plan 必須、Visit 関連は任意。関連は VisitId + 関連時点の PlaceId を保持し、Visit 削除で見積を cascade delete したり同 Place の新 Visit に再関連付けしたりしない。
+- Domain Repository と Application Read Port は別責務。`BudgetQuery.findOverview` が Application Output を返し、Domain Repository を Application へ逆依存させない。
+- 上限未設定と0円を区別し、上限があるときだけ残額・超過を導出する。超過は保存禁止条件にしない。
+- Budget Query は Plan / purpose ごとに state identity を分離。Command completion ごとに refresh し、Execution State を同じ意味の Ref へ mirror しない。未保存 Form の保持・明示解除は具体的 Presentation / Transport 契約で扱う。
 
 ## 4. CQ UseCases
 
@@ -259,6 +273,8 @@ providers/<xxxRepository>.ts
 ```
 
 Repository ごとに一 file とし、generic な `provider.ts` / `repositories.ts` へ複数 binding を集約しない。`repository-dependencies` Nuxt plugin は各 `registerXxxRepository(nuxtApp.vueApp, publicConfig)` を列挙する全 Repository registration の composition root とするが、具象 class や constructor dependency を知らない。各 Provider が current configuration に対応する具象を選択・生成し、Vue app ごとに binding するため、SSR request 間で instance を共有しない。`app.vue` に Context dependency registration を列挙しない。
+
+**PR #66 / Budgeting の限定例外:** `BudgetHttpApi` が `BudgetSettingRepository` と `BudgetQuery` を実装する具体構成では、同 Plugin が `createHttpApiClient()` と Adapter の生成を所有し、request / app instance ごとに一つの Adapter を両 Provider へ明示的に渡す。Provider は別々の private InjectionKey・registration・accessor を維持し、UseCase は必要な Port だけに依存する。`find` / `setLimit` と `findOverview` の Error 変換は Port ごとに区別し、Adapter / Client を module scope で共有しない。この採用済み構成だけを例外とし、他の Repository の具象生成や任意の複数 binding 集約を Plugin へ一般化しない。
 
 UI / PageModel は Repository や Provider object を直接参照せず、`useXxxUseCase()` から Application Operation を取得する。Repository accessor は UseCase / Capability composition から利用し、UI が UseCase boundary を bypass する標準経路にはしない。
 
@@ -564,10 +580,10 @@ status を含むため、Repository の Content 更新や HTTP PATCH の入力�
 本番の具体的な用途がない Domain の汎用部分更新 operation は、参考例だけのために先回りで追加しない。
 
 TravelPlan Repository は Create と既存 Content 全体の Update を分離する。
-`update(id, content: TravelPlanContent, placeIdsToVisit)` は渡した Content と全 Place ID を置換後の全値として扱い、
+`update(id, content: TravelPlanContent, visits)` は渡した Content と ID 付き全 Visit 入力を置換後の全値として扱い、
 description の省略 / undefined は既存の説明を消去する。部分変更の意味で Update を呼ばない。
 Infrastructure は必ず PUT body に description を出力して null / string へ写す。HTTP PUT の省略拒否は維持する。
-共通の `TravelPlanInput.description` も optional とし、UseCase / Mapper で own-property presence を要求しない。
+Create / Update の Application Input の `description` も optional とし、UseCase / Mapper で own-property presence を要求しない。
 
 ### 10.1 Persisted work-in-progress Draft
 

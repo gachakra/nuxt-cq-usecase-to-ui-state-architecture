@@ -1,3 +1,4 @@
+import { TravelPlanVisitId } from '../../domain/ids/TravelPlanVisitId'
 import { PlaceId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/PlaceId'
 import type { TravelPlanVisit } from '../../domain/TravelPlanVisit'
 import type { TravelPlanId } from '../../domain/ids/TravelPlanId'
@@ -8,6 +9,6 @@ import type { TravelPlanVisitResponse } from '../schemas/TravelPlanVisitResponse
  */
 export const TravelPlanVisitMapper = {
     toDomain(planId: TravelPlanId, response: TravelPlanVisitResponse): TravelPlanVisit {
-      return { travelPlanId: planId, placeId: PlaceId.parse(response.place_id) }
+      return { id: TravelPlanVisitId.parse(response.id), travelPlanId: planId, placeId: PlaceId.parse(response.place_id) }
     },
 } as const

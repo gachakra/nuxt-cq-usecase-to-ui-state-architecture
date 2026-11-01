@@ -19,7 +19,7 @@
 | テーマ | 次に確認したいこと | 現状・参照 |
 | --- | --- | --- |
 | Page / Route Name の集約 | Navigation 用の named route と `definePageMeta` の静的 name literal の一致を維持する | **実装済み**。`RouteName` と [Presentation and UI](../04-presentation-and-ui.md) を参照。Query Key は別責務 |
-| Query Key の命名整理 | Page Role / ID ごとの Query identity を明示し、cross-page error / data の共有範囲を維持する。Route Name と一対一に対応させない | Page に Query は複数あり得る（Edit Plan + Place, Detail Plan + Place）。Route 定数と同一設定ファイルへ強制統合しない。必要なら同じ近傍の独立責務 file |
+| Query Key の命名整理 | Page Role / ID ごとの Query identity を明示し、cross-page error / data / status の共有範囲を維持する。Route Name と一対一に対応させない | **PR #66 の BudgetOverview で具体化**。Plan / purpose ごとの key を使用し Detail / Edit から lifecycle を分離。特定 SHA の検証は PR Conversation を参照。RouteName と統合せず、汎用 Key DSL は導入しない |
 | Legacy `/travel-plan/edit` | 旧固定デモ ID redirect の廃止 | **削除済み**。旧 URL は新 Edit へ自動転送しない。現在の Edit は `/travel-plans/[id]/edit` |
 | TypeScript `exactOptionalPropertyTypes` | 採用する価値と影響範囲。Domain optional、Form/Input、`Partial`、explicit `undefined` と property absence の意味を型と runtime contract でどう扱うか | 現在の optional / PUT replacement の契約を先に確認。設定変更・一括修正は未決 |
 | Repository ライセンス・再利用方針 | Reference Implementation のライセンス、コード再利用の範囲、Framework/Support の別リポジトリ切り出しをどう扱うか | [PR #23 — reuse policy](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/23) が Open。LICENSE の付与は未決 |
@@ -59,6 +59,7 @@
 | --- | --- | --- |
 | UseCase 契約配置と Frontend Domain Rule | CQ 契約と Filesystem、共有 Application Input / Output、`useXxxUseCase.ts` の一ファイル構成、`domain/models` の要否、Domain Rule / Validation / Server Authorization の境界を検証する | [UseCase 契約の配置と Frontend Domain Rule の責務](usecase-contracts-and-frontend-domain-rules.md) は **Proposal / Under Review**。現行規約・実装はまだ変更しない |
 | Kernel / Capability の意味境界と進化 | Concept / Purpose の Ownership、Capability-first / Kernel-first、単一 Kernel の Capability、Kernel 間・Capability 間の依存、Find / Search / Repository の帰属、機能拡張・命名のパターンをレビューする | [Kernel / Capability の意味境界と進化パターン](kernel-capability-boundaries-and-evolution.md) は **Proposal / Under Review**。現行の実装規則はまだ変更しない |
+| 複合 Capability の Repository / Query Interface 併用 | Domain の取得・永続化用 Repository と、複数 Kernel の Domain を合成する Application Query Port の使い分けを検証する。**画面・参照用途に固有の取得結果のために既存 Domain を変更したくない場合にも有用**という動機を含むが、それだけを用途としない。PR #66 の `Budgeting` Capability（`TravelPlan` / `Place` / `CostEstimate` Kernel + `BudgetSetting`）で具体化。VisitId、見積合計、任意の上限、削除済み Visit 関連、Snapshot 整合を扱う | [Capability Query Projection 検討](capability-query-projections.md)。Find の Domain 拡張 / Output alias / Query Port は独立の選択肢。現行契約は [Contexts and Domain](../02-contexts-and-domain.md#budgeting--costestimatepr-66)、検証結果は PR #66 Conversation を参照 |
 | 実装済み Kernel と Capability の拡張 | `TravelPlan` と `Place` は独立 Kernel として実装済みで、`TravelPlanVisit` は TravelPlan が所有する。`RelatedPlace` 等の新たな概念が必要かは具体的な用途から判断し、**複数 Kernel を横断する Application Operation が実際に必要な場合**に Capability を検討する | [Contexts and Domain](../02-contexts-and-domain.md) の実装済み Place / Visit と Kernel / Capability 境界を維持 |
 | TravelPlan Find と関連 Place の派生 Domain | Domain `TravelPlanVisitWithPlace` / `TravelPlanWithPlaces`、既存 Repository.find、Find 専用 HTTP Response、Detail / Edit を整合。候補 PlaceList の失敗でも登録済み Visit 表示・削除を維持する。読み取り Port と Output の意味・表現は別々に選択できる | [Contexts and Domain](../02-contexts-and-domain.md) の2軸比較・将来の併用例と [Transport](../05-transport-and-api-boundary.md) の現行 Error / Schema 契約。追加候補は独立した PlaceList |
 | Place / Visit の追加機能 | Place 一覧取得、Plan への Visit 紐付け、Create / Edit 時の一括保存、Detail での Visit 追加・削除は実装済み。今後は地図表示・Place 検索等の未実装要件から小さい Vertical Slice と外部 API 依存の範囲を決める | [Contexts and Domain](../02-contexts-and-domain.md) の既存仕様を参照。外部 Provider の課金・API 連携・保存形式は未決で、導入を前提化しない |
@@ -110,7 +111,7 @@
 
 **H2 / H3 の用語:** 既存メモの「H2 アップデート」は Repository の H3 2 系移行と同じ意図の可能性があるが、正確な対象は着手時に確認する。異なる依存を同一テーマと決めつけない。
 
-**分割方針:** Formatting、Dev latency、Route Name / Query Key、Dependencies、Capability / Analytics、Query Data Mutation は、独立した責務・検証条件があるため無条件に一 PR へ束ねない。設計変更の根拠・テスト観測を残してから次の Vertical Slice へ進む。
+**分割方針:** Formatting、Dev latency、Dependencies、Capability / Analytics、Query Data Mutation は、独立した責務・検証条件があるため無条件に一 PR へ束ねない。設計変更の根拠・テスト観測を残してから次の Vertical Slice へ進む。
 
 ## 整理・着手の原則
 

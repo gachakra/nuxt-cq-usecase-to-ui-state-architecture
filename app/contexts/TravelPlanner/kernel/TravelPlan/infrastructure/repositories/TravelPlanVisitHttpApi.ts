@@ -49,9 +49,9 @@ export class TravelPlanVisitHttpApi implements TravelPlanVisitRepository {
   /**
    * 関係の削除だけを依頼する。204 は body を持たず、Domain object を生成しない。
    */
-  public async remove(planId: TravelPlanId, placeId: TravelPlanVisit['placeId']): Promise<void> {
+  public async remove(planId: TravelPlanId, visitId: TravelPlanVisit['id']): Promise<void> {
     try {
-      await this.httpClient.request(`${this.pathFor(planId)}/${encodeURIComponent(placeId)}`, {
+      await this.httpClient.request(`${this.pathFor(planId)}/${encodeURIComponent(visitId)}`, {
           method: HttpMethod.Delete,
       })
     }

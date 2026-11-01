@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import type { TravelPlanVisitWithPlace } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/TravelPlanVisitWithPlace'
 import type { Place } from '~/contexts/TravelPlanner/kernel/Place/domain/entities/Place'
+import type { TravelPlanVisitId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanVisitId'
 import type { PlaceId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/PlaceId'
 import Button from '~/ui/parts/Button.vue'
 
@@ -11,17 +12,17 @@ import Button from '~/ui/parts/Button.vue'
  * 追加成功時の選択解除はその Action の結果に従い、失敗時は選択を維持する。
  */
 const props = withDefaults(defineProps<{
-    visits: readonly TravelPlanVisitWithPlace[] | undefined
+    visits:          readonly TravelPlanVisitWithPlace[] | undefined
     availablePlaces: readonly Place[]
-    hasPlaceError: boolean
-    canAddVisits: boolean
-    canRetryPlaces: boolean
-    canAddVisit: (placeId: PlaceId | undefined) => boolean
-    canRemoveVisit: (placeId: PlaceId) => boolean
-    addVisit: (placeId: PlaceId) => Promise<boolean>
-    removeVisit: (placeId: PlaceId) => Promise<void>
-    retryPlaces: () => Promise<void>
-    headingLevel?: 'h2' | 'h3'
+    hasPlaceError:   boolean
+    canAddVisits:    boolean
+    canRetryPlaces:  boolean
+    canAddVisit:     (placeId: PlaceId | undefined) => boolean
+    canRemoveVisit:  (visitId: TravelPlanVisitId) => boolean
+    addVisit:        (placeId: PlaceId) => Promise<boolean>
+    removeVisit:     (visitId: TravelPlanVisitId) => Promise<void>
+    retryPlaces:     () => Promise<void>
+    headingLevel?:   'h2' | 'h3'
 }>(), { headingLevel: 'h3' })
 
 const selectedPlaceId = ref('')
@@ -80,7 +81,7 @@ async function addSelectedVisit(): Promise<void> {
           aria-label="訪問予定"
       >
         <li v-for="visit in visits"
-            :key="visit.placeId"
+            :key="visit.id"
         >
           <div class="plan-visits__place">
             <strong>{{ visit.place.name }}</strong>
@@ -90,8 +91,8 @@ async function addSelectedVisit(): Promise<void> {
               class="plan-visits__remove"
               type="button"
               :aria-label="`${visit.place.name}を訪問予定から削除`"
-              :disabled="!canRemoveVisit(visit.placeId)"
-              @click="removeVisit(visit.placeId)"
+              :disabled="!canRemoveVisit(visit.id)"
+              @click="removeVisit(visit.id)"
           >
             <span aria-hidden="true">×</span>
           </button>

@@ -1,3 +1,4 @@
+import { TravelPlanVisitId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanVisitId'
 // @vitest-environment happy-dom
 import { navigateTo, useAsyncData } from '#imports'
 import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
@@ -159,8 +160,9 @@ beforeEach(() => {
   repository = {
       list:   vi.fn(async () => [TravelPlan.create(stored)]),
       create: vi.fn(async (content, placeIds) => TravelPlan.create({
-          ...stored, ...content,
-          visits: placeIds.map(placeId => ({ travelPlanId: stored.id, placeId }))
+          ...stored,
+          ...content,
+          visits: placeIds.map(placeId => ({ id: TravelPlanVisitId.parse(placeId), travelPlanId: stored.id, placeId }))
       })),
       find:   vi.fn(async id => TravelPlan.createWithPlaces({
           ...stored,
@@ -174,8 +176,12 @@ beforeEach(() => {
         stored = TravelPlan.create({ ...stored, title })
         return TravelPlan.create(stored)
       }),
-      update: vi.fn(async (_id, content, placeIds) => {
-        const visits = placeIds.map(placeId => ({ travelPlanId: stored.id, placeId }))
+      update: vi.fn(async (
+          _id,
+          content,
+          inputs
+      ) => {
+        const visits = inputs.map(input => ({ id: input.id ?? TravelPlanVisitId.parse(input.placeId), travelPlanId: stored.id, placeId: input.placeId }))
         storedVisits.set(stored.id, visits)
         stored = TravelPlan.create({ ...content, id: stored.id, status: stored.status, visits })
         return TravelPlan.create(stored)
@@ -184,12 +190,12 @@ beforeEach(() => {
   storedVisits = new Map()
   placeRepository = { list: vi.fn(async () => places) }
   visitRepository = {
-      remove: vi.fn(async (planId, placeId) => {
-        storedVisits.set(planId, (storedVisits.get(planId) ?? []).filter(visit => visit.placeId !== placeId))
+      remove: vi.fn(async (planId, visitId) => {
+        storedVisits.set(planId, (storedVisits.get(planId) ?? []).filter(visit => visit.id !== visitId))
       }),
       list:   vi.fn(async planId => [...(storedVisits.get(planId) ?? [])]),
       add:    vi.fn(async (travelPlanId, placeId) => {
-        const visit = { travelPlanId, placeId }
+        const visit = { id: TravelPlanVisitId.parse(placeId), travelPlanId, placeId }
         storedVisits.set(travelPlanId, [...(storedVisits.get(travelPlanId) ?? []), visit])
         return visit
       }),
@@ -263,7 +269,11 @@ describe('操作可否と handler guard', () => {
     ['Plan 一覧', ListPage, '旅行プラン一覧を更新'],
     ['Place 一覧', PlacePage, '場所の一覧を更新'],
     ['Detail', DetailPage, '旅行プランを更新'],
-  ] as const)('%s は手動更新を一つ提供し、DOM 更新前の連打でも一度だけ取得する', async (_label, component, label) => {
+  ] as const)('%s は手動更新を一つ提供し、DOM 更新前の連打でも一度だけ取得する', async (
+      _label,
+      component,
+      label
+  ) => {
     const page = mountPage(component)
     await flushPromises()
     const operation = component === ListPage ? repository.list
@@ -313,7 +323,11 @@ describe('操作可否と handler guard', () => {
     ['Plan 一覧', ListPage, '旅行プラン一覧を更新'],
     ['Place 一覧', PlacePage, '場所の一覧を更新'],
     ['Detail', DetailPage, '旅行プランを更新'],
-  ] as const)('%s は初回失敗の Retry を DOM 更新前に連打しても一度だけ再取得する', async (_label, component, label) => {
+  ] as const)('%s は初回失敗の Retry を DOM 更新前に連打しても一度だけ再取得する', async (
+      _label,
+      component,
+      label
+  ) => {
     const initialFailure = new Error('private initial failure')
     if (component === ListPage) vi.mocked(repository.list).mockRejectedValueOnce(initialFailure)
     else if (component === PlacePage) vi.mocked(placeRepository.list).mockRejectedValueOnce(initialFailure)
@@ -408,7 +422,9 @@ describe('操作可否と handler guard', () => {
 describe('TravelPlan List / Create Page', () => {
   it.each([
     {
-        label:          'Plan List', component: ListPage, refreshLabel: '旅行プラン一覧を更新',
+        label:          'Plan List',
+        component:      ListPage,
+        refreshLabel:   '旅行プラン一覧を更新',
         visibleContent: () => stored.title,
         loadingLabel:   LoadingLabel.TravelPlanFetch,
         defer() {
@@ -418,7 +434,9 @@ describe('TravelPlan List / Create Page', () => {
         },
     },
     {
-        label:          'Place List', component: PlacePage, refreshLabel: '場所の一覧を更新',
+        label:          'Place List',
+        component:      PlacePage,
+        refreshLabel:   '場所の一覧を更新',
         visibleContent: () => places[0]!.name,
         loadingLabel:   LoadingLabel.PlaceFetch,
         defer() {
@@ -649,7 +667,7 @@ describe('Place 一覧と Detail の Visit composition', () => {
     const page = mountPage(DetailPage)
     await flushPromises()
     stored = TravelPlan.create({ ...stored, title: TravelPlanTitle.parse('更新後のプラン') })
-    storedVisits.set(stored.id, [{ travelPlanId: stored.id, placeId: places[0]!.id }])
+    storedVisits.set(stored.id, [{ id: TravelPlanVisitId.parse(places[0]!.id), travelPlanId: stored.id, placeId: places[0]!.id }])
 
     await findButton(page, '旅行プランを更新').trigger('click')
     await flushPromises()
@@ -663,7 +681,7 @@ describe('Place 一覧と Detail の Visit composition', () => {
   })
 
   it.each(['add', 'remove'] as const)('%s 成功後の Plan 同期を pending の旧 GET で捨てず、遅い旧 snapshot でも保存済み Visit を表示する', async (operation) => {
-    const visit = { travelPlanId: stored.id, placeId: places[0]!.id }
+    const visit = { id: TravelPlanVisitId.parse(places[0]!.id), travelPlanId: stored.id, placeId: places[0]!.id }
     if (operation === 'remove') storedVisits.set(stored.id, [visit])
     const page = mountPage(DetailPage)
     await flushPromises()
@@ -854,7 +872,7 @@ describe('Place 一覧と Detail の Visit composition', () => {
   })
 
   it('Edit は対応する Place のない Visit を勝手に消去せず、利用者の明示削除後に保存を許す', async () => {
-    storedVisits.set(stored.id, [{ travelPlanId: stored.id, placeId: places[0]!.id }])
+    storedVisits.set(stored.id, [{ id: TravelPlanVisitId.parse(places[0]!.id), travelPlanId: stored.id, placeId: places[0]!.id }])
     vi.mocked(placeRepository.list).mockResolvedValueOnce([])
     const page = mountPage(EditPage)
     await flushPromises()
@@ -871,7 +889,7 @@ describe('Place 一覧と Detail の Visit composition', () => {
   })
 
   it('Detail の × は即時削除し、Plan Query の再取得で候補へ戻す', async () => {
-    storedVisits.set(stored.id, places.map(place => ({ travelPlanId: stored.id, placeId: place.id })))
+    storedVisits.set(stored.id, places.map(place => ({ id: TravelPlanVisitId.parse(place.id), travelPlanId: stored.id, placeId: place.id })))
     const page = mountPage(DetailPage)
     await flushPromises()
     const remove = page.get<HTMLButtonElement>('button[aria-label="清水寺を訪問予定から削除"]')
@@ -891,7 +909,7 @@ describe('Place 一覧と Detail の Visit composition', () => {
   })
 
   it('削除中の追加・再削除を抑止し、失敗では元の一覧を保って再試行できる', async () => {
-    storedVisits.set(stored.id, [{ travelPlanId: stored.id, placeId: places[0]!.id }])
+    storedVisits.set(stored.id, [{ id: TravelPlanVisitId.parse(places[0]!.id), travelPlanId: stored.id, placeId: places[0]!.id }])
     const pending = Promise.withResolvers<void>()
     vi.mocked(visitRepository.remove).mockImplementationOnce(() => pending.promise)
     const page = mountPage(DetailPage)
@@ -921,7 +939,7 @@ describe('Place 一覧と Detail の Visit composition', () => {
   })
 
   it('削除成功後の refresh failure は Retry で復旧する', async () => {
-    storedVisits.set(stored.id, [{ travelPlanId: stored.id, placeId: places[0]!.id }])
+    storedVisits.set(stored.id, [{ id: TravelPlanVisitId.parse(places[0]!.id), travelPlanId: stored.id, placeId: places[0]!.id }])
     const page = mountPage(DetailPage)
     await flushPromises()
     vi.mocked(repository.find).mockRejectedValueOnce(new Error('private refresh failure'))
@@ -937,7 +955,7 @@ describe('Place 一覧と Detail の Visit composition', () => {
   })
 
   it('Edit 保存中は × の削除も開始できない', async () => {
-    storedVisits.set(stored.id, [{ travelPlanId: stored.id, placeId: places[0]!.id }])
+    storedVisits.set(stored.id, [{ id: TravelPlanVisitId.parse(places[0]!.id), travelPlanId: stored.id, placeId: places[0]!.id }])
     const update = Promise.withResolvers<TravelPlanWithPlaces>()
     vi.mocked(repository.update).mockImplementationOnce(() => update.promise)
     const page = mountPage(EditPage)
@@ -952,7 +970,7 @@ describe('Place 一覧と Detail の Visit composition', () => {
   })
 
   it('Edit の追加・削除は未保存で、基本情報と全 Place ID を一回の保存へ渡す', async () => {
-    storedVisits.set(stored.id, [{ travelPlanId: stored.id, placeId: places[0]!.id }])
+    storedVisits.set(stored.id, [{ id: TravelPlanVisitId.parse(places[0]!.id), travelPlanId: stored.id, placeId: places[0]!.id }])
     const page = mountPage(EditPage)
     await flushPromises()
     expect(page.get('[aria-label="訪問予定"]').text()).toContain('清水寺')
@@ -962,7 +980,7 @@ describe('Place 一覧と Detail の Visit composition', () => {
     await page.get('#visit-place').setValue(places[1]!.id)
     await findButton(page, '訪問予定に追加').trigger('click')
     expect(page.get('[aria-label="訪問予定"]').text()).toContain('伏見稲荷大社')
-    expect(storedVisits.get(stored.id)).toEqual([{ travelPlanId: stored.id, placeId: places[0]!.id }])
+    expect(storedVisits.get(stored.id)).toEqual([{ id: TravelPlanVisitId.parse(places[0]!.id), travelPlanId: stored.id, placeId: places[0]!.id }])
     expect(repository.update).not.toHaveBeenCalled()
     expect(visitRepository.add).not.toHaveBeenCalled()
     expect(visitRepository.remove).not.toHaveBeenCalled()
@@ -973,7 +991,7 @@ describe('Place 一覧と Detail の Visit composition', () => {
     expect(repository.update).toHaveBeenCalledExactlyOnceWith(
         stored.id,
         expect.objectContaining({ title: '未保存のプラン名' }),
-        [places[1]!.id],
+        [{ placeId: places[1]!.id }],
     )
     expect(stored.visits.map(visit => visit.placeId)).toEqual([places[1]!.id])
     expect(notifications.success).toHaveBeenCalledExactlyOnceWith('保存しました。')
@@ -981,7 +999,7 @@ describe('Place 一覧と Detail の Visit composition', () => {
   })
 
   it.each(['add', 'remove'] as const)('Edit では遅延した個別 %s を開始せず、一括保存完了まで遷移しない', async (operation) => {
-    storedVisits.set(stored.id, [{ travelPlanId: stored.id, placeId: places[0]!.id }])
+    storedVisits.set(stored.id, [{ id: TravelPlanVisitId.parse(places[0]!.id), travelPlanId: stored.id, placeId: places[0]!.id }])
     const individual = Promise.withResolvers<never>()
     vi.mocked(visitRepository.add).mockImplementationOnce(() => individual.promise)
     vi.mocked(visitRepository.remove).mockImplementationOnce(() => individual.promise)
@@ -1007,7 +1025,7 @@ describe('Place 一覧と Detail の Visit composition', () => {
     expect(repository.update).toHaveBeenCalledOnce()
 
     const ids = operation === 'add' ? places.map(place => place.id) : []
-    storedVisits.set(stored.id, ids.map(placeId => ({ travelPlanId: stored.id, placeId })))
+    storedVisits.set(stored.id, ids.map(placeId => ({ id: TravelPlanVisitId.parse(placeId), travelPlanId: stored.id, placeId })))
     update.resolve(TravelPlan.create({ ...stored, visits: storedVisits.get(stored.id)! }))
     await flushPromises()
     expect(notifications.success).toHaveBeenCalledExactlyOnceWith('保存しました。')
@@ -1121,7 +1139,7 @@ describe('Place 一覧と Detail の Visit composition', () => {
   })
 
   it('候補 PlaceList が失敗しても Find の登録済み Visit を表示・削除できる', async () => {
-    storedVisits.set(stored.id, [{ travelPlanId: stored.id, placeId: places[0]!.id }])
+    storedVisits.set(stored.id, [{ id: TravelPlanVisitId.parse(places[0]!.id), travelPlanId: stored.id, placeId: places[0]!.id }])
     vi.mocked(placeRepository.list).mockRejectedValueOnce(new Error('private candidates failure'))
     const page = mountPage(DetailPage)
     await flushPromises()
@@ -1206,7 +1224,7 @@ describe('Place 一覧と Detail の Visit composition', () => {
     const list = mountPage(PlacePage)
     await flushPromises()
     expect(list.find('[role="alert"]').exists()).toBe(true)
-    storedVisits.set(stored.id, [{ travelPlanId: stored.id, placeId: places[0]!.id }])
+    storedVisits.set(stored.id, [{ id: TravelPlanVisitId.parse(places[0]!.id), travelPlanId: stored.id, placeId: places[0]!.id }])
     const detail = mountPage(DetailPage)
     await flushPromises()
     expect(detail.get('[aria-label="訪問予定"]').text()).toContain('清水寺')
