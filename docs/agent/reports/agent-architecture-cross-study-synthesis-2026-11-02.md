@@ -43,12 +43,11 @@
 
 ### #66：実作業から得られた追加の観測
 
-- 対象の業務SessionはCoordinator 1、Developer 3、Designer 1、Reviewer 1。これに承認審査由来のguardian Session 15が付随する。guardianを15人の業務Agentとは数えない。
-- 観測Inputは **178,350,696**、うちCached Input **174,746,240**、Output **341,643**。Coordinator本人はInput **59,591,948**、Tool Calls **188**。全対象の本人Tool Callsは **663**。いずれもSession観測値であり、請求原価や純粋な実装コストではない。
-- Coordinatorの記録上の活動区間は合計 **約65分**。中断・再開による作業状態の再確認もあったが、全再開コストをToken単位で分離することはできない。
+- 2026年10月31日の対象作業区間について、業務SessionはCoordinator 1、Developer 3、Designer 1、Reviewer 1の計6 Session。これに承認審査由来のguardian 15 Sessionが付随し、**集計対象は計21 Session**。guardianを15人の業務Agentとは数えない。
+- 当該作業区間における21 Sessionの本人Usage集計（別途記録されたReviewerのコンテキスト圧縮Usage 1件を含む）は、Input **178,350,696**、うちCached Input **174,746,240**、Output **341,643**。Coordinator本人はInput **59,591,948**、トップレベルTool Calls **188**。**663 Tool Callsは業務6 Sessionの本人Call合計**で、guardianのTool Callsは0件。これらは当該区間の観測集計であり、請求原価や純粋な実装コストではない。
+- Coordinatorの記録上の**4つのtask区間の実時間合計は64分50秒（約65分）**。これは5分Bucketによる活動時間推定でも、全体の経過時間・純粋な推論時間でもない。中断・再開による作業状態の再確認もあったが、再開コストをToken単位で分離することはできない。
 - Designerは実画面の取消・削除後にFocusが適切に復帰しない問題を発見し、UI修正と回帰テストにつながった。ReviewerはAppError系統、Naming、FormattingなどのArchitecture／Coding契約上の問題を指摘した。
-- 初期に注入されたRootには旧Checkout由来の32KiB切断があった。一方、Coordinatorによる最新Ownerの明示取得やDeveloperによる実装Cloneへのmain統合も観測されている。**古い初期注入だけで、後続の規約適用不足のすべてを説明することはできない。**
-- Formattingでは、IntelliJ CLIの実行は観測されず、ESLint Stylistic・限定編集とAST／Vue Render比較を利用した。Template本文の改行に意味差が出る候補を採用しなかった事例があり、Formattingの合格条件は見た目やLintだけではない。
+- Formattingの修正・検証では、構文・Renderの意味保持を意識した比較も行われた。特にVue Templateの改行はRenderに影響し得るため、Formattingの合格条件は見た目やLintだけではない。
 - Early Reviewと最終候補で検証する価値は異なる。独立した欠陥発見には実益がある一方、候補Tree更新の前後に重なる検証・比較器作成・再開時の環境復元には改善余地がある。必要な再検証まで削減対象にしない。
 
 #66の集計値と10月27日の集計値は、作業規模、Role構成、観測窓、含まれる作業が異なる。Inputの倍率から「前回より非効率」「Multi-Agentが単独より高コスト」などを判定しない。
@@ -57,17 +56,17 @@
 
 ### 3.1 InstructionのDelivery・Discovery・Interpretation・Application・Verificationは別段階
 
-\`\`\`text
+```text
 初期Instructionが届く
   → 変更に関係するFormal Ownerを見つける
   → 本文・条件・例外・時点・Scopeを確認する
   → 実際のTask・変更候補へ適用する
   → 成果物と検証結果で遵守を確認する
-\`\`\`
+```
 
 これらを混同しない。Toolの検索HitやRead成功は、本文の必要範囲の取得・理解・適用を証明しない。巨大なTool出力が途中で切れた場合も、取得完了と扱わない。
 
-L0/L1の周辺文書の未取得、歴史的Inventoryの解釈誤り、#66で最新Ownerを参照しても残った修正指摘は、この区別を支持する。ただし「特定のRoot配置が原因」「新しい自動Rule Engineが必要」という因果までは示していない。
+L0/L1での周辺文書の未取得と歴史的Inventoryの解釈誤りは、取得・解釈・適用を区別する必要性を具体的に示す。#66の[公開Reviewer報告](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/66#pullrequestreview-5722024099)が示すのは、AppError・Naming・Formatting等の問題の発見と修正である。**各指摘と特定の正式規則本文の取得時点との前後関係は、この公開根拠だけでは確定しない。** また「特定のRoot配置が原因」「新しい自動Rule Engineが必要」という因果も示していない。
 
 ### 3.2 独立Roleには品質への具体的な寄与がある
 
@@ -103,7 +102,7 @@ Designerの実画面確認とReviewerのArchitecture契約検証は、実際に�
 
 ## 5. 次のVertical Sliceで行う軽量観測
 
-次の **2〜3件程度の実際のVertical Slice** で、実装を目的とする通常のCoordinator運用を続けながら、問題が発生した場所だけを確認する。追加の大型実験や毎PRのIndependent Analyst起動を前提にしない。
+次の **2〜3件程度の実際のVertical Slice** で、実装を目的とする通常のCoordinator運用を続ける。対象PR／Sliceと完了・未検証状況を把握し、詳しい原因分析は問題が生じた箇所を中心に行う。問題が生じた作業だけを取り出して、全Sliceの品質傾向へ一般化しない。追加の大型実験や毎PRのIndependent Analyst起動を前提にしない。
 
 | 観点 | 最小限の観測 | どう使うか |
 | --- | --- | --- |
@@ -115,7 +114,7 @@ Designerの実画面確認とReviewerのArchitecture契約検証は、実際に�
 
 **実施方法:** 通常作業では既存のPR・Session・CI／Review記録を利用する。分析の必要性が生じた場合だけ、既存Collectorを使って対象Root集合・期間・Script Revisionを固定した非AI Snapshotを取得する。独立Analystが必要な場合もユーザーの明示起動を前提とし、Target実行と分析推論の測定Windowを分離する。新規Hook、恒常Monitoring、常駐Agent、専用DBは追加しない。
 
-**振り返り条件:** 2〜3件後、同種の再開・手戻り・不要な検証が繰り返されたかと、重大な欠陥を見落としていないかを確認する。再発がなければ現行方針を維持する。再発する場合だけ、責務／Handoff／既存規則のどの境界に問題があるかを調べ、局所的な改善を設計する。
+**振り返り条件:** 2〜3件後、同種の再開・手戻り・不要な検証が繰り返されたか、および判明している未解決・未検証リスクを確認する。通常の小さな問題が反復しなければ、原則として現行方針を維持する。一方、**重大な単発問題や権限・安全境界、重要なFormal Ownerの誤適用、明らかな高リスクの未検証事項**は再発を待たず個別評価する。問題が見つからなくても、未検出の不具合が存在しないと実証したことにはならない。改善が必要な場合は、まず責務／Handoff／既存規則の境界を確認して局所的に対処する。
 
 ## 6. 判断の限界と今後の位置づけ
 
