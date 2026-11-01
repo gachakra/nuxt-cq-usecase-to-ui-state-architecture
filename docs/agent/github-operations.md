@@ -127,7 +127,7 @@ GitHub の Draft / Ready / Merged は Pull Request の状態で表現する。
   Ready 判断、確定したレビュー結果や外部判断を必要とする議論は **PR conversation / review コメントで時系列に記録**する。
   ただし **Coordinator が委譲した Reviewer と Developer の途中の指摘・修正・再レビューの往復**は、
   原則 Agent Thread 内で扱い、往復ごとに GitHub へ投稿しない。担当 Review Scope の最終結果は
-  Reviewer 自身が専用 Bot で投稿する。単独 Reviewer チャットは従来どおり必要に応じて都度投稿してよい。
+  Reviewer 自身が専用 Bot で投稿する。単独 Reviewer チャットの通常PRレビューも投稿までを標準とし、相談専用の明示指示は除外する。
   検証結果は対象 commit SHA と実際に実行した環境を明記し、過去 head の実績を後続 head へ流用しない。
 - PR 本文から記録を案内したい場合は、具体的な review / コメントへのリンクまたは Conversation を参照先として示す。
   繰り返し「最新の結果」と書き換えなければならない本文にはしない。
