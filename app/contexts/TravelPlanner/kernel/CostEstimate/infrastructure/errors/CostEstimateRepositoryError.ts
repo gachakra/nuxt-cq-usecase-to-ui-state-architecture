@@ -23,13 +23,25 @@ export class CostEstimateRepositoryError extends RepositoryError<CostEstimateRep
   }
 
   public static from(error: unknown): CostEstimateRepositoryError {
-    if (error instanceof CostEstimateRepositoryError) return error
-    if (error instanceof ApiResponseSchemaContractError || error instanceof DomainInvariantError) return new CostEstimateRepositoryError('invalid-response', error)
-    if (error instanceof ApiRequestSchemaContractError || error instanceof RangeError) return new CostEstimateRepositoryError('invalid-input', error)
+    if (error instanceof CostEstimateRepositoryError) {
+      return error
+    }
+    if (error instanceof ApiResponseSchemaContractError || error instanceof DomainInvariantError) {
+      return new CostEstimateRepositoryError('invalid-response', error)
+    }
+    if (error instanceof ApiRequestSchemaContractError || error instanceof RangeError) {
+      return new CostEstimateRepositoryError('invalid-input', error)
+    }
     if (error instanceof HttpApiError) {
-      if (error.status === 404) return new CostEstimateRepositoryError('not-found', error)
-      if (error.status === 400 || error.status === 409 || error.status === 422) return new CostEstimateRepositoryError('invalid-input', error)
-      if (error.status === undefined || error.status >= 500) return new CostEstimateRepositoryError('unavailable', error)
+      if (error.status === 404) {
+        return new CostEstimateRepositoryError('not-found', error)
+      }
+      if (error.status === 400 || error.status === 409 || error.status === 422) {
+        return new CostEstimateRepositoryError('invalid-input', error)
+      }
+      if (error.status === undefined || error.status >= 500) {
+        return new CostEstimateRepositoryError('unavailable', error)
+      }
     }
     return new CostEstimateRepositoryError('unexpected', error)
   }

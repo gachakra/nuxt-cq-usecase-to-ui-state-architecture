@@ -24,6 +24,8 @@ export function registerBudgetQuery(
  */
 export function useBudgetQuery(): BudgetQuery {
   const dependency = inject(key)
-  if (dependency === undefined) throw new Error('BudgetQuery is not provided.')
+  if (dependency === undefined) {
+    throw new Error('BudgetQuery is not provided.')
+  }
   return dependency
 }

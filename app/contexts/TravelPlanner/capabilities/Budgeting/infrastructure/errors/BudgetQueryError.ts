@@ -23,13 +23,25 @@ export class BudgetQueryError extends AppError {
   }
 
   public static from(error: unknown): BudgetQueryError {
-    if (error instanceof BudgetQueryError) return error
-    if (error instanceof ApiResponseSchemaContractError || error instanceof DomainInvariantError) return new BudgetQueryError('invalid-response', error)
-    if (error instanceof ApiRequestSchemaContractError || error instanceof RangeError) return new BudgetQueryError('invalid-input', error)
+    if (error instanceof BudgetQueryError) {
+      return error
+    }
+    if (error instanceof ApiResponseSchemaContractError || error instanceof DomainInvariantError) {
+      return new BudgetQueryError('invalid-response', error)
+    }
+    if (error instanceof ApiRequestSchemaContractError || error instanceof RangeError) {
+      return new BudgetQueryError('invalid-input', error)
+    }
     if (error instanceof HttpApiError) {
-      if (error.status === 404) return new BudgetQueryError('not-found', error)
-      if (error.status === 400 || error.status === 409 || error.status === 422) return new BudgetQueryError('invalid-input', error)
-      if (error.status === undefined || error.status >= 500) return new BudgetQueryError('unavailable', error)
+      if (error.status === 404) {
+        return new BudgetQueryError('not-found', error)
+      }
+      if (error.status === 400 || error.status === 409 || error.status === 422) {
+        return new BudgetQueryError('invalid-input', error)
+      }
+      if (error.status === undefined || error.status >= 500) {
+        return new BudgetQueryError('unavailable', error)
+      }
     }
     return new BudgetQueryError('unexpected', error)
   }

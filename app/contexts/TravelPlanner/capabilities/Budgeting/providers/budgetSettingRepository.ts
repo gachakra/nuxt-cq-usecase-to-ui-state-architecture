@@ -24,6 +24,8 @@ export function registerBudgetSettingRepository(
  */
 export function useBudgetSettingRepository(): BudgetSettingRepository {
   const dependency = inject(key)
-  if (dependency === undefined) throw new Error('BudgetSettingRepository is not provided.')
+  if (dependency === undefined) {
+    throw new Error('BudgetSettingRepository is not provided.')
+  }
   return dependency
 }

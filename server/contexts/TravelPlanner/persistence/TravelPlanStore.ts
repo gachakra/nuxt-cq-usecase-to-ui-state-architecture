@@ -87,7 +87,9 @@ export const TravelPlanStore = {
         return undefined
       }
       assertPlaces(request.visits.map(visit => visit.place_id))
-      const retainedIds = request.visits.flatMap(visit => visit.id === undefined ? [] : [visit.id])
+      const retainedIds = request.visits.flatMap(visit => visit.id === undefined
+          ? []
+          : [visit.id])
       if (new Set(retainedIds).size !== retainedIds.length) {
         throw new TravelPlanVisitInvalidError()
       }

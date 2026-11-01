@@ -16,7 +16,9 @@ export const BudgetMapper = {
     toSetting(response: z.infer<typeof BudgetSettingResponseSchema>): BudgetSetting {
       return {
           planId: TravelPlanId.parse(response.plan_id),
-          ...(response.limit === null ? {} : { limit: Money.create(response.limit.value, response.limit.currency) }),
+          ...(response.limit === null
+              ? {}
+              : { limit: Money.create(response.limit.value, response.limit.currency) }),
       }
     },
     toOverview(response: z.infer<typeof BudgetOverviewResponseSchema>): BudgetOverview {
@@ -24,7 +26,12 @@ export const BudgetMapper = {
       const setting = BudgetMapper.toSetting(response.setting)
       const estimates = response.estimates.map(CostEstimateMapper.toDomain)
       const estimatedTotal = Money.sum(estimates.map(estimate => estimate.amount))
-      const remaining = setting.limit === undefined ? undefined : { amount: setting.limit.amount - estimatedTotal.amount, currency: estimatedTotal.currency }
+      const remaining = setting.limit === undefined
+          ? undefined
+          : {
+              amount: setting.limit.amount - estimatedTotal.amount,
+              currency: estimatedTotal.currency,
+            }
       const isOverBudget = remaining === undefined ? undefined : remaining.amount < 0
       if (setting.planId !== plan.id || estimates.some(estimate => estimate.planId !== plan.id)
           || new Set(estimates.map(estimate => estimate.id)).size !== estimates.length
@@ -38,7 +45,9 @@ export const BudgetMapper = {
           setting,
           estimates,
           estimatedTotal,
-          ...(remaining === undefined ? {} : { remaining, isOverBudget }),
+          ...(remaining === undefined
+              ? {}
+              : { remaining, isOverBudget }),
           historicalPlaces: response.historical_places.map(PlaceMapper.toDomain),
       }
     },

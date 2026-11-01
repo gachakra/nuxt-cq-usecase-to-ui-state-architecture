@@ -24,6 +24,8 @@ export function registerCostEstimateRepository(
  */
 export function useCostEstimateRepository(): CostEstimateRepository {
   const dependency = inject(key)
-  if (dependency === undefined) throw new Error('CostEstimateRepository is not provided.')
+  if (dependency === undefined) {
+    throw new Error('CostEstimateRepository is not provided.')
+  }
   return dependency
 }

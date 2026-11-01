@@ -69,26 +69,36 @@ const yenFormatter = new Intl.NumberFormat('ja-JP', { style: 'currency', currenc
 // Command completion 自体は抑止せず、Model が開始する必須 refresh / modal の解除を待つ。
 estimateRemoveCommand.watch({
     onSuccess() {
-      if (import.meta.client) removalFocus.value = 'list'
+      if (import.meta.client) {
+        removalFocus.value = 'list'
+      }
     },
     onFailure() {
-      if (import.meta.client) removalFocus.value = 'confirmation'
+      if (import.meta.client) {
+        removalFocus.value = 'confirmation'
+      }
     },
 })
 
 watch(
     [isBudgetPending, removalFocus],
     async ([busy, target]) => {
-      if (!import.meta.client || busy || target === undefined) return
+      if (!import.meta.client || busy || target === undefined) {
+        return
+      }
       // Child LoadingOverlay の post-flush dialog.close() と、inert / disabled の DOM 更新後に移動する。
       await nextTick()
-      if (isBudgetPending.value || removalFocus.value !== target) return
+      if (isBudgetPending.value || removalFocus.value !== target) {
+        return
+      }
 
       removalFocus.value = undefined
       const destination = target === 'list'
           ? estimateListHeading.value ?? queryFailure.value
           : removeConfirmation
-      if (destination?.isConnected) destination.focus()
+      if (destination?.isConnected) {
+        destination.focus()
+      }
     },
     { flush: 'post' }
 )
@@ -98,27 +108,37 @@ function formatYen(amount: number): string {
 }
 
 async function editEstimate(id: CostEstimateId): Promise<void> {
-  if (!canStartEdit(id)) return
+  if (!canStartEdit(id)) {
+    return
+  }
   startEdit(id)
   await nextTick()
   nameInput.value?.focus()
 }
 
 function requestRemoval(id: CostEstimateId, event: Event): void {
-  if (!canRemove(id)) return
+  if (!canRemove(id)) {
+    return
+  }
   removeTrigger = event.currentTarget as HTMLElement
   requestRemove(id)
 }
 
 async function cancelRemoval(): Promise<void> {
-  if (isBudgetPending.value) return
+  if (isBudgetPending.value) {
+    return
+  }
   cancelRemove()
   await nextTick()
-  if (!isBudgetPending.value && removeTrigger?.isConnected) removeTrigger.focus()
+  if (!isBudgetPending.value && removeTrigger?.isConnected) {
+    removeTrigger.focus()
+  }
 }
 
 async function confirmRemoval(id: CostEstimateId, event: Event): Promise<void> {
-  if (!canRemove(id) || removeTargetId.value !== id) return
+  if (!canRemove(id) || removeTargetId.value !== id) {
+    return
+  }
   removeConfirmation = event.currentTarget as HTMLElement
   await removeEstimate(id)
 }

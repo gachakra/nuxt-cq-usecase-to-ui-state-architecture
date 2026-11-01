@@ -18,7 +18,9 @@ export class BudgetLimitSetUseCaseError extends UseCaseError {
   }
 
   public static from(error: unknown): BudgetLimitSetUseCaseError {
-    if (error instanceof BudgetLimitSetUseCaseError) return error
+    if (error instanceof BudgetLimitSetUseCaseError) {
+      return error
+    }
     if (error instanceof DomainInvariantError || error instanceof RangeError
         || (error instanceof BudgetSettingRepositoryError && error.code === 'invalid-input')) {
       return new BudgetLimitSetUseCaseError(

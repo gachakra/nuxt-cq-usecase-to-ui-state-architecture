@@ -26,5 +26,7 @@ export const BudgetSettingStore = {
 } as const
 
 function assertPlan(planId: string): void {
-  if (TravelPlanStore.findById(planId) === undefined) throw new CostEstimateStoreError('plan-not-found', 'Travel plan was not found.')
+  if (TravelPlanStore.findById(planId) === undefined) {
+    throw new CostEstimateStoreError('plan-not-found', 'Travel plan was not found.')
+  }
 }

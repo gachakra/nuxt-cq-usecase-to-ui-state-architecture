@@ -18,7 +18,9 @@ export class CostEstimateUpdateUseCaseError extends UseCaseError {
   }
 
   public static from(error: unknown): CostEstimateUpdateUseCaseError {
-    if (error instanceof CostEstimateUpdateUseCaseError) return error
+    if (error instanceof CostEstimateUpdateUseCaseError) {
+      return error
+    }
     if (error instanceof DomainInvariantError || error instanceof RangeError
         || (error instanceof CostEstimateRepositoryError && error.code === 'invalid-input')) {
       return new CostEstimateUpdateUseCaseError(

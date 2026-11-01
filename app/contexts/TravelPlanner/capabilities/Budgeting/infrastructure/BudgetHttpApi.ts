@@ -32,7 +32,9 @@ export class BudgetHttpApi implements BudgetSettingRepository, BudgetQuery {
           responseSchema: BudgetSettingResponseSchema,
       })
       const setting = BudgetMapper.toSetting(response)
-      if (setting.planId !== planId) throw new DomainInvariantError('inconsistent-budget-setting-response', 'Response belongs to a different plan.')
+      if (setting.planId !== planId) {
+        throw new DomainInvariantError('inconsistent-budget-setting-response', 'Response belongs to a different plan.')
+      }
       return setting
     }
     catch (error) { throw BudgetSettingRepositoryError.from(error) }
@@ -48,7 +50,9 @@ export class BudgetHttpApi implements BudgetSettingRepository, BudgetQuery {
           responseSchema: BudgetSettingResponseSchema,
       })
       const setting = BudgetMapper.toSetting(response)
-      if (setting.planId !== planId) throw new DomainInvariantError('inconsistent-budget-setting-response', 'Response belongs to a different plan.')
+      if (setting.planId !== planId) {
+        throw new DomainInvariantError('inconsistent-budget-setting-response', 'Response belongs to a different plan.')
+      }
       return setting
     }
     catch (error) { throw BudgetSettingRepositoryError.from(error) }
@@ -62,7 +66,9 @@ export class BudgetHttpApi implements BudgetSettingRepository, BudgetQuery {
           responseSchema: BudgetOverviewResponseSchema,
       })
       const overview = BudgetMapper.toOverview(response)
-      if (overview.plan.id !== planId) throw new DomainInvariantError('inconsistent-budget-response', 'Response belongs to a different plan.')
+      if (overview.plan.id !== planId) {
+        throw new DomainInvariantError('inconsistent-budget-response', 'Response belongs to a different plan.')
+      }
       return overview
     }
     catch (error) { throw BudgetQueryError.from(error) }
