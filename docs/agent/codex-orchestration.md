@@ -142,12 +142,12 @@ Git Blob Transport の実 E2E（Blob Upload → Dispatch → Bot Commit / Push�
 
 ### 初回レビュー可能時の自動 Ready 化
 
-通常のdevelopment taskでは、**初回の実装候補と必要な検証が揃い、Reviewerに見せられると判断できた時点**で、Coordinatorは追加のユーザー承認を求めずDraft PRをReady for reviewへ変更する。PRを先に開いて実装前の未決事項を議論している間はDraftを維持してよい。Readyは初回Reviewの開始条件であり、レビュー指摘の解消・最終Review・Merge判断まで終わった状態を意味しない。
+通常のdevelopment taskでは、**初回のレビュー可能な成果物（実装・文書・設定・設計提案など）をPRに反映し、Reviewerに評価してもらえると判断した時点**で、Coordinatorは追加のユーザー承認を求めずDraft PRをReady for reviewへ変更する。実装前でも、具体的な設計・文書案そのものがレビュー可能ならReadyにできる。未決事項があるだけではDraftを維持しない。レビュー可能な案をまだ形成していない事前議論はDraftでよい。Readyは初回Reviewの開始条件であり、指摘の解消・最終Review・Merge判断まで終わった状態を意味しない。
 
-- 対象PR / Branch / HEAD SHAとtask association、初回レビュー対象の公開済み変更、実施したTest / Typecheck / Build、未検証事項、Ready前に必要と決めた事前レビュー・未決事項への対応を確認する。
+- 対象PR / Branch / HEAD SHAとtask association、レビュー可能な公開済み成果物、Scopeに必要な検証結果と未検証事項、PR本文等に示されたレビュー目的・未決の論点を確認する。文書・設計議論PRではApplication Test / Buildを一律のReady条件にしない。
 - Stage 変更は Reviewer / Designer へ委ねず、`AGENTS.md` の `GitHub development task pull request lifecycle` に従って Developer Bot の `ready-for-review` named operation を使用する。Workflow / identity / SHA guard を省略しない。
-- 初回の実装候補がまだレビュー可能でない、事前議論の未決事項・レビュー開始を妨げるBlockerや外部裁定待ちが残る、ユーザーがDraft維持を明示した場合はReadyにせず理由を報告する。Workflow失敗は別identityで迂回しない。
-- Ready後の通常のReview指摘への修正・再ReviewではReadyを維持する。重大な問題などで実質的にレビュー可能な状態を失った場合だけDraftへの変更を検討し、その理由を示す。
+- レビュー可能な成果物がまだない、レビュー開始を妨げる重大な不足・外部裁定待ちがある、またはユーザーがDraft維持を明示した場合はReadyにせず理由を報告する。レビューで判断する未決事項はDraft維持の理由にしない。Workflow失敗は別identityで迂回しない。
+- Ready後の通常のReview指摘への修正・再Review・未決事項の議論ではReadyを維持する。重大な問題などで実質的にレビュー可能な状態を失った場合だけDraftへの変更を検討し、その理由を示す。
 - Ready 化は Commit / Push の許可を拡大せず、**自動 Merge / APPROVE はしない**。最終報告には Ready 化の実施結果と対象 HEAD SHA を含める。
 
 Consultation-only では従来どおり PR lifecycle mutation を行わない。

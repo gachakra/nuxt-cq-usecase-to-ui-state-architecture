@@ -153,11 +153,11 @@ Development task → branch / commits → task-associated PR
 - Workflow は current repository のみを対象にし、既存 PR では明示された PR number、head / base repository、および渡された expected ref / SHA を検証する。task association の anchor として ref / SHA の少なくとも一方を要求し、helper は原則として双方を渡す。author の一致で task association を代替しない。
 - `create --title "<TITLE>" --body-file <FILE> [--draft] [--base <BRANCH>]`、`update-title <PR_NUMBER> --title "<TITLE>"`、`update-body <PR_NUMBER> --body-file <FILE>`、`<ready-for-review|convert-to-draft|close|reopen> <PR_NUMBER>` を使用する。body 更新は stdin からも渡してよい。
 - `--ref <BRANCH_NAME>` は workflow の実行 revision を選ぶ。task の expected head ref とは別概念であり、未 merge の Workflow の検証にも利用できる。
-- **Draft は、最初の実装候補がレビュー可能になるまでの作業・事前議論に使う。** PRを実装前に開き、設計方針・契約などの未決事項を議論する場合は、その時点でReadyにする必要はない。実装や検証を進めているだけでもReadyにしない。
-- **初回の実装候補が揃い、必要な検証を実施して担当Agentが「Reviewerに見せられる」と判断した段階で、ユーザーの追加指示を待たずにDraft PRを`ready-for-review`へ変更する。** Reviewerによる初回Review、レビュー指摘への修正、再Review、最終承認の完了をReadyの前提にしない。Coordinator運用ではCoordinatorが条件を確認し、許可されたDeveloper BotのPR lifecycle経路で実施させる。
-- Ready判定前に、初回レビュー対象の変更が対象PRのHEADに反映済みであること、必要なTest / Typecheck / Build等の結果と未検証事項を把握していること、Ready前に解決する必要のある設計上の未決事項・Blocking Issue・ユーザー判断待ちがないことを確認する。事前議論・事前レビューをReadyの前提として明示した場合、その必要な対応を済ませる。Readyはレビュー開始可能の宣言であり、変更の最終的な正しさやMerge可能の宣言ではない。
-- **Ready後の通常のReview → 指摘対応 → 再Reviewは、原則Readyのまま継続する。** 指摘・修正作業・再検証が発生したという理由だけでDraftへ戻さない。実質的にレビュー可能な状態を失った重大な未解決事項、実装方針の再検討などが必要なら`convert-to-draft`を検討し、その理由を報告する。
-- 最初の実装候補がまだレビュー可能でない、事前議論で未決事項が残る、レビュー開始を妨げるBlockerや外部裁定待ちがある場合はDraftを維持し、満たしていない条件を報告する。検証不可・Workflow失敗は成功と装わない。ユーザーが明示的にDraft維持を指定した場合はその指示を優先する。
+- **Draftは、レビュー可能な成果物をまだ示せない作業段階、または具体的なレビュー対象を形成するための事前議論に使用する。** 実装前にPRを開いて方針を相談する場合も、レビュー可能な提案がまだなければDraftでよい。未決事項が存在すること自体はDraft維持の条件ではない。
+- **初回のレビュー可能な成果物（実装、ドキュメント、設定、設計提案など）がPRのHEADへ反映され、担当AgentがReviewerによる評価を受けられると判断した段階で、ユーザーの追加指示を待たずにDraft PRを`ready-for-review`へ変更する。** 文書のみのPRなら、その文書案を公開した段階でReadyになり得る。Coordinator運用ではCoordinatorが条件を確認し、許可されたDeveloper BotのPR lifecycle経路で実施させる。
+- Ready判定前には、対象成果物が公開済みであること、Scopeに必要な検証の結果と未検証事項を把握していること、レビューの目的・主要な論点が説明できることを確認する。未決事項そのものをレビューして判断する場合は、それをPR本文等に明示してReadyにしてよい。意味のあるレビューができないほど成果物や判断材料が不足している場合に限りDraftを維持する。Readyはレビュー開始可能の宣言であり、最終的な正しさ・承認・Merge可能の宣言ではない。
+- **Ready後の通常のReview → 指摘対応 → 再Reviewや、レビューを通じた未決事項の議論は原則Readyのまま継続する。** 指摘・修正・議論が続くという理由だけでDraftへ戻さない。レビュー可能な状態を実質的に失った重大な方針変更・前提欠落などが生じた場合のみ`convert-to-draft`を検討し、理由を報告する。
+- レビュー可能な成果物がまだなく事前議論を要する場合、またはレビュー開始を妨げる重大な不足・外部裁定待ちがある場合はDraftを維持し、理由を報告する。検証不可・Workflow失敗を成功と装わない。ユーザーが明示的にDraft維持を指定した場合はその指示を優先する。
 - **Ready 化は Commit / Push の許可を代替しない。** PR ごとの明示的な Code Publication 許可を維持し、未公開の修正がある場合は Ready 化でその制約を迂回しない。Ready は Review を受けられる状態の宣言であり、APPROVE や Merge、最終採用判断を意味しない。Ready 化の結果と対象 HEAD SHA は最終報告に含める。
 - `close` / `reopen` はユーザーの明示的な依頼、または task lifecycle 上明確な要求がある場合のみ使用し、推測で行わない。PR / branch の削除は行わず、merged PR の state 変更は拒否する。
 - token 発行前に operation / non-secret input を検証する。installation token と private key は Actions 内だけで扱う。管理 token は `Pull requests: write` に加え、create の refs 参照には `Contents: read`、Ready / Draft には `Contents: write` をそれぞれの operation に限って要求する。他の管理操作には Contents 権限を付けない。いずれも既存 App permission 内に限定し、App permission 自体は追加しない。
