@@ -251,7 +251,7 @@ Domain-first な関連語順を揃え、UseCase / Query / Command と IDE 検索
 `can...` は操作可否に独自の意味がある場合に使う。既存の `isPending` を単に反転させるだけなら、
 統一感や将来の条件追加を理由に `canRefresh...` の別名を必ず作る必要はない。
 例えば manual refresh の禁止条件が Pending だけなら、template の `:disabled="isPlanPending"` と
-Action の `if (isPlanPending.value) return` が直接対応する形でもよい。
+Action の guard でも同じ `isPlanPending.value` を直接判定してよい。guard の body は 1 statement でも明示的な `{}` block にする。
 複数条件を組み合わせる、複数箇所で意味を共有する、手動操作と必須同期の Policy を区別する必要がある場合には
 `canRefreshPlan` 等の named predicate を設け、違いをコメントで説明する。
 単純 Alias のための `computed(() => execution.isPending.value)` を機械的に増やさず、必要なら元の Ref を参照する。
@@ -385,6 +385,53 @@ export interface QueryExecution<Data> {
 ```
 
 ## 8. Function body spacing
+
+### `if` / `else if` / `else` の明示的な Block
+
+TypeScript / JavaScript および Vue SFC の `<script>` / `<script setup>` では、`if` / `else if` / `else` の body は **1 statement でも必ず `{}` で囲む**。短い guard / early return / `throw` / 単独の function call も例外にしない。短さのために波括弧を省略するより、条件と処理範囲を明示することを優先する。
+
+```ts
+if (!canSave.value) {
+  return
+}
+
+if (setting.planId !== planId) {
+  throw new DomainInvariantError(
+      'inconsistent-budget-setting-response',
+      'Response belongs to a different plan.'
+  )
+}
+
+if (isReady) {
+  execute()
+} else {
+  reset()
+}
+```
+
+このルールは guard / early return の採用自体を制限しない。`if` 式ではない conditional (`condition ? a : b`)、Vue Template の `v-if`、型レベルの conditional には適用しない。既存の無関係なコードを一括整形する指示でもなく、新規・変更対象から適用する。
+
+**検査・移行:** 現行の `eslint.config.mjs` は Indent 調整を中心としており、この波括弧ルールを ESLint でまだ強制しない。将来 `curly: ['error', 'all']` を採用する場合、`for` / `while` / `do` にも適用される点、既存ソースと未マージ PR への影響を確認してから、対象コードの安全な自動修正・検証と同じ変更で有効化する。Lint のみ先行して既存の `format:indent:check` を失敗させない。
+
+### 条件（三項）演算子の改行
+
+TypeScript / JavaScript / Vue `<script>` では、三項演算子 `condition ? whenTrue : whenFalse` は **全体が十分短く、意味を一目で把握できる場合のみ** 1行を許容する。そうでなければ、原則として **`?` と `:` を各分岐の行頭に置き、条件・true 側・false 側を別行にする**。単純な式であっても長い名前や呼出引数で横に伸びるときは改行を優先する。
+
+```ts
+const label = isPending ? '保存中' : '保存'
+
+const associationLabel = estimate.visit === undefined
+    ? '旅行全体'
+    : `${place.name}への訪問予定`
+
+const message = error !== undefined
+    ? formatErrorMessage(error)
+    : getDefaultMessage()
+```
+
+これは条件演算子の使用そのものを禁止するものではない。多段にネストして条件分岐を読みにくくする場合は、条件を別の named expression に分離するか、`if` / `else` を検討する。1行に収まるかどうかを固定の文字数だけで判定せず、scanability を優先する。既存の `@stylistic/indent` では `ConditionalExpression` の alignment を Formatter に委ねているため、**この改行方針を ESLint で自動強制できているとは扱わない**。対象ファイルでの新規・変更部分から遵守し、無関係な一括改行は要求しない。
+
+### Function body 内の空行
 
 Function declaration / method / constructor では、body が複数 statement / declaration / processing phase を持つなど一定の大きさになる場合、opening brace と最初の statement の間に空行を入れる。
 
