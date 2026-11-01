@@ -26,9 +26,9 @@ import { TravelPlanVisitId } from '~/contexts/TravelPlanner/kernel/TravelPlan/do
 import { CostEstimateHttpApi } from '~/contexts/TravelPlanner/kernel/CostEstimate/infrastructure/repositories/CostEstimateHttpApi'
 import { CostEstimateRepositoryError } from '~/contexts/TravelPlanner/kernel/CostEstimate/infrastructure/errors/CostEstimateRepositoryError'
 import { CostEstimateMapper } from '~/contexts/TravelPlanner/kernel/CostEstimate/infrastructure/mappers/CostEstimateMapper'
-import { BudgetHttpQuery } from '~/contexts/TravelPlanner/capabilities/Budgeting/infrastructure/queries/BudgetHttpQuery'
-import { BudgetSettingHttpApi } from '~/contexts/TravelPlanner/capabilities/Budgeting/infrastructure/repositories/BudgetSettingHttpApi'
+import { BudgetHttpApi } from '~/contexts/TravelPlanner/capabilities/Budgeting/infrastructure/BudgetHttpApi'
 import { BudgetQueryError } from '~/contexts/TravelPlanner/capabilities/Budgeting/infrastructure/errors/BudgetQueryError'
+import { BudgetSettingRepositoryError } from '~/contexts/TravelPlanner/capabilities/Budgeting/infrastructure/errors/BudgetSettingRepositoryError'
 import { registerBudgetQuery } from '~/contexts/TravelPlanner/capabilities/Budgeting/providers/budgetQuery'
 import { registerBudgetSettingRepository } from '~/contexts/TravelPlanner/capabilities/Budgeting/providers/budgetSettingRepository'
 import { registerCostEstimateRepository } from '~/contexts/TravelPlanner/kernel/CostEstimate/providers/costEstimateRepository'
@@ -94,16 +94,9 @@ function resolveUseCases() {
       config,
       new CostEstimateHttpApi(client)
   )
-  registerBudgetSettingRepository(
-      app,
-      config,
-      new BudgetSettingHttpApi(client)
-  )
-  registerBudgetQuery(
-      app,
-      config,
-      new BudgetHttpQuery(client)
-  )
+  const budgetHttpApi = new BudgetHttpApi(client)
+  registerBudgetSettingRepository(app, config, budgetHttpApi)
+  registerBudgetQuery(app, config, budgetHttpApi)
   return app.runWithContext(() => ({
       create:     useCostEstimateCreateUseCase(),
       update:     useCostEstimateUpdateUseCase(),
@@ -245,15 +238,27 @@ describe('Client DTO / Mapper / Port boundary', () => {
     expect(failure.code).toBe('invalid-response')
     expect(failure.cause).toBeInstanceOf(Error)
   })
+  it('共有 HTTP Adapter は Repository / Query ごとに異なる Error を公開する', async () => {
+    const planId = TravelPlanId.parse(v7())
+    const budgetHttpApi = new BudgetHttpApi(new HttpApiClient(async () => ({ plan_id: 'invalid', limit: null })))
+
+    const repositoryFailure = await budgetHttpApi.find(planId).catch(error => error)
+    expect(repositoryFailure).toBeInstanceOf(BudgetSettingRepositoryError)
+    expect(repositoryFailure.code).toBe('invalid-response')
+
+    const queryFailure = await budgetHttpApi.findOverview(planId).catch(error => error)
+    expect(queryFailure).toBeInstanceOf(BudgetQueryError)
+    expect(queryFailure.code).toBe('invalid-response')
+  })
   it('集計値・Plan identityが矛盾する成功HTTP responseを受理しない', async () => {
     const plan = createPlan()
     const snapshot = BudgetOverviewProjection.find(plan.id)
     const malformed = { ...snapshot, estimated_total: money(1) }
-    const query = new BudgetHttpQuery(new HttpApiClient(async () => malformed))
+    const query = new BudgetHttpApi(new HttpApiClient(async () => malformed))
     const failure = await query.findOverview(TravelPlanId.parse(plan.id)).catch(error => error)
     expect(failure).toBeInstanceOf(BudgetQueryError)
     expect(failure.code).toBe('invalid-response')
-    const wrongPlan = new BudgetHttpQuery(new HttpApiClient(async () => snapshot))
+    const wrongPlan = new BudgetHttpApi(new HttpApiClient(async () => snapshot))
     expect((await wrongPlan.findOverview(TravelPlanId.parse(v7())).catch(error => error)).code).toBe('invalid-response')
   })
 })

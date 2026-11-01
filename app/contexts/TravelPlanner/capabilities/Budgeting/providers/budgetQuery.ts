@@ -2,7 +2,7 @@ import { inject } from 'vue'
 import type { App, InjectionKey } from 'vue'
 import type { PublicRuntimeConfig } from 'nuxt/schema'
 import type { BudgetQuery } from '../usecases/queries/BudgetQuery'
-import { BudgetHttpQuery } from '../infrastructure/queries/BudgetHttpQuery'
+import { BudgetHttpApi } from '../infrastructure/BudgetHttpApi'
 import { createHttpApiClient } from '~/support/Http/createHttpApiClient'
 
 const key: InjectionKey<BudgetQuery> = Symbol('BudgetQuery')
@@ -14,7 +14,7 @@ const key: InjectionKey<BudgetQuery> = Symbol('BudgetQuery')
 export function registerBudgetQuery(
     app: App,
     _config: PublicRuntimeConfig,
-    dependency: BudgetQuery = new BudgetHttpQuery(createHttpApiClient())
+    dependency: BudgetQuery = new BudgetHttpApi(createHttpApiClient())
 ): void {
   app.provide(key, dependency)
 }

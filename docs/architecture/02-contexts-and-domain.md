@@ -252,6 +252,8 @@ flowchart LR
 | `BudgetQuery` | Capability の Application Read Port。`findOverview(planId)` は Plan / Place / 設定 / 見積と集計を一つの取得操作で返す |
 | `BudgetOverview` | Application 用の plain snapshot。Domain Entity / HTTP DTO / UI ViewModel と区別する |
 
+`BudgetSettingRepository` と `BudgetQuery` は、それぞれ Domain の保存契約と Application の複合 Read Port として分離したまま維持する。一方、HTTP Adapter は `BudgetHttpApi implements BudgetSettingRepository, BudgetQuery` で共通化する。Nuxt Plugin は request / app instance ごとに同一 Adapter を両 Port へ登録する。UseCase の参照契約は混合せず、`find` / `setLimit` と `findOverview` の Error 変換も Port ごとに区別する。
+
 `estimatedTotal` は保存済み見積から導出し、別の保存値にしない。`remaining = limit - estimatedTotal` と `isOverBudget` は上限設定時のみ存在する。残額は負になり得る独立した符号付き表現であり、非負 Money の invariant を緩めない。0円の上限は設定ありとして扱う。
 
 Visit 関連を作成・変更するときは Server が同じ Plan の有効 Visit を検証する。Visit を削除しても見積と historical association は残り、合計にも含める。同じ Place を再追加した Visit は別 ID となり、古い見積を自動で関連付け直さない。変更しない historical association は部分更新で省略できる。関連先 Place を取得できれば名称を表示し、取得不能は「Place 削除済み」と断定しない。現行 Visit の必須 Place が欠落する場合は Find 同様に整合性エラーとする。

@@ -2,7 +2,7 @@ import { inject } from 'vue'
 import type { App, InjectionKey } from 'vue'
 import type { PublicRuntimeConfig } from 'nuxt/schema'
 import type { BudgetSettingRepository } from '../domain/repositories/BudgetSettingRepository'
-import { BudgetSettingHttpApi } from '../infrastructure/repositories/BudgetSettingHttpApi'
+import { BudgetHttpApi } from '../infrastructure/BudgetHttpApi'
 import { createHttpApiClient } from '~/support/Http/createHttpApiClient'
 
 const key: InjectionKey<BudgetSettingRepository> = Symbol('BudgetSettingRepository')
@@ -14,7 +14,7 @@ const key: InjectionKey<BudgetSettingRepository> = Symbol('BudgetSettingReposito
 export function registerBudgetSettingRepository(
     app: App,
     _config: PublicRuntimeConfig,
-    dependency: BudgetSettingRepository = new BudgetSettingHttpApi(createHttpApiClient())
+    dependency: BudgetSettingRepository = new BudgetHttpApi(createHttpApiClient())
 ): void {
   app.provide(key, dependency)
 }

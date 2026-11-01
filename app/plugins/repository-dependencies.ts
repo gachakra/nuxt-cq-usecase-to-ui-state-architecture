@@ -1,6 +1,8 @@
 import { registerCostEstimateRepository } from '~/contexts/TravelPlanner/kernel/CostEstimate/providers/costEstimateRepository'
 import { registerBudgetSettingRepository } from '~/contexts/TravelPlanner/capabilities/Budgeting/providers/budgetSettingRepository'
 import { registerBudgetQuery } from '~/contexts/TravelPlanner/capabilities/Budgeting/providers/budgetQuery'
+import { BudgetHttpApi } from '~/contexts/TravelPlanner/capabilities/Budgeting/infrastructure/BudgetHttpApi'
+import { createHttpApiClient } from '~/support/Http/createHttpApiClient'
 import { defineNuxtPlugin, useRuntimeConfig } from '#imports'
 
 import { registerTravelPlanRepository } from '~/contexts/TravelPlanner/kernel/TravelPlan/providers/travelPlanRepository'
@@ -21,7 +23,9 @@ export default defineNuxtPlugin((nuxtApp) => {
   registerTravelPlanRepository(vueApp, publicConfig)
   registerPlaceRepository(vueApp, publicConfig)
   registerCostEstimateRepository(vueApp, publicConfig)
-  registerBudgetSettingRepository(vueApp, publicConfig)
-  registerBudgetQuery(vueApp, publicConfig)
+  // Domain Repository と Application Read Port は独立した契約だが、HTTP Adapter は共有する。
+  const budgetHttpApi = new BudgetHttpApi(createHttpApiClient())
+  registerBudgetSettingRepository(vueApp, publicConfig, budgetHttpApi)
+  registerBudgetQuery(vueApp, publicConfig, budgetHttpApi)
   registerTravelPlanVisitRepository(vueApp, publicConfig)
 })
