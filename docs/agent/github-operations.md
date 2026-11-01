@@ -10,6 +10,18 @@
 
 ---
 
+## GitHubに保存する情報の保護（全Role共通）
+
+**ユーザーとの実行Session内の開示と、GitHubへの保存・将来の公開は別の境界**とする。現在PrivateのRepositoryでも、後日Public化、権限付与、外部連携等によって閲覧範囲が変わり得るため、同じ規則を適用する。Coordinator / Developer / Reviewer / Designer / Independent Analystを含め、GitHubへ内容を送るすべてのAgentが対象となる。
+
+- **保存対象を限定する:** Code、設定、Documentation、Commit Message、PR本文・差分、Issue / PR Comment、Review、Report、添付Artifact、Bot / Workflowの送信内容に、個人環境の絶対パス（ホーム・作業Clone・一時Worktree等）、Codex等のSession ID、Raw Session / Toolログ、ローカルログファイルの実パス、個人環境固有の識別子を意図せず含めない。API Key、Token、秘密鍵、認証情報などのSecretは公開しない。
+- **必要なEvidenceを失わず匿名化する:** Repository内の相対パス、公開して差し支えないCommit SHA、Role名、時刻や集計値、`<shared-checkout>` / `<verification-clone>`等の匿名ラベルで説明する。個人情報を含む絶対PathをMarkdown Link、引用、コードブロック、生成ファイル名等に埋め込んで再公開しない。原証拠と匿名ラベルの対応は許可されたローカルの非公開記録に留める。匿名化で検証に必要な意味が失われる場合は、公開せずユーザーに公開方法を相談する。
+- **Preflightの報告先:** 実際のWorktree絶対パス、Branch、HEAD、未コミット変更等をユーザーへ実行Session内で伝える既存のCheckout Preflightは維持する。その報告をGitHubのPR・Reportへそのまま複写しない。
+- **送信前検査の責務:** 編集・公開するAgent自身が、実際に送信する差分（Staged / Publication Patchと新規ファイルを含む）、Commit Message、PR / Review / Comment本文、生成物や添付対象を確認する。Repository全体の無差別なRawログ収集や、機密文字列の全文出力は検査方法として要求しない。`git diff --check`やTest成功だけでは情報漏洩検査の代替にならない。Coordinatorは委譲成果の受領時と公開完了報告時に、対象と公開内容の確認状況を照合する。Reviewerは自身が投稿するReviewを確認し、許可された独立Reviewの範囲で公開Diffへの懸念を指摘できる。
+- **誤掲載時:** 追加の転載を止め、該当する公開箇所・公開範囲・現行Branch履歴とGitHubに残る参照を区別してユーザーへ報告する。現Treeの伏せ字化やForce PushだけでGitHub上の旧Commit・PRイベントが完全に消えるとは扱わない。無断のBranch削除・History Rewrite・PR削除は行わず、対応方針の判断を求める。問題の文字列をGitHubのコメントやReportへ再掲しない。
+
+本節はGitHubへの保存・Publication境界の共通規則を所有する。AnalystのRaw Evidence保管、Quota Timeline、公開用集計の詳細は[Independent Analyst](analyst.md)と[Codex Metrics](codex-metrics.md)を引き続き適用する。既存のBot Identity、権限、Commit / Push承認、ReviewerのRead-only境界は変更しない。今回の事象の原因・Rule Routingの不足を踏まえた追加の改善はIndependent Analystの分析後に別途検討する。
+
 ## Designer PR の `update-branch` — 最新 `main` の取り込み専用
 
 Designer の通常の Patch / Commit / Push 操作では、`.github/`、`.codex/`、`scripts/`、ルート `AGENTS.md`、`docs/agent/` は引き続き**変更禁止**とする。この制限を緩めずに、**Designer がユーザーから操作許可を得た task に紐づく PR**について、GitHub が最新 `main` を PR Head へ取り込む Named Operation を許可する。**Task との関連・ユーザーの許可は呼出側の確認事項**であり、Workflow は PR author / Designer 所属を証明しない。Workflow が機械的に保証するのは同一 Repository、Base `main`、Open / 未 Merge、予約 Head Branch の拒否と、明示された Head Ref / SHA の一致である。

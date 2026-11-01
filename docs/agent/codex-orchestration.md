@@ -16,6 +16,8 @@
 - Working Treeの未コミット変更の有無。未追跡ファイルも確認し、他人・他Agentの作業を勝手に破棄しない。
 - 対象のPR / Remote Headとの同期状態、最新`main`を含むか、または意図的に別の基準Revisionを使用する理由。Remoteが更新されていない場合は取得時点を明示する。
 
+**情報開示の宛先を区別する。** 上記のWorktree絶対パスはユーザーとの実行Session内で確認するための情報であり、GitHubへ保存するPR本文・Review・Report・Commit等へ転載する指示ではない。公開する作業記録には相対パスや匿名のClone識別子を使い、全Role共通の送信前検査は[GitHub Operations](github-operations.md)の情報保護規則に従う。
+
 **通常の開発・実装では、作業開始前にLocalとRemoteのBranch/HEADを照合し、安全に同期したうえで、原則として最新`main`の変更を取り込んだ状態で着手する。** 単に最新`main`やRemoteを閲覧しただけで、作業Checkoutへ反映済みとは扱わない。最新`main`の先端（取得したSHA）が対象Branchの祖先にあるかを確認し、既に取り込み済みなら重複してMergeしない。
 
 比較実装、再現実験、特定RevisionのRegression調査、固定HEADでの独立Review等で、**ユーザーまたはタスクが別の基準Revisionを明示した場合は例外**とする。目的・基準SHA・最新`main`との差を開示し、無断で最新`main`へ更新しない。例外は指定されたTaskに限り、通常開発のDefaultを変更しない。
