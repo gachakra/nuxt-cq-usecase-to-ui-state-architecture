@@ -41,30 +41,7 @@ export const BudgetMapper = {
           ? undefined
           : remaining.amount < 0
 
-      // Transport Schema が保証しない所属・集合・集計の snapshot 整合性を確認する。
-      const settingBelongsToPlan = setting.planId === plan.id
-      const allEstimatesBelongToPlan = estimates.every(estimate => estimate.planId === plan.id)
-      const estimateIdsAreUnique = new Set(estimates.map(estimate => estimate.id)).size === estimates.length
-
-      const estimatedTotalMatches = estimatedTotal.amount === response.estimated_total.value
-      const remainingMatches = (remaining?.amount ?? null) === (response.remaining?.value ?? null)
-      const overBudgetMatches = (isOverBudget ?? null) === response.is_over_budget
-
-      const isConsistentSnapshot = settingBelongsToPlan
-          && allEstimatesBelongToPlan
-          && estimateIdsAreUnique
-          && estimatedTotalMatches
-          && remainingMatches
-          && overBudgetMatches
-
-      if (!isConsistentSnapshot) {
-
-        throw new DomainInvariantError(
-            'inconsistent-budget-response',
-            'Budget response does not describe one consistent plan snapshot.')
-      }
-
-      return {
+      const snapshot = {
           plan,
           setting,
           estimates,
@@ -72,7 +49,49 @@ export const BudgetMapper = {
           ...(remaining === undefined
               ? {}
               : { remaining, isOverBudget }),
+      }
+
+      assertConsistentBudgetSnapshot(snapshot, response)
+
+      return {
+          ...snapshot,
           historicalPlaces: response.historical_places.map(PlaceMapper.toDomain),
       }
     },
 } as const
+
+/**
+ * 同一 HTTP response に含まれる所属関係・ID 集合・集計値の整合性を検証する。
+ *
+ * Transport Schema だけでは検証できない複合 snapshot の consistency check であり、
+ * Domain Entity の独立した invariant / Policy へ昇格させない。
+ * 不一致は従来どおり DomainInvariantError として Mapper 境界で通知する。
+ */
+function assertConsistentBudgetSnapshot(
+    snapshot: Omit<BudgetOverview, 'historicalPlaces'>,
+    response: z.infer<typeof BudgetOverviewResponseSchema>
+): void {
+  const { plan, setting, estimates, estimatedTotal, remaining, isOverBudget } = snapshot
+
+  const settingBelongsToPlan = setting.planId === plan.id
+  const allEstimatesBelongToPlan = estimates.every(estimate => estimate.planId === plan.id)
+  const estimateIdsAreUnique = new Set(estimates.map(estimate => estimate.id)).size === estimates.length
+
+  const estimatedTotalMatches = estimatedTotal.amount === response.estimated_total.value
+  const remainingMatches = (remaining?.amount ?? null) === (response.remaining?.value ?? null)
+  const overBudgetMatches = (isOverBudget ?? null) === response.is_over_budget
+
+  const isConsistentSnapshot = settingBelongsToPlan
+      && allEstimatesBelongToPlan
+      && estimateIdsAreUnique
+      && estimatedTotalMatches
+      && remainingMatches
+      && overBudgetMatches
+
+  if (!isConsistentSnapshot) {
+    throw new DomainInvariantError(
+        'inconsistent-budget-response',
+        'Budget response does not describe one consistent plan snapshot.'
+    )
+  }
+}
