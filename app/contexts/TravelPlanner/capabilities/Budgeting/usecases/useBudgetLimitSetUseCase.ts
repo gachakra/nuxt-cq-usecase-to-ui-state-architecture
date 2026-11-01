@@ -28,6 +28,8 @@ class BudgetLimitSetUseCase implements CommandUseCase<[planId: TravelPlanId, lim
 /**
  * Provider-scoped Port を取得し、呼び出しごとに UseCase を構成する。
  */
-export function useBudgetLimitSetUseCase(): CommandUseCase<[planId: TravelPlanId, limit: Money | undefined], BudgetSetting> {
+export function useBudgetLimitSetUseCase():
+    CommandUseCase<[planId: TravelPlanId, limit: Money | undefined], BudgetSetting> {
+
   return new BudgetLimitSetUseCase(useBudgetSettingRepository())
 }

@@ -41,7 +41,9 @@ export class CostEstimateHttpApi implements CostEstimateRepository {
           requestSchema:  CostEstimateCreateRequestSchema,
           responseSchema: CostEstimateResponseSchema,
       })
+
       const estimate = CostEstimateMapper.toDomain(response)
+
       if (estimate.planId !== input.planId) {
         throw new DomainInvariantError('inconsistent-estimate-response', 'Created response belongs to a different plan.')
       }
@@ -59,6 +61,7 @@ export class CostEstimateHttpApi implements CostEstimateRepository {
           responseSchema: CostEstimateResponseSchema,
       })
       const estimate = CostEstimateMapper.toDomain(response)
+
       if (estimate.id !== id) {
         throw new DomainInvariantError('inconsistent-estimate-response', 'Updated response belongs to a different estimate.')
       }
@@ -68,7 +71,12 @@ export class CostEstimateHttpApi implements CostEstimateRepository {
   }
 
   public async remove(id: CostEstimateId): Promise<void> {
-    try { await this.client.request(`/api/cost-estimates/${encodeURIComponent(id)}`, { method: HttpMethod.Delete }) }
+    try {
+      await this.client.request(
+          `/api/cost-estimates/${encodeURIComponent(id)}`,
+          { method: HttpMethod.Delete }
+      )
+    }
     catch (error) { throw CostEstimateRepositoryError.from(error) }
   }
 }

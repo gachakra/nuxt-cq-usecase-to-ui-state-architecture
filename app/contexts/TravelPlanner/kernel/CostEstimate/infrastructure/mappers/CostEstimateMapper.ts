@@ -13,6 +13,7 @@ import type { CostEstimateResponseSchema } from '../schemas/CostEstimateSchemas'
  * transport の snake_case / null と Domain の branded ID / optional value を変換する。
  */
 export const CostEstimateMapper = {
+
     toDomain(response: z.infer<typeof CostEstimateResponseSchema>): CostEstimate {
       return CostEstimate.create({
           id:     CostEstimateId.parse(response.id),
@@ -29,6 +30,7 @@ export const CostEstimateMapper = {
               }),
       })
     },
+
     toCreateRequest(input: CostEstimateInput) {
       return {
           name:     input.name,

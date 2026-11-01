@@ -21,6 +21,7 @@ export class BudgetOverviewFindUseCaseError extends UseCaseError {
     if (error instanceof BudgetOverviewFindUseCaseError) {
       return error
     }
+
     if (error instanceof DomainInvariantError || error instanceof RangeError
         || (error instanceof BudgetQueryError && error.code === 'invalid-input')) {
       return new BudgetOverviewFindUseCaseError(

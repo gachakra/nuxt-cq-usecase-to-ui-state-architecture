@@ -14,29 +14,44 @@ export class CostEstimateCreateUseCaseError extends UseCaseError {
       userMessage: string,
       cause: unknown
   ) {
-    super({ code, userMessage, message: 'CostEstimateCreate failed: ' + code, cause, traceId: Errors.extractTraceId(cause) })
+    super({
+        code,
+        userMessage,
+        message: 'CostEstimateCreate failed: ' + code,
+        cause,
+        traceId: Errors.extractTraceId(cause)
+    })
   }
 
   public static from(error: unknown): CostEstimateCreateUseCaseError {
     if (error instanceof CostEstimateCreateUseCaseError) {
       return error
     }
-    if (error instanceof DomainInvariantError || error instanceof RangeError
-        || (error instanceof CostEstimateRepositoryError && error.code === 'invalid-input')) {
+
+    if (error instanceof DomainInvariantError
+        || error instanceof RangeError
+        || (error instanceof CostEstimateRepositoryError
+            && error.code === 'invalid-input')) {
+
       return new CostEstimateCreateUseCaseError(
           'COSTESTIMATECREATE_INVALID_INPUT',
           '見積の登録に必要な入力を確認してください。',
           error
       )
     }
-    if (error instanceof CostEstimateRepositoryError && error.code === 'not-found') {
+    if (error instanceof CostEstimateRepositoryError
+        && error.code === 'not-found') {
+
       return new CostEstimateCreateUseCaseError(
           'COSTESTIMATECREATE_NOT_FOUND',
           '対象の旅行プランまたは見積が見つかりません。',
           error
       )
     }
-    if (error instanceof CostEstimateRepositoryError && (error.code === 'unavailable' || error.code === 'invalid-response')) {
+    if (error instanceof CostEstimateRepositoryError
+        && (error.code === 'unavailable'
+            || error.code === 'invalid-response')) {
+
       return new CostEstimateCreateUseCaseError(
           'COSTESTIMATECREATE_UNAVAILABLE',
           '見積の登録ができませんでした。再試行してください。',

@@ -12,30 +12,37 @@ import type { CommandUseCase } from '~/framework/cq-execution/usecases/CommandUs
 /**
  * 見積の変更を表す stateless な命令的 Application Operation。Vue lifecycle を所有しない。
  */
-class CostEstimateUpdateUseCase implements CommandUseCase<[id: CostEstimateId, changes: CostEstimateChanges], CostEstimate> {
+class CostEstimateUpdateUseCase implements CommandUseCase<[
+  id: CostEstimateId,
+  changes: CostEstimateChanges
+],
+    CostEstimate
+> {
 
   public constructor(private readonly dependency: CostEstimateRepository) {}
 
   public async execute(id: CostEstimateId, changes: CostEstimateChanges): Promise<CostEstimate> {
     try {
       CostEstimateId.parse(id)
+
       if (Object.keys(changes).length === 0) {
         throw new RangeError('At least one change is required.')
       }
+
       const validated: CostEstimateChanges = {
-          ...(Object.hasOwn(changes, 'name')
-              ? { name: CostEstimateValue.parseName(changes.name ?? '') }
-              : {}),
-          ...(Object.hasOwn(changes, 'amount')
-              ? { amount: Money.create(changes.amount?.amount ?? NaN, changes.amount?.currency) }
-              : {}),
-          ...(Object.hasOwn(changes, 'visitId')
-              ? {
-                  visitId: changes.visitId === undefined
-                      ? undefined
-                      : TravelPlanVisitId.parse(changes.visitId),
-              }
-              : {}),
+        ...(Object.hasOwn(changes, 'name')
+            ? { name: CostEstimateValue.parseName(changes.name ?? '') }
+            : {}),
+        ...(Object.hasOwn(changes, 'amount')
+            ? { amount: Money.create(changes.amount?.amount ?? NaN, changes.amount?.currency) }
+            : {}),
+        ...(Object.hasOwn(changes, 'visitId')
+            ? {
+              visitId: changes.visitId === undefined
+                           ? undefined
+                           : TravelPlanVisitId.parse(changes.visitId),
+            }
+            : {}),
       }
       return await this.dependency.update(id, validated)
     }
@@ -46,6 +53,8 @@ class CostEstimateUpdateUseCase implements CommandUseCase<[id: CostEstimateId, c
 /**
  * Provider-scoped Port を取得し、呼び出しごとに UseCase を構成する。
  */
-export function useCostEstimateUpdateUseCase(): CommandUseCase<[id: CostEstimateId, changes: CostEstimateChanges], CostEstimate> {
+export function useCostEstimateUpdateUseCase():
+    CommandUseCase<[id: CostEstimateId, changes: CostEstimateChanges], CostEstimate> {
+
   return new CostEstimateUpdateUseCase(useCostEstimateRepository())
 }

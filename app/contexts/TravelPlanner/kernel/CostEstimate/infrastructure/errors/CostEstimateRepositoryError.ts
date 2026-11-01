@@ -26,6 +26,7 @@ export class CostEstimateRepositoryError extends RepositoryError<CostEstimateRep
     if (error instanceof CostEstimateRepositoryError) {
       return error
     }
+
     if (error instanceof ApiResponseSchemaContractError || error instanceof DomainInvariantError) {
       return new CostEstimateRepositoryError('invalid-response', error)
     }

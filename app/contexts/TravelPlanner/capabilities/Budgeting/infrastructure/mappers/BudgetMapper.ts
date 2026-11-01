@@ -13,6 +13,7 @@ import type { BudgetOverviewResponseSchema, BudgetSettingResponseSchema } from '
  * Domain と Application Output を復元する。transport の集計値も constituent と照合する。
  */
 export const BudgetMapper = {
+
     toSetting(response: z.infer<typeof BudgetSettingResponseSchema>): BudgetSetting {
       return {
           planId: TravelPlanId.parse(response.plan_id),
@@ -21,25 +22,37 @@ export const BudgetMapper = {
               : { limit: Money.create(response.limit.value, response.limit.currency) }),
       }
     },
+
     toOverview(response: z.infer<typeof BudgetOverviewResponseSchema>): BudgetOverview {
+
       const plan = TravelPlanMapper.toWithPlaces(response.plan)
       const setting = BudgetMapper.toSetting(response.setting)
       const estimates = response.estimates.map(CostEstimateMapper.toDomain)
       const estimatedTotal = Money.sum(estimates.map(estimate => estimate.amount))
+
       const remaining = setting.limit === undefined
           ? undefined
           : {
               amount: setting.limit.amount - estimatedTotal.amount,
               currency: estimatedTotal.currency,
             }
-      const isOverBudget = remaining === undefined ? undefined : remaining.amount < 0
-      if (setting.planId !== plan.id || estimates.some(estimate => estimate.planId !== plan.id)
+
+      const isOverBudget = remaining === undefined
+          ? undefined
+          : remaining.amount < 0
+
+      if (setting.planId !== plan.id
+          || estimates.some(estimate => estimate.planId !== plan.id)
           || new Set(estimates.map(estimate => estimate.id)).size !== estimates.length
           || estimatedTotal.amount !== response.estimated_total.value
           || (remaining?.amount ?? null) !== (response.remaining?.value ?? null)
           || (isOverBudget ?? null) !== response.is_over_budget) {
-        throw new DomainInvariantError('inconsistent-budget-response', 'Budget response does not describe one consistent plan snapshot.')
+
+        throw new DomainInvariantError(
+            'inconsistent-budget-response',
+            'Budget response does not describe one consistent plan snapshot.')
       }
+
       return {
           plan,
           setting,

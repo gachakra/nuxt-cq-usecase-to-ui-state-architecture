@@ -17,10 +17,14 @@ export interface BudgetEstimateItem {
  * Application snapshot から表示文言を導出する stateless な companion。取得 lifecycle は所有しない。
  */
 export const BudgetEstimateItem = {
+
     fromEstimate(estimate: CostEstimate, overview: BudgetOverview): BudgetEstimateItem {
       let association = '旅行全体'
+
       if (estimate.visit !== undefined) {
-        const currentVisit = overview.plan.visits.find(visit => visit.id === estimate.visit!.id)
+        const currentVisit = overview.plan.visits
+            .find(visit => visit.id === estimate.visit!.id)
+
         if (currentVisit !== undefined) {
           association = `${currentVisit.place.name}への訪問予定`
         }
@@ -32,6 +36,11 @@ export const BudgetEstimateItem = {
         }
       }
 
-      return { id: estimate.id, name: estimate.name, amount: estimate.amount.amount, association }
+      return {
+        id: estimate.id,
+        name: estimate.name,
+        amount: estimate.amount.amount,
+        association
+      }
     },
 }

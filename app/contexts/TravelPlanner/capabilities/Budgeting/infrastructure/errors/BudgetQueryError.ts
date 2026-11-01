@@ -18,11 +18,16 @@ export class BudgetQueryError extends AppError {
   public readonly code: BudgetQueryErrorCode
 
   private constructor(code: BudgetQueryErrorCode, cause: unknown) {
-    super({ message: 'BudgetQueryError: ' + code, cause, traceId: Errors.extractTraceId(cause) })
+    super({
+      message: 'BudgetQueryError: ' + code,
+      cause,
+      traceId: Errors.extractTraceId(cause)
+    })
     this.code = code
   }
 
   public static from(error: unknown): BudgetQueryError {
+
     if (error instanceof BudgetQueryError) {
       return error
     }
