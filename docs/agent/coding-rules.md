@@ -847,7 +847,7 @@ Objects の `Align on value` を現在の試用設定とし、複数行のobject
 
 通常のindent / spacing等は共有の.editorconfigを参照する。
 object literal / 型リテラルの4-space indentは、新規作成・編集でも記述・レビューで維持する。
-補正が楽になる場合は `npm run format:indent` を任意で実行してよい。
+Repository全体を明示的に整形する場合は `npm run format:indent` を任意で実行してよい。少数の変更対象を補正する場合は、対象ファイルを指定したESLintを優先する。
 `npm run format:indent:check` は変更せずに確認する。ファイルを限定する場合は
 `npx eslint app/path/to/file.ts --fix` のように指定できる。
 毎回の実行、保存時の自動修正、Git hook、CIへの組み込みは要求しない。
@@ -883,7 +883,7 @@ Agentによる大量の機械的な手動書換えを当然の第一手段にせ
   必要に応じて`IDEA_PROPERTIES`でconfig / system / plugins / logを隔離した実行例は
   [Formatting検証記録](reports/formatting-intellij-2026-10-29.md)を参照する。
 - IntelliJ CLIで整形した後は**対象範囲へStylisticを適用**し、object literal / 型リテラルの内側4-spaceを復元する。
-  `npm run format:indent`、または対象ファイルを絞った`npx eslint <file> --fix`を利用できる。
+  少数・個別ファイルでは`npx eslint <file> --fix`のように対象を限定する。`npm run format:indent`は`eslint . --fix`でRepository全体を変更し得るため、全体が明示的な整形対象である場合に限る。
   `npm run format:indent:check`は非変更の検証であり、自動整形の代替ではない。
 - `format.sh`もStylisticも、Vue Templateの属性選択・本文Whitespaceや、全てのAlign on value・
   意味的な改行を自動保証しない。出力Diffを確認し、必要な個別調整、再整形時の安定性、
