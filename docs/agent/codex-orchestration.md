@@ -140,13 +140,14 @@ Git Blob Transport の実 E2E（Blob Upload → Dispatch → Bot Commit / Push�
 
 すべてのタスクに3 Agent 全員を参加させません。単純な作業に不要な委譲を増やさず、重要な独立性・検証は省略しない方針です。
 
-### PR 完了時の自動 Ready 化
+### 初回レビュー可能時の自動 Ready 化
 
-通常の development task では、Coordinator は実装・修正・必要な検証が完了し、対象 PR に未解決 Blocker やユーザーの判断待ちがないと確認した時点で、**追加のユーザー承認を求めず Draft PR を Ready for review に変更する**。要求された事前レビューの修正は反映しておく。Ready 後の最終 Review まで完了している必要はない。
+通常のdevelopment taskでは、**初回の実装候補と必要な検証が揃い、Reviewerに見せられると判断できた時点**で、Coordinatorは追加のユーザー承認を求めずDraft PRをReady for reviewへ変更する。PRを先に開いて実装前の未決事項を議論している間はDraftを維持してよい。Readyは初回Reviewの開始条件であり、レビュー指摘の解消・最終Review・Merge判断まで終わった状態を意味しない。
 
-- 対象 PR / Branch / HEAD SHA と task association、公開済み変更、実施した Test / Typecheck / Build、未検証事項、事前レビューの対応状況を確認する。
+- 対象PR / Branch / HEAD SHAとtask association、初回レビュー対象の公開済み変更、実施したTest / Typecheck / Build、未検証事項、Ready前に必要と決めた事前レビュー・未決事項への対応を確認する。
 - Stage 変更は Reviewer / Designer へ委ねず、`AGENTS.md` の `GitHub development task pull request lifecycle` に従って Developer Bot の `ready-for-review` named operation を使用する。Workflow / identity / SHA guard を省略しない。
-- まだ実装が完了していない、既知の Blocker や外部裁定待ちが残る、ユーザーが Draft 維持を明示した場合は Ready にせず理由を報告する。Workflow 失敗は別 identity で迂回しない。
+- 初回の実装候補がまだレビュー可能でない、事前議論の未決事項・レビュー開始を妨げるBlockerや外部裁定待ちが残る、ユーザーがDraft維持を明示した場合はReadyにせず理由を報告する。Workflow失敗は別identityで迂回しない。
+- Ready後の通常のReview指摘への修正・再ReviewではReadyを維持する。重大な問題などで実質的にレビュー可能な状態を失った場合だけDraftへの変更を検討し、その理由を示す。
 - Ready 化は Commit / Push の許可を拡大せず、**自動 Merge / APPROVE はしない**。最終報告には Ready 化の実施結果と対象 HEAD SHA を含める。
 
 Consultation-only では従来どおり PR lifecycle mutation を行わない。
