@@ -11,8 +11,8 @@ import { TravelPlanVisitStore } from '../../../contexts/TravelPlanner/persistenc
  */
 export default defineEventHandler((event) => {
   const planId = getTravelPlanVisitRouteId(event)
-  const placeIds = TravelPlanVisitStore.list(planId)
-  if (placeIds === undefined) {
+  const visits = TravelPlanVisitStore.listVisits(planId)
+  if (visits === undefined) {
     throw createTracedHttpError(event, {
         subject:       'TravelPlanVisit',
         code:          TravelPlanVisitHttpErrorCode.PlanNotFound,
@@ -24,5 +24,5 @@ export default defineEventHandler((event) => {
   }
   return TravelPlanVisitResponseSchema
       .array()
-      .parse(placeIds.map(place_id => ({ place_id })))
+      .parse(visits)
 })

@@ -46,5 +46,5 @@ export default defineEventHandler(async (event) => {
   }
 
   setResponseStatus(event, 201)
-  return TravelPlanVisitResponseSchema.parse({ place_id })
+  return TravelPlanVisitResponseSchema.parse(TravelPlanVisitStore.listVisits(planId)!.find(visit => visit.place_id === place_id))
 })

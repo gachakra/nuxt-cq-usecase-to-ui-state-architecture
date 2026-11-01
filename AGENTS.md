@@ -259,8 +259,8 @@ Architecture-specific な concept を `support/` に generic utility として�
 
 ## Context / Kernel / Capability
 
-現在の application Context は `TravelPlanner`、その Kernel は `TravelPlan` / `Place` とする。
-Client は `app/contexts/TravelPlanner/kernel/{TravelPlan,Place}/` が所有する。小さな prototype Server は
+現在の application Context は `TravelPlanner`、その Kernel は `TravelPlan` / `Place` / `CostEstimate` とし、予算管理は `capabilities/Budgeting/` が所有する。
+Client の各 Kernel は `app/contexts/TravelPlanner/kernel/{TravelPlan,Place,CostEstimate}/` が所有する。小さな prototype Server は
 `server/contexts/TravelPlanner/{persistence,seeds,http}/` とし、Client の Layer / Kernel tree を
 機械的に複製しない。`server/api/` は薄い Nuxt route entrypoint として explicit import で接続する。
 
@@ -280,12 +280,12 @@ Client は `app/contexts/TravelPlanner/kernel/{TravelPlan,Place}/` が所有す�
 **2026-10-25 の設計合意と実装契約。実装・検証記録は `docs/implementation-notes.md` を参照し、Ready / merge は独立した再レビュー後に判断する。**
 
 - Kernel は Bounded Context ではない。TravelPlan が他 Kernel の PlaceId に依存し、`visits` を持つのは **Plan 自身の Domain Meaning**。複数 Kernel への Domain 依存だけで Capability に移さない。
-- `TravelPlanContent` は6基本項目、成立済み `TravelPlan` は `id / status / visits: readonly TravelPlanVisit[]` を加える。`TravelPlanVisit` は `travelPlanId` と `placeId`。Create / Update 共通の `TravelPlanInput` は `placeIdsToVisit: readonly PlaceId[]` を持ち、Create UI でも選択可能にする。
+- `TravelPlanContent` は6基本項目、成立済み `TravelPlan` は `id / status / visits: readonly TravelPlanVisit[]` を加える。PR #66 で `TravelPlanVisit` に Server 発行 UUID v7 の `id: TravelPlanVisitId` を導入する。Create の `TravelPlanInput` は `placeIdsToVisit`、全体 Update の `TravelPlanUpdateInput` は `visits: { id?: TravelPlanVisitId; placeId: PlaceId }[]` を持つ。既存 Visit は明示 ID で引き継ぎ、同じ Place から ID を暗黙復元しない。削除した ID の復活・別 Plan / Place への転用は禁止する。
 - `TravelPlan.create(values: TravelPlan)` は Visit の親 ID 一致と**現行モデルでの**同一 Place 重複禁止を検査し、配列を defensive copy。将来複数回訪問を扱うなら VisitId 等と共に重複規則を見直す。Title の raw input は UseCase が `TravelPlanTitle.parse(input.title)` で検証してよい。
 - `app/contexts/TravelPlanner/shared/errors/DomainInvariantError.ts` を Context 内の共通 Invariant Error として実験導入。`AppError` を継承し、各 Concrete `UseCaseError.from()` が Application Meaning へ変換。`AppError / UseCaseError / UiError` と CQ Execution は Error Handling を備えたライブラリの Framework 側に維持する。
 - Create / Edit は基本情報と訪問予定を**一 Command / 一 HTTP Request / Server 一確定単位**で保存する。Edit は全 PlaceId を含む置換、Detail は個別 Visit Add / Remove の即時 Command / API を維持。DB Store の分割と Client Request の分割を混同しない。保存先が分かれる場合も一単位で確定する保証をテストし、途中失敗で部分保存しない。現在の prototype は同じ保存レコードへ統合し、一回の Map.set で確定する。
 - `TravelPlan` を返す Read / Create / Update の Response / Mapper に visits を持たせ、Context Infrastructure で DTO と Zod を分ける。Query stale state と個別 Visit 操作後の refresh、Create Form、Edit の未保存 Form、保存後ナビゲーションの競合を検証。title-only PATCH と raw pathname guard を維持する。
-- 他 Kernel の必要な Domain Concept は参照可能。ただし**可能なら ID に留める**ことを優先し、内部 Infrastructure / Provider に依存しない。Semantic Ownership / 依存方向 / Runtime Cycle をレビューし、PR #43 の Planned 依存表を無断採用しない。今回の実装済み例は PlaceId の型・`parse/isValid` 参照。
+- 他 Kernel の必要な Domain Concept は参照可能。ただし**可能なら ID に留める**ことを優先し、内部 Infrastructure / Provider に依存しない。Semantic Ownership / 依存方向 / Runtime Cycle をレビューし、PR #43 の Planned 依存表を無断採用しない。TravelPlan は Place の公開 Concept、CostEstimate は Plan / Visit / Place の公開 ID を参照する。Kernel → Budgeting の依存は作らない。
 - 詳細の現行 Visit Add/Remove API 409 / 404 / 204 と、全体 Create / Update の重複 input 422 を混同しない。UI の一括保存に複数の独立 HTTP 呼出しを並べることは禁止。
 
 実装手順と回帰条件は `docs/plans/place-vertical-slice.md` の 2026-10-25 追補を優先する。
@@ -297,9 +297,9 @@ Client は `app/contexts/TravelPlanner/kernel/{TravelPlan,Place}/` が所有す�
 Server Create や HTTP PATCH と区別する。Domain の部分更新 operation は具体的な利用場面が生じてから設計する。
 `TravelPlanChanges` は `Partial<Omit<TravelPlan, 'id'>>` として変更候補の値型だけを表し、
 適用 operation、変更権限、省略 / undefined の適用方法や runtime validation を保証しない。
-Repository の `update(id, content, placeIdsToVisit)` は基本情報と全訪問予定の置換で、description の省略 / undefined はどちらも説明を消去する。
+Repository の `update(id, content, visits)` は基本情報と全訪問予定の置換で、既存 Visit の ID を明示的に保持する。description の省略 / undefined はどちらも説明を消去する。
 Mapper は PUT body の description を必ず null / string で出力し、HTTP PUT の required nullable は維持する。
-Create / Edit は `TravelPlanContentForm` と Application の `TravelPlanInput` を共有するが、
+Create / Edit は `TravelPlanContentForm` を共有し、Application Input は新規作成と既存 Visit を引き継ぐ更新で区別する。
 Form instance / UseCase / Execution / Page lifecycle は各 Page が独立して所有する。
 
 Frontend Domain Object は server-side DDD Entity の複製や business rule enforcement の主体を前提としない。
@@ -313,6 +313,14 @@ Frontend Domain Object は server-side DDD Entity の複製や business rule enf
 - Query UseCase の目的が Domain Object 自体を返すことで表現できるなら、`XxxDetails` 等の専用 Output を機械的に追加せず Domain Object をそのまま return してよい。
 - Query-specific projection / aggregation が必要なら Domain Object を先に作らず、検証済み Response から Application Query Output へ直接 mapping してよい。
 - server-authoritative business rule を Frontend Domain Object に重複実装することを目的にしない。Frontend 側で同じ state を参照する場合は UX / Presentation validation として役割を分ける。
+
+### Budgeting / CostEstimate（PR #66）
+
+- `CostEstimate` は一つの Plan に所属する見積で、実支出ではない。任意の Visit 関連は VisitId + 関連時点の PlaceId の snapshot として保持し、Visit 削除で見積を削除・再関連付けしない。
+- `shared/domain/` の Money / Currency は Context 内の中立的な値概念。JPY の非負・安全な整数を扱い、符号付き残額と区別する。多通貨換算を追加しない。
+- `BudgetSetting` は PlanId を identity とする任意上限。合計は見積から導出し保存しない。上限未設定と0円、超過表示と保存拒否を混同しない。
+- Domain Repository と Application Read Port は別契約。`BudgetQuery.findOverview()` は Capability の Application Output を返し、Kernel の Repository へ Application Output の依存を逆流させない。QueryExecution とは別の責務とする。
+- Budget Query は Plan ID と用途を含む key で Detail / Edit から lifecycle を分離し、Command completion ごとに refresh する。正式な Domain / HTTP 契約は `docs/architecture/02-contexts-and-domain.md` / `05-transport-and-api-boundary.md` を参照する。
 
 ## Persisted Draft modeling
 
@@ -335,6 +343,7 @@ Frontend Domain Object は server-side DDD Entity の複製や business rule enf
 - CommandExecution に AsyncData を流用しない。
 - DI 管理する対象は Repository 等の provider scope で共有する infrastructure-backed dependency とする。UseCase instance 自体は provide しない。
 - Repository Provider は Context の `providers/<xxxRepository>.ts` が public runtime config に基づく concrete implementation の選択・生成、`InjectionKey`、Vue app への `registerXxxRepository()`、`useXxxRepository()` を一つの coherent responsibility として所有する。`repository-dependencies` Nuxt plugin は `nuxtApp.vueApp` と `useRuntimeConfig().public` を渡し、全 Repository の application-level DI registration を列挙する。
+- PR #66 の `BudgetHttpApi` は限定例外として、同 Plugin 内で request / app instance ごとに一つ生成し、`BudgetSettingRepository` / `BudgetQuery` の別 Provider・別 InjectionKey へ渡す。module scope で共有せず、各 UseCase の依存契約と Port 別 Error を維持する。他の Repository の具象生成や任意の複数 binding 集約を Plugin へ広げない。詳細は `docs/agent/architecture-rules.md` §4.1 を参照する。
 - UseCase の public acquisition API は `useXxxUseCase()` とし、provider-scoped dependency を取得して呼び出しごとに stateless な UseCase instance を compose する。
 - Concrete UseCase class は `useXxxUseCase.ts` 内の module-private implementation detail とし、Vue / Nuxt API を使用しない。Vue dependency は public composition function に限定する。
 - UseCase instance に mutable Application state や long-lived lifecycle を持たせない。instance identity / lifetime が必要な concrete requirement が生じるまで DI 対象にしない。
@@ -481,9 +490,9 @@ Target layout と legacy layout を同一 mechanism 内で混在させない。
 - 詳細は `docs/agent/coding-rules.md` の Comment / JSDoc / TSDoc 規約を参照する。
 
 ## Source readability
+- TypeScript / JavaScript / Vue `<script>` の `if` / `else if` / `else` の body は、1 statement の guard / return / throw でも明示的な `{}` block で囲む。条件（三項）演算子は十分短い単一行式を除き、`?` / `:` から各分岐を改行する。詳細と既存コードへの段階適用は `docs/agent/coding-rules.md` に従う。
 
 - minimum line count より Human Readability を優先する。
-- TypeScript / JavaScript / Vue `<script>` の `if` / `else if` / `else` の body は、1 statement の guard / return / throw でも明示的な `{}` block で囲む。条件（三項）演算子は十分短い単一行式を除き、`?` / `:` から各分岐を改行する。詳細と既存コードへの段階適用は `docs/agent/coding-rules.md` に従う。
 - semantic に異なる declaration / processing step の間には空行を入れる。
 - named class / interface declaration が複数 member を持つなど compact でなくなる場合は、opening brace と最初の member の間に空行を入れる。単一 member の very small declaration では省略してよい。
 - function declaration / method / constructor が複数 statement / declaration / processing phase を持つなど compact でなくなる場合は、opening brace と最初の statement の間に空行を入れる。単一 statement の very small body では省略してよい。

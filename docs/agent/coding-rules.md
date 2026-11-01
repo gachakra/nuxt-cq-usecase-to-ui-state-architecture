@@ -251,7 +251,7 @@ Domain-first な関連語順を揃え、UseCase / Query / Command と IDE 検索
 `can...` は操作可否に独自の意味がある場合に使う。既存の `isPending` を単に反転させるだけなら、
 統一感や将来の条件追加を理由に `canRefresh...` の別名を必ず作る必要はない。
 例えば manual refresh の禁止条件が Pending だけなら、template の `:disabled="isPlanPending"` と
-Action の guard でも同じ `isPlanPending.value` を直接判定してよい。guard の body は 1 statement でも明示的な `{}` block にする。
+Action の `if (isPlanPending.value) return` が直接対応する形でもよい。
 複数条件を組み合わせる、複数箇所で意味を共有する、手動操作と必須同期の Policy を区別する必要がある場合には
 `canRefreshPlan` 等の named predicate を設け、違いをコメントで説明する。
 単純 Alias のための `computed(() => execution.isPending.value)` を機械的に増やさず、必要なら元の Ref を参照する。
@@ -431,7 +431,6 @@ const message = error !== undefined
 
 これは条件演算子の使用そのものを禁止するものではない。多段にネストして条件分岐を読みにくくする場合は、条件を別の named expression に分離するか、`if` / `else` を検討する。1行に収まるかどうかを固定の文字数だけで判定せず、scanability を優先する。既存の `@stylistic/indent` では `ConditionalExpression` の alignment を Formatter に委ねているため、**この改行方針を ESLint で自動強制できているとは扱わない**。対象ファイルでの新規・変更部分から遵守し、無関係な一括改行は要求しない。
 
-### Function body 内の空行
 
 Function declaration / method / constructor では、body が複数 statement / declaration / processing phase を持つなど一定の大きさになる場合、opening brace と最初の statement の間に空行を入れる。
 

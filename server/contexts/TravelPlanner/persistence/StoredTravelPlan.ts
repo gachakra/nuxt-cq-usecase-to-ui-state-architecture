@@ -14,5 +14,5 @@ export interface StoredTravelPlan {
   readonly end_date: string
   readonly description?: string | null
   readonly highlights: string[]
-  readonly visits: { readonly place_id: string }[]
+  readonly visits: { readonly id: string, readonly place_id: string }[]
 }

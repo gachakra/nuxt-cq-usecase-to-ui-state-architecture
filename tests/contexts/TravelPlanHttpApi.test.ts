@@ -1,3 +1,4 @@
+import { TravelPlanVisitId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanVisitId'
 import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 
@@ -78,8 +79,11 @@ describe('TravelPlanHttpApi', () => {
     const transport = vi.fn(async () => response)
     const repository = new TravelPlanHttpApi(new HttpApiClient(transport))
     await expect(repository.create({
-        title:     TravelPlanTitle.parse('旅'), destination: '京都',
-        startDate: '2027-05-02', endDate: '2027-05-01', highlights: [],
+        title:       TravelPlanTitle.parse('旅'),
+        destination: '京都',
+        startDate:   '2027-05-02',
+        endDate:     '2027-05-01',
+        highlights:  [],
     }, [])).rejects.toMatchObject({ code: TravelPlanRepositoryErrorCode.InvalidRequest })
     expect(transport).not.toHaveBeenCalled()
   })
@@ -180,14 +184,14 @@ describe('TravelPlanHttpApi', () => {
   })
 
   it('Find は登録済み Place を必須とし、Create / List の通常 Visit はそのまま受理する', async () => {
-    const visit = { place_id: '01a16700-0000-7000-8000-000000000001' }
+    const visit = { id: '01a16700-0000-7000-8000-000000000001', place_id: '01a16700-0000-7000-8000-000000000001' }
     const basic = { ...response, visits: [visit] }
     const place = { id: visit.place_id, name: '清水寺', locality: '京都' }
     const repository = new TravelPlanHttpApi(new HttpApiClient(async () => ({
         ...basic,
         visits: [{ ...visit, place }]
     })))
-    expect((await repository.find(planId)).visits[0]).toEqual({ travelPlanId: planId, placeId: visit.place_id, place })
+    expect((await repository.find(planId)).visits[0]).toEqual({ id: TravelPlanVisitId.parse(visit.place_id), travelPlanId: planId, placeId: visit.place_id, place })
     expect(TravelPlanResponseSchema.safeParse(basic).success).toBe(true)
     expect(TravelPlanFindResponseSchema.safeParse(basic).success).toBe(false)
   })
@@ -200,7 +204,7 @@ describe('TravelPlanHttpApi', () => {
   ])('Find の不完全な Place は InvalidResponse と schema cause を返す: %j', async (place) => {
     const repository = new TravelPlanHttpApi(new HttpApiClient(async () => ({
         ...response,
-        visits: [{ place_id: '01a16700-0000-7000-8000-000000000001', place }],
+        visits: [{ id: '01a16700-0000-7000-8000-000000000001', place_id: '01a16700-0000-7000-8000-000000000001', place }],
     })))
     const failure = await repository
         .find(planId)
@@ -213,6 +217,7 @@ describe('TravelPlanHttpApi', () => {
     const repository = new TravelPlanHttpApi(new HttpApiClient(async () => ({
         ...response,
         visits: [{
+            id:       '01a16700-0000-7000-8000-000000000009',
             place_id: '01a16700-0000-7000-8000-000000000001',
             place:    { id: '01a16700-0000-7000-8000-000000000002', name: '別の場所', locality: '京都' },
         }],
@@ -235,12 +240,14 @@ describe('TravelPlanHttpApi', () => {
     const place = {
         id:       '01a16700-0000-7000-8000-000000000001',
         name:     '清水寺',
-        locality: '京都', ...(level === 'place' ? { extra: true } : {})
+        locality: '京都',
+        ...(level === 'place' ? { extra: true } : {})
     }
     const visit = { place_id: place.id, place, ...(level === 'visit' ? { extra: true } : {}) }
     const repository = new TravelPlanHttpApi(new HttpApiClient(async () => ({
         ...response,
-        visits: [visit], ...(level === 'plan' ? { extra: true } : {})
+        visits: [visit],
+        ...(level === 'plan' ? { extra: true } : {})
     })))
     await expect(repository.find(planId)).rejects.toMatchObject({ code: TravelPlanRepositoryErrorCode.InvalidResponse })
   })
