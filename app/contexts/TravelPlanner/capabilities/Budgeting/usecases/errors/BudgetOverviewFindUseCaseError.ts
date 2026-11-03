@@ -16,7 +16,13 @@ export class BudgetOverviewFindUseCaseError extends UseCaseError {
       userMessage: string,
       cause: unknown
   ) {
-    super({ code, userMessage, message: 'BudgetOverviewFind failed: ' + code, cause, traceId: Errors.extractTraceId(cause) })
+    super({
+        code,
+        userMessage,
+        message: 'BudgetOverviewFind failed: ' + code,
+        cause,
+        traceId: Errors.extractTraceId(cause)
+    })
   }
 
   public static from(error: unknown): BudgetOverviewFindUseCaseError {
@@ -24,28 +30,37 @@ export class BudgetOverviewFindUseCaseError extends UseCaseError {
       return error
     }
 
-    if (error instanceof DomainInvariantError || error instanceof RangeError
-        || (error instanceof BudgetQueryError && error.code === BudgetPortErrorCode.InvalidInput)) {
+    if (error instanceof DomainInvariantError
+        || error instanceof RangeError
+        || (error instanceof BudgetQueryError
+            && error.code === BudgetPortErrorCode.InvalidInput)) {
+
       return new BudgetOverviewFindUseCaseError(
           BudgetUseCaseErrorCode.InvalidInput,
           '予算情報の取得に必要な入力を確認してください。',
           error
       )
     }
-    if (error instanceof BudgetQueryError && error.code === BudgetPortErrorCode.NotFound) {
+    if (error instanceof BudgetQueryError
+        && error.code === BudgetPortErrorCode.NotFound) {
+
       return new BudgetOverviewFindUseCaseError(
           BudgetUseCaseErrorCode.NotFound,
           '対象の旅行プランまたは見積が見つかりません。',
           error
       )
     }
-    if (error instanceof BudgetQueryError && (error.code === BudgetPortErrorCode.Unavailable || error.code === BudgetPortErrorCode.InvalidResponse)) {
+    if (error instanceof BudgetQueryError
+        && (error.code === BudgetPortErrorCode.Unavailable
+            || error.code === BudgetPortErrorCode.InvalidResponse)) {
+
       return new BudgetOverviewFindUseCaseError(
           BudgetUseCaseErrorCode.Unavailable,
           '予算情報の取得ができませんでした。再試行してください。',
           error
       )
     }
+
     return new BudgetOverviewFindUseCaseError(
         BudgetUseCaseErrorCode.Unexpected,
         '予算情報の取得ができませんでした。',
