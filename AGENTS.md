@@ -29,6 +29,8 @@
 
 このRootは単なる目次ではなく、**全Roleに共通するArchitectureの意味・Invariant・安全上の禁止事項**を説明する。冒頭の「詳細規約」を**Formal Ownerへの一つの入口**とし、各Ownerの詳細条件・例外・正式な改訂の正本をRootが置き換えない。**Task別のSelective RoutingとRole別の判断視点は本書末尾のDecision Guide**を参照する。Owner一覧は末尾に重複掲載しない。
 
+**Experimental Concept Map（任意の横断参照）:** [Architecture Concept Map](docs/agent/architecture-concept-map.md) は、Context / Kernel / Capability、UseCase / Execution / UI、Error / Observability、Cross-Context Integrationの**意味関係**を調べるための非規範的な補助資料。複数Formal Ownerにまたがる設計判断では、必要な節を選んで参照してよい。初回の利用対象はPR #83のAnalytics Tracking。**通常の全TaskでのMust ReadやRoot→Map→Ownerの固定経路ではない。** 適用すべきRule・Invariantは関連Formal Ownerと現行Codeを優先し、Mapの例・将来候補を既存契約とみなさない。
+
 **公開APIと内部Adapterを区別:** QueryExecutionはNuxt AsyncData-backedだが、現行の公開Execution Optionは`initial: 'server' | 'client' | 'manual'`、`lazy`、`deep`。内部のNuxt `server` / `immediate` と同一視しない。SSR / Key / State Sharing / Hydrationは関連Formal Ownerと実コードで確認する。UseCaseにNuxt Execution Optionを漏らさない。
 
 **容量の保守:** `.codex/config.toml`の`project_doc_max_bytes = 98304`（96 KiB）を採用する。Root `AGENTS.md`単体は**UTF-8で98,304 bytes以下**を維持し、上限を埋めることを目的としない。容量設定が有効でもGlobal / Root / Nested instructionの**合計**、Client、Trust、起動CWDで実効注入量は変わる。Root単体のサイズ適合は初期全文収録の保証でもToken/Quota削減の証明でもない。
