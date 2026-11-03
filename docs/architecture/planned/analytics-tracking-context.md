@@ -104,6 +104,7 @@ watchCommandExecution(planSaveCommand, {
 **比較したが不採用の案：** `trackHelpClick({ userId })` という standalone function は単体で直接呼べる利点があり、議論段階では有力だった。しかし、今回の UI は Tracking を明示的な Dependency として示すこと、Toast 等との API 一貫性、Conceptual Namespace / IDE discoverability を優先する。**初回は standalone と Concept-owned の両公開 API を併設しない。** 技術的に standalone しか成立しない具体的な Runtime 要件が後で生じた場合に限り、理由を示して再検討する。
 
 **未決の詳細：** 実際の `useTracking()` の DI / Client Runtime 対応、No-op / Fake の取得方法、`planSaveSucceeded` と `planCreateSucceeded` のどちらが適切かは、実在する Save/Create Operation の意味から決める。`helpClick` の例のためだけに架空の Help ボタンを追加しない。**公開メソッドの命名形式そのものは確定**している。
+
 ## 5. Tracking 実行と失敗隔離
 
 - ボタン押下は「試行」、`CommandExecution.onSuccess` は「成功」。同じ Event にまとめない。
