@@ -13,7 +13,7 @@ export default [
           '@stylistic/indent': ['error', 2, {
               // 数値は基本幅2 spacesの倍率。object literalと型リテラルの内側を4にする。
               ObjectExpression:    2,
-              // IntelliJと共有する、引数・戻り値型・チェーンの継続幅4を維持する。
+              // 引数・チェーン等の継続幅4。`():` の次行の戻り値型は下記 ignoredNodes で許容する。
               CallExpression:      { arguments: 2 },
               FunctionDeclaration: { parameters: 2, returnType: 2 },
               FunctionExpression:  { parameters: 2 },
@@ -29,8 +29,8 @@ export default [
                 'BinaryExpression',
                 'TSConditionalType',
                 'TSIndexedAccessType',
-                // 関数宣言の `():\n    ReturnType` の継続行は IDE の整形を許容する。
-                // この selector は4 spacesの強制ではなく、該当型注釈の indent 検査除外。
+                // `():` の次行へ4 spaces下げた戻り値型を許容。ESLintはその行の4 spacesを強制しない。
+                // FunctionDeclaration の他の Indent 検査（body / parameters）は維持する。
                 'FunctionDeclaration > TSTypeAnnotation',
                 'TSMethodSignature',
                 'TSFunctionType',

@@ -24,8 +24,8 @@ class BudgetOverviewFindUseCase implements QueryUseCase<TravelPlanId, BudgetOver
 /**
  * Provider-scoped Port を取得し、呼び出しごとに UseCase を構成する。
  */
-export function useBudgetOverviewFindUseCase()
-    : QueryUseCase<TravelPlanId, BudgetOverview> {
+export function useBudgetOverviewFindUseCase():
+    QueryUseCase<TravelPlanId, BudgetOverview> {
 
   return new BudgetOverviewFindUseCase(useBudgetQuery())
 }
