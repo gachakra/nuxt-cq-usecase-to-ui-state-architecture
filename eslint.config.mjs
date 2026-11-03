@@ -13,9 +13,9 @@ export default [
           '@stylistic/indent': ['error', 2, {
               // 数値は基本幅2 spacesの倍率。object literalと型リテラルの内側を4にする。
               ObjectExpression:    2,
-              // IntelliJと共有する、引数・チェーンの継続幅4を維持する。
+              // IntelliJと共有する、引数・戻り値型・チェーンの継続幅4を維持する。
               CallExpression:      { arguments: 2 },
-              FunctionDeclaration: { parameters: 2 },
+              FunctionDeclaration: { parameters: 2, returnType: 2 },
               FunctionExpression:  { parameters: 2 },
               MemberExpression:    2,
               // これらの既存の改行・alignmentはIntelliJ / 記述規約に委ねる。
