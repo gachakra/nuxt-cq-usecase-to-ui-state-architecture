@@ -6,7 +6,7 @@
 >
 > 新しい仕様を定義するものではない。正式なRuleは各Formal Ownerが所有する。
 >
-> 初回検証対象：PR #83 — Analytics Context × Application Events
+> 初回試行対象：PR #83 — UI-oriented Analytics Tracking と関連 Observability / Application Event の境界。PR #83 の現行設計を参照し、古い Event 主導案を今回の採用仕様とみなさない。
 
 ## 1. Purpose
 
@@ -77,6 +77,8 @@ Domain ObjectはContext内で共有するConcept Meaningの標準表現であり
 例えばBudgetingでは、`BudgetSetting` はCapability側のDomain Meaningだが、`BudgetOverview` はApplication OutputでありDomain Entityではない。UseCaseはApplication Operationを所有する。
 
 UseCaseの存在だけで独立したDomain ConceptやCapabilityを要求しない。
+
+**Kernelと内部形式は別：** KernelはContext内のSemantic Ownershipを表す単位であり、UseCase / Repository / Infrastructure / Presentationの全ディレクトリを必須とする雛形ではない。例えば `Analytics/kernel/Tracking` は、小さい目的別Tracking API、UI側の依存取得口、Adapterから始めてよい。CQ ExecutionはUseCaseのUI向けReactive Lifecycleが必要な場合の仕組みであり、送信状態をUIが利用しないベストエフォートTrackingに形式的に追加しない。KernelがCapabilityに依存しない制約は従来どおり。
 
 **UseCase ↔ Repository ↔ Infrastructure**
 
@@ -248,10 +250,12 @@ flowchart TD
     EV["Application / Domain Event (candidate)"]
     OBS["Observability Adapter"]
     TECH["Technical Observation"]
+    TARGET["Other Context public operation (e.g. Analytics Tracking)"]
 
     SRC -->|"UI state when composed"| P
     CON -->|"UI state when composed"| P
     P -->|"combines executions"| UI
+    UI -->|"may invoke purpose-specific operation"| TARGET
 
     CON -->|"owns"| CUC
     CUC -->|"synchronous contract dependency"| PORT
@@ -267,7 +271,7 @@ flowchart TD
     OBS -->|"reports"| TECH
 ```
 
-この図はContext間で成立し得る代表関係を示す。`owns / contract dependency / implemented by / calls` は同期的なApplication依存、`UI state when composed` はPresentation上の状態の組み合わせ、破線は独立反応の候補や技術観測を表す。Source ContextとProvider Contextは例ごとの役割であり同一Contextを要求しない。特定のEvent PublisherやImport Graph、Operationの保存とEvent発行のAtomicity、Delivery保証を確定しない。
+この図はContext間で成立し得る代表関係を示す。`owns / contract dependency / implemented by / calls` は同期的なApplication依存、`UI state when composed` と `may invoke purpose-specific operation` はUI側の異なるComposition（状態参照と目的別Operation呼出し）、破線は独立反応の候補や技術観測を表す。Source ContextとProvider Contextは例ごとの役割であり同一Contextを要求しない。特定のEvent PublisherやImport Graph、Operationの保存とEvent発行のAtomicity、Delivery保証を確定しない。
 
 ### Key Relationships
 
@@ -275,9 +279,28 @@ flowchart TD
 
 複数ContextのStateを同じPage / Widgetへ表示するだけなら、Presentationが各Executionを組み合わせればよい。
 
+**UI CompositionはStateの組み合わせに限らない。** UIが一方のContextのAction/Command Completionを知っていて、別Contextの目的別Operationを呼ぶ意味がある場合、Page / Widget / PageModel等の外側のCompositionからその公開APIを呼べる。例えばUIがPlan保存成功を観測してAnalyticsのTrackingへ明示的に通知する。これはTravelPlanner UseCaseからAnalyticsをimportすることでも、Application Eventをpublishすることでもない。
+
+```ts
+// PR #83 の設計候補を表す概念例。未実装の公開API。
+const tracking = useTracking()
+
+watchCommandExecution(planSaveCommand, {
+    onSuccess: (plan) => {
+        tracking.planSaveSucceeded({ planId: plan.id })
+    },
+})
+```
+
+`tracking.helpClick(...)` もUI actionから呼ぶ目的別Operationであり、`onHelpClick()` といったUI Action自体とは責務が異なる。`useTracking()` はAnalytics Dependencyの取得入口で、VendorのEvent NameやSender SDKはAnalytics内部に隠す。初回にEventBus・Synchronous Consumer Port・新しいUseCase/Executionを強制しない。
+
 **Context間連携 ↔ Synchronous Port**
 
 あるOperationに他Contextの能力が同期的に必要な場合、利用側Contextが限定したPort / Policyを所有する。`Consumer UseCase → narrow Port / Policy → Adapter → Provider Contextの公開能力`が依存・呼び出しの代表経路であり、Providerの内部実装への直接依存を意味しない。
+
+**Technical Observation ↔ Observability**
+
+CQ Executionの失敗は、UI側の`onFailure(UiError)`とは別に、元のErrorを持つterminal observation boundaryで扱う。将来の`Observability/kernel/ErrorReporting`はFramework所有のObserver PortへAdapterとして接続する案があるが、まだ実装済みではない。Observer Port（注入された依存への明示通知）とEventBus（購読者登録・配送）は同一の必須Mechanismではない。Sentry等の外部SDKをFramework/TravelPlanner UseCaseに直結させない。
 
 **Context間連携 ↔ Event**
 
@@ -314,22 +337,55 @@ Execution WatcherはUI側のReactive Executionに関する反応を担当する�
 | Repository ↔ Error | 02・05・06 | 技術的FailureをRepository/Application Meaningへ変換 |
 | UseCaseError ↔ UiError ↔ Logging | [06 Error / Logging](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/blob/main/docs/architecture/06-errors-and-traceability.md#logging-responsibility-is-separateログ出力の責務は分離する)・[07 Execution logging](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/blob/main/docs/architecture/07-logging-and-observability.md#execution-logging-architecture実行状態ログの構造) | 意味変換・安全な表示・終端観測は別。UseCase catchは原則logしない |
 | Execution Watcher ↔ Application Event | 03・08 | UI反応とContext間のApplication反応を混同しない |
-| Presentation Composition ↔ Cross-Context Integration | 04・08・10 | UI上の組み合わせだけでApplication依存を生まない |
+| Presentation Composition ↔ Cross-Context Integration | 04・08・10 | UIのState組合せと、別Contextの目的別Operationの明示呼出しを含む。UseCase同士の横断依存を当然視しない |
+| UI Command Completion ↔ Analytics Tracking | 03・04・08 | `onSuccess`によるUIが観測した成功と、Serverで確定した全事実は別。Tracking OperationはEventBusを必須としない |
+| Terminal Error Observation ↔ Observability | 03・06・07・08 | 元のErrorを持つFramework終端観測と`onFailure(UiError)`のUI Reactionを区別。Observer Portは将来案 |
 
-## 7. Worked Navigation — PR #83
+## 7. Worked Navigation — PR #83（UI Tracking / Observability / 後続Event）
 
-PR #83の「TravelPlan作成後、Analyticsが利用状況を記録する」という設計課題を例に、本Mapを読む経路を確認する。
+現行の [PR #83 — Analytics Tracking](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/83) を利用例とする。当初のServer `TravelPlanCreated` → Analytics購読・集計案は、UI-driven Marketing Trackingという実際の要件を明確にした結果、今回の実装範囲から外れた。**Concept Mapの役割は、最初に思い付いたPatternを固定せず、意味・Ownership・実際の発火点に適した関係を見つけること**である。
 
-1. `Context`と`Kernel / Capability`から、Analyticsを独立Contextとして扱う意味的根拠を確認する。
-2. `UseCase`と`Execution`から、Client側のCommand CompletionとServer側のOperation確定を区別する。
-3. `Cross-Context Integration`から、同期Port、独立Event反応、Presentation Compositionの関係を確認する。
-4. `Transport / Error / Observability`から、通信契約、失敗の意味、観測責務との関係を確認する。
+### A. 今回採用したUI-driven Tracking（PR #83 実装候補）
 
-これは参照すべきConceptの関連を示すものであり、設計の実施順序やEvent方式の採用を強制しない。
+```text
+TravelPlanner CommandExecution
+  → UI / Page / Widget の onSuccess（個別invocation completion）
+  → tracking.planSaveSucceeded({ planId })
+  → Analytics Context / Tracking Kernel
+  → Tracking Adapter（GTM / Munchkin等は内部・将来）
+```
 
-PR #83で未決のEvent Ownership、Delivery、Retry、Idempotency、Analyticsの独立Contextとしての妥当性は、このMapでは確定しない。
+- `Analytics` は目的別Tracking語彙、ProviderごとのEvent Name/Mapping、Consent・Privacyを所有する。`Analytics/kernel/Tracking` の内部にすべてのClean Architecture層やCQ Executionを強制しない（§2）。
+- UIが操作の発生・Clientで確認したCommand成功を知っているため、**UI Compositionが他Contextの公開Operationを呼ぶ**（§3・§5）。TravelPlannerのDomain/UseCaseへAnalytics具象依存を作らない。
+- `const tracking = useTracking()` → `tracking.helpClick(...)` / `tracking.planSaveSucceeded(...)` を公開形式として採用。単独`trackHelpClick(...)`やgeneric Event Type + Vendor Event Nameは採用しない。外部SDKやEventBusを今回のTrackingで必須としない。
+- Clientが成功Responseを観測した事実はServerで確定した**全Operation**と同義ではない。`onSuccess`はinvocation-specificで、`status`のaggregate状態を成功Event代わりに扱わない。
+- Tracking失敗で元のCommand Completion、Toast、Navigationを壊さない。識別子を受け取ることと外部送信可能なPayloadを認めることは別。
 
-**横断的な反例：** ServerでPlanの保存が確定した後、ResponseのSchema検証に失敗してClient Commandが`Unexpected`なFailureとなることはあり得る。この場合、`Client Command failure ≠ Serverでの保存未確定`である。03のCompletion、06のError / 再送可能性、08のEventによる独立反応を合わせて読む必要がある。Event発行や配送の実現・成功をこの例で保証するものではなく、Client再送による重複を避ける契約も#83で別途検討する。
+### B. Observability: 同じ「通知」でも別のOwnership（設計のみ）
+
+```text
+CQ Execution terminal failure（original Error）
+  → Framework-owned Observation Port（将来案）
+  → Observability / ErrorReporting Adapter（将来案）
+  → Sentry等のProvider（将来）
+```
+
+`onFailure(UiError)`はToast等のUI Reactionであり、汎用Sentry連携の主要入口にしない。FrameworkはObservability具象を知らず、Observability Adapterが公開Portを実装する。Observer PortとEventBusの意味、No-throw、SSR Scope、外部情報開示を区別する。**この経路はPR #83では実装しない。**
+
+### C. Server-side Application Event: 別の要件が出た場合
+
+```text
+Server Operation committed
+  → Source Context-owned TravelPlanCreated（将来の候補）
+  → Integration / Delivery（未決）
+  → Independent Consumer（将来）
+```
+
+Serverで確定した全業務事実を別Consumerへ独立配送する要件が出て初めてPublisher/Subscription/Idempotency/Retry/Outboxを評価する。公開Eventの意味は発行元Contextが所有し、Consumerがいるからといってglobal `shared/`へ移す必要はない。このEvent方式の採否・Delivery保証はまだ決めない。
+
+**横断的な反例（B/Cの理解にも有用）：** ServerでPlan保存が確定した後、Response Schema検証に失敗し、Client Commandが`Unexpected`なFailureとなることはあり得る。`Client Command failure ≠ Serverでの保存未確定`。03のCommand lifecycle、05のResponse検証、06のErrorと再送不確実性、08のEventの意味を合わせて読む。この例は実装済みの障害報告でも、Event配送の保証でもない。
+
+Mapは経路の候補を比較する補助であり、上記の採用・未決・将来案の正本はPR #83のPlannedと各Formal Ownerにある。新しいFrameworkやContext連携手段をこのMapだけで導入しない。
 
 ## 8. Evaluation
 
@@ -342,6 +398,6 @@ PR #83で未決のEvent Ownership、Delivery、Retry、Idempotency、Analytics�
 - すでに存在する文書間リンクやArchitecture Motivationに対して追加価値があるか。
 - Mapの存在が不要なReadや判断コストを増やしていないか。
 
-**採用条件は図を作れたことではなく、複数Formal Owner間の関係を正確に理解する助けになったこととする。**
+**採用条件は図を作れたことではなく、複数Formal Owner間の関係を正確に理解する助けになったこととする。** PR #83でまず実際に使い、実装とReviewで見つかった誤解、不要なEventBus等の過剰抽象、Context依存、SSR/Privacy/失敗隔離の抜け漏れを具体的な判断・差分に紐付けて記録する。消費量・時間の導入前後比較を必須条件にせず、良い実装も不備もMap単独の因果的な効果とは断定しない。
 
 このMapは任意の補助資料であり、Rootから必ず経由する中間層にはしない。
