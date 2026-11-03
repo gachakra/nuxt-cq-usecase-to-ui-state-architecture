@@ -35,20 +35,28 @@ flowchart TD
     C["Context"]
     K["Kernel"]
     CAP["Capability"]
-    D["Domain Object"]
+    SHARED["Context shared/domain"]
+    D["Domain Object / Value"]
+    OUTPUT["Application Output"]
     UC["UseCase"]
     R["Repository / Read Port"]
     I["Context Infrastructure"]
 
     C -->|"contains"| K
     C -->|"contains when needed"| CAP
-    CAP -->|"may depend on"| K
-    K -->|"owns canonical concept"| D
+    C -->|"may contain"| SHARED
+    CAP -->|"depends on public concepts"| K
+    K -->|"owns Domain meaning"| D
+    CAP -->|"may own Domain meaning"| D
+    SHARED -->|"owns neutral values"| D
+    CAP -->|"may produce"| OUTPUT
     K -->|"may own"| UC
     CAP -->|"may own"| UC
     UC -->|"uses if meaningful"| R
     R -->|"implemented by"| I
 ```
+
+図の `contains / owns` はSemantic Ownership、`depends on / uses` は公開契約への依存・使用、`implemented by` は契約と実装の対応を表す。代表関係であり、全ての配置やImport方向を列挙する図ではない。
 
 ### Key Relationships
 
@@ -60,10 +68,13 @@ Contextは最上位のSemantic Domain Boundaryである。Kernelは基本Domain 
 - `Kernel → Capability`は禁止。
 - `Kernel → Kernel`はSemantic Ownershipと実際の依存の意味により判断する。
 - Kernel / CapabilityはClean ArchitectureのLayerではない。
+- `Capability → Capability` の一般的な許可は現行の正式Ruleではなく、Plannedで検討する。
 
 **Domain Object ↔ UseCase**
 
-Domain ObjectはContext内で共有するConcept Meaningの標準表現である。UseCaseはApplication Operationを所有する。
+Domain ObjectはContext内で共有するConcept Meaningの標準表現であり、KernelだけでなくCapabilityも自身のDomain Meaningを所有し得る。Context `shared/domain/` は`Money`等の中立Valueを所有する。図中のDomain Object / Valueは所有可能な概念の種類をまとめて示したものであり、全てを同一Objectとして共有する意味ではない。
+
+例えばBudgetingでは、`BudgetSetting` はCapability側のDomain Meaningだが、`BudgetOverview` はApplication OutputでありDomain Entityではない。UseCaseはApplication Operationを所有する。
 
 UseCaseの存在だけで独立したDomain ConceptやCapabilityを要求しない。
 
@@ -82,28 +93,38 @@ InfrastructureはPromise-based I/Oを担当する。Repositoryを設ける場合
 
 ```mermaid
 flowchart TD
-    UC["Query / Command UseCase"]
-    EX["QueryExecution / CommandExecution"]
-    PRES["Presenter / ViewModel"]
-    FORM["Form / Editing State"]
+    QUC["QueryUseCase"]
+    CUC["CommandUseCase"]
+    QEX["QueryExecution"]
+    CEX["CommandExecution"]
+    PRES["Presenter (optional adapter)"]
+    VM["ViewModel / Form"]
     UI["Page / Widget"]
-    WATCH["Execution Watcher"]
+    QWATCH["Query Watcher / onDataUpdated"]
+    WATCH["Execution Watcher / UI reaction"]
     RULE["Single State Ownership"]
     PAGE["PageModel / WidgetModel"]
 
-    EX -->|"invokes"| UC
-    EX -->|"provides reactive data"| PRES
-    PRES -->|"adapts / represents"| FORM
-    PRES -->|"provides UI meaning"| UI
-    EX -->|"status / data / error"| UI
-    EX -->|"transition / completion"| WATCH
-    WATCH -->|"imperative reaction"| UI
-    PAGE -->|"coordinates when needed"| EX
-    PAGE -->|"coordinates"| FORM
+    QEX -->|"invokes"| QUC
+    CEX -->|"invokes"| CUC
+    QEX -->|"reactive source when needed"| PRES
+    PRES -->|"adapts into"| VM
+    VM -->|"UI-purpose representation"| UI
+    QEX -->|"data / status / error"| UI
+    CEX -->|"data / status / error"| UI
+    QEX -->|"onDataUpdated"| QWATCH
+    QWATCH -->|"Form / ViewModel synchronization"| VM
+    QEX -->|"failure / transition"| WATCH
+    CEX -->|"invocation completion"| WATCH
+    WATCH -->|"toast / navigation / refresh"| UI
+    PAGE -->|"coordinates when needed"| QEX
+    PAGE -->|"coordinates when needed"| CEX
+    PAGE -->|"coordinates when needed"| VM
     PAGE -->|"supports"| UI
-    RULE -->|"constrains"| EX
-    RULE -->|"constrains"| FORM
+    RULE -->|"prohibits same-meaning mirror"| VM
 ```
+
+図の `invokes` は実行時の呼び出し方向（Execution → UseCase）、`reactive source / adapts` はUI向けの状態供給・変換、Watcherの2枝はそれぞれPresentation同期と命令的UI反応を表す。依存・適応・観測を同じ種類の矢印として解釈しない。PresenterやPageModelは常に必須ではない。
 
 ### Key Relationships
 
@@ -121,15 +142,17 @@ QueryExecutionはNuxt AsyncDataを利用し、CommandExecutionは独立したCus
 
 Executionが所有する`data / error / status / pending`等を、同じ意味のPresentation `ref`に二重保存しない。
 
-一方、Form、UI-purpose ViewModel、選択状態などは独立したPresentation Meaningを持つ。
+一方、Form、UI-purpose ViewModel、選択状態などは独立したPresentation Meaningを持つ。FormはViewModelの一種であり、Presenterは必要に応じてReactive SourceをUI向け表現・編集状態へ適応するMechanismである。
 
-したがって、Execution StateからPresenterを通じてFormへ適応することと、Execution StateをMirrorすることは異なる。
+したがって、Execution Stateから必要に応じてPresenterを通じてFormへ適応することと、Execution StateをMirrorすることは異なる。
 
 **Execution Watcher ↔ Declarative UI**
 
 UIの表示条件はExecution Stateから導出する。
 
-WatcherはExecutionの変化・Completionを受けて、Toast、Navigation、Focus、Modal Close、関連Query RefreshなどのImperative Operationを行う。
+Query Watcherの`onDataUpdated`は、SSR時の取得済みdataやhydration時の既存dataも現在の実行環境で観測し得る、Form / ViewModelへのSynchronization・Presentation AdaptationのHookである。Form同期を一律にbrowser-onlyとして扱わず、未保存編集の保護やForm置換条件はPresenter / Vertical SliceのMeaningに従う。
+
+一方、WatcherはExecutionの変化・各Command invocationのCompletionを受けて、Toast、Navigation、Focus、Modal Close、関連Query RefreshなどのImperative UI Operationにも利用する。Browser-only Operationには呼び出し側で必要なGuardを設ける。
 
 Commandの結果を表示する目的だけで、`onSuccess`から別Stateへコピーすることを既定にしない。
 
@@ -155,19 +178,27 @@ flowchart TD
     SCHEMA["Request / Response Schema"]
     DTO["HTTP DTO"]
     DOMAIN["Domain / Application Value"]
-    USEERR["UseCaseError"]
+    LOWER["Lower-level Error"]
+    USEERR["Concrete UseCaseError"]
     UIERR["UiError"]
-    LOG["ExecutionLogger / Loggers"]
+    FAIL["CQ Execution terminal failure"]
+    ELOG["ExecutionLogger"]
+    LOG["support/Loggers"]
 
     UC -->|"uses"| REPO
     REPO -->|"implemented by"| INF
     INF -->|"owns schemas / mapping"| SCHEMA
     SCHEMA -->|"validates"| DTO
     INF -->|"maps into"| DOMAIN
-    UC -->|"converts error meaning"| USEERR
-    USEERR -->|"UI-safe adaptation"| UIERR
-    USEERR -->|"cause preserved for observation"| LOG
+    UC -->|"catches / interprets failure"| USEERR
+    LOWER -->|"preserved as cause"| USEERR
+    USEERR -->|"Presentation converts for safe display"| UIERR
+    USEERR -.->|"may reach Execution boundary"| FAIL
+    FAIL -->|"terminal observation"| ELOG
+    ELOG -->|"technical output / formatting"| LOG
 ```
+
+図の `uses / implemented by` はContract Dependencyと実装の対応、`owns / maps / validates` はTransport上の責務、Error枝は意味変換、破線はFailureの伝播可能性、`terminal observation` はCQ Execution終端の観測を表す。UseCaseErrorが直接Loggerを呼ぶ図ではない。
 
 ### Key Relationships
 
@@ -185,15 +216,15 @@ flowchart TD
 
 ErrorはLayer間で意味を変換し得るが、UiErrorへの最終変換直前までは元のFailureへ辿れることを基本とする。
 
-UseCaseは下位ErrorをConcrete UseCaseErrorとして解釈する。UIではUiErrorが安全なメッセージ表現を提供する。
+UseCaseは下位ErrorをConcrete UseCaseErrorとして解釈し、元のErrorを`cause`に保持する。PresentationではUseCaseError等からUiErrorへ変換し、安全なメッセージ表現を提供する。UiError自体をLoggingの主体にしない。
 
 **Error Meaning ↔ Logging**
 
 UseCaseやRepositoryのError変換と、実際にログ出力する責務は別である。
 
-Execution LoggerはCQ実行固有の観測語彙を所有し、Loggersは技術的な出力と整形を所有する。
+Query / Command ExecutionはFailureをReactive Stateへ受け止める終端で観測し、ExecutionLoggerはCQ実行固有の観測語彙、Loggersは技術的な出力とCause chainの整形を所有する。QueryではNuxt/H3のError wrapperを含めて観測し、CommandではError instanceを不要に再生成しない。
 
-同じFailureを各Layerで重複出力するのではなく、Causeを保ったうえで適切な終端境界で観測する。
+同じFailureを各Layerで重複出力するのではなく、Causeを保ったうえで適切な終端境界で観測する。Executionを経由しない直接UseCase caller等の終端も存在する（詳細は07）。
 
 ### Formal Owners
 
@@ -205,30 +236,38 @@ Execution LoggerはCQ実行固有の観測語彙を所有し、Loggersは技術�
 
 ```mermaid
 flowchart TD
-    CA["Source / Consumer Contexts"]
+    SRC["Source Context (Event example)"]
+    CON["Consumer Context"]
+    PROVIDER["Provider Context public capability"]
     P["Presentation Composition"]
-    PORT["Consumer-owned Port / Adapter"]
-    EV["Application / Domain Event"]
-    OBS["Observability Adapter"]
     UI["Page / Widget"]
-    UC["Application UseCase"]
-    SERVER["Completed Operation"]
+    CUC["Consumer UseCase"]
+    PORT["Consumer-owned narrow Port"]
+    ADAPTER["Adapter"]
+    SERVER["Source operation completed"]
+    EV["Application / Domain Event (candidate)"]
+    OBS["Observability Adapter"]
     TECH["Technical Observation"]
 
-    CA -->|"UI state integration"| P
+    SRC -->|"UI state when composed"| P
+    CON -->|"UI state when composed"| P
     P -->|"combines executions"| UI
 
-    CA -->|"synchronous dependency"| PORT
-    PORT -->|"used by"| UC
+    CON -->|"owns"| CUC
+    CUC -->|"synchronous contract dependency"| PORT
+    PORT -->|"implemented by"| ADAPTER
+    ADAPTER -->|"calls public capability"| PROVIDER
 
-    CA -->|"independent reaction"| EV
-    SERVER -->|"possible publication point"| EV
+    SRC -->|"may complete"| SERVER
+    SERVER -.->|"possible publication point"| EV
+    EV -.->|"independent reaction candidate"| CON
 
-    CA -->|"technical observation"| OBS
+    SRC -.->|"terminal technical observation"| OBS
+    CON -.->|"terminal technical observation"| OBS
     OBS -->|"reports"| TECH
 ```
 
-この図はContext間で成立し得る関係を示すもので、特定のEvent Publisherや具体的なImport Graphを確定しない。
+この図はContext間で成立し得る代表関係を示す。`owns / contract dependency / implemented by / calls` は同期的なApplication依存、`UI state when composed` はPresentation上の状態の組み合わせ、破線は独立反応の候補や技術観測を表す。Source ContextとProvider Contextは例ごとの役割であり同一Contextを要求しない。特定のEvent PublisherやImport Graph、Operationの保存とEvent発行のAtomicity、Delivery保証を確定しない。
 
 ### Key Relationships
 
@@ -238,11 +277,11 @@ flowchart TD
 
 **Context間連携 ↔ Synchronous Port**
 
-あるOperationに他Contextの能力が同期的に必要な場合、利用側Contextが限定したPort / Policyを所有する。
+あるOperationに他Contextの能力が同期的に必要な場合、利用側Contextが限定したPort / Policyを所有する。`Consumer UseCase → narrow Port / Policy → Adapter → Provider Contextの公開能力`が依存・呼び出しの代表経路であり、Providerの内部実装への直接依存を意味しない。
 
 **Context間連携 ↔ Event**
 
-Operation完了後に他Contextが独立して反応できる場合、Application / Domain Eventが候補となる。
+SourceのOperation完了後にConsumer Contextが独立して反応できる場合、Application / Domain Eventが候補となる。図中の発行点は概念上の候補であり、保存確定と発行／配送がAtomicであることも、RetryやIdempotencyが備わることも保証しない。
 
 Eventは同期的な戻り値の代替でも、直接呼び出しを隠す仕組みでもない。
 
@@ -269,11 +308,11 @@ Execution WatcherはUI側のReactive Executionに関する反応を担当する�
 | Context ↔ Kernel / Capability | 01・02 | Semantic BoundaryとContext内部の機能分割は別 |
 | UseCase ↔ Execution | 02・03 | Application OperationとReactive Lifecycleは別 |
 | Execution ↔ Presentation State | 03・04 | Executionの同一意味Stateは二重管理しない |
-| Query Data ↔ Form | 03・04 | Query Snapshotと未保存編集状態は別 |
+| Query Data ↔ Form | [03 Query watcher](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/blob/main/docs/architecture/03-cq-usecases-and-execution.md#query-watcherクエリの監視)・[04 Presenter / Form](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/blob/main/docs/architecture/04-presentation-and-ui.md) | Query Snapshotと未保存編集状態は別。onDataUpdatedはSSR / hydrationでも同期し得る |
 | Execution ↔ Page / Widget | 03・04・10 | Operation LifecycleとUI Orchestrationを区別 |
 | Domain ↔ HTTP DTO ↔ ViewModel | 02・04・05 | Semantic・Transport・UI-purposeの表現を分離 |
 | Repository ↔ Error | 02・05・06 | 技術的FailureをRepository/Application Meaningへ変換 |
-| UseCaseError ↔ UiError ↔ Logging | 06・07 | 意味変換・安全な表示・観測は別 |
+| UseCaseError ↔ UiError ↔ Logging | [06 Error / Logging](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/blob/main/docs/architecture/06-errors-and-traceability.md#logging-responsibility-is-separateログ出力の責務は分離する)・[07 Execution logging](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/blob/main/docs/architecture/07-logging-and-observability.md#execution-logging-architecture実行状態ログの構造) | 意味変換・安全な表示・終端観測は別。UseCase catchは原則logしない |
 | Execution Watcher ↔ Application Event | 03・08 | UI反応とContext間のApplication反応を混同しない |
 | Presentation Composition ↔ Cross-Context Integration | 04・08・10 | UI上の組み合わせだけでApplication依存を生まない |
 
@@ -289,6 +328,8 @@ PR #83の「TravelPlan作成後、Analyticsが利用状況を記録する」と�
 これは参照すべきConceptの関連を示すものであり、設計の実施順序やEvent方式の採用を強制しない。
 
 PR #83で未決のEvent Ownership、Delivery、Retry、Idempotency、Analyticsの独立Contextとしての妥当性は、このMapでは確定しない。
+
+**横断的な反例：** ServerでPlanの保存が確定した後、ResponseのSchema検証に失敗してClient Commandが`Unexpected`なFailureとなることはあり得る。この場合、`Client Command failure ≠ Serverでの保存未確定`である。03のCompletion、06のError / 再送可能性、08のEventによる独立反応を合わせて読む必要がある。Event発行や配送の実現・成功をこの例で保証するものではなく、Client再送による重複を避ける契約も#83で別途検討する。
 
 ## 8. Evaluation
 
