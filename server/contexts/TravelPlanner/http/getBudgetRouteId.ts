@@ -16,7 +16,9 @@ export function getBudgetRouteId(event: H3Event, endpoint: 'budget' | 'limit' | 
   }
   try {
     const encoded = patterns[endpoint].exec(getRequestURL(event).pathname)?.[1]
-    if (encoded === undefined) throw new Error('Expected one canonical UUID path segment.')
+    if (encoded === undefined) {
+      throw new Error('Expected one canonical UUID path segment.')
+    }
     return TravelPlanIdSchema.parse(decodeURIComponent(encoded))
   }
   catch (error) {

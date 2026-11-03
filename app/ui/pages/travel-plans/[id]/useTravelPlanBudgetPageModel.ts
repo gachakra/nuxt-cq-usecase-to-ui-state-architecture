@@ -43,7 +43,9 @@ export function useTravelPlanBudgetPageModel(planId: TravelPlanId) {
   const overview = computed(() => budgetOverviewQuery.data.value)
   const estimateItems = computed(() => {
     const data = overview.value
-    return data === undefined ? [] : data.estimates.map(estimate => BudgetEstimateItem.fromEstimate(estimate, data))
+    return data === undefined
+        ? []
+        : data.estimates.map(estimate => BudgetEstimateItem.fromEstimate(estimate, data))
   })
   const visits = computed(() => overview.value?.plan.visits ?? [])
   const hasHistoricalSelection = computed(() => (
@@ -64,9 +66,15 @@ export function useTravelPlanBudgetPageModel(planId: TravelPlanId) {
       || budgetLimitSetCommand.isPending.value
   ))
   const budgetLoadingLabel = computed(() => {
-    if (estimateCreateCommand.isPending.value || estimateUpdateCommand.isPending.value) return '見積を保存しています…'
-    if (estimateRemoveCommand.isPending.value) return '見積を削除しています…'
-    if (budgetLimitSetCommand.isPending.value) return '予算上限を保存しています…'
+    if (estimateCreateCommand.isPending.value || estimateUpdateCommand.isPending.value) {
+      return '見積を保存しています…'
+    }
+    if (estimateRemoveCommand.isPending.value) {
+      return '見積を削除しています…'
+    }
+    if (budgetLimitSetCommand.isPending.value) {
+      return '予算上限を保存しています…'
+    }
     return '見積・予算を読み込んでいます…'
   })
   const canRefresh = computed(() => !isBudgetPending.value)
@@ -184,12 +192,16 @@ export function useTravelPlanBudgetPageModel(planId: TravelPlanId) {
   })
 
   async function refreshOverview(): Promise<void> {
-    if (!canRefresh.value) return
+    if (!canRefresh.value) {
+      return
+    }
     await budgetOverviewQuery.refresh()
   }
 
   function startEdit(id: CostEstimateId): void {
-    if (!canStartEdit(id)) return
+    if (!canStartEdit(id)) {
+      return
+    }
     const estimate = overview.value!.estimates.find(estimate => estimate.id === id)!
     estimateForm.value = CostEstimateForm.fromEstimate(estimate)
     editingEstimateId.value = id
@@ -197,12 +209,16 @@ export function useTravelPlanBudgetPageModel(planId: TravelPlanId) {
   }
 
   function cancelEstimate(): void {
-    if (!canCancelEstimate.value) return
+    if (!canCancelEstimate.value) {
+      return
+    }
     resetEstimate()
   }
 
   async function saveEstimate(): Promise<void> {
-    if (!canSaveEstimate.value) return
+    if (!canSaveEstimate.value) {
+      return
+    }
     if (editingEstimateId.value === undefined) {
       await estimateCreateCommand.execute(CostEstimateForm.toInput(estimateForm.value, planId))
     }
@@ -212,22 +228,30 @@ export function useTravelPlanBudgetPageModel(planId: TravelPlanId) {
   }
 
   function requestRemove(id: CostEstimateId): void {
-    if (!canRemove(id)) return
+    if (!canRemove(id)) {
+      return
+    }
     removeTargetId.value = id
   }
 
   function cancelRemove(): void {
-    if (isBudgetPending.value) return
+    if (isBudgetPending.value) {
+      return
+    }
     removeTargetId.value = undefined
   }
 
   async function removeEstimate(id: CostEstimateId): Promise<void> {
-    if (!canRemove(id) || removeTargetId.value !== id) return
+    if (!canRemove(id) || removeTargetId.value !== id) {
+      return
+    }
     await estimateRemoveCommand.execute(id)
   }
 
   async function saveLimit(): Promise<void> {
-    if (!canSaveLimit.value) return
+    if (!canSaveLimit.value) {
+      return
+    }
     await budgetLimitSetCommand.execute(planId, BudgetLimitForm.toLimit(limitForm.value!))
   }
 

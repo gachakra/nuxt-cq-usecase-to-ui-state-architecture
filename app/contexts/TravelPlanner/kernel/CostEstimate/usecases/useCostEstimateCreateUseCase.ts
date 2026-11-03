@@ -18,7 +18,18 @@ class CostEstimateCreateUseCase implements CommandUseCase<[input: CostEstimateIn
 
   public async execute(input: CostEstimateInput): Promise<CostEstimate> {
     try {
-      const validated = { ...input, planId: TravelPlanId.parse(input.planId), name: CostEstimateValue.parseName(input.name), amount: Money.create(input.amount?.amount ?? NaN, input.amount?.currency), ...(input.visitId === undefined ? {} : { visitId: TravelPlanVisitId.parse(input.visitId) }) }
+      const validated = {
+          ...input,
+          planId: TravelPlanId.parse(input.planId),
+          name: CostEstimateValue.parseName(input.name),
+          amount: Money.create(
+              input.amount?.amount ?? NaN,
+              input.amount?.currency
+          ),
+          ...(input.visitId === undefined
+              ? {}
+              : { visitId: TravelPlanVisitId.parse(input.visitId) }),
+      }
       return await this.dependency.create(validated)
     }
     catch (error) { throw CostEstimateCreateUseCaseError.from(error) }
@@ -28,6 +39,8 @@ class CostEstimateCreateUseCase implements CommandUseCase<[input: CostEstimateIn
 /**
  * Provider-scoped Port を取得し、呼び出しごとに UseCase を構成する。
  */
-export function useCostEstimateCreateUseCase(): CommandUseCase<[input: CostEstimateInput], CostEstimate> {
+export function useCostEstimateCreateUseCase():
+    CommandUseCase<[input: CostEstimateInput], CostEstimate> {
+
   return new CostEstimateCreateUseCase(useCostEstimateRepository())
 }

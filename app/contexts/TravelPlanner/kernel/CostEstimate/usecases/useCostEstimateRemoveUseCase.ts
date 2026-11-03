@@ -23,6 +23,8 @@ class CostEstimateRemoveUseCase implements CommandUseCase<[id: CostEstimateId], 
 /**
  * Provider-scoped Port を取得し、呼び出しごとに UseCase を構成する。
  */
-export function useCostEstimateRemoveUseCase(): CommandUseCase<[id: CostEstimateId], void> {
+export function useCostEstimateRemoveUseCase():
+    CommandUseCase<[id: CostEstimateId], void> {
+
   return new CostEstimateRemoveUseCase(useCostEstimateRepository())
 }

@@ -1,4 +1,4 @@
-import { validate, version } from 'uuid'
+import { Uuids } from '~/support/Uuid/Uuids'
 
 declare const costEstimateIdBrand: unique symbol
 
@@ -11,12 +11,16 @@ export type CostEstimateId = string & { readonly [costEstimateIdBrand]: 'CostEst
  * 識別子の受理形式を所有する。発行・存在確認・URL encoding は各境界へ委ねる。
  */
 export const CostEstimateId = {
+
     isValid(value: unknown): value is CostEstimateId {
-      return typeof value === 'string' && value.length === 36
-          && value === value.toLowerCase() && validate(value) && version(value) === 7
+
+      return Uuids.isCanonicalV7(value)
     },
+
     parse(value: string): CostEstimateId {
-      if (!CostEstimateId.isValid(value)) throw new RangeError('Cost estimate ID must be a lowercase canonical UUID v7.')
+      if (!CostEstimateId.isValid(value)) {
+        throw new RangeError('Cost estimate ID must be a lowercase canonical UUID v7.')
+      }
       return value
     },
 } as const

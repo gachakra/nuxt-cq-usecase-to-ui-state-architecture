@@ -4,6 +4,7 @@ import { TravelPlanVisitId } from '../../../TravelPlan/domain/ids/TravelPlanVisi
 import { PlaceId } from '../../../Place/domain/ids/PlaceId'
 import { Money } from '../../../../shared/domain/Money'
 import { DomainInvariantError } from '../../../../shared/errors/DomainInvariantError'
+import { Strings } from '~/support/String/Strings'
 
 /**
  * Plan に必ず属する見積費用。実支出ではない。
@@ -26,22 +27,30 @@ export interface CostEstimate {
  * 見積の canonical value を検証・構築する。関連先の存在や所属の検証は Server が所有する。
  */
 export const CostEstimate = {
+
     parseName(name: string): string {
-      if (typeof name !== 'string' || name.trim().length === 0 || name.trim().length > 120) {
+
+      if (!Strings.hasTrimmedLengthBetween(name, 1, 120)) {
+
         throw new DomainInvariantError('invalid-cost-estimate-name', 'Cost estimate name must contain 1 to 120 characters.')
       }
       return name.trim()
     },
+
     create(values: CostEstimate): CostEstimate {
       return {
           id:     CostEstimateId.parse(values.id),
           planId: TravelPlanId.parse(values.planId),
           name:   CostEstimate.parseName(values.name),
           amount: Money.create(values.amount.amount, values.amount.currency),
-          ...(values.visit === undefined ? {} : { visit: {
-              id:      TravelPlanVisitId.parse(values.visit.id),
-              placeId: PlaceId.parse(values.visit.placeId),
-          } }),
+          ...(values.visit === undefined
+              ? {}
+              : {
+                  visit: {
+                      id:      TravelPlanVisitId.parse(values.visit.id),
+                      placeId: PlaceId.parse(values.visit.placeId),
+                  },
+              }),
       }
     },
 } as const

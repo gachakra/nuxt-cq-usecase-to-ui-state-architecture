@@ -29,8 +29,7 @@ export const TravelPlan = {
      */
     create(plan: TravelPlan): TravelPlan {
 
-      if (plan
-          .visits
+      if (plan.visits
           .some(visit => visit.travelPlanId !== plan.id)) {
 
         throw new TravelPlanInvariantError(
@@ -38,8 +37,7 @@ export const TravelPlan = {
       }
 
       TravelPlan.assertUniquePlaces(
-          plan
-              .visits
+          plan.visits
               .map(visit => visit.placeId))
 
       if (new Set(plan.visits.map(visit => visit.id)).size !== plan.visits.length) {

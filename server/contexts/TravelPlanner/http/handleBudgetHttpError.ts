@@ -24,10 +24,21 @@ export function handleBudgetHttpError(event: H3Event, error: unknown): never {
     throw createTracedHttpError(event, {
         code:          `BUDGET_${error.kind.toUpperCase().replaceAll('-', '_')}`,
         error,
-        publicMessage: missing ? 'The requested plan or estimate was not found.'
-            : internal ? 'The budget could not be loaded.' : 'The amount or selected visit is invalid.',
-        statusCode:    missing ? 404 : internal ? 500 : 422,
-        statusMessage: missing ? 'Not found' : internal ? 'Budget unavailable' : 'Invalid budget values',
+        publicMessage: missing
+            ? 'The requested plan or estimate was not found.'
+            : internal
+                ? 'The budget could not be loaded.'
+                : 'The amount or selected visit is invalid.',
+        statusCode:    missing
+            ? 404
+            : internal
+                ? 500
+                : 422,
+        statusMessage: missing
+            ? 'Not found'
+            : internal
+                ? 'Budget unavailable'
+                : 'Invalid budget values',
         subject:       'Budgeting',
     })
   }

@@ -16,7 +16,9 @@ class BudgetLimitSetUseCase implements CommandUseCase<[planId: TravelPlanId, lim
   public async execute(planId: TravelPlanId, limit: Money | undefined): Promise<BudgetSetting> {
     try {
       TravelPlanId.parse(planId)
-      const validated = limit === undefined ? undefined : Money.create(limit.amount, limit.currency)
+      const validated = limit === undefined
+          ? undefined
+          : Money.create(limit.amount, limit.currency)
       return await this.dependency.setLimit(planId, validated)
     }
     catch (error) { throw BudgetLimitSetUseCaseError.from(error) }
@@ -26,6 +28,8 @@ class BudgetLimitSetUseCase implements CommandUseCase<[planId: TravelPlanId, lim
 /**
  * Provider-scoped Port を取得し、呼び出しごとに UseCase を構成する。
  */
-export function useBudgetLimitSetUseCase(): CommandUseCase<[planId: TravelPlanId, limit: Money | undefined], BudgetSetting> {
+export function useBudgetLimitSetUseCase():
+    CommandUseCase<[planId: TravelPlanId, limit: Money | undefined], BudgetSetting> {
+
   return new BudgetLimitSetUseCase(useBudgetSettingRepository())
 }

@@ -43,10 +43,18 @@ export class TravelPlanVisitRepositoryError extends RepositoryError<TravelPlanVi
       code = TravelPlanVisitRepositoryErrorCode.InvalidRequest
     }
     else if (error instanceof HttpApiError) {
-      if (error.status === 409) code = TravelPlanVisitRepositoryErrorCode.Duplicate
-      else if (error.status === 404) code = TravelPlanVisitRepositoryErrorCode.NotFound
-      else if (error.status === 400 || error.status === 422) code = TravelPlanVisitRepositoryErrorCode.InvalidRequest
-      else if (error.status !== undefined && error.status >= 500) code = TravelPlanVisitRepositoryErrorCode.Unavailable
+      if (error.status === 409) {
+        code = TravelPlanVisitRepositoryErrorCode.Duplicate
+      }
+      else if (error.status === 404) {
+        code = TravelPlanVisitRepositoryErrorCode.NotFound
+      }
+      else if (error.status === 400 || error.status === 422) {
+        code = TravelPlanVisitRepositoryErrorCode.InvalidRequest
+      }
+      else if (error.status !== undefined && error.status >= 500) {
+        code = TravelPlanVisitRepositoryErrorCode.Unavailable
+      }
     }
 
     return new TravelPlanVisitRepositoryError(code, error)

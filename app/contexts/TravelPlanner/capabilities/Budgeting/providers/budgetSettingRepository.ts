@@ -23,7 +23,10 @@ export function registerBudgetSettingRepository(
  * 現在の provider scope の Port を取得する。未登録は構成不備として通知する。
  */
 export function useBudgetSettingRepository(): BudgetSettingRepository {
+
   const dependency = inject(key)
-  if (dependency === undefined) throw new Error('BudgetSettingRepository is not provided.')
+  if (dependency === undefined) {
+    throw new Error('BudgetSettingRepository is not provided.')
+  }
   return dependency
 }

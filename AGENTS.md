@@ -490,6 +490,7 @@ Target layout と legacy layout を同一 mechanism 内で混在させない。
 - 詳細は `docs/agent/coding-rules.md` の Comment / JSDoc / TSDoc 規約を参照する。
 
 ## Source readability
+- TypeScript / JavaScript / Vue `<script>` の `if` / `else if` / `else` の body は、1 statement の guard / return / throw でも明示的な `{}` block で囲む。条件（三項）演算子は十分短い単一行式を除き、`?` / `:` から各分岐を改行する。詳細と既存コードへの段階適用は `docs/agent/coding-rules.md` に従う。
 
 - minimum line count より Human Readability を優先する。
 - semantic に異なる declaration / processing step の間には空行を入れる。
