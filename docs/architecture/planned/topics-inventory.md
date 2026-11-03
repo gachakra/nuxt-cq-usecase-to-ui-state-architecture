@@ -14,7 +14,7 @@
 
 確定した設計は該当する正式 Architecture Documentation へ反映し、実装した内容にはテストを対応させる。この索引を永久的な仕様の唯一の所在としない。完了・不採用時は索引からの整理、または短い決定記録への置き換えを検討する。
 
-> **2026-11-04 / PR #83 方針更新：** 第2 Context は Server-side Application Event ではなく、UI-driven Analytics Tracking を初回 Vertical Slice とする。[Analytics](analytics-tracking-context.md) と [Observability 関連設計](observability-context-and-execution-failures.md) を参照。Observability は今回実装しない。実装済み Dev API Latency の記述も訂正。正式 Architecture への採用は実装・独立レビューの確認後。
+> **2026-11-04 / PR #83 方針更新：** 第2 Context の初回 Vertical Slice として UI-driven Analytics Tracking を実装した。[現行契約](../08-cross-context-integration.md#analytics-tracking分析対象の記録)と[設計記録](analytics-tracking-context.md)を参照。Server-side Application Event と [Observability](observability-context-and-execution-failures.md) は別の要件に向けた候補。
 
 ## 1. 小さな設計疑問・Repository 整理
 
@@ -65,7 +65,7 @@
 | 実装済み Kernel と Capability の拡張 | `TravelPlan` と `Place` は独立 Kernel として実装済みで、`TravelPlanVisit` は TravelPlan が所有する。`RelatedPlace` 等の新たな概念が必要かは具体的な用途から判断し、**複数 Kernel を横断する Application Operation が実際に必要な場合**に Capability を検討する | [Contexts and Domain](../02-contexts-and-domain.md) の実装済み Place / Visit と Kernel / Capability 境界を維持 |
 | TravelPlan Find と関連 Place の派生 Domain | Domain `TravelPlanVisitWithPlace` / `TravelPlanWithPlaces`、既存 Repository.find、Find 専用 HTTP Response、Detail / Edit を整合。候補 PlaceList の失敗でも登録済み Visit 表示・削除を維持する。読み取り Port と Output の意味・表現は別々に選択できる | [Contexts and Domain](../02-contexts-and-domain.md) の2軸比較・将来の併用例と [Transport](../05-transport-and-api-boundary.md) の現行 Error / Schema 契約。追加候補は独立した PlaceList |
 | Place / Visit の追加機能 | Place 一覧取得、Plan への Visit 紐付け、Create / Edit 時の一括保存、Detail での Visit 追加・削除は実装済み。今後は地図表示・Place 検索等の未実装要件から小さい Vertical Slice と外部 API 依存の範囲を決める | [Contexts and Domain](../02-contexts-and-domain.md) の既存仕様を参照。外部 Provider の課金・API 連携・保存形式は未決で、導入を前提化しない |
-| Analytics Context | **#83 は UI-oriented Tracking Kernel**：クリック・保存成功を UI action / Command onSuccess から目的別 API で計測。**公開 API は `const tracking = useTracking()` → `tracking.helpClick()` に確定**。Toast との Concept-owned Operation 一貫性、UI Action と Dependency 呼出しの識別性、明示 Import / IDE Discoverability を優先。standalone `trackHelpClick()` は比較後不採用。Vendor 名/イベント名は隠蔽。Server Event や集計は初回の必須から除外 | [PR #83](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/83)、[Analytics Tracking](analytics-tracking-context.md) |
+| Analytics の外部 Provider 接続 | 送信先ごとの Event Mapping、同意の取得・撤回、開示可能な Payload、SDK 初期化・無効化を検討する | 初回の `Tracking` Kernel は作成フォームの送信試行と個別成功を app 内メモリに記録する。[現行契約](../08-cross-context-integration.md#analytics-tracking分析対象の記録)、[設計記録](analytics-tracking-context.md) |
 | Auth Context | Session、Authentication、Authorization、UI visibility と Server-side enforcement の分離 | [Cross-Context Integration](../08-cross-context-integration.md)、[Implementation Notes](../../implementation-notes.md#additional-contexts) |
 | Observability / Sentry 系 | **#83 で設計のみ、実装しない**。`Observability/kernel/ErrorReporting`、将来 Tracing / PerformanceMonitoring。raw Error の CQ 終端観測を Observer Port → Observability Adapter へ接続する候補、EventBus との差、Privacy / No-throw / SSR / 二重報告。CQ `shared`→`contracts` / `support` は実装未決 | [Observability Planned](observability-context-and-execution-failures.md)、[Logging and Observability](../07-logging-and-observability.md) |
 | SSR 認証情報の転送 | Auth などの接続先で Cookie / token / trace をどの条件で Server から転送するか | [Transport and API Boundary](../05-transport-and-api-boundary.md) |
@@ -106,7 +106,7 @@
 | 早期の表記整理 | Vue Template と TS/JS の 4-space indent・Template attribute wrapping・TS/JS method chain +2・EditorConfig / IntelliJ | 標準 `indent_size=4`、chain だけ2-space を保証できるか、Formatter の設定差異・CI 再現性を検証。Template 先行、TS/JS 後続の段階 Commit に分け、Code Style と機能変更を混ぜない |
 | UI Vertical Slice | UI 調整・改善（Loading/Empty/Error、レスポンシブ、Navigation） | 通信遅延検証から見つかった実際の違和感を優先。Context / Execution をむやみに変更しない |
 | Dependency / 整理 | H3 2 系と Dependabot | H3 は互換な Nuxt / Nitro 組合せで別 PR の移行実験。Dependabot は独立に安全なものから解消 |
-| Architecture の新 Vertical Slice | **#83: Analytics / Tracking Kernel**（#82 は別担当） | Context / Kernel は維持し、内部ファイルと UseCase/CQ は必要な責務だけ。UI success と click の Tracking を優先。Application Event と Observability は後続の別要求へ |
+| 要件が生じたら | Analytics の外部 Provider 接続 | 作成画面の初回 Slice は PR #83。外部接続は同意と開示範囲を決めたうえで検討し、Application Event と Observability は独立した要件として扱う |
 | 要件が生じたら | Query Data Mutation | 一覧の favorite / state flag 等 **Command success 後に取得済み一覧の1 item だけを反映したい**場面が候補。Query refresh を既定とし、明確な latency / UX 価値と refresh overlap policy が必要になったら導入 |
 
 **Query Data Mutation を検証する候補:** Plan 一覧でお気に入りの着脱、公開 / 準備状態などの小さな Domain Command と、その完了後の一覧 item 表示を局所更新する操作。失敗前の optimistic update と、成功済み Command result の projection は別契約。現行 Query は `deep: false` が既定で、in-place mutation / root replacement / `onDataUpdated` 反応の違いを [Query Data Mutation](query-data-mutation.md) で扱う。導入のためだけの架空機能は実装しない。

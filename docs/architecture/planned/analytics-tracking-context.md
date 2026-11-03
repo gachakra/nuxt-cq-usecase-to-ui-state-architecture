@@ -1,8 +1,8 @@
 # Analytics Context — UI-oriented Tracking Vertical Slice（PR #83）
 
-> **Status: Proposal / Under Review — 2026-11-04。実装・テスト未着手。**
+> **Status: Design record — 2026-11-04。作成画面の Tracking Slice の現行契約は [Cross-Context Integration](../08-cross-context-integration.md#analytics-tracking分析対象の記録) を参照。**
 >
-> 旧文書 `analytics-context-application-events.md` の設計方針を更新した後継文書。旧案を消したのではなく、理由とともに後続 Slice に保留する。これは Planned / 実装指示であり、未検証事項を Formal Architecture Specification として確定しない。
+> 旧文書 `analytics-context-application-events.md` の設計方針を更新した後継文書。旧案は理由とともに後続 Slice に保留する。本書には実装前の検討と指示を記録する。
 >
 > Source of Truth: [Structure and Ownership](../01-structure-and-ownership.md)、[Contexts and Domain](../02-contexts-and-domain.md)、[CQ UseCases and Execution](../03-cq-usecases-and-execution.md)、[Presentation and UI](../04-presentation-and-ui.md)、[Logging and Observability](../07-logging-and-observability.md)、[Cross-Context Integration](../08-cross-context-integration.md)。Developer は `AGENTS.md` / `docs/agent/` と現行コードを確認する。
 
@@ -145,4 +145,6 @@ Server で確定した全 Plan 作成を独立 Consumer へ伝えたい要件が
 - Subscriber の Binding は両 Context の外側で行い、Event を偽装 RPC にしない。
 - Observer Port の単純な呼出しと EventBus の動的 Pub/Sub は別の選択肢。どちらも広い意味では通知だが、この UI Tracking に購読は不要。
 
-**現在の PR #83 は Documentation Phase。Analytics/Observability のコード・テストはまだ実装していない。**
+**初回 Slice の実装判断**
+
+実在する旅行プラン作成画面で、操作可否の検証を通過した submit を `planCreateRequested()`、個別 Command 成功を `planCreateSucceeded()` として計測する。新規作成の動線に絞り、両方とも引数なしとした。Client app ごとの in-memory Adapter は種類別の件数を保持する。Observability と Server-side Event は後続の設計候補として扱う。

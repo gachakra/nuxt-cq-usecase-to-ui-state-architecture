@@ -3,6 +3,7 @@ import { definePageMeta, navigateTo, useHead } from '#imports'
 import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
+import { useTracking } from '~/contexts/Analytics/kernel/Tracking/useTracking'
 import { usePlaceListUseCase } from '~/contexts/TravelPlanner/kernel/Place/usecases/usePlaceListUseCase'
 import { TravelPlanContentForm } from '~/contexts/TravelPlanner/kernel/TravelPlan/presentation/view-models/TravelPlanContentForm'
 import { useTravelPlanCreateUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanCreateUseCase'
@@ -26,6 +27,7 @@ useHead({ title: '旅行プランを作成 — Michi' })
 /* ===== Dependencies ===== */
 
 const toast = Toast.use()
+const tracking = useTracking()
 
 
 /* ===== Command / Query Executions ===== */
@@ -85,6 +87,7 @@ createCommand.watch({
       if (import.meta.server) {
         return
       }
+      tracking.planCreateSucceeded()
       toast.success('旅行プランを作成しました。')
       void navigateTo({ name: RouteName.TravelPlanDetail, params: { id: created.id } })
     },
@@ -102,6 +105,7 @@ async function createPlan(): Promise<void> {
   if (!canCreate.value) {
     return
   }
+  tracking.planCreateRequested()
   await createCommand.execute(TravelPlanContentForm.toInput(form.value))
 }
 

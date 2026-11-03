@@ -6,6 +6,9 @@ Context 同士を直接依存させることを基本形にせず、**依存関�
 UI 上で複数 Context の State を組み合わせる
 → Presentation で複数 Execution を組み合わせる
 
+UI 操作や Command Completion を別 Context に通知する
+→ UI Composition が目的別の公開 Operation を呼ぶ
+
 Application Operation の成立に他 Context の能力が同期的に必要
 → Consumer-owned Port / Adapter
 
@@ -20,7 +23,7 @@ Context 間連携を一律に Event や UI 構成 に寄せない。
 
 ## Presentation composition（プレゼンテーションでの組み合わせ）
 
-複数 Context の State を同じ Page / Widget で表示・利用するだけなら、Context 依存関係 を Application layer に作らず Presentation がそれぞれの Execution を組み合わせる する。
+複数 Context の State を同じ Page / Widget で表示・利用するだけなら、Context 依存関係 を Application layer に作らず Presentation がそれぞれの Execution を組み合わせる。
 
 ```text
 TravelPlan QueryExecution
@@ -29,7 +32,7 @@ Auth State / Execution
 Page / PageModel / Widget
 ```
 
-「UI が両方を必要とする」だけで Context A → Context B 依存関係 を作らない。
+UI は、自分が観測した操作や個別 Command Completion を契機に、別 Context の目的別 Operation を呼べる。呼び出しは Page / Widget / PageModel 等の Composition が所有し、Context の Domain / UseCase 同士に依存を追加しない。実例は [Analytics Tracking](#analytics-tracking分析対象の記録) を参照。
 
 ## Synchronous Application dependency（同期的なアプリケーション依存）
 
@@ -98,20 +101,22 @@ Logging / tracing / metrics 等は Domain / Application UseCase から 外部サ
 
 詳細は [Logging and Observability](07-logging-and-observability.md) を参照。
 
+## Analytics Tracking（分析対象の記録）
+
+`Analytics/kernel/Tracking/` は、UI が観測した操作の計測語彙と記録方針を所有する。旅行プラン作成画面は setup で `useTracking()` を取得し、次の二つの Operation を使う。
+
+| Operation | 記録時点 |
+| --- | --- |
+| `planCreateRequested()` | 作成フォームの入力・操作可否を検証し、作成 Command を実行する直前 |
+| `planCreateSucceeded()` | 作成 Command の個別 invocation の成功を UI が観測した時点 |
+
+成功の記録は `createCommand.watch({ onSuccess })` に置く。Command の集約 status に依存せず、SSR・hydration・mount 自体による記録は行わない。クライアントが応答から観測した成功の件数を記録するため、Server で確定した全作成の件数とは異なり得る。
+
+公開 Operation は best-effort で、Adapter の同期例外と返却された Promise の rejection を Tracking 内部で隔離する。元の Command・Toast・Navigation は記録結果を待たずに進む。
+
+Client plugin は Vue app instance ごとに in-memory Adapter を登録する。SSR と未登録の client は no-op。記録先に渡すのは種類だけで、Plan ID・User ID・フォーム情報は引数に含めない。現在の記録は app 内メモリの件数に限り、Nuxt payload、永続化、外部送信には接続しない。外部 Provider を導入する場合は Analytics が同意と開示可能な Payload を判定してから送信する。
+
 ## Candidate Contexts（将来候補のコンテキスト）
-
-### Analytics Context（分析コンテキスト）
-
-マーケティング / プロダクト分析 を扱う Application 上の意味 が成立した場合に独立 Context として扱う。
-
-```text
-Analytics
-├─ Marketing Analytics
-├─ Event Tracking
-└─ Product Usage Tracking
-```
-
-Vendor API を UI から直接呼ぶ形にはしない。
 
 ### Observability Context（可観測性コンテキスト）
 

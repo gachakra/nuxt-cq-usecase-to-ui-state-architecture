@@ -1,6 +1,6 @@
 # Observability Context と CQ Execution Failure Observation（PR #83 関連）
 
-> **Status: Proposal / Under Review — 2026-11-04。今回の PR #83 は設計記録のみ。Sentry / Observability / Observer Port / CQ Framework 改名は実装しない。**
+> **Status: Proposal / Under Review — 2026-11-04。PR #83 での Observability は設計記録のみ。Sentry / Observability / Observer Port / CQ Framework 改名は後続候補。**
 >
 > 現行の [Logging and Observability](../07-logging-and-observability.md)、[Cross-Context Integration](../08-cross-context-integration.md)、[Structure and Ownership](../01-structure-and-ownership.md)、[CQ Specification](../03-cq-usecases-and-execution.md) に照らした将来候補。[Analytics Tracking](analytics-tracking-context.md) とは異なる責務。
 

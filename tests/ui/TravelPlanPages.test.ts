@@ -6,6 +6,7 @@ import type { VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { App, Component, ComputedRef, ShallowRef } from 'vue'
 
+import { registerTracking } from '~/contexts/Analytics/kernel/Tracking/useTracking'
 import type { TravelPlanWithPlaces } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlanWithPlaces'
 import { TravelPlan } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlan'
 import type { Place } from '~/contexts/TravelPlanner/kernel/Place/domain/entities/Place'
@@ -140,9 +141,11 @@ const places: readonly Place[] = [
 ]
 const pages: VueWrapper[] = []
 const notifications: Toast = { success: vi.fn(), error: vi.fn() }
+const recordTracking = vi.fn<() => void | Promise<void>>()
 
 beforeEach(() => {
   vi.clearAllMocks()
+  recordTracking.mockReset()
   vi.spyOn(Loggers, 'error').mockImplementation(() => undefined)
   vi.spyOn(Loggers, 'debug').mockImplementation(() => undefined)
   queries.clear()
@@ -217,6 +220,7 @@ function mountPage(page: Component): VueWrapper {
           plugins: [{
               install(app: App) {
                 Toast.register(app, notifications)
+                registerTracking(app, { record: recordTracking })
                 registerTravelPlanRepository(
                     app,
                     {},
@@ -519,6 +523,7 @@ describe('TravelPlan List / Create Page', () => {
     await page.get('form.create-form').trigger('submit')
     expect(repository.create).not.toHaveBeenCalled()
     expect(repository.find).not.toHaveBeenCalled()
+    expect(recordTracking).not.toHaveBeenCalled()
     await fillCreate(page)
     expect(findButton(page, '作成する').element.disabled).toBe(false)
     await findButton(page, 'ハイライトを追加').trigger('click')
@@ -538,12 +543,14 @@ describe('TravelPlan List / Create Page', () => {
     await page.get('form.create-form').trigger('submit')
     expect(repository.create).toHaveBeenCalledOnce()
     expect(navigateTo).not.toHaveBeenCalled()
+    expect(recordTracking).toHaveBeenCalledExactlyOnceWith('planCreateRequested')
     const created = TravelPlan.create({ ...stored, id: TravelPlanId.parse('01a162e1-5b05-71f7-8d1f-cf8f4a2dc8af') })
     complete(created)
     await flushPromises()
     expect(navigateTo).toHaveBeenCalledExactlyOnceWith({ name: 'travel-plan-detail', params: { id: created.id } })
     await page.get('form.create-form').trigger('submit')
     expect(repository.create).toHaveBeenCalledOnce()
+    expect(recordTracking.mock.calls).toEqual([['planCreateRequested'], ['planCreateSucceeded']])
   })
 
   it('Create 失敗後も入力を保持し、再送成功した結果だけで Detail へ移動する', async () => {
@@ -552,6 +559,7 @@ describe('TravelPlan List / Create Page', () => {
     await fillCreate(page)
     await page.get('form.create-form').trigger('submit')
     await flushPromises()
+    expect(recordTracking).toHaveBeenCalledExactlyOnceWith('planCreateRequested')
     expect(lastErrorMessage()).not.toContain('private create failure')
     expect(page.find('[role="alert"]').exists()).toBe(false)
     expect(page.get<HTMLInputElement>('#create-plan-title').element.value).toBe('新しい旅')
@@ -561,6 +569,25 @@ describe('TravelPlan List / Create Page', () => {
     await flushPromises()
     expect(navigateTo).toHaveBeenCalledExactlyOnceWith({ name: 'travel-plan-detail', params: { id: stored.id } })
     expect(repository.create).toHaveBeenCalledTimes(2)
+    expect(recordTracking.mock.calls).toEqual([['planCreateRequested'], ['planCreateRequested'], ['planCreateSucceeded']])
+  })
+
+  it('Tracking の同期例外と非同期 rejection を隔離し、Create と成功通知・遷移を継続する', async () => {
+    recordTracking.mockImplementationOnce(() => {
+      throw new Error('tracking initialization failed')
+    })
+    recordTracking.mockRejectedValueOnce(new Error('tracking rejected'))
+    const page = mountPage(CreatePage)
+    await fillCreate(page)
+
+    await page.get('form.create-form').trigger('submit')
+    await flushPromises()
+
+    expect(repository.create).toHaveBeenCalledOnce()
+    expect(recordTracking.mock.calls).toEqual([['planCreateRequested'], ['planCreateSucceeded']])
+    expect(notifications.error).not.toHaveBeenCalled()
+    expect(notifications.success).toHaveBeenCalledExactlyOnceWith('旅行プランを作成しました。')
+    expect(navigateTo).toHaveBeenCalledExactlyOnceWith({ name: 'travel-plan-detail', params: { id: stored.id } })
   })
 })
 

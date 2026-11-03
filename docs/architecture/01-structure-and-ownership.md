@@ -23,9 +23,9 @@ app/
 
 ```text
 contexts/
-→ TravelPlanner（現在の Context。TravelPlan / Place がその Kernel）
+→ TravelPlanner（TravelPlan / Place / CostEstimate Kernel と Budgeting Capability）
+→ Analytics（Tracking Kernel）
 → Auth（将来例）
-→ Analytics（将来例）
 → ...
 ```
 
