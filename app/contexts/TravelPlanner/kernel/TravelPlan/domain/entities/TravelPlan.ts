@@ -11,7 +11,7 @@ import { TravelPlanInvariantError, TravelPlanInvariantErrorCode } from '~/contex
  * 6基本項目の Content、必須の identity / status、Visit を持つ。HTTP DTO / Form とは別の意味を所有する。
  */
 export type TravelPlan = TravelPlanContent & {
-    readonly id: TravelPlanId
+    readonly id:     TravelPlanId
     readonly status: TravelPlanStatus
     readonly visits: readonly TravelPlanVisit[]
 }
@@ -29,8 +29,7 @@ export const TravelPlan = {
      */
     create(plan: TravelPlan): TravelPlan {
 
-      if (plan
-          .visits
+      if (plan.visits
           .some(visit => visit.travelPlanId !== plan.id)) {
 
         throw new TravelPlanInvariantError(
@@ -38,9 +37,13 @@ export const TravelPlan = {
       }
 
       TravelPlan.assertUniquePlaces(
-          plan
-              .visits
+          plan.visits
               .map(visit => visit.placeId))
+
+      if (new Set(plan.visits.map(visit => visit.id)).size !== plan.visits.length) {
+        throw new TravelPlanInvariantError(TravelPlanInvariantErrorCode.DuplicateVisitId)
+      }
+
 
       return {
           ...plan,
@@ -69,8 +72,8 @@ export const TravelPlan = {
     },
 
     /**
-     * 現在の (travelPlanId, placeId) identity に限り、同一 Place の重複を禁止する。
-     * Create 前の入力にも適用できる。将来 VisitId / 日時を導入した場合は再評価する。
+     * Visit ID とは別の現行制約として、同一 Plan 内の Place の重複を禁止する。
+     * Create 前の入力にも適用できる。将来の複数回訪問・日時導入時に再評価する。
      */
     assertUniquePlaces(placeIds: readonly PlaceId[]): void {
 

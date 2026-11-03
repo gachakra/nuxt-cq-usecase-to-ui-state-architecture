@@ -16,7 +16,7 @@ interface TracedHttpErrorOptions {
 
   readonly statusMessage: string
 
-  readonly subject?: 'TravelPlan' | 'Place' | 'TravelPlanVisit'
+  readonly subject?: 'TravelPlan' | 'Place' | 'TravelPlanVisit' | 'CostEstimate' | 'Budgeting'
 }
 
 /**

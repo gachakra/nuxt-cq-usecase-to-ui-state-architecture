@@ -1,3 +1,4 @@
+import { TravelPlanVisitId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanVisitId'
 import type { PlaceId } from '../../app/contexts/TravelPlanner/kernel/Place/domain/ids/PlaceId'
 import type { TravelPlanId } from '../../app/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
 import type { TravelPlanVisit } from '../../app/contexts/TravelPlanner/kernel/TravelPlan/domain/TravelPlanVisit'
@@ -15,8 +16,10 @@ const wrongPlan: TravelPlanId = placeId
 // @ts-expect-error 外部 Provider / 未検証文字列は直接 PlaceId にできない。
 const unparsed: PlaceId = 'provider-id'
 
-const relation: TravelPlanVisit = { travelPlanId: planId, placeId }
+const relation: TravelPlanVisit = { id: TravelPlanVisitId.parse(placeId), travelPlanId: planId, placeId }
 repository.add(planId, placeId)
+repository.remove(planId, relation.id)
+// @ts-expect-error Place は特定の Visit ではない。
 repository.remove(planId, placeId)
 // @ts-expect-error remove の ID も concept を交換できない。
 repository.remove(placeId, planId)

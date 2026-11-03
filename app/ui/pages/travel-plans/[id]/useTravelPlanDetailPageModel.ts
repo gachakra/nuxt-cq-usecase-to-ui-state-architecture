@@ -1,5 +1,6 @@
 import { computed } from 'vue'
 
+import type { TravelPlanVisitId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanVisitId'
 import type { PlaceId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/PlaceId'
 import { usePlaceListUseCase } from '~/contexts/TravelPlanner/kernel/Place/usecases/usePlaceListUseCase'
 import type { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
@@ -98,8 +99,8 @@ export function useTravelPlanDetailPageModel(planId: TravelPlanId) {
   }
 
   // すでに削除された Visit への重複送信を拒否する。
-  function canRemoveVisit(placeId: PlaceId): boolean {
-    return canRemoveVisits.value && visits.value.some(visit => visit.placeId === placeId)
+  function canRemoveVisit(visitId: TravelPlanVisitId): boolean {
+    return canRemoveVisits.value && visits.value.some(visit => visit.id === visitId)
   }
 
 
@@ -182,12 +183,12 @@ export function useTravelPlanDetailPageModel(planId: TravelPlanId) {
     return await visitAddCommand.execute(planId, placeId) !== undefined
   }
 
-  async function removeVisit(placeId: PlaceId): Promise<void> {
-    if (!canRemoveVisit(placeId)) {
+  async function removeVisit(visitId: TravelPlanVisitId): Promise<void> {
+    if (!canRemoveVisit(visitId)) {
       return
     }
 
-    await visitRemoveCommand.execute(planId, placeId)
+    await visitRemoveCommand.execute(planId, visitId)
   }
 
   return {

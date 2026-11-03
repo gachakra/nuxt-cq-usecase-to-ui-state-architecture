@@ -1,4 +1,4 @@
-import { validate, version } from 'uuid'
+import { Uuids } from '~/support/Uuid/Uuids'
 
 declare const travelPlanIdBrand: unique symbol
 
@@ -20,11 +20,7 @@ export const TravelPlanId = {
      * UUID 標準自体は大文字も許すが、このアプリでは一意な表記のため小文字だけを受理する。
      */
     isValid(value: unknown): value is TravelPlanId {
-      return typeof value === 'string'
-        && value.length === 36
-        && value === value.toLowerCase()
-        && validate(value)
-        && version(value) === 7
+      return Uuids.isCanonicalV7(value)
     },
 
     /**

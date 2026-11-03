@@ -133,6 +133,8 @@ UseCase / Domain
 
 汎用的な `Repository<Entity, Id>` 等へ Domain の意味規則 を押し込めない。
 
+Domain Repository と Application Read Port は、戻り値の表現とは別の判断軸で選択する。Domain の取得・保存契約は `domain/repositories/`、用途固有の複合 Query は `usecases/` に置く。Application Output を返すために Domain Repository を Application へ逆依存させない。具体例は後述の Budgeting と、TravelPlan Find の比較を参照する。
+
 ## Domain-owned operations（ドメインが所有する操作）
 
 操作が自然に Named Concept に属する場合は `Concept.operation()` を優先する。
@@ -187,12 +189,13 @@ User + UserEditDraft --apply--> updated User
 
 ## TravelPlan Content と操作（PR #44）
 
-> **2026-10-25 の設計合意を実装:** Domain、HTTP、Server 保存、UI を同じ Plan / Visit 状態へ統合する。再レビューと Ready / merge は別の判断とする。以下は当時の実装済み Contract の記録であり、後述の 2026-10-27 **派生 Domain 表現による Find 契約**とは区別する。
+> **2026-10-25 の設計合意を実装:** Domain、HTTP、Server 保存、UI を同じ Plan / Visit 状態へ統合する。再レビューと Ready / merge は別の判断とする。PR #44 の基本契約を起点に、2026-10-27 の **派生 Domain 表現による Find 契約**と、PR #66 の安定 Visit ID / 更新入力を反映した現行契約を示す。
 
 `TravelPlanContent` は title / destination / startDate / endDate / description / highlights の**6基本項目**のまま。成立済み `TravelPlan` が ID / status と訪問予定を持つ。
 
 ```ts
 export interface TravelPlanVisit {
+  readonly id: TravelPlanVisitId
   readonly travelPlanId: TravelPlanId
   readonly placeId: PlaceId
 }
@@ -204,11 +207,11 @@ export type TravelPlan = TravelPlanContent & {
 }
 ```
 
-`TravelPlan.visits` が Place を訪問する予定を所有することは TravelPlan Kernel の基本 Domain Meaning。Place の canonical object は Place Kernel が所有し、Plan の訪問状態を逆保持しない。子 Visit が親 `travelPlanId` を持つことは許容するが、**`visit.travelPlanId === plan.id`** を `TravelPlan.create(values: TravelPlan)` 等の Domain 構築境界で保証する。現在の identity は `(travelPlanId, placeId)` なので、**同一 Plan に同一 Place を複数登録することは現段階では禁止**。ただし複数回訪問自体を永久に禁止する業務不変条件ではなく、VisitId / 訪問日時等が必要になった際に再検討する。
+`TravelPlan.visits` が Place を訪問する予定を所有することは TravelPlan Kernel の基本 Domain Meaning。Place の canonical object は Place Kernel が所有し、Plan の訪問状態を逆保持しない。子 Visit が親 `travelPlanId` を持つことは許容するが、**`visit.travelPlanId === plan.id`** を `TravelPlan.create(values: TravelPlan)` 等の Domain 構築境界で保証する。PR #66 で identity を Server 発行 UUID v7 の `TravelPlanVisitId` とし、同じ Place の再追加と以前の Visit を区別する。**同一 Plan に同一 Place を複数登録することは現段階では引き続き禁止**。Visit ID の重複も拒否する。独立 Visit Kernel 化・日時・複数回訪問は別の要件として判断する。
 
 `TravelPlan.create` は型付きの既検証 Domain values を組み立て、highlights / visits を defensive copy し、上記の親一致と現行重複制約を確認する。生の title を受け取らないので、`TravelPlanTitle.parse(input.title)` は従来どおり raw input を扱う UseCase が Domain operation として呼んでよい。`TravelPlan.create` は HTTP DTO / 全 field の raw validator ではない。
 
-`TravelPlanInput` は基本情報に加えて **`placeIdsToVisit: readonly PlaceId[]`** を持つ。Create 前に Plan ID は存在しないため、Visit の親 ID を各 Input へ `undefined` として複製しない。Server が Plan ID を発行して Visit を構築する。Edit Input でも Plan ID は操作の引数から受け取り、`placeIdsToVisit` は**置換後の全 PlaceId** を意味する。`TravelPlanContent` は6基本情報のまま、`TravelPlanInput` と成立済み Domain `TravelPlan` の形は同一でなくてよい。Visit が日時等を持つようになれば Input の形を必要に応じて進化させる。
+Create の `TravelPlanInput` は基本情報に加えて **`placeIdsToVisit: readonly PlaceId[]`** を持つ。Create 前に Plan / Visit ID は存在しないため Server が発行する。Update は `TravelPlanUpdateInput` に分け、**置換後の全 Visit** を `visits: { id?: TravelPlanVisitId; placeId: PlaceId }[]` として送る。既存 ID は同じ Plan / Place の有効 Visit に限り引き継げ、ID なしは新規発行となる。同じ Place による暗黙の ID 引継ぎ、削除 ID の復活、別 Plan / Place への転用は禁止する。`TravelPlanContent` は6基本情報のままで、Application Input と成立済み Domain の形を同一にする必要はない。
 
 `TravelPlanChanges = Partial<Omit<TravelPlan, 'id'>>` は変更候補値の型であり、許可操作・変換・runtime validation・HTTP PATCH を表さない。description の optional / undefined は Domain / Application と HTTP DTO で別契約とする。Form は Presentation の未保存入力であり、Query data の一般的 mirror ではない。
 
@@ -219,7 +222,43 @@ export type TravelPlan = TravelPlanContent & {
 - **Detail:** 個別 `TravelPlanVisitAddUseCase` / `TravelPlanVisitRemoveUseCase` と POST / DELETE によって即時反映できる。同じ Aggregate の部分状態を独立 Application Operation から更新する自然な業務都合であり、別 Aggregate / Capability を要求しない。
 - **Read（PR #44 実装済み）:** Find / List / Create / Update の `TravelPlan` は `visits` を含む。**現在は** Find だけ `TravelPlanWithPlaces` へ拡張し、List / Create / Update / Rename の既存戻り値まで変更しない。必要なら独立 Visit Query を残せるが、表示に使用する Source of Truth と refresh を定義し、古い snapshot と矛盾させない。
 
-全体 Create / PUT は HTTP boundary に `place_ids_to_visit` 等の Zod DTO を持ち、Domain Entity / Visit を生 DTO として流用しない。title-only PATCH は維持する。各 Place の形式・存在・重複・基本情報の検証を Server が実施し、**一 Request でも二 Store の書込なら自動的に atomic とはならない**ため、commit / rollback 等の具体的な一括保証を実装・テストする。DB 上の保存形式は分離してよい。古い Edit Input と個別 Visit Command の競合は Server-side version 等で検討し、CommandExecution に completion suppression を追加しない。
+全体 Create / PUT は HTTP boundary に新規 Place ID / 既存 ID 付き Visit を区別する Zod DTO を持ち、Domain Entity / Visit を生 DTO として流用しない。title-only PATCH は維持する。各 Place の形式・存在・重複・基本情報の検証を Server が実施し、**一 Request でも二 Store の書込なら自動的に atomic とはならない**ため、commit / rollback 等の具体的な一括保証を実装・テストする。DB 上の保存形式は分離してよい。古い Edit Input と個別 Visit Command の競合は Server-side version 等で検討し、CommandExecution に completion suppression を追加しない。
+
+## Budgeting / CostEstimate（PR #66）
+
+`kernel/CostEstimate/` は旅行の見積費用を所有し、`capabilities/Budgeting/` は任意の予算上限と見積合計を比較する。見積は実支出ではなく、上限がなくても登録・更新・削除できる。上限超過は表示する状態であり保存禁止条件ではない。
+
+```mermaid
+flowchart LR
+  CE["CostEstimate Kernel"] -.->|"公開 Plan / Visit ID"| TP["TravelPlan Kernel"]
+  TP -.->|"公開 Place Concept"| PL["Place Kernel"]
+  CE -.->|"関連時点の PlaceId"| PL
+  B["Budgeting Capability"] -.->|"公開 Concept"| CE
+  B -.->|"公開 Concept"| TP
+  B -.->|"公開 Concept"| PL
+  B -->|"Application Read Port"| Q["BudgetQuery.findOverview"]
+  Q -->|"返却値"| O["BudgetOverview"]
+```
+
+破線は Client の公開 Domain Concept への依存、実線は Capability 内の契約と返却値の関係。HTTP 呼出順・Server の transaction を表す図ではない。Kernel は Capability を参照せず、CostEstimate は他 Kernel の Provider / Infrastructure を利用しない。
+
+| Concept / contract | Owner / invariant |
+| --- | --- |
+| `Money` / `CurrencyCode` | Context `shared/domain/`。JPY の非負・安全な整数。安全な加算を行い、通貨不一致・overflow を拒否する |
+| `CostEstimate` | UUID v7 ID、必須 PlanId、名称、Money、任意の Visit 関連。関連は VisitId + 関連時点の PlaceId の snapshot |
+| `CostEstimateRepository` | `list(planId)` / `create(input)` / `update(id, changes)` / `remove(id)`。Domain の取得・変更単位を表す |
+| `BudgetSetting` | PlanId を identity とする任意上限。Plan が存在し設定がなければ上限未設定を返す |
+| `BudgetSettingRepository` | `find(planId)` / `setLimit(planId, limit)`。上限の設定・変更・解除 |
+| `BudgetQuery` | Capability の Application Read Port。`findOverview(planId)` は Plan / Place / 設定 / 見積と集計を一つの取得操作で返す |
+| `BudgetOverview` | Application 用の plain snapshot。Domain Entity / HTTP DTO / UI ViewModel と区別する |
+
+`BudgetSettingRepository` と `BudgetQuery` は、それぞれ Domain の保存契約と Application の複合 Read Port として分離したまま維持する。一方、HTTP Adapter は `BudgetHttpApi implements BudgetSettingRepository, BudgetQuery` で共通化する。Nuxt Plugin は request / app instance ごとに同一 Adapter を両 Port へ登録する。UseCase の参照契約は混合せず、`find` / `setLimit` と `findOverview` の Error 変換も Port ごとに区別する。
+
+`estimatedTotal` は保存済み見積から導出し、別の保存値にしない。`remaining = limit - estimatedTotal` と `isOverBudget` は上限設定時のみ存在する。残額は負になり得る独立した符号付き表現であり、非負 Money の invariant を緩めない。0円の上限は設定ありとして扱う。
+
+Visit 関連を作成・変更するときは Server が同じ Plan の有効 Visit を検証する。Visit を削除しても見積と historical association は残り、合計にも含める。同じ Place を再追加した Visit は別 ID となり、古い見積を自動で関連付け直さない。変更しない historical association は部分更新で省略できる。関連先 Place を取得できれば名称を表示し、取得不能は「Place 削除済み」と断定しない。現行 Visit の必須 Place が欠落する場合は Find 同様に整合性エラーとする。
+
+`CostEstimateChanges` は変更可能な field に限り、未指定を維持、関連先の present + undefined を明示解除として扱う。HTTP の null との対応は Mapper が所有する。Server は変更後全体を検証してから確定し、失敗時には部分保存しない。試作 in-memory Store の同期処理による保証であり、永続 DB・複数 process の transaction / version 検査は提供しない。
 
 ## Place / Visit
 
@@ -227,9 +266,9 @@ Place は TravelPlanner の独立 Kernel。`PlaceId` は小文字 canonical UUID
 
 `TravelPlanVisit` は TravelPlan Kernel が所有する「一つの訪問予定」。Domain 側の `PlaceId` は type-only import、Transport Schema / Mapper で `PlaceId.parse / isValid` を runtime import できる。**Kernel は Bounded Context ではなく、他 Kernel の Domain Concept を基本モデルへ含めることは自然**。可能なら ID 参照を優先するが、将来の参照を ID 型に固定した一般禁止ではない。Place の Provider / HTTP Adapter へ直接依存せず、不要な逆方向 import と循環を回避し、新たな Kernel 間依存はレビューする。PR #43 の依存表全体・Capability 条件の緩和は Planned のまま。
 
-現在の prototype は Content と Visit を `TravelPlanStore` の一つのレコードに保存する。`TravelPlanVisitStore` は同じレコードを射影取得・個別操作する facade で、独立した mutable Relation Map は持たない。基本 HTTP response は `visits: { place_id }[]` とし、Find だけ関連 Place を必須で含める。Mapper が外側の Plan ID を各 Domain Visit へ補う。
+現在の prototype は Content と Visit を `TravelPlanStore` の一つのレコードに保存する。`TravelPlanVisitStore` は同じレコードを射影取得・個別操作する facade で、独立した mutable Relation Map は持たない。基本 HTTP response は `visits: { id, place_id }[]` とし、Find だけ関連 Place を必須で含める。Mapper が外側の Plan ID を各 Domain Visit へ補う。
 
-Detail は個別 Command 成功後に Plan Query を再取得し、表示を `TravelPlan.visits` に統一する。`VisitListUseCase` / GET visits は関係のみの射影として維持するが、現在の Page では第二の表示元として併用しない。Create / Edit は未保存 Form の全 Place ID を一括保存する。古い Edit Form の全体 PUT は他画面の Visit 変更も上書きし得る。version / precondition は未導入で、現在は後勝ちの全体置換となる。
+Detail は個別 Command 成功後に Plan Query を再取得し、表示を `TravelPlan.visits` に統一する。`VisitListUseCase` / GET visits は関係のみの射影として維持するが、現在の Page では第二の表示元として併用しない。Create / Edit は未保存 Form の全選択を一括保存し、Edit は既存 Visit の ID も保持する。古い Edit Form の全体 PUT は他画面で追加された Visit を上書きし得る一方、既に削除された既存 ID を復活させる入力は拒否する。version / precondition による一般的な競合検出は未導入。
 
 `app/contexts/TravelPlanner/shared/errors/DomainInvariantError.ts` を Context 内の Domain invariant 違反 Error として**今回実験的に導入**する。`AppError` を継承するが、Domain Rule の判定は TravelPlan が所有し、Concrete `UseCaseError.from()` が必要に応じ Application Meaning に変換し元の `cause` を保持する。Framework の `AppError / UseCaseError / UiError` は CQ Execution と一貫した Error Handling を提供する Library 側の契約として維持し、Context 固有の Domain invariant を Framework に持ち込まない。
 

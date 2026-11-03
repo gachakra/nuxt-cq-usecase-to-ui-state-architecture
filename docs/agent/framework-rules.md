@@ -341,6 +341,8 @@ providers/<xxxRepository>.ts
 
 Repository ごとに一 file とし、Nuxt plugin へ concrete Repository class や constructor dependency を公開しない。`repository-dependencies` Plugin は `nuxtApp.vueApp` と `useRuntimeConfig().public` を各 Provider の registration operation へ渡し、全 Repository registration だけを列挙する。UseCase instance の生成・登録や複数 dependency を束ねる Provider object は所有しない。
 
+PR #66 の Budgeting は限定例外として、同 Plugin が request / app instance ごとに一つの `BudgetHttpApi` / HTTP Client を生成し、`BudgetSettingRepository` / `BudgetQuery` の別 Provider・別 InjectionKey へ渡す。module scope で共有せず、UseCase の依存契約と Port 別 Error を維持する。他の Repository や任意の複数 binding 集約へ一般化しない。詳細は [Architecture Rules §4.1](architecture-rules.md#41-usecase-composition--repository-di) を参照する。
+
 UseCase composition は Context の `usecases/useXxxUseCase.ts` が所有する。`useXxxUseCase()` が Repository accessor から dependency を取得して都度 compose し、concrete UseCase class は同 module 内の private implementation とする。
 
 Generic Provider framework を先に作らない。

@@ -14,6 +14,7 @@ import { HttpApiClient } from '~/support/Http/HttpApiClient'
 import { HttpMethod } from '~/support/Http/HttpMethod'
 import { TravelPlanCreateRequestSchema } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/schemas/TravelPlanCreateRequestSchema'
 import { TravelPlanListResponseSchema } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/schemas/TravelPlanListResponseSchema'
+import type { TravelPlanVisitInput } from '../../domain/TravelPlanVisitInput'
 import type { PlaceId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/PlaceId'
 
 /**
@@ -110,10 +111,10 @@ export class TravelPlanHttpApi implements TravelPlanRepository {
   public async update(
       id: TravelPlanId,
       content: TravelPlanContent,
-      placeIdsToVisit: readonly PlaceId[],
+      visits: readonly TravelPlanVisitInput[],
   ): Promise<TravelPlan> {
     try {
-      const request = TravelPlanMapper.toUpdateRequest(content, placeIdsToVisit)
+      const request = TravelPlanMapper.toUpdateRequest(content, visits)
 
       const response = await this.httpClient.request(
           this.pathFor(id), {

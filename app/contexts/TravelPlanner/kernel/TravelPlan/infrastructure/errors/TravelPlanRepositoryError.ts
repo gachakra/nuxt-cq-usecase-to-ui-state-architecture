@@ -10,7 +10,6 @@ import { DomainInvariantError } from '~/contexts/TravelPlanner/shared/errors/Dom
  * TravelPlanRepository adapter が通知する infrastructure failure category。
  */
 export const TravelPlanRepositoryErrorCode = {
-
     Conflict:        'TRAVEL_PLAN_CONFLICT',
     InvalidRequest:  'INVALID_TRAVEL_PLAN_REQUEST',
     InvalidResponse: 'INVALID_TRAVEL_PLAN_RESPONSE',
