@@ -45,11 +45,12 @@ export const CostEstimate = {
           amount: Money.create(values.amount.amount, values.amount.currency),
           ...(values.visit === undefined
               ? {}
-              : { visit: {
-                  id:      TravelPlanVisitId.parse(values.visit.id),
-                  placeId: PlaceId.parse(values.visit.placeId),
-                }
-          }),
+              : {
+                  visit: {
+                      id:      TravelPlanVisitId.parse(values.visit.id),
+                      placeId: PlaceId.parse(values.visit.placeId),
+                  },
+              }),
       }
     },
 } as const

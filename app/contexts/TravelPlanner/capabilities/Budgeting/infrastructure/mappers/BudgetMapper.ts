@@ -35,7 +35,7 @@ export const BudgetMapper = {
           : {
               amount: setting.limit.amount - estimatedTotal.amount,
               currency: estimatedTotal.currency,
-            }
+          }
 
       const isOverBudget = remaining === undefined
           ? undefined
