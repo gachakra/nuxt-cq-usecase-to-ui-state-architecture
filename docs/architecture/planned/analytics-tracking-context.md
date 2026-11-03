@@ -2,13 +2,13 @@
 
 > **Status: Proposal / Under Review — 2026-11-04。実装・テスト未着手。**
 >
-> 旧文書 \`analytics-context-application-events.md\` の設計方針を更新した後継文書。旧案を消したのではなく、理由とともに後続 Slice に保留する。これは Planned / 実装指示であり、未検証事項を Formal Architecture Specification として確定しない。
+> 旧文書 `analytics-context-application-events.md` の設計方針を更新した後継文書。旧案を消したのではなく、理由とともに後続 Slice に保留する。これは Planned / 実装指示であり、未検証事項を Formal Architecture Specification として確定しない。
 >
-> Source of Truth: [Structure and Ownership](../01-structure-and-ownership.md)、[Contexts and Domain](../02-contexts-and-domain.md)、[CQ UseCases and Execution](../03-cq-usecases-and-execution.md)、[Presentation and UI](../04-presentation-and-ui.md)、[Logging and Observability](../07-logging-and-observability.md)、[Cross-Context Integration](../08-cross-context-integration.md)。Developer は \`AGENTS.md\` / \`docs/agent/\` と現行コードを確認する。
+> Source of Truth: [Structure and Ownership](../01-structure-and-ownership.md)、[Contexts and Domain](../02-contexts-and-domain.md)、[CQ UseCases and Execution](../03-cq-usecases-and-execution.md)、[Presentation and UI](../04-presentation-and-ui.md)、[Logging and Observability](../07-logging-and-observability.md)、[Cross-Context Integration](../08-cross-context-integration.md)。Developer は `AGENTS.md` / `docs/agent/` と現行コードを確認する。
 
 ## 1. 要件の再確認と旧 Event 案の位置付け
 
-旧 #83 案は「Server 保存確定 → TravelPlanner 所有 \`TravelPlanCreated\` → Publisher/Subscription → Analytics で Product Usage 記録・集計」。Domain Event と Application Event、発行点、保存と配送の gap、再送/冪等性、Outbox まで検証する方向だった。
+旧 #83 案は「Server 保存確定 → TravelPlanner 所有 `TravelPlanCreated` → Publisher/Subscription → Analytics で Product Usage 記録・集計」。Domain Event と Application Event、発行点、保存と配送の gap、再送/冪等性、Outbox まで検証する方向だった。
 
 対話で、ユーザーの実際の初期要件は **UI の Help Click・Plan Save Succeeded・その他の操作を GA4/GTM/Marketo Munchkin 等に送るための小さな Tracking API** と確認された。これらは「Server で発生した全 Plan 作成の authoritative fact」を配送する要件ではない。不要な Server-side Create UseCase / EventBus / Subscriptions を先に実装すると、Context 境界を検証することが目的化して実際の計測目的から離れる。
 
@@ -23,7 +23,7 @@
 
 ## 2. 役割とデータフロー
 
-\`\`\`text
+```text
 app/ui Page / PageModel / Widget
   ├─ TravelPlan CommandExecution.execute(...)
   │     └─ watchCommandExecution.onSuccess(savedPlan)
@@ -36,19 +36,19 @@ app/ui Page / PageModel / Widget
                 Adapter (Fake/In-memory first)
                                  ↓
                 GTM / GA4 / Munchkin (future)
-\`\`\`
+```
 
 - **Analytics**：どんな操作を「Tracking 対象の出来事」として定義し、どんな情報を呼出元に要求するか、送信先の Event 名や Payload、Consent、失敗隔離を所有。
 - **UI**：実際のクリック・保存成功のタイミングを知り、目的別 Tracking を発火する責務を所有。
 - **TravelPlanner**：Plan 作成・更新の Application Operation に集中。Analytics 具象依存を持たない。
-- **CQ Execution**：Command completion は invocation-specific。共有 \`status\` が Pending の間にも個々の成功を通知できるため、成功計測は \`onSuccess\` が自然。\`data\` を別 \`ref\` に複製せず、UI Reaction として扱う。
+- **CQ Execution**：Command completion は invocation-specific。共有 `status` が Pending の間にも個々の成功を通知できるため、成功計測は `onSuccess` が自然。`data` を別 `ref` に複製せず、UI Reaction として扱う。
 - **Runtime**：Client SDK / Browser 環境前提の送信は Client Runtime に限定。SSR / hydration / duplicate mount / app instance scope に注意。UI-success tracking は Server 全体の事実と同一視しない。
 
 ## 3. Context / Kernel の最小配置
 
-Context を最上位 Domain Boundary とし、Kernel は小さくても意味のある単位として維持する。Kernel に \`usecases/\`、\`domain/\`、\`infrastructure/\`、\`providers/\` を機械的に要求しない。後に責務が増えればその Kernel 内で分離できる。Capability は複数 Kernel を横断する独立した目的が必要になった場合のみ。
+Context を最上位 Domain Boundary とし、Kernel は小さくても意味のある単位として維持する。Kernel に `usecases/`、`domain/`、`infrastructure/`、`providers/` を機械的に要求しない。後に責務が増えればその Kernel 内で分離できる。Capability は複数 Kernel を横断する独立した目的が必要になった場合のみ。
 
-\`\`\`text
+```text
 app/
   contexts/
     TravelPlanner/kernel/TravelPlan/...    # 既存。Analytics 依存追加なし
@@ -66,16 +66,16 @@ app/
     pages/...                              # 実際の Action owner
     components/...
     widgets/...
-\`\`\`
+```
 
 ファイル名は案であり、1 Export 1 File を形式的に要求しない。ただし責務が異なるものをファイル数削減のために束ねない。最初から Vendor SDK / DB / HTTP API / Dashboard / Generic EventBus を足さない。Fake / In-memory でも実際の Tracking 呼出し・Payload・回数をテスト可能にし、Console 出力だけを成果としない。Module-scope mutable state を SSR request 間で共有しない。
 
 ## 4. 公開 API は目的別。**命名は未決で実 UI から選ぶ**
 
-公開 API に \`provider: 'gtm'\`、\`eventName: 'help_click'\` や generic \`tracking.track({ type: ... })\` を強制しない。UI には「何を計測したいか」を表す API を公開し、GTM/Munchkin/GA4 の Event 名は Analytics の内部で変換する。
+公開 API に `provider: 'gtm'`、`eventName: 'help_click'` や generic `tracking.track({ type: ... })` を強制しない。UI には「何を計測したいか」を表す API を公開し、GTM/Munchkin/GA4 の Event 名は Analytics の内部で変換する。
 
 **候補 A — Concept-owned Operation**：
-\`\`\`ts
+```ts
 const tracking = useTracking()
 
 function onHelpClick(): void {
@@ -86,59 +86,59 @@ function onHelpClick(): void {
 watchCommandExecution(planSaveCommand, {
     onSuccess: plan => tracking.planSaveSucceeded({ planId: plan.id }),
 })
-\`\`\`
-利点：\`Tracking\` 名前空間・IDE autocomplete・現在の DI Adapter を setup で取得しやすい。懸念：\`useTracking()\` の取得を各 UI Scope に必要とする。
+```
+利点：`Tracking` 名前空間・IDE autocomplete・現在の DI Adapter を setup で取得しやすい。懸念：`useTracking()` の取得を各 UI Scope に必要とする。
 
 **候補 B — Standalone named Operation**：
-\`\`\`ts
+```ts
 function onHelpClick(): void {
     trackHelpClick({ userId })
     openHelp()
 }
-\`\`\`
+```
 利点：単体で直接呼べ、操作を表す Event Handler に差し込みやすい。懸念：Adapter/Runtime/DI の解決場所、setup 外からの使用、SSR、テスト差し替えの設計が必要。
 
-ユーザーは当初 \`tracking.helpClick()\` に魅力を感じ、その後 **\`trackHelpClick()\` を単体で直接呼べる利点**を挙げた。したがって命名は**未確定**。Developer は既存の Page / Widget の 2箇所程度で試し、依存の明示、DI scope、IDE discoverability、テスト容易性を比較して Primary Architect / Reviewer に提案する。**両 API を無条件に同時公開しない**。採用したら Operation の命名方針を統一する。
+ユーザーは当初 `tracking.helpClick()` に魅力を感じ、その後 **`trackHelpClick()` を単体で直接呼べる利点**を挙げた。したがって命名は**未確定**。Developer は既存の Page / Widget の 2箇所程度で試し、依存の明示、DI scope、IDE discoverability、テスト容易性を比較して Primary Architect / Reviewer に提案する。**両 API を無条件に同時公開しない**。採用したら Operation の命名方針を統一する。
 
-\`planSaveSucceeded\` と \`planCreateSucceeded\` は実際の Save/Create Operation と計測対象の違いによって選ぶ。架空の Help ボタンを新設しない。公開は意味上の Event であり、Vendor 送信の exact Event Name と同じでなくてよい。
+`planSaveSucceeded` と `planCreateSucceeded` は実際の Save/Create Operation と計測対象の違いによって選ぶ。架空の Help ボタンを新設しない。公開は意味上の Event であり、Vendor 送信の exact Event Name と同じでなくてよい。
 
 ## 5. Tracking 実行と失敗隔離
 
-- ボタン押下は「試行」、\`CommandExecution.onSuccess\` は「成功」。同じ Event にまとめない。
-- \`CommandExecution.execute()\` の戻り値は failed/成功 \`undefined\` が曖昧になり得るので、必要な成功計測は invocation-specific completion を使う。
-- \`status\` は Aggregate Lifecycle であり、並列 Command 成功を \`status === Success\` 監視で代用しない。
-- Tracking の同期 throw と Promise rejection が、元の Command の結果・Completion・Toast・Focus・Navigation を変えないようにする。UI で送信成否を表示しないなら公開 Operation は \`void\` / best-effort / no-throw の形が有力。内部は必要な Failure 観測を行い、unhandled rejection を残さない。
+- ボタン押下は「試行」、`CommandExecution.onSuccess` は「成功」。同じ Event にまとめない。
+- `CommandExecution.execute()` の戻り値は failed/成功 `undefined` が曖昧になり得るので、必要な成功計測は invocation-specific completion を使う。
+- `status` は Aggregate Lifecycle であり、並列 Command 成功を `status === Success` 監視で代用しない。
+- Tracking の同期 throw と Promise rejection が、元の Command の結果・Completion・Toast・Focus・Navigation を変えないようにする。UI で送信成否を表示しないなら公開 Operation は `void` / best-effort / no-throw の形が有力。内部は必要な Failure 観測を行い、unhandled rejection を残さない。
 - Vendor SDK 不在 / ad blocker / 未同意 / Client Runtime 以外 / initialization failure は予測可能な状況として扱う。
-- \`onFailure\` は Toast など UI reaction の所有者であり、一般的な Sentry 共通報告は \`UiError\` への変換前の終端観測点から検討（[Observability Planned](observability-context-and-execution-failures.md)）。
+- `onFailure` は Toast など UI reaction の所有者であり、一般的な Sentry 共通報告は `UiError` への変換前の終端観測点から検討（[Observability Planned](observability-context-and-execution-failures.md)）。
 
 ## 6. Privacy・Vendor Mapping
 
-Tracking の引数が \`userId\` や \`planId\` を含むことと、外部 Provider へそれを送信してよいことは**別の契約**。必要性、Consent、個人識別性、mask / pseudonymization、開示範囲を Analytics が判断する。Plan title、travel dates、raw Form、Error stack、token、HTTP body は自動送信しない。
+Tracking の引数が `userId` や `planId` を含むことと、外部 Provider へそれを送信してよいことは**別の契約**。必要性、Consent、個人識別性、mask / pseudonymization、開示範囲を Analytics が判断する。Plan title、travel dates、raw Form、Error stack、token、HTTP body は自動送信しない。
 
-\`\`\`text
+```text
 tracking.helpClick(...) or trackHelpClick(...)
    → Analytics policy / approved payload
       → GTM adapter: Provider 固有 Event 名・Shape
       → Munchkin adapter: 別の Provider 仕様
-\`\`\`
+```
 
 これは構造例であって、Munchkin が GTM と完全同一の Event API を提供すると仮定しない。外部 Provider の実際の API、Consent、SDK 管理は導入時に確認。複数送信先、送信先ごとの Event 名、送信失敗方針は Analytics 内部で調整できる。初回は Fake/In-memory の呼出しを検証するだけでよい。
 
 ## 7. Developer 実装手順とテスト条件
 
-1. Preflight：最新 main、#83 Branch、\`AGENTS.md\`、\`docs/agent/\`、Formal Architecture、実際の UI/Command を確認。#82 は別 Architect が担当中、無断で整形・Rebase・Force Push・Merge しない。
-2. \`Analytics/kernel/Tracking\` に小さな公開目的別 API、Adapter Port/具体実装、必要なら \`useTracking\` と Client plugin を追加。UseCase/Repository/Execution/EventBus/HTTP Route を機械的に増やさない。
+1. Preflight：最新 main、#83 Branch、`AGENTS.md`、`docs/agent/`、Formal Architecture、実際の UI/Command を確認。#82 は別 Architect が担当中、無断で整形・Rebase・Force Push・Merge しない。
+2. `Analytics/kernel/Tracking` に小さな公開目的別 API、Adapter Port/具体実装、必要なら `useTracking` と Client plugin を追加。UseCase/Repository/Execution/EventBus/HTTP Route を機械的に増やさない。
 3. 公開 API 命名 A/B を実 UI 動線から検証し、両方を用意せず判断を PR へ記録する。明示 Import、DI / SSR scope、Runtime を確認。
-4. 既存の適切な Command \`onSuccess\` と 1つの実在 UI 操作から Tracking を呼ぶ。TravelPlanner UseCase / Domain へ Analytics import を持ち込まない。無理に Help ボタンを新設しない。
-5. テスト：個別成功 invocation ごとの通知、並行 completion、Command failure 時は success tracking なし、試行と成功の区別、SSR/hydration、Client 初期化、Tracking sync throw / rejected Promise、未同意/SDK 無効、userId/planId の無断外部転送防止、Provider 中立の意味契約を検証。UI の State を鏡写しの \`ref\` に保存しない。
+4. 既存の適切な Command `onSuccess` と 1つの実在 UI 操作から Tracking を呼ぶ。TravelPlanner UseCase / Domain へ Analytics import を持ち込まない。無理に Help ボタンを新設しない。
+5. テスト：個別成功 invocation ごとの通知、並行 completion、Command failure 時は success tracking なし、試行と成功の区別、SSR/hydration、Client 初期化、Tracking sync throw / rejected Promise、未同意/SDK 無効、userId/planId の無断外部転送防止、Provider 中立の意味契約を検証。UI の State を鏡写しの `ref` に保存しない。
 6. 実装で検証できた部分だけ Formal Architecture に同期。Independent Reviewer が Boundary / No-throw / Test / Privacy を確認し、最終 Merge はユーザー判断。Observability の将来実装をこの初回 Slice に混ぜない。
 
 ## 8. Application Event は必要になったら後続 Slice
 
-Server で確定した全 Plan 作成を独立 Consumer へ伝えたい要件ができたら、TravelPlanner が所有する \`TravelPlanCreated\` の Domain/Application 分類、公開契約、Server 発行点、Composition Root、配送失敗、replay / eventId / idempotency、Process restart、Outbox を改めて評価する。
+Server で確定した全 Plan 作成を独立 Consumer へ伝えたい要件ができたら、TravelPlanner が所有する `TravelPlanCreated` の Domain/Application 分類、公開契約、Server 発行点、Composition Root、配送失敗、replay / eventId / idempotency、Process restart、Outbox を改めて評価する。
 
 - Client で Response 成功を観測したことと、Server 永続化確定は異なる。
-- 公開 Event Contract は発行元 Context が意味を所有し、複数 Consumer が使うだけで \`shared/\` に移動させない。
+- 公開 Event Contract は発行元 Context が意味を所有し、複数 Consumer が使うだけで `shared/` に移動させない。
 - Subscriber の Binding は両 Context の外側で行い、Event を偽装 RPC にしない。
 - Observer Port の単純な呼出しと EventBus の動的 Pub/Sub は別の選択肢。どちらも広い意味では通知だが、この UI Tracking に購読は不要。
 
