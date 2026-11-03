@@ -29,6 +29,9 @@ export default [
                 'BinaryExpression',
                 'TSConditionalType',
                 'TSIndexedAccessType',
+                // 関数宣言の `():\n    ReturnType` の継続行は IDE の整形を許容する。
+                // この selector は4 spacesの強制ではなく、該当型注釈の indent 検査除外。
+                'FunctionDeclaration > TSTypeAnnotation',
                 'TSMethodSignature',
                 'TSFunctionType',
                 'TSTypeParameterInstantiation',

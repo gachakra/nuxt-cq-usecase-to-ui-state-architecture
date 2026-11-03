@@ -38,4 +38,35 @@ describe('function declaration return type indentation', () => {
     expect(result?.errorCount).toBe(0)
     expect(result?.output).toContain('\n    : Promise<void> {')
   })
+
+  it('experimental: colon on declaration line preserves 4-space return type through --fix', async () => {
+    const source = [
+      'export function useExample():',
+      '    Promise<void> {',
+      '  return Promise.resolve()',
+      '}',
+      '',
+    ].join('\n')
+
+    const [result] = await eslint.lintText(source, { filePath })
+
+    expect(result?.errorCount).toBe(0)
+    expect(result?.output ?? source).toBe(source)
+  })
+
+  it('experimental: only return type indentation is exempt, function body stays enforced', async () => {
+    const source = [
+      'export function useExample():',
+      '    Promise<void> {',
+      'return Promise.resolve()',
+      '}',
+      '',
+    ].join('\n')
+
+    const [result] = await eslint.lintText(source, { filePath })
+
+    expect(result?.errorCount).toBe(0)
+    expect(result?.output).toContain('\n    Promise<void> {')
+    expect(result?.output).toContain('\n  return Promise.resolve()')
+  })
 })
