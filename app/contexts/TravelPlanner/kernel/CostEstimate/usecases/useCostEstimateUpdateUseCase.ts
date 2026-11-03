@@ -53,8 +53,8 @@ class CostEstimateUpdateUseCase implements CommandUseCase<[
 /**
  * Provider-scoped Port を取得し、呼び出しごとに UseCase を構成する。
  */
-export function useCostEstimateUpdateUseCase():
-CommandUseCase<[id: CostEstimateId, changes: CostEstimateChanges], CostEstimate> {
+export function useCostEstimateUpdateUseCase()
+    : CommandUseCase<[id: CostEstimateId, changes: CostEstimateChanges], CostEstimate> {
 
   return new CostEstimateUpdateUseCase(useCostEstimateRepository())
 }

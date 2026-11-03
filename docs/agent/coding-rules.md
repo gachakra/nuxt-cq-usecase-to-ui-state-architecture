@@ -301,11 +301,11 @@ rename(planId: TravelPlanId, title: TravelPlanTitle): Promise<TravelPlan>
 function / method / constructor の parameter、または呼び出しの argument が3つ以上ある場合は、括弧内を改行し、各 parameter / argument を別の行から記述する。2つ以下でも、式の長さや scanability に応じて改行してよい。
 ただし Vue の `watch` は監視対象が一つで短く読めるなら `watch(execution.completion,` のように最初の引数を同行へ置き、callback / options から改行してよい。複数 source の配列や長い getter へ強制しない。
 
-関数の return type が長く、宣言全体を一行で追いにくい場合は、`():` の直後で改行して型を追加4 spacesの continuation として記述してよい。これを全ての戻り値型へ機械的に適用しない。型パラメータや tuple 自体の改行は、型の構造・入れ子を判別しやすい位置を優先する。
+関数の return type が長く、宣言全体を一行で追いにくい場合は、`()` の直後で改行し、次行の `: ReturnType` を追加4 spacesの continuation として記述してよい。`():` の直後で改行する形式は現在の ESLint Indent ルールと一致しないため採用しない。これを全ての戻り値型へ機械的に適用しない。型パラメータや tuple 自体の改行は、型の構造・入れ子を判別しやすい位置を優先する。
 
 ```ts
-export function useCostEstimateCreateUseCase():
-    CommandUseCase<[input: CostEstimateInput], CostEstimate> {
+export function useCostEstimateCreateUseCase()
+    : CommandUseCase<[input: CostEstimateInput], CostEstimate> {
 
   return new CostEstimateCreateUseCase(useCostEstimateRepository())
 }
@@ -441,7 +441,8 @@ if (setting.planId !== planId) {
 
 if (isReady) {
   execute()
-} else {
+}
+else {
   reset()
 }
 ```

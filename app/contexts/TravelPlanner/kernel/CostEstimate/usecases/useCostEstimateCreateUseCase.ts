@@ -39,8 +39,8 @@ class CostEstimateCreateUseCase implements CommandUseCase<[input: CostEstimateIn
 /**
  * Provider-scoped Port を取得し、呼び出しごとに UseCase を構成する。
  */
-export function useCostEstimateCreateUseCase():
-    CommandUseCase<[input: CostEstimateInput], CostEstimate> {
+export function useCostEstimateCreateUseCase()
+    : CommandUseCase<[input: CostEstimateInput], CostEstimate> {
 
   return new CostEstimateCreateUseCase(useCostEstimateRepository())
 }
