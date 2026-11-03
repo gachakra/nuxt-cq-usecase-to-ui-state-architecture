@@ -282,7 +282,7 @@ flowchart TD
 **UI CompositionはStateの組み合わせに限らない。** UIが一方のContextのAction/Command Completionを知っていて、別Contextの目的別Operationを呼ぶ意味がある場合、Page / Widget / PageModel等の外側のCompositionからその公開APIを呼べる。例えばUIがPlan保存成功を観測してAnalyticsのTrackingへ明示的に通知する。これはTravelPlanner UseCaseからAnalyticsをimportすることでも、Application Eventをpublishすることでもない。
 
 ```ts
-// PR #83 の設計候補を表す概念例。未実装の公開API。
+// PR #83 の概念例。公開APIの形は採用済みだが、保存成功Operationの具体名は未決・未実装。
 const tracking = useTracking()
 
 watchCommandExecution(planSaveCommand, {
@@ -293,6 +293,8 @@ watchCommandExecution(planSaveCommand, {
 ```
 
 `tracking.helpClick(...)` もUI actionから呼ぶ目的別Operationであり、`onHelpClick()` といったUI Action自体とは責務が異なる。`useTracking()` はAnalytics Dependencyの取得入口で、VendorのEvent NameやSender SDKはAnalytics内部に隠す。初回にEventBus・Synchronous Consumer Port・新しいUseCase/Executionを強制しない。
+
+**この直接呼出しは未実装のTracking公開契約がbest-effort / no-throwを満たすことが前提**。同期例外を呼出元へ伝播させず、内部の非同期送信失敗（Promise rejection）も隔離する責務をTracking側が持ち、実装・テストで確認する。`void`という戻り値型だけでは保証できず、UIの各`onSuccess`へ個別の`try/catch`を散在させる趣旨でもない。詳細は[#83 Tracking Planned §5](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/blob/proposal/analytics-context-application-events/docs/architecture/planned/analytics-tracking-context.md#5-tracking-実行と失敗隔離)を参照する。
 
 **Context間連携 ↔ Synchronous Port**
 
@@ -350,16 +352,16 @@ Execution WatcherはUI側のReactive Executionに関する反応を担当する�
 ```text
 TravelPlanner CommandExecution
   → UI / Page / Widget の onSuccess（個別invocation completion）
-  → tracking.planSaveSucceeded({ planId })
+  → tracking.planSaveSucceeded({ planId })（説明用候補名）
   → Analytics Context / Tracking Kernel
   → Tracking Adapter（GTM / Munchkin等は内部・将来）
 ```
 
 - `Analytics` は目的別Tracking語彙、ProviderごとのEvent Name/Mapping、Consent・Privacyを所有する。`Analytics/kernel/Tracking` の内部にすべてのClean Architecture層やCQ Executionを強制しない（§2）。
 - UIが操作の発生・Clientで確認したCommand成功を知っているため、**UI Compositionが他Contextの公開Operationを呼ぶ**（§3・§5）。TravelPlannerのDomain/UseCaseへAnalytics具象依存を作らない。
-- `const tracking = useTracking()` → `tracking.helpClick(...)` / `tracking.planSaveSucceeded(...)` を公開形式として採用。単独`trackHelpClick(...)`やgeneric Event Type + Vendor Event Nameは採用しない。外部SDKやEventBusを今回のTrackingで必須としない。
+- **採用済みなのは**`const tracking = useTracking()` → `tracking.<purposeOperation>(...)`というConcept-ownedな公開API形式。`tracking.helpClick(...)`は例示する計測対象、`tracking.planSaveSucceeded(...)`は保存成功の**説明用候補名**であり、実際のCreate/Saveに対して`planCreateSucceeded`等のどの名前を使うかは[#83 Planned §4](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/blob/proposal/analytics-context-application-events/docs/architecture/planned/analytics-tracking-context.md#4-公開-api-は目的別trackinghelpclick-を採用)に従い実装時に決める。単独`trackHelpClick(...)`やgeneric Event Type + Vendor Event Nameは初回採用しない。外部SDKやEventBusを今回のTrackingで必須としない。
 - Clientが成功Responseを観測した事実はServerで確定した**全Operation**と同義ではない。`onSuccess`はinvocation-specificで、`status`のaggregate状態を成功Event代わりに扱わない。
-- Tracking失敗で元のCommand Completion、Toast、Navigationを壊さない。識別子を受け取ることと外部送信可能なPayloadを認めることは別。
+- Tracking失敗で元のCommand Completion、Toast、Navigationを壊さないため、**Tracking側の公開Operation / Adapterがbest-effort / no-throwを守り、同期throwと非同期のPromise rejectionを隔離することが実装・テストの前提（現時点では未実装）**。識別子を受け取ることと外部送信可能なPayloadを認めることは別。
 
 ### B. Observability: 同じ「通知」でも別のOwnership（設計のみ）
 
