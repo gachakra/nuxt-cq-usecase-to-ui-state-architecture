@@ -56,7 +56,7 @@ app/
       kernel/
         Tracking/
           Tracking.ts                      # 意味ある公開 Operation contract（候補）
-          useTracking.ts                   # DI / runtime access が必要なら
+          useTracking.ts                   # UI が Tracking Dependency を取得する入口（採用）
           TrackingInMemoryAdapter.ts       # 初回検証用（候補）
           TrackingEvent.ts                 # 内部 Event が実際に必要な場合のみ
           # 必要になったら infrastructure/Gtm...、Munchkin...
@@ -70,12 +70,14 @@ app/
 
 ファイル名は案であり、1 Export 1 File を形式的に要求しない。ただし責務が異なるものをファイル数削減のために束ねない。最初から Vendor SDK / DB / HTTP API / Dashboard / Generic EventBus を足さない。Fake / In-memory でも実際の Tracking 呼出し・Payload・回数をテスト可能にし、Console 出力だけを成果としない。Module-scope mutable state を SSR request 間で共有しない。
 
-## 4. 公開 API は目的別。**命名は未決で実 UI から選ぶ**
+## 4. 公開 API は目的別。**`tracking.helpClick()` を採用**
 
-公開 API に `provider: 'gtm'`、`eventName: 'help_click'` や generic `tracking.track({ type: ... })` を強制しない。UI には「何を計測したいか」を表す API を公開し、GTM/Munchkin/GA4 の Event 名は Analytics の内部で変換する。
+今回のユーザー合意により、**UI からは `tracking.helpClick(...)` / `tracking.planSaveSucceeded(...)` のように、Tracking Dependency に属する目的別 Operation を呼ぶ**。`tracking.trackHelpClick()` は Concept と Operation で `track` が重複し、`tracking.track({ type: ... })` はイベント種別を UI に露出しがちなので、初回の公開形としては採用しない。
 
-**候補 A — Concept-owned Operation**：
 ```ts
+import { useTracking } from '~/contexts/Analytics/kernel/Tracking/useTracking'
+
+// setup / PageModel / Widget の適切な scope で依存を明示的に取得する。
 const tracking = useTracking()
 
 function onHelpClick(): void {
@@ -84,24 +86,24 @@ function onHelpClick(): void {
 }
 
 watchCommandExecution(planSaveCommand, {
-    onSuccess: plan => tracking.planSaveSucceeded({ planId: plan.id }),
+    onSuccess: (plan) => {
+        tracking.planSaveSucceeded({ planId: plan.id })
+        toast.success('保存しました')
+    },
 })
 ```
-利点：`Tracking` 名前空間・IDE autocomplete・現在の DI Adapter を setup で取得しやすい。懸念：`useTracking()` の取得を各 UI Scope に必要とする。
 
-**候補 B — Standalone named Operation**：
-```ts
-function onHelpClick(): void {
-    trackHelpClick({ userId })
-    openHelp()
-}
-```
-利点：単体で直接呼べ、操作を表す Event Handler に差し込みやすい。懸念：Adapter/Runtime/DI の解決場所、setup 外からの使用、SSR、テスト差し替えの設計が必要。
+**採用理由：**
 
-ユーザーは当初 `tracking.helpClick()` に魅力を感じ、その後 **`trackHelpClick()` を単体で直接呼べる利点**を挙げた。したがって命名は**未確定**。Developer は既存の Page / Widget の 2箇所程度で試し、依存の明示、DI scope、IDE discoverability、テスト容易性を比較して Primary Architect / Reviewer に提案する。**両 API を無条件に同時公開しない**。採用したら Operation の命名方針を統一する。
+- `toast.success()` と同様に、`tracking.helpClick()` は Conceptual Namespace が動詞の意味を補完し、冗長な `track` prefix を不要にする。
+- `onHelpClick()` / `openHelp()` のような UI Action と `tracking.helpClick()` の **外部 Dependency 呼出し** が見た目から区別しやすい。
+- `const tracking = useTracking()` と明示 Import から、Analytics Context への依存関係と取得 scope を IDE / code review で発見しやすい。Nuxt Auto Import には依存しない。
+- Tracking 内では公開された Product / UI の意味、Event 名や Vendor Payload への Mapping、Consent と Failure Isolation を独立して進化させられる。
+- `useTracking()` は必要な Dependency を取得する薄い UI-side Composable とし、実際の Tracking 送信・意味変換を Vue Reactive API に結合しない。Context 所有の API は複数 Kernel を無理にまとめる一般 Utility にしない。
 
-`planSaveSucceeded` と `planCreateSucceeded` は実際の Save/Create Operation と計測対象の違いによって選ぶ。架空の Help ボタンを新設しない。公開は意味上の Event であり、Vendor 送信の exact Event Name と同じでなくてよい。
+**比較したが不採用の案：** `trackHelpClick({ userId })` という standalone function は単体で直接呼べる利点があり、議論段階では有力だった。しかし、今回の UI は Tracking を明示的な Dependency として示すこと、Toast 等との API 一貫性、Conceptual Namespace / IDE discoverability を優先する。**初回は standalone と Concept-owned の両公開 API を併設しない。** 技術的に standalone しか成立しない具体的な Runtime 要件が後で生じた場合に限り、理由を示して再検討する。
 
+**未決の詳細：** 実際の `useTracking()` の DI / Client Runtime 対応、No-op / Fake の取得方法、`planSaveSucceeded` と `planCreateSucceeded` のどちらが適切かは、実在する Save/Create Operation の意味から決める。`helpClick` の例のためだけに架空の Help ボタンを追加しない。**公開メソッドの命名形式そのものは確定**している。
 ## 5. Tracking 実行と失敗隔離
 
 - ボタン押下は「試行」、`CommandExecution.onSuccess` は「成功」。同じ Event にまとめない。
@@ -116,7 +118,7 @@ function onHelpClick(): void {
 Tracking の引数が `userId` や `planId` を含むことと、外部 Provider へそれを送信してよいことは**別の契約**。必要性、Consent、個人識別性、mask / pseudonymization、開示範囲を Analytics が判断する。Plan title、travel dates、raw Form、Error stack、token、HTTP body は自動送信しない。
 
 ```text
-tracking.helpClick(...) or trackHelpClick(...)
+tracking.helpClick(...)
    → Analytics policy / approved payload
       → GTM adapter: Provider 固有 Event 名・Shape
       → Munchkin adapter: 別の Provider 仕様
@@ -127,8 +129,8 @@ tracking.helpClick(...) or trackHelpClick(...)
 ## 7. Developer 実装手順とテスト条件
 
 1. Preflight：最新 main、#83 Branch、`AGENTS.md`、`docs/agent/`、Formal Architecture、実際の UI/Command を確認。#82 は別 Architect が担当中、無断で整形・Rebase・Force Push・Merge しない。
-2. `Analytics/kernel/Tracking` に小さな公開目的別 API、Adapter Port/具体実装、必要なら `useTracking` と Client plugin を追加。UseCase/Repository/Execution/EventBus/HTTP Route を機械的に増やさない。
-3. 公開 API 命名 A/B を実 UI 動線から検証し、両方を用意せず判断を PR へ記録する。明示 Import、DI / SSR scope、Runtime を確認。
+2. `Analytics/kernel/Tracking` に小さな公開目的別 `Tracking` 契約と `useTracking()` 取得入口、Adapter Port/具体実装を追加。必要なら Client plugin で DI scope に登録する。UseCase/Repository/Execution/EventBus/HTTP Route を機械的に増やさない。
+3. **採用済みの `const tracking = useTracking()` → `tracking.helpClick()` 型を実装する**。UI からの Analytics Dependency が明示されるよう `useTracking` を明示 Import。standalone `trackHelpClick()` を並行実装しない。DI / SSR scope、Runtime、テスト時の Fake 差し替えを検証し、実装で見つかった制約を PR に報告する。
 4. 既存の適切な Command `onSuccess` と 1つの実在 UI 操作から Tracking を呼ぶ。TravelPlanner UseCase / Domain へ Analytics import を持ち込まない。無理に Help ボタンを新設しない。
 5. テスト：個別成功 invocation ごとの通知、並行 completion、Command failure 時は success tracking なし、試行と成功の区別、SSR/hydration、Client 初期化、Tracking sync throw / rejected Promise、未同意/SDK 無効、userId/planId の無断外部転送防止、Provider 中立の意味契約を検証。UI の State を鏡写しの `ref` に保存しない。
 6. 実装で検証できた部分だけ Formal Architecture に同期。Independent Reviewer が Boundary / No-throw / Test / Privacy を確認し、最終 Merge はユーザー判断。Observability の将来実装をこの初回 Slice に混ぜない。
