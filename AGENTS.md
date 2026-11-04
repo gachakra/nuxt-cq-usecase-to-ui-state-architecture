@@ -25,6 +25,8 @@
 
 **GitHubへの情報掲載（全Role共通）:** ユーザーへの実行Session内でのWorktree絶対パス等の報告と、GitHubに保存するCode / Document / Commit / PR / Review / Comment / Report / Artifactは異なる情報境界。認証情報・Raw Sessionログは掲載せず、個人環境の絶対パス、Session ID、ローカルログの実パス等も公開内容に混入させない。GitHub側では相対パス・匿名ラベル・非機密なSHA等で説明し、各Agentが送信前に内容を確認する。Repositoryが現在Privateでもこの規則を適用する。詳細と役割別の確認責務は`docs/agent/github-operations.md`を参照する。
 
+**ローカル設定とSecretの読取（全Role共通）:** 通常の実装・調査・Review・検証では、ローカルの `.env` / `.env.*`（`.env.example` を除く）、秘密鍵、認証情報ファイル等の**実内容を開く・検索する・出力する・転載することをしない**。設定名・初期値・切替方法は `.env.example`、`nuxt.config.ts` 等の公開可能なConfig定義とCodeから確認する。実値の確認が不可欠な場合は、対象・目的・必要な範囲を示して**先にユーザーの明示的な許可**を得る。許可があってもSecretをGitHub、Log、Tool出力、Reportへ転載しない。Nuxtやテストが通常の実行過程で環境変数を読み込むこと自体は禁じないが、値を表示させる診断・Dumpは行わない。機密値を含む出力に遭遇した場合は、内容を再掲せず取扱いを止め、必要に応じて公開・漏洩の有無をユーザーに報告する。
+
 ## Rich Root と Formal Owner — 共通の意味と安全な導線
 
 このRootは単なる目次ではなく、**全Roleに共通するArchitectureの意味・Invariant・安全上の禁止事項**を説明する。冒頭の「詳細規約」を**Formal Ownerへの一つの入口**とし、各Ownerの詳細条件・例外・正式な改訂の正本をRootが置き換えない。**Task別のSelective RoutingとRole別の判断視点は本書末尾のDecision Guide**を参照する。Owner一覧は末尾に重複掲載しない。
