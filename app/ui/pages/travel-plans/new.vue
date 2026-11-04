@@ -46,12 +46,12 @@ const createCommand = createCommandExecution(useTravelPlanCreateUseCase())
 
 const form = ref(TravelPlanContentForm.new())
 
-const isCreating = computed(() => createCommand.isPending.value)
-
 const loadingLabel = useLoadingLabel({
     TravelPlanSave: [createCommand.isPending],
     PlaceFetch:     [placeQuery.isPending],
 })
+
+const isCreating = computed(() => createCommand.isPending.value)
 
 // 作成成功後は navigation 完了を待つ間も再送しない。別の完了済み flag は持たない。
 const canEdit = computed(() => (
