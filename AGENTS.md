@@ -19,7 +19,7 @@
 
 **Coordinator は、Agent への委譲・Review / Validation 計画・GitHub 操作の前に `docs/agent/codex-orchestration.md` を明示的に読むこと。** GitHub への書き込みや PR lifecycle / comment / review 操作の前には、この `AGENTS.md` 後半の `GitHub development operations`、`GitHub pull request conversation comments`、`GitHub development task pull request lifecycle`、`GitHub review operations` もファイルから直接確認する。長い初期指示に後半が含まれていると仮定しない。
 
-**通常の実装・修正の開始／中断後の再開前は、Coordinator / Developer / 実装を行うDesignerも `docs/agent/codex-orchestration.md` のCheckout Preflightを確認・適用する。** 実際に作業するCheckoutごとに確認し、固定SHAの独立Review等の例外と既存Role別のGitHub操作権限を維持する。
+**通常の実装・修正の開始／中断後の再開前は、Coordinator / Developer / 実装を行うDesignerも `docs/agent/codex-orchestration.md` のCheckout Preflightを確認・適用する。** 実際に作業するCheckoutごとに確認し、**実装開始・再開時の最初のユーザー向け報告では指定フォーマットとタイトル対応状況を開示して初めてPreflight完了**とする。固定SHAの独立Review等の例外と既存Role別のGitHub操作権限を維持する。
 
 **チャットタイトル（全Role共通）:** `[Coord]` / `[Dev]` / `[Rev]` / `[Des]` / `[Ana]` / `[Arch]` と対象PR番号・短いTask名を基本とする。複数PRは番号を追記する。利用Clientにタイトル変更機能がある場合のみ適用し、ユーザーが設定したタイトルを勝手に上書きしない。詳細・例外は `docs/agent/codex-orchestration.md`。
 

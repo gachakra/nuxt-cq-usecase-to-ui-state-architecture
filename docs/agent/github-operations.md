@@ -33,6 +33,10 @@ Designer の通常の Patch / Commit / Push 操作では、`.github/`、`.codex/
 - Designer Bot の App Permission は既存の範囲内とし、**この Named Operation に限り** `Pull requests: write` と `Contents: write` の Installation Token を発行する。他の通常 Comment / Review / PR Metadata 更新の `Contents` 権限は拡大しない。
 - `main` で承認済みの保護対象変更が PR Branch に入ることは、Designer がそのファイルを直接編集・削除・Rename できるという意味ではない。必要な事前確認・Review・PR ごとの操作許可は維持する。
 
+**委任済みOperationの許可:** ユーザーがCoordinatorに対象Taskの実装・公開まで一括委任し、その遂行に必要な**同一PRへの最新`main`取り込み**が委任範囲に含まれる場合、`update-branch` の操作許可は対象PRについて事前に成立する。Coordinator配下のDesignerは同じ操作の都度承認を求めず、許可範囲・Remote HEAD・Workflow条件を確認して進める。独立Designerで許可がまだない場合は確認するが、**Codex DesktopがPR番号とOperationを示した承認UIを提供し、ユーザーがその操作を明示的に承認したなら、その1回の許可として扱える**。一般的なSandbox権限昇格や別Operationへの承認をGitHub公開許可に読み替えない。拒否・未確認なら実行せず、許可を要しない調査や検証計画の整理のみ進められる。
+
+**Codex Desktopの承認UI（試験用）:** [任意で有効化する`.rules`サンプル](examples/designer-update-branch.rules)を用意する。これは`docs/agent/examples/`内の**非アクティブな例**であり、`.codex/rules/`へ無条件に配置しない。Codexの`prefix_rule(decision = "prompt")`は**対象コマンドへのポリシー判定**であって、Role・Taskの一括委任を自動判別しない。Project全体で常時有効化するとCoordinatorまで停止し得るため、独立Designerの試験時のみ有効化する。承認UIはSandbox外のコマンド実行時やClient設定に依存し、発生を保証しない。DesktopでのRule読込・Prompt発生・実行再開は**未実測**とする。検証には`codex execpolicy check --rules docs/agent/examples/designer-update-branch.rules -- bash scripts/cdx-design-pr.sh update-branch 77`等を使い、実行前に対象PR・期待HEADと既存Operation許可を照合する。
+
 ### 単独 Designer 作業時の順序とローカル Merge の扱い
 
 1. **先に Remote の PR Head を確認する**。必要な Commit / Push のユーザー許可を持つ場合、対象 PR の Ref / SHA を指定して `cdx-design-pr.sh update-branch` を Dispatch する。`main` の取り込みは GitHub 側で行い、Designer Bot の通常 Patch Publication を通さない。これにより保護対象 `AGENTS.md` / `.codex/` / `docs/agent/` を含む `main` の変更も、Designer が直接編集せずに取り込める。
