@@ -556,11 +556,11 @@ Architect / Reviewer / Developer は、役割にかかわらず、Architecture�
 
 ## GitHub development operations
 
-commit / push は、ユーザーが対象の変更について明示的に指示した場合のみ行う。実装・修正の依頼だけでは commit / push せず、編集・検証・差分提示まで進める。既に明示的な許可がある場合はその範囲内で実行し、別の変更へ許可を拡大しない。
+commit / push は、ユーザーによる対象の変更への**明示的な許可**がある場合のみ行う。独立Developerへの通常の実装・修正依頼だけでは許可とせず、編集・検証・差分提示後の段階的な確認を維持する。一方、Coordinatorへ対象Taskの実装からPR公開・Review指摘対応まで**一括して完遂することを明示的に委任**した場合は、当該Task・PRと操作範囲を特定できる限り、その範囲のCommit / Pushを開始時点で許可されたものとして扱う。CoordinatorというRole名だけ、または単なる実装・相談依頼から公開許可を推定しない。
 
 - dev / 実装者は、各 PR の少なくとも初回実装・検証が完了した時点では、原則として commit / push せず、ローカル差分と検証結果を提示する。
 - 対象 PR の commit / push についてユーザーの明示指示がある場合は、その指示を上記の原則より優先し、許可された範囲で実行する。
-- commit / push の許可は PR ごとに扱い、新しい PR へ着手する際にリセットする。同じチャットや branch を継続していても、別 PR で得た許可を持ち越さない。新しい PR も含む明示指示がある場合のみ、その範囲で実行できる。
+- commit / push の許可範囲はPR単位で管理する。Coordinatorへの一括委任が**同じTaskの既存PR、またはそのTaskで最初に作成するPR**の公開までを含む場合、そのPR内の修正・再Commit / Pushで段階ごとの再許可を要求しない。別Task・追加PR・当初のScope外へは持ち越さず、それらも一括委任の対象として明示されていない限り新たな許可を得る。同じチャットやBranchの継続だけで範囲を広げない。
 
 GitHub への書き込みに使う Bot は、独立したチャットでは最初にユーザーが指定した役割に固定する。Codex Coordinator では明示した delegated role の専用 workflow/helper に限って GitHub 書き込みを行う。Coordinator 自体に書き込み identity は持たせない。詳細は `docs/agent/codex-orchestration.md`。
 
@@ -708,7 +708,7 @@ Coordinator は Subagent の起動自体を目的とせず、タスクの成果�
 
 Coordinator は必要な独立レビューと最終 SHA の検証を維持し、Tool 結果を判断に必要なフィールドから確認し、Early Review と Final Candidate Validation の段階を区別する。過去の SHA や他 Agent の成功報告で必要な独立検証を代替しない。詳細は `docs/agent/codex-orchestration.md` を参照する。
 
-Developer の公開経路は `cdx-develop*` に統一し、旧 `cdx-dev*` workflow / helper と旧設定名への fallback は廃止した。過去のセッションを再開するときも最新 Remote と本書を読み直し、現在の専用経路を使用する。旧 revision の helper / workflow を再利用しない。Actions の旧設定を削除する条件は Migration Guide を参照する。既存の PR ごとの明示的 commit/push 許可は緩和しない。
+Developer の公開経路は `cdx-develop*` に統一し、旧 `cdx-dev*` workflow / helper と旧設定名への fallback は廃止した。過去のセッションを再開するときも最新 Remote と本書を読み直し、現在の専用経路を使用する。旧 revision の helper / workflow を再利用しない。Actions の旧設定を削除する条件は Migration Guide を参照する。独立Developerの段階的許可とCoordinatorの明示的なTask単位委任は、上記のGitHub development operationsの条件に従う。
 
 ## Multi-Agent 開発体制の効果測定
 

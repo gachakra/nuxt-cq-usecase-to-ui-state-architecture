@@ -26,6 +26,8 @@ Remoteだけが進んでいるときは、未コミット変更や他Agentの作
 
 **CheckoutのGit更新と、開始済みAgent SessionへのInstruction適用は別。** `AGENTS.md`やFormal Ownerが途中で更新された場合は、変更対象の最新規則を明示的に読み直し、初期Instructionが自動的に差し替わったと仮定しない。必要なOwnerを確認し、取得できなかった範囲は未確認として扱う。
 
+**最新`main`の取込後の確認（通常開発）:** `main`の変更を作業Checkoutに統合した直後、統合前後の差分から、変更された`AGENTS.md`・関連する`docs/agent/`の規則・Formal Ownerを特定する。現在のTaskに必要な変更箇所の本文を**統合後のRevisionから再取得して適用**したうえで、実装・修正を継続する。Coordinatorは既に稼働中のDeveloper / 実装を行うDesignerにも、関連する変更箇所と確認対象のRevisionを伝え、各Agent自身の再取得・適用状況を確認する。既存Sessionの初期Instruction、統合前の取得、検索HitやGit同期の実施だけを新規則の確認済み証拠としない。必要な取得が切断・失敗した場合は範囲を絞って補完し、確認不能なら未確認と報告する。無関係な文書の全文再読や、固定SHAの独立ReviewのCheckout更新は要求しない。
+
 ## Agentチャットのタイトル命名（UI運用）
 
 具体的なTaskが判明したら、チャットは原則として `[Role] #PR番号 短いTask名` で命名する。Roleは `[Coord]`（Coordinator）、`[Dev]`（Developer）、`[Rev]`（Reviewer）、`[Des]`（Designer）、`[Ana]`（Analyst）、`[Arch]`（Architect）を使用する。発音や長さよりもRole識別・PR検索性・Taskの識別を優先し、略称を他のものへ勝手に置き換えない。
@@ -140,6 +142,12 @@ Git Blob Transport の実 E2E（Blob Upload → Dispatch → Bot Commit / Push�
 
 すべてのタスクに3 Agent 全員を参加させません。単純な作業に不要な委譲を増やさず、重要な独立性・検証は省略しない方針です。
 
+### CoordinatorへのTask単位の一括委任
+
+ユーザーがCoordinatorへ、特定Taskを**実装・検証からCommit / Push・PR作成／更新・Independent Review・指摘修正／再Review・完了報告まで一括して進める**と明示した場合は、既存のGitHub公開契約で許可された**対象Task・PR・Operationの範囲内**で、各段階のユーザー確認を繰り返さずに委譲・遂行する。Coordinatorは実行するAgentを明示し、GitHub書込みは各Roleの承認済み専用Bot / Workflowに委ねる。Coordinator自身に新たなWrite Identityを付与しない。単にCoordinatorへ相談・実装を依頼しただけでは一括公開許可は成立せず、独立Developerの段階的確認も変更しない。
+
+対象PRが未定でも、委任されたTaskで最初に作成するPRを公開対象として含むことが明示されていれば、そのPRでの指摘修正・再Commit / Pushまで継続できる。**別Task・追加PR・重要な設計方針／Scopeの変更**、独立した許可が必要なSecret実値の確認・Sandbox権限拡大等は自動的に含めない。解消不能なBlockerや重要なArchitect判断はユーザーへ戻す。**Merge / APPROVEを委任から推定しない**（現行の操作権限・経路で未対応のOperationも許可済みと扱わない）。明示された「投稿しない」指示は公開後にも適用範囲を尊重し、後段のLocal Review → Publication規則を優先する。
+
 ### 初回レビュー可能時の自動 Ready 化
 
 通常のdevelopment taskでは、**初回のレビュー可能な成果物（実装・文書・設定・設計提案など）をPRに反映し、Reviewerに評価してもらえると判断した時点**で、Coordinatorは追加のユーザー承認を求めずDraft PRをReady for reviewへ変更する。実装前でも、具体的な設計・文書案そのものがレビュー可能ならReadyにできる。未決事項があるだけではDraftを維持しない。レビュー可能な案をまだ形成していない事前議論はDraftでよい。Readyは初回Reviewの開始条件であり、指摘の解消・最終Review・Merge判断まで終わった状態を意味しない。
@@ -199,6 +207,8 @@ Coordinator / Developer / Reviewer / Designer は、Tool の結果をモデル�
 5. 最終報告後に対象 Scope に関わる HEAD が実質的に更新された場合は必要な範囲を再レビューし、対象 revision を区別して結果を残す。既存 Bot Review の訂正には許可された `--review-id` を使えるが、過去の確認結果を新 HEAD にそのまま移さない。
 6. 通常 Review の許可範囲・Bot identity と `scripts/cdx-review.sh` の既存 COMMENT 投稿経路を守る。投稿後は GitHub API で Author / Body / URL / Head を照合し、Coordinator が Architect / User へそのリンクを引き継ぐ。Sandbox や Dispatch の失敗は別 Identity で迂回せず未投稿として報告する。
 
+**Local ReviewからGitHub公開への責務引き継ぎ:** 未公開のLocal Candidateへの「GitHub投稿なし」指示が**未公開段階に限定され**、公開後の投稿も既存の依頼・役割別権限の範囲で許可されている場合、Coordinatorは通常の公開後に必要な**Developer自身の完了コメント**と**Reviewer本人の最終`COMMENT` Review**を未完了事項として引き継ぐ。「このレビュー結果はGitHubへ投稿しない」等の明示的な禁止は、その適用範囲に従って公開後も維持する。**Commit / Push・Ready化を、投稿しない指示の解除や新たな投稿許可とみなさない。** 指示の適用範囲が不明なら投稿せず、未投稿の理由を報告し、必要に応じて確認する。ただし通常の公開PRレビューとして投稿許可が既に成立している場合、追加の確認は要求しない。Coordinatorは公開フェーズへ移る時点で投稿義務と未完了事項を再確認し、Push・Ready化・CI完了だけでTaskの最終報告を完了扱いにしない。Reviewerは公開HEAD / Treeとレビュー済み候補を照合し、変更の意味・Scopeに応じて必要な範囲を再検証する。Coordinatorは投稿された報告のURL、投稿者Identity、対象PR / HEADを確認してArchitect / Userへ引き継ぎ、未投稿の場合はその指示・理由を明示する。明示されたConsultation-onlyや公開後も投稿しない指示は優先し、既存Bot経路・権限・PR単位のCommit / Push許可は変更しない。
+
 **Consultation-only は引き続き投稿しない。** この規則のために追加の Reviewer Agent、Workflow、GitHub App 権限、コード公開経路を作らない。
 
 ## Designer の編集範囲と実画面検証
@@ -234,7 +244,7 @@ Developer の公開経路は `cdx-develop*` に統一しました。旧 `cdx-dev
 独立した従来の Codex チャットでは、開始時の役割を固定します。**Coordinator 運用に限り、明示的に委譲した役割に応じて専用経路を呼び分けます。** Coordinator 自身に任意の Bot なりすまし権限を与える設計ではありません。
 
 - GitHub App Private Key を Agent に渡さず、Actions Secrets だけで管理する。
-- Commit / Push は、**対象 PR ごとにユーザーの明示的な許可**を必要とする。相談や実装依頼だけでは許可と見なさない。
+- Commit / Push は、**対象 PR ごとにユーザーの明示的な許可**を必要とする。CoordinatorへのTask単位の一括委任により、対象の既存PRまたは明示的に含まれる最初のPRについて**事前に成立した許可も含む**。相談や単なる実装依頼だけでは許可と見なさず、別Task・追加PR・委任範囲外へ拡張しない。
 - Workflow が対象 PR / Branch / HEAD SHA と許可済み Operation を検証する。Merge、APPROVE、REQUEST_CHANGES、任意 API 書き込みは追加しない。
 - Bot の操作が失敗しても、別 identity や個人 token へ勝手に切り替えない。
 - Designer 用 Workflow は `.github/`、`.codex/`、`scripts/`、ルート `AGENTS.md`、`docs/agent/` への**直接の Patch Publication**を拒否する。ただし、同一 Repository・Base `main`・期待 Head SHA 固定の `update-branch` Named Operation で最新 `main` を取り込むことは許可する。GitHub Operations の契約（`github-operations.md`）に従い、通常の保護パス検査は解除しない。
