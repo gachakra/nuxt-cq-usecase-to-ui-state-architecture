@@ -4,9 +4,9 @@ import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import { useTracking } from '~/contexts/Analytics/kernel/Tracking/useTracking'
-import { TravelPlanStatus } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/enums/TravelPlanStatus'
 import { useTravelPlanListUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanListUseCase'
 import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
+import TravelPlanListCard from '~/ui/components/TravelPlanListCard.vue'
 import LoadingOverlay from '~/ui/parts/LoadingOverlay.vue'
 import RefreshButton from '~/ui/parts/RefreshButton.vue'
 import { LoadingLabel } from '~/ui/support/feedback/LoadingLabel'
@@ -70,12 +70,14 @@ async function refreshPlans(): Promise<void> {
 <template>
   <div class="page list-page">
     <LoadingOverlay :active="isPending" full-screen :label="LoadingLabel.TravelPlanFetch"/>
-    <RouterLink class="text-button" :to="{ name: RouteName.Home }">← 次の旅へ戻る</RouterLink>
-    <RouterLink
-        class="text-button"
-        :to="{ name: RouteName.PlaceList }"
-        @click="tracking.placeListLinkClicked()"
-    >場所の一覧を見る</RouterLink>
+    <nav class="list-navigation" aria-label="旅行プラン一覧から移動">
+      <RouterLink class="text-button" :to="{ name: RouteName.Home }">← 次の旅へ戻る</RouterLink>
+      <RouterLink
+          class="text-button"
+          :to="{ name: RouteName.PlaceList }"
+          @click="tracking.placeListLinkClicked()"
+      >場所の一覧を見る</RouterLink>
+    </nav>
     <section
         class="workspace"
         aria-labelledby="list-title"
@@ -104,17 +106,9 @@ async function refreshPlans(): Promise<void> {
       <ul v-if="plans?.length"
           class="plan-list"
           aria-label="旅行プラン"
+          role="list"
       >
-        <li v-for="plan in plans"
-            :key="plan.id"
-            class="plan-item"
-        >
-          <span class="status-pill">{{ plan.status === TravelPlanStatus.Ready ? '準備完了' : '下書き' }}</span>
-          <h2><RouterLink :to="{ name: RouteName.TravelPlanDetail, params: { id: plan.id } }">{{ plan.title
-            }}</RouterLink></h2>
-          <p>{{ plan.destination }}</p>
-          <p class="plan-dates">{{ plan.startDate }} — {{ plan.endDate }}</p>
-        </li>
+        <TravelPlanListCard v-for="plan in plans" :key="plan.id" :plan="plan"/>
       </ul>
     </section>
   </div>
@@ -127,8 +121,20 @@ async function refreshPlans(): Promise<void> {
   padding: 32px 24px 72px;
 }
 
+.list-navigation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 18px;
+}
+
+.list-navigation a {
+  align-items: center;
+  display: inline-flex;
+  min-height: 44px;
+}
+
 .workspace {
-  margin-top: 28px;
+  margin-top: 16px;
   padding: clamp(24px, 5vw, 48px);
   background: var(--paper);
   border-radius: 24px;
@@ -157,30 +163,19 @@ h1 {
   margin: 8px 0;
 }
 
-.kicker, .plan-dates { color: var(--ink-soft); }
+.kicker { color: var(--ink-soft); }
 
 .plan-list {
   list-style: none;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
-  gap: 20px;
+  gap: 14px;
 }
 
-.plan-item {
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  padding: 24px;
+.empty-message { padding: 32px 0; }
+
+@media (max-width: 560px) {
+  .list-page { padding-inline: 0; }
+  .workspace { padding: 18px; }
 }
-
-.plan-item h2 {
-  font-size: 1.4rem;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-}
-
-.plan-item a { color: var(--moss-dark); }
-
-.plan-item p { overflow-wrap: anywhere; }
-
-.empty-message { padding: 32px 0; }</style>
+</style>

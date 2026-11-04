@@ -26,6 +26,11 @@ import { TravelPlanTitle } from '~/contexts/TravelPlanner/kernel/TravelPlan/doma
 import { TravelPlanContentForm } from '~/contexts/TravelPlanner/kernel/TravelPlan/presentation/view-models/TravelPlanContentForm'
 import { registerTravelPlanRepository } from '~/contexts/TravelPlanner/kernel/TravelPlan/providers/travelPlanRepository'
 import { Loggers } from '~/support/Logging/Loggers'
+import chichuArtMuseum from '~/ui/assets/illustrations/chichu-art-museum.svg'
+import fushimiInari from '~/ui/assets/illustrations/fushimi-inari.svg'
+import journeyLandscape from '~/ui/assets/illustrations/journey-landscape.svg'
+import kiyomizuDera from '~/ui/assets/illustrations/kiyomizu-dera.svg'
+import TravelPlanListCard from '~/ui/components/TravelPlanListCard.vue'
 import HomePage from '~/ui/pages/index.vue'
 import ListPage from '~/ui/pages/travel-plans/index.vue'
 import CreatePage from '~/ui/pages/travel-plans/new.vue'
@@ -394,22 +399,100 @@ describe('操作可否と handler guard', () => {
 })
 
 describe('Home', () => {
-  it('固定プランの取得や編集に依存せず、新規作成と一覧へのリンクを表示する', () => {
-    const page = mount(HomePage, {
-        global: { stubs: { RouterLink: RouterLinkStub } },
+  it('一覧 Query を独立して実行し、取得順の先頭2件を一覧と同じ Card で表示する', async () => {
+    const second = TravelPlan.create({
+        ...stored,
+        id:          TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651790'),
+        title:       TravelPlanTitle.parse('二番目のプラン'),
+        destination: '清水寺',
+        status:      TravelPlanStatus.Ready,
     })
-    pages.push(page)
+    const third = TravelPlan.create({
+        ...stored,
+        id:    TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651791'),
+        title: TravelPlanTitle.parse('三番目のプラン'),
+    })
+    const plans = [second, stored, third]
+    vi.mocked(repository.list).mockResolvedValue(plans)
 
-    const links = page.findAllComponents(RouterLinkStub)
-    expect(links).toHaveLength(2)
-    const [create, list] = links
-    expect(create.text()).toBe('新しいプランを作成')
-    expect(create.props('to')).toEqual({ name: RouteName.TravelPlanCreate })
-    expect(list.text()).toContain('すべての旅行プランを見る')
-    expect(list.props('to')).toEqual({ name: RouteName.TravelPlanList })
-    expect(page.get('h2').text()).toBe('旅のつづき')
-    expect(page.find('form, dialog, [role="alert"]').exists()).toBe(false)
-    expect(useAsyncData).not.toHaveBeenCalled()
+    const home = mountPage(HomePage)
+    const list = mountPage(ListPage)
+    await flushPromises()
+
+    expect(home.findAllComponents(TravelPlanListCard).map(card => card.props('plan'))).toEqual(plans.slice(0, 2))
+    expect(list.findAllComponents(TravelPlanListCard).map(card => card.props('plan'))).toEqual(plans)
+    const firstCard = home.getComponent(TravelPlanListCard)
+    expect(firstCard.getComponent(RouterLinkStub).props('to')).toEqual({
+        name:   RouteName.TravelPlanDetail,
+        params: { id: second.id },
+    })
+    expect(firstCard.findAll('time').map(date => date.attributes('datetime'))).toEqual([second.startDate, second.endDate])
+    expect(firstCard.text()).toContain(second.destination)
+    expect(firstCard.text()).toContain('準備完了')
+    expect(firstCard.get('img').attributes('src')).toBe(journeyLandscape)
+    expect(repository.list).toHaveBeenCalledTimes(2)
+    expect(repository.find).not.toHaveBeenCalled()
+    expect(useAsyncData).toHaveBeenCalledWith('travel-plan:home-preview', expect.any(Function), {
+        deep:      false,
+        immediate: true,
+        lazy:      true,
+        server:    true,
+    })
+  })
+
+  it('未取得・取得中も新規作成と一覧へのリンクがあり、空結果では Create への導線を追加する', async () => {
+    const request = Promise.withResolvers<readonly TravelPlan[]>()
+    vi.mocked(repository.list).mockReturnValueOnce(request.promise)
+    const page = mountPage(HomePage)
+
+    expect(page.get('[role="status"]').text()).toContain('旅行プランを読み込み中')
+    await flushPromises()
+    const routes = () => page.findAllComponents(RouterLinkStub).map(link => link.props('to'))
+    expect(routes()).toEqual([
+      { name: RouteName.TravelPlanCreate },
+      { name: RouteName.TravelPlanList },
+    ])
+    expect(page.get('[role="status"]').text()).toContain('旅行プランを読み込み中')
+    expect(page.find('dialog').exists()).toBe(false)
+    expect(page.text()).not.toContain('旅行プランはまだありません')
+
+    request.resolve([])
+    await flushPromises()
+    expect(page.get('[role="status"]').text()).toBe('旅行プランはまだありません。')
+    expect(routes()).toEqual([
+      { name: RouteName.TravelPlanCreate },
+      { name: RouteName.TravelPlanCreate },
+      { name: RouteName.TravelPlanList },
+    ])
+  })
+
+  it('取得失敗を Preview 内で表示し、連続した再試行から一度だけ再取得する', async () => {
+    vi.mocked(repository.list).mockRejectedValueOnce(new Error('private Home failure'))
+    const page = mountPage(HomePage)
+    await flushPromises()
+
+    const alert = page.get('[role="alert"]')
+    expect(alert.text()).toContain('旅行プランの読み込みに失敗しました。')
+    expect(alert.text()).not.toContain('private Home failure')
+    expect(notifications.error).toHaveBeenCalledTimes(1)
+    expect(page.findAllComponents(RouterLinkStub).map(link => link.props('to'))).toEqual([
+      { name: RouteName.TravelPlanCreate },
+      { name: RouteName.TravelPlanList },
+    ])
+
+    const request = Promise.withResolvers<readonly TravelPlan[]>()
+    vi.mocked(repository.list).mockReturnValueOnce(request.promise)
+    const retry = findButton(page, '再試行').element
+    retry.click()
+    retry.click()
+    await flushPromises()
+    expect(repository.list).toHaveBeenCalledTimes(2)
+    expect(page.get('[role="status"]').text()).toContain('旅行プランを読み込み中')
+
+    request.resolve([stored])
+    await flushPromises()
+    expect(page.find('[role="alert"]').exists()).toBe(false)
+    expect(page.getComponent(TravelPlanListCard).props('plan')).toEqual(stored)
   })
 })
 
@@ -497,6 +580,23 @@ describe('TravelPlan List / Create Page', () => {
     await findButton(page, '場所の一覧を更新').trigger('click')
     await flushPromises()
     expect(recordTracking).toHaveBeenCalledTimes(2)
+  })
+
+  it('Place 一覧の Illustration を名前にかかわらず Seed ID で選び、未知の ID には風景を表示する', async () => {
+    vi.mocked(placeRepository.list).mockResolvedValueOnce([
+      { ...places[0]!, name: '表示名を変更した清水寺' },
+      places[1]!,
+      { id: PlaceId.parse('01a16700-0000-7000-8000-000000000003'), name: '地中美術館', locality: '香川県直島町' },
+      { id: PlaceId.parse('01a16700-0000-7000-8000-000000000004'), name: '清水寺', locality: '別の場所' },
+    ])
+    const page = mountPage(PlacePage)
+    await flushPromises()
+
+    const illustrations = page.get('ul[aria-label="登録された場所"]').findAll('img')
+    expect(illustrations.map(image => image.attributes('src'))).toEqual([
+      kiyomizuDera, fushimiInari, chichuArtMuseum, journeyLandscape,
+    ])
+    expect(illustrations.map(image => image.attributes('alt'))).toEqual(['', '', '', ''])
   })
 
   it('場所一覧リンクをクリックしたときだけ記録し、表示だけでは記録しない', async () => {
