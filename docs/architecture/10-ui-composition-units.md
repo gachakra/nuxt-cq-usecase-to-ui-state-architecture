@@ -133,7 +133,7 @@ FavoritePlanCard.vue             [Component]
 | `app/ui/pages/**/*.vue` | Page | Route ごとの Orchestration |
 | `app/ui/layouts/default.vue` | Layout | Nuxt の Layout Convention |
 
-Home と Plan List は同じ一覧 UseCase を使い、各 Page が独立した Query Key と取得・再試行を所有する。Home は取得順の先頭2件、Plan List は全件を `TravelPlanListCard` に渡す。
+Home と Plan List は同じ一覧 UseCase を使い、各 Page が独立した Query Key と取得・再試行を所有する。Home は日本時間の今日以降に始まるプランを取得順で最大2件選び、Plan List は全件を `TravelPlanListCard` に渡す。Home の初回 SSR と hydration は同じ基準日を使う。
 
 Detail は次の Ownership とする。
 

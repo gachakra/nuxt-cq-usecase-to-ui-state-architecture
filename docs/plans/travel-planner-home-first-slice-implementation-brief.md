@@ -28,20 +28,22 @@ Developer は Home の Execution、日付 Formatter の復元、Place ID と Ass
 ユーザーの参考画像から、Header、Hero、新規作成、旅のつづき、一覧リンクの順序と横長カードの配置を採る。Michi のロゴ、Cream / Moss / Coral、書体、背景、山と太陽の CSS Illustration は現行の表現を使う。
 
 - Header から Home、プラン一覧、場所一覧へ移動できる。Hero の見出しに山と太陽を添え、その下の「新しい旅をはじめる」に横幅のある Create Link を置く。
-- 「旅のつづき」は既存の一覧 API から全件を取得し、開始日昇順、同日は ID 昇順の先頭2件までを表示する。開始日や終了日が過去のプランも含む。表示の優先付けと取得量の後続判断は [UI Audit §8.2](travel-planner-design-system-ui-audit.md#82-未実装と後続判断) に記載する。
+- 「旅のつづき」は既存の一覧 API から全件を取得する。日本時間（`Asia/Tokyo`）の今日以降に始まるプランから、開始日が近い順に最大2件を表示する。同日内は API の ID 昇順を保つ。候補が1件以下なら、その件数だけを表示する。
 - Home と Plan List は同じ `TravelPlanListCard.vue` を使う。カードは受け取ったプランのタイトル、日程、目的地、状態、装飾用 Illustration と Detail への Link を描画する。取得、再試行、件数、並び順は各 Page が所有する。
-- Home の取得中・取得失敗・0件はそれぞれ区別する。取得中と失敗の影響はプレビューに留める。失敗時は局所 Retry、0件時は Create Link を示す。「すべてのプランを見る」はどの状態でも使える。
+- Home は取得中、取得失敗、プラン自体が0件、今日以降に始まるプランが0件を区別する。取得中と失敗の影響はプレビューに留める。失敗時は局所 Retry、プラン自体が0件のときは最初のプランを作成するリンクを示す。上部の Create Link と「すべてのプランを見る」はどの状態でも使える。
 
 ```mermaid
 flowchart LR
     U["TravelPlanListUseCase"] -->|"一覧データ"| H["Home QueryExecution"]
     U -->|"一覧データ"| L["Plan List QueryExecution"]
-    H -->|"取得順の先頭2件"| C["TravelPlanListCard"]
+    H -->|"今日以降に始まる最大2件"| C["TravelPlanListCard"]
     L -->|"全件"| C
     C -->|"Link"| D["Plan Detail"]
 ```
 
 Home の `travel-plan:home-preview` と一覧の `travel-plan:list` は独立した AsyncData Key とする。各 Route が取得状態、失敗、再試行を持ち、同じ Key に異なる navigation blocking policy を設定する必要がなくなる。Home は `initial: 'server'` で SSR データを hydrate し、`lazy: true` でクライアント遷移後の自動取得を待たずにページを表示する。失敗時は Inline とクライアント側の Error Toast を使い、Retry は同じ Query の `refresh()` に委ねる。各状態は Execution から導出する。
+
+Home の初回 SSR と hydration は同じ基準日を使う。クライアント遷移で Home を開くときは、遷移時の日本時間で基準日を求める。プレビューの選択は Page 内で行う。取得量の後続判断は [UI Audit §8.2](travel-planner-design-system-ui-audit.md#82-未実装と後続判断) に記載する。
 
 `UtcMonthDayFormatter` は UI 共通の `ja-JP`・UTC 月日表示として従来の実装を復元する。カードの日程は年を含む `YYYY-MM-DD` を維持する。
 
@@ -67,7 +69,7 @@ ID と URL の対応は UI の表示規則として管理し、未登録 ID に�
 
 ## 5. 受け入れ条件
 
-- Home の SSR と hydration でプランを最大2件表示し、一覧では全件を表示する。Create / Detail / Plan List へ移動できる。
+- Home の SSR と hydration は同じ基準日で、今日以降に始まるプランを最大2件表示する。一覧では過去分を含む全件を表示する。Create / Detail / Plan List へ移動できる。
 - 取得中・失敗・空を区別し、Retry で回復できる。プレビューが使えないときも、Create と一覧へのリンクを利用できる。
 - Place List に3種類の SVG が表示され、未登録 ID は固定の汎用 SVG へフォールバックする。
 - Desktop / Mobile で Home・Plan List・Place List を確認する。長いタイトルと目的地、画像、折り返し、横方向の Overflow、Keyboard、Focus を確認する。

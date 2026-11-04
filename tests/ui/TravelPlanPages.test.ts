@@ -1,6 +1,6 @@
 import { TravelPlanVisitId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanVisitId'
 // @vitest-environment happy-dom
-import { navigateTo, useAsyncData } from '#imports'
+import { navigateTo, useAsyncData, useState } from '#imports'
 import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -58,9 +58,11 @@ interface TestAsyncDataState {
   refresh(): Promise<void>
 }
 
-const { queries, route } = vi.hoisted(() => ({
-    route:   { params: { id: '01a162e1-5b04-708d-b034-8f69ae651789' } },
-    queries: new Map<string, TestAsyncDataState>(),
+const { nuxtApp, queries, readHydratedState, route } = vi.hoisted(() => ({
+    nuxtApp:           { isHydrating: false },
+    queries:           new Map<string, TestAsyncDataState>(),
+    readHydratedState: vi.fn<(key: string) => string | undefined>(),
+    route:             { params: { id: '01a162e1-5b04-708d-b034-8f69ae651789' } },
 }))
 
 // 同じ Nuxt app 内の Query cache を代替する。same key は failure / data を含む state を再利用する。
@@ -76,6 +78,8 @@ vi.mock('#imports', async () => {
       definePageMeta: vi.fn(),
       navigateTo:     vi.fn(async () => undefined),
       useRoute:       () => route,
+      useNuxtApp:     () => nuxtApp,
+      useState:       vi.fn((key: string, init: () => string) => shallowRef(readHydratedState(key) ?? init())),
       useAsyncData:   vi.fn((
           key: string,
           handler: () => Promise<unknown>,
@@ -399,35 +403,57 @@ describe('操作可否と handler guard', () => {
 })
 
 describe('Home', () => {
-  it('一覧 Query を独立して実行し、取得順の先頭2件を一覧と同じ Card で表示する', async () => {
-    const second = TravelPlan.create({
+  beforeEach(() => {
+    vi.setSystemTime(new Date('2026-11-01T14:59:59Z'))
+    nuxtApp.isHydrating = false
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    readHydratedState.mockReset()
+  })
+
+  it('日本時間の今日以降に開始する先頭2件を取得順のまま表示し、一覧は全件を表示する', async () => {
+    vi.setSystemTime(new Date('2026-11-01T15:00:00Z'))
+    const past = TravelPlan.create({
         ...stored,
-        id:          TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651790'),
-        title:       TravelPlanTitle.parse('二番目のプラン'),
+        id: TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651788'),
+    })
+    const first = TravelPlan.create({
+        ...stored,
+        title:       TravelPlanTitle.parse('今日の最初のプラン'),
+        startDate:   '2026-11-02',
         destination: '清水寺',
         status:      TravelPlanStatus.Ready,
     })
-    const third = TravelPlan.create({
-        ...stored,
-        id:    TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651791'),
-        title: TravelPlanTitle.parse('三番目のプラン'),
+    const second = TravelPlan.create({
+        ...first,
+        id:    TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651790'),
+        title: TravelPlanTitle.parse('同日で次の ID のプラン'),
     })
-    const plans = [second, stored, third]
+    const third = TravelPlan.create({
+        ...first,
+        id:        TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651791'),
+        title:     TravelPlanTitle.parse('明日のプラン'),
+        startDate: '2026-11-03',
+    })
+    // 終了日前でも、開始日が過去なら対象外。
+    const plans = [past, first, second, third]
     vi.mocked(repository.list).mockResolvedValue(plans)
 
     const home = mountPage(HomePage)
     const list = mountPage(ListPage)
     await flushPromises()
 
-    expect(home.findAllComponents(TravelPlanListCard).map(card => card.props('plan'))).toEqual(plans.slice(0, 2))
+    expect(home.findAllComponents(TravelPlanListCard).map(card => card.props('plan'))).toEqual([first, second])
     expect(list.findAllComponents(TravelPlanListCard).map(card => card.props('plan'))).toEqual(plans)
     const firstCard = home.getComponent(TravelPlanListCard)
     expect(firstCard.getComponent(RouterLinkStub).props('to')).toEqual({
         name:   RouteName.TravelPlanDetail,
-        params: { id: second.id },
+        params: { id: first.id },
     })
-    expect(firstCard.findAll('time').map(date => date.attributes('datetime'))).toEqual([second.startDate, second.endDate])
-    expect(firstCard.text()).toContain(second.destination)
+    expect(firstCard.findAll('time').map(date => date.attributes('datetime'))).toEqual([first.startDate, first.endDate])
+    expect(firstCard.text()).toContain(first.destination)
     expect(firstCard.text()).toContain('準備完了')
     expect(firstCard.get('img').attributes('src')).toBe(journeyLandscape)
     expect(repository.list).toHaveBeenCalledTimes(2)
@@ -438,6 +464,44 @@ describe('Home', () => {
         lazy:      true,
         server:    true,
     })
+  })
+
+  it('日本時間の深夜をまたいでも hydration は SSR の暦日を使い、SPA での再訪はその日の暦日を使う', async () => {
+    vi.setSystemTime(new Date('2026-11-01T15:00:00Z'))
+    nuxtApp.isHydrating = true
+    readHydratedState.mockReturnValueOnce('2026-11-01')
+
+    const hydrated = mountPage(HomePage)
+    await flushPromises()
+    expect(readHydratedState).toHaveBeenCalledExactlyOnceWith('travel-plan:home-preview:today')
+    expect(hydrated.getComponent(TravelPlanListCard).props('plan')).toEqual(stored)
+
+    nuxtApp.isHydrating = false
+    const revisited = mountPage(HomePage)
+    await flushPromises()
+    expect(useState).toHaveBeenCalledTimes(1)
+    expect(revisited.findComponent(TravelPlanListCard).exists()).toBe(false)
+    expect(revisited.get('[role="status"]').text()).toBe('今日以降に出発する旅行プランはありません。')
+    expect(revisited.findAllComponents(RouterLinkStub).map(link => link.props('to'))).toEqual([
+      { name: RouteName.TravelPlanCreate },
+      { name: RouteName.TravelPlanList },
+    ])
+  })
+
+  it('今日以降に開始するプランが1件だけなら、過去のプランで補わず1件を表示する', async () => {
+    vi.setSystemTime(new Date('2026-11-01T15:00:00Z'))
+    const upcoming = TravelPlan.create({
+        ...stored,
+        id:        TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651790'),
+        startDate: '2026-11-03',
+    })
+    vi.mocked(repository.list).mockResolvedValueOnce([stored, upcoming])
+
+    const home = mountPage(HomePage)
+    await flushPromises()
+
+    expect(home.findAllComponents(TravelPlanListCard).map(card => card.props('plan'))).toEqual([upcoming])
+    expect(home.get('[role="status"]').text()).toBe('')
   })
 
   it('未取得・取得中も新規作成と一覧へのリンクがあり、空結果では Create への導線を追加する', async () => {

@@ -1,5 +1,5 @@
 import { renderToString } from '@vue/server-renderer'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createSSRApp } from 'vue'
 
 import { registerPlaceRepository } from '~/contexts/TravelPlanner/kernel/Place/providers/placeRepository'
@@ -17,7 +17,10 @@ import DetailPage from '~/ui/pages/travel-plans/[id]/index.vue'
 import EditPage from '~/ui/pages/travel-plans/[id]/edit.vue'
 import CreatePage from '~/ui/pages/travel-plans/new.vue'
 
-const { readSsrPlans } = vi.hoisted(() => ({ readSsrPlans: vi.fn<() => readonly TravelPlan[] | undefined>() }))
+const { readSsrPlans, recordSsrState } = vi.hoisted(() => ({
+    readSsrPlans:   vi.fn<() => readonly TravelPlan[] | undefined>(),
+    recordSsrState: vi.fn<(key: string, value: string) => void>(),
+}))
 
 vi.mock('#imports', async () => {
   const { shallowRef } = await import('vue')
@@ -27,6 +30,11 @@ vi.mock('#imports', async () => {
       useHead:        vi.fn(),
       useRoute:       () => ({ params: { id: '01a162e1-5b04-708d-b034-8f69ae651789' } }),
       navigateTo:     vi.fn(),
+      useState:       (key: string, init: () => string) => {
+        const value = init()
+        recordSsrState(key, value)
+        return shallowRef(value)
+      },
       // Nuxt が SSR rendering 時に公開する取得済み data / error の snapshot fixture。
       // asyncData の取得・dedupe は Page integration / 実ブラウザで別に検証する。
       useAsyncData: () => {
@@ -90,13 +98,28 @@ describe('TravelPlanner の Query failure SSR', () => {
 })
 
 describe('Home の Query success SSR', () => {
-  it('SSR snapshot のプランから先頭2件のカードを初回 HTML に描画する', async () => {
-    const plans = ['最初のプラン', '次のプラン', '一覧のみのプラン'].map((title, index) => TravelPlan.create({
+  afterEach(() => {
+    vi.useRealTimers()
+    recordSsrState.mockClear()
+  })
+
+  it.each([
+    { time: '2026-11-01T14:59:59Z', today: '2026-11-01', shown: ['11月1日のプラン', '11月2日のプラン'] },
+    { time: '2026-11-01T15:00:00Z', today: '2026-11-02', shown: ['11月2日のプラン', '11月3日のプラン'] },
+  ])('SSR が $time の日本時間の暦日を公開し、先頭2件を初回 HTML に描画する', async ({ time, today, shown }) => {
+    vi.setSystemTime(new Date(time))
+    const records = [
+      ['11月1日のプラン', '2026-11-01'],
+      ['11月2日のプラン', '2026-11-02'],
+      ['11月3日のプラン', '2026-11-03'],
+      ['11月4日のプラン', '2026-11-04'],
+    ] as const
+    const plans = records.map(([title, startDate], index) => TravelPlan.create({
         id:          TravelPlanId.parse(`01a162e1-5b04-708d-b034-8f69ae65178${index}`),
         title:       TravelPlanTitle.parse(title),
         destination: '京都',
-        startDate:   '2026-11-01',
-        endDate:     '2026-11-03',
+        startDate,
+        endDate:     '2026-11-04',
         status:      TravelPlanStatus.Ready,
         highlights:  [],
         visits:      [],
@@ -109,9 +132,10 @@ describe('Home の Query success SSR', () => {
     })
 
     const html = await renderToString(app)
-    expect(html).toContain('最初のプラン')
-    expect(html).toContain('次のプラン')
-    expect(html).not.toContain('一覧のみのプラン')
+    expect(recordSsrState).toHaveBeenLastCalledWith('travel-plan:home-preview:today', today)
+    for (const [title] of records) {
+      expect(html.includes(title)).toBe(shown.includes(title))
+    }
     expect(html).not.toContain('旅行プランを読み込み中')
   })
 })
