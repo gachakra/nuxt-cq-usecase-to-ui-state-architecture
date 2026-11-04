@@ -26,6 +26,8 @@ Remoteだけが進んでいるときは、未コミット変更や他Agentの作
 
 **CheckoutのGit更新と、開始済みAgent SessionへのInstruction適用は別。** `AGENTS.md`やFormal Ownerが途中で更新された場合は、変更対象の最新規則を明示的に読み直し、初期Instructionが自動的に差し替わったと仮定しない。必要なOwnerを確認し、取得できなかった範囲は未確認として扱う。
 
+**最新`main`の取込後の確認（通常開発）:** `main`の変更を作業Checkoutに統合した直後、統合前後の差分から、変更された`AGENTS.md`・関連する`docs/agent/`の規則・Formal Ownerを特定する。現在のTaskに必要な変更箇所の本文を**統合後のRevisionから再取得して適用**したうえで、実装・修正を継続する。Coordinatorは既に稼働中のDeveloper / 実装を行うDesignerにも、関連する変更箇所と確認対象のRevisionを伝え、各Agent自身の再取得・適用状況を確認する。既存Sessionの初期Instruction、統合前の取得、検索HitやGit同期の実施だけを新規則の確認済み証拠としない。必要な取得が切断・失敗した場合は範囲を絞って補完し、確認不能なら未確認と報告する。無関係な文書の全文再読や、固定SHAの独立ReviewのCheckout更新は要求しない。
+
 ## Agentチャットのタイトル命名（UI運用）
 
 具体的なTaskが判明したら、チャットは原則として `[Role] #PR番号 短いTask名` で命名する。Roleは `[Coord]`（Coordinator）、`[Dev]`（Developer）、`[Rev]`（Reviewer）、`[Des]`（Designer）、`[Ana]`（Analyst）、`[Arch]`（Architect）を使用する。発音や長さよりもRole識別・PR検索性・Taskの識別を優先し、略称を他のものへ勝手に置き換えない。
@@ -198,6 +200,8 @@ Coordinator / Developer / Reviewer / Designer は、Tool の結果をモデル�
 4. 未解決 Blocker、レビュー不能、ユーザーの裁定待ちのまま作業を終了・中断する場合は、根拠と未完了事項を **保留報告**として記録する。重大な問題は投稿時刻を待たず Coordinator に通知し、ユーザー指示や設計上の重要な議論が必要なら途中 GitHub 投稿を例外的に認める。
 5. 最終報告後に対象 Scope に関わる HEAD が実質的に更新された場合は必要な範囲を再レビューし、対象 revision を区別して結果を残す。既存 Bot Review の訂正には許可された `--review-id` を使えるが、過去の確認結果を新 HEAD にそのまま移さない。
 6. 通常 Review の許可範囲・Bot identity と `scripts/cdx-review.sh` の既存 COMMENT 投稿経路を守る。投稿後は GitHub API で Author / Body / URL / Head を照合し、Coordinator が Architect / User へそのリンクを引き継ぐ。Sandbox や Dispatch の失敗は別 Identity で迂回せず未投稿として報告する。
+
+**Local ReviewからGitHub公開への責務引き継ぎ:** 未公開のLocal Candidateを「GitHub投稿なし」で独立レビューする指示は、その段階の投稿を控えるものであり、通常の公開後に必要な**Developer自身の完了コメント**と**Reviewer本人の最終`COMMENT` Review**を自動的に免除しない。Coordinatorは公開フェーズへ移る時点でこの未完了事項を再確認し、Push・Ready化・CI完了だけをもってTaskの最終報告を完了扱いにしない。Reviewerは公開HEAD / Treeとレビュー済み候補を照合し、変更の意味・Scopeに応じて必要な範囲を再検証する。Coordinatorは双方の投稿URL、投稿者Identity、対象PR / HEADを確認してArchitect / Userへ引き継ぎ、未投稿なら未投稿と理由を示す。明示されたConsultation-onlyや公開後も投稿しない指示は優先し、既存Bot経路・権限・PR単位のCommit / Push許可は変更しない。
 
 **Consultation-only は引き続き投稿しない。** この規則のために追加の Reviewer Agent、Workflow、GitHub App 権限、コード公開経路を作らない。
 
