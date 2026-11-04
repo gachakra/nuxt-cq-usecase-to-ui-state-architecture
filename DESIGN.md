@@ -211,7 +211,7 @@ Apple HIG と Material Design 3 の外観・ルールを、文脈なく混合し
 
 ### コードで確認できる主要なPage Navigation
 
-以下はTravelPlannerのPageコードから読み取れる**主な画面遷移の抜粋**です。2026-10-29時点のAudit Baselineに、PR #77で実装したHomeの導線を加えた**コード上の観察結果**です。
+以下はTravelPlannerのPageコードから読み取れる**主な画面遷移の抜粋**です。共通 Header からは Home / Plan List / Place List に移動できます。図では主な Page 本文の導線を示します。
 
 ```mermaid
 flowchart TD
@@ -221,14 +221,18 @@ flowchart TD
     D["Detail"]
     E["Edit"]
     P["Place List"]
+    B["Budget"]
 
     H -->|"新しいプランを作成"| C
-    H -->|"すべての旅行プランを見る"| L
+    H -->|"すべてのプランを見る"| L
+    H -->|"プレビューのプランを開く"| D
     L -->|"新規作成"| C
     L -->|"プラン選択"| D
     C -->|"作成成功"| D
     C -->|"戻る"| L
     D -->|"編集"| E
+    D -->|"予算・見積"| B
+    B -->|"戻る"| D
     E -->|"保存成功"| D
     E -->|"戻る"| D
     D -->|"一覧へ"| L
@@ -238,7 +242,7 @@ flowchart TD
 
 **図の範囲:** 矢印はPage NavigationとCommand成功時のNavigationを示し、QueryのRetry、Detail内のVisit追加・削除、Error時の滞留、Form離脱確認は省略しています。`Create → Detail` と `Edit → Detail` はCommand成功後のNavigationです。**「戻る」は既存Linkの意味を記述したもので、未保存入力を破棄するCancel仕様を確定したものではありません。**
 
-このBaselineを起点に、Navigation / Page Header / Action Priority / Back・Cancel・Save / Responsive / Focus等を実画面で監査します。将来の改善でFlowを変更した場合は、対応する図・本文・[UI Audit Plan](docs/plans/travel-planner-design-system-ui-audit.md)の判断を同期します。図だけでUser Flowの例外やApplication Semanticsを定義しません。
+この導線を起点に、Navigation / Page Header / Action Priority / Back・Cancel・Save / Responsive / Focus等を実画面で監査します。将来の改善でFlowを変更した場合は、対応する図・本文・[UI Audit Plan](docs/plans/travel-planner-design-system-ui-audit.md)の判断を同期します。
 
 すべての Flow が現行 UI で完成しているとは限りません。Repository の現在のコード・実際の Browser 表示を確認してください。
 

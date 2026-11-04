@@ -130,7 +130,8 @@ TravelPlanDetailOverview の startDateLabel / endDateLabel
 
 年月日用の UTC Date は計算・表示のための表現であり、地域における実際の開始時刻を定義しない。
 `DateTimes` の1日分の milliseconds 定数は UTC 暦日計算の内部に閉じ、地域の local day が常に24時間であるとは扱わない。
-UI 専用の表示形式を共通化する場合は、汎用の日付計算・形式検証を所有する `app/support/DateTime/` と分ける。
+`app/ui/support/formatters/UtcMonthDayFormatter.ts` は `ja-JP` の月日表示と UTC を固定する UI 共通の Formatter。
+表示方針は UI Support が所有し、汎用の日付計算・形式検証は `app/support/DateTime/` が所有する。
 
 **Support 化を複数箇所での利用まで待つ必要はないが、初回から必ず抽出する義務もない。**
 単なる重複削減や予測だけで巨大な Utility Namespace / generic framework を先行構築せず、

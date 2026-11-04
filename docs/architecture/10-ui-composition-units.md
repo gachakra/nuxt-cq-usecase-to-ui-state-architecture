@@ -126,11 +126,14 @@ FavoritePlanCard.vue             [Component]
 | `app/ui/parts/Button.vue` / `ButtonVariant.ts` | Part | 汎用のボタンと表示 variant |
 | `app/ui/parts/RefreshButton.vue` | Part | caller が対象を決める再取得 action UI |
 | `app/ui/parts/LoadingOverlay.vue` | Part | 汎用 Loading / interaction lock |
+| `app/ui/components/TravelPlanListCard.vue` | Component | Home / Plan List 共通のプラン表示と Detail へのリンク |
 | `app/ui/components/TravelPlanDetails.vue` | Component | Page から渡された Overview の詳細表示 |
 | `app/ui/components/TravelPlanVisits.vue` | Component | Detail Page の訪問予定 data / state / Action の表現と local selection |
 | `app/ui/components/TravelPlanVisitInput.vue` | Component | Create / Edit Page が所有する Form / Places の入力 UI |
 | `app/ui/pages/**/*.vue` | Page | Route ごとの Orchestration |
 | `app/ui/layouts/default.vue` | Layout | Nuxt の Layout Convention |
+
+Home と Plan List は同じ一覧 UseCase を使い、各 Page が独立した Query Key と取得・再試行を所有する。Home は取得順の先頭2件、Plan List は全件を `TravelPlanListCard` に渡す。
 
 Detail は次の Ownership とする。
 

@@ -1,6 +1,6 @@
 # TravelPlanner Design System — UI Audit / Improvement Plan
 
-> **Homeの最初の改善を実装済み。後続の改善は計画段階。**
+> **PR #77 で Home・共通 Plan Card・Place Illustration を実装。後続の改善は計画段階。**
 > 本書は [DESIGN.md](../../DESIGN.md) の設計判断を将来のUI改善へ引き継ぐ計画であり、Application Architectureの新たな正本ではない。
 
 ## 1. 目的と範囲
@@ -59,7 +59,7 @@ A/Bの優先順位は実BrowserのAudit後に判断する。各PRでProblem、Us
 
 [DESIGN.md §7](../../DESIGN.md#7-参考資料とその利用方針) を参考資料の案内先とする。Pencil & Paperを主参考に、必要な場面だけAtlassian、Carbon Button、Primer Product UI、GOV.UK Patternsを選ぶ。外部Design SystemのAppearanceや大規模コンポーネント構造をそのまま移植しない。
 
-**PR #77のScope:** この文書更新後、最初のHome Vertical Sliceを同じPRで実装・Browser検証する方向。現在のHEADは文書のみで、UI実装・Browser Auditは未実施。全面改修、Quick Create、Place画像のSeed/DB実装は含めない。
+**PR #77 の実装範囲**は Home の入口と実プラン表示、Plan List との Card 共通化、Place List の固定 Illustration、共通 UTC Formatter の復元。Quick Create と画像の永続化は後続の設計対象とする。
 
 
 ## 7. 2026-11-04 現行mainとのCode Audit差分
@@ -77,7 +77,7 @@ A/Bの優先順位は実BrowserのAudit後に判断する。各PRでProblem、Us
 | Budget（追加対象） | #66の見積/予算Page、DetailへのBack、CRUD/Refresh | Inventory / Action Matrix / Flow Auditへ追加 |
 | Loading | #72のNative Modal Dialog / inert / Focus制御 | Browserで操作停止・Focus復帰を確認。Execution semanticsを変更しない |
 
-§2のMermaidは古いBaselineであり、**現行Detail → Budget → DetailのEdgeが未記載**。Home→Create/Listの案は実装後の提案Flowと区別する。最新mainをPR Branchに統合しBrowser確認した後、図・Code-observed説明を同期する。
+上表は PR #77 の改修前に確認した main の記録。Home の改修後の導線は [DESIGN.md の Navigation Map](../../DESIGN.md#コードで確認できる主要なpage-navigation) に示す。
 
 ## 8. 優先度付き修正候補（Planned）
 
@@ -88,7 +88,7 @@ P1/P2/P3は着手の優先順位であり、実測した不具合Severityでは�
 | P1 | Home / Rename | 固定デモプランのRenameをHomeの中心から除く。UseCase自体は残す | Code-observed + User-reported | Designer / Page |
 | P1 | Home / Create | 「新しいプランを作成」を視覚的PrimaryなLinkとして設置 | Proposal + User-reported | Designer / Navigation |
 | P1 | Home / Illustration | 現在の山と太陽、色彩、Typography、背景を維持。Renameと表示が結合していれば最小分離 | Code-observed + User preference | Designer |
-| P1 | Home / Continue | 「旅のつづき」などの情報配置とListへの導線。固定Demoを「最近のプラン」と偽らない | Proposal | Designer / Query追加は別協議 |
+| P1 | Home / Continue | 一覧と同じ取得順の最大2件、共通 Card、全件一覧への導線 | User request / 実装済み | Home Query と Card の責務分離 |
 | P1（次） | Detail / Actions | EditとBudgetの同強調LinkをAction Meaning / Priorityで比較 | Code-observed / UX未検証 | Designer |
 | P2 | List / Create | Create Linkの視覚的優先度を検証 | Code-observed / UX未検証 | Designer |
 | P2 | Page Header / Navigation | List/Detail/Budget/Place Listの戻りLink、主Action、Refreshの配置 | Code-observed / UX未検証 | Designer |
@@ -97,22 +97,16 @@ P1/P2/P3は着手の優先順位であり、実測した不具合Severityでは�
 | P3 | Button / Link | Primary/Secondary、LinkとButtonの意味、Placementを共通化。新Variantは必要に応じて | Proposal | Designer |
 | P3 | Place List / Empty | 次の操作への導線、空状態のメッセージとAction | Proposal | Designer |
 | P3 | Mobile / Accessibility | 幅・折返し・Overflow・Focus・Keyboard・Contrast・Touch Target | Browser未検証 | Designer / Reviewer |
-| 後続別Slice | Place Illustration | 現行スタイルのIllustrationをPlaceごとにSeedで事前準備。**編集不可・決定的に自動選択**。AI生成・外部写真API・ランダム選択不要 | User design direction / 未実装 | DBにKeyを持つかUIマップに持つかは未決 |
+| P1 | Place Illustration | 清水寺・伏見稲荷大社・地中美術館の固定 SVG と未登録 ID 用の汎用 SVG | User request / 実装済み | UI 内の Place ID 対応 |
 
-### 8.1 最初のSlice: Home Entry Point
+### 8.1 PR #77 で実装した範囲
 
-**実装用の詳細指示・検証Gate:** [PR #77 — Home UI First Slice Implementation Brief](travel-planner-home-first-slice-implementation-brief.md) を参照。Planned文書は優先順位・証拠・後続判断を所有し、短期的な実装手順・Mermaid・テスト条件はBriefへ集約する。
+- Home は固定デモの Rename UI を外し、山と太陽の CSS Illustration、Create Link、実プランのプレビューを配置した。
+- Home は最大2件、Plan List は全件をそれぞれ取得順に表示する。同じカードが日程・目的地・状態・詳細へのリンクを描画する。
+- Place List は Place ID から固定 Illustration を選ぶ。共通の `UtcMonthDayFormatter` は従来の UTC 月日表示として復元した。
 
-HomeのHeroに「新しいプランを作成」を配置し、「旅のつづき」から既存プランの一覧へ進めるようにした。山と太陽のCSSイラストを残し、固定プランの表示とRename Formを除去した。詳細な検証条件は上記の実装指示書を参照。
+[統合実装指示書](travel-planner-home-first-slice-implementation-brief.md) に Checkout Preflight、Query / Card / Illustration の責務、受け入れ条件を記載する。
 
-**受け入れ条件** Create/Listへの入口が明瞭、既存RenameとCreateを誤認しない、CSS Illustrationを保持、Link Semanticsを保つ、Desktop/MobileでOverflowしない、Keyboard/Focusが適切、不要なDemo QueryのLoadingがNavigationを妨げない、CQ Execution・Analytics Tracking・Loadingの既存契約を損なわない。Browser確認事項と未検証項目を分けて報告する。
+### 8.2 未実装と後続判断
 
-### 8.2 Designerの実装開始前Preflight
-
-**必須の順序は「最新mainを#77へ取り込む → Remote/Local HEAD同期を検証 → 同期後の正式Documentationを再読 → HomeのCode/画面を再監査 → 実装」である。** GitHub操作前には、現行AGENTS/GitHub Operations/Codex Orchestrationの同期・権限規則を先に確認する。未公開変更を保護し、Conflictを無断Reset/Force Push等で迂回しない。
-
-具体的なチェック項目、読書対象文書、二つの**Mermaid（作業順序と提案Home Navigation）**、CSS Illustration依存、実装対象、Scope外、Browser/Tests検証条件は[Home First Slice Brief](travel-planner-home-first-slice-implementation-brief.md)を正式な作業入口とする。Rich Root継続、#75 Compact Root保留、実`.env`/Secrets非参照、Application Semanticsへの変更時はDeveloper / Primary Application Architectとの協議を維持する。
-
-### 8.3 分離して扱う判断
-
-Quick Create（名前のみ/Placeのみ）はDraftの不変条件とCreate Input契約、Place-firstのDestination対Visitの意味、Homeの実Plan一覧PreviewはQuery/Sorting/SSRの設計を必要とする。Place IllustrationのSeedとDB/Domain参照も別Slice。Back/CancelやDirty、Toast/Modalの意味を見た目の統一だけで変更しない。
+Quick Create（名前のみ・場所のみ）は、永続 Draft と Create Input、Destination と Visit の契約を別途設計する。Place 選択 UI への画像展開、ユーザー編集と永続化は具体的な利用場面が生じた時点で検討する。Page Header / Action Area の横断整合と Back / Cancel / Dirty、Toast / Modal は §4–5 の後続候補とする。

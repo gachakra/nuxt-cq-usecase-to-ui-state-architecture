@@ -110,10 +110,12 @@ Logging / tracing / metrics 等は Domain / Application UseCase から 外部サ
 | `planCreateRequested()` | 作成フォームの入力・操作可否を検証し、作成 Command を実行する直前 |
 | `planCreateSucceeded()` | 作成 Command の個別 invocation の成功を UI が観測した時点 |
 | `planCreateVisitAdded()` | 作成 Form へ訪問予定を追加した時点。未保存の編集でありServer保存成功ではない |
-| `placeListLinkClicked()` | 旅行プラン一覧から場所一覧へのリンクをクリックした時点。遷移完了ではない |
+| `placeListLinkClicked()` | 旅行プラン一覧の本文にある「場所の一覧を見る」リンクのクリック時点 |
 | `placeListDataObserved()` | 場所一覧Pageで `onDataUpdated` によりClientがQuery dataを観測した時点 |
 
 作成成功の記録は `createCommand.watch({ onSuccess })` に置く。Command の集約 status に依存せず、作成に関するTrackingはSSR・hydration・mount自体では記録しない。クライアントが応答から観測した成功の件数を記録するため、Serverで確定した全作成の件数とは異なり得る。
+
+共通 Header の「場所の一覧」からの移動はこのクリックの集計対象外とする。`placeListLinkClicked()` の件数は一覧本文の導線の利用を表す。
 
 場所一覧の `placeListDataObserved()` は `listQuery.watch({ onDataUpdated })` のClient側Reactionで記録する。`onDataUpdated` は `immediate: true` のdata同期hookであり、SSR payloadからhydrateされた既存dataも通知対象となる。再取得時もdataが変化しなければ通知されないため、**API取得成功の回数・ページ表示回数・検索結果閲覧数ではない**。Server側では記録しない。
 

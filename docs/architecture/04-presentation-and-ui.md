@@ -21,7 +21,7 @@ Page / Route の所有者は `app/ui/`。画面遷移の named route は
 Nuxt `definePageMeta({ name: '...' })` の route name は build-time extraction のため、
 Page 側の定義は静的 string literal を維持する。Navigation 側と Page 側の name の一致は
 `tests/ui/RouteName.test.ts` で検査し、実際の route generation は Nuxt build でも確認する。
-Home は `index.vue` の自動生成 route name `index` を利用する。Home の `RouterLink` から Create と Plan List へ進める。
+Home は `index.vue` の自動生成 route name `index` を利用する。Home のリンクから Create、プレビューした Plan の Detail、Plan List へ進める。
 旧固定デモ redirect `/travel-plan/edit` は削除済みで、存在しない旧 URL は新 Edit へ転送しない。
 
 Route Name は Navigation identity、QueryExecution key は Query cache / state ownership の identity であり、
@@ -278,6 +278,7 @@ Feedback ref 自体は禁止せず、今回不要になった ref と `onDataUpd
 
 | 対象 | 取得・回復の入口 |
 | --- | --- |
+| Home | SSR の初回取得と失敗時の局所 Retry。クライアント遷移後の取得中も、Create と Plan List へのリンクを利用できる |
 | Plan List / Place List | 初回取得と右上の共通更新アイコン。取得失敗時も同じアイコンで再試行 |
 | Detail | 右上に一つの更新アイコン。Content と Visit[] を同じ Plan Query から更新。Visit Add / Remove 成功後の必須同期も維持 |
 | Create / Edit | 初回 Plan / Place 取得（Create は Place のみ）、入力を保持する Place Retry、失敗後の保存再送 |
@@ -306,8 +307,8 @@ Command completion → watchCommandExecution → setup で取得した Toast →
 ```
 
 Loading の別 state を作らず、操作禁止にする UI 範囲に応じて表示範囲を選ぶ。
-Local / Full-screen / Skeleton 等は Page の UX policy で選ぶ。現在の TravelPlanner Sample では
-取得・再取得・保存時の Pending を各 Page の一つの Full-screen LoadingOverlay にまとめている。
+Local / Full-screen / Skeleton 等は Page の UX policy で選ぶ。Home はプレビューの領域内に読み込み状態を表示する。
+Page 全体の操作を止める画面では、対象の取得・再取得・保存時の Pending を一つの Full-screen LoadingOverlay にまとめる。
 `initial: 'server'` の通常 SSR は取得完了後に HTML を返すため、直接アクセス時の
 **最初の HTML の到着前**には Page 内 LoadingOverlay は描画できない。
 SPA Navigation や refresh の Pending 表示とは分けて判断する。
