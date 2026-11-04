@@ -56,7 +56,7 @@ flowchart TD
     R -->|"implemented by"| I
 ```
 
-図の `contains / owns` はSemantic Ownership、`depends on / uses` は公開契約への依存・使用、`implemented by` は契約と実装の対応を表す。代表関係であり、全ての配置やImport方向を列挙する図ではない。
+図の `contains / owns` はSemantic Ownership、`depends on / uses` は公開契約への依存・使用、`implemented by` は契約と実装の対応を表す。代表関係であり、全ての配置やImport方向を列挙する図ではない。このMapは個別のContext / Kernelの台帳ではなく、Context追加のみを理由に同期更新しない。実装・レビューで新しい非自明な意味関係が見つかった場合に、必要な範囲の追記を検討する。
 
 ### Key Relationships
 

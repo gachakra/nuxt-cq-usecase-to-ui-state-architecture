@@ -263,7 +263,7 @@ Architecture-specific な concept を `support/` に generic utility として�
 
 `TravelPlanner` の Kernel は `TravelPlan` / `Place` / `CostEstimate` とし、予算管理は `capabilities/Budgeting/` が所有する。
 `Analytics` の `Tracking` Kernel は UI 操作の目的別計測を所有する。Page 等の UI Composition がその公開 API を利用する。現行契約は [Cross-Context Integration](docs/architecture/08-cross-context-integration.md) を参照する。
-Client の各 Kernel は `app/contexts/TravelPlanner/kernel/{TravelPlan,Place,CostEstimate}/` が所有する。小さな prototype Server は
+TravelPlanner の Client 側 Kernel は `app/contexts/TravelPlanner/kernel/{TravelPlan,Place,CostEstimate}/` が所有する。小さな prototype Server は
 `server/contexts/TravelPlanner/{persistence,seeds,http}/` とし、Client の Layer / Kernel tree を
 機械的に複製しない。`server/api/` は薄い Nuxt route entrypoint として explicit import で接続する。
 
