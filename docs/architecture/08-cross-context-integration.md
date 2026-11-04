@@ -119,7 +119,9 @@ Logging / tracing / metrics 等は Domain / Application UseCase から 外部サ
 
 公開 Operation は best-effort で、Adapter の同期例外と返却された Promise の rejection を Tracking 内部で隔離する。元の Command・Toast・Navigation は記録結果を待たずに進む。
 
-Client plugin は Vue app instance ごとに in-memory Adapter を登録する。SSR と未登録の client は no-op。記録先に渡すのは種類だけで、Plan ID・User ID・フォーム情報は引数に含めない。現在の記録は app 内メモリの件数に限り、Nuxt payload、永続化、外部送信には接続しない。外部 Provider を導入する場合は Analytics が同意と開示可能な Payload を判定してから送信する。
+Client plugin は Nuxt `runtimeConfig.public.trackingAdapter` により `in-memory`（既定）または `gtm` を選び、Vue app instance ごとに Tracking を登録する。`NUXT_PUBLIC_TRACKING_ADAPTER` のサンプルは `.env.example` を参照。InMemory Adapter は `Analytics/kernel/Tracking/infrastructure/` に置き、種類別の件数のみを app のメモリに保持する。SSRと未登録clientはno-op。GTM Adapterは既存 `window.dataLayer` を再利用するが、GTM Container Scriptを自動読み込みしない。
+
+GTMへのpushは開発環境で明示的に `NUXT_PUBLIC_TRACKING_GTM_DEMO_CONSENT=true` とした**擬似同意デモ**に限る。既定のfalseとproduction buildでは、`gtm`を選んでもイベントをpushしない。設定値は**実際のユーザー同意ではない**ため、本番で送るには同意管理・GTM Consent Mode・Tag/Triggerを別Sliceとして設計する必要がある。いずれのAdapterにもPlan ID・User ID・フォーム内容を渡さない。
 
 ## Candidate Contexts（将来候補のコンテキスト）
 

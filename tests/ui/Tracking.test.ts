@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { createApp, createSSRApp, h } from 'vue'
 
 import { TrackingEvent } from '~/contexts/Analytics/kernel/Tracking/TrackingEvent'
-import { TrackingInMemoryAdapter } from '~/contexts/Analytics/kernel/Tracking/TrackingInMemoryAdapter'
+import { TrackingInMemoryAdapter } from '~/contexts/Analytics/kernel/Tracking/infrastructure/TrackingInMemoryAdapter'
 import { registerTracking, useTracking } from '~/contexts/Analytics/kernel/Tracking/useTracking'
 import { createCommandExecution } from '~/framework/cq-execution/command/createCommandExecution'
 

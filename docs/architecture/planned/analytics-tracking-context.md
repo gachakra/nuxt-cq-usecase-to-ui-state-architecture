@@ -57,7 +57,9 @@ app/
         Tracking/
           Tracking.ts                      # 意味ある公開 Operation contract（候補）
           useTracking.ts                   # UI が Tracking Dependency を取得する入口（採用）
-          TrackingInMemoryAdapter.ts       # 初回検証用（候補）
+          infrastructure/
+            TrackingInMemoryAdapter.ts    # 既定の記録先
+            TrackingGtmAdapter.ts         # Client Pluginから選べる開発用実装例
           TrackingEvent.ts                 # 内部 Event が実際に必要な場合のみ
           # 必要になったら infrastructure/Gtm...、Munchkin...
   plugins/

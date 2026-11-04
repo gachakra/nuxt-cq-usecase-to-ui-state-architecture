@@ -25,12 +25,12 @@ const gtmEventNames = {
 } as const satisfies Record<TrackingEvent, string>
 
 /**
- * GTM Adapterの非接続サンプル。
+ * Client pluginから任意選択できるGTM DataLayer Adapter。
  *
- * 本番のtracking.client.tsは引き続きInMemoryAdapterを登録する。
- * 実利用時はGTMの初期化済みdataLayerと、現在の同意状態を判定する
- * 関数をComposition Rootから渡し、Tag/TriggerとGoogle Consent Mode
- * の設計を別途確定すること。未同意時はpushしない。
+ * Client pluginが既存dataLayerと同意判定を注入する。現時点の同意判定は
+ * ローカル開発のデモに限定し、本番は常に不許可とする。実際の
+ * GTM Containerの読み込み、Tag/Trigger/Consent Modeは別要件。
+ * 未同意時はpushしない。
  *
  * Adapterが投げた例外は上位のcreateTracking()が隔離する。
  */
