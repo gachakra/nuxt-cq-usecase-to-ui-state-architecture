@@ -22,16 +22,18 @@ class FindUseCaseError extends UseCaseError<'FIND_FAILED'> {
 }
 
 beforeEach(() => {
-  vi.spyOn(console, 'error').mockImplementation(() => undefined)
-  vi.spyOn(console, 'debug').mockImplementation(() => undefined)
+  vi.spyOn(console, 'error')
+      .mockImplementation(() => undefined)
+  vi.spyOn(console, 'debug')
+      .mockImplementation(() => undefined)
   useAsyncData.mockReturnValue({
-    clear: vi.fn(),
-    data: ref(),
-    error: ref(),
-    execute: vi.fn(),
-    refresh: vi.fn(),
-    pending: ref(false),
-    status: ref(ExecutionStatus.Idle),
+      clear:   vi.fn(),
+      data:    ref(),
+      error:   ref(),
+      execute: vi.fn(),
+      refresh: vi.fn(),
+      pending: ref(false),
+      status:  ref(ExecutionStatus.Idle),
   })
 })
 
@@ -43,33 +45,53 @@ afterEach(() => {
 describe('Execution failure logging', () => {
   it('logs and throws the same Query wrapper, preserving safe payload and original cause', async () => {
     const original = new FindUseCaseError()
-    class FindUseCase {
-      async execute(): Promise<string> { throw original }
-    }
-    const logger = vi.spyOn(Loggers, 'error').mockImplementation(() => undefined)
 
-    createQueryExecution('plan:private-id', new FindUseCase(), () => undefined)
+    class FindUseCase {
+      async execute(): Promise<string> {
+        throw original
+      }
+    }
+
+    const logger = vi.spyOn(Loggers, 'error')
+        .mockImplementation(() => undefined)
+
+    createQueryExecution(
+        'plan:private-id',
+        new FindUseCase(),
+        () => undefined
+    )
     const handler = useAsyncData.mock.calls[0]?.[1] as () => Promise<string>
     const thrown = await handler().catch(error => error)
 
     expect(thrown.cause).toBe(original)
     expect(thrown.data).toEqual({
-      type: 'use-case-error',
-      code: 'FIND_FAILED',
-      userMessage: '取得できませんでした。',
-      traceId: undefined,
+        type:        'use-case-error',
+        code:        'FIND_FAILED',
+        userMessage: '取得できませんでした。',
+        traceId:     undefined,
     })
     expect(logger).toHaveBeenCalledExactlyOnceWith(thrown, {
-      title: 'Query execution failed',
-      metadata: { boundary: 'QueryExecution', useCase: 'FindUseCase', key: 'plan:private-id' },
+        title:    'Query execution failed',
+        metadata: { boundary: 'QueryExecution', useCase: 'FindUseCase', key: 'plan:private-id' },
     })
   })
 
   it('keeps the Query wrapper when the low-level logger throws', async () => {
     const original = new FindUseCaseError()
-    const logger = vi.spyOn(Loggers, 'error').mockImplementation(() => { throw new Error('logger failed') })
+    const logger = vi.spyOn(Loggers, 'error')
+        .mockImplementation(() => {
+          throw new Error('logger failed')
+        })
 
-    createQueryExecution('plan:failure', { execute: async () => { throw original } }, () => undefined)
+    createQueryExecution(
+        'plan:failure',
+        {
+            execute: async () => {
+              throw original
+            }
+        },
+        () => undefined
+    )
     const handler = useAsyncData.mock.calls[0]?.[1] as () => Promise<unknown>
     const thrown = await handler().catch(error => error)
 
@@ -79,9 +101,18 @@ describe('Execution failure logging', () => {
   })
 
   it('does not expose unexpected or non-Error Query failure details in the payload', async () => {
-    const logger = vi.spyOn(Loggers, 'error').mockImplementation(() => undefined)
+    const logger = vi.spyOn(Loggers, 'error')
+        .mockImplementation(() => undefined)
     const original = { private: 'detail' }
-    createQueryExecution('plan:failure', { execute: async () => { throw original } }, () => undefined)
+    createQueryExecution(
+        'plan:failure',
+        {
+            execute: async () => {
+              throw original
+            }
+        },
+        () => undefined
+    )
     const handler = useAsyncData.mock.calls[0]?.[1] as () => Promise<unknown>
     const thrown = await handler().catch(error => error)
 
@@ -91,7 +122,11 @@ describe('Execution failure logging', () => {
   })
 
   it('does not emit a terminal failure log for a successful Query', async () => {
-    createQueryExecution('plan:success', { execute: async () => 'result' }, () => undefined)
+    createQueryExecution(
+        'plan:success',
+        { execute: async () => 'result' },
+        () => undefined
+    )
     const handler = useAsyncData.mock.calls[0]?.[1] as () => Promise<string>
 
     await expect(handler()).resolves.toBe('result')
@@ -100,10 +135,20 @@ describe('Execution failure logging', () => {
 
   it('preserves Command completion and error identity when both log operations throw', async () => {
     const original = new Error('original')
-    vi.spyOn(Loggers, 'error').mockImplementation(() => { throw new Error('logger failed') })
-    vi.spyOn(Loggers, 'debug').mockImplementation(() => { throw new Error('logger failed') })
+    vi.spyOn(Loggers, 'error')
+        .mockImplementation(() => {
+          throw new Error('logger failed')
+        })
+    vi.spyOn(Loggers, 'debug')
+        .mockImplementation(() => {
+          throw new Error('logger failed')
+        })
     const onFailure = vi.fn()
-    const execution = createCommandExecution({ execute: async () => { throw original } })
+    const execution = createCommandExecution({
+        execute: async () => {
+          throw original
+        }
+    })
     const stop = watchCommandExecution(execution, { onFailure })
 
     await expect(execution.execute()).resolves.toBeUndefined()
@@ -119,9 +164,12 @@ describe('Execution failure logging', () => {
 
   it('correlates every overlapping failure without exposing IDs or resetting them on clear', async () => {
     const rejectors: Array<(error: Error) => void> = []
-    const logger = vi.spyOn(Loggers, 'error').mockImplementation(() => undefined)
+    const logger = vi.spyOn(Loggers, 'error')
+        .mockImplementation(() => undefined)
     const execution = createCommandExecution({
-      execute: (_input: string) => new Promise<string>((_resolve, reject) => { rejectors.push(reject) }),
+        execute: (_input: string) => new Promise<string>((_resolve, reject) => {
+          rejectors.push(reject)
+        }),
     })
     const onFailure = vi.fn()
     const stop = watchCommandExecution(execution, { onFailure })
@@ -153,9 +201,14 @@ describe('Execution failure logging', () => {
   })
 
   it('logs the same wrapper retained for a non-Error Command throw', async () => {
-    const logger = vi.spyOn(Loggers, 'error').mockImplementation(() => undefined)
+    const logger = vi.spyOn(Loggers, 'error')
+        .mockImplementation(() => undefined)
     const thrown = { private: 'detail' }
-    const execution = createCommandExecution({ execute: async () => { throw thrown } })
+    const execution = createCommandExecution({
+        execute: async () => {
+          throw thrown
+        }
+    })
 
     await execution.execute()
 
@@ -165,8 +218,13 @@ describe('Execution failure logging', () => {
   })
 
   it('keeps IDs local to each Execution instance', async () => {
-    const logger = vi.spyOn(Loggers, 'error').mockImplementation(() => undefined)
-    const useCase = { execute: async () => { throw new Error('failure') } }
+    const logger = vi.spyOn(Loggers, 'error')
+        .mockImplementation(() => undefined)
+    const useCase = {
+        execute: async () => {
+          throw new Error('failure')
+        }
+    }
 
     await createCommandExecution(useCase).execute()
     await createCommandExecution(useCase).execute()
@@ -176,13 +234,21 @@ describe('Execution failure logging', () => {
 
   it('does not propagate failures while obtaining a UseCase display name', () => {
     const useCase = Object.create(null)
-    Object.defineProperty(useCase, 'constructor', { get: () => { throw new Error('getter failed') } })
+    Object.defineProperty(
+        useCase,
+        'constructor',
+        {
+            get: () => {
+              throw new Error('getter failed')
+            }
+        }
+    )
 
     expect(() => {
       ExecutionLogger.commandFailed(
-        new Error('original'),
-        useCase,
-        1,
+          new Error('original'),
+          useCase,
+          1,
       )
     }).not.toThrow()
     expect(console.error).toHaveBeenCalledOnce()
@@ -192,7 +258,11 @@ describe('Execution failure logging', () => {
 
 describe('Watcher dispatch logging', () => {
   it('logs hydrated Query reactions without replaying a terminal Error trace', () => {
-    const execution = createQueryExecution('plan:hydrated', { execute: async () => 'unused' }, () => undefined)
+    const execution = createQueryExecution(
+        'plan:hydrated',
+        { execute: async () => 'unused' },
+        () => undefined
+    )
     execution.data.value = 'private output'
     execution.error.value = new FindUseCaseError()
     const onDataUpdated = vi.fn()
@@ -217,8 +287,15 @@ describe('Watcher dispatch logging', () => {
   })
 
   it('dispatches Query callbacks even when debug logging throws', () => {
-    vi.spyOn(Loggers, 'debug').mockImplementation(() => { throw new Error('logger failed') })
-    const execution = createQueryExecution('plan:hydrated', { execute: async () => 'unused' }, () => undefined)
+    vi.spyOn(Loggers, 'debug')
+        .mockImplementation(() => {
+          throw new Error('logger failed')
+        })
+    const execution = createQueryExecution(
+        'plan:hydrated',
+        { execute: async () => 'unused' },
+        () => undefined
+    )
     execution.data.value = 'hydrated'
     execution.error.value = new FindUseCaseError()
     const onDataUpdated = vi.fn()
@@ -231,7 +308,11 @@ describe('Watcher dispatch logging', () => {
   })
 
   it('logs a terminal Command failure once and a watcher dispatch without a trace', async () => {
-    const execution = createCommandExecution({ execute: async () => { throw new Error('private detail') } })
+    const execution = createCommandExecution({
+        execute: async () => {
+          throw new Error('private detail')
+        }
+    })
     const stop = watchCommandExecution(execution, { onFailure: vi.fn() })
 
     await execution.execute()
@@ -243,9 +324,17 @@ describe('Watcher dispatch logging', () => {
 
   it('logs Command success dispatch before calling the reaction even when the sink fails', async () => {
     const order: string[] = []
-    vi.spyOn(Loggers, 'debug').mockImplementation(() => { order.push('dispatch'); throw new Error('logger failed') })
+    vi.spyOn(Loggers, 'debug')
+        .mockImplementation(() => {
+          order.push('dispatch');
+          throw new Error('logger failed')
+        })
     const execution = createCommandExecution({ execute: async () => 'saved' })
-    const stop = watchCommandExecution(execution, { onSuccess: () => { order.push('callback') } })
+    const stop = watchCommandExecution(execution, {
+        onSuccess: () => {
+          order.push('callback')
+        }
+    })
 
     await expect(execution.execute()).resolves.toBe('saved')
 

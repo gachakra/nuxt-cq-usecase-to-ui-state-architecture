@@ -8,18 +8,25 @@ import { PlaceIdSchema } from './PlaceIdSchema'
  * id / status を含む余分な field は拒否し、ID 発行前に日付順序まで検証する。
  */
 export const TravelPlanCreateRequestSchema = z.object({
-  plan_title: z.string().trim().min(1).max(80),
-  destination: z.string().min(1),
-  start_date: z.iso.date(),
-  end_date: z.iso.date(),
-  description: z.string().nullable().optional(),
-  highlights: z.array(z.string().min(1)),
-  place_ids_to_visit: z.array(PlaceIdSchema)
-    .refine(ids => new Set(ids).size === ids.length, 'Duplicate places are not allowed.'),
-}).strict().refine(value => value.start_date <= value.end_date, {
-  message: 'End date must not precede start date.',
-  path: ['end_date'],
+    plan_title:         z.string()
+        .trim()
+        .min(1)
+        .max(80),
+    destination:        z.string().min(1),
+    start_date:         z.iso.date(),
+    end_date:           z.iso.date(),
+    description:        z.string()
+        .nullable()
+        .optional(),
+    highlights:         z.array(z.string().min(1)),
+    place_ids_to_visit: z.array(PlaceIdSchema)
+        .refine(ids => new Set(ids).size === ids.length, 'Duplicate places are not allowed.'),
 })
+    .strict()
+    .refine(value => value.start_date <= value.end_date, {
+        message: 'End date must not precede start date.',
+        path:    ['end_date'],
+    })
 
 /**
  * 作成の検証済み JSON 入力。生成 ID と初期 status は Server が付与する。

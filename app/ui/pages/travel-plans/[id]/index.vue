@@ -17,9 +17,9 @@ import RefreshButton from '~/ui/parts/RefreshButton.vue'
  * 他画面と Query lifecycle を共有しないため、Detail 固有の key を使用する。
  */
 definePageMeta({
-  name: 'travel-plan-detail',
-  key: route => `travel-plan:detail:${String(route.params.id)}`,
-  validate: route => TravelPlanId.isValid(route.params.id),
+    name:     'travel-plan-detail',
+    key:      route => `travel-plan:detail:${String(route.params.id)}`,
+    validate: route => TravelPlanId.isValid(route.params.id),
 })
 
 useHead({ title: '旅行プラン詳細 — Michi' })
@@ -91,6 +91,15 @@ const overview = computed(() => TravelPlanDetailOverview.from(planQuery.data.val
             >
               編集する <span aria-hidden="true">↗</span>
             </RouterLink>
+            <RouterLink
+                v-if="plan && (planQuery.isSuccess.value || planQuery.isPending.value)"
+                class="detail-page__edit-link"
+                :aria-disabled="isTravelPlanDetailPending"
+                :tabindex="isTravelPlanDetailPending ? -1 : undefined"
+                :to="{ name: RouteName.TravelPlanBudget, params: { id: plan.id } }"
+            >
+              見積・予算を管理 <span aria-hidden="true">↗</span>
+            </RouterLink>
             <RefreshButton
                 label="旅行プランを更新"
                 :disabled="isTravelPlanDetailPending"
@@ -100,11 +109,13 @@ const overview = computed(() => TravelPlanDetailOverview.from(planQuery.data.val
           </div>
         </header>
 
-        <div v-if="planQuery.isError.value" class="message message--error" role="alert">
+        <div v-if="planQuery.isError.value"
+             class="message message--error"
+             role="alert">
           <span>旅行プランの読み込みに失敗しました。表示を復旧するには右上の更新ボタンから再試行してください。</span>
         </div>
 
-        <TravelPlanDetails :overview="overview" />
+        <TravelPlanDetails :overview="overview"/>
 
         <TravelPlanVisits
             :visits="plan?.visits"

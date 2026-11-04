@@ -10,19 +10,21 @@ UseCase は Query と Command に分かれますが、どちらも Reactive Stat
 
 Query と Command では、求められる キャッシュ / 再利用 / 実行特性 が異なります。それぞれに適した実行方式を維持しながら、`data` / `error` / `status` / `isPending` を持つ Reactive State として UI へ接続します。
 
-```text
-Communication / Transport / DTO Schemas
-(通信・送受信スキーマなど、UseCase の背後で扱う詳細)
-        ↑
-Imperative Command / Query UseCases
-(取得・状態変更を行う命令的な UseCase)
-        ↓
-Reactive Execution State
-(取得データ・通信や処理のエラー・実行状態)
-        ↓
-Declarative UI
-(状態に応じて表示を決める UI)
+```mermaid
+flowchart TD
+    QUERY["QueryUseCase<br/>imperative read operation"] --> QEXEC["createQueryExecution<br/>Nuxt AsyncData-backed"]
+    COMMAND["CommandUseCase<br/>imperative mutation request"] --> CEXEC["createCommandExecution<br/>Custom CommandExecution"]
+    QUERY -.->|"Promise-based I/O via Repository"| IOB["Infrastructure / Transport<br/>HTTP DTO + Zod boundary"]
+    COMMAND -.->|"Promise-based I/O via Repository"| IOB
+    QEXEC --> QSTATE["Reactive Query State"]
+    CEXEC --> CSTATE["Reactive Command State"]
+    QSTATE -->|"computed / template"| UI["Declarative UI"]
+    CSTATE -->|"computed / template"| UI
+    QSTATE -.->|"watcher"| REACTION["Imperative UI reaction<br/>toast / navigation / refresh"]
+    CSTATE -.->|"watcher"| REACTION
 ```
+
+図の実線は UseCase の Execution への適応と State から UI への接続、破線は UseCase 背後の通信と UI reaction を示します。 破線の Repository / Infrastructure I/O は **必要な場合に限る任意の接続**であり、すべての UseCase に Repository や HTTP Transport が必須という意味ではありません。UseCase は HTTP DTO を直接所有せず、通信が必要なら Repository / Infrastructure Boundary に委ねます。Query と Command の Execution は内部実装を統一せず、Watcher は表示用 State の複製ではなく命令的な UI 操作のために使います。詳細は [CQ UseCases and Execution](docs/architecture/03-cq-usecases-and-execution.md) を参照してください。
 
 同時に、フロントエンドで散らかりがちな責務を、その意味と役割に沿って整理し、それぞれを適切な場所へ配置します。
 
@@ -632,9 +634,11 @@ app/ui/pages/index.vue
 → /api/travel-plans/:id
 ```
 
-現在の旅行プラン領域は仮実装です。Context / Kernel の境界を保ったまま、実際のプロダクト定義に応じて Kernel や Capability を追加します。
+現在の旅行プラン領域は in-memory persistence を使う prototype です。TravelPlan / Place / CostEstimate の Kernel と、予算管理目的の Budgeting Capability を通して Domain Repository と Application Read Port の分離を実装しています。
 
 ## Documentation（ドキュメント）
+
+図・フローチャート・Sequence / State Diagram・比較表を、Architecture の意味と判断を読み取りやすくするために積極的に活用します。README、正式仕様、横断的な設計文書、Agent規則、Planned、Reportで、改善できる箇所を見つけたときに段階的に図表化します。**図は正式なContractの代用ではなく、文章・コード例・Invariantと併用**し、矢印や状態の意味を明示します。MarkdownではMermaidを第一候補とし、詳細は [Documentation Rules](docs/agent/documentation-rules.md) に記録しています。
 
 - [Architecture Motivation](docs/architecture-motivation.md) — なぜこの Architecture が必要なのか
 - [Architecture Specification](docs/architecture/README.md) — 構造 / Context / CQ Execution / Presentation / Transport / Error / Logging などの 現在の仕様
@@ -645,7 +649,7 @@ app/ui/pages/index.vue
 
 ## Repository structure（リポジトリ構成）
 
-Client の Context は `app/contexts/TravelPlanner/`、Kernel は `kernel/TravelPlan/` / `kernel/Place/`。
+Client の Context は `app/contexts/TravelPlanner/`、Kernel は `kernel/TravelPlan/` / `kernel/Place/` / `kernel/CostEstimate/`、Capability は `capabilities/Budgeting/`。
 Server は `server/contexts/TravelPlanner/{persistence,seeds,http}/` に整理し、`server/api/` から explicit import で接続する。
 Client / Server の Zod Schema は各 boundary が独立して所有する。`app/support/` は技術的な意味での分類であり、
 Server 利用可否は各 module の runtime contract で判断する。
@@ -660,6 +664,7 @@ ID は小文字 canonical text のみ受理し、`demo`・大文字・余分な�
 - `/travel-plans/new`: 未保存 Create Form。成功した invocation の発行済み ID で詳細へ SPA 遷移する。
 - `/travel-plans/:id`: 読み取り専用の詳細。一覧・編集へ移動できる。
 - `/travel-plans/:id/edit`: 独立した Query で初期化する基本情報・訪問予定の一括編集。保存成功後は Toast を表示して詳細へ SPA 遷移する。
+- `/travel-plans/:id/budget`: 見積の作成・更新・削除、任意の予算上限の設定・解除。旅行全体 / 特定 Visit の見積と、合計・残額・超過を表示する。
 
 旧 `/travel-plan/edit` は廃止済みで、アクセスすると 404 になります。
 編集画面は `/travel-plans/:id/edit` を使用してください（旧 URL からの自動転送はありません）。
@@ -672,10 +677,10 @@ HTTP は `GET /api/travel-plans`（一覧）、`POST /api/travel-plans`（作成
 `GET /api/travel-plans/:id`（取得）、`PUT /api/travel-plans/:id`（既存プランの基本情報・訪問予定の全体置換）、`PATCH /api/travel-plans/:id`（title-only Rename）。
 Create body は `plan_title` / `destination` / `start_date` / `end_date` / `highlights` / `place_ids_to_visit` が必須、
 `description` は省略・null・文字列を区別する。`id` / `status` は受け付けず、初期 status は Draft とする。
-PUT は description を含む基本6項目と `place_ids_to_visit` が必須で、null は説明の消去、
+PUT は description を含む基本6項目と `visits: { id?: string, place_id: string }[]` が必須で、null は説明の消去、
 各配列の [] はその項目の全削除を表す。Create / Edit はそれぞれ一 Command・一 HTTP Request で保存する。
 未知 ID は404で upsert せず、ID / status は維持する。PATCH は余分な項目を拒否する。
-Create / Edit は共通の `TravelPlanContentForm` / `TravelPlanInput` を使用するが、Form と Execution は Page ごとに独立する。
+Create / Edit は共通の `TravelPlanContentForm` を使用し、作成は `TravelPlanInput`、更新は既存 Visit ID を明示する `TravelPlanUpdateInput` に変換する。Form と Execution は Page ごとに独立する。
 Domain Content / Application Input の description は optional。全 Content 更新では省略 / undefined のどちらも
 説明の消去として扱い、Mapper が必ず PUT の null へ写す。Form の空欄も明示 undefined として同じ経路を通す。
 Repository の create / update は分離し、部分変更を全値更新へ流用しない。
@@ -688,24 +693,34 @@ Route の不正 ID は Nuxt 404、有効な未知 UUID は画面内 NotFound + R
 
 `/places` は登録済みの場所（清水寺・伏見稲荷大社・地中美術館）を表示する read-only Page。
 旅行プラン詳細・編集の内容に訪問予定を含め、候補から場所を選んで追加し、各行の × で訪問予定から削除できる。Place は複数 Plan で共有するが、
-同一 Plan の同じ Place は現在の ID の組によるモデルでは二重登録しない。旅全体の `destination` と
+Visit は Server 発行の UUID v7 を identity とし、同一 Plan の同じ Place の二重登録禁止は維持する。旅全体の `destination` と
 6基本項目の `TravelPlanContent` は維持し、成立済み `TravelPlan` が `visits` を所有する。
 
-`GET /api/places`、`GET / POST /api/travel-plans/:id/visits`、`DELETE /api/travel-plans/:id/visits/:placeId` を使用し、
+`GET /api/places`、`GET / POST /api/travel-plans/:id/visits`、`DELETE /api/travel-plans/:id/visits/:visitId` を使用し、
 追加成功は201、同一組の重複は409、未知 Plan / Place は404、body schema 不正は422。
-削除は関係だけを消し、削除済みでも204。Place 本体と他 Plan の関係は保持する。
+削除は指定 Visit ID の関係だけを消し、削除済みでも204。Place 本体と他 Plan の関係、関連する見積は保持する。同じ Place を再追加しても新 Visit ID となり、古い削除要求の再試行で消えない。
 Detail は `TravelPlanVisits` の追加・削除を即時保存し、成功後にその Page の Plan Query を再取得する。
 Create / Edit は通信しない `TravelPlanVisitInput` で未保存の Place ID を編集し、基本情報と一度に確定する。
-Edit の PUT は既存値も含む全 Place ID を送る。保存せず離れると両方の入力を破棄し、Server は変わらない。
-HTTP response の `visits: { place_id }[]` は外側の Plan ID とともに Domain Visit へ写す。
+Edit の PUT は既存 Visit ID を含む全選択を送る。ID なしは新規 Visit、既存 ID は同じ Plan / Place の有効 Visit のみ保持できる。保存せず離れると両方の入力を破棄し、Server は変わらない。
+HTTP response の `visits: { id, place_id }[]` は外側の Plan ID とともに Domain Visit へ写す。
 Server は全入力・Place の存在を検証し、Content と Visit を一つのレコード、一回の Map.set で確定する。
 `TravelPlanVisitStore` は同じレコードを操作する facade であり、独立した Relation Map を持たない。
-古い Edit と他画面の変更の競合検出はなく、全体 PUT が後勝ちで訪問予定も置き換える。version / precondition は未導入。
-Prototype の訪問予定は process restart で失われる。日時・順序・VisitId・Capability は今回追加しない。
+削除済み Visit ID の復活・他 Plan / Place への転用は拒否する。全体 PUT が他画面で新規追加された Visit を除く可能性は残り、一般的な version / precondition による競合検出は未導入。
+Prototype の保存値は process restart で失われる。Visit の日時・順序・独立 Kernel 化・同 Place 複数回訪問は対象外。
 限定的な Kernel 間の公開 ID 依存は [Place / Visit](docs/architecture/02-contexts-and-domain.md#place--visit) を参照する。
 Nuxt / H3 の先行 decode による誤参照を防ぐ raw URL guard / SSR 補正も維持する。
 検証内容は [PR #41 の実装記録](docs/implementation-notes.md#travelplanner--contentform--http-operationpr-41) を参照。
 未保存 Form の破棄確認・Navigation Guard・DB / 認証 / paging は別 scope とする。
+
+### 見積と予算管理
+
+Detail の予算管理リンクから、JPY の見積費用と任意の上限を操作できる。上限未設定でも見積を保存でき、0円の上限と区別する。合計は見積から導出し、上限超過は表示して保存を許可する。実支出・通貨換算は扱わない。
+
+`CostEstimateRepository` は見積の取得・変更、`BudgetSettingRepository` は上限の保存、`BudgetQuery.findOverview` は Plan / Visit / Place / 設定 / 見積の Application snapshot を取得する別契約。Domain Repository から Application Output を逆参照せず、共通の汎用 Repository Framework は追加しない。
+
+Visit 関連は VisitId + 関連時点の PlaceId として残り、Visit 削除後も金額を合計する。同じ Place の再追加とは自動で結び直さない。過去の Place を取得できる場合は名称を表示し、取得不能を Place 削除済みとは断定しない。Budget Query の key / lifecycle は Detail / Edit と分離し、各 Command completion から refresh する。未保存の Form は再取得で暗黙に破棄しない。
+
+API / 入力の省略・null / snapshot と保存保証は [Transport](docs/architecture/05-transport-and-api-boundary.md#budgeting--costestimate-の-http-契約pr-66)、Domain と Port の所有は [Contexts and Domain](docs/architecture/02-contexts-and-domain.md#budgeting--costestimatepr-66) を参照する。
 
 ## Setup（セットアップ）
 

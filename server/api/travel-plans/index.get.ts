@@ -9,5 +9,7 @@ import { assertTravelPlanCollectionPath } from '../../contexts/TravelPlanner/htt
  */
 export default defineEventHandler((event) => {
   assertTravelPlanCollectionPath(event)
-  return TravelPlanResponseSchema.array().parse(TravelPlanStore.list())
+  return TravelPlanResponseSchema
+      .array()
+      .parse(TravelPlanStore.list())
 })

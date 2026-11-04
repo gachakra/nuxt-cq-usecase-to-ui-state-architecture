@@ -13,7 +13,11 @@ describe('Numbers.isFinite', () => {
     const values: unknown[] = [
       NaN, Infinity, -Infinity, undefined, null, false, true, '15000', '', 15_000n,
       Symbol('number'), [], {}, new Number(15_000),
-      { valueOf() { throw new Error('暗黙変換してはいけない') } },
+      {
+          valueOf() {
+            throw new Error('暗黙変換してはいけない')
+          }
+      },
     ]
     for (const value of values) {
       expect(Numbers.isFinite(value)).toBe(false)

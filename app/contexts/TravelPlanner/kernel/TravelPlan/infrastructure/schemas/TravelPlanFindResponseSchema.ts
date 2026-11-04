@@ -10,13 +10,14 @@ import { TravelPlanVisitResponseSchema } from './TravelPlanVisitResponseSchema'
  * ID 間の意味的な一致は Mapper / Domain が検証し、Invariant Error の cause を保持する。
  */
 export const TravelPlanFindResponseSchema = TravelPlanResponseSchema.extend({
-  visits: z.array(TravelPlanVisitResponseSchema.extend({
-    place: z.object({
-      id: z.string().refine(PlaceId.isValid, 'Expected a lowercase canonical UUID v7.'),
-      name: z.string().min(1),
-      locality: z.string().min(1),
-    }).strict(),
-  })),
+    visits: z.array(TravelPlanVisitResponseSchema.extend({
+        place: z.object({
+            id:       z.string().refine(PlaceId.isValid, 'Expected a lowercase canonical UUID v7.'),
+            name:     z.string().min(1),
+            locality: z.string().min(1),
+        })
+            .strict(),
+    })),
 })
 
 /**

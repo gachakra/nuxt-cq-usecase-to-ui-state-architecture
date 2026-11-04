@@ -13,8 +13,8 @@ import { UiError } from '~/framework/error/UiError'
 import { Loggers } from '~/support/Logging/Loggers'
 
 const { hydratedSnapshots, hydratedErrors } = vi.hoisted(() => ({
-  hydratedSnapshots: new Map<string, unknown>(),
-  hydratedErrors: new Map<string, Error>(),
+    hydratedSnapshots: new Map<string, unknown>(),
+    hydratedErrors:    new Map<string, Error>(),
 }))
 
 // AsyncData の境界だけを代替し、presence 判定は実際の factory が返す API を観測する。
@@ -23,47 +23,49 @@ vi.mock('#imports', async () => {
   const { computed, shallowRef } = await import('vue')
 
   return {
-    useAsyncData: vi.fn((
-      key: string,
-      handler: () => Promise<unknown>,
-      options: { immediate: boolean },
-    ) => {
-      const hydrated = hydratedSnapshots.has(key)
-      const data = shallowRef(hydratedSnapshots.get(key))
-      const error = shallowRef<Error | undefined>(hydratedErrors.get(key))
-      const status = shallowRef<'idle' | 'pending' | 'success' | 'error'>(error.value ? 'error' : hydrated ? 'success' : 'idle')
-      const execute = async () => {
-        status.value = 'pending'
-        try {
-          data.value = await handler()
-          error.value = undefined
-          status.value = 'success'
+      useAsyncData: vi.fn((
+          key: string,
+          handler: () => Promise<unknown>,
+          options: { immediate: boolean },
+      ) => {
+        const hydrated = hydratedSnapshots.has(key)
+        const data = shallowRef(hydratedSnapshots.get(key))
+        const error = shallowRef<Error | undefined>(hydratedErrors.get(key))
+        const status = shallowRef<'idle' | 'pending' | 'success' | 'error'>(error.value ? 'error' : hydrated ? 'success' : 'idle')
+        const execute = async () => {
+          status.value = 'pending'
+          try {
+            data.value = await handler()
+            error.value = undefined
+            status.value = 'success'
+          }
+          catch (thrown) {
+            error.value = thrown as Error
+            data.value = undefined
+            status.value = 'error'
+          }
         }
-        catch (thrown) {
-          error.value = thrown as Error
-          data.value = undefined
-          status.value = 'error'
+
+        if (options.immediate
+          && !hydrated
+          && !error.value) {
+          void execute()
         }
-      }
 
-      if (options.immediate && !hydrated && !error.value) {
-        void execute()
-      }
-
-      return {
-        clear() {
-          data.value = undefined
-          error.value = undefined
-          status.value = 'idle'
-        },
-        data,
-        error,
-        execute,
-        pending: computed(() => status.value === 'pending'),
-        refresh: execute,
-        status,
-      }
-    }),
+        return {
+            clear() {
+              data.value = undefined
+              error.value = undefined
+              status.value = 'idle'
+            },
+            data,
+            error,
+            execute,
+            pending: computed(() => status.value === 'pending'),
+            refresh: execute,
+            status,
+        }
+      }),
   }
 })
 
@@ -71,8 +73,10 @@ beforeEach(() => {
   hydratedSnapshots.clear()
   hydratedErrors.clear()
   vi.clearAllMocks()
-  vi.spyOn(Loggers, 'error').mockImplementation(() => undefined)
-  vi.spyOn(Loggers, 'debug').mockImplementation(() => undefined)
+  vi.spyOn(Loggers, 'error')
+      .mockImplementation(() => undefined)
+  vi.spyOn(Loggers, 'debug')
+      .mockImplementation(() => undefined)
 })
 
 afterEach(() => {
@@ -84,7 +88,11 @@ describe('createQueryExecution の hasData', () => {
     const snapshot = JSON.parse(JSON.stringify({ title: 'hydrated plan' }))
     hydratedSnapshots.set('hydrated', snapshot)
     const useCase = { execute: vi.fn(async () => ({ title: 'new plan' })) }
-    const query = createQueryExecution('hydrated', useCase, () => undefined)
+    const query = createQueryExecution(
+        'hydrated',
+        useCase,
+        () => undefined
+    )
 
     expect(query.data.value).toBe(snapshot)
     expect(query.hasData.value).toBe(true)
@@ -92,9 +100,9 @@ describe('createQueryExecution の hasData', () => {
     expect(query.isPending.value).toBe(false)
     expect(useCase.execute).not.toHaveBeenCalled()
     expect(useAsyncData).toHaveBeenCalledWith(
-      'hydrated',
-      expect.any(Function),
-      expect.objectContaining({ immediate: true, server: true }),
+        'hydrated',
+        expect.any(Function),
+        expect.objectContaining({ immediate: true, server: true }),
     )
   })
 
@@ -102,10 +110,10 @@ describe('createQueryExecution の hasData', () => {
     const initial = Promise.withResolvers<string>()
     const useCase = { execute: vi.fn(() => initial.promise) }
     const query = createQueryExecution(
-      'lifecycle',
-      useCase,
-      () => undefined,
-      { initial: 'manual' },
+        'lifecycle',
+        useCase,
+        () => undefined,
+        { initial: 'manual' },
     )
     expect(query.status.value).toBe('idle')
     expect(query.isIdle.value).toBe(true)
@@ -164,10 +172,10 @@ describe('createQueryExecution の hasData', () => {
 
   it.each([null, false, 0, ''])('falsy Output %j も current snapshot として扱う', async (output) => {
     const query = createQueryExecution(
-      'falsy',
-      { execute: async () => output },
-      () => undefined,
-      { initial: 'manual' },
+        'falsy',
+        { execute: async () => output },
+        () => undefined,
+        { initial: 'manual' },
     )
     expect(query.hasData.value).toBe(false)
     await query.execute()
@@ -189,17 +197,22 @@ describe.each(['standalone', 'method'] as const)('Query observation (%s)', (api)
     const useCase = { execute: vi.fn(async () => output) }
     const serverForm = ref('')
     const app = createSSRApp(defineComponent({
-      setup() {
-        const query = createQueryExecution(
-          'ssr',
-          useCase,
-          () => undefined,
-          { initial: 'manual' },
-        )
-        observe(query, { onDataUpdated: data => { serverForm.value = data.title } })
-        onServerPrefetch(() => query.execute())
-        return () => h('input', { value: serverForm.value })
-      },
+        setup() {
+
+          const query = createQueryExecution(
+              'ssr',
+              useCase,
+            () => undefined,
+            { initial: 'manual' },
+          )
+          observe(query, {
+              onDataUpdated: data => {
+                serverForm.value = data.title
+              }
+          })
+          onServerPrefetch(() => query.execute())
+          return () => h('input', { value: serverForm.value })
+        },
     }))
 
     const html = await renderToString(app)
@@ -209,11 +222,15 @@ describe.each(['standalone', 'method'] as const)('Query observation (%s)', (api)
     hydratedSnapshots.set('ssr', JSON.parse(JSON.stringify(output)))
     const browserForm = ref('')
     const query = createQueryExecution(
-      'ssr',
-      useCase,
-      () => undefined,
+        'ssr',
+        useCase,
+        () => undefined,
     )
-    const stop = observe(query, { onDataUpdated: data => { browserForm.value = data.title } })
+    const stop = observe(query, {
+        onDataUpdated: data => {
+          browserForm.value = data.title
+        }
+    })
     expect(browserForm.value).toBe(serverForm.value)
     expect(useCase.execute).toHaveBeenCalledTimes(1)
     stop()
@@ -222,18 +239,18 @@ describe.each(['standalone', 'method'] as const)('Query observation (%s)', (api)
   it('observes a safe hydrated error immediately and stops data and error together', () => {
     hydratedSnapshots.set('error', null)
     const payload = JSON.parse(JSON.stringify({
-      type: 'use-case-error',
-      code: 'QUERY_FAILED',
-      userMessage: '読み込みに失敗しました。',
-      traceId: 'trace-query',
+        type:        'use-case-error',
+        code:        'QUERY_FAILED',
+        userMessage: '読み込みに失敗しました。',
+        traceId:     'trace-query',
     }))
     const error = createError({ data: payload, message: 'internal message' })
     hydratedErrors.set('error', error)
     const useCase = { execute: vi.fn(async () => null) }
     const query = createQueryExecution(
-      'error',
-      useCase,
-      () => undefined,
+        'error',
+        useCase,
+        () => undefined,
     )
     const onDataUpdated = vi.fn()
     const onFailure = vi.fn()
@@ -257,10 +274,10 @@ describe.each(['standalone', 'method'] as const)('Query observation (%s)', (api)
   it('ignores undefined, notifies null, and preserves Nuxt pending Ref and update timing', async () => {
     const result = Promise.withResolvers<null>()
     const query = createQueryExecution(
-      'null',
-      { execute: () => result.promise },
-      () => undefined,
-      { initial: 'manual' },
+        'null',
+        { execute: () => result.promise },
+        () => undefined,
+        { initial: 'manual' },
     )
     const asyncData = vi.mocked(useAsyncData).mock.results.at(-1)!.value
     expect(query.isPending).toBe(asyncData.pending)
@@ -284,10 +301,10 @@ describe.each(['standalone', 'method'] as const)('Query observation (%s)', (api)
   it('uses the subscription scope and leaves other subscriptions independent', async () => {
     const creationScope = effectScope()
     const query = creationScope.run(() => createQueryExecution(
-      'scope',
-      { execute: async () => 'next' },
-      () => undefined,
-      { initial: 'manual' },
+        'scope',
+        { execute: async () => 'next' },
+        () => undefined,
+        { initial: 'manual' },
     ))!
     const subscriptionScope = effectScope()
     const onDataUpdated = vi.fn()

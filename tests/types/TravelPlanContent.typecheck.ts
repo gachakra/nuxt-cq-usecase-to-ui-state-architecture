@@ -17,8 +17,16 @@ const missingVisits: TravelPlan = { ...content, id: plan.id, status: plan.status
 const rawTitle: TravelPlanContent = { ...content, title: 'raw' }
 
 // 全 Content 置換は optional description の Domain value をそのまま受理する。
-repository.update(plan.id, content, [])
-repository.update(plan.id, plan, plan.visits.map(visit => visit.placeId))
+repository.update(
+    plan.id,
+    content,
+    []
+)
+repository.update(
+    plan.id,
+    plan,
+    plan.visits.map(({ id, placeId }) => ({ id, placeId }))
+)
 
 // @ts-expect-error Changes に identity の書き換えは公開しない。
 const changeIdentity: TravelPlanChanges = { id: plan.id }

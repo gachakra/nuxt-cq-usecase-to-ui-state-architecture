@@ -12,18 +12,19 @@ import { Errors } from '~/support/Error/Errors'
  */
 export const TravelPlanFindUseCaseErrorCode = {
 
-  InvalidData: TravelPlanUseCaseErrorDefinitions.InvalidData.code,
-  NotFound: TravelPlanUseCaseErrorDefinitions.NotFound.code,
-  Unavailable: TravelPlanUseCaseErrorDefinitions.FindUnavailable.code,
-  Unexpected: TravelPlanUseCaseErrorDefinitions.FindUnexpected.code,
+    InvalidData: TravelPlanUseCaseErrorDefinitions.InvalidData.code,
+    NotFound:    TravelPlanUseCaseErrorDefinitions.NotFound.code,
+    Unavailable: TravelPlanUseCaseErrorDefinitions.FindUnavailable.code,
+    Unexpected:  TravelPlanUseCaseErrorDefinitions.FindUnexpected.code,
 } as const
 
 /**
  * TravelPlanFindUseCaseErrorCode が取り得る値。
  */
-export type TravelPlanFindUseCaseErrorCode = typeof TravelPlanFindUseCaseErrorCode[
-  keyof typeof TravelPlanFindUseCaseErrorCode
-]
+export type TravelPlanFindUseCaseErrorCode =
+    typeof TravelPlanFindUseCaseErrorCode[
+        keyof typeof TravelPlanFindUseCaseErrorCode
+        ]
 
 /**
  * Application-level failure produced by TravelPlanFindUseCase.
@@ -48,33 +49,33 @@ export class TravelPlanFindUseCaseError extends UseCaseError<TravelPlanFindUseCa
     if (error instanceof TravelPlanRepositoryError) {
       if (error.code === TravelPlanRepositoryErrorCode.NotFound) {
         return new TravelPlanFindUseCaseError({
-          ...TravelPlanUseCaseErrorDefinitions.NotFound,
-          cause: error,
-          traceId,
+            ...TravelPlanUseCaseErrorDefinitions.NotFound,
+            cause: error,
+            traceId,
         })
       }
 
       if (error.code === TravelPlanRepositoryErrorCode.InvalidResponse) {
         return new TravelPlanFindUseCaseError({
-          ...TravelPlanUseCaseErrorDefinitions.InvalidData,
-          cause: error,
-          traceId,
+            ...TravelPlanUseCaseErrorDefinitions.InvalidData,
+            cause: error,
+            traceId,
         })
       }
 
       if (error.code === TravelPlanRepositoryErrorCode.Unavailable) {
         return new TravelPlanFindUseCaseError({
-          ...TravelPlanUseCaseErrorDefinitions.FindUnavailable,
-          cause: error,
-          traceId,
+            ...TravelPlanUseCaseErrorDefinitions.FindUnavailable,
+            cause: error,
+            traceId,
         })
       }
     }
 
     return new TravelPlanFindUseCaseError({
-      ...TravelPlanUseCaseErrorDefinitions.FindUnexpected,
-      cause: error,
-      traceId,
+        ...TravelPlanUseCaseErrorDefinitions.FindUnexpected,
+        cause: error,
+        traceId,
     })
   }
 }

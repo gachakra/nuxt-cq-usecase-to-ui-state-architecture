@@ -10,15 +10,15 @@ import type { CommandUseCase } from '~/framework/cq-execution/usecases/CommandUs
  * 存在確認と削除の整合性は Server が所有し、Plan Content や Place 本体は変更しない。
  */
 class TravelPlanVisitRemoveUseCase implements CommandUseCase<
-  [planId: TravelPlanId, placeId: TravelPlanVisit['placeId']],
-  void
+    [planId: TravelPlanId, visitId: TravelPlanVisit['id']],
+    void
 > {
 
   public constructor(private readonly repository: TravelPlanVisitRepository) {}
 
-  public async execute(planId: TravelPlanId, placeId: TravelPlanVisit['placeId']): Promise<void> {
+  public async execute(planId: TravelPlanId, visitId: TravelPlanVisit['id']): Promise<void> {
     try {
-      await this.repository.remove(planId, placeId)
+      await this.repository.remove(planId, visitId)
     }
     catch (error) {
       throw TravelPlanVisitRemoveUseCaseError.from(error)
@@ -30,8 +30,8 @@ class TravelPlanVisitRemoveUseCase implements CommandUseCase<
  * current app の Repository を使い、呼び出しごとに新しい操作を構成する。
  */
 export function useTravelPlanVisitRemoveUseCase(): CommandUseCase<
-  [planId: TravelPlanId, placeId: TravelPlanVisit['placeId']],
-  void
+    [planId: TravelPlanId, visitId: TravelPlanVisit['id']],
+    void
 > {
   return new TravelPlanVisitRemoveUseCase(useTravelPlanVisitRepository())
 }

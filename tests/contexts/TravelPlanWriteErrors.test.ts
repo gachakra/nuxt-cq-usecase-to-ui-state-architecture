@@ -9,22 +9,22 @@ import { HttpApiError } from '~/support/Http/errors/HttpApiError'
 
 describe.each([
   {
-    operation: 'Create',
-    ErrorType: TravelPlanCreateUseCaseError,
-    unexpectedMessage: '旅行プランの作成に失敗しました。',
-    unavailableMessage: '現在、旅行プランを作成できません。少し時間をおいてお試しください。',
+      operation:          'Create',
+      ErrorType:          TravelPlanCreateUseCaseError,
+      unexpectedMessage:  '旅行プランの作成に失敗しました。',
+      unavailableMessage: '現在、旅行プランを作成できません。少し時間をおいてお試しください。',
   },
   {
-    operation: 'Update',
-    ErrorType: TravelPlanUpdateUseCaseError,
-    unexpectedMessage: '旅行プランの保存に失敗しました。',
-    unavailableMessage: '現在、プランを保存できません。少し時間をおいてお試しください。',
+      operation:          'Update',
+      ErrorType:          TravelPlanUpdateUseCaseError,
+      unexpectedMessage:  '旅行プランの保存に失敗しました。',
+      unavailableMessage: '現在、プランを保存できません。少し時間をおいてお試しください。',
   },
   {
-    operation: 'Rename',
-    ErrorType: TravelPlanRenameUseCaseError,
-    unexpectedMessage: 'プラン名の保存に失敗しました。',
-    unavailableMessage: '現在、プランを保存できません。少し時間をおいてお試しください。',
+      operation:          'Rename',
+      ErrorType:          TravelPlanRenameUseCaseError,
+      unexpectedMessage:  'プラン名の保存に失敗しました。',
+      unavailableMessage: '現在、プランを保存できません。少し時間をおいてお試しください。',
   },
 ])('$operation の Application Error', ({ ErrorType, unexpectedMessage, unavailableMessage }) => {
   it('不正 Response は Unexpected とし、原因と trace を保持して安全な操作別文言を公開する', () => {
@@ -38,9 +38,9 @@ describe.each([
     expect(repositoryError.cause).toBe(original)
     expect(failure.traceId).toBe('trace-response')
     expect(UiError.from(failure)).toMatchObject({
-      code: 'UNEXPECTED',
-      traceId: 'trace-response',
-      userMessage: unexpectedMessage,
+        code:        'UNEXPECTED',
+        traceId:     'trace-response',
+        userMessage: unexpectedMessage,
     })
   })
 
@@ -51,9 +51,9 @@ describe.each([
     expect(failure).toBeInstanceOf(ErrorType)
     expect(failure.cause).toBe(original)
     expect(UiError.from(failure)).toMatchObject({
-      code: 'INVALID_TITLE',
-      traceId: 'trace-title',
-      userMessage: 'プラン名は1〜80文字で入力してください。',
+        code:        'INVALID_TITLE',
+        traceId:     'trace-title',
+        userMessage: 'プラン名は1〜80文字で入力してください。',
     })
   })
 
@@ -66,9 +66,9 @@ describe.each([
     expect(failure.cause).toBe(repositoryError)
     expect(repositoryError.cause).toBe(transportError)
     expect(UiError.from(failure)).toMatchObject({
-      code: 'TRAVEL_PLAN_UNAVAILABLE',
-      traceId: 'trace-unavailable',
-      userMessage: unavailableMessage,
+        code:        'TRAVEL_PLAN_UNAVAILABLE',
+        traceId:     'trace-unavailable',
+        userMessage: unavailableMessage,
     })
   })
 })
@@ -79,7 +79,11 @@ describe.each([
 ])('$operation が共有する対象・競合 Error', ({ ErrorType }) => {
   it.each([
     { status: 404, code: 'TRAVEL_PLAN_NOT_FOUND', userMessage: '対象の旅行プランが見つかりません。' },
-    { status: 409, code: 'CONFLICT', userMessage: '他の操作によってプランが更新されています。最新の状態を読み直してください。' },
+    {
+        status:      409,
+        code:        'CONFLICT',
+        userMessage: '他の操作によってプランが更新されています。最新の状態を読み直してください。'
+    },
   ])('HTTP $status を Application の意味へ変換する', ({ status, code, userMessage }) => {
     const original = Object.assign(new Error('private HTTP detail'), { traceId: 'trace-write' })
     const repositoryError = TravelPlanRepositoryError.from(new HttpApiError(original, status))

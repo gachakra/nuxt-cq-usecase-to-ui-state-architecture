@@ -8,6 +8,10 @@
 
 この計測はアプリケーションの CQ UseCase ではなく開発運用の補助機能です。現時点では Developer / Reviewer / Designer の Workflow に計測用 Hook を挟まず、**必要なときにローカルコマンドを実行する方式**です。常時監視や自動スケジュールは設定していません。
 
+**Independent Analyst の導入:** [Analyst運用契約](analyst.md) により、ユーザーから直接依頼されたAnalystが**計測準備・既存の非AI Collector実行・データ検証・比較分析・報告**を一貫して担当できる。これは既存Scriptの動作や非AI集計の境界を変えない。**Analyst自身のAI推論コストは収集・分析のOverheadとしてTargetと別計上し、実験比較に無断で混ぜない。** CoordinatorがAnalystを自動spawnすることも、常時実行するHookを追加することもない。
+
+AnalystのTOML設定だけでは、別Sessionのログへのアクセス、Trial終了時のBefore/After自動取得、実効Quotaの分離は実現しない。手元のクライアントで既存Collectorを実行できるか確認し、取得できない場合はその不足と未計測の指標を報告する。
+
 ## 現在の実装とデータ元
 
 | 項目 | 自動集計する内容 | データ元 |
@@ -26,6 +30,70 @@
 `scripts/codex-metrics.mjs` は `session_meta.payload.cwd` によって対象リポジトリのセッションを選び、`event_msg` / `token_count` の**累積値の差分**を集計します。全イベントの累積値を単純加算しません。Cached Input は Input の内数、Reasoning Output は Output の内数として扱い、二重計上しません。
 
 同じ Session ID の重複はできる範囲で除外しますが、Fork / Archive、別の Working Tree、欠損ログ、非標準クライアントなどで不完全になる場合があります。Subagent ごとの利用量を正確に分割できる保証はありません。
+
+## Codex 利用枠の使用率（5時間・週間）の後追い検証 — PR #72 / #75 実験の証跡
+
+> **適用範囲（2026-10-29）:** これは [PR #75 の A〜G 比較](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/75)で確立した**後追い集計の再現手順**である。Codex の正式な請求 Ledger、汎用的な全 Session の Quota 計測契約、すべての Desktop Client 対応を意味しない。現在の通常の `scripts/codex-metrics.mjs` にはこの利用枠集計を統合していない。今回は [#76 の Draft](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/76)で方法・ローカル再現用 Script と Regression Test を保存し、正式な実行挙動は変えていない。
+
+### なぜ Token と分けて測るか
+
+Codex の**5時間枠・週間枠で実際に何 pp 消費したか**は、累積 Input / Cached Input / Output / Reasoning Output の Token 量だけから求められない。Quota の内部換算は公開 Ledger として提供されているわけではなく、試行 A〜G でも Total Input の微減が利用枠節約と一致しなかった。
+
+Codex Local Session JSONL の `event_msg.payload.type = "token_count"` に含まれる `payload.rate_limits.primary/secondary` から、`window_minutes`、`used_percent`、`resets_at` と Event Timestamp を確認できる場合がある。**5時間は 300 minutes、週間は 10080 minutes** として分類し、`primary=5時間` とは決め打ちしない。記録形式は Client / Version / Plan によって変わる可能性がある。
+
+- `used_percent` は**アカウント水準の使用率 Snapshot**。根拠なく Root / Subagent / Analyst へ割り振らない。
+- 試行の**最初の Event → 最後の Event**の差（pp）は観測値。初回 Event が試行開始の直前ではないため、初期の消費を欠く可能性がある。開始前／終了後を採取できるなら別途記録する。
+- 表示された整数%には丸め・反映の遅れがあるため、**1pp 未満の差は区別できない**。隣接試行間に 1pp の差が残る場合、勝手にどちらかへ配賦しない。
+- リセット予定時刻 `resets_at` は**数秒揺れることがある**。数秒差だけで「実リセット」と決めない。逆に使用率の大幅低下、実際の予定時刻を跨ぐ Event、予定時刻の大きな変更があれば、**リセット／Event 順序／ログ不足の可能性**として差分確定を保留する。
+- ログ値のみでは実リセットの有無を常に証明できない。A〜G ではユーザーが**各 Trial 途中の実リセットはなかった**と確認した。5時間枠の実リセットは C と D の間。後続の独立 Desktop レビュー2回は G 終了後で、試行中の他 Codex 利用もないとの確認がある。これらは**当該実験固有の追加証拠**。
+- アカウントの別 Codex / Work 活動が時間帯に重なれば `used_percent` へ混入し得る。再現性が必要なら並行利用の有無、対象 Worktree / Child Session、Browser / Approval / User Intervention、Reset 時刻を別途記録する。
+
+### 保存した再現用 Script と実行例
+
+[スクリプト](../../scripts/codex_pr72_quota_reconstruct.py) は **PR #72 の A〜G 専用**。当時の Collector Snapshot の固定ペア名（`00-before.json` から `12-after-G.json` まで）を入力に、Before / After に新規登場した Session ID を**内部照合だけ**に使い、その Session の Local `rollout-*.jsonl` から **rate-limit metadata だけ**を抽出する。Session の全累積 Token 値を再集計するスクリプトではない。
+
+```bash
+# 作業ディレクトリは Repository Root。
+# コマンド中の PATH は、手元にのみ存在する実験ディレクトリを指す。
+python3 scripts/codex_pr72_quota_reconstruct.py --experiment-dir "/path/to/private/experiment"
+
+# Codex Home が標準 ~/.codex ではない場合:
+python3 scripts/codex_pr72_quota_reconstruct.py \
+  --experiment-dir "/path/to/private/experiment" \
+  --codex-home "/path/to/private/codex-home"
+
+# ローカルの合成 Fixture だけで Python 標準ライブラリの Test を実施:
+python3 -m unittest discover -s tests/scripts -p 'test_codex_pr72_quota_reconstruct.py'
+```
+
+入力 Snapshot / Raw JSONL / `auth.json` / 実験ディレクトリは **Repository に追加しない**。コマンドは標準 `CODEX_HOME` または `~/.codex/sessions/` の Session ログを利用する。Archive されたログが `archived_sessions/` にしかなければ現在の Script は未検出と警告する。欠損や異なる Client / Format に対して普遍的な網羅性は保証しない。
+
+出力は実験ディレクトリ内の `quota-A-G-reconstructed.json` / `.md`。**会話・Prompt・Command・Session ID・絶対パス・認証情報を出力しない**設計だが、Activity Timestamp・Quota 残量や窓の Reset Metadata 自体も利用パターンを示すため、**公開前に人手で点検**する。今回の PR には**実ユーザー由来の Raw Log、Session ID、ローカルパス、タイムスタンプ付き個別結果、認証情報をコミットしない**。数値の総括は #75 の公開済み比較レポートを参照する。
+
+この Script では、`resets_at` の60秒以内の揺れを今回の**探索的ヒューリスティック**として許容し、使用率の大幅低下や予定時刻の跨ぎがある場合は「曖昧／要確認」とする。**60秒は Codex の仕様で定義された閾値ではない**。仕様変更や別条件の実測に横展開する際は再検討すること。
+
+### 運用・Analyst の区分（#76 の検討記録から #78 の役割導入へ）
+
+#76 時点で検討したAnalystの独立性と測定分離は、#78の[Analyst運用契約](analyst.md)と`.codex/agents/analyst.toml`として**役割定義を追加**した。ただしCodex Clientでの実稼働・自動Before/After Snapshot・収集精度の検証は別であり、導入の費用対効果は未判定。
+
+Analystは実験前の準備と非AI Collectorの設定、対象作業の前後の記録、事後集計・分析を担当する。**対象の実行Window中はAnalystの追加推論を原則避け**、収集自体は非AIの操作で行う。分析 Agent を同時稼働させた場合はアカウント水準 Quota の比較に交絡を記録する。
+
+集計上は、対象実装・レビューの **work tokens**、Analyst の **analysis tokens**、両者合計の **end-to-end tokens** を区別する。Root / Child / Role の判定に証拠がない場合は推測で紐付けない。Quota pp の差は Token の比率で配分せず、分析実行前後の別時間帯 Snapshot と対象 Session の確認によって評価する。Analyst用Bot / Workflow / Coordinator自動Spawnは導入しない。
+
+**採用判定は Quota だけでも Token だけでも行わない。** Review の再現可能な欠陥発見、検証 Scope、重大度、Browser retry / Approval、人の介入、Total Cost と併せて判断する。今回の A〜G は条件差が大きく、Root 短縮による**安定した利用枠節約は観測されなかった**。
+
+### Target / Analyst / Account-wide の分離
+
+| 区分 | 記録内容 | 帰属の境界 |
+|---|---|---|
+| Target | 固定したTrial / Session / Root Groupの観測Token、試行条件、品質・読込結果 | Session・時刻・明示Roleが確認できる範囲だけを算入 |
+| Analyst overhead | 独立SessionのInput / Cached / Output / Reasoning Output、実行期間、Tool利用、分析・収集の手戻り | AnalystをTargetの削減効果へ含めない。Roleを名前や作業内容から断定しない |
+| Other / Unattributed | 時間窓の重複活動、判別できないSession、欠損データ | 無理にTargetまたはAnalystへ割り当てない |
+| Account-wide Quota | 5時間・週間の used_percent、reset、丸め、同時活動の有無 | **Token比率でTarget/Analyst/他Agentへ按分しない** |
+
+TrialではBefore/After Snapshotの時間境界と固定SHAを記録し、同Sessionを後から再開したイベントを過去のTrialへ加えない。現在の`scripts/codex-metrics.mjs` は一般的な活動集計であり、固定TrialのSnapshot取得・開始終了自動トリガーの完全な代用ではない。後処理のAnalyst自身の推論をTargetの測定Windowから分ける必要がある。
+
+**Analystの実測値を報告できるのは、当該ClientでRole / Sessionの識別とログアクセスを確認した範囲に限る。** Analyst独自の正確な利用枠原価を保証せず、TargetのQuotaへ分析時の消費を紛れ込ませない。詳細は[Analyst運用契約](analyst.md)。
 
 ## セッション別と Coordinator 導入前後の計測
 

@@ -10,6 +10,18 @@
 
 ---
 
+## GitHubに保存する情報の保護（全Role共通）
+
+**ユーザーとの実行Session内の開示と、GitHubへの保存・将来の公開は別の境界**とする。現在PrivateのRepositoryでも、後日Public化、権限付与、外部連携等によって閲覧範囲が変わり得るため、同じ規則を適用する。Coordinator / Developer / Reviewer / Designer / Independent Analystを含め、GitHubへ内容を送るすべてのAgentが対象となる。
+
+- **保存対象を限定する:** Code、設定、Documentation、Commit Message、PR本文・差分、Issue / PR Comment、Review、Report、添付Artifact、Bot / Workflowの送信内容に、個人環境の絶対パス（ホーム・作業Clone・一時Worktree等）、Codex等のSession ID、Raw Session / Toolログ、ローカルログファイルの実パス、個人環境固有の識別子を意図せず含めない。API Key、Token、秘密鍵、認証情報などのSecretは公開しない。
+- **必要なEvidenceを失わず匿名化する:** Repository内の相対パス、公開して差し支えないCommit SHA、Role名、時刻や集計値、`<shared-checkout>` / `<verification-clone>`等の匿名ラベルで説明する。個人情報を含む絶対PathをMarkdown Link、引用、コードブロック、生成ファイル名等に埋め込んで再公開しない。原証拠と匿名ラベルの対応は許可されたローカルの非公開記録に留める。匿名化で検証に必要な意味が失われる場合は、公開せずユーザーに公開方法を相談する。
+- **Preflightの報告先:** 実際のWorktree絶対パス、Branch、HEAD、未コミット変更等をユーザーへ実行Session内で伝える既存のCheckout Preflightは維持する。その報告をGitHubのPR・Reportへそのまま複写しない。
+- **送信前検査の責務:** 編集・公開するAgent自身が、実際に送信する差分（Staged / Publication Patchと新規ファイルを含む）、Commit Message、PR / Review / Comment本文、生成物や添付対象を確認する。Repository全体の無差別なRawログ収集や、機密文字列の全文出力は検査方法として要求しない。`git diff --check`やTest成功だけでは情報漏洩検査の代替にならない。Coordinatorは委譲成果の受領時と公開完了報告時に、対象と公開内容の確認状況を照合する。Reviewerは自身が投稿するReviewを確認し、許可された独立Reviewの範囲で公開Diffへの懸念を指摘できる。
+- **誤掲載時:** 追加の転載を止め、該当する公開箇所・公開範囲・現行Branch履歴とGitHubに残る参照を区別してユーザーへ報告する。現Treeの伏せ字化やForce PushだけでGitHub上の旧Commit・PRイベントが完全に消えるとは扱わない。無断のBranch削除・History Rewrite・PR削除は行わず、対応方針の判断を求める。問題の文字列をGitHubのコメントやReportへ再掲しない。
+
+本節はGitHubへの保存・Publication境界の共通規則を所有する。AnalystのRaw Evidence保管、Quota Timeline、公開用集計の詳細は[Independent Analyst](analyst.md)と[Codex Metrics](codex-metrics.md)を引き続き適用する。既存のBot Identity、権限、Commit / Push承認、ReviewerのRead-only境界は変更しない。今回の事象の原因・Rule Routingの不足を踏まえた追加の改善はIndependent Analystの分析後に別途検討する。
+
 ## Designer PR の `update-branch` — 最新 `main` の取り込み専用
 
 Designer の通常の Patch / Commit / Push 操作では、`.github/`、`.codex/`、`scripts/`、ルート `AGENTS.md`、`docs/agent/` は引き続き**変更禁止**とする。この制限を緩めずに、**Designer がユーザーから操作許可を得た task に紐づく PR**について、GitHub が最新 `main` を PR Head へ取り込む Named Operation を許可する。**Task との関連・ユーザーの許可は呼出側の確認事項**であり、Workflow は PR author / Designer 所属を証明しない。Workflow が機械的に保証するのは同一 Repository、Base `main`、Open / 未 Merge、予約 Head Branch の拒否と、明示された Head Ref / SHA の一致である。
@@ -42,11 +54,11 @@ Designer の通常の Patch / Commit / Push 操作では、`.github/`、`.codex/
 
 ## GitHub development operations
 
-commit / push は、ユーザーが対象の変更について明示的に指示した場合のみ行う。実装・修正の依頼だけでは commit / push せず、編集・検証・差分提示まで進める。既に明示的な許可がある場合はその範囲内で実行し、別の変更へ許可を拡大しない。
+commit / push は、ユーザーによる対象の変更への**明示的な許可**がある場合のみ行う。独立Developerへの通常の実装・修正依頼だけでは許可とせず、編集・検証・差分提示後の段階的な確認を維持する。一方、Coordinatorへ対象Taskの実装からPR公開・Review指摘対応まで**一括して完遂することを明示的に委任**した場合は、当該Task・PRと操作範囲を特定できる限り、その範囲のCommit / Pushを開始時点で許可されたものとして扱う。CoordinatorというRole名だけ、または単なる実装・相談依頼から公開許可を推定しない。
 
 - dev / 実装者は、各 PR の少なくとも初回実装・検証が完了した時点では、原則として commit / push せず、ローカル差分と検証結果を提示する。
 - 対象 PR の commit / push についてユーザーの明示指示がある場合は、その指示を上記の原則より優先し、許可された範囲で実行する。
-- commit / push の許可は PR ごとに扱い、新しい PR へ着手する際にリセットする。同じチャットや branch を継続していても、別 PR で得た許可を持ち越さない。新しい PR も含む明示指示がある場合のみ、その範囲で実行できる。
+- commit / push の許可範囲はPR単位で管理する。Coordinatorへの一括委任が**同じTaskの既存PR、またはそのTaskで最初に作成するPR**の公開までを含む場合、そのPR内の修正・再Commit / Pushで段階ごとの再許可を要求しない。別Task・追加PR・当初のScope外へは持ち越さず、それらも一括委任の対象として明示されていない限り新たな許可を得る。同じチャットやBranchの継続だけで範囲を広げない。
 
 GitHub への書き込みに使う Bot は、独立したチャットでは最初にユーザーが指定した役割に固定する。Codex Coordinator では明示した delegated role の専用 workflow/helper に限って GitHub 書き込みを行う。Coordinator 自体に書き込み identity は持たせない。詳細は `docs/agent/codex-orchestration.md`。
 
@@ -115,7 +127,7 @@ GitHub の Draft / Ready / Merged は Pull Request の状態で表現する。
   Ready 判断、確定したレビュー結果や外部判断を必要とする議論は **PR conversation / review コメントで時系列に記録**する。
   ただし **Coordinator が委譲した Reviewer と Developer の途中の指摘・修正・再レビューの往復**は、
   原則 Agent Thread 内で扱い、往復ごとに GitHub へ投稿しない。担当 Review Scope の最終結果は
-  Reviewer 自身が専用 Bot で投稿する。単独 Reviewer チャットは従来どおり必要に応じて都度投稿してよい。
+  Reviewer 自身が専用 Bot で投稿する。単独 Reviewer チャットの通常PRレビューも投稿までを標準とし、相談専用の明示指示は除外する。
   検証結果は対象 commit SHA と実際に実行した環境を明記し、過去 head の実績を後続 head へ流用しない。
 - PR 本文から記録を案内したい場合は、具体的な review / コメントへのリンクまたは Conversation を参照先として示す。
   繰り返し「最新の結果」と書き換えなければならない本文にはしない。
@@ -141,10 +153,11 @@ Development task → branch / commits → task-associated PR
 - Workflow は current repository のみを対象にし、既存 PR では明示された PR number、head / base repository、および渡された expected ref / SHA を検証する。task association の anchor として ref / SHA の少なくとも一方を要求し、helper は原則として双方を渡す。author の一致で task association を代替しない。
 - `create --title "<TITLE>" --body-file <FILE> [--draft] [--base <BRANCH>]`、`update-title <PR_NUMBER> --title "<TITLE>"`、`update-body <PR_NUMBER> --body-file <FILE>`、`<ready-for-review|convert-to-draft|close|reopen> <PR_NUMBER>` を使用する。body 更新は stdin からも渡してよい。
 - `--ref <BRANCH_NAME>` は workflow の実行 revision を選ぶ。task の expected head ref とは別概念であり、未 merge の Workflow の検証にも利用できる。
-- `ready-for-review` は実装・検証が完了し、review を実際に受けられる場合のみ使用する。追加作業や blocking issue により review-ready でなくなった場合は `convert-to-draft` を使用できる。
-- **対象 task の修正・必要な検証が完了し、PR が review-ready になったと判断したら、担当 Agent はユーザーの追加指示を待たずに Draft PR を `ready-for-review` へ変更する。** Coordinator 運用では Coordinator が完了条件を確認し、許可された Developer Bot の PR lifecycle 経路で実施させる。これは任意の提案ではなく、通常の development task の完了手順とする。
-- Ready 判定前に、予定した変更が対象 PR の HEAD に反映済みであること、必要な Test / Typecheck / Build 等の結果と未検証事項を把握していること、要求された事前レビューの修正が反映済みであること、未解決の blocking issue やユーザー判断待ちがないことを確認する。Ready 後に行う最終 Review が未実施であること自体は妨げない。
-- 残作業・blocking issue・未決定の設計判断がある場合は Draft を維持し、何が完了条件を満たさないか報告する。検証不可・Workflow 失敗も成功と装わず報告する。ユーザーが明示的に Draft 維持を指定した場合はその指示を優先する。
+- **Draftは、レビュー可能な成果物をまだ示せない作業段階、または具体的なレビュー対象を形成するための事前議論に使用する。** 実装前にPRを開いて方針を相談する場合も、レビュー可能な提案がまだなければDraftでよい。未決事項が存在すること自体はDraft維持の条件ではない。
+- **初回のレビュー可能な成果物（実装、ドキュメント、設定、設計提案など）がPRのHEADへ反映され、担当AgentがReviewerによる評価を受けられると判断した段階で、ユーザーの追加指示を待たずにDraft PRを`ready-for-review`へ変更する。** 文書のみのPRなら、その文書案を公開した段階でReadyになり得る。Coordinator運用ではCoordinatorが条件を確認し、許可されたDeveloper BotのPR lifecycle経路で実施させる。
+- Ready判定前には、対象成果物が公開済みであること、Scopeに必要な検証の結果と未検証事項を把握していること、レビューの目的・主要な論点が説明できることを確認する。未決事項そのものをレビューして判断する場合は、それをPR本文等に明示してReadyにしてよい。意味のあるレビューができないほど成果物や判断材料が不足している場合に限りDraftを維持する。Readyはレビュー開始可能の宣言であり、最終的な正しさ・承認・Merge可能の宣言ではない。
+- **Ready後の通常のReview → 指摘対応 → 再Reviewや、レビューを通じた未決事項の議論は原則Readyのまま継続する。** 指摘・修正・議論が続くという理由だけでDraftへ戻さない。レビュー可能な状態を実質的に失った重大な方針変更・前提欠落などが生じた場合のみ`convert-to-draft`を検討し、理由を報告する。
+- レビュー可能な成果物がまだなく事前議論を要する場合、またはレビュー開始を妨げる重大な不足・外部裁定待ちがある場合はDraftを維持し、理由を報告する。検証不可・Workflow失敗を成功と装わない。ユーザーが明示的にDraft維持を指定した場合はその指示を優先する。
 - **Ready 化は Commit / Push の許可を代替しない。** PR ごとの明示的な Code Publication 許可を維持し、未公開の修正がある場合は Ready 化でその制約を迂回しない。Ready は Review を受けられる状態の宣言であり、APPROVE や Merge、最終採用判断を意味しない。Ready 化の結果と対象 HEAD SHA は最終報告に含める。
 - `close` / `reopen` はユーザーの明示的な依頼、または task lifecycle 上明確な要求がある場合のみ使用し、推測で行わない。PR / branch の削除は行わず、merged PR の state 変更は拒否する。
 - token 発行前に operation / non-secret input を検証する。installation token と private key は Actions 内だけで扱う。管理 token は `Pull requests: write` に加え、create の refs 参照には `Contents: read`、Ready / Draft には `Contents: write` をそれぞれの operation に限って要求する。他の管理操作には Contents 権限を付けない。いずれも既存 App permission 内に限定し、App permission 自体は追加しない。
@@ -155,6 +168,8 @@ Development task → branch / commits → task-associated PR
 ## GitHub review operations
 
 Pull request review を GitHub へ投稿・編集する場合は、Repository の `.github/workflows/cdx-review.yml` を使用し、`gachakra-cdx-review[bot]` identity から操作する。
+
+**通常の対象PRレビュー依頼は、明示的に『投稿して』と追記されていなくても、検証結果をGitHubへ`COMMENT` Reviewとして投稿する依頼・許可を含む。** 単独Reviewer・Coordinatorから委譲されたReviewerの双方に適用し、指摘なしでも投稿する。『チャットで相談のみ』『まだ投稿しない』等の明示指示はConsultation-onlyとして優先し、投稿しない。投稿不能の場合は理由と未投稿状態を報告し、他Identityで迂回しない。
 
 - Coding Agent / Codex は `CDX_REVIEW_PRIVATE_KEY` を直接扱わない。
 - GitHub App private key を prompt、comment、log、artifact、repository file に出力しない。
@@ -169,12 +184,12 @@ Pull request review を GitHub へ投稿・編集する場合は、Repository �
 
 ### Coordinator から委譲された Reviewer の最終レビュー報告
 
-通常の PR Review を **Coordinator から Reviewer Subagent に委譲した場合**に限り、次の運用を標準とする。独立した単独 Reviewer チャットの既存の都度投稿手順には適用しない。
+通常の PR Review を **Coordinator から Reviewer Subagent に委譲した場合**の途中の往復とCoordinatorによる確認は以下に従う。単独Reviewerにも上記の通常PRレビュー投稿デフォルトを適用するが、途中の委譲内往復を機械的に投稿する規則ではない。
 
 - 独立評価、Developer / Designer との必要な修正・再レビューの往復は原則として Agent Thread 内で行う。途中の各指摘・返答・修正経過を GitHub に機械的に投稿しない。
 - 担当 Review Scope の検証と必要な往復が一区切りついたら、指摘がなかった場合も Reviewer が **`gachakra-cdx-review[bot]` 名義で `COMMENT` Review を原則1回投稿**する。Coordinator や Developer の要約を Reviewer 本人の独立した最終評価に代えない。
 - 報告には対象 PR / HEAD SHA、Review Scope、実施した検証、発見した問題とその解決状況、未検証事項・残留リスク、Scope に関する最終判断を含める。レビューしなかった他 Scope のマージ可否を代わりに判断しない。
 - Blocker や外部判断待ちが残って終了・中断する場合は、その状態を明記した **保留報告**を残し、完了や承認を装わない。途中で即時対応が必要な重大問題は先に Coordinator へ共有し、ユーザーの明示指示や重要な意思決定のため必要な場合は例外的に GitHub で議論してよい。
 - 最終投稿後に Review Scope に影響する実質的な HEAD 変更があった場合は、改めて必要な範囲を検証し、新しい HEAD の結果を明示して記録する。古い HEAD の結果を新しい HEAD の検証済み証拠として使わない。
-- 投稿には既存の `scripts/cdx-review.sh` を用いる。既存のユーザー承認、`COMMENT` 限定、Bot Identity、Sandbox / Remote Write 禁止、認証失敗時の迂回禁止を維持する。Consultation-only では従来どおり投稿しない。
+- 投稿には既存の `scripts/cdx-review.sh` を用いる。通常レビュー依頼に含まれる投稿許可、`COMMENT` 限定、Bot Identity、Sandbox / Remote Write 禁止、認証失敗時の迂回禁止を維持する。Consultation-only では従来どおり投稿しない。
 - Coordinator は報告が対象 PR に **実際に投稿され、対象 HEAD と Bot Identity が一致すること**を確認してから Architect / User に引き継ぐ。投稿できない場合はその制約を明示し、投稿済みとは扱わない。

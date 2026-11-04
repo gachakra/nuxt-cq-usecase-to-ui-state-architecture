@@ -11,9 +11,9 @@ import { TravelPlanInvariantError, TravelPlanInvariantErrorCode } from '~/contex
  * 6基本項目の Content、必須の identity / status、Visit を持つ。HTTP DTO / Form とは別の意味を所有する。
  */
 export type TravelPlan = TravelPlanContent & {
-  readonly id: TravelPlanId
-  readonly status: TravelPlanStatus
-  readonly visits: readonly TravelPlanVisit[]
+    readonly id:     TravelPlanId
+    readonly status: TravelPlanStatus
+    readonly visits: readonly TravelPlanVisit[]
 }
 
 /**
@@ -21,63 +21,66 @@ export type TravelPlan = TravelPlanContent & {
  */
 export const TravelPlan = {
 
-  /**
-   * Boundary で検証済みの値から新しい Domain object を構築する。
-   * 全 Visit の親 ID 一致と現在の identity による重複禁止を検証する。
-   * highlights / visits / 各 Visit object を defensive copy し、description の presence は保持する。
-   * Server Create や全 Content の runtime validation を意味しない。
-   */
-  create(plan: TravelPlan): TravelPlan {
+    /**
+     * Boundary で検証済みの値から新しい Domain object を構築する。
+     * 全 Visit の親 ID 一致と現在の identity による重複禁止を検証する。
+     * highlights / visits / 各 Visit object を defensive copy し、description の presence は保持する。
+     * Server Create や全 Content の runtime validation を意味しない。
+     */
+    create(plan: TravelPlan): TravelPlan {
 
-    if (plan
-        .visits
-        .some(visit => visit.travelPlanId !== plan.id)) {
+      if (plan.visits
+          .some(visit => visit.travelPlanId !== plan.id)) {
 
-      throw new TravelPlanInvariantError(
-          TravelPlanInvariantErrorCode.VisitParentMismatch)
-    }
+        throw new TravelPlanInvariantError(
+            TravelPlanInvariantErrorCode.VisitParentMismatch)
+      }
 
-    TravelPlan.assertUniquePlaces(
-        plan
-            .visits
-            .map(visit => visit.placeId))
+      TravelPlan.assertUniquePlaces(
+          plan.visits
+              .map(visit => visit.placeId))
 
-    return {
-      ...plan,
-      highlights: [...plan.highlights],
-      visits: plan
-          .visits
-          .map(visit => ({ ...visit })),
-    }
-  },
+      if (new Set(plan.visits.map(visit => visit.id)).size !== plan.visits.length) {
+        throw new TravelPlanInvariantError(TravelPlanInvariantErrorCode.DuplicateVisitId)
+      }
 
-  /**
-   * Place を伴う値を構築する。既存の親 ID / 重複規則に加えて参照先 ID の一致を検査する。
-   * Place の補完や I/O は行わず、各 nested Place も独立して copy する。
-   */
-  createWithPlaces(values: TravelPlanWithPlaces): TravelPlanWithPlaces {
 
-    const plan = TravelPlan.create(values)
-    if (values.visits.some(visit => visit.placeId !== visit.place.id)) {
-      throw new TravelPlanInvariantError(TravelPlanInvariantErrorCode.VisitPlaceMismatch)
-    }
+      return {
+          ...plan,
+          highlights: [...plan.highlights],
+          visits:     plan
+              .visits
+              .map(visit => ({ ...visit })),
+      }
+    },
 
-    return {
-      ...plan,
-      visits: values.visits.map(visit => ({ ...visit, place: { ...visit.place } })),
-    }
-  },
+    /**
+     * Place を伴う値を構築する。既存の親 ID / 重複規則に加えて参照先 ID の一致を検査する。
+     * Place の補完や I/O は行わず、各 nested Place も独立して copy する。
+     */
+    createWithPlaces(plans: TravelPlanWithPlaces): TravelPlanWithPlaces {
 
-  /**
-   * 現在の (travelPlanId, placeId) identity に限り、同一 Place の重複を禁止する。
-   * Create 前の入力にも適用できる。将来 VisitId / 日時を導入した場合は再評価する。
-   */
-  assertUniquePlaces(placeIds: readonly PlaceId[]): void {
+      const plan = TravelPlan.create(plans)
+      if (plans.visits.some(visit => visit.placeId !== visit.place.id)) {
+        throw new TravelPlanInvariantError(TravelPlanInvariantErrorCode.VisitPlaceMismatch)
+      }
 
-    if (new Set(placeIds).size !== placeIds.length) {
+      return {
+          ...plan,
+          visits: plans.visits.map(visit => ({ ...visit, place: { ...visit.place } })),
+      }
+    },
 
-      throw new TravelPlanInvariantError(
-          TravelPlanInvariantErrorCode.DuplicateVisit)
-    }
-  },
+    /**
+     * Visit ID とは別の現行制約として、同一 Plan 内の Place の重複を禁止する。
+     * Create 前の入力にも適用できる。将来の複数回訪問・日時導入時に再評価する。
+     */
+    assertUniquePlaces(placeIds: readonly PlaceId[]): void {
+
+      if (new Set(placeIds).size !== placeIds.length) {
+
+        throw new TravelPlanInvariantError(
+            TravelPlanInvariantErrorCode.DuplicateVisit)
+      }
+    },
 } as const

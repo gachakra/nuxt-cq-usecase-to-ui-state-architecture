@@ -342,6 +342,12 @@ createQueryExecution 呼び出し側
 
 同じ UseCase / input でも、UI スコープ が異なり state sharing を意図しないなら別 key を使う。
 
+### Budgeting の具体例（PR #66）
+
+Budget Page は Plan ID と Budget 用途を含む Query key を用い、同じ Plan の Detail / Edit と `data / error / status / isPending` を共有しない。`BudgetQuery` は Application Read Port、`BudgetOverviewFindUseCase` は命令的な取得 operation、`createQueryExecution` は reactive execution mechanism という別の責務を持つ。Query は SSR / hydration に安全な plain snapshot を返す。
+
+見積の Create / Update / Remove と上限の Set はそれぞれ CommandExecution を利用する。各成功 completion から Overview Query を直接 refresh し、手動更新用の pending guard で必須同期を捨てない。Query 結果は computed / template で使い、編集中 Form は独立した未保存入力として再取得で暗黙破棄しない。Execution の concurrency semantics や Nuxt の dedupe policy は変更しない。
+
 ## CommandExecution（コマンドの実行状態）
 
 ```text

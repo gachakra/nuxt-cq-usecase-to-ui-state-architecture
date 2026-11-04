@@ -8,7 +8,9 @@
 import { readFileSync } from 'node:fs';
 
 const argv = process.argv.slice(2);
-if (argv[0] !== 'workflow' || argv[1] !== 'run' || !/^cdx-(develop|design)\.yml$/.test(argv[2] ?? '')) {
+if (argv[0] !== 'workflow'
+    || argv[1] !== 'run'
+    || !/^cdx-(develop|design)\.yml$/.test(argv[2] ?? '')) {
   throw new Error('Expected canonical CDX workflow arguments.');
 }
 let ref = null;
@@ -20,17 +22,20 @@ for (let i = 3; i < argv.length; i++) {
     if (stdinField !== null) throw new Error('Duplicate stdin field.');
     stdinField = argv[++i];
     if (stdinField !== 'patch_gzip_base64') throw new Error('Unexpected stdin field.');
-  } else if (arg === '--ref') {
+  }
+  else if (arg === '--ref') {
     if (ref !== null) throw new Error('Duplicate workflow ref.');
     ref = argv[++i];
-  } else if (arg === '-f') {
+  }
+  else if (arg === '-f') {
     const field = argv[++i] ?? '';
     const separator = field.indexOf('=');
     if (separator < 1) throw new Error('Expected key=value input.');
     const key = field.slice(0, separator);
     if (Object.hasOwn(inputs, key)) throw new Error('Duplicate input field: ' + key);
     inputs[key] = field.slice(separator + 1);
-  } else {
+  }
+  else {
     throw new Error('Unexpected workflow argument: ' + arg);
   }
 }

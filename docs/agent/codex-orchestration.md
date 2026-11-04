@@ -8,6 +8,47 @@
 
 アプリケーション側の確定仕様は [Architecture Specification](../architecture/README.md)、Repository の Agent 共通規則は [AGENTS.md](../../AGENTS.md) が優先します。Multi-Agent 導入を理由に Context / Kernel / Capability、CQ UseCase、Execution State、Presentation の責務を変更しません。
 
+## 作業開始・再開時のCheckout確認と開示（Preflight）
+
+通常の実装・修正・検証を始めるCoordinator / Developer / 実装を行うDesignerは、作業開始時と中断後の再開時に、**実際に使用するCheckout**の状態を確認し、ユーザーへの最初の作業報告に次を簡潔に示す。
+
+- Worktreeの絶対パス（`git rev-parse --show-toplevel`）、現在のBranch（detached HEADならその旨）、HEAD SHA。
+- Working Treeの未コミット変更の有無。未追跡ファイルも確認し、他人・他Agentの作業を勝手に破棄しない。
+- 対象のPR / Remote Headとの同期状態、最新`main`を含むか、または意図的に別の基準Revisionを使用する理由。Remoteが更新されていない場合は取得時点を明示する。
+
+**情報開示の宛先を区別する。** 上記のWorktree絶対パスはユーザーとの実行Session内で確認するための情報であり、GitHubへ保存するPR本文・Review・Report・Commit等へ転載する指示ではない。公開する作業記録には相対パスや匿名のClone識別子を使い、全Role共通の送信前検査は[GitHub Operations](github-operations.md)の情報保護規則に従う。
+
+**通常の開発・実装では、作業開始前にLocalとRemoteのBranch/HEADを照合し、安全に同期したうえで、原則として最新`main`の変更を取り込んだ状態で着手する。** 単に最新`main`やRemoteを閲覧しただけで、作業Checkoutへ反映済みとは扱わない。最新`main`の先端（取得したSHA）が対象Branchの祖先にあるかを確認し、既に取り込み済みなら重複してMergeしない。
+
+比較実装、再現実験、特定RevisionのRegression調査、固定HEADでの独立Review等で、**ユーザーまたはタスクが別の基準Revisionを明示した場合は例外**とする。目的・基準SHA・最新`main`との差を開示し、無断で最新`main`へ更新しない。例外は指定されたTaskに限り、通常開発のDefaultを変更しない。
+
+Remoteだけが進んでいるときは、未コミット変更や他Agentの作業、Branchの分岐を確認したうえで安全なFast-forward同期を検討する。最新`main`の統合が必要なら、Developerは既存のDeveloper BotのMain Merge契約、Designerは承認された自身のPRに限る`update-branch`契約に従う。Publicationの権限・PR単位の許可を拡大しない。Conflict、未追跡ファイルとの衝突、Local独自Commit等で安全に同期できない場合、`reset --hard`・強制Rebase/Push等で迂回せず、状況と次の選択肢を報告する。Reviewerは共有Checkoutを変更せず、既存の固定SHA・独立検証環境の規則を優先する。
+
+**CheckoutのGit更新と、開始済みAgent SessionへのInstruction適用は別。** `AGENTS.md`やFormal Ownerが途中で更新された場合は、変更対象の最新規則を明示的に読み直し、初期Instructionが自動的に差し替わったと仮定しない。必要なOwnerを確認し、取得できなかった範囲は未確認として扱う。
+
+**最新`main`の取込後の確認（通常開発）:** `main`の変更を作業Checkoutに統合した直後、統合前後の差分から、変更された`AGENTS.md`・関連する`docs/agent/`の規則・Formal Ownerを特定する。現在のTaskに必要な変更箇所の本文を**統合後のRevisionから再取得して適用**したうえで、実装・修正を継続する。Coordinatorは既に稼働中のDeveloper / 実装を行うDesignerにも、関連する変更箇所と確認対象のRevisionを伝え、各Agent自身の再取得・適用状況を確認する。既存Sessionの初期Instruction、統合前の取得、検索HitやGit同期の実施だけを新規則の確認済み証拠としない。必要な取得が切断・失敗した場合は範囲を絞って補完し、確認不能なら未確認と報告する。無関係な文書の全文再読や、固定SHAの独立ReviewのCheckout更新は要求しない。
+
+## Agentチャットのタイトル命名（UI運用）
+
+具体的なTaskが判明したら、チャットは原則として `[Role] #PR番号 短いTask名` で命名する。Roleは `[Coord]`（Coordinator）、`[Dev]`（Developer）、`[Rev]`（Reviewer）、`[Des]`（Designer）、`[Ana]`（Analyst）、`[Arch]`（Architect）を使用する。発音や長さよりもRole識別・PR検索性・Taskの識別を優先し、略称を他のものへ勝手に置き換えない。
+
+例:
+
+```text
+[Coord] #66 Budgeting Capability
+[Dev] #66 CostEstimate Kernel
+[Rev] #80 Agent Rules
+[Des] #66 Budget UI
+[Ana] #66 Postmortem
+[Arch] #66 Architecture Review
+[Coord] #66, #80 Agent Operations
+```
+
+- PR番号が未定なら先に `[Role] Task名` とし、決まったときに更新する。複数PRを扱うようになったら `#66, #80` のように追記する。長くなり過ぎる場合は主要PR番号と共通Task名に整理し、詳細な対象は会話内で示す。
+- 同じTaskの細かな進展で何度も改名せず、対象PRや主題が実質的に変わったときに更新する。
+- **Clientがチャットタイトル変更機能を提供し、当該Sessionから利用できる場合のみ**Agent自身が設定・更新する。未提供・権限不足なら推奨タイトルをユーザーへ伝えるに留め、変更済みと偽らず、新しいTool / Hook / Workflowを要求しない。
+- ユーザーが独自に指定・編集したタイトルを推測で上書きしない。この命名はUIの検索・識別のためであり、GitHub上のPRタイトルやCommit Messageの規則ではない。
+
 ## 体制と責務
 
 ```text
@@ -33,6 +74,8 @@ Architect ── 未解決論点の裁定・最終マージ判断
 
 Designer の UX 評価基準・Visual Identity の維持・Interaction / Navigation / Consistency の優先順位はルート [DESIGN.md](../../DESIGN.md) に集約する。本書は委譲、実装範囲、レビュー、Bot Identity 等の運用境界を所有する。
 
+**Analystは上記のCoordinator標準委譲ツリーに含めない。** 原則としてユーザーが直接開始する独立Sessionが[計測・収集・分析](analyst.md)を担当する。Coordinatorは、**ユーザーから明示的なAnalyst起動・委譲指示があるまでspawnしない**。Analyst TOMLは自動起動設定ではなく、将来の常設Monitorや必須Subagentを意味しない。
+
 3専門 Agent は担当範囲を分担しますが、**設計に意見を持つ権利・責任は同格**です。合理的な根拠があれば担当領域を越えて問題を指摘できます。一方、無理に反論を作ったり、形式上の全員一致を演出したりしません。
 
 ## Reviewer の Read-only、独立検証環境、実行時権限
@@ -46,7 +89,7 @@ Codex Custom Agent は親 Coordinator の Sandbox / Approval 設定を継承す�
 | Review Target（対象 HEAD、既存 Branch、共有 Checkout） | **不変**。ソース編集、既存 Branch の移動、共有 Working Tree の変更を禁止 |
 | 独立した Verification Environment | **書き込み可**。固定 SHA の Detached HEAD、依存インストール、Unit / Component Test、Typecheck、Build、再現実験、生成物の削除 |
 | Consultation-only | 評価・相談のみ。GitHub Review / Comment 投稿、Commit / Push、PR lifecycle mutation は行わない。必要な独立ローカル検証は対象の不変性を守り、指示・Sandbox の範囲で実行してよい |
-| 通常の Review | 独立検証に加え、許可された Reviewer Bot 経路から COMMENT Review / 通常コメントを投稿できる |
+| 通常の PR Review | 対象PRのレビュー依頼は原則GitHubへの `COMMENT` Review投稿までを含む。独立検証後に専用Reviewer Bot経路で投稿し、未投稿ならその理由を報告する |
 | Remote Code Publication | **禁止**。Developer / Designer の Identity への切替、既存 / main Branch への Commit / Push、PR Merge、Blob Upload は Reviewer の通常権限では実施しない |
 | GitHub Write を伴う E2E | 許可された Developer / Designer が専用 Test Branch で実行し、Reviewer は Workflow / Commit author / Tree / SHA を独立確認する |
 
@@ -60,7 +103,21 @@ Codex Custom Agent は親 Coordinator の Sandbox / Approval 設定を継承す�
 
 `git merge --ff-only origin/<branch>` は Remote を更新しなくても**共有 Checkout の HEAD / Branch を移動させる**ため、Reviewer の対象取得方法として禁止する。`git fetch` も共有 Repository の Remote-tracking refs を変える可能性があるため、原則として独立 Clone 側で実施する。ユーザーの現在の作業ツリーを動かさずに検証する。
 
+### localhost 待受を伴う検証 — 既知のSandbox制限と実行承認
+
+Node.js / VitestのHTTPテストや一時Serverは、`server.listen(0, '127.0.0.1')`などでlocalhostの待受を必要とする。**BrowserでのUI検証とNode側のHTTP待受は別のOperation**であり、Browserを切り替えるだけではNodeの`listen EPERM`を解決できない。
+
+- **対象環境を確かめる:** 同じClient、Sandbox、Approval設定、実行主体、検証環境でlocalhost待受が拒否されたという確かなEvidenceがある場合、同じ条件で`npm test`等を機械的に再実行して既知の`EPERM`を再現しない。設定、実行環境、対象コマンド、依存関係が変われば、既知の制限が現在も当てはまるか確認する。
+- **所定の承認を先に求める:** Sandbox外など許可が必要な実行しか現実的でないと判明している場合、**コマンド、作業場所／独立検証環境、必要な理由、既知の失敗、実効的に拡がる権限**を提示し、実行前に所定のApprovalを申請する。許可を得るまでは実行しない。事前承認機構がない／申請できない環境なら無断実行をしない。
+- **権限の範囲:** `npm test`のSandbox外実行を許すことは**localhost待受だけの限定許可ではない**。テスト、設定、依存パッケージ等の任意コードもその環境で実行され得る。包括的な無審査許可、Full access化、永続的なCommand Rule追加を、この最適化の当然の帰結として要求しない。
+- **拒否・失敗:** 承認拒否、Sandbox不可、検証環境の用意不能を別Identity・権限昇格・未許可の経路で迂回しない。許可された代替を検討し、実施できないテストは**未検証**として、正確な対象／理由／代替Evidenceを報告する。
+- **Reviewerの境界:** 必要な独立検証は、固定SHAの隔離されたClone／Worktreeなど許可された環境で実施し、既存Branch、共有Checkout、Review Targetを変更しない。同一HEADでSandbox内失敗、承認されたSandbox外成功という観測は**環境差の証拠**であり、無条件に他Client/PRへ転用しない。
+
+この条件付き手順は、[PR #76で記録されたlocalhost待受の事例](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/76#issuecomment-6478072855)を一般化した**検証準備の運用規則**であり、Sandbox実効設定やAgent自身の操作権限を変更しない。
+
 ### GitHub への書き込みと例外
+
+通常のPRレビュー依頼（『PR #80をレビューして』等）は、別途『投稿して』という指示がなくても、対象PRへの`COMMENT` Review投稿までを含む。指摘なしでも結果を残す。『相談だけ』『GitHubへ投稿しない』等が明示されたConsultation-onlyでは投稿しない。対象PR・権限・投稿経路を確認し、投稿できなければ未投稿として理由を報告する。
 
 通常 Review の投稿は `scripts/cdx-review.sh` / `scripts/cdx-review-comment.sh` から `gachakra-cdx-review[bot]` に委ねる。これは **Review / Comment の投稿**であって、Code Publication や汎用 GitHub API 書き込みではない。Consultation-only はこの投稿自体を行わない。
 
@@ -85,13 +142,20 @@ Git Blob Transport の実 E2E（Blob Upload → Dispatch → Bot Commit / Push�
 
 すべてのタスクに3 Agent 全員を参加させません。単純な作業に不要な委譲を増やさず、重要な独立性・検証は省略しない方針です。
 
-### PR 完了時の自動 Ready 化
+### CoordinatorへのTask単位の一括委任
 
-通常の development task では、Coordinator は実装・修正・必要な検証が完了し、対象 PR に未解決 Blocker やユーザーの判断待ちがないと確認した時点で、**追加のユーザー承認を求めず Draft PR を Ready for review に変更する**。要求された事前レビューの修正は反映しておく。Ready 後の最終 Review まで完了している必要はない。
+ユーザーがCoordinatorへ、特定Taskを**実装・検証からCommit / Push・PR作成／更新・Independent Review・指摘修正／再Review・完了報告まで一括して進める**と明示した場合は、既存のGitHub公開契約で許可された**対象Task・PR・Operationの範囲内**で、各段階のユーザー確認を繰り返さずに委譲・遂行する。Coordinatorは実行するAgentを明示し、GitHub書込みは各Roleの承認済み専用Bot / Workflowに委ねる。Coordinator自身に新たなWrite Identityを付与しない。単にCoordinatorへ相談・実装を依頼しただけでは一括公開許可は成立せず、独立Developerの段階的確認も変更しない。
 
-- 対象 PR / Branch / HEAD SHA と task association、公開済み変更、実施した Test / Typecheck / Build、未検証事項、事前レビューの対応状況を確認する。
+対象PRが未定でも、委任されたTaskで最初に作成するPRを公開対象として含むことが明示されていれば、そのPRでの指摘修正・再Commit / Pushまで継続できる。**別Task・追加PR・重要な設計方針／Scopeの変更**、独立した許可が必要なSecret実値の確認・Sandbox権限拡大等は自動的に含めない。解消不能なBlockerや重要なArchitect判断はユーザーへ戻す。**Merge / APPROVEを委任から推定しない**（現行の操作権限・経路で未対応のOperationも許可済みと扱わない）。明示された「投稿しない」指示は公開後にも適用範囲を尊重し、後段のLocal Review → Publication規則を優先する。
+
+### 初回レビュー可能時の自動 Ready 化
+
+通常のdevelopment taskでは、**初回のレビュー可能な成果物（実装・文書・設定・設計提案など）をPRに反映し、Reviewerに評価してもらえると判断した時点**で、Coordinatorは追加のユーザー承認を求めずDraft PRをReady for reviewへ変更する。実装前でも、具体的な設計・文書案そのものがレビュー可能ならReadyにできる。未決事項があるだけではDraftを維持しない。レビュー可能な案をまだ形成していない事前議論はDraftでよい。Readyは初回Reviewの開始条件であり、指摘の解消・最終Review・Merge判断まで終わった状態を意味しない。
+
+- 対象PR / Branch / HEAD SHAとtask association、レビュー可能な公開済み成果物、Scopeに必要な検証結果と未検証事項、PR本文等に示されたレビュー目的・未決の論点を確認する。文書・設計議論PRではApplication Test / Buildを一律のReady条件にしない。
 - Stage 変更は Reviewer / Designer へ委ねず、`AGENTS.md` の `GitHub development task pull request lifecycle` に従って Developer Bot の `ready-for-review` named operation を使用する。Workflow / identity / SHA guard を省略しない。
-- まだ実装が完了していない、既知の Blocker や外部裁定待ちが残る、ユーザーが Draft 維持を明示した場合は Ready にせず理由を報告する。Workflow 失敗は別 identity で迂回しない。
+- レビュー可能な成果物がまだない、レビュー開始を妨げる重大な不足・外部裁定待ちがある、またはユーザーがDraft維持を明示した場合はReadyにせず理由を報告する。レビューで判断する未決事項はDraft維持の理由にしない。Workflow失敗は別identityで迂回しない。
+- Ready後の通常のReview指摘への修正・再Review・未決事項の議論ではReadyを維持する。重大な問題などで実質的にレビュー可能な状態を失った場合だけDraftへの変更を検討し、その理由を示す。
 - Ready 化は Commit / Push の許可を拡大せず、**自動 Merge / APPROVE はしない**。最終報告には Ready 化の実施結果と対象 HEAD SHA を含める。
 
 Consultation-only では従来どおり PR lifecycle mutation を行わない。
@@ -105,6 +169,7 @@ Coordinator は、変更対象と依存経路が既に明確な場合、不要�
 - **結果の引き継ぎ**：関係するファイル・主要 Symbol・依存関係・参照すべき仕様を、確認済みの事実と未確認の推測を区別して簡潔に返す。Coordinator と Developer は探索結果を入口として再利用できるが、実装に必要な契約や変更箇所は自ら確かめる。調査ログ全量をそのまま各 Agent に転送しない。
 - **レビューの独立性**：Reviewer は調査結果やファイルへのポインタを参照してよいが、Explorer / Developer の結論で独立した設計評価や対象コードの検証を置き換えない。既存の Read-only・検証環境・Bot 投稿の契約を維持する。
 - **評価単位**：個別 Subagent の Token Usage ではなく、同等のタスクを終えるまでの Root と関連 Subagent の**総実行コスト**、完了時間、成果・検証品質、人間の介入負担で判断する。Subagent が増えてもタスク全体のコストと品質が改善するなら、それ自体を問題としない。現行の集計では Task / PR ごとの正確な Token 帰属や実作業時間は保証されないため、比較を確定的な因果評価として扱わない。
+- **独立Analystの実験**：Target SessionとAnalyst Sessionを別系列に記録し、AnalystがTargetの測定Windowで推論するとQuota比較に交絡が生じることを記録する。非AI Collectorへの実行指示はAnalystが担当してよいが、Coordinatorが計測のためにAnalystを自動起動してはならない。
 
 Explorer を含む Subagent の行動指示は、独立した OS Sandbox や権限制限を新設しない。利用できる機能と実効権限は Codex Client / 親 Session の設定に従う（[Codex Subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents)）。必要性が実測できるまで、Explorer 固有の設定や自動計測 Hook は増やさない。
 
@@ -133,7 +198,7 @@ Coordinator / Developer / Reviewer / Designer は、Tool の結果をモデル�
 
 ## 委譲された Reviewer のレビュー完了報告
 
-**この節は Coordinator による Reviewer Subagent 委譲だけの規則**であり、単独 Reviewer チャットでのユーザー指示に応じた都度投稿を変更しない。
+**この節は Coordinator による Reviewer Subagent 委譲の途中経過・最終報告確認を定める。** 単独Reviewerも通常のPRレビュー依頼では上記の投稿デフォルトに従い、明示されたConsultation-onlyだけを除外する。
 
 1. Reviewer が独立した Review Scope の評価を行い、途中の指摘・反論・Developer / Designer による修正・再レビューを、原則 Agent Thread 内でやり取りする。往復ごとの GitHub Review / Comment 投稿は要求しない。
 2. Scope の検証・修正往復が一区切りついたら、Reviewer が対象 PR に専用 `gachakra-cdx-review[bot]` の **`COMMENT` Review を原則1回**投稿する。指摘なしの場合も報告する。Coordinator や Developer は独立レビューの評価を代筆しない。
@@ -141,6 +206,8 @@ Coordinator / Developer / Reviewer / Designer は、Tool の結果をモデル�
 4. 未解決 Blocker、レビュー不能、ユーザーの裁定待ちのまま作業を終了・中断する場合は、根拠と未完了事項を **保留報告**として記録する。重大な問題は投稿時刻を待たず Coordinator に通知し、ユーザー指示や設計上の重要な議論が必要なら途中 GitHub 投稿を例外的に認める。
 5. 最終報告後に対象 Scope に関わる HEAD が実質的に更新された場合は必要な範囲を再レビューし、対象 revision を区別して結果を残す。既存 Bot Review の訂正には許可された `--review-id` を使えるが、過去の確認結果を新 HEAD にそのまま移さない。
 6. 通常 Review の許可範囲・Bot identity と `scripts/cdx-review.sh` の既存 COMMENT 投稿経路を守る。投稿後は GitHub API で Author / Body / URL / Head を照合し、Coordinator が Architect / User へそのリンクを引き継ぐ。Sandbox や Dispatch の失敗は別 Identity で迂回せず未投稿として報告する。
+
+**Local ReviewからGitHub公開への責務引き継ぎ:** 未公開のLocal Candidateへの「GitHub投稿なし」指示が**未公開段階に限定され**、公開後の投稿も既存の依頼・役割別権限の範囲で許可されている場合、Coordinatorは通常の公開後に必要な**Developer自身の完了コメント**と**Reviewer本人の最終`COMMENT` Review**を未完了事項として引き継ぐ。「このレビュー結果はGitHubへ投稿しない」等の明示的な禁止は、その適用範囲に従って公開後も維持する。**Commit / Push・Ready化を、投稿しない指示の解除や新たな投稿許可とみなさない。** 指示の適用範囲が不明なら投稿せず、未投稿の理由を報告し、必要に応じて確認する。ただし通常の公開PRレビューとして投稿許可が既に成立している場合、追加の確認は要求しない。Coordinatorは公開フェーズへ移る時点で投稿義務と未完了事項を再確認し、Push・Ready化・CI完了だけでTaskの最終報告を完了扱いにしない。Reviewerは公開HEAD / Treeとレビュー済み候補を照合し、変更の意味・Scopeに応じて必要な範囲を再検証する。Coordinatorは投稿された報告のURL、投稿者Identity、対象PR / HEADを確認してArchitect / Userへ引き継ぎ、未投稿の場合はその指示・理由を明示する。明示されたConsultation-onlyや公開後も投稿しない指示は優先し、既存Bot経路・権限・PR単位のCommit / Push許可は変更しない。
 
 **Consultation-only は引き続き投稿しない。** この規則のために追加の Reviewer Agent、Workflow、GitHub App 権限、コード公開経路を作らない。
 
@@ -177,7 +244,7 @@ Developer の公開経路は `cdx-develop*` に統一しました。旧 `cdx-dev
 独立した従来の Codex チャットでは、開始時の役割を固定します。**Coordinator 運用に限り、明示的に委譲した役割に応じて専用経路を呼び分けます。** Coordinator 自身に任意の Bot なりすまし権限を与える設計ではありません。
 
 - GitHub App Private Key を Agent に渡さず、Actions Secrets だけで管理する。
-- Commit / Push は、**対象 PR ごとにユーザーの明示的な許可**を必要とする。相談や実装依頼だけでは許可と見なさない。
+- Commit / Push は、**対象 PR ごとにユーザーの明示的な許可**を必要とする。CoordinatorへのTask単位の一括委任により、対象の既存PRまたは明示的に含まれる最初のPRについて**事前に成立した許可も含む**。相談や単なる実装依頼だけでは許可と見なさず、別Task・追加PR・委任範囲外へ拡張しない。
 - Workflow が対象 PR / Branch / HEAD SHA と許可済み Operation を検証する。Merge、APPROVE、REQUEST_CHANGES、任意 API 書き込みは追加しない。
 - Bot の操作が失敗しても、別 identity や個人 token へ勝手に切り替えない。
 - Designer 用 Workflow は `.github/`、`.codex/`、`scripts/`、ルート `AGENTS.md`、`docs/agent/` への**直接の Patch Publication**を拒否する。ただし、同一 Repository・Base `main`・期待 Head SHA 固定の `update-branch` Named Operation で最新 `main` を取り込むことは許可する。GitHub Operations の契約（`github-operations.md`）に従い、通常の保護パス検査は解除しない。
@@ -198,4 +265,4 @@ Developer の公開経路は `cdx-develop*` に統一しました。旧 `cdx-dev
 
 最終報告には、PR / Commit リンク、実施したテスト、Browser で実際に確認した内容、各 Agent の独立した評価、採用した修正・代替案、残った異論、Architect の判断が必要な点を含めます。Coordinator が通常 PR Review を委譲した場合、Reviewer 専用 Bot の最終 Review / 保留報告が PR に記録されたことを確認し、その URL と対象 HEAD SHA を添える。
 
-導入前後の効果は [Codex / GitHub の定量計測](codex-metrics.md) に従って比較します。計測のためだけに追加の Agent を起動したり、品質指標を単なるコメント件数だけで評価したりしません。
+導入前後の効果は [Codex / GitHub の定量計測](codex-metrics.md) に従って比較します。**Coordinatorは計測のためにAnalystを自動起動しません。** ユーザーから直接起動された独立Analystは非AIの収集Scriptを実行・分析でき、その推論コストはTarget実験とは分けて扱います。品質指標を単なるコメント件数だけで評価しません。

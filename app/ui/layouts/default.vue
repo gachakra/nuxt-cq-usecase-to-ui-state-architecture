@@ -7,7 +7,11 @@ import { RouteName } from '~/ui/support/navigation/RouteName'
 <template>
   <div class="app-shell">
     <header class="site-header">
-      <NuxtLink class="brand" :to="{ name: RouteName.Home }" aria-label="Michi ホーム">
+      <NuxtLink
+          class="brand"
+          :to="{ name: RouteName.Home }"
+          aria-label="Michi ホーム"
+      >
         <span class="brand-mark" aria-hidden="true">路</span>
         <span>
           <strong>Michi</strong>
@@ -18,7 +22,7 @@ import { RouteName } from '~/ui/support/navigation/RouteName'
     </header>
 
     <main>
-      <slot />
+      <slot/>
     </main>
 
     <footer class="site-footer">

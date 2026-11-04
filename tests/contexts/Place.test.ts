@@ -22,11 +22,14 @@ import { HttpApiError } from '~/support/Http/errors/HttpApiError'
 import { Loggers } from '~/support/Logging/Loggers'
 
 const id = PlaceSeeds[0]!.id
-const server = createServer(toNodeListener(createApp().use(traceMiddleware).use(
-  createRouter().get('/api/places', listHandler),
-)))
+const server = createServer(toNodeListener(createApp()
+    .use(traceMiddleware)
+    .use(
+        createRouter().get('/api/places', listHandler),
+    )))
 let baseURL: string
-const log = vi.spyOn(Loggers, 'error').mockImplementation(() => {})
+const log = vi.spyOn(Loggers, 'error')
+    .mockImplementation(() => {})
 
 beforeAll(async () => {
   server.listen(0, '127.0.0.1')
@@ -72,7 +75,10 @@ describe('Place ID / persistence / HTTP boundary', () => {
   })
 
   it('実 HTTP の Zod boundary から Domain object へ mapping できる', async () => {
-    const repository = new PlaceHttpApi(new HttpApiClient((url, options) => $fetch(url, { baseURL, method: options.method })))
+    const repository = new PlaceHttpApi(new HttpApiClient((url, options) => $fetch(url, {
+        baseURL,
+        method: options.method
+    })))
     const places = await repository.list()
     expect(places).toEqual(PlaceSeeds)
     expect(places[0]!.id).toBe(PlaceId.parse(id))
@@ -94,7 +100,9 @@ describe('Place ID / persistence / HTTP boundary', () => {
     { places: [] },
   ])('不正 response を Domain として公開せず cause を保持する', async (response) => {
     const repository = new PlaceHttpApi(new HttpApiClient(async () => response))
-    const error = await repository.list().catch(error => error)
+    const error = await repository
+        .list()
+        .catch(error => error)
     expect(error).toBeInstanceOf(PlaceRepositoryError)
     expect(error.code).toBe(PlaceRepositoryErrorCode.InvalidResponse)
     expect(error.cause).toBeInstanceOf(Error)
@@ -117,8 +125,14 @@ describe('Place Query composition', () => {
   it('HTTP → Repository → UseCase の cause / trace を残し、安全な Application error に変換する', async () => {
     const transport = Object.assign(new Error('private details'), { data: { data: { traceId: 'trace-place' } } })
     const repositoryError = PlaceRepositoryError.from(new HttpApiError(transport, 503))
-    const [useCase] = await resolveUseCases({ list: async () => { throw repositoryError } })
-    const error = await useCase.execute().catch(error => error)
+    const [useCase] = await resolveUseCases({
+        list: async () => {
+          throw repositoryError
+        }
+    })
+    const error = await useCase
+        .execute()
+        .catch(error => error)
     expect(error).toBeInstanceOf(PlaceListUseCaseError)
     expect(error.code).toBe(PlaceListUseCaseErrorCode.Unavailable)
     expect(error.cause).toBe(repositoryError)
@@ -132,15 +146,15 @@ async function resolveUseCases(repository: PlaceRepository) {
 
   let result!: [ReturnType<typeof usePlaceListUseCase>, ReturnType<typeof usePlaceListUseCase>]
   const app = createSSRApp(defineComponent({
-    setup() {
-      result = [usePlaceListUseCase(), usePlaceListUseCase()]
-      return () => null
-    },
+      setup() {
+        result = [usePlaceListUseCase(), usePlaceListUseCase()]
+        return () => null
+      },
   }))
   registerPlaceRepository(
-    app,
-    {},
-    repository,
+      app,
+      {},
+      repository,
   )
   await renderToString(app)
   return result

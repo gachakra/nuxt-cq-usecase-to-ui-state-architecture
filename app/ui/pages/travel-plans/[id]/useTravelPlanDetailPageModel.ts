@@ -1,5 +1,6 @@
 import { computed } from 'vue'
 
+import type { TravelPlanVisitId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanVisitId'
 import type { PlaceId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/PlaceId'
 import { usePlaceListUseCase } from '~/contexts/TravelPlanner/kernel/Place/usecases/usePlaceListUseCase'
 import type { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
@@ -72,10 +73,10 @@ export function useTravelPlanDetailPageModel(planId: TravelPlanId) {
 
   // 操作可否とは独立した表示用 projection。先に一致する Operation の文言を使う。
   const loadingLabel = useLoadingLabel({
-    TravelPlanVisitAdd: [visitAddCommand.isPending],
-    TravelPlanVisitRemove: [visitRemoveCommand.isPending],
-    TravelPlanFetch: [planQuery.isPending],
-    PlaceFetch: [placeQuery.isPending],
+      TravelPlanVisitAdd:    [visitAddCommand.isPending],
+      TravelPlanVisitRemove: [visitRemoveCommand.isPending],
+      TravelPlanFetch:       [planQuery.isPending],
+      PlaceFetch:            [placeQuery.isPending],
   })
 
 
@@ -98,54 +99,54 @@ export function useTravelPlanDetailPageModel(planId: TravelPlanId) {
   }
 
   // すでに削除された Visit への重複送信を拒否する。
-  function canRemoveVisit(placeId: PlaceId): boolean {
-    return canRemoveVisits.value && visits.value.some(visit => visit.placeId === placeId)
+  function canRemoveVisit(visitId: TravelPlanVisitId): boolean {
+    return canRemoveVisits.value && visits.value.some(visit => visit.id === visitId)
   }
 
 
   /* ===== Synchronization / Reactions ===== */
 
   planQuery.watch({
-    onFailure(error) {
-      if (import.meta.client) {
-        toast.error(error)
-      }
-    },
+      onFailure(error) {
+        if (import.meta.client) {
+          toast.error(error)
+        }
+      },
   })
   placeQuery.watch({
-    onFailure(error) {
-      if (import.meta.client) {
-        toast.error(error)
-      }
-    },
+      onFailure(error) {
+        if (import.meta.client) {
+          toast.error(error)
+        }
+      },
   })
 
   visitAddCommand.watch({
-    onSuccess() {
-      if (import.meta.client) {
-        toast.success('訪問予定に追加しました。')
-      }
-      // 各 completion の必須同期。手動 refresh の pending guard で捨てない。
-      void planQuery.refresh()
-    },
-    onFailure(error) {
-      if (import.meta.client) {
-        toast.error(error)
-      }
-    },
+      onSuccess() {
+        if (import.meta.client) {
+          toast.success('訪問予定に追加しました。')
+        }
+        // 各 completion の必須同期。手動 refresh の pending guard で捨てない。
+        void planQuery.refresh()
+      },
+      onFailure(error) {
+        if (import.meta.client) {
+          toast.error(error)
+        }
+      },
   })
   visitRemoveCommand.watch({
-    onSuccess() {
-      if (import.meta.client) {
-        toast.success('訪問予定から削除しました。')
-      }
-      void planQuery.refresh()
-    },
-    onFailure(error) {
-      if (import.meta.client) {
-        toast.error(error)
-      }
-    },
+      onSuccess() {
+        if (import.meta.client) {
+          toast.success('訪問予定から削除しました。')
+        }
+        void planQuery.refresh()
+      },
+      onFailure(error) {
+        if (import.meta.client) {
+          toast.error(error)
+        }
+      },
   })
 
 
@@ -182,31 +183,31 @@ export function useTravelPlanDetailPageModel(planId: TravelPlanId) {
     return await visitAddCommand.execute(planId, placeId) !== undefined
   }
 
-  async function removeVisit(placeId: PlaceId): Promise<void> {
-    if (!canRemoveVisit(placeId)) {
+  async function removeVisit(visitId: TravelPlanVisitId): Promise<void> {
+    if (!canRemoveVisit(visitId)) {
       return
     }
 
-    await visitRemoveCommand.execute(planId, placeId)
+    await visitRemoveCommand.execute(planId, visitId)
   }
 
   return {
-    planQuery,
-    placeQuery,
+      planQuery,
+      placeQuery,
 
-    availablePlacesToAdd,
+      availablePlacesToAdd,
 
-    isTravelPlanDetailPending,
-    loadingLabel,
+      isTravelPlanDetailPending,
+      loadingLabel,
 
-    canAddVisits,
-    canRetryPlaces,
-    canAddVisit,
-    canRemoveVisit,
+      canAddVisits,
+      canRetryPlaces,
+      canAddVisit,
+      canRemoveVisit,
 
-    refreshPlan,
-    retryPlaces,
-    addVisit,
-    removeVisit,
+      refreshPlan,
+      retryPlaces,
+      addVisit,
+      removeVisit,
   }
 }

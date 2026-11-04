@@ -9,5 +9,7 @@ import { PlaceStore } from '../../contexts/TravelPlanner/persistence/PlaceStore'
  */
 export default defineEventHandler((event) => {
   assertPlaceCollectionPath(event)
-  return PlaceResponseSchema.array().parse(PlaceStore.list())
+  return PlaceResponseSchema
+      .array()
+      .parse(PlaceStore.list())
 })

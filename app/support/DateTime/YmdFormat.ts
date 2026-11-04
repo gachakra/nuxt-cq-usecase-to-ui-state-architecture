@@ -3,9 +3,9 @@
  * 時刻や任意の書式 token を扱う format DSL ではなく、固定幅の年月日表現を列挙する。
  */
 export const YmdFormat = {
-  Hyphen: 'YYYY-MM-DD',
-  Slash: 'YYYY/MM/DD',
-  Compact: 'YYYYMMDD',
+    Hyphen:  'YYYY-MM-DD',
+    Slash:   'YYYY/MM/DD',
+    Compact: 'YYYYMMDD',
 } as const
 
 /**

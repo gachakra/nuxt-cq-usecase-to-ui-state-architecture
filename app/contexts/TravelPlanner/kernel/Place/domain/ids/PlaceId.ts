@@ -1,4 +1,4 @@
-import { validate, version } from 'uuid'
+import { Uuids } from '~/support/Uuid/Uuids'
 
 declare const placeIdBrand: unique symbol
 
@@ -13,26 +13,23 @@ export type PlaceId = string & { readonly [placeIdBrand]: 'PlaceId' }
  * ID の生成、登録済みかの確認、trim / case 補正は行わない。
  */
 export const PlaceId = {
-  /**
-   * version / variant / 小文字表記を検査する。Seed の登録有無は調べない。
-   */
-  isValid(value: unknown): value is PlaceId {
-    return typeof value === 'string'
-      && value.length === 36
-      && value === value.toLowerCase()
-      && validate(value)
-      && version(value) === 7
-  },
+    /**
+     * version / variant / 小文字表記を検査する。Seed の登録有無は調べない。
+     */
+    isValid(value: unknown): value is PlaceId {
 
-  /**
-   * 外部文字列を検証する。正形式の未知 ID も受理し、不正形式は RangeError とする。
-   */
-  parse(value: string): PlaceId {
+      return Uuids.isCanonicalV7(value)
+    },
 
-    if (!PlaceId.isValid(value)) {
-      throw new RangeError('Place ID must be a lowercase canonical UUID v7.')
-    }
+    /**
+     * 外部文字列を検証する。正形式の未知 ID も受理し、不正形式は RangeError とする。
+     */
+    parse(value: string): PlaceId {
 
-    return value
-  },
+      if (!PlaceId.isValid(value)) {
+        throw new RangeError('Place ID must be a lowercase canonical UUID v7.')
+      }
+
+      return value
+    },
 } as const

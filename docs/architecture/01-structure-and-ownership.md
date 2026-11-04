@@ -23,11 +23,13 @@ app/
 
 ```text
 contexts/
-→ TravelPlanner（現在の Context。TravelPlan / Place がその Kernel）
+→ TravelPlanner（TravelPlan / Place / CostEstimate Kernel と Budgeting Capability）
+→ Analytics（Tracking Kernel）
 → Auth（将来例）
-→ Analytics（将来例）
 → ...
 ```
+
+この図は代表的な配置例であり、すべての現行Context / Kernel / Capabilityを維持する台帳ではない。実在する構成は `app/contexts/` 以下の現行Codeで確認する。
 
 分割単位はページ数、API endpoint、DB table、技術レイヤーではなく、**業務・機能上の意味のまとまり**を基準にする。
 
@@ -195,9 +197,11 @@ Kernel → Kernel        # 必要な Domain Concept の意味・所有権・依�
 
 同一 Context の Kernel 間では、自己の基本 Concept に必要な他 Kernel 所有の Domain Concept を利用し得る。**可能なら ID のような最小の公開 Domain Concept への参照を優先**するが、ID だけを唯一の許可範囲にはしない。依存先の Provider / Infrastructure / 内部実装へ自由に侵入することは許可しない。Semantic Ownership、主従、変更への結合、不要な逆方向依存、実行時循環を検討する。公開専用 Barrel や `shared/` への概念移動を機械的に要求しない。
 
-**PR #44 で実装によって検証済みなのは TravelPlan → PlaceId の限定参照のみ。** これを越える新たな参照は必要性と境界を別途レビューする。PR #43 の未採用依存表全体の承認ではない。
+PR #44 の TravelPlan → PlaceId、関連 Place を含む Find の公開 Domain 型に加え、PR #66 では CostEstimate → Plan / Visit / Place の公開 ID 参照を扱う。いずれも自身の基本概念を表すための依存であり、他 Kernel の Provider / Infrastructure へ依存しない。新たな参照は必要性と境界を別途レビューする。PR #43 の未採用依存表全体の承認ではない。
 
 TravelPlan が `visits: TravelPlanVisit[]` を所有することは Plan の自然な Domain Meaning として採用する（PR #44 の Domain Composition）。Visit の個別追加・削除という Application Operation が別に存在しても、それだけで独立 Capability / Aggregate とはならない。詳細は [Contexts and Domain](02-contexts-and-domain.md#place--visit) を参照する。
+
+`Budgeting` は Plan / Visit / Place / CostEstimate を予算管理という独立した目的に合わせて読み取り、任意上限を保存する具体的な Capability。`CostEstimate` は上限との比較がなくても成立するため Kernel が所有する。中立的な Money は Context の `shared/domain/` が所有する。Application の複合 `BudgetOverview` は Capability に置き、Kernel から逆参照しない。[具体的な契約](02-contexts-and-domain.md#budgeting--costestimatepr-66)を参照する。
 
 ### Kernel / Capability are not layers（カーネル / ケイパビリティはレイヤーではない）
 

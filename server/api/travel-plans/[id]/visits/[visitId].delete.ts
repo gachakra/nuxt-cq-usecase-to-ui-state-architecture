@@ -7,21 +7,19 @@ import { TravelPlanVisitRemoveResult, TravelPlanVisitStore } from '../../../../c
 
 /**
  * 訪問予定との関係だけを削除する。未登録 / 削除済みの関係も204とし、再試行を許す。
- * 未知の Plan / Place は404で区別し、どちらの本体も変更しない。
+ * 未知の Plan は404で区別し、どちらの本体も変更しない。
  */
 export default defineEventHandler((event) => {
-  const { planId, placeId } = getTravelPlanVisitRouteIds(event)
-  const result = TravelPlanVisitStore.remove(planId, placeId)
+  const { planId, visitId } = getTravelPlanVisitRouteIds(event)
+  const result = TravelPlanVisitStore.remove(planId, visitId)
   if (result !== TravelPlanVisitRemoveResult.Removed) {
     throw createTracedHttpError(event, {
-      subject: 'TravelPlanVisit',
-      code: result === TravelPlanVisitRemoveResult.PlanNotFound
-        ? TravelPlanVisitHttpErrorCode.PlanNotFound
-        : TravelPlanVisitHttpErrorCode.PlaceNotFound,
-      error: new Error(`Visit could not be removed: ${result}.`),
-      publicMessage: 'The requested plan or place was not found.',
-      statusCode: 404,
-      statusMessage: 'Visit target not found',
+        subject:       'TravelPlanVisit',
+        code:          TravelPlanVisitHttpErrorCode.PlanNotFound,
+        error:         new Error(`Visit could not be removed: ${result}.`),
+        publicMessage: 'The requested plan was not found.',
+        statusCode:    404,
+        statusMessage: 'Visit target not found',
     })
   }
   return sendNoContent(event)

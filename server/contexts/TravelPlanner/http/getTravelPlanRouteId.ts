@@ -13,6 +13,7 @@ import { TravelPlanIdSchema } from './schemas/TravelPlanIdSchema'
  * 保持する getRequestURL を使い、一度 decode した ID を Server 所有の UUID v7 contract で検証する。
  */
 export function getTravelPlanRouteId(event: H3Event): string {
+
   const path = getRequestURL(event).pathname
   const encodedId = /^\/api\/travel-plans\/([^/]+)\/?$/.exec(path)?.[1]
 
@@ -26,11 +27,11 @@ export function getTravelPlanRouteId(event: H3Event): string {
   }
   catch (error) {
     throw createTracedHttpError(event, {
-      code: TravelPlanHttpErrorCode.InvalidRouteId,
-      error: error instanceof Error ? error : new Error('Invalid encoded route ID'),
-      publicMessage: 'The travel plan ID is invalid.',
-      statusCode: 400,
-      statusMessage: 'Invalid travel plan ID',
+        code:          TravelPlanHttpErrorCode.InvalidRouteId,
+        error:         error instanceof Error ? error : new Error('Invalid encoded route ID'),
+        publicMessage: 'The travel plan ID is invalid.',
+        statusCode:    400,
+        statusMessage: 'Invalid travel plan ID',
     })
   }
 }

@@ -3,7 +3,7 @@ import type { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/do
 import type { TravelPlanRepository } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/repositories/TravelPlanRepository'
 import { TravelPlanTitle } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/value-objects/TravelPlanTitle'
 import { useTravelPlanRepository } from '~/contexts/TravelPlanner/kernel/TravelPlan/providers/travelPlanRepository'
-import type { TravelPlanInput } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/dto/TravelPlanInput'
+import type { TravelPlanUpdateInput } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/dto/TravelPlanUpdateInput'
 import { TravelPlanUpdateUseCaseError } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/errors/TravelPlanUpdateUseCaseError'
 import type { CommandUseCase } from '~/framework/cq-execution/usecases/CommandUseCase'
 
@@ -12,8 +12,8 @@ import type { CommandUseCase } from '~/framework/cq-execution/usecases/CommandUs
  * identity / status は編集しない。Transport / Vue API は concrete implementation へ持ち込まない。
  */
 class TravelPlanUpdateUseCase implements CommandUseCase<
-  [planId: TravelPlanId, input: TravelPlanInput],
-  TravelPlan
+    [planId: TravelPlanId, input: TravelPlanUpdateInput],
+    TravelPlan
 > {
 
   public constructor(private readonly repository: TravelPlanRepository) {}
@@ -25,16 +25,16 @@ class TravelPlanUpdateUseCase implements CommandUseCase<
    *
    * @throws TravelPlanUpdateUseCaseError 入力が不正、または保存に失敗した場合。
    */
-  public async execute(planId: TravelPlanId, input: TravelPlanInput): Promise<TravelPlan> {
+  public async execute(planId: TravelPlanId, input: TravelPlanUpdateInput): Promise<TravelPlan> {
     try {
-      const { placeIdsToVisit, ...content } = input
+      const { visits, ...content } = input
       const title = TravelPlanTitle.parse(input.title)
-      TravelPlan.assertUniquePlaces(placeIdsToVisit)
+      TravelPlan.assertUniquePlaces(visits.map(visit => visit.placeId))
 
       return await this.repository.update(
-        planId,
-        { ...content, title },
-        placeIdsToVisit,
+          planId,
+          { ...content, title },
+          visits,
       )
     }
     catch (error) {
@@ -48,10 +48,9 @@ class TravelPlanUpdateUseCase implements CommandUseCase<
  * 呼び出しごとに UseCase を生成し、Vue DI はこの取得境界だけで使用する。
  */
 export function useTravelPlanUpdateUseCase(): CommandUseCase<
-  [planId: TravelPlanId, input: TravelPlanInput],
-  TravelPlan
+    [planId: TravelPlanId, input: TravelPlanUpdateInput],
+    TravelPlan
 > {
-
   const repository = useTravelPlanRepository()
   return new TravelPlanUpdateUseCase(repository)
 }

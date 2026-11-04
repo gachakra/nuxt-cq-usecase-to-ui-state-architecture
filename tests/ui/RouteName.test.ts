@@ -14,6 +14,7 @@ const explicitRoutes = [
   { name: RouteName.TravelPlanCreate, page: 'app/ui/pages/travel-plans/new.vue' },
   { name: RouteName.TravelPlanDetail, page: 'app/ui/pages/travel-plans/[id]/index.vue' },
   { name: RouteName.TravelPlanEdit, page: 'app/ui/pages/travel-plans/[id]/edit.vue' },
+  { name: RouteName.TravelPlanBudget, page: 'app/ui/pages/travel-plans/[id]/budget.vue' },
 ] as const
 
 describe('RouteName', () => {
@@ -30,7 +31,8 @@ describe('RouteName', () => {
     const source = readFileSync(resolve(page), 'utf8')
 
     expect(source).toContain('definePageMeta({')
-    expect(source).toContain("name: '" + name + "'")
+    // 値の列揃えによる空白幅に依存せず、静的な route name を照合する。
+    expect(source).toMatch(new RegExp("name:\\s*'" + name + "'"))
   })
 
   it('removes the legacy edit route entirely', () => {

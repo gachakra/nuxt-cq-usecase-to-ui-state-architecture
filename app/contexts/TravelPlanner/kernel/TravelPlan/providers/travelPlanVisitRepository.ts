@@ -12,9 +12,9 @@ const TravelPlanVisitRepositoryKey: InjectionKey<TravelPlanVisitRepository> = Sy
  * 現在の app / SSR request の Repository binding。UseCase / Query state の lifetime は所有しない。
  */
 export function registerTravelPlanVisitRepository(
-  vueApp: App,
-  publicConfig: PublicRuntimeConfig,
-  repository: TravelPlanVisitRepository = createTravelPlanVisitRepository(publicConfig),
+    vueApp: App,
+    publicConfig: PublicRuntimeConfig,
+    repository: TravelPlanVisitRepository = createTravelPlanVisitRepository(publicConfig),
 ): void {
   vueApp.provide(TravelPlanVisitRepositoryKey, repository)
 }
