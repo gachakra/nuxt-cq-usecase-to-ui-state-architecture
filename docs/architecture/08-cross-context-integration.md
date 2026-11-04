@@ -103,7 +103,7 @@ Logging / tracing / metrics 等は Domain / Application UseCase から 外部サ
 
 ## Analytics Tracking（分析対象の記録）
 
-`Analytics/kernel/Tracking/` は、UI が観測した操作の計測語彙と記録方針を所有する。旅行プラン作成画面は setup で `useTracking()` を取得し、次の二つの Operation を使う。
+`Analytics/kernel/Tracking/` は、UI が観測した操作やQuery dataの利用可能性に関する計測語彙と記録方針を所有する。各Pageはsetupで `useTracking()` を取得し、次の目的別Operationを利用する。
 
 | Operation | 記録時点 |
 | --- | --- |
