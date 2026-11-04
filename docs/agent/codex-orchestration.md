@@ -244,7 +244,7 @@ Developer の公開経路は `cdx-develop*` に統一しました。旧 `cdx-dev
 独立した従来の Codex チャットでは、開始時の役割を固定します。**Coordinator 運用に限り、明示的に委譲した役割に応じて専用経路を呼び分けます。** Coordinator 自身に任意の Bot なりすまし権限を与える設計ではありません。
 
 - GitHub App Private Key を Agent に渡さず、Actions Secrets だけで管理する。
-- Commit / Push は、**対象 PR ごとにユーザーの明示的な許可**を必要とする。相談や実装依頼だけでは許可と見なさない。
+- Commit / Push は、**対象 PR ごとにユーザーの明示的な許可**を必要とする。CoordinatorへのTask単位の一括委任により、対象の既存PRまたは明示的に含まれる最初のPRについて**事前に成立した許可も含む**。相談や単なる実装依頼だけでは許可と見なさず、別Task・追加PR・委任範囲外へ拡張しない。
 - Workflow が対象 PR / Branch / HEAD SHA と許可済み Operation を検証する。Merge、APPROVE、REQUEST_CHANGES、任意 API 書き込みは追加しない。
 - Bot の操作が失敗しても、別 identity や個人 token へ勝手に切り替えない。
 - Designer 用 Workflow は `.github/`、`.codex/`、`scripts/`、ルート `AGENTS.md`、`docs/agent/` への**直接の Patch Publication**を拒否する。ただし、同一 Repository・Base `main`・期待 Head SHA 固定の `update-branch` Named Operation で最新 `main` を取り込むことは許可する。GitHub Operations の契約（`github-operations.md`）に従い、通常の保護パス検査は解除しない。
