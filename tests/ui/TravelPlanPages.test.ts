@@ -26,7 +26,7 @@ import { TravelPlanTitle } from '~/contexts/TravelPlanner/kernel/TravelPlan/doma
 import { TravelPlanContentForm } from '~/contexts/TravelPlanner/kernel/TravelPlan/presentation/view-models/TravelPlanContentForm'
 import { registerTravelPlanRepository } from '~/contexts/TravelPlanner/kernel/TravelPlan/providers/travelPlanRepository'
 import { Loggers } from '~/support/Logging/Loggers'
-import OverviewPage from '~/ui/pages/index.vue'
+import HomePage from '~/ui/pages/index.vue'
 import ListPage from '~/ui/pages/travel-plans/index.vue'
 import CreatePage from '~/ui/pages/travel-plans/new.vue'
 import DetailPage from '~/ui/pages/travel-plans/[id]/index.vue'
@@ -176,10 +176,7 @@ beforeEach(() => {
               place: places.find(place => place.id === visit.placeId)!,
           })),
       })),
-      rename: vi.fn(async (_id, title) => {
-        stored = TravelPlan.create({ ...stored, title })
-        return TravelPlan.create(stored)
-      }),
+      rename: vi.fn(),
       update: vi.fn(async (
           _id,
           content,
@@ -262,7 +259,7 @@ function lastErrorMessage(): string {
 
 describe('操作可否と handler guard', () => {
   it.each([
-    ['Overview', OverviewPage], ['Edit', EditPage], ['Create', CreatePage],
+    ['Edit', EditPage], ['Create', CreatePage],
   ] as const)('%s の通常表示では不要な常設 refresh / retry を提供しない', async (_label, component) => {
     const page = mountPage(component)
     await flushPromises()
@@ -394,33 +391,25 @@ describe('操作可否と handler guard', () => {
     expect(findButton(page, '保存する').element.disabled).toBe(true)
     expect(page.get('[role="alert"]').text()).toContain('旅行プランの読み込みに失敗しました。')
   })
+})
 
-  it('Overview の空タイトルは直接 submit でも送信せず、有効な再入力後も同一 tick の多重保存を止める', async () => {
-    const page = mountPage(OverviewPage)
-    await flushPromises()
-    await page.get('#plan-title').setValue('   ')
-    expect(findButton(page, '保存する').element.disabled).toBe(true)
-    await page.get('.rename-form').trigger('submit')
-    expect(repository.rename).not.toHaveBeenCalled()
+describe('Home', () => {
+  it('固定プランの取得や編集に依存せず、新規作成と一覧へのリンクを表示する', () => {
+    const page = mount(HomePage, {
+        global: { stubs: { RouterLink: RouterLinkStub } },
+    })
+    pages.push(page)
 
-    const save = Promise.withResolvers<TravelPlanWithPlaces>()
-    vi.mocked(repository.rename).mockImplementationOnce(() => save.promise)
-    await page.get('#plan-title').setValue('保存したい名前')
-    const form = page.get('.rename-form')
-    form.element.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
-    form.element.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
-    expect(repository.rename).toHaveBeenCalledOnce()
-    await flushPromises()
-    expect(page.get<HTMLInputElement>('#plan-title').element.disabled).toBe(true)
-    expect(findButton(page, '保存中').element.disabled).toBe(true)
-    expect(page.get('dialog').text()).toBe(LoadingLabel.TravelPlanRename)
-
-    save.reject(new Error('private rename failure'))
-    await flushPromises()
-    expect(page.get<HTMLInputElement>('#plan-title').element.disabled).toBe(false)
-    expect(page.get<HTMLInputElement>('#plan-title').element.value).toBe('保存したい名前')
-    expect(findButton(page, '保存する').element.disabled).toBe(false)
-    expect(notifications.success).not.toHaveBeenCalled()
+    const links = page.findAllComponents(RouterLinkStub)
+    expect(links).toHaveLength(2)
+    const [create, list] = links
+    expect(create.text()).toBe('新しいプランを作成')
+    expect(create.props('to')).toEqual({ name: RouteName.TravelPlanCreate })
+    expect(list.text()).toContain('すべての旅行プランを見る')
+    expect(list.props('to')).toEqual({ name: RouteName.TravelPlanList })
+    expect(page.get('h2').text()).toBe('旅のつづき')
+    expect(page.find('form, dialog, [role="alert"]').exists()).toBe(false)
+    expect(useAsyncData).not.toHaveBeenCalled()
   })
 })
 
@@ -1712,51 +1701,5 @@ describe('TravelPlan の実ページにおける取得・編集 lifecycle', () =
       await page.get('form.edit-form').trigger('submit')
       expect(repository.update).not.toHaveBeenCalled()
     }
-  })
-
-  it('overview の failure state を edit に持ち込まず、独立した Query で Form を初期化する', async () => {
-    vi.mocked(repository.find).mockRejectedValueOnce(new Error('overview の取得失敗'))
-    const overview = mountPage(OverviewPage)
-    await flushPromises()
-    expect(overview.get('[role="alert"]').text()).toContain('旅行プランの読み込みに失敗しました。')
-    expect(queries.get('travel-plan:overview:01a162e1-5b04-708d-b034-8f69ae651789')!.status.value).toBe('error')
-
-    const edit = mountPage(EditPage)
-    await flushPromises()
-    expect(edit.find('[role="alert"]').exists()).toBe(false)
-    expect(edit.get<HTMLInputElement>('#edit-plan-title').element.value).toBe('初期のプラン')
-    expect(queries.get('travel-plan:overview:01a162e1-5b04-708d-b034-8f69ae651789')!.status.value).toBe('error')
-    expect(queries.get('travel-plan:edit:01a162e1-5b04-708d-b034-8f69ae651789')!.status.value).toBe('success')
-    expect(repository.find).toHaveBeenCalledTimes(2)
-    expect(useAsyncData).toHaveBeenNthCalledWith(
-        1,
-        'travel-plan:overview:01a162e1-5b04-708d-b034-8f69ae651789',
-        expect.any(Function),
-        expect.objectContaining({ immediate: true }),
-    )
-    expect(useAsyncData).toHaveBeenNthCalledWith(
-        2,
-        'travel-plan:edit:01a162e1-5b04-708d-b034-8f69ae651789',
-        expect.any(Function),
-        expect.objectContaining({ immediate: true }),
-    )
-  })
-
-  it('overview で Rename した後、edit 入場時に最新値を取得して Form を構築する', async () => {
-    const overview = mountPage(OverviewPage)
-    await flushPromises()
-    await overview.get('#plan-title').setValue('Rename 後のプラン')
-    await overview.get('form.rename-form').trigger('submit')
-    await flushPromises()
-    expect(repository.rename).toHaveBeenCalledOnce()
-    expect(notifications.success).toHaveBeenCalledExactlyOnceWith('プラン名を保存しました。')
-    expect(repository.find).toHaveBeenCalledTimes(2)
-
-    const edit = mountPage(EditPage)
-    await flushPromises()
-    expect(repository.find).toHaveBeenCalledTimes(3)
-    expect(edit.get<HTMLInputElement>('#edit-plan-title').element.value).toBe('Rename 後のプラン')
-    expect(edit.find('[role="alert"]').exists()).toBe(false)
-    expect(queries.get('travel-plan:edit:01a162e1-5b04-708d-b034-8f69ae651789')!.data).not.toBe(queries.get('travel-plan:overview:01a162e1-5b04-708d-b034-8f69ae651789')!.data)
   })
 })

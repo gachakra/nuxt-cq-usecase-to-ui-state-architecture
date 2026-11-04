@@ -87,9 +87,9 @@ TravelPlannerの現行Visual Identityを維持する。特に、現在の**山�
 
 
 
-### 2.1 Homeの提案Navigation（現行Codeでは未実装）
+### 2.1 Homeの実装前に提案したNavigation
 
-この図は**提案するNavigation**であり、現行mainで実装済みとは扱わない。Create成功の後続Navigationは現行の契約を維持する。
+この図は実装前に提案したHomeの導線を示す。実装後のコードに対応する図は [DESIGN.md](../../DESIGN.md#コードで確認できる主要なpage-navigation) を参照。Create成功後の遷移は既存の契約に従う。
 
 ```mermaid
 flowchart TD

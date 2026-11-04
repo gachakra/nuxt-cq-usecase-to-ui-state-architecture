@@ -122,8 +122,7 @@ a {
 }
 
 .hero h1,
-.section-heading h2,
-.plan-card h2 {
+.section-heading h2 {
   font-family: 'Noto Serif JP', serif;
   font-weight: 500;
 }
@@ -196,24 +195,30 @@ a {
 
 .text-button:hover { color: var(--ink); }
 
-.plan-card {
+.home-journey {
   background: var(--paper);
   border: 1px solid var(--line);
   border-radius: 20px;
   display: grid;
-  grid-template-columns: minmax(280px, 0.86fr) 1.14fr;
+  grid-template-areas: "illustration content";
+  grid-template-columns: minmax(280px, 0.86fr) minmax(0, 1.14fr);
   min-height: 450px;
   overflow: hidden;
 }
 
-.plan-card__visual {
+.home-journey__visual {
+  align-self: stretch;
+  /* 旧カードの表示比率を保ち、隣のテキスト量にイラストの高さを依存させない。 */
+  aspect-ratio: 22 / 25;
   background: #aebfaf;
+  grid-area: illustration;
   min-height: 420px;
   overflow: hidden;
   position: relative;
+  width: 100%;
 }
 
-.plan-card__visual::after {
+.home-journey__visual::after {
   background: linear-gradient(180deg, transparent 55%, rgba(36, 57, 47, 0.24));
   content: '';
   inset: 0;
@@ -253,23 +258,41 @@ a {
   width: 105%;
 }
 
-.destination-stamp {
-  bottom: 24px;
-  color: white;
-  font-family: 'Noto Serif JP', serif;
-  font-size: 0.9rem;
-  letter-spacing: 0.15em;
-  position: absolute;
-  right: 26px;
-  z-index: 1;
+.home-journey__content {
+  align-self: center;
+  grid-area: content;
+  padding: clamp(28px, 5vw, 58px);
 }
 
-.plan-card__content { padding: clamp(28px, 5vw, 58px); }
+.home-journey__content .section-heading { margin-bottom: 12px; }
 
-.eyebrow-row {
+.home-journey__description {
+  color: var(--ink-soft);
+  line-height: 1.8;
+  margin: 0 0 12px;
+}
+
+.home-create-link {
+  margin-top: 24px;
+  min-height: 44px;
+}
+
+.home-create-link:hover { background: var(--moss-dark); }
+
+.home-journey__link {
   align-items: center;
-  display: flex;
-  justify-content: space-between;
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  min-height: 44px;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.home-create-link:focus-visible,
+.home-journey__link:focus-visible {
+  outline: 2px solid var(--moss-dark);
+  outline-offset: 4px;
 }
 
 .eyebrow { color: var(--coral); }
@@ -280,66 +303,6 @@ a {
   color: var(--moss-dark);
   font-size: 0.72rem;
   padding: 6px 10px;
-}
-
-.plan-card h2 {
-  font-size: clamp(1.9rem, 4vw, 3.1rem);
-  line-height: 1.35;
-  margin: 24px 0 8px;
-}
-
-.date-range {
-  color: var(--ink-soft);
-  margin: 0;
-}
-
-.highlight-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  list-style: none;
-  margin: 28px 0 34px;
-  padding: 0;
-}
-
-.highlight-list li {
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  font-size: 0.78rem;
-  padding: 7px 11px;
-}
-
-.rename-form {
-  border-top: 1px solid var(--line);
-  padding-top: 28px;
-}
-
-.rename-form label {
-  display: block;
-  font-size: 0.78rem;
-  font-weight: 600;
-  margin-bottom: 10px;
-}
-
-.rename-form__controls {
-  display: flex;
-  gap: 10px;
-}
-
-.rename-form input {
-  background: var(--cream);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  color: var(--ink);
-  min-width: 0;
-  outline: none;
-  padding: 13px 14px;
-  width: 100%;
-}
-
-.rename-form input:focus {
-  border-color: var(--moss);
-  box-shadow: 0 0 0 3px rgba(82, 109, 92, 0.12);
 }
 
 .ui-button {
@@ -411,18 +374,6 @@ a {
   width: 20px;
 }
 
-.plan-skeleton {
-  align-items: center;
-  background: var(--paper-deep);
-  flex-direction: column;
-  gap: 16px;
-  border-radius: 20px;
-  color: var(--ink-soft);
-  display: flex;
-  justify-content: center;
-  min-height: 450px;
-}
-
 .flow-strip {
   align-items: center;
   color: var(--ink-soft);
@@ -467,9 +418,18 @@ a {
     padding: 20px 0 0;
   }
 
-  .plan-card { grid-template-columns: 1fr; }
+  .home-journey {
+    grid-template-areas:
+      "content"
+      "illustration";
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+  }
 
-  .plan-card__visual { min-height: 300px; }
+  .home-journey__visual {
+    aspect-ratio: auto;
+    min-height: 300px;
+  }
 
   .flow-strip {
     align-items: flex-start;
@@ -500,8 +460,6 @@ a {
     flex-direction: column;
     gap: 12px;
   }
-
-  .rename-form__controls { flex-direction: column; }
 
   .site-footer {
     flex-direction: column;

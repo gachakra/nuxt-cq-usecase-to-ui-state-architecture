@@ -6,7 +6,6 @@ import { registerPlaceRepository } from '~/contexts/TravelPlanner/kernel/Place/p
 import { registerTravelPlanRepository } from '~/contexts/TravelPlanner/kernel/TravelPlan/providers/travelPlanRepository'
 import { registerTravelPlanVisitRepository } from '~/contexts/TravelPlanner/kernel/TravelPlan/providers/travelPlanVisitRepository'
 import { Toast } from '~/ui/support/feedback/Toast'
-import OverviewPage from '~/ui/pages/index.vue'
 import ListPage from '~/ui/pages/travel-plans/index.vue'
 import PlacePage from '~/ui/pages/places/index.vue'
 import DetailPage from '~/ui/pages/travel-plans/[id]/index.vue'
@@ -48,7 +47,7 @@ vi.mock('vue-router', async () => {
 
 describe('TravelPlanner の Query failure SSR', () => {
   it.each([
-    ['Overview', OverviewPage], ['List', ListPage], ['Place', PlacePage],
+    ['List', ListPage], ['Place', PlacePage],
     ['Detail', DetailPage], ['Edit', EditPage], ['Create', CreatePage],
   ] as const)('%s は Inline の取得不能状態を SSR で描画し、Toast は送信しない', async (_label, component) => {
     const toast: Toast = { success: vi.fn(), error: vi.fn() }

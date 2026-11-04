@@ -60,7 +60,7 @@ Page（Route 固有の UI / Orchestration）
 - Component 固有の orchestration abstraction としての `ComponentModel` は原則導入しない。親の orchestration が複雑になったら、その Scope の PageModel / WidgetModel を検討する。
 - **Overview / Details / Form / Sidebar / Header は、具体的な画面や機能の構成を指す場合、原則 Component** とする。汎用的な `ModalHeader`・`FormField` 等は Part になり得る。
 
-例：`TravelPlanDetails.vue`、`TravelPlanEditForm.vue`、`TravelPlanCard.vue`、`TravelPlanVisits.vue`、`TravelPlanVisitInput.vue`。
+例：`TravelPlanDetails.vue`、`TravelPlanEditForm.vue`、`TravelPlanVisits.vue`、`TravelPlanVisitInput.vue`。
 
 `TravelPlanDetails` が「編集」操作によって表示項目を Input に切り替えても Component のままでよい。Form も表示・入力を担う Component であり、Interaction の存在だけでは Widget にならない。
 
@@ -88,7 +88,7 @@ TravelPlanDeleteModal.vue        [Widget]
 ここで `Modal.vue` 自体は汎用 Part、削除対象と確認フローに意味を持つ `TravelPlanDeleteModal.vue` は Widget。開閉を親から制御されることも Widget の独立性と矛盾しない。
 
 ```text
-TravelPlanCard.vue               [Component]
+FavoritePlanCard.vue             [Component]
 └─ FavoriteToggleWidget.vue     [Widget]
    └─ Button.vue                [Part]
 ```
@@ -127,7 +127,6 @@ TravelPlanCard.vue               [Component]
 | `app/ui/parts/RefreshButton.vue` | Part | caller が対象を決める再取得 action UI |
 | `app/ui/parts/LoadingOverlay.vue` | Part | 汎用 Loading / interaction lock |
 | `app/ui/components/TravelPlanDetails.vue` | Component | Page から渡された Overview の詳細表示 |
-| `app/ui/components/TravelPlanCard.vue` | Component | Overview Page の Model / Rename Form / Action の表現 |
 | `app/ui/components/TravelPlanVisits.vue` | Component | Detail Page の訪問予定 data / state / Action の表現と local selection |
 | `app/ui/components/TravelPlanVisitInput.vue` | Component | Create / Edit Page が所有する Form / Places の入力 UI |
 | `app/ui/pages/**/*.vue` | Page | Route ごとの Orchestration |

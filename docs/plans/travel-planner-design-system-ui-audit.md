@@ -1,6 +1,7 @@
 # TravelPlanner Design System — UI Audit / Improvement Plan
 
-> **Status: Planned.** UI実装と実画面のBrowser監査は未着手。本書は [DESIGN.md](../../DESIGN.md) の設計判断を将来のUI改善へ引き継ぐ計画であり、Application Architectureの新たな正本ではない。
+> **Homeの最初の改善を実装済み。後続の改善は計画段階。**
+> 本書は [DESIGN.md](../../DESIGN.md) の設計判断を将来のUI改善へ引き継ぐ計画であり、Application Architectureの新たな正本ではない。
 
 ## 1. 目的と範囲
 
@@ -22,7 +23,7 @@
 | Edit | 保存Form、Place/Plan取得Retry、Save成功→Detail、Back→Detail |
 | Place List | 手動Refresh、Back→Plan List |
 
-[DESIGN.mdのMermaid Navigation Map](../../DESIGN.md#8-実際の-user-journey-と非同期-ux)はこの **Code-observed baseline** を図示する。矢印はNavigationとCommand成功時Navigationであり、Query Retry、失敗時の残留、未保存フォームの扱い、すべてのRoute/Edgeを表す完全なグラフではない。
+[DESIGN.mdのMermaid Navigation Map](../../DESIGN.md#8-実際の-user-journey-と非同期-ux)はこの **Code-observed baseline** とPR #77で実装したHomeの導線を図示する。矢印はNavigationとCommand成功時Navigationであり、Query Retry、失敗時の残留、未保存フォームの扱い、すべてのRoute/Edgeを表す完全なグラフではない。
 
 ## 3. Auditの成果物
 
@@ -102,9 +103,9 @@ P1/P2/P3は着手の優先順位であり、実測した不具合Severityでは�
 
 **実装用の詳細指示・検証Gate:** [PR #77 — Home UI First Slice Implementation Brief](travel-planner-home-first-slice-implementation-brief.md) を参照。Planned文書は優先順位・証拠・後続判断を所有し、短期的な実装手順・Mermaid・テスト条件はBriefへ集約する。
 
-**今回#77内で最初に実装する候補はHomeの4項目だけ。** Homeを「新しい旅を始める」「既存の旅へ戻る」入口へ整理する。現行Hero / Illustrationは変えず、新規作成は既存Create PageへのRouterLink、既存プランはListへの明確なNavigationとする。不要なHome固有Rename Command / Queryを整理しても、Domain / Rename UseCase / API自体は削除しない。実一覧Previewの新しいQueryは今回の必須範囲としない。
+HomeのHeroに「新しいプランを作成」を配置し、「旅のつづき」から既存プランの一覧へ進めるようにした。山と太陽のCSSイラストを残し、固定プランの表示とRename Formを除去した。詳細な検証条件は上記の実装指示書を参照。
 
-**受け入れ条件（Browser検証前の案）:** Create/Listへの入口が明瞭、既存RenameとCreateを誤認しない、CSS Illustrationを保持、Link Semanticsを保つ、Desktop/MobileでOverflowしない、Keyboard/Focusが適切、不要なDemo QueryのLoadingがNavigationを妨げない、CQ Execution・Analytics Tracking・Loadingの既存契約を損なわない。Browser確認事項と未検証項目を分けて報告する。
+**受け入れ条件** Create/Listへの入口が明瞭、既存RenameとCreateを誤認しない、CSS Illustrationを保持、Link Semanticsを保つ、Desktop/MobileでOverflowしない、Keyboard/Focusが適切、不要なDemo QueryのLoadingがNavigationを妨げない、CQ Execution・Analytics Tracking・Loadingの既存契約を損なわない。Browser確認事項と未検証項目を分けて報告する。
 
 ### 8.2 Designerの実装開始前Preflight
 

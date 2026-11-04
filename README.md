@@ -621,13 +621,13 @@ TravelPlanHttpApi
 → TravelPlanRepository を直接実装
 → HttpApiClient で request / response を検証して HTTP API へ接続
 
-app/ui/pages/index.vue
-→ useTravelPlanFindUseCase / useTravelPlanRenameUseCase
+app/ui/pages/travel-plans/[id]/edit.vue
+→ useTravelPlanFindUseCase / useTravelPlanUpdateUseCase
 → useTravelPlanRepository
 → module-private TravelPlan UseCase
 
 Execution
-app/ui/pages/index.vue
+app/ui/pages/travel-plans/[id]/edit.vue
 → createQueryExecution / createCommandExecution
 → TravelPlan UseCase
 → provider-scoped TravelPlanRepository
@@ -659,7 +659,7 @@ Server 利用可否は各 module の runtime contract で判断する。
 旅行プランは固定 UUID v7 を持つ5件の Seed を利用し、新規作成時は Server が UUID v7 を発行します。
 ID は小文字 canonical text のみ受理し、`demo`・大文字・余分な空白・他 version は拒否します。
 
-- `/`: 既存の Overview / プラン名変更。直島の固定プランを使い、一覧への導線を持つ。
+- `/`: 新規作成と既存の旅行プラン一覧へ進める Home。
 - `/travel-plans`: SSR 対応の一覧。旅行開始日昇順、同日は ID 順で表示する。
 - `/travel-plans/new`: 未保存 Create Form。成功した invocation の発行済み ID で詳細へ SPA 遷移する。
 - `/travel-plans/:id`: 読み取り専用の詳細。一覧・編集へ移動できる。

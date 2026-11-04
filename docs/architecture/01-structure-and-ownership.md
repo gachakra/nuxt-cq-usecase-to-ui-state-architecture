@@ -124,15 +124,13 @@ DateTimes.parseYmdAsUtcDate(value)
 DateTimes.differenceInUtcCalendarDays(start, end)
 → UTC 暦日の日数差を返す。同日0、逆順は負数。入力 Date は変更しない
 
-TravelPlanCard の schedule
-→ 開始日を含める +1、日本語の「N日間」、日付範囲の区切り・表示形式は UI が所有する
+TravelPlanDetailOverview の startDateLabel / endDateLabel
+→ 詳細画面向けに YYYY-MM-DD の表示を選ぶ責務は Presentation が所有する
 ```
 
 年月日用の UTC Date は計算・表示のための表現であり、地域における実際の開始時刻を定義しない。
 `DateTimes` の1日分の milliseconds 定数は UTC 暦日計算の内部に閉じ、地域の local day が常に24時間であるとは扱わない。
-現在の共通月日表示は `app/ui/support/formatters/UtcMonthDayFormatter.ts` に配置している。
-`ja-JP`・月日表示・UTC を一箇所で固定し、アプリの表示方針として各 Widget が再利用する。
-この UI 専用 Formatter は `app/ui/support/formatters/` が所有し、汎用の日付計算・形式検証を所有する `app/support/DateTime/` と分ける。
+UI 専用の表示形式を共通化する場合は、汎用の日付計算・形式検証を所有する `app/support/DateTime/` と分ける。
 
 **Support 化を複数箇所での利用まで待つ必要はないが、初回から必ず抽出する義務もない。**
 単なる重複削減や予測だけで巨大な Utility Namespace / generic framework を先行構築せず、

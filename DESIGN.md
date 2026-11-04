@@ -209,18 +209,21 @@ Apple HIG と Material Design 3 の外観・ルールを、文脈なく混合し
 - 取得に失敗してから回復する
 - 未保存入力がある状態で Navigation / Retry を行う
 
-### 現行コードで確認できる主要なPage Navigation（Auditの初期Baseline）
+### コードで確認できる主要なPage Navigation
 
-以下はTravelPlannerのPageコードから読み取れる**主な画面遷移の抜粋**です。2026-10-29時点の`main`を基準とした**静的な観察結果**であり、全ての利用者経路、UIの完成度、実Browserでの動作確認、将来の理想的なFlowを保証するものではありません。
+以下はTravelPlannerのPageコードから読み取れる**主な画面遷移の抜粋**です。2026-10-29時点のAudit Baselineに、PR #77で実装したHomeの導線を加えた**コード上の観察結果**です。
 
 ```mermaid
 flowchart TD
+    H["Home"]
     L["Plan List"]
     C["Create"]
     D["Detail"]
     E["Edit"]
     P["Place List"]
 
+    H -->|"新しいプランを作成"| C
+    H -->|"すべての旅行プランを見る"| L
     L -->|"新規作成"| C
     L -->|"プラン選択"| D
     C -->|"作成成功"| D
@@ -233,7 +236,7 @@ flowchart TD
     P -->|"戻る"| L
 ```
 
-**図の範囲:** 矢印はPage NavigationとCommand成功時のNavigationを示し、QueryのRetry、Detail内のVisit追加・削除、Home、Error時の滞留、Form離脱確認は省略しています。`Create → Detail` と `Edit → Detail` はCommand成功後のNavigationです。**「戻る」は既存Linkの意味を記述したもので、未保存入力を破棄するCancel仕様を確定したものではありません。**
+**図の範囲:** 矢印はPage NavigationとCommand成功時のNavigationを示し、QueryのRetry、Detail内のVisit追加・削除、Error時の滞留、Form離脱確認は省略しています。`Create → Detail` と `Edit → Detail` はCommand成功後のNavigationです。**「戻る」は既存Linkの意味を記述したもので、未保存入力を破棄するCancel仕様を確定したものではありません。**
 
 このBaselineを起点に、Navigation / Page Header / Action Priority / Back・Cancel・Save / Responsive / Focus等を実画面で監査します。将来の改善でFlowを変更した場合は、対応する図・本文・[UI Audit Plan](docs/plans/travel-planner-design-system-ui-audit.md)の判断を同期します。図だけでUser Flowの例外やApplication Semanticsを定義しません。
 
