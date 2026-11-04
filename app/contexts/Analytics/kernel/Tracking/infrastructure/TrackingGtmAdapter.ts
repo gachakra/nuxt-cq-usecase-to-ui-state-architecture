@@ -37,8 +37,8 @@ const gtmEventNames = {
 export class TrackingGtmAdapter implements TrackingAdapter {
 
   constructor(
-    private readonly dataLayer: GtmDataLayer,
-    private readonly isTrackingAllowed: () => boolean,
+      private readonly dataLayer: GtmDataLayer,
+      private readonly isTrackingAllowed: () => boolean,
   ) {}
 
   record(event: TrackingEvent): void {

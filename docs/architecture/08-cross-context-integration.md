@@ -119,7 +119,7 @@ Logging / tracing / metrics 等は Domain / Application UseCase から 外部サ
 
 公開 Operation は best-effort で、Adapter の同期例外と返却された Promise の rejection を Tracking 内部で隔離する。元の Command・Toast・Navigation は記録結果を待たずに進む。
 
-Client plugin は Nuxt `runtimeConfig.public.trackingAdapter` により `in-memory`（既定）または `gtm` を選び、Vue app instance ごとに Tracking を登録する。`NUXT_PUBLIC_TRACKING_ADAPTER` のサンプルは `.env.example` を参照。InMemory Adapter は `Analytics/kernel/Tracking/infrastructure/` に置き、種類別の件数のみを app のメモリに保持する。SSRと未登録clientはno-op。GTM Adapterは既存 `window.dataLayer` を再利用するが、GTM Container Scriptを自動読み込みしない。
+Client plugin は Nuxt `runtimeConfig.public.trackingAdapter` により `in-memory`（既定）または `gtm` を選び、Vue app instance ごとに Tracking を登録する。`NUXT_PUBLIC_TRACKING_ADAPTER` のサンプルは `.env.example` を参照。InMemory Adapter は `Analytics/kernel/Tracking/infrastructure/` に置き、種類別の件数のみを app のメモリに保持する。SSRと未登録clientはno-op。GTM Adapterは同意判定を通過した記録時に限り、既存 `window.dataLayer` を再利用する（未定義ならその時点で生成）。同意がない状態ではGetter/Setterにも触れず、取得・初期化・pushの例外はTrackingのno-throw境界で隔離する。GTM Container Scriptを自動読み込みしない。
 
 GTMへのpushは開発環境で明示的に `NUXT_PUBLIC_TRACKING_GTM_DEMO_CONSENT=true` とした**擬似同意デモ**に限る。既定のfalseとproduction buildでは、`gtm`を選んでもイベントをpushしない。設定値は**実際のユーザー同意ではない**ため、本番で送るには同意管理・GTM Consent Mode・Tag/Triggerを別Sliceとして設計する必要がある。いずれのAdapterにもPlan ID・User ID・フォーム内容を渡さない。
 
