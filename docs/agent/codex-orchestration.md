@@ -142,6 +142,12 @@ Git Blob Transport の実 E2E（Blob Upload → Dispatch → Bot Commit / Push�
 
 すべてのタスクに3 Agent 全員を参加させません。単純な作業に不要な委譲を増やさず、重要な独立性・検証は省略しない方針です。
 
+### CoordinatorへのTask単位の一括委任
+
+ユーザーがCoordinatorへ、特定Taskを**実装・検証からCommit / Push・PR作成／更新・Independent Review・指摘修正／再Review・完了報告まで一括して進める**と明示した場合は、既存のGitHub公開契約で許可された**対象Task・PR・Operationの範囲内**で、各段階のユーザー確認を繰り返さずに委譲・遂行する。Coordinatorは実行するAgentを明示し、GitHub書込みは各Roleの承認済み専用Bot / Workflowに委ねる。Coordinator自身に新たなWrite Identityを付与しない。単にCoordinatorへ相談・実装を依頼しただけでは一括公開許可は成立せず、独立Developerの段階的確認も変更しない。
+
+対象PRが未定でも、委任されたTaskで最初に作成するPRを公開対象として含むことが明示されていれば、そのPRでの指摘修正・再Commit / Pushまで継続できる。**別Task・追加PR・重要な設計方針／Scopeの変更**、独立した許可が必要なSecret実値の確認・Sandbox権限拡大等は自動的に含めない。解消不能なBlockerや重要なArchitect判断はユーザーへ戻す。**Merge / APPROVEを委任から推定しない**（現行の操作権限・経路で未対応のOperationも許可済みと扱わない）。明示された「投稿しない」指示は公開後にも適用範囲を尊重し、後段のLocal Review → Publication規則を優先する。
+
 ### 初回レビュー可能時の自動 Ready 化
 
 通常のdevelopment taskでは、**初回のレビュー可能な成果物（実装・文書・設定・設計提案など）をPRに反映し、Reviewerに評価してもらえると判断した時点**で、Coordinatorは追加のユーザー承認を求めずDraft PRをReady for reviewへ変更する。実装前でも、具体的な設計・文書案そのものがレビュー可能ならReadyにできる。未決事項があるだけではDraftを維持しない。レビュー可能な案をまだ形成していない事前議論はDraftでよい。Readyは初回Reviewの開始条件であり、指摘の解消・最終Review・Merge判断まで終わった状態を意味しない。
