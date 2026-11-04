@@ -28,7 +28,7 @@ Developer は Home の Execution、日付 Formatter の復元、Place ID と Ass
 ユーザーの参考画像から、Header、Hero、新規作成、旅のつづき、一覧リンクの順序と横長カードの配置を採る。Michi のロゴ、Cream / Moss / Coral、書体、背景、山と太陽の CSS Illustration は現行の表現を使う。
 
 - Header から Home、プラン一覧、場所一覧へ移動できる。Hero の見出しに山と太陽を添え、その下の「新しい旅をはじめる」に横幅のある Create Link を置く。
-- 「旅のつづき」は一覧と同じ取得結果の順序で最大2件を表示する。現行の HTTP 実装では開始日昇順、同日は ID 順。最終更新時刻による並び替えは要件に含まれない。
+- 「旅のつづき」は既存の一覧 API から全件を取得し、開始日昇順、同日は ID 昇順の先頭2件までを表示する。開始日や終了日が過去のプランも含む。表示の優先付けと取得量の後続判断は [UI Audit §8.2](travel-planner-design-system-ui-audit.md#82-未実装と後続判断) に記載する。
 - Home と Plan List は同じ `TravelPlanListCard.vue` を使う。カードは受け取ったプランのタイトル、日程、目的地、状態、装飾用 Illustration と Detail への Link を描画する。取得、再試行、件数、並び順は各 Page が所有する。
 - Home の取得中・取得失敗・0件はそれぞれ区別する。取得中と失敗の影響はプレビューに留める。失敗時は局所 Retry、0件時は Create Link を示す。「すべてのプランを見る」はどの状態でも使える。
 
