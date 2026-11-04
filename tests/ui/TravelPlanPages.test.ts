@@ -6,6 +6,8 @@ import type { VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { App, Component, ComputedRef, ShallowRef } from 'vue'
 
+import { TrackingEvent } from '~/contexts/Analytics/kernel/Tracking/TrackingEvent'
+import { registerTracking } from '~/contexts/Analytics/kernel/Tracking/useTracking'
 import type { TravelPlanWithPlaces } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlanWithPlaces'
 import { TravelPlan } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlan'
 import type { Place } from '~/contexts/TravelPlanner/kernel/Place/domain/entities/Place'
@@ -140,9 +142,11 @@ const places: readonly Place[] = [
 ]
 const pages: VueWrapper[] = []
 const notifications: Toast = { success: vi.fn(), error: vi.fn() }
+const recordTracking = vi.fn<() => void | Promise<void>>()
 
 beforeEach(() => {
   vi.clearAllMocks()
+  recordTracking.mockReset()
   vi.spyOn(Loggers, 'error').mockImplementation(() => undefined)
   vi.spyOn(Loggers, 'debug').mockImplementation(() => undefined)
   queries.clear()
@@ -217,6 +221,7 @@ function mountPage(page: Component): VueWrapper {
           plugins: [{
               install(app: App) {
                 Toast.register(app, notifications)
+                registerTracking(app, { record: recordTracking })
                 registerTravelPlanRepository(
                     app,
                     {},
@@ -486,6 +491,36 @@ describe('TravelPlan List / Create Page', () => {
     expect(queries.get('travel-plan:list')!.data.value).toEqual([])
   })
 
+  it('Place一覧のdataをclientで観測し、refreshの更新でも記録するが失敗を成功扱いしない', async () => {
+    const page = mountPage(PlacePage)
+    await flushPromises()
+    expect(recordTracking).toHaveBeenCalledExactlyOnceWith(TrackingEvent.PlaceListDataObserved)
+
+    vi.mocked(placeRepository.list).mockResolvedValueOnce([...places])
+    await findButton(page, '場所の一覧を更新').trigger('click')
+    await flushPromises()
+    expect(recordTracking.mock.calls).toEqual([
+      [TrackingEvent.PlaceListDataObserved],
+      [TrackingEvent.PlaceListDataObserved],
+    ])
+
+    vi.mocked(placeRepository.list).mockRejectedValueOnce(new Error('query failure'))
+    await findButton(page, '場所の一覧を更新').trigger('click')
+    await flushPromises()
+    expect(recordTracking).toHaveBeenCalledTimes(2)
+  })
+
+  it('場所一覧リンクをクリックしたときだけ記録し、表示だけでは記録しない', async () => {
+    const page = mountPage(ListPage)
+    await flushPromises()
+    expect(recordTracking).not.toHaveBeenCalled()
+    const link = page.findAllComponents(RouterLinkStub)
+        .find(candidate => (candidate.props('to') as { name?: string }).name === 'place-list')
+    expect(link).toBeDefined()
+    await link!.trigger('click')
+    expect(recordTracking).toHaveBeenCalledExactlyOnceWith(TrackingEvent.PlaceListLinkClicked)
+  })
+
   it('List の失敗を安全に表示し、Retry 復旧後に Detail の named route を持つ', async () => {
     vi.mocked(repository.list).mockRejectedValueOnce(new Error('internal list failure'))
     const page = mountPage(ListPage)
@@ -519,12 +554,27 @@ describe('TravelPlan List / Create Page', () => {
     await page.get('form.create-form').trigger('submit')
     expect(repository.create).not.toHaveBeenCalled()
     expect(repository.find).not.toHaveBeenCalled()
+    expect(recordTracking).not.toHaveBeenCalled()
     await fillCreate(page)
     expect(findButton(page, '作成する').element.disabled).toBe(false)
     await findButton(page, 'ハイライトを追加').trigger('click')
     expect(findButton(page, '作成する').element.disabled).toBe(true)
     await page.get('#create-highlight-0').setValue('美術館')
     expect(findButton(page, '作成する').element.disabled).toBe(false)
+  })
+
+  it('作成フォームで訪問予定が追加されたときだけ記録しPlace IDは渡さない', async () => {
+    const page = mountPage(CreatePage)
+    await flushPromises()
+    expect(findButton(page, '訪問予定に追加').element.disabled).toBe(true)
+    expect(recordTracking).not.toHaveBeenCalled()
+    await page.get('#visit-place').setValue(places[0]!.id)
+    expect(findButton(page, '訪問予定に追加').element.disabled).toBe(false)
+    await findButton(page, '訪問予定に追加').trigger('click')
+    expect(page.get('[aria-label="訪問予定"]').text()).toContain(places[0]!.name)
+    expect(recordTracking).toHaveBeenCalledExactlyOnceWith(TrackingEvent.PlanCreateVisitAdded)
+    expect(findButton(page, '訪問予定に追加').element.disabled).toBe(true)
+    expect(repository.create).not.toHaveBeenCalled()
   })
 
   it('Create pending 中の二重 submit を停止し、その invocation の ID へ移動する', async () => {
@@ -538,12 +588,14 @@ describe('TravelPlan List / Create Page', () => {
     await page.get('form.create-form').trigger('submit')
     expect(repository.create).toHaveBeenCalledOnce()
     expect(navigateTo).not.toHaveBeenCalled()
+    expect(recordTracking).toHaveBeenCalledExactlyOnceWith('planCreateRequested')
     const created = TravelPlan.create({ ...stored, id: TravelPlanId.parse('01a162e1-5b05-71f7-8d1f-cf8f4a2dc8af') })
     complete(created)
     await flushPromises()
     expect(navigateTo).toHaveBeenCalledExactlyOnceWith({ name: 'travel-plan-detail', params: { id: created.id } })
     await page.get('form.create-form').trigger('submit')
     expect(repository.create).toHaveBeenCalledOnce()
+    expect(recordTracking.mock.calls).toEqual([['planCreateRequested'], ['planCreateSucceeded']])
   })
 
   it('Create 失敗後も入力を保持し、再送成功した結果だけで Detail へ移動する', async () => {
@@ -552,6 +604,7 @@ describe('TravelPlan List / Create Page', () => {
     await fillCreate(page)
     await page.get('form.create-form').trigger('submit')
     await flushPromises()
+    expect(recordTracking).toHaveBeenCalledExactlyOnceWith('planCreateRequested')
     expect(lastErrorMessage()).not.toContain('private create failure')
     expect(page.find('[role="alert"]').exists()).toBe(false)
     expect(page.get<HTMLInputElement>('#create-plan-title').element.value).toBe('新しい旅')
@@ -561,6 +614,25 @@ describe('TravelPlan List / Create Page', () => {
     await flushPromises()
     expect(navigateTo).toHaveBeenCalledExactlyOnceWith({ name: 'travel-plan-detail', params: { id: stored.id } })
     expect(repository.create).toHaveBeenCalledTimes(2)
+    expect(recordTracking.mock.calls).toEqual([['planCreateRequested'], ['planCreateRequested'], ['planCreateSucceeded']])
+  })
+
+  it('Tracking の同期例外と非同期 rejection を隔離し、Create と成功通知・遷移を継続する', async () => {
+    recordTracking.mockImplementationOnce(() => {
+      throw new Error('tracking initialization failed')
+    })
+    recordTracking.mockRejectedValueOnce(new Error('tracking rejected'))
+    const page = mountPage(CreatePage)
+    await fillCreate(page)
+
+    await page.get('form.create-form').trigger('submit')
+    await flushPromises()
+
+    expect(repository.create).toHaveBeenCalledOnce()
+    expect(recordTracking.mock.calls).toEqual([['planCreateRequested'], ['planCreateSucceeded']])
+    expect(notifications.error).not.toHaveBeenCalled()
+    expect(notifications.success).toHaveBeenCalledExactlyOnceWith('旅行プランを作成しました。')
+    expect(navigateTo).toHaveBeenCalledExactlyOnceWith({ name: 'travel-plan-detail', params: { id: stored.id } })
   })
 })
 

@@ -25,5 +25,14 @@ export default defineNuxtConfig({
         dirs: [],
     },
 
+    runtimeConfig: {
+        public: {
+            // NUXT_PUBLIC_TRACKING_ADAPTER によって起動時に上書きできる。
+            trackingAdapter:        'in-memory',
+            // GTM 連携を試すローカル開発用の擬似同意。実際の利用者同意ではない。
+            trackingGtmDemoConsent: false,
+        },
+    },
+
     css: ['~/ui/assets/styles/main.css'],
 })

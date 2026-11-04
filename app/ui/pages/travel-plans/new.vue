@@ -3,6 +3,7 @@ import { definePageMeta, navigateTo, useHead } from '#imports'
 import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
+import { useTracking } from '~/contexts/Analytics/kernel/Tracking/useTracking'
 import { usePlaceListUseCase } from '~/contexts/TravelPlanner/kernel/Place/usecases/usePlaceListUseCase'
 import { TravelPlanContentForm } from '~/contexts/TravelPlanner/kernel/TravelPlan/presentation/view-models/TravelPlanContentForm'
 import { useTravelPlanCreateUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanCreateUseCase'
@@ -26,6 +27,7 @@ useHead({ title: '旅行プランを作成 — Michi' })
 /* ===== Dependencies ===== */
 
 const toast = Toast.use()
+const tracking = useTracking()
 
 
 /* ===== Command / Query Executions ===== */
@@ -44,12 +46,12 @@ const createCommand = createCommandExecution(useTravelPlanCreateUseCase())
 
 const form = ref(TravelPlanContentForm.new())
 
-const isCreating = computed(() => createCommand.isPending.value)
-
 const loadingLabel = useLoadingLabel({
     TravelPlanSave: [createCommand.isPending],
     PlaceFetch:     [placeQuery.isPending],
 })
+
+const isCreating = computed(() => createCommand.isPending.value)
 
 // 作成成功後は navigation 完了を待つ間も再送しない。別の完了済み flag は持たない。
 const canEdit = computed(() => (
@@ -80,12 +82,15 @@ placeQuery.watch({
 
 createCommand.watch({
     onSuccess(created) {
-    // 共通 data ref の後続上書きに依存せず、この invocation が作成した ID で移動する。
-    // Command 自体は SSR を隠蔽しないため、navigation は利用側で browser に限定する。
+      // 共通 data ref の後続上書きに依存せず、この invocation が作成した ID で移動する。
+      // Command 自体は SSR を隠蔽しないため、navigation は利用側で browser に限定する。
       if (import.meta.server) {
         return
       }
+
+      tracking.planCreateSucceeded()
       toast.success('旅行プランを作成しました。')
+
       void navigateTo({ name: RouteName.TravelPlanDetail, params: { id: created.id } })
     },
     onFailure(error) {
@@ -102,6 +107,7 @@ async function createPlan(): Promise<void> {
   if (!canCreate.value) {
     return
   }
+  tracking.planCreateRequested()
   await createCommand.execute(TravelPlanContentForm.toInput(form.value))
 }
 
@@ -114,6 +120,10 @@ async function retryPlaces(): Promise<void> {
 
 function orderDates(): void {
   form.value = TravelPlanContentForm.orderDates(form.value)
+}
+
+function onVisitAdded(): void {
+  tracking.planCreateVisitAdded()
 }
 </script>
 
@@ -212,6 +222,7 @@ function orderDates(): void {
               v-model="form.visits"
               :places="placeQuery.data.value!"
               :can-edit="canEditVisits"
+              @visit-added="onVisitAdded"
           />
           <Button
               class="create-form__submit"

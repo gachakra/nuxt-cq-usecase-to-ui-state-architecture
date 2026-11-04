@@ -6,6 +6,9 @@ Context 同士を直接依存させることを基本形にせず、**依存関�
 UI 上で複数 Context の State を組み合わせる
 → Presentation で複数 Execution を組み合わせる
 
+UI 操作や Command Completion を別 Context に通知する
+→ UI Composition が目的別の公開 Operation を呼ぶ
+
 Application Operation の成立に他 Context の能力が同期的に必要
 → Consumer-owned Port / Adapter
 
@@ -20,7 +23,7 @@ Context 間連携を一律に Event や UI 構成 に寄せない。
 
 ## Presentation composition（プレゼンテーションでの組み合わせ）
 
-複数 Context の State を同じ Page / Widget で表示・利用するだけなら、Context 依存関係 を Application layer に作らず Presentation がそれぞれの Execution を組み合わせる する。
+複数 Context の State を同じ Page / Widget で表示・利用するだけなら、Context 依存関係 を Application layer に作らず Presentation がそれぞれの Execution を組み合わせる。
 
 ```text
 TravelPlan QueryExecution
@@ -29,7 +32,7 @@ Auth State / Execution
 Page / PageModel / Widget
 ```
 
-「UI が両方を必要とする」だけで Context A → Context B 依存関係 を作らない。
+UI は、自分が観測した操作や個別 Command Completion を契機に、別 Context の目的別 Operation を呼べる。呼び出しは Page / Widget / PageModel 等の Composition が所有し、Context の Domain / UseCase 同士に依存を追加しない。実例は [Analytics Tracking](#analytics-tracking分析対象の記録) を参照。
 
 ## Synchronous Application dependency（同期的なアプリケーション依存）
 
@@ -98,20 +101,29 @@ Logging / tracing / metrics 等は Domain / Application UseCase から 外部サ
 
 詳細は [Logging and Observability](07-logging-and-observability.md) を参照。
 
+## Analytics Tracking（分析対象の記録）
+
+`Analytics/kernel/Tracking/` は、UI が観測した操作やQuery dataの利用可能性に関する計測語彙と記録方針を所有する。各Pageはsetupで `useTracking()` を取得し、次の目的別Operationを利用する。
+
+| Operation | 記録時点 |
+| --- | --- |
+| `planCreateRequested()` | 作成フォームの入力・操作可否を検証し、作成 Command を実行する直前 |
+| `planCreateSucceeded()` | 作成 Command の個別 invocation の成功を UI が観測した時点 |
+| `planCreateVisitAdded()` | 作成 Form へ訪問予定を追加した時点。未保存の編集でありServer保存成功ではない |
+| `placeListLinkClicked()` | 旅行プラン一覧から場所一覧へのリンクをクリックした時点。遷移完了ではない |
+| `placeListDataObserved()` | 場所一覧Pageで `onDataUpdated` によりClientがQuery dataを観測した時点 |
+
+作成成功の記録は `createCommand.watch({ onSuccess })` に置く。Command の集約 status に依存せず、作成に関するTrackingはSSR・hydration・mount自体では記録しない。クライアントが応答から観測した成功の件数を記録するため、Serverで確定した全作成の件数とは異なり得る。
+
+場所一覧の `placeListDataObserved()` は `listQuery.watch({ onDataUpdated })` のClient側Reactionで記録する。`onDataUpdated` は `immediate: true` のdata同期hookであり、SSR payloadからhydrateされた既存dataも通知対象となる。再取得時もdataが変化しなければ通知されないため、**API取得成功の回数・ページ表示回数・検索結果閲覧数ではない**。Server側では記録しない。
+
+公開 Operation は best-effort で、Adapter の同期例外と返却された Promise の rejection を Tracking 内部で隔離する。元の Command・Toast・Navigation は記録結果を待たずに進む。
+
+Client plugin は Nuxt `runtimeConfig.public.trackingAdapter` により `in-memory`（既定）または `gtm` を選び、Vue app instance ごとに Tracking を登録する。`NUXT_PUBLIC_TRACKING_ADAPTER` のサンプルは `.env.example` を参照。InMemory Adapter は `Analytics/kernel/Tracking/infrastructure/` に置き、種類別の件数のみを app のメモリに保持する。SSRと未登録clientはno-op。GTM Adapterは同意判定を通過した記録時に限り、既存 `window.dataLayer` を再利用する（未定義ならその時点で生成）。同意がない状態ではGetter/Setterにも触れず、取得・初期化・pushの例外はTrackingのno-throw境界で隔離する。GTM Container Scriptを自動読み込みしない。
+
+GTMへのpushは開発環境で明示的に `NUXT_PUBLIC_TRACKING_GTM_DEMO_CONSENT=true` とした**擬似同意デモ**に限る。既定のfalseとproduction buildでは、`gtm`を選んでもイベントをpushしない。設定値は**実際のユーザー同意ではない**ため、本番で送るには同意管理・GTM Consent Mode・Tag/Triggerを別Sliceとして設計する必要がある。いずれのAdapterにもPlan ID・User ID・フォーム内容を渡さない。
+
 ## Candidate Contexts（将来候補のコンテキスト）
-
-### Analytics Context（分析コンテキスト）
-
-マーケティング / プロダクト分析 を扱う Application 上の意味 が成立した場合に独立 Context として扱う。
-
-```text
-Analytics
-├─ Marketing Analytics
-├─ Event Tracking
-└─ Product Usage Tracking
-```
-
-Vendor API を UI から直接呼ぶ形にはしない。
 
 ### Observability Context（可観測性コンテキスト）
 

@@ -173,7 +173,7 @@ app/
 
 ## 3. Context boundary
 
-最上位の Domain Boundary は Context。現在の Context は `TravelPlanner`、Kernel は `TravelPlan` / `Place` / `CostEstimate`、Capability は `Budgeting`。
+最上位の Domain Boundary は Context。ここでは Context / Kernel / Capability の意味と依存規則を定める。具体的な構成例は [Structure and Ownership](../architecture/01-structure-and-ownership.md) を参照し、実在する Context / Kernel / Capability と配置は現行 Code で確認する。Context の追加のみを理由に、この節へ網羅的な一覧を追記する必要はない。
 
 ```text
 Context

@@ -23,11 +23,13 @@ app/
 
 ```text
 contexts/
-→ TravelPlanner（現在の Context。TravelPlan / Place がその Kernel）
+→ TravelPlanner（TravelPlan / Place / CostEstimate Kernel と Budgeting Capability）
+→ Analytics（Tracking Kernel）
 → Auth（将来例）
-→ Analytics（将来例）
 → ...
 ```
+
+この図は代表的な配置例であり、すべての現行Context / Kernel / Capabilityを維持する台帳ではない。実在する構成は `app/contexts/` 以下の現行Codeで確認する。
 
 分割単位はページ数、API endpoint、DB table、技術レイヤーではなく、**業務・機能上の意味のまとまり**を基準にする。
 

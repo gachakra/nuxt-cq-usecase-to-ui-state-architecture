@@ -49,7 +49,7 @@ export default defineConfig({
                   name:        'ui',
                   environment: 'node',
                   include:     ['tests/ui/**/*.test.ts'],
-                  exclude:     ['tests/ui/ToastSsr.test.ts', 'tests/ui/TravelPlannerFeedbackSsr.test.ts'],
+                  exclude:     ['tests/ui/ToastSsr.test.ts', 'tests/ui/TrackingSsr.test.ts', 'tests/ui/TravelPlannerFeedbackSsr.test.ts'],
               },
           },
           {
@@ -57,7 +57,7 @@ export default defineConfig({
               test:   {
                   name:        'ssr',
                   environment: 'node',
-                  include:     ['tests/ui/ToastSsr.test.ts', 'tests/ui/TravelPlannerFeedbackSsr.test.ts'],
+                  include:     ['tests/ui/ToastSsr.test.ts', 'tests/ui/TrackingSsr.test.ts', 'tests/ui/TravelPlannerFeedbackSsr.test.ts'],
               },
           },
         ],
