@@ -1,3 +1,5 @@
+import { TrackingEvent } from './TrackingEvent'
+
 /**
  * UI が観測した操作を記録する目的別 API。
  * 計測は best-effort で行い、元の操作や完了時の UI 反応は記録結果に依存しない。
@@ -9,10 +11,13 @@ export interface Tracking {
 
   /** UI が観測した個別の作成 Command の成功。Server 側の全作成を表すものではない。 */
   planCreateSucceeded(): void
-}
 
-/** Analytics 内部の記録語彙。識別子やフォーム情報を記録先へ渡さない。 */
-export type TrackingEvent = 'planCreateRequested' | 'planCreateSucceeded'
+  /** 作成フォームで訪問予定を追加した操作（保存確定ではない）。 */
+  planCreateVisitAdded(): void
+
+  /** 旅行プラン一覧から場所一覧へ移動するリンクのクリック。 */
+  placeListLinkClicked(): void
+}
 
 /** Tracking が記録先に委ねる契約。非同期記録の失敗は返却する Promise で通知する。 */
 export interface TrackingAdapter {
@@ -36,7 +41,9 @@ export function createTracking(adapter: TrackingAdapter): Tracking {
   }
 
   return {
-      planCreateRequested: () => record('planCreateRequested'),
-      planCreateSucceeded: () => record('planCreateSucceeded'),
+      planCreateRequested:  () => record(TrackingEvent.PlanCreateRequested),
+      planCreateSucceeded:  () => record(TrackingEvent.PlanCreateSucceeded),
+      planCreateVisitAdded: () => record(TrackingEvent.PlanCreateVisitAdded),
+      placeListLinkClicked: () => record(TrackingEvent.PlaceListLinkClicked),
   }
 }

@@ -1,4 +1,5 @@
-import type { TrackingAdapter, TrackingEvent } from './Tracking'
+import type { TrackingAdapter } from './Tracking'
+import type { TrackingEvent } from './TrackingEvent'
 
 /**
  * 初回 Slice の記録先。種類別の件数だけを app instance のメモリに保持し、

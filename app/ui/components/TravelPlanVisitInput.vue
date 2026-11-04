@@ -19,6 +19,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
     'update:modelValue': [value: TravelPlanVisitInput[]]
+    visitAdded: []
 }>()
 const selectedPlaceId = ref('')
 
@@ -46,6 +47,7 @@ function addVisit(): void {
     return
   }
   emit('update:modelValue', [...props.modelValue, { placeId: place.id }])
+  emit('visitAdded')
   selectedPlaceId.value = ''
 }
 

@@ -10,6 +10,8 @@ const key: InjectionKey<Tracking> = Symbol('Tracking')
 const disabledTracking: Tracking = {
     planCreateRequested() {},
     planCreateSucceeded() {},
+    planCreateVisitAdded() {},
+    placeListLinkClicked() {},
 }
 
 /** UI の利用する API を app ごとに構成する。Adapter の状態は登録元が所有する。 */

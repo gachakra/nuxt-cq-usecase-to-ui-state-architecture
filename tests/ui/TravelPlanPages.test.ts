@@ -6,6 +6,7 @@ import type { VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { App, Component, ComputedRef, ShallowRef } from 'vue'
 
+import { TrackingEvent } from '~/contexts/Analytics/kernel/Tracking/TrackingEvent'
 import { registerTracking } from '~/contexts/Analytics/kernel/Tracking/useTracking'
 import type { TravelPlanWithPlaces } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlanWithPlaces'
 import { TravelPlan } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlan'
@@ -490,6 +491,17 @@ describe('TravelPlan List / Create Page', () => {
     expect(queries.get('travel-plan:list')!.data.value).toEqual([])
   })
 
+  it('場所一覧リンクをクリックしたときだけ記録し、表示だけでは記録しない', async () => {
+    const page = mountPage(ListPage)
+    await flushPromises()
+    expect(recordTracking).not.toHaveBeenCalled()
+    const link = page.findAllComponents(RouterLinkStub)
+        .find(candidate => (candidate.props('to') as { name?: string }).name === 'place-list')
+    expect(link).toBeDefined()
+    await link!.trigger('click')
+    expect(recordTracking).toHaveBeenCalledExactlyOnceWith(TrackingEvent.PlaceListLinkClicked)
+  })
+
   it('List の失敗を安全に表示し、Retry 復旧後に Detail の named route を持つ', async () => {
     vi.mocked(repository.list).mockRejectedValueOnce(new Error('internal list failure'))
     const page = mountPage(ListPage)
@@ -530,6 +542,20 @@ describe('TravelPlan List / Create Page', () => {
     expect(findButton(page, '作成する').element.disabled).toBe(true)
     await page.get('#create-highlight-0').setValue('美術館')
     expect(findButton(page, '作成する').element.disabled).toBe(false)
+  })
+
+  it('作成フォームで訪問予定が追加されたときだけ記録しPlace IDは渡さない', async () => {
+    const page = mountPage(CreatePage)
+    await flushPromises()
+    expect(findButton(page, '訪問予定に追加').element.disabled).toBe(true)
+    expect(recordTracking).not.toHaveBeenCalled()
+    await page.get('#visit-place').setValue(places[0]!.id)
+    expect(findButton(page, '訪問予定に追加').element.disabled).toBe(false)
+    await findButton(page, '訪問予定に追加').trigger('click')
+    expect(page.get('[aria-label="訪問予定"]').text()).toContain(places[0]!.name)
+    expect(recordTracking).toHaveBeenCalledExactlyOnceWith(TrackingEvent.PlanCreateVisitAdded)
+    expect(findButton(page, '訪問予定に追加').element.disabled).toBe(true)
+    expect(repository.create).not.toHaveBeenCalled()
   })
 
   it('Create pending 中の二重 submit を停止し、その invocation の ID へ移動する', async () => {

@@ -3,6 +3,7 @@ import { renderToString } from '@vue/server-renderer'
 import { describe, expect, it, vi } from 'vitest'
 import { createApp, createSSRApp, h } from 'vue'
 
+import { TrackingEvent } from '~/contexts/Analytics/kernel/Tracking/TrackingEvent'
 import { TrackingInMemoryAdapter } from '~/contexts/Analytics/kernel/Tracking/TrackingInMemoryAdapter'
 import { registerTracking, useTracking } from '~/contexts/Analytics/kernel/Tracking/useTracking'
 import { createCommandExecution } from '~/framework/cq-execution/command/createCommandExecution'
@@ -21,10 +22,22 @@ describe('Tracking client composition', () => {
     second.runWithContext(useTracking).planCreateSucceeded()
     expect(() => missing.runWithContext(useTracking).planCreateSucceeded()).not.toThrow()
 
-    expect(firstAdapter.count('planCreateRequested')).toBe(1)
-    expect(firstAdapter.count('planCreateSucceeded')).toBe(0)
-    expect(secondAdapter.count('planCreateRequested')).toBe(0)
-    expect(secondAdapter.count('planCreateSucceeded')).toBe(1)
+    expect(firstAdapter.count(TrackingEvent.PlanCreateRequested)).toBe(1)
+    expect(firstAdapter.count(TrackingEvent.PlanCreateSucceeded)).toBe(0)
+    expect(secondAdapter.count(TrackingEvent.PlanCreateRequested)).toBe(0)
+    expect(secondAdapter.count(TrackingEvent.PlanCreateSucceeded)).toBe(1)
+  })
+
+  it('訪問予定の追加と場所一覧リンクは別々の操作として記録する', () => {
+    const app = createApp({})
+    const adapter = new TrackingInMemoryAdapter()
+    registerTracking(app, adapter)
+    const tracking = app.runWithContext(useTracking)
+    tracking.planCreateVisitAdded()
+    tracking.placeListLinkClicked()
+    expect(adapter.count(TrackingEvent.PlanCreateVisitAdded)).toBe(1)
+    expect(adapter.count(TrackingEvent.PlaceListLinkClicked)).toBe(1)
+    expect(adapter.count(TrackingEvent.PlanCreateRequested)).toBe(0)
   })
 
   it('hydration で記録せず、hydrate 後の操作は一件ずつ記録する', async () => {
@@ -44,7 +57,7 @@ describe('Tracking client composition', () => {
     try {
       expect(record).not.toHaveBeenCalled()
       container.querySelector('button')!.click()
-      expect(record).toHaveBeenCalledExactlyOnceWith('planCreateRequested')
+      expect(record).toHaveBeenCalledExactlyOnceWith(TrackingEvent.PlanCreateRequested)
     }
     finally {
       app.unmount()
@@ -69,12 +82,12 @@ describe('Tracking client composition', () => {
       second.resolve('same result')
       await expect(secondRun).resolves.toBe('same result')
       expect(command.isPending.value).toBe(true)
-      expect(record).toHaveBeenCalledExactlyOnceWith('planCreateSucceeded')
+      expect(record).toHaveBeenCalledExactlyOnceWith(TrackingEvent.PlanCreateSucceeded)
 
       first.resolve('same result')
       await expect(firstRun).resolves.toBe('same result')
       expect(command.isSuccess.value).toBe(true)
-      expect(record.mock.calls).toEqual([['planCreateSucceeded'], ['planCreateSucceeded']])
+      expect(record.mock.calls).toEqual([[TrackingEvent.PlanCreateSucceeded], [TrackingEvent.PlanCreateSucceeded]])
     }
     finally {
       stop()

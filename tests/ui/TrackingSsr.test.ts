@@ -11,6 +11,8 @@ describe('Tracking SSR composition', () => {
           const tracking = useTracking()
           tracking.planCreateRequested()
           tracking.planCreateSucceeded()
+          tracking.planCreateVisitAdded()
+          tracking.placeListLinkClicked()
           return () => h('p', '旅行プランを作成')
         },
     })

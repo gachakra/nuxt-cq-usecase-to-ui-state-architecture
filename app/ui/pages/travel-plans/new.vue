@@ -119,6 +119,10 @@ async function retryPlaces(): Promise<void> {
 function orderDates(): void {
   form.value = TravelPlanContentForm.orderDates(form.value)
 }
+
+function onVisitAdded(): void {
+  tracking.planCreateVisitAdded()
+}
 </script>
 
 <template>
@@ -216,6 +220,7 @@ function orderDates(): void {
               v-model="form.visits"
               :places="placeQuery.data.value!"
               :can-edit="canEditVisits"
+              @visit-added="onVisitAdded"
           />
           <Button
               class="create-form__submit"
