@@ -82,13 +82,15 @@ placeQuery.watch({
 
 createCommand.watch({
     onSuccess(created) {
-    // 共通 data ref の後続上書きに依存せず、この invocation が作成した ID で移動する。
-    // Command 自体は SSR を隠蔽しないため、navigation は利用側で browser に限定する。
+      // 共通 data ref の後続上書きに依存せず、この invocation が作成した ID で移動する。
+      // Command 自体は SSR を隠蔽しないため、navigation は利用側で browser に限定する。
       if (import.meta.server) {
         return
       }
+
       tracking.planCreateSucceeded()
       toast.success('旅行プランを作成しました。')
+
       void navigateTo({ name: RouteName.TravelPlanDetail, params: { id: created.id } })
     },
     onFailure(error) {

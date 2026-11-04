@@ -35,8 +35,10 @@ describe('Tracking client composition', () => {
     const tracking = app.runWithContext(useTracking)
     tracking.planCreateVisitAdded()
     tracking.placeListLinkClicked()
+    tracking.placeListDataObserved()
     expect(adapter.count(TrackingEvent.PlanCreateVisitAdded)).toBe(1)
     expect(adapter.count(TrackingEvent.PlaceListLinkClicked)).toBe(1)
+    expect(adapter.count(TrackingEvent.PlaceListDataObserved)).toBe(1)
     expect(adapter.count(TrackingEvent.PlanCreateRequested)).toBe(0)
   })
 

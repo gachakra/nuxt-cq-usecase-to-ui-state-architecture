@@ -491,6 +491,25 @@ describe('TravelPlan List / Create Page', () => {
     expect(queries.get('travel-plan:list')!.data.value).toEqual([])
   })
 
+  it('Place一覧のdataをclientで観測し、refreshの更新でも記録するが失敗を成功扱いしない', async () => {
+    const page = mountPage(PlacePage)
+    await flushPromises()
+    expect(recordTracking).toHaveBeenCalledExactlyOnceWith(TrackingEvent.PlaceListDataObserved)
+
+    vi.mocked(placeRepository.list).mockResolvedValueOnce([...places])
+    await findButton(page, '場所の一覧を更新').trigger('click')
+    await flushPromises()
+    expect(recordTracking.mock.calls).toEqual([
+      [TrackingEvent.PlaceListDataObserved],
+      [TrackingEvent.PlaceListDataObserved],
+    ])
+
+    vi.mocked(placeRepository.list).mockRejectedValueOnce(new Error('query failure'))
+    await findButton(page, '場所の一覧を更新').trigger('click')
+    await flushPromises()
+    expect(recordTracking).toHaveBeenCalledTimes(2)
+  })
+
   it('場所一覧リンクをクリックしたときだけ記録し、表示だけでは記録しない', async () => {
     const page = mountPage(ListPage)
     await flushPromises()

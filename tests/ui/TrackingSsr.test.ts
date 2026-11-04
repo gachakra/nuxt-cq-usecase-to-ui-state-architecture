@@ -13,6 +13,7 @@ describe('Tracking SSR composition', () => {
           tracking.planCreateSucceeded()
           tracking.planCreateVisitAdded()
           tracking.placeListLinkClicked()
+          tracking.placeListDataObserved()
           return () => h('p', '旅行プランを作成')
         },
     })

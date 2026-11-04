@@ -8,6 +8,7 @@ export const TrackingEvent = {
     PlanCreateSucceeded:  'planCreateSucceeded',
     PlanCreateVisitAdded: 'planCreateVisitAdded',
     PlaceListLinkClicked: 'placeListLinkClicked',
+    PlaceListDataObserved: 'placeListDataObserved',
 } as const
 
 export type TrackingEvent =

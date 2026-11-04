@@ -3,6 +3,7 @@ import { definePageMeta, useHead } from '#imports'
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 
+import { useTracking } from '~/contexts/Analytics/kernel/Tracking/useTracking'
 import { usePlaceListUseCase } from '~/contexts/TravelPlanner/kernel/Place/usecases/usePlaceListUseCase'
 import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
 import LoadingOverlay from '~/ui/parts/LoadingOverlay.vue'
@@ -21,6 +22,7 @@ useHead({ title: '場所の一覧 — Michi' })
 /* ===== Dependencies ===== */
 
 const toast = Toast.use()
+const tracking = useTracking()
 
 
 /* ===== Query Execution ===== */
@@ -47,6 +49,12 @@ const canRefreshPlaces = computed(() => !isPending.value)
 /* ===== Synchronization / Reactions ===== */
 
 listQuery.watch({
+    onDataUpdated() {
+      // 初回のSSR payloadをhydrateして観測した場合も含む。Queryの成功完了ではない。
+      if (import.meta.client) {
+        tracking.placeListDataObserved()
+      }
+    },
     onFailure(error) {
       if (import.meta.client) {
         toast.error(error)

@@ -20,7 +20,8 @@ const gtmEventNames = {
     [TrackingEvent.PlanCreateRequested]:  'plan_create_requested',
     [TrackingEvent.PlanCreateSucceeded]:  'plan_create_succeeded',
     [TrackingEvent.PlanCreateVisitAdded]: 'plan_create_visit_added',
-    [TrackingEvent.PlaceListLinkClicked]: 'place_list_link_clicked',
+    [TrackingEvent.PlaceListLinkClicked]:  'place_list_link_clicked',
+    [TrackingEvent.PlaceListDataObserved]: 'place_list_data_observed',
 } as const satisfies Record<TrackingEvent, string>
 
 /**

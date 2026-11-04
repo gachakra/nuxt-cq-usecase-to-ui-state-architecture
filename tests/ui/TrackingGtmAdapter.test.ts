@@ -14,14 +14,19 @@ describe('TrackingGtmAdapter (unwired example)', () => {
     tracking.planCreateSucceeded()
     tracking.planCreateVisitAdded()
     tracking.placeListLinkClicked()
+    tracking.placeListDataObserved()
 
     expect(dummyDataLayer).toEqual([
       { event: 'plan_create_requested' },
       { event: 'plan_create_succeeded' },
       { event: 'plan_create_visit_added' },
       { event: 'place_list_link_clicked' },
+      { event: 'place_list_data_observed' },
     ])
     expect(Object.keys(dummyDataLayer[0]!)).toEqual(['event'])
+
+    // デモ用。実際のGTM SDKやアプリのConsoleへは自動出力されない。
+    console.info('[GTM example] dummyDataLayer:', dummyDataLayer)
   })
 
   it('Trackingへの同意がなければdummyDataLayerへpushしない', () => {
@@ -33,6 +38,7 @@ describe('TrackingGtmAdapter (unwired example)', () => {
 
     tracking.planCreateVisitAdded()
     expect(dummyDataLayer).toEqual([])
+    console.info('[GTM example] tracking disabled (consent=false):', dummyDataLayer)
 
     allowed = true
     tracking.planCreateVisitAdded()

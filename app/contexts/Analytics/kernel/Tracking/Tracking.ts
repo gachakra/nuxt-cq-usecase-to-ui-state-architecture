@@ -17,6 +17,12 @@ export interface Tracking {
 
   /** 旅行プラン一覧から場所一覧へ移動するリンクのクリック。 */
   placeListLinkClicked(): void
+
+  /**
+   * Clientで利用可能な場所一覧Query dataを観測した。
+   * Hydration時の既存data観測を含み得るため、取得成功・画面閲覧の件数ではない。
+   */
+  placeListDataObserved(): void
 }
 
 /** Tracking が記録先に委ねる契約。非同期記録の失敗は返却する Promise で通知する。 */
@@ -44,6 +50,7 @@ export function createTracking(adapter: TrackingAdapter): Tracking {
       planCreateRequested:  () => record(TrackingEvent.PlanCreateRequested),
       planCreateSucceeded:  () => record(TrackingEvent.PlanCreateSucceeded),
       planCreateVisitAdded: () => record(TrackingEvent.PlanCreateVisitAdded),
-      placeListLinkClicked: () => record(TrackingEvent.PlaceListLinkClicked),
+      placeListLinkClicked:  () => record(TrackingEvent.PlaceListLinkClicked),
+      placeListDataObserved: () => record(TrackingEvent.PlaceListDataObserved),
   }
 }
