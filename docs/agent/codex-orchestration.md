@@ -201,7 +201,7 @@ Coordinator / Developer / Reviewer / Designer は、Tool の結果をモデル�
 5. 最終報告後に対象 Scope に関わる HEAD が実質的に更新された場合は必要な範囲を再レビューし、対象 revision を区別して結果を残す。既存 Bot Review の訂正には許可された `--review-id` を使えるが、過去の確認結果を新 HEAD にそのまま移さない。
 6. 通常 Review の許可範囲・Bot identity と `scripts/cdx-review.sh` の既存 COMMENT 投稿経路を守る。投稿後は GitHub API で Author / Body / URL / Head を照合し、Coordinator が Architect / User へそのリンクを引き継ぐ。Sandbox や Dispatch の失敗は別 Identity で迂回せず未投稿として報告する。
 
-**Local ReviewからGitHub公開への責務引き継ぎ:** 未公開のLocal Candidateを「GitHub投稿なし」で独立レビューする指示は、その段階の投稿を控えるものであり、通常の公開後に必要な**Developer自身の完了コメント**と**Reviewer本人の最終`COMMENT` Review**を自動的に免除しない。Coordinatorは公開フェーズへ移る時点でこの未完了事項を再確認し、Push・Ready化・CI完了だけをもってTaskの最終報告を完了扱いにしない。Reviewerは公開HEAD / Treeとレビュー済み候補を照合し、変更の意味・Scopeに応じて必要な範囲を再検証する。Coordinatorは双方の投稿URL、投稿者Identity、対象PR / HEADを確認してArchitect / Userへ引き継ぎ、未投稿なら未投稿と理由を示す。明示されたConsultation-onlyや公開後も投稿しない指示は優先し、既存Bot経路・権限・PR単位のCommit / Push許可は変更しない。
+**Local ReviewからGitHub公開への責務引き継ぎ:** 未公開のLocal Candidateへの「GitHub投稿なし」指示が**未公開段階に限定され**、公開後の投稿も既存の依頼・役割別権限の範囲で許可されている場合、Coordinatorは通常の公開後に必要な**Developer自身の完了コメント**と**Reviewer本人の最終`COMMENT` Review**を未完了事項として引き継ぐ。「このレビュー結果はGitHubへ投稿しない」等の明示的な禁止は、その適用範囲に従って公開後も維持する。**Commit / Push・Ready化を、投稿しない指示の解除や新たな投稿許可とみなさない。** 指示の適用範囲が不明なら投稿せず、未投稿の理由を報告し、必要に応じて確認する。ただし通常の公開PRレビューとして投稿許可が既に成立している場合、追加の確認は要求しない。Coordinatorは公開フェーズへ移る時点で投稿義務と未完了事項を再確認し、Push・Ready化・CI完了だけでTaskの最終報告を完了扱いにしない。Reviewerは公開HEAD / Treeとレビュー済み候補を照合し、変更の意味・Scopeに応じて必要な範囲を再検証する。Coordinatorは投稿された報告のURL、投稿者Identity、対象PR / HEADを確認してArchitect / Userへ引き継ぎ、未投稿の場合はその指示・理由を明示する。明示されたConsultation-onlyや公開後も投稿しない指示は優先し、既存Bot経路・権限・PR単位のCommit / Push許可は変更しない。
 
 **Consultation-only は引き続き投稿しない。** この規則のために追加の Reviewer Agent、Workflow、GitHub App 権限、コード公開経路を作らない。
 
