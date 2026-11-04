@@ -100,16 +100,17 @@ P1/P2/P3は着手の優先順位であり、実測した不具合Severityでは�
 
 ### 8.1 最初のSlice: Home Entry Point
 
+**実装用の詳細指示・検証Gate:** [PR #77 — Home UI First Slice Implementation Brief](travel-planner-home-first-slice-implementation-brief.md) を参照。Planned文書は優先順位・証拠・後続判断を所有し、短期的な実装手順・Mermaid・テスト条件はBriefへ集約する。
+
 **今回#77内で最初に実装する候補はHomeの4項目だけ。** Homeを「新しい旅を始める」「既存の旅へ戻る」入口へ整理する。現行Hero / Illustrationは変えず、新規作成は既存Create PageへのRouterLink、既存プランはListへの明確なNavigationとする。不要なHome固有Rename Command / Queryを整理しても、Domain / Rename UseCase / API自体は削除しない。実一覧Previewの新しいQueryは今回の必須範囲としない。
 
 **受け入れ条件（Browser検証前の案）:** Create/Listへの入口が明瞭、既存RenameとCreateを誤認しない、CSS Illustrationを保持、Link Semanticsを保つ、Desktop/MobileでOverflowしない、Keyboard/Focusが適切、不要なDemo QueryのLoadingがNavigationを妨げない、CQ Execution・Analytics Tracking・Loadingの既存契約を損なわない。Browser確認事項と未検証項目を分けて報告する。
 
 ### 8.2 Designerの実装開始前Preflight
 
-1. **最初にRemote mainとPR #77 Head・Checkoutの状態を確認し、許可済みのDesigner `update-branch`で`main → #77`の取り込みを完了する。** PRをmainへマージする操作ではない。Workflow成功だけでなく、Remote HEAD更新とLocal Checkoutの安全な同期を確認。既存の未公開変更を保護し、Conflict時に無断Force Push/Hard Reset/Rebaseを使わない。
-2. **同期後の最新Documentを再読**：`AGENTS.md`、`DESIGN.md`、本計画、`docs/architecture/04-presentation-and-ui.md`、`docs/architecture/10-ui-composition-units.md`、`docs/agent/presentation-rules.md`、`docs/agent/codex-orchestration.md`、`docs/agent/github-operations.md`および必要なArchitecture/Coding Rules。以前の会話や古いBranchで読んだ内容を最新とみなさない。Rich Root継続、Compact Root #75は進めない。
-3. 新しいHEADのHome/List/Create/Detail/Edit/Budget/Place List、CSS・Testsを確認し、**そこからUI実装を開始**。実`.env`・Secretsを読まず、必要なら`.env.example`と公開Configのみ確認。
-4. DesignerはUX、Vue Template/Style、Semantic HTML等を担当。Application Behavior、UseCase/Execution、Form/Validation、Tracking、Server/DBに変更が必要ならDeveloper / Primary Application Architectへ返す。許可されたGitHub Scopeで変更し、最終HEADをBrowserと独立Reviewerで検証、**自動Mergeしない**。
+**必須の順序は「最新mainを#77へ取り込む → Remote/Local HEAD同期を検証 → 同期後の正式Documentationを再読 → HomeのCode/画面を再監査 → 実装」である。** GitHub操作前には、現行AGENTS/GitHub Operations/Codex Orchestrationの同期・権限規則を先に確認する。未公開変更を保護し、Conflictを無断Reset/Force Push等で迂回しない。
+
+具体的なチェック項目、読書対象文書、二つの**Mermaid（作業順序と提案Home Navigation）**、CSS Illustration依存、実装対象、Scope外、Browser/Tests検証条件は[Home First Slice Brief](travel-planner-home-first-slice-implementation-brief.md)を正式な作業入口とする。Rich Root継続、#75 Compact Root保留、実`.env`/Secrets非参照、Application Semanticsへの変更時はDeveloper / Primary Application Architectとの協議を維持する。
 
 ### 8.3 分離して扱う判断
 
