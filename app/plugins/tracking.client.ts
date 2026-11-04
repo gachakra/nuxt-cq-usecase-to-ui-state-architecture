@@ -32,7 +32,7 @@ export default defineNuxtPlugin((nuxtApp) => {
     // GTM が監視する既存配列は置換せず、Script も読み込まない。
     const dataLayer: GtmDataLayer = {
         push(message) {
-          const target = (gtmWindow.dataLayer ??= [])
+          const target: GtmDataLayer = (gtmWindow.dataLayer ??= [])
           return target.push(message)
         },
     }
