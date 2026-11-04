@@ -8,6 +8,34 @@
 >
 > **Goal:** Homeを「新しい旅を始める / 既存の旅へ戻る」入口に整理する。**現行の山・太陽のCSS Illustration、色彩、書体、背景、Visual Identityは維持**する。新しいUI Frameworkや別のデザインへの置換はしない。
 
+## Handoff snapshot: PR #77で既に行ったことと、まだ行っていないこと
+
+**このBriefは、過去のChatに貼られた実装指示の再掲ではなく、既にPRへ公開した設計判断・Planned・Scopeを参照してDesignerが着手するための最新引継ぎ入口である。** 実装担当は以下の資料を**既存の成果物として読むこと**。同じ資料をゼロから作り直したり、確認済みの議論を未決に戻したりしない。ただし、同期後のFormal Owner・Code・実Browserで違いを見つけたら理由を示して再評価してよい。
+
+| 既にPRへ反映した成果物 | 内容・役割 | 参照 |
+| --- | --- | --- |
+| Initial Design System提案（2026-10-29） | `DESIGN.md` §5.1–5.4: Foundations / Components / Patterns / Evolution、Action意味・視覚Priority・Navigation Semantics・段階的共通化、当時のCode-observed Mermaid | [DESIGN.md](../../DESIGN.md) / [Original design commit](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/commit/6ea3d4fce7056fef196b5873c114db8aeee2cfaf) |
+| Original UI Audit Plan（2026-10-29） | 画面Inventory、Action Matrix、Journey、Code / BrowserのEvidence区分、候補Sliceの比較 | [Audit plan](travel-planner-design-system-ui-audit.md) / [Original plan commit](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/commit/de778773dfd2905957251057a082a99caaf5993d) |
+| 現行mainとの差異＋P1–P3（2026-11-04） | §7の#66 Budgeting / #72 Loading / #83 Tracking / #86 Agent Rulesを踏まえた差異、§8の修正一覧、Home-firstの優先順位、Seed Illustrationの後続判断 | [Audit §7–8](travel-planner-design-system-ui-audit.md) / [Audit update commit](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/commit/983a8589818c27535c7942bd1d6c58296301679c) |
+| PR Scope更新 | [PR #77](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/77)本文は**Documentation-onlyから「Design System / Audit + 小さなHome実装」へ変更済み**。既存のUX/Architecture境界・受け入れ条件を参照 | [PR body](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/77) |
+| Design Architectの合意・Decision Log | HomeのRename除去、Create/Listの導線、現行CSS Illustrationの維持、Quick Create / Place画像のScope分離、Designer必須Preflightをコメントへ記録済み | [Design decision comment](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/77#issuecomment-6630815707) |
+| この詳細実装指示書（前版） | Home実装方針、2つのMermaid（作業Gate・提案Navigation）、実装境界、検証項目を既に追加済み | [Initial brief commit](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/commit/c950c90ff2195988ed4f9db305ffb477b4e115f6) |
+| PlannedからのBrief導線とPR追加コメント | Audit §8.1–8.2からこのBriefへリンクし、作業指示の重複を整理。PR会話に資料追加を記録済み | [Plan link commit](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/commit/63efda2fb0984fc6ddae96cd755cf2a345b3c38b) / [Handoff comment](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/77#issuecomment-6630928965) |
+
+**開始時点の公開状態（履歴記録、作業時にはRemote再確認必須）:** 2026-11-04のこのBrief改訂前の#77 HEADは`63efda2fb0984fc6ddae96cd755cf2a345b3c38b`、PRはOpen/Draftで、変更ファイルは`DESIGN.md`、Audit Plan、本Briefの**文書3件**。そのHEADへ最新mainを取り込む作業、HomeのVue/CSS実装、実Browser検証、独立Reviewerの最終HEADレビュー、mainへのMergeは**未実施**。最新SHA・PRの状態・他のAgentによる進展があればそちらを優先する。
+
+### Designerが今回新たに完成させるもの
+
+1. 最初に最新Remoteを確認し、**現行Operation Rulesに従ってmain → PR #77同期**を行う。PR上の既存ドキュメント変更を保護して引き継ぐ。これはmainへのPR Mergeではない。
+2. 同期後の正式Document・関連Codeを読み、**`DESIGN.md` §5とAudit §7–8の最新内容**を踏まえて、HomeのBeforeを確認する。古いCode-observed Navigation Diagramと新しい**提案**Flowを区別する。
+3. 本Brief §1–3の範囲でHomeのみ実装する。既にPRへ書いたPlanned全項目をまとめて実装する指示ではない。
+4. Browser Before/After、検証可能なTests、必要なMermaid / 文書の整合更新、最終HEAD独立Reviewの材料を揃える。PR本文を毎回進行記録で上書きせず、**テスト結果や検証HEADの変遷はPR Conversation側に記録**する。
+5. 本作業のGitHub Code Publication / Designer `update-branch`等の許可は各Operationの明示承認と正式ルールで判断する。**既に本チャットでDocがCommitされた事実を、Designerの今後のCommit/Push/Mergeへの包括的な許可として扱わない**。Mergeはユーザー判断とする。
+
+### Mermaidを用いる判断
+
+このBriefの2つの図は、**実装前の作業順序**と**実装後の提案Navigation**をそれぞれ表す。GUIやPRの状態が変われば最新の意味へ同期する。Flow・責務・状態・Dependencyの説明に図が有用な場合は積極的に利用し、既存文章をMermaidへ**置換してよい**。ただし、Invariant、例外、現行Code-observedとPlanned Proposalの区別を失わないこと。正本の変更が不要な箇所まで一括Diagram化しない。
+
 ## 0. Mandatory preflight — latest main first, latest docs next
 
 **実装前に最新mainをPR #77へ取り込み、その結果のDocumentとCodeを読み直す。** 過去のChat・2026-10-29のPR HEAD・この一時文書を最新の正式ルールの代わりにはしない。
@@ -112,3 +140,5 @@ UseCase/Execution、Server/DB、Form/Validation、SSR Queryの新しい共有、
 4. Primary Application Architect / Developerに決めてほしい境界・Semantics。
 
 **Publication note:** このBriefの作成は将来のDesigner BotによるCommit/Push/Mergeの一般許可ではない。対象PR、Role、GitHub操作の許可を確認する。`main`への直接のCommit、#75 Compact Rootへの変更、Secretの閲覧は行わない。
+
+**Handoff completion condition:** 最新main同期の結果と正式Docsの再読を、Home実装開始時の報告で明示する。既に#77へ公開済みの文書・コメントを前提に、今回実際に変更したFiles、残したVisual Identity、未変更のApplication Semantics、検証対象の最終SHA、Browserで確認した/できなかった項目、Reviewerへの引渡しを報告する。
