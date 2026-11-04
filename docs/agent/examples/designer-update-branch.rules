@@ -1,0 +1,20 @@
+# Opt-in experiment for Codex Desktop's execution-policy approval prompt.
+# NOT automatically loaded from docs/agent/examples/.
+# Installing under an active .codex/rules or ~/.codex/rules layer affects
+# all matching invocations, including Coordinator-delegated Designer operations.
+# This is not a GitHub authorization bypass or role-aware approval workflow.
+
+prefix_rule(
+    pattern = ["bash", ["scripts/cdx-design-pr.sh", "./scripts/cdx-design-pr.sh"], "update-branch"],
+    decision = "prompt",
+    justification = "Confirm the target PR and expected HEAD before the Designer Bot merges main into a PR branch.",
+    match = [
+        "bash scripts/cdx-design-pr.sh update-branch 77",
+        "bash ./scripts/cdx-design-pr.sh update-branch 77 --expected-head-ref task-branch",
+    ],
+    not_match = [
+        "bash scripts/cdx-design-pr.sh update-title 77 --title Sample",
+        "bash scripts/cdx-design-pr.sh ready-for-review 77",
+        "bash scripts/cdx-develop.sh some-branch update-branch",
+    ],
+)
