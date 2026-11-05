@@ -413,47 +413,55 @@ describe('Home', () => {
     readHydratedState.mockReset()
   })
 
-  it('日本時間の今日以降に開始する先頭2件を取得順のまま表示し、一覧は全件を表示する', async () => {
+  it('旅行中を終了日順・同じ終了日は取得順で優先し、一覧は全件を表示する', async () => {
     vi.setSystemTime(new Date('2026-11-01T15:00:00Z'))
-    const past = TravelPlan.create({
+    const ended = TravelPlan.create({
         ...stored,
-        id: TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651788'),
+        id:        TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651788'),
+        startDate: '2026-10-30',
+        endDate:   '2026-11-01',
     })
-    const first = TravelPlan.create({
+    const tiedEarlier = TravelPlan.create({
         ...stored,
-        title:       TravelPlanTitle.parse('今日の最初のプラン'),
-        startDate:   '2026-11-02',
+        id:        TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651792'),
+        title:     TravelPlanTitle.parse('同じ終了日で取得順が先のプラン'),
+        startDate: '2026-10-30',
+    })
+    const tiedLater = TravelPlan.create({
+        ...stored,
+        title:     TravelPlanTitle.parse('同じ終了日で取得順が後のプラン'),
+        startDate: '2026-10-31',
+    })
+    const endingToday = TravelPlan.create({
+        ...stored,
+        id:          TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651790'),
+        title:       TravelPlanTitle.parse('今日で終わるプラン'),
+        endDate:     '2026-11-02',
         destination: '清水寺',
         status:      TravelPlanStatus.Ready,
     })
-    const second = TravelPlan.create({
-        ...first,
-        id:    TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651790'),
-        title: TravelPlanTitle.parse('同日で次の ID のプラン'),
-    })
-    const third = TravelPlan.create({
-        ...first,
+    const upcoming = TravelPlan.create({
+        ...stored,
         id:        TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651791'),
         title:     TravelPlanTitle.parse('明日のプラン'),
         startDate: '2026-11-03',
     })
-    // 終了日前でも、開始日が過去なら対象外。
-    const plans = [past, first, second, third]
+    const plans = [ended, tiedEarlier, tiedLater, endingToday, upcoming]
     vi.mocked(repository.list).mockResolvedValue(plans)
 
     const home = mountPage(HomePage)
     const list = mountPage(ListPage)
     await flushPromises()
 
-    expect(home.findAllComponents(TravelPlanListCard).map(card => card.props('plan'))).toEqual([first, second])
+    expect(home.findAllComponents(TravelPlanListCard).map(card => card.props('plan'))).toEqual([endingToday, tiedEarlier])
     expect(list.findAllComponents(TravelPlanListCard).map(card => card.props('plan'))).toEqual(plans)
     const firstCard = home.getComponent(TravelPlanListCard)
     expect(firstCard.getComponent(RouterLinkStub).props('to')).toEqual({
         name:   RouteName.TravelPlanDetail,
-        params: { id: first.id },
+        params: { id: endingToday.id },
     })
-    expect(firstCard.findAll('time').map(date => date.attributes('datetime'))).toEqual([first.startDate, first.endDate])
-    expect(firstCard.text()).toContain(first.destination)
+    expect(firstCard.findAll('time').map(date => date.attributes('datetime'))).toEqual([endingToday.startDate, endingToday.endDate])
+    expect(firstCard.text()).toContain(endingToday.destination)
     expect(firstCard.text()).toContain('準備完了')
     expect(firstCard.get('img').attributes('src')).toBe(journeyLandscape)
     expect(repository.list).toHaveBeenCalledTimes(2)
@@ -466,36 +474,67 @@ describe('Home', () => {
     })
   })
 
+  it('今日からのプランも旅行中に含め、残りは開始日・同日の ID の取得順で選ぶ', async () => {
+    vi.setSystemTime(new Date('2026-11-01T15:00:00Z'))
+    const startingToday = TravelPlan.create({ ...stored, startDate: '2026-11-02' })
+    const nextDate = TravelPlan.create({
+        ...stored,
+        id:        TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651791'),
+        startDate: '2026-11-03',
+        endDate:   '2026-11-05',
+    })
+    const nextDateHigherId = TravelPlan.create({
+        ...nextDate,
+        id:      TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651792'),
+        endDate: '2026-11-03',
+    })
+    const laterDate = TravelPlan.create({
+        ...nextDate,
+        id:        TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651790'),
+        startDate: '2026-11-04',
+        endDate:   '2026-11-04',
+    })
+    vi.mocked(repository.list).mockResolvedValueOnce([startingToday, nextDate, nextDateHigherId, laterDate])
+
+    const home = mountPage(HomePage)
+    await flushPromises()
+
+    expect(home.findAllComponents(TravelPlanListCard).map(card => card.props('plan'))).toEqual([startingToday, nextDate])
+  })
+
   it('日本時間の深夜をまたいでも hydration は SSR の暦日を使い、SPA での再訪はその日の暦日を使う', async () => {
     vi.setSystemTime(new Date('2026-11-01T15:00:00Z'))
+    const lastDay = TravelPlan.create({ ...stored, endDate: '2026-11-01' })
+    vi.mocked(repository.list).mockResolvedValueOnce([lastDay])
     nuxtApp.isHydrating = true
     readHydratedState.mockReturnValueOnce('2026-11-01')
 
     const hydrated = mountPage(HomePage)
     await flushPromises()
     expect(readHydratedState).toHaveBeenCalledExactlyOnceWith('travel-plan:home-preview:today')
-    expect(hydrated.getComponent(TravelPlanListCard).props('plan')).toEqual(stored)
+    expect(hydrated.getComponent(TravelPlanListCard).props('plan')).toEqual(lastDay)
 
     nuxtApp.isHydrating = false
     const revisited = mountPage(HomePage)
     await flushPromises()
     expect(useState).toHaveBeenCalledTimes(1)
     expect(revisited.findComponent(TravelPlanListCard).exists()).toBe(false)
-    expect(revisited.get('[role="status"]').text()).toBe('今日以降に出発する旅行プランはありません。')
+    expect(revisited.get('[role="status"]').text()).toBe('旅行中またはこれから出発する旅行プランはありません。')
     expect(revisited.findAllComponents(RouterLinkStub).map(link => link.props('to'))).toEqual([
       { name: RouteName.TravelPlanCreate },
       { name: RouteName.TravelPlanList },
     ])
   })
 
-  it('今日以降に開始するプランが1件だけなら、過去のプランで補わず1件を表示する', async () => {
+  it('対象のプランが1件だけなら、終了済みプランで補わず1件を表示する', async () => {
     vi.setSystemTime(new Date('2026-11-01T15:00:00Z'))
+    const ended = TravelPlan.create({ ...stored, endDate: '2026-11-01' })
     const upcoming = TravelPlan.create({
         ...stored,
         id:        TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651790'),
         startDate: '2026-11-03',
     })
-    vi.mocked(repository.list).mockResolvedValueOnce([stored, upcoming])
+    vi.mocked(repository.list).mockResolvedValueOnce([ended, upcoming])
 
     const home = mountPage(HomePage)
     await flushPromises()

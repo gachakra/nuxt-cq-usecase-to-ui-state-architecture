@@ -98,6 +98,7 @@ FavoritePlanCard.vue             [Component]
 ## 5. Page：Route 単位の Composition / Orchestration
 
 - Page は Route と URL parameters 等から必要な入力を得て、Query / Command Execution、UI 配置、画面固有の更新同期、Navigation、Toast 等を調整する。
+- Page が大きくなりそうなときは、Component や Widget への分割を早めに検討する。親が所有するデータや操作を受け取り、まとまった画面領域を表現するなら Component が候補になる。Page 全体の調整から独立して成立する機能は Widget が候補になる。1 つの Page だけで使う場合でも、読みやすさや責務の見通しが良くなるなら分割してよい。
 - PageModel はこの Scope の調整が大きくなった場合に限り、Page の近くへ切り出す。すべての Page に要求しない。
 - Component へ渡す Model は、Domain Object を直接使うか、必要に応じて Context Presentation の ViewModel / Form に適応する。
 - Widget 内で完結する Operation は Widget に委ねてよい。ただし Page と Widget の双方が同じデータの取得・同期を所有する場合は、Query Key、cache、refresh、関連 UI の整合を具体的に設計する。
@@ -133,7 +134,7 @@ FavoritePlanCard.vue             [Component]
 | `app/ui/pages/**/*.vue` | Page | Route ごとの Orchestration |
 | `app/ui/layouts/default.vue` | Layout | Nuxt の Layout Convention |
 
-Home と Plan List は同じ一覧 UseCase を使い、各 Page が独立した Query Key と取得・再試行を所有する。Home は日本時間の今日以降に始まるプランを取得順で最大2件選び、Plan List は全件を `TravelPlanListCard` に渡す。Home の初回 SSR と hydration は同じ基準日を使う。
+Home と Plan List は同じ一覧 UseCase を使い、各 Page が独立した Query Key と取得・再試行を所有する。Home は日本時間で旅行中のプランを終了日昇順で優先し、続いてこれからのプランを開始日昇順で選び、最大2件を `TravelPlanListCard` に渡す。Plan List は全件を渡す。Home の初回 SSR と hydration は同じ基準日を使う。
 
 Detail は次の Ownership とする。
 

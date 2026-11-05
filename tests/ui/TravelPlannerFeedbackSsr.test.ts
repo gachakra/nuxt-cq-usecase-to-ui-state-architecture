@@ -104,22 +104,23 @@ describe('Home の Query success SSR', () => {
   })
 
   it.each([
-    { time: '2026-11-01T14:59:59Z', today: '2026-11-01', shown: ['11月1日のプラン', '11月2日のプラン'] },
-    { time: '2026-11-01T15:00:00Z', today: '2026-11-02', shown: ['11月2日のプラン', '11月3日のプラン'] },
-  ])('SSR が $time の日本時間の暦日を公開し、先頭2件を初回 HTML に描画する', async ({ time, today, shown }) => {
+    { time: '2026-11-01T14:59:59Z', today: '2026-11-01', first: '11月1日のプラン' },
+    { time: '2026-11-01T15:00:00Z', today: '2026-11-02', first: '11月2日のプラン' },
+  ])('SSR が $time の日本時間の暦日を公開し、終了日が近い旅行中のプランを優先する', async ({ time, today, first }) => {
     vi.setSystemTime(new Date(time))
+    const ongoing = '10月30日からのプラン'
     const records = [
-      ['11月1日のプラン', '2026-11-01'],
-      ['11月2日のプラン', '2026-11-02'],
-      ['11月3日のプラン', '2026-11-03'],
-      ['11月4日のプラン', '2026-11-04'],
+      [ongoing, '2026-10-30', '2026-11-03'],
+      ['11月1日のプラン', '2026-11-01', '2026-11-01'],
+      ['11月2日のプラン', '2026-11-02', '2026-11-02'],
+      ['11月4日のプラン', '2026-11-04', '2026-11-04'],
     ] as const
-    const plans = records.map(([title, startDate], index) => TravelPlan.create({
+    const plans = records.map(([title, startDate, endDate], index) => TravelPlan.create({
         id:          TravelPlanId.parse(`01a162e1-5b04-708d-b034-8f69ae65178${index}`),
         title:       TravelPlanTitle.parse(title),
         destination: '京都',
         startDate,
-        endDate:     '2026-11-04',
+        endDate,
         status:      TravelPlanStatus.Ready,
         highlights:  [],
         visits:      [],
@@ -133,9 +134,11 @@ describe('Home の Query success SSR', () => {
 
     const html = await renderToString(app)
     expect(recordSsrState).toHaveBeenLastCalledWith('travel-plan:home-preview:today', today)
+    const shown = [first, ongoing]
     for (const [title] of records) {
       expect(html.includes(title)).toBe(shown.includes(title))
     }
+    expect(html.indexOf(first)).toBeLessThan(html.indexOf(ongoing))
     expect(html).not.toContain('旅行プランを読み込み中')
   })
 })

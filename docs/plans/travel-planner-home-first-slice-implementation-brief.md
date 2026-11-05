@@ -28,15 +28,23 @@ Developer は Home の Execution、日付 Formatter の復元、Place ID と Ass
 ユーザーの参考画像から、Header、Hero、新規作成、旅のつづき、一覧リンクの順序と横長カードの配置を採る。Michi のロゴ、Cream / Moss / Coral、書体、背景、山と太陽の CSS Illustration は現行の表現を使う。
 
 - Header から Home、プラン一覧、場所一覧へ移動できる。Hero の見出しに山と太陽を添え、その下の「新しい旅をはじめる」に横幅のある Create Link を置く。
-- 「旅のつづき」は既存の一覧 API から全件を取得する。日本時間（`Asia/Tokyo`）の今日以降に始まるプランから、開始日が近い順に最大2件を表示する。同日内は API の ID 昇順を保つ。候補が1件以下なら、その件数だけを表示する。
+- 「旅のつづき」は既存の一覧 API から全件を取得し、日本時間（`Asia/Tokyo`）を基準に下表の順で最大2件を表示する。各グループで並び順の基準日が同じ場合は API の順序（開始日、同じ開始日は ID の昇順）を保つ。候補が1件以下なら、その件数だけを表示する。
 - Home と Plan List は同じ `TravelPlanListCard.vue` を使う。カードは受け取ったプランのタイトル、日程、目的地、状態、装飾用 Illustration と Detail への Link を描画する。取得、再試行、件数、並び順は各 Page が所有する。
-- Home は取得中、取得失敗、プラン自体が0件、今日以降に始まるプランが0件を区別する。取得中と失敗の影響はプレビューに留める。失敗時は局所 Retry、プラン自体が0件のときは最初のプランを作成するリンクを示す。上部の Create Link と「すべてのプランを見る」はどの状態でも使える。
+- Home は取得中、取得失敗、プラン自体が0件、旅行中・これからのプランが0件を区別する。取得中と失敗の影響はプレビューに留める。失敗時は局所 Retry、プラン自体が0件のときは最初のプランを作成するリンクを示す。上部の Create Link と「すべてのプランを見る」はどの状態でも使える。
+
+| 優先順位 | 対象 | 並び順 |
+| --- | --- | --- |
+| 1 | 開始日 ≤ 今日 ≤ 終了日 | 終了日が近い順 |
+| 2 | 開始日 ＞ 今日 | 開始日が近い順 |
+| 対象外 | 終了日 ＜ 今日 | Home の候補から除く |
+
+終了日は現行の Domain・HTTP・保存契約で必須。日程未確定の Draft は [UI Audit §8.2](travel-planner-design-system-ui-audit.md#82-未実装と後続判断) の後続候補とする。
 
 ```mermaid
 flowchart LR
     U["TravelPlanListUseCase"] -->|"一覧データ"| H["Home QueryExecution"]
     U -->|"一覧データ"| L["Plan List QueryExecution"]
-    H -->|"今日以降に始まる最大2件"| C["TravelPlanListCard"]
+    H -->|"旅行中・これからの最大2件"| C["TravelPlanListCard"]
     L -->|"全件"| C
     C -->|"Link"| D["Plan Detail"]
 ```
@@ -69,7 +77,7 @@ ID と URL の対応は UI の表示規則として管理し、未登録 ID に�
 
 ## 5. 受け入れ条件
 
-- Home の SSR と hydration は同じ基準日で、今日以降に始まるプランを最大2件表示する。一覧では過去分を含む全件を表示する。Create / Detail / Plan List へ移動できる。
+- Home の SSR と hydration は同じ基準日で、旅行中、これからの順に最大2件を表示する。一覧では過去分を含む全件を表示する。Create / Detail / Plan List へ移動できる。
 - 取得中・失敗・空を区別し、Retry で回復できる。プレビューが使えないときも、Create と一覧へのリンクを利用できる。
 - Place List に3種類の SVG が表示され、未登録 ID は固定の汎用 SVG へフォールバックする。
 - Desktop / Mobile で Home・Plan List・Place List を確認する。長いタイトルと目的地、画像、折り返し、横方向の Overflow、Keyboard、Focus を確認する。

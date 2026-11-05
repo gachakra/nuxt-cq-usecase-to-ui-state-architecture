@@ -37,12 +37,22 @@ const previewQuery = createQueryExecution(
 )
 
 const plans = computed(() => previewQuery.data.value ?? [])
-// YYYY-MM-DD の開始日で絞る。開始日・同日の ID の順序は取得結果から引き継ぐ。
-const previewPlans = computed(() => plans.value.filter(plan => plan.startDate >= today).slice(0, 2))
+const previewPlans = computed(() => {
+
+  const eligiblePlans = plans.value.filter(plan => plan.endDate >= today)
+  // 旅行中は終了日が近い順。同じ終了日と開始前の順序は取得結果から引き継ぐ。
+  const ongoingPlans = eligiblePlans
+      .filter(plan => plan.startDate <= today)
+      .sort((left, right) => left.endDate.localeCompare(right.endDate))
+  const upcomingPlans = eligiblePlans.filter(plan => plan.startDate > today)
+
+  return [...ongoingPlans, ...upcomingPlans].slice(0, 2)
+})
+
 const isLoadingPlans = computed(() => previewQuery.isIdle.value || previewQuery.isPending.value)
 const hasPlanLoadError = computed(() => previewQuery.isError.value)
 const isPlanListEmpty = computed(() => previewQuery.isSuccess.value && plans.value.length === 0)
-const hasNoUpcomingPlans = computed(() => previewQuery.isSuccess.value && plans.value.length > 0 && previewPlans.value.length === 0)
+const hasNoEligiblePlans = computed(() => previewQuery.isSuccess.value && plans.value.length > 0 && previewPlans.value.length === 0)
 const canRetryPlans = computed(() => hasPlanLoadError.value && !isLoadingPlans.value)
 
 previewQuery.watch({
@@ -124,7 +134,7 @@ function getTodayInTokyo(): string {
         <div role="status">
           <p v-if="isLoadingPlans" class="home-journey__status">旅行プランを読み込み中…</p>
           <p v-else-if="isPlanListEmpty" class="home-journey__status">旅行プランはまだありません。</p>
-          <p v-else-if="hasNoUpcomingPlans" class="home-journey__status">今日以降に出発する旅行プランはありません。</p>
+          <p v-else-if="hasNoEligiblePlans" class="home-journey__status">旅行中またはこれから出発する旅行プランはありません。</p>
         </div>
         <div v-if="hasPlanLoadError" class="message message--error home-journey__error">
           <p role="alert">旅行プランの読み込みに失敗しました。</p>
