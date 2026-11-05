@@ -146,3 +146,41 @@ describe('DateTimes.differenceInUtcCalendarDays', () => {
     expect(() => DateTimes.differenceInUtcCalendarDays(valid, new Date(NaN))).toThrow(RangeError)
   })
 })
+
+describe('DateTimes.formatYmd', () => {
+
+  const options: Intl.DateTimeFormatOptions = {
+      timeZone:        'Asia/Tokyo',
+      calendar:        'gregory',
+      numberingSystem: 'latn',
+      year:            'numeric',
+      month:           '2-digit',
+      day:             '2-digit',
+  }
+
+  it.each(['ja-JP', 'en-US'])('locale %s の表示順に依存せず YYYY-MM-DD に組み立てる', (locale) => {
+    const formatter = new Intl.DateTimeFormat(locale, options)
+    expect(DateTimes.formatYmd(new Date('2026-11-04T15:00:00Z'), formatter)).toBe('2026-11-05')
+  })
+
+  it('指定 Formatter の timezone に従い、UTC と東京の暦日を区別する', () => {
+    const instant = new Date('2026-11-04T15:00:00Z')
+    const utcFormatter = new Intl.DateTimeFormat('ja-JP', { ...options, timeZone: 'UTC' })
+    const tokyoFormatter = new Intl.DateTimeFormat('ja-JP', options)
+    expect(DateTimes.formatYmd(instant, utcFormatter)).toBe('2026-11-04')
+    expect(DateTimes.formatYmd(instant, tokyoFormatter)).toBe('2026-11-05')
+  })
+
+  it('Formatter の必要項目・暦・数字体系が不適切なら RangeError にする', () => {
+    const date = new Date('2026-11-05T00:00:00Z')
+    const missingParts = new Intl.DateTimeFormat('ja-JP', { year: 'numeric' })
+    const japaneseCalendar = new Intl.DateTimeFormat('ja-JP', { ...options, calendar: 'japanese' })
+    expect(() => DateTimes.formatYmd(date, missingParts)).toThrow(RangeError)
+    expect(() => DateTimes.formatYmd(date, japaneseCalendar)).toThrow(RangeError)
+  })
+
+  it('不正な Date を RangeError にする', () => {
+    const formatter = new Intl.DateTimeFormat('ja-JP', options)
+    expect(() => DateTimes.formatYmd(new Date(NaN), formatter)).toThrow(RangeError)
+  })
+})

@@ -5,10 +5,12 @@ import { RouterLink } from 'vue-router'
 
 import { useTravelPlanListUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanListUseCase'
 import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
+import { DateTimes } from '~/support/DateTime/DateTimes'
 import TravelPlanListCard from '~/ui/components/TravelPlanListCard.vue'
 import Button from '~/ui/parts/Button.vue'
 import { ButtonVariant } from '~/ui/parts/ButtonVariant'
 import { Toast } from '~/ui/support/feedback/Toast'
+import { TokyoYmdFormatter } from '~/ui/support/formatters/TokyoYmdFormatter'
 import { RouteName } from '~/ui/support/navigation/RouteName'
 
 
@@ -34,8 +36,8 @@ const toast = Toast.use()
 
 // 初回表示は SSR と hydration で同じ暦日を使う。SPA で再訪したときは取り直す。
 const today = import.meta.server || useNuxtApp().isHydrating
-    ? useState('travel-plan:home-preview:today', getTodayInTokyo).value
-    : getTodayInTokyo()
+    ? useState('travel-plan:home-preview:today', () => DateTimes.formatYmd(new Date(), TokyoYmdFormatter)).value
+    : DateTimes.formatYmd(new Date(), TokyoYmdFormatter)
 
 
 /* ===== Query Execution ===== */
@@ -99,25 +101,6 @@ async function retryPlans(): Promise<void> {
   await previewQuery.refresh()
 }
 
-
-/* ===== Calendar Date Formatting ===== */
-
-function getTodayInTokyo(): string {
-
-  const parts = new Intl.DateTimeFormat('en-US', {
-      timeZone:        'Asia/Tokyo',
-      calendar:        'gregory',
-      numberingSystem: 'latn',
-      year:            'numeric',
-      month:           '2-digit',
-      day:             '2-digit',
-  }).formatToParts(new Date())
-  const year = parts.find(part => part.type === 'year')!.value.padStart(4, '0')
-  const month = parts.find(part => part.type === 'month')!.value
-  const day = parts.find(part => part.type === 'day')!.value
-
-  return `${year}-${month}-${day}`
-}
 </script>
 
 <template>
