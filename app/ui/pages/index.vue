@@ -33,7 +33,7 @@ const toast = Toast.use()
 
 /* ===== Inputs ===== */
 
-// SSR で決定した東京の基準日を hydration と共有する。日付変更時の自動更新は行わない。
+// 初回表示は SSR と hydration で同じ暦日を使う。SPA で再訪したときは取り直す。
 const today = useTodayYmd()
 
 
@@ -54,21 +54,22 @@ const plans = computed(() => previewQuery.data.value ?? [])
 
 const previewPlans = computed(() => {
 
-  const eligiblePlans = plans.value.filter(plan => plan.endDate >= today.value)
+  const eligiblePlans = plans.value
+      .filter(plan => plan.endDate >= today)
 
   // 旅行中は終了日が近い順。同じ終了日と開始前の順序は取得結果から引き継ぐ。
   const ongoingPlans = eligiblePlans
-      .filter(plan => plan.startDate <= today.value)
+      .filter(plan => plan.startDate <= today)
       .sort((left, right) => left.endDate.localeCompare(right.endDate))
-  const upcomingPlans = eligiblePlans.filter(plan => plan.startDate > today.value)
+
+  const upcomingPlans = eligiblePlans
+      .filter(plan => plan.startDate > today)
 
   return [...ongoingPlans, ...upcomingPlans].slice(0, 2)
 })
 
 const isLoadingPlans = computed(() => previewQuery.isIdle.value || previewQuery.isPending.value)
-
 const hasPlanLoadError = computed(() => previewQuery.isError.value)
-
 const isPlanListEmpty = computed(() => previewQuery.isSuccess.value && plans.value.length === 0)
 
 const hasNoEligiblePlans = computed(() => previewQuery.isSuccess.value
