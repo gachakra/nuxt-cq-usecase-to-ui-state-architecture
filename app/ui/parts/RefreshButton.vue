@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import refreshCwIcon from '~/ui/assets/icons/refresh-cw.svg'
 import Button from '~/ui/parts/Button.vue'
 import { ButtonVariant } from '~/ui/parts/ButtonVariant'
 
@@ -26,20 +27,12 @@ const emit = defineEmits<{ click: [] }>()
       :title="label"
       @click="emit('click')"
   >
-    <svg class="refresh-button__icon"
+    <img class="refresh-button__icon"
          :class="{ 'refresh-button__icon--busy': busy }"
-         viewBox="0 0 24 24"
-         fill="none"
-         stroke="currentColor"
-         stroke-width="1.8"
-         stroke-linecap="round"
-         stroke-linejoin="round"
+         :src="refreshCwIcon"
+         alt=""
          aria-hidden="true"
-         focusable="false"
-    >
-      <path d="M20 11a8.1 8.1 0 0 0-15.5-2M4 4v5h5"/>
-      <path d="M4 13a8.1 8.1 0 0 0 15.5 2M20 20v-5h-5"/>
-    </svg>
+    />
   </Button>
 </template>
 
