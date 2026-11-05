@@ -146,10 +146,11 @@ async function confirmRemoval(id: CostEstimateId, event: Event): Promise<void> {
 
 <template>
   <div class="page budget-page">
-    <RouterLink class="text-button"
-                :to="{ name: RouteName.TravelPlanDetail, params: { id: planId } }"
+    <RouterLink
+        class="ui-nav-link ui-nav-link--back"
+        :to="{ name: RouteName.TravelPlanDetail, params: { id: planId } }"
     >
-      ← 旅行プラン詳細へ戻る
+      旅行プラン詳細へ戻る
     </RouterLink>
 
     <LoadingOverlay
@@ -365,10 +366,7 @@ async function confirmRemoval(id: CostEstimateId, event: Event): Promise<void> {
   padding: 32px 0 80px;
 }
 
-.budget-page > a {
-  display: inline-block;
-  margin-bottom: 24px;
-}
+.budget-page > a { margin-bottom: 24px; }
 
 .budget-page__content {
   background: var(--paper);

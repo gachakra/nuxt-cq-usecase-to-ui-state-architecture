@@ -362,7 +362,11 @@ async function retryPlans(): Promise<void> {
   width: fit-content;
 }
 
-.home-journey__link--all { margin: 18px auto 0; }
+.home-journey__link--all {
+  display: flex;
+  margin: 18px auto 0;
+  width: fit-content;
+}
 
 .home-create-link:focus-visible,
 .home-journey__link:focus-visible,

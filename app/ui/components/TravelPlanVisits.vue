@@ -5,6 +5,7 @@ import type { Place } from '~/contexts/TravelPlanner/kernel/Place/domain/entitie
 import type { TravelPlanVisitId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanVisitId'
 import type { PlaceId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/PlaceId'
 import Button from '~/ui/parts/Button.vue'
+import { ButtonVariant } from '~/ui/parts/ButtonVariant'
 
 /**
  * Detail Page の訪問予定領域。表示用 data / availability / Action は親が所有する。
@@ -124,6 +125,7 @@ async function addSelectedVisit(): Promise<void> {
         <p v-if="canAddVisits && availablePlaces.length === 0">登録された場所はすべて訪問予定に追加されています。</p>
         <Button
             type="submit"
+            :variant="ButtonVariant.Secondary"
             :disabled="!canAddVisit(selectedPlace?.id)"
         >
           訪問予定に追加

@@ -384,6 +384,14 @@ h1 {
   margin: 8px 0 16px;
 }
 
+.edit-form fieldset.edit-form__highlights {
+  background: var(--cream);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  margin-top: 24px;
+  padding: 24px;
+}
+
 .edit-form__highlight,
 .edit-form__actions {
   display: flex;

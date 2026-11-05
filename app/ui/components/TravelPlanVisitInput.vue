@@ -120,6 +120,7 @@ function removeVisit(placeId: PlaceId): void {
 
 <style scoped>
 .visit-input {
+  background: var(--cream);
   display: grid;
   gap: 16px;
   margin-top: 32px;

@@ -193,9 +193,61 @@ a {
 }
 
 .ui-button--secondary {
-  background: transparent;
-  border-color: currentColor;
+  background: var(--cream);
+  border-color: var(--line);
+  color: var(--ink-soft);
+}
+
+.ui-button--secondary:hover:not(:disabled) {
+  background: var(--paper-deep);
   color: var(--ink);
+}
+
+/* Navigation remains a Link even when its appearance is a quiet bordered Button. */
+.ui-nav-link {
+  align-items: center;
+  background: var(--cream);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--ink-soft);
+  display: inline-flex;
+  font-size: 0.84rem;
+  font-weight: 600;
+  gap: 10px;
+  justify-content: center;
+  line-height: 1.35;
+  min-height: 44px;
+  padding: 10px 15px;
+  text-align: center;
+  text-decoration: none;
+}
+
+.ui-nav-link:hover {
+  background: var(--paper-deep);
+  color: var(--ink);
+}
+
+.ui-nav-link:focus-visible,
+.ui-button:focus-visible {
+  outline: 2px solid var(--moss);
+  outline-offset: 3px;
+}
+
+.ui-nav-link--back::before {
+  content: '←';
+  flex: none;
+  font-size: 1.1em;
+}
+
+.ui-nav-link--forward::after {
+  content: '→';
+  flex: none;
+  font-size: 1.1em;
+}
+
+.ui-nav-link[aria-disabled='true'] {
+  opacity: 0.48;
+  pointer-events: none;
 }
 
 .ui-button:disabled {

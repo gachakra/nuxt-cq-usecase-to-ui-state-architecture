@@ -115,6 +115,21 @@ Create / Detail / Edit / List等のPageは、**目的 → 主要操作 → 関�
 
 Design Systemの導入を理由に、巨大なToken Set / Component Libraryや全画面の一括リデザインを先行させません。既存の良い表現は残し、複数画面で意味的に同じと確認できたものから小さく統一します。継続的な改善・検証は§11〜12に従います。
 
+#### TravelPlanner で適用した操作表現（PR #77）
+
+Home / List / Detail / Create / Edit / Budget / Place の内部遷移には、
+控えめな枠付きの `ui-nav-link` を使用する。戻る経路は左矢印、
+前進・作成ページへの遷移は右矢印とする。外部リンクを意味しやすい斜め矢印は、
+アプリ内の通常の Navigation には使わない。
+見た目を Button に近づけても、HTML / Router semantics は Link を維持する。
+
+旅行プラン Card の「プランを開く」は既存のカード内リンク表現を維持し、
+一律の枠付きボタン化の対象にしない。プラン作成・保存の主要 Command は Primary Button とし、
+ハイライトや訪問予定の項目追加は Supporting Action として Secondary Button に揃える。
+Visit の即時保存と Form の未保存入力は異なる Application Operation であり、
+視覚的な統一を理由に動作・完了通知を統合しない。
+再取得は共通 RefreshButton を使い、44px のタッチ領域と縮まない SVG を保つ。
+
 ## 6. Interaction Polish（後続の改善候補）
 
 基本的な Action・Navigation・Consistency を整えた後、以下を評価します。

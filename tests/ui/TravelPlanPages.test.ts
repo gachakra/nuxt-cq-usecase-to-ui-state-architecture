@@ -79,7 +79,15 @@ vi.mock('#imports', async () => {
       navigateTo:     vi.fn(async () => undefined),
       useRoute:       () => route,
       useNuxtApp:     () => nuxtApp,
-      useState:       vi.fn((key: string, init: () => string) => shallowRef(readHydratedState(key) ?? init())),
+      useState:       vi.fn((key: string, init: () => string) => {
+        const state = sharedState.get(key)
+        if (state) {
+          return state
+        }
+        const created = shallowRef(readHydratedState(key) ?? init())
+        sharedState.set(key, created)
+        return created
+      }),
       useAsyncData:   vi.fn((
           key: string,
           handler: () => Promise<unknown>,
@@ -150,6 +158,7 @@ const places: readonly Place[] = [
   { id: PlaceId.parse('01a16700-0000-7000-8000-000000000002'), name: '伏見稲荷大社', locality: '京都市伏見区' },
 ]
 const pages: VueWrapper[] = []
+const sharedState = new Map<string, ShallowRef<string>>()
 const notifications: Toast = { success: vi.fn(), error: vi.fn() }
 const recordTracking = vi.fn<() => void | Promise<void>>()
 
@@ -159,6 +168,7 @@ beforeEach(() => {
   vi.spyOn(Loggers, 'error').mockImplementation(() => undefined)
   vi.spyOn(Loggers, 'debug').mockImplementation(() => undefined)
   queries.clear()
+  sharedState.clear()
   route.params.id = '01a162e1-5b04-708d-b034-8f69ae651789'
   stored = TravelPlan.create({
       destination: '京都',
@@ -502,7 +512,7 @@ describe('Home', () => {
     expect(home.findAllComponents(TravelPlanListCard).map(card => card.props('plan'))).toEqual([startingToday, nextDate])
   })
 
-  it('日本時間の深夜をまたいでも hydration は SSR の暦日を使い、SPA での再訪はその日の暦日を使う', async () => {
+  it('SSR の暦日を hydration と SPA 再訪で共有し、Clock 更新を暗黙には行わない', async () => {
     vi.setSystemTime(new Date('2026-11-01T15:00:00Z'))
     const lastDay = TravelPlan.create({ ...stored, endDate: '2026-11-01' })
     vi.mocked(repository.list).mockResolvedValueOnce([lastDay])
@@ -511,15 +521,15 @@ describe('Home', () => {
 
     const hydrated = mountPage(HomePage)
     await flushPromises()
-    expect(readHydratedState).toHaveBeenCalledExactlyOnceWith('travel-plan:home-preview:today')
+    expect(readHydratedState).toHaveBeenCalledExactlyOnceWith('ui:today:tokyo')
     expect(hydrated.getComponent(TravelPlanListCard).props('plan')).toEqual(lastDay)
 
     nuxtApp.isHydrating = false
     const revisited = mountPage(HomePage)
     await flushPromises()
-    expect(useState).toHaveBeenCalledTimes(1)
-    expect(revisited.findComponent(TravelPlanListCard).exists()).toBe(false)
-    expect(revisited.get('[role="status"]').text()).toBe('旅行中またはこれから出発する旅行プランはありません。')
+    expect(useState).toHaveBeenCalledTimes(2)
+    expect(readHydratedState).toHaveBeenCalledTimes(1)
+    expect(revisited.getComponent(TravelPlanListCard).props('plan')).toEqual(lastDay)
     expect(revisited.findAllComponents(RouterLinkStub).map(link => link.props('to'))).toEqual([
       { name: RouteName.TravelPlanCreate },
       { name: RouteName.TravelPlanList },

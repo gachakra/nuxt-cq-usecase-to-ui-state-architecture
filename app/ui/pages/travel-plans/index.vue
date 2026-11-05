@@ -72,9 +72,9 @@ async function refreshPlans(): Promise<void> {
   <div class="page list-page">
     <LoadingOverlay :active="isPending" full-screen :label="LoadingLabel.TravelPlanFetch"/>
     <nav class="list-navigation" aria-label="旅行プラン一覧から移動">
-      <RouterLink class="text-button" :to="{ name: RouteName.Home }">← 次の旅へ戻る</RouterLink>
+      <RouterLink class="ui-nav-link ui-nav-link--back" :to="{ name: RouteName.Home }">次の旅へ戻る</RouterLink>
       <RouterLink
-          class="text-button"
+          class="ui-nav-link ui-nav-link--forward"
           :to="{ name: RouteName.PlaceList }"
           @click="tracking.placeListLinkClicked()"
       >場所の一覧を見る</RouterLink>
@@ -88,7 +88,7 @@ async function refreshPlans(): Promise<void> {
         <div><p class="kicker">YOUR JOURNEYS</p>
           <h1 id="list-title">旅行プラン一覧</h1></div>
         <div class="list-heading__actions">
-          <RouterLink class="text-button" :to="{ name: RouteName.TravelPlanCreate }">新しいプランを作成 ↗</RouterLink>
+          <RouterLink class="ui-nav-link ui-nav-link--forward" :to="{ name: RouteName.TravelPlanCreate }">新しいプランを作成</RouterLink>
           <RefreshButton
               label="旅行プラン一覧を更新"
               :disabled="!canRefreshPlans"
@@ -125,7 +125,7 @@ async function refreshPlans(): Promise<void> {
 .list-navigation {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 18px;
+  gap: 10px;
 }
 
 .list-navigation a {
@@ -153,7 +153,8 @@ async function refreshPlans(): Promise<void> {
 .list-heading__actions {
   align-items: center;
   display: flex;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 10px;
   margin-left: auto;
 }
 

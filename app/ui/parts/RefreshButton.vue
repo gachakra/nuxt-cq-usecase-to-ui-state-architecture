@@ -37,19 +37,24 @@ const emit = defineEmits<{ click: [] }>()
          aria-hidden="true"
          focusable="false"
     >
-      <path d="M20 7v5h-5M4 17v-5h5"/>
-      <path d="M6.1 6.1A8 8 0 0 1 20 12M4 12a8 8 0 0 0 13.9 5.9"/>
+      <path d="M20 11a8.1 8.1 0 0 0-15.5-2M4 4v5h5"/>
+      <path d="M4 13a8.1 8.1 0 0 0 15.5 2M20 20v-5h-5"/>
     </svg>
   </Button>
 </template>
 
 <style scoped>
 .refresh-button {
-  background: var(--paper);
+  align-items: center;
+  background: var(--cream);
   border-color: var(--line);
   border-radius: 50%;
-  flex-shrink: 0;
+  display: inline-flex;
+  flex: 0 0 44px;
   height: 44px;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
   padding: 0;
   width: 44px;
 }
@@ -65,6 +70,8 @@ const emit = defineEmits<{ click: [] }>()
 }
 
 .refresh-button__icon {
+  display: block;
+  flex: 0 0 22px;
   height: 22px;
   width: 22px;
 }

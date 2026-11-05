@@ -298,6 +298,18 @@ input, textarea {
   gap: 20px;
 }
 
+.highlights {
+  background: var(--cream);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 24px;
+}
+
+.highlights > p {
+  font-weight: 600;
+  margin: 0 0 20px;
+}
+
 .highlight-field {
   display: flex;
   align-items: end;
