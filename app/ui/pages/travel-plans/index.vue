@@ -41,6 +41,7 @@ const listQuery = createQueryExecution(
 const plans = computed(() => listQuery.data.value)
 
 const isPending = computed(() => listQuery.isPending.value)
+
 const isEmpty = computed(() => listQuery.isSuccess.value && plans.value?.length === 0)
 
 const canRefreshPlans = computed(() => !isPending.value)

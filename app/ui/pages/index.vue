@@ -11,6 +11,9 @@ import { ButtonVariant } from '~/ui/parts/ButtonVariant'
 import { Toast } from '~/ui/support/feedback/Toast'
 import { RouteName } from '~/ui/support/navigation/RouteName'
 
+
+/* ===== Meta ===== */
+
 useHead({
     title: 'Michi — Travel plan prototype',
     meta:  [
@@ -21,12 +24,21 @@ useHead({
     ],
 })
 
+
+/* ===== Dependencies ===== */
+
 const toast = Toast.use()
+
+
+/* ===== Inputs ===== */
 
 // 初回表示は SSR と hydration で同じ暦日を使う。SPA で再訪したときは取り直す。
 const today = import.meta.server || useNuxtApp().isHydrating
     ? useState('travel-plan:home-preview:today', getTodayInTokyo).value
     : getTodayInTokyo()
+
+
+/* ===== Query Execution ===== */
 
 // 一覧と同じ取得契約を使い、Home の読み込み・失敗・再試行は一覧と独立させる。
 const previewQuery = createQueryExecution(
@@ -36,10 +48,15 @@ const previewQuery = createQueryExecution(
     { initial: 'server', lazy: true },
 )
 
+
+/* ===== View / Derived State ===== */
+
 const plans = computed(() => previewQuery.data.value ?? [])
+
 const previewPlans = computed(() => {
 
   const eligiblePlans = plans.value.filter(plan => plan.endDate >= today)
+
   // 旅行中は終了日が近い順。同じ終了日と開始前の順序は取得結果から引き継ぐ。
   const ongoingPlans = eligiblePlans
       .filter(plan => plan.startDate <= today)
@@ -50,10 +67,19 @@ const previewPlans = computed(() => {
 })
 
 const isLoadingPlans = computed(() => previewQuery.isIdle.value || previewQuery.isPending.value)
+
 const hasPlanLoadError = computed(() => previewQuery.isError.value)
+
 const isPlanListEmpty = computed(() => previewQuery.isSuccess.value && plans.value.length === 0)
-const hasNoEligiblePlans = computed(() => previewQuery.isSuccess.value && plans.value.length > 0 && previewPlans.value.length === 0)
+
+const hasNoEligiblePlans = computed(() => previewQuery.isSuccess.value
+    && plans.value.length > 0
+    && previewPlans.value.length === 0)
+
 const canRetryPlans = computed(() => hasPlanLoadError.value && !isLoadingPlans.value)
+
+
+/* ===== Synchronization / Reactions ===== */
 
 previewQuery.watch({
     onFailure(error) {
@@ -63,12 +89,18 @@ previewQuery.watch({
     },
 })
 
+
+/* ===== Actions ===== */
+
 async function retryPlans(): Promise<void> {
   if (!canRetryPlans.value) {
     return
   }
   await previewQuery.refresh()
 }
+
+
+/* ===== Calendar Date Formatting ===== */
 
 function getTodayInTokyo(): string {
 

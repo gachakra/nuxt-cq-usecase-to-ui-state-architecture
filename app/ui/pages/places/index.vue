@@ -42,6 +42,7 @@ const listQuery = createQueryExecution(
 const places = computed(() => listQuery.data.value)
 
 const isPending = computed(() => listQuery.isPending.value)
+
 const isEmpty = computed(() => listQuery.isSuccess.value && places.value?.length === 0)
 
 const canRefreshPlaces = computed(() => !isPending.value)
