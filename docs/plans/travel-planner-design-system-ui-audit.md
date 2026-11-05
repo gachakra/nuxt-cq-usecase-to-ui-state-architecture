@@ -88,7 +88,7 @@ P1/P2/P3は着手の優先順位であり、実測した不具合Severityでは�
 | P1 | Home / Rename | 固定デモプランのRenameをHomeの中心から除く。UseCase自体は残す | Code-observed + User-reported | Designer / Page |
 | P1 | Home / Create | 「新しいプランを作成」を視覚的PrimaryなLinkとして設置 | Proposal + User-reported | Designer / Navigation |
 | P1 | Home / Illustration | 現在の山と太陽、色彩、Typography、背景を維持。Renameと表示が結合していれば最小分離 | Code-observed + User preference | Designer |
-| P1 | Home / Continue | 日本時間で旅行中、これからの順に最大2件表示。共通 Card と全件一覧への導線 | User request / 実装済み | Home Query と Card の責務分離 |
+| P1 | Home / Continue | 日本時間で旅行中、これからの順に最大3件表示。共通 Card と全件一覧への導線 | User request / 実装済み | Home Query と Card の責務分離 |
 | P1（次） | Detail / Actions | EditとBudgetの同強調LinkをAction Meaning / Priorityで比較 | Code-observed / UX未検証 | Designer |
 | P2 | List / Create | Create Linkの視覚的優先度を検証 | Code-observed / UX未検証 | Designer |
 | P2 | Page Header / Navigation | List/Detail/Budget/Place Listの戻りLink、主Action、Refreshの配置 | Code-observed / UX未検証 | Designer |
@@ -102,7 +102,7 @@ P1/P2/P3は着手の優先順位であり、実測した不具合Severityでは�
 ### 8.1 PR #77 で実装した範囲
 
 - Home は固定デモの Rename UI を外し、山と太陽の CSS Illustration、Create Link、実プランのプレビューを配置した。
-- Home は日本時間で旅行中のプランを終了日順に、これからのプランを開始日順に、合わせて最大2件表示する。Plan List は全件を取得順に表示する。同じカードが日程・目的地・状態・詳細へのリンクを描画する。
+- Home は日本時間で旅行中のプランを終了日順に、これからのプランを開始日順に、合わせて最大3件表示する。Plan List は全件を取得順に表示する。同じカードが日程・目的地・状態・詳細へのリンクを描画する。
 - Place List は Place ID から固定 Illustration を選ぶ。共通の `UtcMonthDayFormatter` は従来の UTC 月日表示として復元した。
 
 [統合実装指示書](travel-planner-home-first-slice-implementation-brief.md) に Checkout Preflight、Query / Card / Illustration の責務、受け入れ条件を記載する。
@@ -113,6 +113,6 @@ P1/P2/P3は着手の優先順位であり、実測した不具合Severityでは�
 | --- | --- |
 | 終了日未設定の Draft | 日程未確定の Draft を認める契約が成立した場合に、「日程未確定」を旅行中・これからのプランの後に置く。Home の表示枠に空きがあれば表示し、カードには「終了日未定」等を示す。 |
 | Plan Card の画像の個別化 | プランを代表する Place ID を明示できる契約が成立した場合に、既存の Place Illustration を使う。自由入力の `destination` は照合キーに使わず、代表 Place がなければ汎用の風景を表示する。 |
-| Home プレビューの取得量 | 現行の2件制限は表示に適用し、一覧 API の全件を取得する。件数増加で転送量や待ち時間が問題になった場合に、表示方針が確定した上でプレビュー用の Server 側 Limit / Order を検討する。 |
+| Home プレビューの取得量 | 現行の3件制限は表示に適用し、一覧 API の全件を取得する。件数増加で転送量や待ち時間が問題になった場合に、表示方針が確定した上でプレビュー用の Server 側 Limit / Order を検討する。 |
 
 Quick Create（名前のみ・場所のみ）は、永続 Draft と Create Input、Destination と Visit の契約を別途設計する。Place 選択 UI への画像展開、ユーザー編集と永続化は具体的な利用場面が生じた時点で検討する。Page Header / Action Area の横断整合と Back / Cancel / Dirty、Toast / Modal は §4–5 の後続候補とする。

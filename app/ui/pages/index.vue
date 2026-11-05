@@ -26,6 +26,12 @@ useHead({
 })
 
 
+/* ===== Configuration ===== */
+
+// Home の表示上限。取得するプラン数は制限しない。
+const HOME_PREVIEW_PLAN_LIMIT = 3
+
+
 /* ===== Dependencies ===== */
 
 const toast = Toast.use()
@@ -65,7 +71,7 @@ const previewPlans = computed(() => {
   const upcomingPlans = eligiblePlans
       .filter(plan => plan.startDate > today)
 
-  return [...ongoingPlans, ...upcomingPlans].slice(0, 2)
+  return [...ongoingPlans, ...upcomingPlans].slice(0, HOME_PREVIEW_PLAN_LIMIT)
 })
 
 const isLoadingPlans = computed(() => previewQuery.isIdle.value || previewQuery.isPending.value)

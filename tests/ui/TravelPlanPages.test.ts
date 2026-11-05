@@ -463,7 +463,7 @@ describe('Home', () => {
     const list = mountPage(ListPage)
     await flushPromises()
 
-    expect(home.findAllComponents(TravelPlanListCard).map(card => card.props('plan'))).toEqual([endingToday, tiedEarlier])
+    expect(home.findAllComponents(TravelPlanListCard).map(card => card.props('plan'))).toEqual([endingToday, tiedEarlier, tiedLater])
     expect(list.findAllComponents(TravelPlanListCard).map(card => card.props('plan'))).toEqual(plans)
     const firstCard = home.getComponent(TravelPlanListCard)
     expect(firstCard.getComponent(RouterLinkStub).props('to')).toEqual({
@@ -484,7 +484,7 @@ describe('Home', () => {
     })
   })
 
-  it('今日からのプランも旅行中に含め、残りは開始日・同日の ID の取得順で選ぶ', async () => {
+  it('今日からのプランも旅行中に含め、最大3件を開始日・同日の ID の取得順で選ぶ', async () => {
     vi.setSystemTime(new Date('2026-11-01T15:00:00Z'))
     const startingToday = TravelPlan.create({ ...stored, startDate: '2026-11-02' })
     const nextDate = TravelPlan.create({
@@ -509,7 +509,7 @@ describe('Home', () => {
     const home = mountPage(HomePage)
     await flushPromises()
 
-    expect(home.findAllComponents(TravelPlanListCard).map(card => card.props('plan'))).toEqual([startingToday, nextDate])
+    expect(home.findAllComponents(TravelPlanListCard).map(card => card.props('plan'))).toEqual([startingToday, nextDate, nextDateHigherId])
   })
 
   it('SSR の暦日を hydration と SPA 再訪で共有し、Clock 更新を暗黙には行わない', async () => {
