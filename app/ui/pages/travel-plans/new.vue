@@ -134,7 +134,7 @@ function onVisitAdded(): void {
       :label="loadingLabel"
   >
     <div class="page create-page">
-      <RouterLink class="text-button" :to="{ name: RouteName.TravelPlanList }">← 旅行プラン一覧へ戻る</RouterLink>
+      <RouterLink class="ui-nav-link ui-nav-link--back" :to="{ name: RouteName.TravelPlanList }">旅行プラン一覧へ戻る</RouterLink>
       <section class="workspace" aria-labelledby="create-title">
         <p class="kicker">A NEW JOURNEY</p>
         <h1 id="create-title">旅行プランを作成</h1>

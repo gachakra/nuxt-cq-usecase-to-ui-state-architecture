@@ -194,8 +194,10 @@ function orderDates(): void {
       :label="loadingLabel"
   >
     <div class="page edit-page">
-      <RouterLink class="text-button" :to="{ name: RouteName.TravelPlanDetail, params: { id: planId } }">←
-        旅行プラン詳細へ戻る</RouterLink>
+      <RouterLink
+          class="ui-nav-link ui-nav-link--back"
+          :to="{ name: RouteName.TravelPlanDetail, params: { id: planId } }"
+      >旅行プラン詳細へ戻る</RouterLink>
 
       <section
           class="workspace"
@@ -323,10 +325,7 @@ function orderDates(): void {
   padding: 32px 0 64px;
 }
 
-.edit-page > a {
-  display: inline-block;
-  margin-bottom: 24px;
-}
+.edit-page > a { margin-bottom: 24px; }
 
 h1 {
   font-family: 'Noto Serif JP', serif;

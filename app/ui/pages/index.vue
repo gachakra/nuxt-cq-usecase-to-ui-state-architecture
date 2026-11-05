@@ -1,16 +1,15 @@
 <script setup lang="ts">
-import { useHead, useNuxtApp, useState } from '#imports'
+import { useHead } from '#imports'
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import { useTravelPlanListUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanListUseCase'
 import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
-import { DateTimes } from '~/support/DateTime/DateTimes'
 import TravelPlanListCard from '~/ui/components/TravelPlanListCard.vue'
 import Button from '~/ui/parts/Button.vue'
 import { ButtonVariant } from '~/ui/parts/ButtonVariant'
 import { Toast } from '~/ui/support/feedback/Toast'
-import { TokyoYmdFormatter } from '~/ui/support/formatters/TokyoYmdFormatter'
+import { useTodayYmd } from '~/ui/support/date/useTodayYmd'
 import { RouteName } from '~/ui/support/navigation/RouteName'
 
 
@@ -34,10 +33,8 @@ const toast = Toast.use()
 
 /* ===== Inputs ===== */
 
-// 初回表示は SSR と hydration で同じ暦日を使う。SPA で再訪したときは取り直す。
-const today = import.meta.server || useNuxtApp().isHydrating
-    ? useState('travel-plan:home-preview:today', () => DateTimes.formatYmd(new Date(), TokyoYmdFormatter)).value
-    : DateTimes.formatYmd(new Date(), TokyoYmdFormatter)
+// SSR で決定した東京の基準日を hydration と共有する。日付変更時の自動更新は行わない。
+const today = useTodayYmd()
 
 
 /* ===== Query Execution ===== */
@@ -57,13 +54,13 @@ const plans = computed(() => previewQuery.data.value ?? [])
 
 const previewPlans = computed(() => {
 
-  const eligiblePlans = plans.value.filter(plan => plan.endDate >= today)
+  const eligiblePlans = plans.value.filter(plan => plan.endDate >= today.value)
 
   // 旅行中は終了日が近い順。同じ終了日と開始前の順序は取得結果から引き継ぐ。
   const ongoingPlans = eligiblePlans
-      .filter(plan => plan.startDate <= today)
+      .filter(plan => plan.startDate <= today.value)
       .sort((left, right) => left.endDate.localeCompare(right.endDate))
-  const upcomingPlans = eligiblePlans.filter(plan => plan.startDate > today)
+  const upcomingPlans = eligiblePlans.filter(plan => plan.startDate > today.value)
 
   return [...ongoingPlans, ...upcomingPlans].slice(0, 2)
 })
@@ -127,7 +124,7 @@ async function retryPlans(): Promise<void> {
           <h2 id="new-journey-title">新しい旅をはじめる</h2>
         </header>
         <RouterLink
-            class="ui-button ui-button--primary home-create-link"
+            class="ui-nav-link home-create-link"
             :to="{ name: RouteName.TravelPlanCreate }"
             aria-labelledby="create-journey-link"
             aria-describedby="create-journey-description"
@@ -137,7 +134,7 @@ async function retryPlans(): Promise<void> {
             <strong id="create-journey-link">新しいプランを作成</strong>
             <span id="create-journey-description">行き先や日程を決めて、次の旅を計画しましょう。</span>
           </span>
-          <span class="home-link-chevron" aria-hidden="true">›</span>
+          <span class="home-link-chevron" aria-hidden="true">→</span>
         </RouterLink>
       </section>
 
@@ -159,9 +156,9 @@ async function retryPlans(): Promise<void> {
         </div>
         <RouterLink
             v-if="isPlanListEmpty"
-            class="text-button home-journey__link"
+            class="ui-nav-link ui-nav-link--forward"
             :to="{ name: RouteName.TravelPlanCreate }"
-        >最初のプランを作成 <span aria-hidden="true">↗</span></RouterLink>
+        >最初のプランを作成</RouterLink>
 
         <div :aria-busy="isLoadingPlans">
           <ul v-if="previewPlans.length"
@@ -177,10 +174,10 @@ async function retryPlans(): Promise<void> {
           </ul>
         </div>
         <RouterLink
-            class="text-button home-journey__link home-journey__link--all"
+            class="ui-nav-link ui-nav-link--forward home-journey__link--all"
             :to="{ name: RouteName.TravelPlanList }"
         >
-          すべてのプランを見る <span class="home-link-chevron" aria-hidden="true">›</span>
+          すべてのプランを見る
         </RouterLink>
       </section>
     </div>
@@ -299,11 +296,11 @@ async function retryPlans(): Promise<void> {
   white-space: normal;
 }
 
-.home-create-link:hover { background: var(--moss-dark); }
+.home-create-link:hover { background: var(--paper-deep); }
 
 .home-create-link__badge {
   aspect-ratio: 1;
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(82, 109, 92, 0.12);
   border-radius: 50%;
   display: grid;
   font-size: 1.5rem;
@@ -352,16 +349,6 @@ async function retryPlans(): Promise<void> {
   padding: 0;
 }
 
-.home-journey__link {
-  align-items: center;
-  display: flex;
-  gap: 6px;
-  min-height: 44px;
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-  width: fit-content;
-}
-
 .home-journey__link--all {
   display: flex;
   margin: 18px auto 0;
@@ -369,7 +356,6 @@ async function retryPlans(): Promise<void> {
 }
 
 .home-create-link:focus-visible,
-.home-journey__link:focus-visible,
 .home-journey__error button:focus-visible {
   outline: 2px solid var(--moss-dark);
   outline-offset: 3px;
