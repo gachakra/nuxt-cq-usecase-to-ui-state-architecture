@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import refreshCwIcon from '~/ui/assets/icons/refresh-cw.svg'
 import Button from '~/ui/parts/Button.vue'
 import { ButtonVariant } from '~/ui/parts/ButtonVariant'
 
@@ -27,11 +26,9 @@ const emit = defineEmits<{ click: [] }>()
       :title="label"
       @click="emit('click')"
   >
-    <img class="refresh-button__icon"
-         :class="{ 'refresh-button__icon--busy': busy }"
-         :src="refreshCwIcon"
-         alt=""
-         aria-hidden="true"
+    <span class="refresh-button__icon"
+          :class="{ 'refresh-button__icon--busy': busy }"
+          aria-hidden="true"
     />
   </Button>
 </template>
@@ -63,9 +60,13 @@ const emit = defineEmits<{ click: [] }>()
 }
 
 .refresh-button__icon {
+  /* 外部 SVG の輪郭を使い、親ボタンの文字色を hover / disabled と共に反映する。 */
+  background: currentColor;
   display: block;
   flex: 0 0 22px;
   height: 22px;
+  -webkit-mask: url('../assets/icons/refresh-cw.svg') center / contain no-repeat;
+  mask: url('../assets/icons/refresh-cw.svg') center / contain no-repeat;
   width: 22px;
 }
 

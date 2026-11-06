@@ -13,6 +13,7 @@ import { createQueryExecution } from '~/framework/cq-execution/query/createQuery
 import Button from '~/ui/parts/Button.vue'
 import { ButtonVariant } from '~/ui/parts/ButtonVariant'
 import LoadingOverlay from '~/ui/parts/LoadingOverlay.vue'
+import RemoveItemButton from '~/ui/parts/RemoveItemButton.vue'
 import { useLoadingLabel } from '~/ui/support/feedback/useLoadingLabel'
 import { Toast } from '~/ui/support/feedback/Toast'
 import { RouteName } from '~/ui/support/navigation/RouteName'
@@ -195,7 +196,7 @@ function orderDates(): void {
   >
     <div class="page edit-page">
       <RouterLink
-          class="ui-nav-link ui-nav-link--back"
+          class="ui-nav-link"
           :to="{ name: RouteName.TravelPlanDetail, params: { id: planId } }"
       >旅行プラン詳細へ戻る</RouterLink>
 
@@ -275,13 +276,11 @@ function orderDates(): void {
                 <input :id="`edit-highlight-${index}`"
                        v-model="form.highlights[index]"
                        required>
-                <Button
-                    :variant="ButtonVariant.Secondary"
-                    :aria-label="`ハイライト ${index + 1} を削除`"
+                <RemoveItemButton
+                    :label="`ハイライト ${index + 1} を削除`"
+                    :disabled="!canEdit"
                     @click="form.highlights.splice(index, 1)"
-                >
-                  削除
-                </Button>
+                />
               </div>
               <Button
                   :variant="ButtonVariant.Secondary"

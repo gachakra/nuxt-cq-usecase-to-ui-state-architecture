@@ -72,9 +72,9 @@ async function refreshPlans(): Promise<void> {
   <div class="page list-page">
     <LoadingOverlay :active="isPending" full-screen :label="LoadingLabel.TravelPlanFetch"/>
     <nav class="list-navigation" aria-label="旅行プラン一覧から移動">
-      <RouterLink class="ui-nav-link ui-nav-link--back" :to="{ name: RouteName.Home }">次の旅へ戻る</RouterLink>
+      <RouterLink class="ui-nav-link" :to="{ name: RouteName.Home }">次の旅へ戻る</RouterLink>
       <RouterLink
-          class="ui-nav-link ui-nav-link--forward"
+          class="ui-nav-link"
           :to="{ name: RouteName.PlaceList }"
           @click="tracking.placeListLinkClicked()"
       >場所の一覧を見る</RouterLink>
@@ -88,7 +88,10 @@ async function refreshPlans(): Promise<void> {
         <div><p class="kicker">YOUR JOURNEYS</p>
           <h1 id="list-title">旅行プラン一覧</h1></div>
         <div class="list-heading__actions">
-          <RouterLink class="ui-nav-link ui-nav-link--forward" :to="{ name: RouteName.TravelPlanCreate }">新しいプランを作成</RouterLink>
+          <RouterLink class="ui-nav-link" :to="{ name: RouteName.TravelPlanCreate }">
+            <span class="ui-nav-link__icon" aria-hidden="true">+</span>
+            新しいプランを作成
+          </RouterLink>
           <RefreshButton
               label="旅行プラン一覧を更新"
               :disabled="!canRefreshPlans"

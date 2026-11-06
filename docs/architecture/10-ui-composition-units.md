@@ -47,9 +47,14 @@ Page（Route 固有の UI / Orchestration）
 - 特定の QueryUseCase / CommandUseCase や Feature の Operation を自ら選択する責務は持たない。
 - 名前は汎用 UI の役割を表し、特定機能・業務概念の固有名を冠しない。
 
-例：`Button.vue`、`RefreshButton.vue`（更新対象は caller が決める）、`LoadingOverlay.vue`、`Modal.vue`、`Select.vue`、`TextInput.vue`。
+例：`Button.vue`、`RefreshButton.vue`（更新対象は caller が決める）、`RemoveItemButton.vue`（取り除く対象と処理は caller が決める）、`LoadingOverlay.vue`、`Modal.vue`、`Select.vue`、`TextInput.vue`。
 
 `LoadingOverlay` が内部で native dialog / focus / inert を管理しても、Part のままである。
+
+`RemoveItemButton` は対象を含む label と disabled を受け、`type="button"` の操作から click だけを通知する。
+Form の未保存項目を外すか、Visit の削除 Command を実行するかは caller が所有する。
+Part は Collection、Form、対象 ID、UseCase、Query / Command を知らず、項目の選択・削除可否・保存時機も決めない。
+Create / Edit のハイライトと訪問予定入力、Detail の訪問予定表示は、それぞれの Model と Action を使ってこの Part を構成する。
 
 ## 3. Component：親の UI を分割する表現・入力単位
 
@@ -126,6 +131,7 @@ FavoritePlanCard.vue             [Component]
 | --- | --- | --- |
 | `app/ui/parts/Button.vue` / `ButtonVariant.ts` | Part | 汎用のボタンと表示 variant |
 | `app/ui/parts/RefreshButton.vue` | Part | caller が対象を決める再取得 action UI |
+| `app/ui/parts/RemoveItemButton.vue` | Part | caller が対象・可否・処理を決める項目削除 action UI |
 | `app/ui/parts/LoadingOverlay.vue` | Part | 汎用 Loading / interaction lock |
 | `app/ui/components/TravelPlanListCard.vue` | Component | Home / Plan List 共通のプラン表示と Detail へのリンク |
 | `app/ui/components/TravelPlanDetails.vue` | Component | Page から渡された Overview の詳細表示 |

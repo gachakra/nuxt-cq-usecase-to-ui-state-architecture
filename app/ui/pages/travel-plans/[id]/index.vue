@@ -63,9 +63,9 @@ const overview = computed(() => TravelPlanDetailOverview.from(planQuery.data.val
   <div class="page detail-page">
     <!-- Loading 中の操作は native modal の全画面 Overlay で止める。 -->
     <nav class="detail-page__navigation" aria-label="旅行プラン詳細から移動">
-      <RouterLink class="ui-nav-link ui-nav-link--back" :to="{ name: RouteName.Home }">次の旅へ戻る</RouterLink>
-      <RouterLink class="ui-nav-link ui-nav-link--forward" :to="{ name: RouteName.TravelPlanList }">旅行プラン一覧へ</RouterLink>
-      <RouterLink class="ui-nav-link ui-nav-link--forward" :to="{ name: RouteName.PlaceList }">場所の一覧を見る</RouterLink>
+      <RouterLink class="ui-nav-link" :to="{ name: RouteName.Home }">次の旅へ戻る</RouterLink>
+      <RouterLink class="ui-nav-link" :to="{ name: RouteName.TravelPlanList }">旅行プラン一覧へ</RouterLink>
+      <RouterLink class="ui-nav-link" :to="{ name: RouteName.PlaceList }">場所の一覧を見る</RouterLink>
     </nav>
 
     <LoadingOverlay
@@ -86,7 +86,7 @@ const overview = computed(() => TravelPlanDetailOverview.from(planQuery.data.val
                 v-if="plan
                   && (planQuery.isSuccess.value || planQuery.isPending.value)
                 "
-                class="ui-nav-link ui-nav-link--forward"
+                class="ui-nav-link"
                 :aria-disabled="isTravelPlanDetailPending"
                 :tabindex="isTravelPlanDetailPending ? -1 : undefined"
                 :to="{ name: RouteName.TravelPlanEdit, params: { id: plan.id } }"
@@ -95,7 +95,7 @@ const overview = computed(() => TravelPlanDetailOverview.from(planQuery.data.val
             </RouterLink>
             <RouterLink
                 v-if="plan && (planQuery.isSuccess.value || planQuery.isPending.value)"
-                class="ui-nav-link ui-nav-link--forward"
+                class="ui-nav-link"
                 :aria-disabled="isTravelPlanDetailPending"
                 :tabindex="isTravelPlanDetailPending ? -1 : undefined"
                 :to="{ name: RouteName.TravelPlanBudget, params: { id: plan.id } }"

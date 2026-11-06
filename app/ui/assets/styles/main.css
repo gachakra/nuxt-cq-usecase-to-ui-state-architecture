@@ -233,14 +233,7 @@ a {
   outline-offset: 3px;
 }
 
-.ui-nav-link--back::before {
-  content: '←';
-  flex: none;
-  font-size: 1.1em;
-}
-
-.ui-nav-link--forward::after {
-  content: '→';
+.ui-nav-link__icon {
   flex: none;
   font-size: 1.1em;
 }

@@ -141,7 +141,6 @@ async function retryPlans(): Promise<void> {
             <strong id="create-journey-link">新しいプランを作成</strong>
             <span id="create-journey-description">行き先や日程を決めて、次の旅を計画しましょう。</span>
           </span>
-          <span class="home-link-chevron" aria-hidden="true">→</span>
         </RouterLink>
       </section>
 
@@ -163,9 +162,12 @@ async function retryPlans(): Promise<void> {
         </div>
         <RouterLink
             v-if="isPlanListEmpty"
-            class="ui-nav-link ui-nav-link--forward"
+            class="ui-nav-link"
             :to="{ name: RouteName.TravelPlanCreate }"
-        >最初のプランを作成</RouterLink>
+        >
+          <span class="ui-nav-link__icon" aria-hidden="true">+</span>
+          最初のプランを作成
+        </RouterLink>
 
         <div :aria-busy="isLoadingPlans">
           <ul v-if="previewPlans.length"
@@ -181,7 +183,7 @@ async function retryPlans(): Promise<void> {
           </ul>
         </div>
         <RouterLink
-            class="ui-nav-link ui-nav-link--forward home-journey__link--all"
+            class="ui-nav-link home-journey__link--all"
             :to="{ name: RouteName.TravelPlanList }"
         >
           すべてのプランを見る
@@ -297,7 +299,7 @@ async function retryPlans(): Promise<void> {
 .home-create-link {
   display: grid;
   gap: clamp(10px, 2vw, 20px);
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr);
   min-height: 72px;
   padding: clamp(12px, 2.2vw, 24px);
   white-space: normal;
@@ -325,11 +327,6 @@ async function retryPlans(): Promise<void> {
 }
 
 .home-create-link__copy strong { font-size: clamp(1rem, 2.2vw, 1.3rem); }
-
-.home-link-chevron {
-  font-size: 1.55rem;
-  line-height: 1;
-}
 
 .home-journey {
   border-top: 1px solid var(--line);

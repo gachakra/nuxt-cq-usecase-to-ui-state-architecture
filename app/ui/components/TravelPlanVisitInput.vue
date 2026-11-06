@@ -6,6 +6,7 @@ import type { TravelPlanVisitInput } from '~/contexts/TravelPlanner/kernel/Trave
 import type { PlaceId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/PlaceId'
 import Button from '~/ui/parts/Button.vue'
 import { ButtonVariant } from '~/ui/parts/ButtonVariant'
+import RemoveItemButton from '~/ui/parts/RemoveItemButton.vue'
 
 /**
  * Create / Edit の未保存 Visit 入力。取得と保存は Page が所有し、この Component は通信しない。
@@ -76,14 +77,11 @@ function removeVisit(placeId: PlaceId): void {
           :key="place.id"
       >
         <span>{{ place.name ?? '取得できない場所' }}</span>
-        <button
-            type="button"
+        <RemoveItemButton
+            :label="`${place.name ?? '取得できない場所'}を訪問予定から削除`"
             :disabled="!canRemoveVisit(place.id)"
-            :aria-label="`${place.name ?? '取得できない場所'}を訪問予定から削除`"
             @click="removeVisit(place.id)"
-        >
-          <span aria-hidden="true">×</span>
-        </button>
+        />
       </li>
     </ul>
     <div v-if="visitPlaces.some(place => place.name === undefined)"
@@ -149,24 +147,11 @@ function removeVisit(placeId: PlaceId): void {
   gap: 16px;
 }
 
-.visit-input li button {
-  min-width: 44px;
-  min-height: 44px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  font-size: 1.4rem;
-  cursor: pointer;
+.visit-input li > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
-.visit-input button:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.visit-input button:focus-visible,
 .visit-input select:focus-visible {
   outline: 2px solid var(--moss);
   outline-offset: 2px;

@@ -104,9 +104,9 @@ describe('Home の Query success SSR', () => {
   })
 
   it.each([
-    { time: '2026-11-01T14:59:59Z', today: '2026-11-01', first: '11月1日のプラン' },
-    { time: '2026-11-01T15:00:00Z', today: '2026-11-02', first: '11月2日のプラン' },
-  ])('SSR が $time の日本時間の暦日を公開し、終了日が近い旅行中のプランを優先する', async ({ time, today, first }) => {
+    { time: '2026-11-01T14:59:59Z', today: '2026-11-01', first: '11月1日のプラン', third: '11月2日のプラン' },
+    { time: '2026-11-01T15:00:00Z', today: '2026-11-02', first: '11月2日のプラン', third: '11月4日のプラン' },
+  ])('SSR が $time の日本時間の暦日を公開し、終了日が近い旅行中のプランを優先する', async ({ time, today, first, third }) => {
     vi.setSystemTime(new Date(time))
     const ongoing = '10月30日からのプラン'
     const records = [
@@ -133,12 +133,13 @@ describe('Home の Query success SSR', () => {
     })
 
     const html = await renderToString(app)
-    expect(recordSsrState).toHaveBeenLastCalledWith('travel-plan:home-preview:today', today)
-    const shown = [first, ongoing]
+    expect(recordSsrState).toHaveBeenLastCalledWith('ui:today:tokyo', today)
+    const shown = [first, ongoing, third]
     for (const [title] of records) {
       expect(html.includes(title)).toBe(shown.includes(title))
     }
     expect(html.indexOf(first)).toBeLessThan(html.indexOf(ongoing))
+    expect(html.indexOf(ongoing)).toBeLessThan(html.indexOf(third))
     expect(html).not.toContain('旅行プランを読み込み中')
   })
 })

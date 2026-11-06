@@ -78,7 +78,7 @@ async function refreshPlaces(): Promise<void> {
 <template>
   <div class="page place-page">
     <LoadingOverlay :active="isPending" full-screen :label="LoadingLabel.PlaceFetch"/>
-    <RouterLink class="ui-nav-link ui-nav-link--back" :to="{ name: RouteName.TravelPlanList }">旅行プラン一覧へ</RouterLink>
+    <RouterLink class="ui-nav-link" :to="{ name: RouteName.TravelPlanList }">旅行プラン一覧へ</RouterLink>
     <section
         class="workspace"
         aria-labelledby="place-list-title"

@@ -1,4 +1,4 @@
-# PR #77 — Home・共通 Plan Card・Place Illustration 実装指示書
+# PR #77 — Home・共通 UI・Place Illustration 実装指示書
 
 [PR #77](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/77) の実装範囲と受け入れ条件を定める。デザイン原則は [DESIGN.md](../../DESIGN.md)、後続候補は [UI Audit / Planned](travel-planner-design-system-ui-audit.md)、実装規約は [AGENTS.md](../../AGENTS.md) と各 Formal Owner を参照する。
 
@@ -69,16 +69,25 @@ ID と URL の対応は UI の表示規則として管理し、未登録 ID に�
 
 ## 4. 実装範囲と残る判断
 
+Create / Edit のハイライト、`TravelPlanVisitInput` の未保存選択、`TravelPlanVisits` の即時削除は、共通 Part `RemoveItemButton` を使う。Part は対象を含む label、disabled、click のみを公開し、薄い丸枠の ×、44px の操作領域、Focus と disabled 表示を所有する。処理対象と可否は caller が決め、Form の変更は一括保存、Detail の Visit は既存の Command と Query refresh を使う。
+
+通常の内部 Navigation は枠付きの `ui-nav-link` と行き先のラベルで表す。新規プラン作成への Link にだけ ＋ を添え、Home の Create Link では一つにする。Card の「プランを開く ›」と、項目追加の Secondary Button を使う。
+
 | 状態 | 対象 |
 | --- | --- |
-| 実装済み | 固定デモプランの Rename UI を Home から外し、既存 Create へ誘導する Home。実プランのプレビュー、共通 Card、場所一覧の固定 Illustration、共通 Formatter |
+| 実装済み | 固定デモプランの Rename UI を Home から外し、既存 Create へ誘導する Home。実プランのプレビュー、共通 Card、場所一覧の固定 Illustration、共通 Formatter、項目削除 Part、内部 Navigation の統一 |
 | 未実装 | 名前だけ・場所だけの Quick Create、永続 Draft、ユーザーによる Illustration 編集、場所選択 UI への画像展開 |
-| 後続改善候補 | Page Header / Action Area の横断監査、Back / Cancel の意味、追加の Accessibility / Feedback 改善 |
+| 後続改善候補 | Page Header / Action Area の残る横断監査、Back / Cancel の意味、追加の Accessibility / Feedback 改善、Plan Card 画像の個別化 |
+
+Plan Card 画像の個別化は [UI Audit §8.3](travel-planner-design-system-ui-audit.md#83-plan-card-の画像の個別化に向けた比較) で、UI の Plan ID 安定選択と代表 Place ID / Cover Image ID の明示契約を比較する。本 Slice は既存の汎用画像を使用する。
 
 ## 5. 受け入れ条件
 
 - Home の SSR と hydration は同じ基準日で、旅行中、これからの順に最大3件を表示する。一覧では過去分を含む全件を表示する。Create / Detail / Plan List へ移動できる。
 - 取得中・失敗・空を区別し、Retry で回復できる。プレビューが使えないときも、Create と一覧へのリンクを利用できる。
 - Place List に3種類の SVG が表示され、未登録 ID は固定の汎用 SVG へフォールバックする。
+- 4利用元の項目削除は共通 Part から既存の Action へ接続し、未保存入力の削除と即時 Command の違いを保つ。削除ボタンの accessible label に対象を含め、Form の submit を開始しない。disabled 中の click を抑止し、Keyboard / Focus / Hover を確認する。
+- Home / Plan List / Place List / Create / Edit / Detail / Budget の通常 Navigation は装飾矢印を外し、枠と Link semantics を保つ。新規作成の ＋ が重ならず、Card の「プランを開く ›」を表示する。
 - Desktop / Mobile で Home・Plan List・Place List を確認する。長いタイトルと目的地、画像、折り返し、横方向の Overflow、Keyboard、Focus を確認する。
+- Create / Edit / Detail / Budget の Navigation と項目操作も確認する。320px 幅でハイライトの入力領域を確保し、削除ボタンの44px の操作領域と項目追加の間隔を保つ。
 - `npm run typecheck`、`npm test`、`npm run format:indent:check`、Build、実 Browser 検証を行い、実行済み項目と未検証項目を区別する。独立 Reviewer が最終の公開 HEAD を固定して検証する。

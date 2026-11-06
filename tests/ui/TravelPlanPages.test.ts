@@ -31,6 +31,7 @@ import fushimiInari from '~/ui/assets/illustrations/fushimi-inari.svg'
 import journeyLandscape from '~/ui/assets/illustrations/journey-landscape.svg'
 import kiyomizuDera from '~/ui/assets/illustrations/kiyomizu-dera.svg'
 import TravelPlanListCard from '~/ui/components/TravelPlanListCard.vue'
+import RemoveItemButton from '~/ui/parts/RemoveItemButton.vue'
 import HomePage from '~/ui/pages/index.vue'
 import ListPage from '~/ui/pages/travel-plans/index.vue'
 import CreatePage from '~/ui/pages/travel-plans/new.vue'
@@ -472,6 +473,8 @@ describe('Home', () => {
     })
     expect(firstCard.findAll('time').map(date => date.attributes('datetime'))).toEqual([endingToday.startDate, endingToday.endDate])
     expect(firstCard.text()).toContain(endingToday.destination)
+    expect(firstCard.text()).toContain('プランを開く')
+    expect(firstCard.text()).toContain('›')
     expect(firstCard.text()).toContain('準備完了')
     expect(firstCard.get('img').attributes('src')).toBe(journeyLandscape)
     expect(repository.list).toHaveBeenCalledTimes(2)
@@ -512,7 +515,7 @@ describe('Home', () => {
     expect(home.findAllComponents(TravelPlanListCard).map(card => card.props('plan'))).toEqual([startingToday, nextDate, nextDateHigherId])
   })
 
-  it('SSR の暦日を hydration と SPA 再訪で共有し、Clock 更新を暗黙には行わない', async () => {
+  it('SSR の暦日を hydration に使い、SPA 再訪では現在の日本時間を使う', async () => {
     vi.setSystemTime(new Date('2026-11-01T15:00:00Z'))
     const lastDay = TravelPlan.create({ ...stored, endDate: '2026-11-01' })
     vi.mocked(repository.list).mockResolvedValueOnce([lastDay])
@@ -527,9 +530,10 @@ describe('Home', () => {
     nuxtApp.isHydrating = false
     const revisited = mountPage(HomePage)
     await flushPromises()
-    expect(useState).toHaveBeenCalledTimes(2)
+    expect(useState).toHaveBeenCalledTimes(1)
     expect(readHydratedState).toHaveBeenCalledTimes(1)
-    expect(revisited.getComponent(TravelPlanListCard).props('plan')).toEqual(lastDay)
+    expect(revisited.findComponent(TravelPlanListCard).exists()).toBe(false)
+    expect(revisited.get('[role="status"]').text()).toBe('旅行中またはこれから出発する旅行プランはありません。')
     expect(revisited.findAllComponents(RouterLinkStub).map(link => link.props('to'))).toEqual([
       { name: RouteName.TravelPlanCreate },
       { name: RouteName.TravelPlanList },
@@ -845,6 +849,59 @@ async function fillCreate(page: VueWrapper): Promise<void> {
   await page.get('#create-end-date').setValue('2027-05-03')
 }
 
+describe('共通の項目削除と内部 Navigation', () => {
+  it.each([
+    { label: 'Create', component: CreatePage, selector: '#create-highlight-0', form: '.create-form', save: '作成する' },
+    { label: 'Edit', component: EditPage, selector: '#edit-highlight-0', form: '.edit-form', save: '保存する' },
+  ])('$label のハイライト削除は未保存の Form だけを変更し、保存時に一度だけ反映する', async ({ component, selector, form, save }) => {
+    const page = mountPage(component)
+    await flushPromises()
+    if (component === CreatePage) {
+      await fillCreate(page)
+      await findButton(page, 'ハイライトを追加').trigger('click')
+    }
+    await page.get(selector).setValue('取り除くハイライト')
+
+    const remove = page.findAllComponents(RemoveItemButton).find(button => button.props('label') === 'ハイライト 1 を削除')
+    expect(remove).toBeDefined()
+    expect(remove!.attributes('type')).toBe('button')
+    await remove!.trigger('click')
+    expect(page.find(selector).exists()).toBe(false)
+    expect(repository.create).not.toHaveBeenCalled()
+    expect(repository.update).not.toHaveBeenCalled()
+    expect(visitRepository.remove).not.toHaveBeenCalled()
+    expect(findButton(page, save).element.disabled).toBe(false)
+
+    await page.get(form).trigger('submit')
+    await flushPromises()
+    if (component === CreatePage) {
+      expect(repository.create).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ highlights: [] }), [])
+    }
+    else {
+      expect(repository.update).toHaveBeenCalledExactlyOnceWith(stored.id, expect.objectContaining({ highlights: [] }), [])
+    }
+  })
+
+  it.each([
+    ['Home', HomePage], ['Plan List', ListPage], ['Place List', PlacePage],
+    ['Create', CreatePage], ['Edit', EditPage], ['Detail', DetailPage],
+  ] as const)('%s の通常 Navigation は枠付き Link と named route を保つ', async (_label, component) => {
+    const page = mountPage(component)
+    await flushPromises()
+    const links = page.findAllComponents(RouterLinkStub).filter(link => link.classes().includes('ui-nav-link'))
+
+    expect(links.length).toBeGreaterThan(0)
+    for (const link of links) {
+      expect(link.props('to')).toHaveProperty('name')
+      expect(link.text()).not.toMatch(/[←→↗]/)
+      expect(link.find('button').exists()).toBe(false)
+      if ((link.props('to') as { name: string }).name !== RouteName.TravelPlanCreate) {
+        expect(link.text()).not.toContain('+')
+      }
+    }
+  })
+})
+
 describe('Place 一覧と Detail の Visit composition', () => {
   it('Plan Pending でも Details / Visits を mount し、Place Query を独立して開始する', async () => {
     const pendingPlan = Promise.withResolvers<TravelPlanWithPlaces>()
@@ -918,22 +975,24 @@ describe('Place 一覧と Detail の Visit composition', () => {
   it('Detail の再取得中も編集導線の DOM を保ち、操作だけを全画面 modal で停止する', async () => {
     const page = mountPage(DetailPage)
     await flushPromises()
-    const editLink = page.get('.detail-page__edit-link').element
+    const getEditLink = () => page.findAllComponents(RouterLinkStub)
+        .find(link => (link.props('to') as { name: string }).name === RouteName.TravelPlanEdit)!
+    const editLink = getEditLink().element
     const pending = Promise.withResolvers<TravelPlanWithPlaces>()
     vi.mocked(repository.find).mockReturnValueOnce(pending.promise)
 
     await findButton(page, '旅行プランを更新').trigger('click')
-    expect(page.get('.detail-page__edit-link').element).toBe(editLink)
-    expect(page.get('.detail-page__edit-link').attributes('aria-disabled')).toBe('true')
-    expect(page.get('.detail-page__edit-link').attributes('tabindex')).toBe('-1')
+    expect(getEditLink().element).toBe(editLink)
+    expect(getEditLink().attributes('aria-disabled')).toBe('true')
+    expect(getEditLink().attributes('tabindex')).toBe('-1')
     expect(page.get<HTMLDialogElement>('dialog').element.open).toBe(true)
     expect(page.get('dialog').text()).toBe(LoadingLabel.TravelPlanFetch)
 
     pending.resolve(TravelPlan.createWithPlaces({ ...stored, visits: [] }))
     await flushPromises()
-    expect(page.get('.detail-page__edit-link').element).toBe(editLink)
-    expect(page.get('.detail-page__edit-link').attributes('aria-disabled')).toBe('false')
-    expect(page.get('.detail-page__edit-link').attributes('tabindex')).toBeUndefined()
+    expect(getEditLink().element).toBe(editLink)
+    expect(getEditLink().attributes('aria-disabled')).toBe('false')
+    expect(getEditLink().attributes('tabindex')).toBeUndefined()
     expect(page.get<HTMLDialogElement>('dialog').element.open).toBe(false)
   })
 
@@ -1097,6 +1156,7 @@ describe('Place 一覧と Detail の Visit composition', () => {
       await findButton(page, '訪問予定に追加').trigger('click')
     }
     expect(page.get('[aria-label="訪問予定"]').findAll('li')).toHaveLength(2)
+    expect(page.findAllComponents(RemoveItemButton).map(button => button.props('label'))).toContain('清水寺を訪問予定から削除')
     expect(repository.create).not.toHaveBeenCalled()
     expect(visitRepository.add).not.toHaveBeenCalled()
     await page.get('button[aria-label="清水寺を訪問予定から削除"]').trigger('click')
@@ -1167,7 +1227,7 @@ describe('Place 一覧と Detail の Visit composition', () => {
     const page = mountPage(DetailPage)
     await flushPromises()
     const remove = page.get<HTMLButtonElement>('button[aria-label="清水寺を訪問予定から削除"]')
-    expect(remove.text()).toBe('×')
+    expect(page.findAllComponents(RemoveItemButton).map(button => button.props('label'))).toContain('清水寺を訪問予定から削除')
     expect(remove.attributes('type')).toBe('button')
     await remove.trigger('click')
     await flushPromises()
@@ -1249,6 +1309,7 @@ describe('Place 一覧と Detail の Visit composition', () => {
     await flushPromises()
     expect(page.get('[aria-label="訪問予定"]').text()).toContain('清水寺')
     expect(page.find('.visit-form').exists()).toBe(false)
+    expect(page.findAllComponents(RemoveItemButton).map(button => button.props('label'))).toContain('清水寺を訪問予定から削除')
     await page.get('#edit-plan-title').setValue('未保存のプラン名')
     await page.get('button[aria-label="清水寺を訪問予定から削除"]').trigger('click')
     await page.get('#visit-place').setValue(places[1]!.id)

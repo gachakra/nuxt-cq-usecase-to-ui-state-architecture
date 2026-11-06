@@ -147,7 +147,7 @@ async function confirmRemoval(id: CostEstimateId, event: Event): Promise<void> {
 <template>
   <div class="page budget-page">
     <RouterLink
-        class="ui-nav-link ui-nav-link--back"
+        class="ui-nav-link"
         :to="{ name: RouteName.TravelPlanDetail, params: { id: planId } }"
     >
       旅行プラン詳細へ戻る

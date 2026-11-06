@@ -12,6 +12,7 @@ import { createQueryExecution } from '~/framework/cq-execution/query/createQuery
 import Button from '~/ui/parts/Button.vue'
 import { ButtonVariant } from '~/ui/parts/ButtonVariant'
 import LoadingOverlay from '~/ui/parts/LoadingOverlay.vue'
+import RemoveItemButton from '~/ui/parts/RemoveItemButton.vue'
 import { useLoadingLabel } from '~/ui/support/feedback/useLoadingLabel'
 import { Toast } from '~/ui/support/feedback/Toast'
 import { RouteName } from '~/ui/support/navigation/RouteName'
@@ -134,7 +135,7 @@ function onVisitAdded(): void {
       :label="loadingLabel"
   >
     <div class="page create-page">
-      <RouterLink class="ui-nav-link ui-nav-link--back" :to="{ name: RouteName.TravelPlanList }">旅行プラン一覧へ戻る</RouterLink>
+      <RouterLink class="ui-nav-link" :to="{ name: RouteName.TravelPlanList }">旅行プラン一覧へ戻る</RouterLink>
       <section class="workspace" aria-labelledby="create-title">
         <p class="kicker">A NEW JOURNEY</p>
         <h1 id="create-title">旅行プランを作成</h1>
@@ -194,13 +195,11 @@ function onVisitAdded(): void {
                          type="text"
                          required>
                 </div>
-                <Button type="button"
-                        :variant="ButtonVariant.Secondary"
-                        :aria-label="`ハイライト ${index + 1} を削除`"
-                        @click="form.highlights.splice(index, 1)"
-                >
-                  削除
-                </Button>
+                <RemoveItemButton
+                    :label="`ハイライト ${index + 1} を削除`"
+                    :disabled="!canEdit"
+                    @click="form.highlights.splice(index, 1)"
+                />
               </div>
               <Button
                   type="button"
@@ -331,5 +330,14 @@ input, textarea {
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
+}
+
+@media (max-width: 560px) {
+  .create-page { padding-inline: 0; }
+
+  .workspace { padding: 18px; }
+
+  .highlights,
+  .create-form .visit-input { padding: 16px; }
 }
 </style>

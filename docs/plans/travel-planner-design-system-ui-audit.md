@@ -1,6 +1,6 @@
 # TravelPlanner Design System — UI Audit / Improvement Plan
 
-> **PR #77 で Home・共通 Plan Card・Place Illustration を実装。後続の改善は計画段階。**
+> **PR #77 で Home・共通 Plan Card・Place Illustration、項目削除 Part と内部 Navigation の統一を実装。後続の改善は計画段階。**
 > 本書は [DESIGN.md](../../DESIGN.md) の設計判断を将来のUI改善へ引き継ぐ計画であり、Application Architectureの新たな正本ではない。
 
 ## 1. 目的と範囲
@@ -59,7 +59,7 @@ A/Bの優先順位は実BrowserのAudit後に判断する。各PRでProblem、Us
 
 [DESIGN.md §7](../../DESIGN.md#7-参考資料とその利用方針) を参考資料の案内先とする。Pencil & Paperを主参考に、必要な場面だけAtlassian、Carbon Button、Primer Product UI、GOV.UK Patternsを選ぶ。外部Design SystemのAppearanceや大規模コンポーネント構造をそのまま移植しない。
 
-**PR #77 の実装範囲**は Home の入口と実プラン表示、Plan List との Card 共通化、Place List の固定 Illustration、共通 UTC Formatter の復元。Quick Create と画像の永続化は後続の設計対象とする。
+**PR #77 の実装範囲**は Home の入口と実プラン表示、Plan List との Card 共通化、Place List の固定 Illustration、共通 UTC Formatter の復元、項目削除 Part と内部 Navigation の統一。Quick Create と画像の個別化・永続化は後続の設計対象とする。
 
 
 ## 7. 2026-11-04 現行mainとのCode Audit差分
@@ -104,6 +104,8 @@ P1/P2/P3は着手の優先順位であり、実測した不具合Severityでは�
 - Home は固定デモの Rename UI を外し、山と太陽の CSS Illustration、Create Link、実プランのプレビューを配置した。
 - Home は日本時間で旅行中のプランを終了日順に、これからのプランを開始日順に、合わせて最大3件表示する。Plan List は全件を取得順に表示する。同じカードが日程・目的地・状態・詳細へのリンクを描画する。
 - Place List は Place ID から固定 Illustration を選ぶ。共通の `UtcMonthDayFormatter` は従来の UTC 月日表示として復元した。
+- Create / Edit のハイライト、未保存の Visit 入力、Detail の Visit 削除は `RemoveItemButton` を使う。薄い丸枠の × と44px の操作領域を共通化し、対象 label と処理は各 caller が所有する。
+- 内部 Navigation の `ui-nav-link` は行き先のラベルで表し、新規プラン作成への Link にだけ ＋ を添える。Card の「プランを開く ›」と項目追加の Secondary Button を使う。
 
 [統合実装指示書](travel-planner-home-first-slice-implementation-brief.md) に Checkout Preflight、Query / Card / Illustration の責務、受け入れ条件を記載する。
 
@@ -112,7 +114,20 @@ P1/P2/P3は着手の優先順位であり、実測した不具合Severityでは�
 | 候補 | 検討条件 |
 | --- | --- |
 | 終了日未設定の Draft | 日程未確定の Draft を認める契約が成立した場合に、「日程未確定」を旅行中・これからのプランの後に置く。Home の表示枠に空きがあれば表示し、カードには「終了日未定」等を示す。 |
-| Plan Card の画像の個別化 | プランを代表する Place ID を明示できる契約が成立した場合に、既存の Place Illustration を使う。自由入力の `destination` は照合キーに使わず、代表 Place がなければ汎用の風景を表示する。 |
+| Plan Card の画像の個別化 | §8.3 の UI の安定選択と明示的な代表画像契約を比較し、後続タスクで採用を判断する。 |
 | Home プレビューの取得量 | 現行の3件制限は表示に適用し、一覧 API の全件を取得する。件数増加で転送量や待ち時間が問題になった場合に、表示方針が確定した上でプレビュー用の Server 側 Limit / Order を検討する。 |
 
 Quick Create（名前のみ・場所のみ）は、永続 Draft と Create Input、Destination と Visit の契約を別途設計する。Place 選択 UI への画像展開、ユーザー編集と永続化は具体的な利用場面が生じた時点で検討する。Page Header / Action Area の横断整合と Back / Cancel / Dirty、Toast / Modal は §4–5 の後続候補とする。
+
+### 8.3 Plan Card の画像の個別化に向けた比較
+
+現在の Plan Card は汎用の風景を表示する。次の案は後続タスクの検討対象とし、本 Slice の画像 Asset・選択処理・Domain・HTTP 契約には追加しない。
+
+| 案 | 意味と Ownership | SSR / hydration と採用条件 |
+| --- | --- | --- |
+| A — Plan ID による UI の安定選択 | UI が Plan ID から固定の中立的な風景を選ぶ。旅先の写真や Place の指定を意味しない。Domain / HTTP への画像情報追加を要さない。 | 同じ ID と Asset 集合から server / browser が常に同じ画像を選ぶ。再読込や再訪で画像が変わらない規則と、未登録 ID の fallback を検証する。目的地を示さずカードを見分けやすくしたい場合の候補。 |
+| B — 代表 Place ID / Cover Image ID の明示契約 | プランを代表する場所または画像を明示する。選択権限、Owner、欠落・削除時の fallback、保存の必要性を定め、必要な Application / Transport 契約を設計する。 | SSR が検証済みの同じ参照を payload に渡し、browser でも対応する画像を使う。利用者が選んだ代表画像や旅先の意味を表したい場合の候補。 |
+
+両案とも自由入力の `destination` から Place ID を推測しない。実行時のランダム選択や外部画像生成を使わず、現在の Visual Identity と画像の代替テキストの役割を検証する。
+
+A 案は有限の画像候補を使うため、複数の Plan が同じ画像を使う場合もある。候補 Asset を追加・削除するときに既存 Plan の画像を維持するか、選択規則や Version の方針を決める。
