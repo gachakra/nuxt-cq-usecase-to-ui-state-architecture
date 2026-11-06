@@ -85,8 +85,10 @@ async function refreshPlans(): Promise<void> {
         :aria-busy="isPending"
     >
       <header class="list-heading">
-        <div><p class="kicker">YOUR JOURNEYS</p>
-          <h1 id="list-title">旅行プラン一覧</h1></div>
+        <div>
+          <p class="kicker">YOUR JOURNEYS</p>
+          <h1 id="list-title">旅行プラン一覧</h1>
+        </div>
         <div class="list-heading__actions">
           <RouterLink class="ui-nav-link" :to="{ name: RouteName.TravelPlanCreate }">
             <span class="ui-nav-link__icon" aria-hidden="true">+</span>
@@ -120,15 +122,16 @@ async function refreshPlans(): Promise<void> {
 
 <style scoped>
 .list-page {
-  max-width: 1080px;
+  max-width: 1000px;
   margin: 0 auto;
-  padding: 32px 24px 72px;
+  padding: 32px 0 80px;
 }
 
 .list-navigation {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
+  margin-bottom: 24px;
 }
 
 .list-navigation a {
@@ -138,7 +141,6 @@ async function refreshPlans(): Promise<void> {
 }
 
 .workspace {
-  margin-top: 16px;
   padding: clamp(24px, 5vw, 48px);
   background: var(--paper);
   border-radius: 24px;
@@ -146,11 +148,16 @@ async function refreshPlans(): Promise<void> {
 
 .list-heading {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 24px;
   flex-wrap: wrap;
-  margin-bottom: 28px;
+  margin-bottom: 24px;
+}
+
+.list-heading > div:first-child {
+  flex: 1 1 240px;
+  min-width: 0;
 }
 
 .list-heading__actions {
@@ -158,17 +165,28 @@ async function refreshPlans(): Promise<void> {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
+  justify-content: flex-end;
   margin-left: auto;
+  max-width: 100%;
+}
+
+.list-heading__actions .ui-nav-link {
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 h1 {
   font-family: 'Noto Serif JP', serif;
-  font-size: clamp(2rem, 4vw, 3rem);
+  font-size: clamp(1.9rem, 4vw, 2.8rem);
   font-weight: 500;
-  margin: 8px 0;
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 
-.kicker { color: var(--ink-soft); }
+.kicker {
+  color: var(--ink-soft);
+  margin-bottom: 8px;
+}
 
 .plan-list {
   list-style: none;
@@ -180,7 +198,6 @@ h1 {
 .empty-message { padding: 32px 0; }
 
 @media (max-width: 560px) {
-  .list-page { padding-inline: 0; }
   .workspace { padding: 18px; }
 }
 </style>

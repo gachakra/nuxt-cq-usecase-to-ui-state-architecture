@@ -150,12 +150,17 @@ const overview = computed(() => TravelPlanDetailOverview.from(planQuery.data.val
 }
 
 .detail-page__heading {
-  align-items: center;
+  align-items: flex-start;
   display: flex;
   flex-wrap: wrap;
-  gap: 20px;
+  gap: 24px;
   justify-content: space-between;
-  margin-bottom: 32px;
+  margin-bottom: 24px;
+}
+
+.detail-page__heading > div:first-child {
+  flex: 1 1 240px;
+  min-width: 0;
 }
 
 .detail-page__heading .kicker {
@@ -167,6 +172,7 @@ const overview = computed(() => TravelPlanDetailOverview.from(planQuery.data.val
   font-size: clamp(1.9rem, 4vw, 2.8rem);
   font-weight: 500;
   margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .detail-page__actions {
@@ -174,14 +180,21 @@ const overview = computed(() => TravelPlanDetailOverview.from(planQuery.data.val
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
+  justify-content: flex-end;
   margin-left: auto;
+  max-width: 100%;
 }
 
-.detail-page__content {
-  background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: 20px;
-  padding: clamp(24px, 5vw, 48px);
+.detail-page__actions .ui-nav-link {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+/* Overlay は操作範囲だけを所有し、面と余白は内側の workspace に一度だけ与える。 */
+.workspace { padding: clamp(24px, 5vw, 48px); }
+
+@media (max-width: 560px) {
+  .workspace { padding: 18px; }
 }
 
 </style>

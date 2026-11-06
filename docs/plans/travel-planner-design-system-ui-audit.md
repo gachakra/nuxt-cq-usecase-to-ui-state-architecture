@@ -1,6 +1,6 @@
 # TravelPlanner Design System — UI Audit / Improvement Plan
 
-> **PR #77 で Home・共通 Plan Card・Place Illustration、項目削除 Part と内部 Navigation の統一を実装。後続の改善は計画段階。**
+> **PR #77 で Home・共通 Plan Card・Place Illustration、項目削除 Part と内部 Navigation の統一を実装。PR #88 の採用判断と適用範囲は §9 に記録する。**
 > 本書は [DESIGN.md](../../DESIGN.md) の設計判断を将来のUI改善へ引き継ぐ計画であり、Application Architectureの新たな正本ではない。
 
 ## 1. 目的と範囲
@@ -83,6 +83,8 @@ A/Bの優先順位は実BrowserのAudit後に判断する。各PRでProblem、Us
 
 P1/P2/P3は着手の優先順位であり、実測した不具合Severityではない。**この表全件をPR #77で実装しない。** Design Systemの一般RuleはDESIGN.mdがOwnerであり、ここは個別の改善Inventoryと判定過程を所有する。
 
+以下の Evidence は PR #77 当時の整理である。PR #88 で比較・採用・適用した範囲は §9 を参照する。
+
 | 優先 | 対象 | 修正案・観点 | Evidence | 主な境界 |
 | --- | --- | --- | --- | --- |
 | P1 | Home / Rename | 固定デモプランのRenameをHomeの中心から除く。UseCase自体は残す | Code-observed + User-reported | Designer / Page |
@@ -135,7 +137,7 @@ A 案は有限の画像候補を使うため、複数の Plan が同じ画像を
 
 ### 8.4 行削除後の Focus 継続（後続 UX 候補）
 
-[Design Architect Review](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/77#pullrequestreview-5796919506) で、行削除後に Focus を移す処理がなく、Keyboard 操作の位置が不安定になる可能性が挙げられた。今回の Part 化による新規 Regression とは扱わず、後続の UX タスクで検討する。Browser での影響と移動先の Policy は未検証・未採用であり、本 PR では実装しない。
+[Design Architect Review](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/77#pullrequestreview-5796919506) で、行削除後に Focus を移す処理がなく、Keyboard 操作の位置が不安定になる可能性が挙げられた。PR #77 の Part 化による新規 Regression とは扱わず、同 PR では実装しなかった。影響と移動先の Policy は PR #88 の Slice 3 で Browser 観測を経て判断する。以下はその受け入れ条件案であり、採用済みの Focus Policy ではない。
 
 対象は Create / Edit のハイライトと未保存 Visit、Detail の即時 Visit 削除。行や操作を所有する親 Page / Component が次の操作先を選び、必要な非同期処理は Page / PageModel と調整する。`RemoveItemButton` に削除対象・保存方式に依存する Focus Policy や Domain / Execution 処理を持たせない。現行の UI 分類、Form 保存、Command completion と必須 Query refresh の契約を維持する。
 
@@ -144,3 +146,39 @@ A 案は有限の画像候補を使うため、複数の Plan が同じ画像を
 - 先頭・中間・末尾・最後の1行を削除した場合に、親が選んだ次の操作先で Keyboard 操作を続けられる。残る行の値と未保存入力を保持する。
 - Detail の削除失敗時は対象行を保持し、再試行を続けられる。成功時は Command 完了だけで Focus を移さず、必須 Query refresh と Overlay 解除後に有効な移動先を確認する。
 - 各対象を実 Browser / Keyboard で検証し、Focus の移動先と時機、未保存入力の保持、成功・失敗時の継続操作を確認してから Policy を採用する。
+
+## 9. PR #88 の UI Consistency
+
+PR #88 は既存の Visual Identity と操作契約を維持し、Place List の Empty State / Page Header、Create / Edit、行削除後の Focus、Error / Retry / Loading の順に扱う。各 Slice の実装結果と後続判断を区別し、SHA ごとの自動検証・Browser 確認結果は PR Conversation に記録する。
+
+### 9.1 Slice 1 — Place List Empty State / Page Header
+
+Designer が Desktop 1280px / Mobile 320px の現行画面を比較し、Coordinator が次の案を採用した。下表の観測は改修前の実 Browser 評価であり、利用者テストによる効果測定ではない。
+
+| 対象 | 観測した問題・利用者への影響 | 採用した Design と実装 |
+| --- | --- | --- |
+| Detail | 外側と Content の二重 Padding で狭幅の Header が縮み、Title が不自然に折り返す | 外側の重複した面・Padding だけを外す。Content の境界と単一 Overlay を維持する |
+| Place List | 説明と Refresh の横並びで、320px では説明の幅が狭くなる | Header の折返しで説明の幅を確保し、DOM と Keyboard の順序を維持する |
+| Plan List / Detail / Budget / Place List | Heading、Navigation、Content の間隔が異なり、関連操作を探す位置が変わる | 既存画面内の余白と Heading の表現をそろえる。新しい PageHeader や Button Variant は導入しない |
+| Place List の成功0件 | 空の理由と続けられる操作が文言から分かりにくい | 「表示できる場所はありません」と表示し、右上の Refresh と上の「旅行プラン一覧へ」を案内する。Empty 内に重複 Link や存在しない Place 作成操作を置かない |
+
+**Action Matrix と判断理由：**
+
+| Page | Navigation | 実行操作と Priority |
+| --- | --- | --- |
+| Plan List | Home / Place List、Primary な新規プラン作成 Link | 右上の Refresh Button。新規作成 Link を Command に置換しない |
+| Detail | Home / Plan List / Place List、Edit / Budget | Edit と Budget は同じ淡い枠付き Link を維持する。どちらかを Primary に上げる根拠がなく、Refresh と Visit Command はそれぞれの実行操作として保つ |
+| Budget | Detail へ戻る Link | 右上の Refresh、各 Form の保存・追加・削除を維持する |
+| Place List | 既存の「旅行プラン一覧へ」Link | 右上の Refresh を平常時の更新と失敗時の再試行に使う。Empty はこの2つの実在する操作を案内する |
+
+代替案として、Empty 内の追加 Link、Edit / Budget の一方の強調、共通 PageHeader の先行導入を比較した。導線の重複、タスクの優先度に関する根拠不足、各 Page の異なる責務を理由に採用しなかった。場所の0件を永続化仕様や登録機能の不存在によるものとは断定しない。
+
+**維持した境界：** Empty は Query 成功かつ0件だけとし、初回 Pending、Error、再試行中、成功データありと分ける。4 Page の script、Query Key / SSR / Hydration、Refresh の guard / Busy、Error Toast、Overlay の範囲と Focus 復帰、Link / Button の意味は変更しない。画面幅・描画・Keyboard は Browser、状態遷移・SSR の Empty と Error の分離・既存の操作抑止は関連テストでそれぞれ確認する。
+
+Designer が参照した [Pencil & Paper の Empty States](https://www.pencilandpaper.io/articles/empty-states)、[Navigation Assessment](https://www.pencilandpaper.io/articles/navigation-assessment-framework)、[Carbon Button](https://www.carbondesignsystem.com/building-blocks/core/components/button/guidelines) は、空状態での次操作、利用者タスク、Link と実行操作の区別を比較する根拠として使った。各 System の外観、Variant、Primary 数のルールや大規模な Navigation 構造は移植していない。
+
+Designer は改修後の production build を Chrome の 1280×900 / 320×820 で確認した。4 Page の Header / Action、現行の長い Label、横 Overflow がないことと44px の Refresh を観測した。Place List は Source を変えない応答 Fixture を使い、SPA 初回 Pending、成功0件・複数件、503 の Toast / Inline、Keyboard Retry 後の成功復帰、Overlay 解除と Refresh への Focus 復帰を確認した。Detail → Budget と Place List → Plan List の Keyboard Navigation も確認した。
+
+この実 Browser 確認は Reduced Motion 有効下で行った。初回 SSR Pending、全 Page の全状態横断、人工的に延長した Label、Zoom、Screen Reader 音声、通常 Motion は未確認である。SSR の snapshot 描画テストと実 Browser の初回 SSR 観測は区別する。
+
+Create / Edit の Form 整合、§8.4 の Removal Focus、Error / Retry / Loading の横断整合はそれぞれ Slice 2–4 で扱い、Slice 1 の適用範囲には含めない。Screen Reader の音声や実利用者による Usability は、実施していない限り検証済みとしない。

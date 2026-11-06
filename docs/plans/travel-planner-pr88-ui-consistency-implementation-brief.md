@@ -1,6 +1,6 @@
 # PR #88 — TravelPlanner UI Consistency 一時実装指示書
 
-> **Status: Planned（実装前）**。これは[PR #88](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/88)だけの実装作業・受け入れ条件のための一時文書であり、Architecture Specification / Agent Rulesの正式なOwnerではない。
+> これは[PR #88](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/88)だけの実装作業・受け入れ条件のための一時文書であり、Architecture Specification / Agent Rulesの正式なOwnerではない。
 >
 > 基準は[PR #77](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/77)をマージした後の`main`（本書作成時 `11f88de2c19d2493b997bfbc3b54292a5d8be890`）。着手時には最新main / PR HEADと関連Formal Ownerを改めて照合する。
 >

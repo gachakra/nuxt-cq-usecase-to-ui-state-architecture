@@ -372,28 +372,39 @@ async function confirmRemoval(id: CostEstimateId, event: Event): Promise<void> {
   background: var(--paper);
   border: 1px solid var(--line);
   border-radius: 20px;
-  padding: clamp(20px, 5vw, 48px);
+  padding: clamp(24px, 5vw, 48px);
 }
 
 .budget-page__heading {
   align-items: flex-start;
   display: flex;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 24px;
   justify-content: space-between;
-  margin-bottom: 32px;
+  margin-bottom: 24px;
 }
+
+.budget-page__heading > div {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.budget-page__heading > .refresh-button { margin-left: auto; }
 
 .budget-page__heading .kicker { margin-bottom: 8px; }
 
 .budget-page h1 {
   font-family: 'Noto Serif JP', serif;
-  font-size: clamp(1.7rem, 4vw, 2.5rem);
+  font-size: clamp(1.9rem, 4vw, 2.8rem);
   font-weight: 500;
   margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .budget-page__plan-name {
   color: var(--ink-soft);
+  line-height: 1.8;
+  margin: 16px 0 0;
   overflow-wrap: anywhere;
 }
 
@@ -555,6 +566,9 @@ async function confirmRemoval(id: CostEstimateId, event: Event): Promise<void> {
   .budget-page__estimate-form { grid-template-columns: 1fr; }
   .budget-page__estimate { grid-template-columns: 1fr; }
   .budget-page__item-actions { justify-content: flex-start; }
-  .budget-page__heading { margin-bottom: 24px; }
+}
+
+@media (max-width: 560px) {
+  .budget-page__content { padding: 18px; }
 }
 </style>
