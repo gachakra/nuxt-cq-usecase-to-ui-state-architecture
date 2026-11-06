@@ -26,30 +26,25 @@ const emit = defineEmits<{ click: [] }>()
       :title="label"
       @click="emit('click')"
   >
-    <svg class="refresh-button__icon"
-         :class="{ 'refresh-button__icon--busy': busy }"
-         viewBox="0 0 24 24"
-         fill="none"
-         stroke="currentColor"
-         stroke-width="1.8"
-         stroke-linecap="round"
-         stroke-linejoin="round"
-         aria-hidden="true"
-         focusable="false"
-    >
-      <path d="M20 7v5h-5M4 17v-5h5"/>
-      <path d="M6.1 6.1A8 8 0 0 1 20 12M4 12a8 8 0 0 0 13.9 5.9"/>
-    </svg>
+    <span class="refresh-button__icon"
+          :class="{ 'refresh-button__icon--busy': busy }"
+          aria-hidden="true"
+    />
   </Button>
 </template>
 
 <style scoped>
 .refresh-button {
-  background: var(--paper);
+  align-items: center;
+  background: var(--cream);
   border-color: var(--line);
   border-radius: 50%;
-  flex-shrink: 0;
+  display: inline-flex;
+  flex: 0 0 44px;
   height: 44px;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
   padding: 0;
   width: 44px;
 }
@@ -65,7 +60,13 @@ const emit = defineEmits<{ click: [] }>()
 }
 
 .refresh-button__icon {
+  /* 外部 SVG の輪郭を使い、親ボタンの文字色を hover / disabled と共に反映する。 */
+  background: currentColor;
+  display: block;
+  flex: 0 0 22px;
   height: 22px;
+  -webkit-mask: url('../assets/icons/refresh-cw.svg') center / contain no-repeat;
+  mask: url('../assets/icons/refresh-cw.svg') center / contain no-repeat;
   width: 22px;
 }
 

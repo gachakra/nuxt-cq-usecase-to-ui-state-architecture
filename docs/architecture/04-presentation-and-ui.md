@@ -21,7 +21,7 @@ Page / Route の所有者は `app/ui/`。画面遷移の named route は
 Nuxt `definePageMeta({ name: '...' })` の route name は build-time extraction のため、
 Page 側の定義は静的 string literal を維持する。Navigation 側と Page 側の name の一致は
 `tests/ui/RouteName.test.ts` で検査し、実際の route generation は Nuxt build でも確認する。
-Home は `index.vue` の自動生成 route name `index` を利用する。
+Home は `index.vue` の自動生成 route name `index` を利用する。Home のリンクから Create、プレビューした Plan の Detail、Plan List へ進める。
 旧固定デモ redirect `/travel-plan/edit` は削除済みで、存在しない旧 URL は新 Edit へ転送しない。
 
 Route Name は Navigation identity、QueryExecution key は Query cache / state ownership の identity であり、
@@ -88,6 +88,12 @@ UserEditForm
 UserEditDraft
 = server-side persisted WIP with 独立した同一性 / ライフサイクル
 ```
+
+TravelPlan の Create / Edit は共通 Form を使い、選択に既存 Visit ID があれば保持する。作成は Place ID 一覧、更新は既存 ID を含む Visit 一覧という別 Application Input に変換し、HTTP DTO を Form から参照しない。
+
+Budget Page は見積 Form と上限 Form を Page instance ごとに所有する。Query は表示用 snapshot、Form は未保存入力であり、別操作の成功後 refresh で編集中の入力を暗黙破棄しない。削除済み Visit の関連を保つ編集では関連 field を省略し、明示解除は Form companion から Application changes に変換する。表示用の関連文言・金額表記は Presentation が所有する。
+
+上限 Form は、初回取得・未編集時の取得成功・自身の保存成功で値を採用する。PageModel は最後に Form へ実際に適用した raw 文字列を基準として保持し、現入力が基準と同じなら再取得した最新設定へ追従する。空欄（未設定）と `0` は区別し、基準と異なる入力は無効値や別表記も含めて保持する。dirty 中に受信しただけの Query 値では基準を進めず、元の基準値へ戻した後の次回取得成功で最新設定を採用する。取得失敗では入力・基準とも変更しない。
 
 ## Concept-owned Presentation conversion（プレゼンテーション概念が所有する変換）
 
@@ -272,7 +278,7 @@ Feedback ref 自体は禁止せず、今回不要になった ref と `onDataUpd
 
 | 対象 | 取得・回復の入口 |
 | --- | --- |
-| Overview | 初回取得と失敗時 Retry。Rename 成功後は Plan のみ同期 |
+| Home | SSR の初回取得と失敗時の局所 Retry。クライアント遷移後の取得中も、Create と Plan List へのリンクを利用できる |
 | Plan List / Place List | 初回取得と右上の共通更新アイコン。取得失敗時も同じアイコンで再試行 |
 | Detail | 右上に一つの更新アイコン。Content と Visit[] を同じ Plan Query から更新。Visit Add / Remove 成功後の必須同期も維持 |
 | Create / Edit | 初回 Plan / Place 取得（Create は Place のみ）、入力を保持する Place Retry、失敗後の保存再送 |
@@ -281,7 +287,7 @@ Feedback ref 自体は禁止せず、今回不要になった ref と `onDataUpd
 
 旅行プラン一覧・場所一覧・詳細の更新アイコンは共通の `RefreshButton` を使い、再取得中は処理中表示と操作抑止を行う。
 Page の handler guard と Command 成功後の必須同期は区別し、後者を pending guard で捨てない。
-Overview / Create / Edit と Detail の Visits 領域に平常時の常設更新 UI は持たず、Visit Input の refresh props / emit も追加しない。Create / Edit の
+Create / Edit と Detail の Visits 領域に平常時の常設更新 UI は持たず、Visit Input の refresh props / emit も追加しない。Create / Edit の
 未知 Place の選択を暗黙に消去せず、利用者による明示削除後に保存を許す。
 Query 再取得の通常入口は対象の `QueryExecution.refresh()`。`refreshNuxtData` / `app:data:refresh`
 の未使用経路への防御を各 Page に追加しない。例外が必要になれば key・発火元・Form 上書き方針を明示する。
@@ -301,8 +307,8 @@ Command completion → watchCommandExecution → setup で取得した Toast →
 ```
 
 Loading の別 state を作らず、操作禁止にする UI 範囲に応じて表示範囲を選ぶ。
-Local / Full-screen / Skeleton 等は Page の UX policy で選ぶ。現在の TravelPlanner Sample では
-取得・再取得・保存時の Pending を各 Page の一つの Full-screen LoadingOverlay にまとめている。
+Local / Full-screen / Skeleton 等は Page の UX policy で選ぶ。Home はプレビューの領域内に読み込み状態を表示する。
+Page 全体の操作を止める画面では、対象の取得・再取得・保存時の Pending を一つの Full-screen LoadingOverlay にまとめる。
 `initial: 'server'` の通常 SSR は取得完了後に HTML を返すため、直接アクセス時の
 **最初の HTML の到着前**には Page 内 LoadingOverlay は描画できない。
 SPA Navigation や refresh の Pending 表示とは分けて判断する。
@@ -358,7 +364,7 @@ cleanup 登録を伴う。`Toast.use()` は登録済み API の取得に留め�
 表示件数の制限、独自の重複排除・件数管理・通知の押し出し処理は設けない。
 画面を占有しすぎる等の UX 問題が実際に生じた時点で再検討する。
 
-TravelPlan Rename / Update の成功は watcher から Toast に通知し、同じ内容の Page-local success
+TravelPlan Update の成功は watcher から Toast に通知し、同じ内容の Page-local success
 message は重複表示しない。Edit の Update success 後は詳細へ SPA 遷移し、遷移完了までは
 Command の success state から再編集・再保存を抑止する。離脱する Edit Query は refresh せず、
 Detail が独立した Query で保存済み data を取得する。Detail の取得失敗は保存の取り消しを意味せず、

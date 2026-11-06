@@ -28,4 +28,19 @@ export const Strings = {
       const trimmed = value.trim()
       return trimmed === '' ? undefined : trimmed
     },
+    /**
+     * trim 後の文字数が指定した inclusive range に収まる string か判定する。
+     *
+     * 検証のみ行い、文字列を返したり正規化したりしない。
+     * 具体的な min / max と失敗時の意味は呼び出し側の Concept が所有する。
+     * string.length と同様に UTF-16 code unit で数える。
+     */
+    hasTrimmedLengthBetween(value: unknown, min: number, max: number): value is string {
+      if (typeof value !== 'string') {
+        return false
+      }
+
+      const length = value.trim().length
+      return length >= min && length <= max
+    },
 } as const

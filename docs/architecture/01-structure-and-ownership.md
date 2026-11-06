@@ -23,11 +23,13 @@ app/
 
 ```text
 contexts/
-→ TravelPlanner（現在の Context。TravelPlan / Place がその Kernel）
+→ TravelPlanner（TravelPlan / Place / CostEstimate Kernel と Budgeting Capability）
+→ Analytics（Tracking Kernel）
 → Auth（将来例）
-→ Analytics（将来例）
 → ...
 ```
+
+この図は代表的な配置例であり、すべての現行Context / Kernel / Capabilityを維持する台帳ではない。実在する構成は `app/contexts/` 以下の現行Codeで確認する。
 
 分割単位はページ数、API endpoint、DB table、技術レイヤーではなく、**業務・機能上の意味のまとまり**を基準にする。
 
@@ -122,15 +124,18 @@ DateTimes.parseYmdAsUtcDate(value)
 DateTimes.differenceInUtcCalendarDays(start, end)
 → UTC 暦日の日数差を返す。同日0、逆順は負数。入力 Date は変更しない
 
-TravelPlanCard の schedule
-→ 開始日を含める +1、日本語の「N日間」、日付範囲の区切り・表示形式は UI が所有する
+DateTimes.formatYmd(value, formatter)
+→ Formatter の暦・数字体系を確認し、指定timezoneでの年月日を YYYY-MM-DD に組み立てる
+
+TravelPlanDetailOverview の startDateLabel / endDateLabel
+→ 詳細画面向けに YYYY-MM-DD の表示を選ぶ責務は Presentation が所有する
 ```
 
 年月日用の UTC Date は計算・表示のための表現であり、地域における実際の開始時刻を定義しない。
 `DateTimes` の1日分の milliseconds 定数は UTC 暦日計算の内部に閉じ、地域の local day が常に24時間であるとは扱わない。
-現在の共通月日表示は `app/ui/support/formatters/UtcMonthDayFormatter.ts` に配置している。
-`ja-JP`・月日表示・UTC を一箇所で固定し、アプリの表示方針として各 Widget が再利用する。
-この UI 専用 Formatter は `app/ui/support/formatters/` が所有し、汎用の日付計算・形式検証を所有する `app/support/DateTime/` と分ける。
+`app/ui/support/formatters/UtcMonthDayFormatter.ts` は `ja-JP` の月日表示と UTC を固定する UI 共通の Formatter。UTC は UTC 00:00 の Date 表現から元の暦日をずらさず表示するためであり、旅行の時刻基準を定めない。
+`app/ui/support/formatters/TokyoYmdFormatter.ts` は `ja-JP`・Gregorian / latn・`Asia/Tokyo` を固定し、Home の基準日（日本時間の今日）を得るために使う。
+表示・地域の方針は UI Support が所有し、`DateTimes.formatYmd` が暦日を組み立てる。汎用の日付計算・形式検証は `app/support/DateTime/` が所有する。
 
 **Support 化を複数箇所での利用まで待つ必要はないが、初回から必ず抽出する義務もない。**
 単なる重複削減や予測だけで巨大な Utility Namespace / generic framework を先行構築せず、
@@ -195,9 +200,11 @@ Kernel → Kernel        # 必要な Domain Concept の意味・所有権・依�
 
 同一 Context の Kernel 間では、自己の基本 Concept に必要な他 Kernel 所有の Domain Concept を利用し得る。**可能なら ID のような最小の公開 Domain Concept への参照を優先**するが、ID だけを唯一の許可範囲にはしない。依存先の Provider / Infrastructure / 内部実装へ自由に侵入することは許可しない。Semantic Ownership、主従、変更への結合、不要な逆方向依存、実行時循環を検討する。公開専用 Barrel や `shared/` への概念移動を機械的に要求しない。
 
-**PR #44 で実装によって検証済みなのは TravelPlan → PlaceId の限定参照のみ。** これを越える新たな参照は必要性と境界を別途レビューする。PR #43 の未採用依存表全体の承認ではない。
+PR #44 の TravelPlan → PlaceId、関連 Place を含む Find の公開 Domain 型に加え、PR #66 では CostEstimate → Plan / Visit / Place の公開 ID 参照を扱う。いずれも自身の基本概念を表すための依存であり、他 Kernel の Provider / Infrastructure へ依存しない。新たな参照は必要性と境界を別途レビューする。PR #43 の未採用依存表全体の承認ではない。
 
 TravelPlan が `visits: TravelPlanVisit[]` を所有することは Plan の自然な Domain Meaning として採用する（PR #44 の Domain Composition）。Visit の個別追加・削除という Application Operation が別に存在しても、それだけで独立 Capability / Aggregate とはならない。詳細は [Contexts and Domain](02-contexts-and-domain.md#place--visit) を参照する。
+
+`Budgeting` は Plan / Visit / Place / CostEstimate を予算管理という独立した目的に合わせて読み取り、任意上限を保存する具体的な Capability。`CostEstimate` は上限との比較がなくても成立するため Kernel が所有する。中立的な Money は Context の `shared/domain/` が所有する。Application の複合 `BudgetOverview` は Capability に置き、Kernel から逆参照しない。[具体的な契約](02-contexts-and-domain.md#budgeting--costestimatepr-66)を参照する。
 
 ### Kernel / Capability are not layers（カーネル / ケイパビリティはレイヤーではない）
 

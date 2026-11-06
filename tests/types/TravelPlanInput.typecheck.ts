@@ -25,3 +25,17 @@ const { placeIdsToVisit, ...withoutPlaces } = basicInformation
 const missingPlaces: TravelPlanInput = withoutPlaces
 
 void [absent, noValue, concrete, transportNull, renameOnly, missingPlaces, placeIdsToVisit]
+
+
+import type { TravelPlanUpdateInput } from '../../app/contexts/TravelPlanner/kernel/TravelPlan/usecases/dto/TravelPlanUpdateInput'
+import type { TravelPlanVisitId } from '../../app/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanVisitId'
+import type { PlaceId } from '../../app/contexts/TravelPlanner/kernel/Place/domain/ids/PlaceId'
+
+declare const visitId: TravelPlanVisitId
+declare const placeId: PlaceId
+const replacement: TravelPlanUpdateInput = { ...withoutPlaces, visits: [{ id: visitId, placeId }, { placeId }] }
+// @ts-expect-error Place ID配列では既存Visitのidentityを指定できない。
+const oldReplacement: TravelPlanUpdateInput = basicInformation
+// @ts-expect-error VisitとPlaceのidentityは同じ文字列表現でも区別する。
+const wrongVisit: TravelPlanVisitId = placeId
+void [replacement, oldReplacement, wrongVisit]

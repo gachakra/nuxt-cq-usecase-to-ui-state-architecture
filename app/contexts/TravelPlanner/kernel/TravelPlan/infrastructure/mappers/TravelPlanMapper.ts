@@ -1,3 +1,4 @@
+import type { TravelPlanVisitInput } from '../../domain/TravelPlanVisitInput'
 import type { TravelPlanWithPlaces } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlanWithPlaces'
 import type { TravelPlanFindResponse } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/schemas/TravelPlanFindResponseSchema'
 import { TravelPlanTitle } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/value-objects/TravelPlanTitle'
@@ -24,10 +25,10 @@ export const TravelPlanMapper = {
      */
     toCreateRequest(content: TravelPlanContent, placeIdsToVisit: readonly PlaceId[]): TravelPlanCreateRequest {
       return {
-          plan_title:  content.title,
-          destination: content.destination,
-          start_date:  content.startDate,
-          end_date:    content.endDate,
+          plan_title:         content.title,
+          destination:        content.destination,
+          start_date:         content.startDate,
+          end_date:           content.endDate,
           ...(Object.hasOwn(content, 'description') ? { description: content.description ?? null } : {}),
           highlights:         [...content.highlights],
           place_ids_to_visit: [...placeIdsToVisit],
@@ -51,8 +52,8 @@ export const TravelPlanMapper = {
           ...(Object.hasOwn(response, 'description')
           ? { description: response.description ?? undefined }
           : {}),
-          highlights: response.highlights,
-          visits:     response.visits.map(visit => TravelPlanVisitMapper.toDomain(id, visit)),
+          highlights:  response.highlights,
+          visits:      response.visits.map(visit => TravelPlanVisitMapper.toDomain(id, visit)),
       })
     },
 
@@ -89,15 +90,15 @@ export const TravelPlanMapper = {
      * 既存 Plan の全 Content / Visit 置換 request を作る。description の省略 / undefined は説明なしを意味する。
      * 必ず description を出力し、値なしは null に写す。JSON serialization で消去対象が落ちるのを防ぐ。
      */
-    toUpdateRequest(content: TravelPlanContent, placeIdsToVisit: readonly PlaceId[]): TravelPlanUpdateRequest {
+    toUpdateRequest(content: TravelPlanContent, visits: readonly TravelPlanVisitInput[]): TravelPlanUpdateRequest {
       return {
-          plan_title:         content.title,
-          destination:        content.destination,
-          start_date:         content.startDate,
-          end_date:           content.endDate,
-          description:        content.description ?? null,
-          highlights:         [...content.highlights],
-          place_ids_to_visit: [...placeIdsToVisit],
+          plan_title:  content.title,
+          destination: content.destination,
+          start_date:  content.startDate,
+          end_date:    content.endDate,
+          description: content.description ?? null,
+          highlights:  [...content.highlights],
+          visits:      visits.map(visit => ({ ...(visit.id === undefined ? {} : { id: visit.id }), place_id: visit.placeId })),
       }
     },
 } as const

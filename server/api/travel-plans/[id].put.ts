@@ -7,6 +7,7 @@ import { TravelPlanStore } from '../../contexts/TravelPlanner/persistence/Travel
 import { createTracedHttpError } from '../../contexts/TravelPlanner/http/createTracedHttpError'
 import { getTravelPlanRouteId } from '../../contexts/TravelPlanner/http/getTravelPlanRouteId'
 import { TravelPlanResponseSchema } from '../../contexts/TravelPlanner/http/schemas/TravelPlanResponseSchema'
+import { TravelPlanVisitInvalidError } from '../../contexts/TravelPlanner/persistence/TravelPlanVisitInvalidError'
 import { TravelPlanPlaceNotFoundError } from '../../contexts/TravelPlanner/persistence/TravelPlanPlaceNotFoundError'
 
 export default defineEventHandler(async (event) => {
@@ -37,7 +38,7 @@ export default defineEventHandler(async (event) => {
           statusMessage: 'Place not found',
       })
     }
-    if (error instanceof z.ZodError) {
+    if (error instanceof z.ZodError || error instanceof TravelPlanVisitInvalidError) {
       throw createTracedHttpError(event, {
           code:          TravelPlanHttpErrorCode.InvalidUpdateRequest,
           error,

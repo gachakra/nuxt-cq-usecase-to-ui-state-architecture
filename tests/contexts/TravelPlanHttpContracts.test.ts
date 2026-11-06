@@ -26,13 +26,13 @@ const log = vi.spyOn(Loggers, 'error')
     .mockImplementation(() => {})
 const path = `/api/travel-plans/${TravelPlanDemoIds.Naoshima}`
 const body = {
-    plan_title:         '新しい旅',
-    destination:        '京都',
-    start_date:         '2027-05-01',
-    end_date:           '2027-05-03',
-    description:        '旅のメモ',
-    highlights:         ['美術館'],
-    place_ids_to_visit: []
+    plan_title:  '新しい旅',
+    destination: '京都',
+    start_date:  '2027-05-01',
+    end_date:    '2027-05-03',
+    description: '旅のメモ',
+    highlights:  ['美術館'],
+    visits:      []
 }
 
 beforeAll(async () => {
@@ -62,11 +62,11 @@ afterAll(async () => {
 
 describe('独立した POST / PUT / PATCH の実 HTTP contract', () => {
   it.each([{}, { description: null }, { description: '説明' }])('POST は %j と空 highlights を受理し、Server が ID / Draft を決める', async (description) => {
-    const { description: _description, ...content } = body
+    const { description: _description, visits: _visits, ...content } = body
     const result = await $fetch.raw('/api/travel-plans', {
         baseURL,
         method: 'POST',
-        body:   { ...content, ...description, highlights: [] }
+        body:   { ...content, ...description, highlights: [], place_ids_to_visit: [] }
     })
     expect(result.status).toBe(201)
     const created = TravelPlanResponseSchema.parse(result._data)
@@ -82,7 +82,7 @@ describe('独立した POST / PUT / PATCH の実 HTTP contract', () => {
     const count = TravelPlanStore.list().length
     const result = await $fetch(path, { baseURL, method: 'PUT', body: { ...body, description, highlights: [] } })
     const updated = TravelPlanResponseSchema.parse(result)
-    const { plan_title, place_ids_to_visit, ...content } = body
+    const { plan_title, visits, ...content } = body
     expect(updated).toEqual({
         ...content,
         title:      plan_title,
@@ -97,7 +97,7 @@ describe('独立した POST / PUT / PATCH の実 HTTP contract', () => {
     expect(await $fetch(path, { baseURL })).toEqual(updated)
   })
 
-  it.each(['plan_title', 'destination', 'start_date', 'end_date', 'description', 'highlights', 'place_ids_to_visit'])('PUT の %s 省略は422で保存値を変えない', async (field) => {
+  it.each(['plan_title', 'destination', 'start_date', 'end_date', 'description', 'highlights', 'visits'])('PUT の %s 省略は422で保存値を変えない', async (field) => {
     const snapshot = TravelPlanStore.list()
     const invalid = { ...body } as Record<string, unknown>
     delete invalid[field]

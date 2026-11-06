@@ -19,9 +19,19 @@
 
 **Coordinator は、Agent への委譲・Review / Validation 計画・GitHub 操作の前に `docs/agent/codex-orchestration.md` を明示的に読むこと。** GitHub への書き込みや PR lifecycle / comment / review 操作の前には、この `AGENTS.md` 後半の `GitHub development operations`、`GitHub pull request conversation comments`、`GitHub development task pull request lifecycle`、`GitHub review operations` もファイルから直接確認する。長い初期指示に後半が含まれていると仮定しない。
 
+**通常の実装・修正の開始／中断後の再開前は、Coordinator / Developer / 実装を行うDesignerも `docs/agent/codex-orchestration.md` のCheckout Preflightを確認・適用する。** 実際に作業するCheckoutごとに確認し、**実装開始・再開時の最初のユーザー向け報告では指定フォーマットとタイトル対応状況を開示して初めてPreflight完了**とする。委譲先がユーザーへ直接表示できないClientでは、本人が実測・報告内容を作成し、Coordinatorが実測者・対象Checkout/HEAD・未確認事項を明示してユーザーへ転送・集約してよい。固定SHAの独立Review等の例外と既存Role別のGitHub操作権限を維持する。
+
+**チャットタイトル（全Role共通）:** `[Coord]` / `[Dev]` / `[Rev]` / `[Des]` / `[Ana]` / `[Arch]` と対象PR番号・短いTask名を基本とする。複数PRは番号を追記する。利用Clientにタイトル変更機能がある場合のみ適用し、ユーザーが設定したタイトルを勝手に上書きしない。詳細・例外は `docs/agent/codex-orchestration.md`。
+
+**GitHubへの情報掲載（全Role共通）:** ユーザーへの実行Session内でのWorktree絶対パス等の報告と、GitHubに保存するCode / Document / Commit / PR / Review / Comment / Report / Artifactは異なる情報境界。認証情報・Raw Sessionログは掲載せず、個人環境の絶対パス、Session ID、ローカルログの実パス等も公開内容に混入させない。GitHub側では相対パス・匿名ラベル・非機密なSHA等で説明し、各Agentが送信前に内容を確認する。Repositoryが現在Privateでもこの規則を適用する。詳細と役割別の確認責務は`docs/agent/github-operations.md`を参照する。
+
+**ローカル設定とSecretの読取（全Role共通）:** 通常の実装・調査・Review・検証では、ローカルの `.env` / `.env.*`（`.env.example` を除く）、秘密鍵、認証情報ファイル等の**実内容を開く・検索する・出力する・転載することをしない**。設定名・初期値・切替方法は `.env.example`、`nuxt.config.ts` 等の公開可能なConfig定義とCodeから確認する。実値の確認が不可欠な場合は、対象・目的・必要な範囲を示して**先にユーザーの明示的な許可**を得る。許可があってもSecretをGitHub、Log、Tool出力、Reportへ転載しない。Nuxtやテストが通常の実行過程で環境変数を読み込むこと自体は禁じないが、値を表示させる診断・Dumpは行わない。機密値を含む出力に遭遇した場合は、内容を再掲せず取扱いを止め、必要に応じて公開・漏洩の有無をユーザーに報告する。
+
 ## Rich Root と Formal Owner — 共通の意味と安全な導線
 
 このRootは単なる目次ではなく、**全Roleに共通するArchitectureの意味・Invariant・安全上の禁止事項**を説明する。冒頭の「詳細規約」を**Formal Ownerへの一つの入口**とし、各Ownerの詳細条件・例外・正式な改訂の正本をRootが置き換えない。**Task別のSelective RoutingとRole別の判断視点は本書末尾のDecision Guide**を参照する。Owner一覧は末尾に重複掲載しない。
+
+**Experimental Concept Map（任意の横断参照）:** [Architecture Concept Map](docs/agent/architecture-concept-map.md) は、Context / Kernel / Capability、UseCase / Execution / UI、Error / Observability、Cross-Context Integrationの**意味関係**を調べるための非規範的な補助資料。複数Formal Ownerにまたがる設計判断では、必要な節を選んで参照してよい。初回の利用対象はPR #83のAnalytics Tracking。**通常の全TaskでのMust ReadやRoot→Map→Ownerの固定経路ではない。** 適用すべきRule・Invariantは関連Formal Ownerと現行Codeを優先し、Mapの例・将来候補を既存契約とみなさない。
 
 **公開APIと内部Adapterを区別:** QueryExecutionはNuxt AsyncData-backedだが、現行の公開Execution Optionは`initial: 'server' | 'client' | 'manual'`、`lazy`、`deep`。内部のNuxt `server` / `immediate` と同一視しない。SSR / Key / State Sharing / Hydrationは関連Formal Ownerと実コードで確認する。UseCaseにNuxt Execution Optionを漏らさない。
 
@@ -229,7 +239,7 @@ Context-specific Presentation の詳細は `docs/agent/presentation-rules.md` �
 - Overlay の範囲は操作禁止にする UI 範囲で決める。Full-screen は pointer / keyboard / focus / scroll を実際に抑止し、handler guard / Form の `canSave` も維持する。
 - 操作可否は Page / Widget が `canSave` / `canRefreshPlaces` 等の意味を持つ derived state として一度定義し、template の `disabled` と handler の guard から同じ判定を参照する。DOM 更新前の再呼び出しも handler で抑止する。入力・保存・再取得では必要な条件が異なるため、一つの汎用 disabled 条件へまとめない。項目ごとの操作可否は対象を受け取る predicate として同じように共有する。
 - Toast は Page / PageModel / Widget の Command completion と Query failure reaction から UI adapter を利用する。UseCase / Repository / Execution 内で通知しない。Error は watcher が渡す `UiError` を `Toast.error` へ渡し、安全な `userMessage` を表示する。TravelPlanner は Query / Command の failure を原則 Error Toast、データを表示できない Query failure を declarative な Inline / Retry とする。Browser-only reaction は runtime guard し、SSR は Inline を描画する。
-- TravelPlanner の Plan 一覧・Place 一覧・詳細には右上に一つの共通更新アイコンを置き、失敗時の再試行にも使う。詳細は一回の Plan Query 再取得で Content と Visit[] を同時更新し、Widget に別の常設更新を置かない。Overview / Create / Edit は初回取得、Command 成功後の必須同期、入力を保護する局所 Retry を使う。Query の入口は対象の `QueryExecution.refresh()` とし、`refreshNuxtData()` / `app:data:refresh` の未使用経路への防御を Page ごとに追加しない。将来の例外は対象 key / 発火元 / Form への影響を明示する。
+- TravelPlanner の Plan 一覧・Place 一覧・詳細には右上に一つの共通更新アイコンを置き、失敗時の再試行にも使う。詳細は一回の Plan Query 再取得で Content と Visit[] を同時更新し、Widget に別の常設更新を置かない。Home はプレビュー内で取得失敗を表示し、局所 Retry を提供する。Create / Edit は初回取得、Command 成功後の必須同期、入力を保護する局所 Retry を使う。Query の入口は対象の `QueryExecution.refresh()` とし、`refreshNuxtData()` / `app:data:refresh` の未使用経路への防御を Page ごとに追加しない。将来の例外は対象 key / 発火元 / Form への影響を明示する。
 - `Toast.use()` は setup 等の有効な Vue injection context で取得し、completion callback は取得済み API を利用する。未登録は SSR だけ stateless no-op、client では構成不備を表す native `Error` とする。正常な SSR fallback で未登録 warning を出さない。
 - Global Toast の identity / queue / lifecycle / rendering を library が所有できる場合、自前 Store / Host / Toast state を重ねない。Browser 初期化は client boundary に限定し、SSR request 間で通知 state を共有しない。
 - SPA navigation 後の表示継続と、Page 破棄後の Command completion 通知保証を区別する。後者を保証するためだけに Execution / watcher を app-wide 化しない。
@@ -253,8 +263,9 @@ Architecture-specific な concept を `support/` に generic utility として�
 
 ## Context / Kernel / Capability
 
-現在の application Context は `TravelPlanner`、その Kernel は `TravelPlan` / `Place` とする。
-Client は `app/contexts/TravelPlanner/kernel/{TravelPlan,Place}/` が所有する。小さな prototype Server は
+`TravelPlanner` の Kernel は `TravelPlan` / `Place` / `CostEstimate` とし、予算管理は `capabilities/Budgeting/` が所有する。
+`Analytics` の `Tracking` Kernel は UI 操作の目的別計測を所有する。Page 等の UI Composition がその公開 API を利用する。現行契約は [Cross-Context Integration](docs/architecture/08-cross-context-integration.md) を参照する。
+TravelPlanner の Client 側 Kernel は `app/contexts/TravelPlanner/kernel/{TravelPlan,Place,CostEstimate}/` が所有する。小さな prototype Server は
 `server/contexts/TravelPlanner/{persistence,seeds,http}/` とし、Client の Layer / Kernel tree を
 機械的に複製しない。`server/api/` は薄い Nuxt route entrypoint として explicit import で接続する。
 
@@ -274,12 +285,12 @@ Client は `app/contexts/TravelPlanner/kernel/{TravelPlan,Place}/` が所有す�
 **2026-10-25 の設計合意と実装契約。実装・検証記録は `docs/implementation-notes.md` を参照し、Ready / merge は独立した再レビュー後に判断する。**
 
 - Kernel は Bounded Context ではない。TravelPlan が他 Kernel の PlaceId に依存し、`visits` を持つのは **Plan 自身の Domain Meaning**。複数 Kernel への Domain 依存だけで Capability に移さない。
-- `TravelPlanContent` は6基本項目、成立済み `TravelPlan` は `id / status / visits: readonly TravelPlanVisit[]` を加える。`TravelPlanVisit` は `travelPlanId` と `placeId`。Create / Update 共通の `TravelPlanInput` は `placeIdsToVisit: readonly PlaceId[]` を持ち、Create UI でも選択可能にする。
+- `TravelPlanContent` は6基本項目、成立済み `TravelPlan` は `id / status / visits: readonly TravelPlanVisit[]` を加える。PR #66 で `TravelPlanVisit` に Server 発行 UUID v7 の `id: TravelPlanVisitId` を導入する。Create の `TravelPlanInput` は `placeIdsToVisit`、全体 Update の `TravelPlanUpdateInput` は `visits: { id?: TravelPlanVisitId; placeId: PlaceId }[]` を持つ。既存 Visit は明示 ID で引き継ぎ、同じ Place から ID を暗黙復元しない。削除した ID の復活・別 Plan / Place への転用は禁止する。
 - `TravelPlan.create(values: TravelPlan)` は Visit の親 ID 一致と**現行モデルでの**同一 Place 重複禁止を検査し、配列を defensive copy。将来複数回訪問を扱うなら VisitId 等と共に重複規則を見直す。Title の raw input は UseCase が `TravelPlanTitle.parse(input.title)` で検証してよい。
 - `app/contexts/TravelPlanner/shared/errors/DomainInvariantError.ts` を Context 内の共通 Invariant Error として実験導入。`AppError` を継承し、各 Concrete `UseCaseError.from()` が Application Meaning へ変換。`AppError / UseCaseError / UiError` と CQ Execution は Error Handling を備えたライブラリの Framework 側に維持する。
 - Create / Edit は基本情報と訪問予定を**一 Command / 一 HTTP Request / Server 一確定単位**で保存する。Edit は全 PlaceId を含む置換、Detail は個別 Visit Add / Remove の即時 Command / API を維持。DB Store の分割と Client Request の分割を混同しない。保存先が分かれる場合も一単位で確定する保証をテストし、途中失敗で部分保存しない。現在の prototype は同じ保存レコードへ統合し、一回の Map.set で確定する。
 - `TravelPlan` を返す Read / Create / Update の Response / Mapper に visits を持たせ、Context Infrastructure で DTO と Zod を分ける。Query stale state と個別 Visit 操作後の refresh、Create Form、Edit の未保存 Form、保存後ナビゲーションの競合を検証。title-only PATCH と raw pathname guard を維持する。
-- 他 Kernel の必要な Domain Concept は参照可能。ただし**可能なら ID に留める**ことを優先し、内部 Infrastructure / Provider に依存しない。Semantic Ownership / 依存方向 / Runtime Cycle をレビューし、PR #43 の Planned 依存表を無断採用しない。今回の実装済み例は PlaceId の型・`parse/isValid` 参照。
+- 他 Kernel の必要な Domain Concept は参照可能。ただし**可能なら ID に留める**ことを優先し、内部 Infrastructure / Provider に依存しない。Semantic Ownership / 依存方向 / Runtime Cycle をレビューし、PR #43 の Planned 依存表を無断採用しない。TravelPlan は Place の公開 Concept、CostEstimate は Plan / Visit / Place の公開 ID を参照する。Kernel → Budgeting の依存は作らない。
 - 詳細の現行 Visit Add/Remove API 409 / 404 / 204 と、全体 Create / Update の重複 input 422 を混同しない。UI の一括保存に複数の独立 HTTP 呼出しを並べることは禁止。
 
 実装手順と回帰条件は `docs/plans/place-vertical-slice.md` の 2026-10-25 追補を優先する。
@@ -291,9 +302,9 @@ Client は `app/contexts/TravelPlanner/kernel/{TravelPlan,Place}/` が所有す�
 Server Create や HTTP PATCH と区別する。Domain の部分更新 operation は具体的な利用場面が生じてから設計する。
 `TravelPlanChanges` は `Partial<Omit<TravelPlan, 'id'>>` として変更候補の値型だけを表し、
 適用 operation、変更権限、省略 / undefined の適用方法や runtime validation を保証しない。
-Repository の `update(id, content, placeIdsToVisit)` は基本情報と全訪問予定の置換で、description の省略 / undefined はどちらも説明を消去する。
+Repository の `update(id, content, visits)` は基本情報と全訪問予定の置換で、既存 Visit の ID を明示的に保持する。description の省略 / undefined はどちらも説明を消去する。
 Mapper は PUT body の description を必ず null / string で出力し、HTTP PUT の required nullable は維持する。
-Create / Edit は `TravelPlanContentForm` と Application の `TravelPlanInput` を共有するが、
+Create / Edit は `TravelPlanContentForm` を共有し、Application Input は新規作成と既存 Visit を引き継ぐ更新で区別する。
 Form instance / UseCase / Execution / Page lifecycle は各 Page が独立して所有する。
 
 Frontend Domain Object は server-side DDD Entity の複製や business rule enforcement の主体を前提としない。
@@ -307,6 +318,14 @@ Frontend Domain Object は server-side DDD Entity の複製や business rule enf
 - Query UseCase の目的が Domain Object 自体を返すことで表現できるなら、`XxxDetails` 等の専用 Output を機械的に追加せず Domain Object をそのまま return してよい。
 - Query-specific projection / aggregation が必要なら Domain Object を先に作らず、検証済み Response から Application Query Output へ直接 mapping してよい。
 - server-authoritative business rule を Frontend Domain Object に重複実装することを目的にしない。Frontend 側で同じ state を参照する場合は UX / Presentation validation として役割を分ける。
+
+### Budgeting / CostEstimate（PR #66）
+
+- `CostEstimate` は一つの Plan に所属する見積で、実支出ではない。任意の Visit 関連は VisitId + 関連時点の PlaceId の snapshot として保持し、Visit 削除で見積を削除・再関連付けしない。
+- `shared/domain/` の Money / Currency は Context 内の中立的な値概念。JPY の非負・安全な整数を扱い、符号付き残額と区別する。多通貨換算を追加しない。
+- `BudgetSetting` は PlanId を identity とする任意上限。合計は見積から導出し保存しない。上限未設定と0円、超過表示と保存拒否を混同しない。
+- Domain Repository と Application Read Port は別契約。`BudgetQuery.findOverview()` は Capability の Application Output を返し、Kernel の Repository へ Application Output の依存を逆流させない。QueryExecution とは別の責務とする。
+- Budget Query は Plan ID と用途を含む key で Detail / Edit から lifecycle を分離し、Command completion ごとに refresh する。正式な Domain / HTTP 契約は `docs/architecture/02-contexts-and-domain.md` / `05-transport-and-api-boundary.md` を参照する。
 
 ## Persisted Draft modeling
 
@@ -329,6 +348,7 @@ Frontend Domain Object は server-side DDD Entity の複製や business rule enf
 - CommandExecution に AsyncData を流用しない。
 - DI 管理する対象は Repository 等の provider scope で共有する infrastructure-backed dependency とする。UseCase instance 自体は provide しない。
 - Repository Provider は Context の `providers/<xxxRepository>.ts` が public runtime config に基づく concrete implementation の選択・生成、`InjectionKey`、Vue app への `registerXxxRepository()`、`useXxxRepository()` を一つの coherent responsibility として所有する。`repository-dependencies` Nuxt plugin は `nuxtApp.vueApp` と `useRuntimeConfig().public` を渡し、全 Repository の application-level DI registration を列挙する。
+- PR #66 の `BudgetHttpApi` は限定例外として、同 Plugin 内で request / app instance ごとに一つ生成し、`BudgetSettingRepository` / `BudgetQuery` の別 Provider・別 InjectionKey へ渡す。module scope で共有せず、各 UseCase の依存契約と Port 別 Error を維持する。他の Repository の具象生成や任意の複数 binding 集約を Plugin へ広げない。詳細は `docs/agent/architecture-rules.md` §4.1 を参照する。
 - UseCase の public acquisition API は `useXxxUseCase()` とし、provider-scoped dependency を取得して呼び出しごとに stateless な UseCase instance を compose する。
 - Concrete UseCase class は `useXxxUseCase.ts` 内の module-private implementation detail とし、Vue / Nuxt API を使用しない。Vue dependency は public composition function に限定する。
 - UseCase instance に mutable Application state や long-lived lifecycle を持たせない。instance identity / lifetime が必要な concrete requirement が生じるまで DI 対象にしない。
@@ -475,6 +495,7 @@ Target layout と legacy layout を同一 mechanism 内で混在させない。
 - 詳細は `docs/agent/coding-rules.md` の Comment / JSDoc / TSDoc 規約を参照する。
 
 ## Source readability
+- TypeScript / JavaScript / Vue `<script>` の `if` / `else if` / `else` の body は、1 statement の guard / return / throw でも明示的な `{}` block で囲む。条件（三項）演算子は十分短い単一行式を除き、`?` / `:` から各分岐を改行する。詳細と既存コードへの段階適用は `docs/agent/coding-rules.md` に従う。
 
 - minimum line count より Human Readability を優先する。
 - semantic に異なる declaration / processing step の間には空行を入れる。
@@ -517,7 +538,7 @@ Reviewer の Read-only は **Review Target の不変性**を意味する。レ�
 
 ただし独立した検証用の一時 Worktree / Clone で対象 PR の**特定 HEAD SHA**を Detached HEAD に固定し、`npm ci`、Test、Typecheck、Build、再現用ファイルの生成と後片付けを行ってよい。これは検証環境内の書き込みであり、Review Target の修正や GitHub への Code Publication ではない。一時 Worktree の共通 Git metadata 更新は既存 Branch / 共有 Checkout の内容を変更しない場合に限る。作成できない Sandbox では許可外の方法で回避せず、独立 Clone 等の許可された代替手段か制約報告を選ぶ。
 
-通常 Review の GitHub Review / Comment 投稿は専用 `gachakra-cdx-review[bot]` 経路のみで行う。Consultation-only では投稿しない。Git Blob Upload、Workflow Dispatch による Commit / Push 等の **Remote Write E2E** は Developer / Designer の明示許可された経路に委ね、Reviewer は結果を独立確認する。Reviewer の GitHub Contents Write 権限は増やさない。詳しくは `docs/agent/codex-orchestration.md` を参照する。
+通常のPRレビュー依頼（例:「PR #80をレビューして」）は、専用 `gachakra-cdx-review[bot]` 経路での `COMMENT` Review投稿までを含む。別の投稿指示を待たず、指摘なしでも結果を記録する。投稿しない指示があるConsultation-onlyでは投稿しない。Git Blob Upload、Workflow Dispatch による Commit / Push 等の **Remote Write E2E** は Developer / Designer の明示許可された経路に委ね、Reviewer は結果を独立確認する。Reviewer の GitHub Contents Write 権限は増やさない。詳しくは `docs/agent/codex-orchestration.md` を参照する。
 `docs/plans/` の一時 handoff を唯一の Source of Truth にせず、正式文書へ反映済みの handoff は役目を終えた時点で削除する。
 
 ## Independent architectural thinking
@@ -535,11 +556,11 @@ Architect / Reviewer / Developer は、役割にかかわらず、Architecture�
 
 ## GitHub development operations
 
-commit / push は、ユーザーが対象の変更について明示的に指示した場合のみ行う。実装・修正の依頼だけでは commit / push せず、編集・検証・差分提示まで進める。既に明示的な許可がある場合はその範囲内で実行し、別の変更へ許可を拡大しない。
+commit / push は、ユーザーによる対象の変更への**明示的な許可**がある場合のみ行う。独立Developerへの通常の実装・修正依頼だけでは許可とせず、編集・検証・差分提示後の段階的な確認を維持する。一方、Coordinatorへ対象Taskの実装からPR公開・Review指摘対応まで**一括して完遂することを明示的に委任**した場合は、当該Task・PRと操作範囲を特定できる限り、その範囲のCommit / Pushを開始時点で許可されたものとして扱う。CoordinatorというRole名だけ、または単なる実装・相談依頼から公開許可を推定しない。
 
 - dev / 実装者は、各 PR の少なくとも初回実装・検証が完了した時点では、原則として commit / push せず、ローカル差分と検証結果を提示する。
 - 対象 PR の commit / push についてユーザーの明示指示がある場合は、その指示を上記の原則より優先し、許可された範囲で実行する。
-- commit / push の許可は PR ごとに扱い、新しい PR へ着手する際にリセットする。同じチャットや branch を継続していても、別 PR で得た許可を持ち越さない。新しい PR も含む明示指示がある場合のみ、その範囲で実行できる。
+- commit / push の許可範囲はPR単位で管理する。Coordinatorへの一括委任が**同じTaskの既存PR、またはそのTaskで最初に作成するPR**の公開までを含む場合、そのPR内の修正・再Commit / Pushで段階ごとの再許可を要求しない。別Task・追加PR・当初のScope外へは持ち越さず、それらも一括委任の対象として明示されていない限り新たな許可を得る。同じチャットやBranchの継続だけで範囲を広げない。
 
 GitHub への書き込みに使う Bot は、独立したチャットでは最初にユーザーが指定した役割に固定する。Codex Coordinator では明示した delegated role の専用 workflow/helper に限って GitHub 書き込みを行う。Coordinator 自体に書き込み identity は持たせない。詳細は `docs/agent/codex-orchestration.md`。
 
@@ -608,7 +629,7 @@ GitHub の Draft / Ready / Merged は Pull Request の状態で表現する。
   Ready 判断、確定したレビュー結果や外部判断を必要とする議論は **PR conversation / review コメントで時系列に記録**する。
   ただし **Coordinator が委譲した Reviewer と Developer の途中の指摘・修正・再レビューの往復**は、
   原則 Agent Thread 内で扱い、往復ごとに GitHub へ投稿しない。担当 Review Scope の最終結果は
-  Reviewer 自身が専用 Bot で投稿する。単独 Reviewer チャットは従来どおり必要に応じて都度投稿してよい。
+  Reviewer 自身が専用 Bot で投稿する。単独 Reviewer チャットの通常PRレビューも投稿までを標準とし、相談専用の明示指示は除外する。
   検証結果は対象 commit SHA と実際に実行した環境を明記し、過去 head の実績を後続 head へ流用しない。
 - PR 本文から記録を案内したい場合は、具体的な review / コメントへのリンクまたは Conversation を参照先として示す。
   繰り返し「最新の結果」と書き換えなければならない本文にはしない。
@@ -634,10 +655,11 @@ Development task → branch / commits → task-associated PR
 - Workflow は current repository のみを対象にし、既存 PR では明示された PR number、head / base repository、および渡された expected ref / SHA を検証する。task association の anchor として ref / SHA の少なくとも一方を要求し、helper は原則として双方を渡す。author の一致で task association を代替しない。
 - `create --title "<TITLE>" --body-file <FILE> [--draft] [--base <BRANCH>]`、`update-title <PR_NUMBER> --title "<TITLE>"`、`update-body <PR_NUMBER> --body-file <FILE>`、`<ready-for-review|convert-to-draft|close|reopen> <PR_NUMBER>` を使用する。body 更新は stdin からも渡してよい。
 - `--ref <BRANCH_NAME>` は workflow の実行 revision を選ぶ。task の expected head ref とは別概念であり、未 merge の Workflow の検証にも利用できる。
-- `ready-for-review` は実装・検証が完了し、review を実際に受けられる場合のみ使用する。追加作業や blocking issue により review-ready でなくなった場合は `convert-to-draft` を使用できる。
-- **対象 task の修正・必要な検証が完了し、PR が review-ready になったと判断したら、担当 Agent はユーザーの追加指示を待たずに Draft PR を `ready-for-review` へ変更する。** Coordinator 運用では Coordinator が完了条件を確認し、許可された Developer Bot の PR lifecycle 経路で実施させる。これは任意の提案ではなく、通常の development task の完了手順とする。
-- Ready 判定前に、予定した変更が対象 PR の HEAD に反映済みであること、必要な Test / Typecheck / Build 等の結果と未検証事項を把握していること、要求された事前レビューの修正が反映済みであること、未解決の blocking issue やユーザー判断待ちがないことを確認する。Ready 後に行う最終 Review が未実施であること自体は妨げない。
-- 残作業・blocking issue・未決定の設計判断がある場合は Draft を維持し、何が完了条件を満たさないか報告する。検証不可・Workflow 失敗も成功と装わず報告する。ユーザーが明示的に Draft 維持を指定した場合はその指示を優先する。
+- **Draftは、レビュー可能な成果物をまだ示せない作業段階、または具体的なレビュー対象を形成するための事前議論に使用する。** 実装前にPRを開いて方針を相談する場合も、レビュー可能な提案がまだなければDraftでよい。未決事項が存在すること自体はDraft維持の条件ではない。
+- **初回のレビュー可能な成果物（実装、ドキュメント、設定、設計提案など）がPRのHEADへ反映され、担当AgentがReviewerによる評価を受けられると判断した段階で、ユーザーの追加指示を待たずにDraft PRを`ready-for-review`へ変更する。** 文書のみのPRなら、その文書案を公開した段階でReadyになり得る。Coordinator運用ではCoordinatorが条件を確認し、許可されたDeveloper BotのPR lifecycle経路で実施させる。
+- Ready判定前には、対象成果物が公開済みであること、Scopeに必要な検証の結果と未検証事項を把握していること、レビューの目的・主要な論点が説明できることを確認する。未決事項そのものをレビューして判断する場合は、それをPR本文等に明示してReadyにしてよい。意味のあるレビューができないほど成果物や判断材料が不足している場合に限りDraftを維持する。Readyはレビュー開始可能の宣言であり、最終的な正しさ・承認・Merge可能の宣言ではない。
+- **Ready後の通常のReview → 指摘対応 → 再Reviewや、レビューを通じた未決事項の議論は原則Readyのまま継続する。** 指摘・修正・議論が続くという理由だけでDraftへ戻さない。レビュー可能な状態を実質的に失った重大な方針変更・前提欠落などが生じた場合のみ`convert-to-draft`を検討し、理由を報告する。
+- レビュー可能な成果物がまだなく事前議論を要する場合、またはレビュー開始を妨げる重大な不足・外部裁定待ちがある場合はDraftを維持し、理由を報告する。検証不可・Workflow失敗を成功と装わない。ユーザーが明示的にDraft維持を指定した場合はその指示を優先する。
 - **Ready 化は Commit / Push の許可を代替しない。** PR ごとの明示的な Code Publication 許可を維持し、未公開の修正がある場合は Ready 化でその制約を迂回しない。Ready は Review を受けられる状態の宣言であり、APPROVE や Merge、最終採用判断を意味しない。Ready 化の結果と対象 HEAD SHA は最終報告に含める。
 - `close` / `reopen` はユーザーの明示的な依頼、または task lifecycle 上明確な要求がある場合のみ使用し、推測で行わない。PR / branch の削除は行わず、merged PR の state 変更は拒否する。
 - token 発行前に operation / non-secret input を検証する。installation token と private key は Actions 内だけで扱う。管理 token は `Pull requests: write` に加え、create の refs 参照には `Contents: read`、Ready / Draft には `Contents: write` をそれぞれの operation に限って要求する。他の管理操作には Contents 権限を付けない。いずれも既存 App permission 内に限定し、App permission 自体は追加しない。
@@ -648,6 +670,8 @@ Development task → branch / commits → task-associated PR
 ## GitHub review operations
 
 Pull request review を GitHub へ投稿・編集する場合は、Repository の `.github/workflows/cdx-review.yml` を使用し、`gachakra-cdx-review[bot]` identity から操作する。
+
+**通常の対象PRレビュー依頼は、明示的に『投稿して』と追記されていなくても、検証結果をGitHubへ`COMMENT` Reviewとして投稿する依頼・許可を含む。** 単独Reviewer・Coordinatorから委譲されたReviewerの双方に適用し、指摘なしでも投稿する。『チャットで相談のみ』『まだ投稿しない』等の明示指示はConsultation-onlyとして優先し、投稿しない。投稿不能の場合は理由と未投稿状態を報告し、他Identityで迂回しない。
 
 - Coding Agent / Codex は `CDX_REVIEW_PRIVATE_KEY` を直接扱わない。
 - GitHub App private key を prompt、comment、log、artifact、repository file に出力しない。
@@ -662,14 +686,14 @@ Pull request review を GitHub へ投稿・編集する場合は、Repository �
 
 ### Coordinator から委譲された Reviewer の最終レビュー報告
 
-通常の PR Review を **Coordinator から Reviewer Subagent に委譲した場合**に限り、次の運用を標準とする。独立した単独 Reviewer チャットの既存の都度投稿手順には適用しない。
+通常の PR Review を **Coordinator から Reviewer Subagent に委譲した場合**の途中の往復とCoordinatorによる確認は以下に従う。単独Reviewerにも上記の通常PRレビュー投稿デフォルトを適用するが、途中の委譲内往復を機械的に投稿する規則ではない。
 
 - 独立評価、Developer / Designer との必要な修正・再レビューの往復は原則として Agent Thread 内で行う。途中の各指摘・返答・修正経過を GitHub に機械的に投稿しない。
 - 担当 Review Scope の検証と必要な往復が一区切りついたら、指摘がなかった場合も Reviewer が **`gachakra-cdx-review[bot]` 名義で `COMMENT` Review を原則1回投稿**する。Coordinator や Developer の要約を Reviewer 本人の独立した最終評価に代えない。
 - 報告には対象 PR / HEAD SHA、Review Scope、実施した検証、発見した問題とその解決状況、未検証事項・残留リスク、Scope に関する最終判断を含める。レビューしなかった他 Scope のマージ可否を代わりに判断しない。
 - Blocker や外部判断待ちが残って終了・中断する場合は、その状態を明記した **保留報告**を残し、完了や承認を装わない。途中で即時対応が必要な重大問題は先に Coordinator へ共有し、ユーザーの明示指示や重要な意思決定のため必要な場合は例外的に GitHub で議論してよい。
 - 最終投稿後に Review Scope に影響する実質的な HEAD 変更があった場合は、改めて必要な範囲を検証し、新しい HEAD の結果を明示して記録する。古い HEAD の結果を新しい HEAD の検証済み証拠として使わない。
-- 投稿には既存の `scripts/cdx-review.sh` を用いる。既存のユーザー承認、`COMMENT` 限定、Bot Identity、Sandbox / Remote Write 禁止、認証失敗時の迂回禁止を維持する。Consultation-only では従来どおり投稿しない。
+- 投稿には既存の `scripts/cdx-review.sh` を用いる。通常レビュー依頼に含まれる投稿許可、`COMMENT` 限定、Bot Identity、Sandbox / Remote Write 禁止、認証失敗時の迂回禁止を維持する。Consultation-only では従来どおり投稿しない。
 - Coordinator は報告が対象 PR に **実際に投稿され、対象 HEAD と Bot Identity が一致すること**を確認してから Architect / User に引き継ぐ。投稿できない場合はその制約を明示し、投稿済みとは扱わない。
 
 ## Designer の UX 方針
@@ -684,7 +708,7 @@ Coordinator は Subagent の起動自体を目的とせず、タスクの成果�
 
 Coordinator は必要な独立レビューと最終 SHA の検証を維持し、Tool 結果を判断に必要なフィールドから確認し、Early Review と Final Candidate Validation の段階を区別する。過去の SHA や他 Agent の成功報告で必要な独立検証を代替しない。詳細は `docs/agent/codex-orchestration.md` を参照する。
 
-Developer の公開経路は `cdx-develop*` に統一し、旧 `cdx-dev*` workflow / helper と旧設定名への fallback は廃止した。過去のセッションを再開するときも最新 Remote と本書を読み直し、現在の専用経路を使用する。旧 revision の helper / workflow を再利用しない。Actions の旧設定を削除する条件は Migration Guide を参照する。既存の PR ごとの明示的 commit/push 許可は緩和しない。
+Developer の公開経路は `cdx-develop*` に統一し、旧 `cdx-dev*` workflow / helper と旧設定名への fallback は廃止した。過去のセッションを再開するときも最新 Remote と本書を読み直し、現在の専用経路を使用する。旧 revision の helper / workflow を再利用しない。Actions の旧設定を削除する条件は Migration Guide を参照する。独立Developerの段階的許可とCoordinatorの明示的なTask単位委任は、上記のGitHub development operationsの条件に従う。
 
 ## Multi-Agent 開発体制の効果測定
 

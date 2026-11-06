@@ -47,9 +47,14 @@ Page（Route 固有の UI / Orchestration）
 - 特定の QueryUseCase / CommandUseCase や Feature の Operation を自ら選択する責務は持たない。
 - 名前は汎用 UI の役割を表し、特定機能・業務概念の固有名を冠しない。
 
-例：`Button.vue`、`RefreshButton.vue`（更新対象は caller が決める）、`LoadingOverlay.vue`、`Modal.vue`、`Select.vue`、`TextInput.vue`。
+例：`Button.vue`、`RefreshButton.vue`（更新対象は caller が決める）、`RemoveItemButton.vue`（取り除く対象と処理は caller が決める）、`LoadingOverlay.vue`、`Modal.vue`、`Select.vue`、`TextInput.vue`。
 
 `LoadingOverlay` が内部で native dialog / focus / inert を管理しても、Part のままである。
+
+`RemoveItemButton` は対象を含む label と disabled を受け、`type="button"` の操作から click だけを通知する。
+Form の未保存項目を外すか、Visit の削除 Command を実行するかは caller が所有する。
+Part は Collection、Form、対象 ID、UseCase、Query / Command を知らず、項目の選択・削除可否・保存時機も決めない。
+Create / Edit のハイライトと訪問予定入力、Detail の訪問予定表示は、それぞれの Model と Action を使ってこの Part を構成する。
 
 ## 3. Component：親の UI を分割する表現・入力単位
 
@@ -60,7 +65,7 @@ Page（Route 固有の UI / Orchestration）
 - Component 固有の orchestration abstraction としての `ComponentModel` は原則導入しない。親の orchestration が複雑になったら、その Scope の PageModel / WidgetModel を検討する。
 - **Overview / Details / Form / Sidebar / Header は、具体的な画面や機能の構成を指す場合、原則 Component** とする。汎用的な `ModalHeader`・`FormField` 等は Part になり得る。
 
-例：`TravelPlanDetails.vue`、`TravelPlanEditForm.vue`、`TravelPlanCard.vue`、`TravelPlanVisits.vue`、`TravelPlanVisitInput.vue`。
+例：`TravelPlanDetails.vue`、`TravelPlanEditForm.vue`、`TravelPlanVisits.vue`、`TravelPlanVisitInput.vue`。
 
 `TravelPlanDetails` が「編集」操作によって表示項目を Input に切り替えても Component のままでよい。Form も表示・入力を担う Component であり、Interaction の存在だけでは Widget にならない。
 
@@ -88,7 +93,7 @@ TravelPlanDeleteModal.vue        [Widget]
 ここで `Modal.vue` 自体は汎用 Part、削除対象と確認フローに意味を持つ `TravelPlanDeleteModal.vue` は Widget。開閉を親から制御されることも Widget の独立性と矛盾しない。
 
 ```text
-TravelPlanCard.vue               [Component]
+FavoritePlanCard.vue             [Component]
 └─ FavoriteToggleWidget.vue     [Widget]
    └─ Button.vue                [Part]
 ```
@@ -98,6 +103,7 @@ TravelPlanCard.vue               [Component]
 ## 5. Page：Route 単位の Composition / Orchestration
 
 - Page は Route と URL parameters 等から必要な入力を得て、Query / Command Execution、UI 配置、画面固有の更新同期、Navigation、Toast 等を調整する。
+- Page が大きくなりそうなときは、Component や Widget への分割を早めに検討する。親が所有するデータや操作を受け取り、まとまった画面領域を表現するなら Component が候補になる。Page 全体の調整から独立して成立する機能は Widget が候補になる。1 つの Page だけで使う場合でも、読みやすさや責務の見通しが良くなるなら分割してよい。
 - PageModel はこの Scope の調整が大きくなった場合に限り、Page の近くへ切り出す。すべての Page に要求しない。
 - Component へ渡す Model は、Domain Object を直接使うか、必要に応じて Context Presentation の ViewModel / Form に適応する。
 - Widget 内で完結する Operation は Widget に委ねてよい。ただし Page と Widget の双方が同じデータの取得・同期を所有する場合は、Query Key、cache、refresh、関連 UI の整合を具体的に設計する。
@@ -125,13 +131,16 @@ TravelPlanCard.vue               [Component]
 | --- | --- | --- |
 | `app/ui/parts/Button.vue` / `ButtonVariant.ts` | Part | 汎用のボタンと表示 variant |
 | `app/ui/parts/RefreshButton.vue` | Part | caller が対象を決める再取得 action UI |
+| `app/ui/parts/RemoveItemButton.vue` | Part | caller が対象・可否・処理を決める項目削除 action UI |
 | `app/ui/parts/LoadingOverlay.vue` | Part | 汎用 Loading / interaction lock |
+| `app/ui/components/TravelPlanListCard.vue` | Component | Home / Plan List 共通のプラン表示と Detail へのリンク |
 | `app/ui/components/TravelPlanDetails.vue` | Component | Page から渡された Overview の詳細表示 |
-| `app/ui/components/TravelPlanCard.vue` | Component | Overview Page の Model / Rename Form / Action の表現 |
 | `app/ui/components/TravelPlanVisits.vue` | Component | Detail Page の訪問予定 data / state / Action の表現と local selection |
 | `app/ui/components/TravelPlanVisitInput.vue` | Component | Create / Edit Page が所有する Form / Places の入力 UI |
 | `app/ui/pages/**/*.vue` | Page | Route ごとの Orchestration |
 | `app/ui/layouts/default.vue` | Layout | Nuxt の Layout Convention |
+
+Home と Plan List は同じ一覧 UseCase を使い、各 Page が独立した Query Key と取得・再試行を所有する。Home は日本時間で旅行中のプランを終了日昇順で優先し、続いてこれからのプランを開始日昇順で選び、最大3件を `TravelPlanListCard` に渡す。Plan List は全件を渡す。Home の初回 SSR と hydration は同じ基準日を使う。
 
 Detail は次の Ownership とする。
 

@@ -14,12 +14,14 @@
 
 確定した設計は該当する正式 Architecture Documentation へ反映し、実装した内容にはテストを対応させる。この索引を永久的な仕様の唯一の所在としない。完了・不採用時は索引からの整理、または短い決定記録への置き換えを検討する。
 
+> **2026-11-04 / PR #83 方針更新：** 第2 Context の初回 Vertical Slice として UI-driven Analytics Tracking を実装した。[現行契約](../08-cross-context-integration.md#analytics-tracking分析対象の記録)と[設計記録](analytics-tracking-context.md)を参照。Server-side Application Event と [Observability](observability-context-and-execution-failures.md) は別の要件に向けた候補。
+
 ## 1. 小さな設計疑問・Repository 整理
 
 | テーマ | 次に確認したいこと | 現状・参照 |
 | --- | --- | --- |
 | Page / Route Name の集約 | Navigation 用の named route と `definePageMeta` の静的 name literal の一致を維持する | **実装済み**。`RouteName` と [Presentation and UI](../04-presentation-and-ui.md) を参照。Query Key は別責務 |
-| Query Key の命名整理 | Page Role / ID ごとの Query identity を明示し、cross-page error / data の共有範囲を維持する。Route Name と一対一に対応させない | Page に Query は複数あり得る（Edit Plan + Place, Detail Plan + Place）。Route 定数と同一設定ファイルへ強制統合しない。必要なら同じ近傍の独立責務 file |
+| Query Key の命名整理 | Page Role / ID ごとの Query identity を明示し、cross-page error / data / status の共有範囲を維持する。Route Name と一対一に対応させない | **PR #66 の BudgetOverview で具体化**。Plan / purpose ごとの key を使用し Detail / Edit から lifecycle を分離。特定 SHA の検証は PR Conversation を参照。RouteName と統合せず、汎用 Key DSL は導入しない |
 | Legacy `/travel-plan/edit` | 旧固定デモ ID redirect の廃止 | **削除済み**。旧 URL は新 Edit へ自動転送しない。現在の Edit は `/travel-plans/[id]/edit` |
 | TypeScript `exactOptionalPropertyTypes` | 採用する価値と影響範囲。Domain optional、Form/Input、`Partial`、explicit `undefined` と property absence の意味を型と runtime contract でどう扱うか | 現在の optional / PUT replacement の契約を先に確認。設定変更・一括修正は未決 |
 | Repository ライセンス・再利用方針 | Reference Implementation のライセンス、コード再利用の範囲、Framework/Support の別リポジトリ切り出しをどう扱うか | [PR #23 — reuse policy](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/23) が Open。LICENSE の付与は未決 |
@@ -47,7 +49,7 @@
 | Query 再取得と Error Feedback | 横断 refresh の例外・read-only `errorMessage` API 等の保留案。PR #45 の採用範囲は現行 Presentation Specification を参照 | [Query 再取得と Error Feedback](query-refresh-and-error-feedback.md) — **Partially adopted / Remaining proposals**。大規模向け Execution を維持し、個人向けアプリの UI は必要十分にする |
 | Sort / Search / Filter / Pagination | Query input・key・pagination state、filter 変更時の freshness、URL と UI state、Server に委譲する範囲 | [Sample Application Expansion](../../implementation-notes.md#sample-application-expansion) |
 | 複数 Query の Composition | 別々の QueryExecution の state をどう組み合わせるか、Command 完了後の related Query refresh の scope / owner | [Sample Application Expansion](../../implementation-notes.md#sample-application-expansion) |
-| Event 発火と反応 | 複数 Kernel・Context の実要件を通して Application / Domain Event と同期 Port / UI composition の境界を検証 | [Cross-Context Integration](../08-cross-context-integration.md) |
+| Event 発火と反応 | Server 保存確定など独立 Consumer が必要なとき、発行元 Context が所有する Application / Domain Event、Publisher、Subscription、Delivery / retry / idempotency を検証。#83 の UI Tracking には EventBus を導入しない | [Analytics Tracking](analytics-tracking-context.md#8-application-event-は必要になったら後続-slice)、[Cross-Context Integration](../08-cross-context-integration.md) |
 | Server-side 競合制御 | 全 Content PUT が古い状態で別操作を上書きする問題。Version / ETag / If-Match、Idempotency、結果不明時の再照会 | #41 では未実装。[HTTP contract](../05-transport-and-api-boundary.md) と [PR #27](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/27) |
 | CQ Execution の追加観測要件 | invocation correlation、duration、structured logging、production telemetry の必要性を実 usage から判断 | [Implementation Notes](../../implementation-notes.md#execution-logging--error-trace-design) |
 
@@ -59,12 +61,13 @@
 | --- | --- | --- |
 | UseCase 契約配置と Frontend Domain Rule | CQ 契約と Filesystem、共有 Application Input / Output、`useXxxUseCase.ts` の一ファイル構成、`domain/models` の要否、Domain Rule / Validation / Server Authorization の境界を検証する | [UseCase 契約の配置と Frontend Domain Rule の責務](usecase-contracts-and-frontend-domain-rules.md) は **Proposal / Under Review**。現行規約・実装はまだ変更しない |
 | Kernel / Capability の意味境界と進化 | Concept / Purpose の Ownership、Capability-first / Kernel-first、単一 Kernel の Capability、Kernel 間・Capability 間の依存、Find / Search / Repository の帰属、機能拡張・命名のパターンをレビューする | [Kernel / Capability の意味境界と進化パターン](kernel-capability-boundaries-and-evolution.md) は **Proposal / Under Review**。現行の実装規則はまだ変更しない |
+| 複合 Capability の Repository / Query Interface 併用 | Domain の取得・永続化用 Repository と、複数 Kernel の Domain を合成する Application Query Port の使い分けを検証する。**画面・参照用途に固有の取得結果のために既存 Domain を変更したくない場合にも有用**という動機を含むが、それだけを用途としない。PR #66 の `Budgeting` Capability（`TravelPlan` / `Place` / `CostEstimate` Kernel + `BudgetSetting`）で具体化。VisitId、見積合計、任意の上限、削除済み Visit 関連、Snapshot 整合を扱う | [Capability Query Projection 検討](capability-query-projections.md)。Find の Domain 拡張 / Output alias / Query Port は独立の選択肢。現行契約は [Contexts and Domain](../02-contexts-and-domain.md#budgeting--costestimatepr-66)、検証結果は PR #66 Conversation を参照 |
 | 実装済み Kernel と Capability の拡張 | `TravelPlan` と `Place` は独立 Kernel として実装済みで、`TravelPlanVisit` は TravelPlan が所有する。`RelatedPlace` 等の新たな概念が必要かは具体的な用途から判断し、**複数 Kernel を横断する Application Operation が実際に必要な場合**に Capability を検討する | [Contexts and Domain](../02-contexts-and-domain.md) の実装済み Place / Visit と Kernel / Capability 境界を維持 |
 | TravelPlan Find と関連 Place の派生 Domain | Domain `TravelPlanVisitWithPlace` / `TravelPlanWithPlaces`、既存 Repository.find、Find 専用 HTTP Response、Detail / Edit を整合。候補 PlaceList の失敗でも登録済み Visit 表示・削除を維持する。読み取り Port と Output の意味・表現は別々に選択できる | [Contexts and Domain](../02-contexts-and-domain.md) の2軸比較・将来の併用例と [Transport](../05-transport-and-api-boundary.md) の現行 Error / Schema 契約。追加候補は独立した PlaceList |
 | Place / Visit の追加機能 | Place 一覧取得、Plan への Visit 紐付け、Create / Edit 時の一括保存、Detail での Visit 追加・削除は実装済み。今後は地図表示・Place 検索等の未実装要件から小さい Vertical Slice と外部 API 依存の範囲を決める | [Contexts and Domain](../02-contexts-and-domain.md) の既存仕様を参照。外部 Provider の課金・API 連携・保存形式は未決で、導入を前提化しない |
-| Analytics Context | Page view / Application Event / Product usage を Context の意味からどう表すか | [Implementation Notes](../../implementation-notes.md#additional-contexts) |
+| Analytics の外部 Provider 接続 | 送信先ごとの Event Mapping、同意の取得・撤回、開示可能な Payload、SDK 初期化・無効化を検討する | 初回の `Tracking` Kernel は作成フォームの送信試行と個別成功を app 内メモリに記録する。[現行契約](../08-cross-context-integration.md#analytics-tracking分析対象の記録)、[設計記録](analytics-tracking-context.md) |
 | Auth Context | Session、Authentication、Authorization、UI visibility と Server-side enforcement の分離 | [Cross-Context Integration](../08-cross-context-integration.md)、[Implementation Notes](../../implementation-notes.md#additional-contexts) |
-| Observability / Sentry 系 | Error reporting・Tracing・Metrics・Telemetry をどこで収集し、technical Logger とどう分けるか。Context を作る必要自体も実要件で判断 | [Logging and Observability](../07-logging-and-observability.md)、[Implementation Notes](../../implementation-notes.md#additional-contexts) |
+| Observability / Sentry 系 | **#83 で設計のみ、実装しない**。`Observability/kernel/ErrorReporting`、将来 Tracing / PerformanceMonitoring。raw Error の CQ 終端観測を Observer Port → Observability Adapter へ接続する候補、EventBus との差、Privacy / No-throw / SSR / 二重報告。CQ `shared`→`contracts` / `support` は実装未決 | [Observability Planned](observability-context-and-execution-failures.md)、[Logging and Observability](../07-logging-and-observability.md) |
 | SSR 認証情報の転送 | Auth などの接続先で Cookie / token / trace をどの条件で Server から転送するか | [Transport and API Boundary](../05-transport-and-api-boundary.md) |
 
 **Capability は Kernel の数を増やすために導入しない。** 意味的に独立した Kernel と、それらを横断する Operation の両方が必要な場合に検討する。
@@ -73,7 +76,7 @@
 
 | テーマ | 次に検証すること | 現状・参照 |
 | --- | --- | --- |
-| 開発時 API latency simulation | localhost の速すぎる応答では見えない Query Pending / Loading / route transition を検証する。`server/middleware/` の **dev-only / opt-in** な `/api/` 限定 Delay（例: 300–800ms）を第一候補とし、Server Rendering / production / CI に既定では影響させない | **早期 UX 検証候補**。Nuxt internal `$fetch` / SSR / SPA の実際の経路で観測。`lazy` は各 Query の UI 要件を観測後に選択し、`server` オプション・SSR 初回取得とは混同しない |
+| 開発時 API latency simulation | Dev-only / opt-in の API response delay は実装済み。今後の Loading / SPA Navigation 等の UX 検証へ活用 | **実装済み**：`server/middleware/DevApiLatency.ts`、`tests/server/DevApiLatency.test.ts`、`tests/server/DevApiLatencyProduction.test.ts`。未設定/CI/Production で無効 |
 | H3 2 系への移行 | Nuxt / Nitro / H3 の互換な組合せを選び、raw URL guard・SSR 補正を保持した状態で移行を検証。その後、安全に除去できる補正を個別に判断する | [#41 の H3 議論](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/41#issuecomment-6346397090)、[Reviewer の実測](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/41#issuecomment-6347858478)。現行補正は維持 |
 | Dependabot への対応 | 小さな security/bugfix 更新と framework stack の移行を同じ PR にまとめるべきか。依存競合・lockfile・回帰確認と commit の粒度 | [Open Dependabot PRs](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pulls?q=is%3Apr+is%3Aopen+author%3Aapp%2Fdependabot)。**H3 移行と一括対応することは未決** |
 | 「H2 のアップデート」の指す対象 | ユーザーのメモでは `H2` と表記。#41 で検討したのは `H3 2` 系なので、同一テーマの意図か、別 dependency を指すかを次に扱う際に確認する | 未確認の略称を確定仕様へ置き換えない |
@@ -99,18 +102,18 @@
 | --- | --- | --- |
 | 導入・検証 | Designer Bot / Developer Bot rename / Subagent orchestration | [PR #47](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/47) のコード・文書はマージ済み。GitHub App 設定・rename、Bot 認証付き投稿と Coordinator / Subagent の実機確認は別の導入作業として扱い、確認前に完了としない |
 | 早期の小規模設計 | Query Key identity の整理 | Route Name は Navigation 用定数として実装済み。Query Key は Cache / Execution ownership であり Page と 1:1 にしない |
-| 早期の開発・UX 検証 | Dev-only API response latency injection → 実際の Loading / navigation UX 観測 | Default disabled / production-safe。SPA navigation が止まる場合は Query ごとの `lazy: true` を検討。SSR 最初の HTML を速くする別契約とは区別 |
+| 早期の開発・UX 検証 | **実装済み** Dev-only API latency を使った Loading / Navigation UX の確認 | Middleware と Server tests は既存。UX 検証は引き続き、Query の `lazy` 等は要件に応じ個別検討 |
 | 早期の表記整理 | Vue Template と TS/JS の 4-space indent・Template attribute wrapping・TS/JS method chain +2・EditorConfig / IntelliJ | 標準 `indent_size=4`、chain だけ2-space を保証できるか、Formatter の設定差異・CI 再現性を検証。Template 先行、TS/JS 後続の段階 Commit に分け、Code Style と機能変更を混ぜない |
 | UI Vertical Slice | UI 調整・改善（Loading/Empty/Error、レスポンシブ、Navigation） | 通信遅延検証から見つかった実際の違和感を優先。Context / Execution をむやみに変更しない |
 | Dependency / 整理 | H3 2 系と Dependabot | H3 は互換な Nuxt / Nitro 組合せで別 PR の移行実験。Dependabot は独立に安全なものから解消 |
-| Architecture の新 Vertical Slice | **複数 Kernel を本当に使う Capability** と第2 Context（Analytics 候補） | Place / TravelPlan は既に Kernel として存在。表示の join だけで Capability を追加しない。Analytics Context も Domain Events / metrics の意味から最小構成で設計 |
+| 要件が生じたら | Analytics の外部 Provider 接続 | 作成画面の初回 Slice は PR #83。外部接続は同意と開示範囲を決めたうえで検討し、Application Event と Observability は独立した要件として扱う |
 | 要件が生じたら | Query Data Mutation | 一覧の favorite / state flag 等 **Command success 後に取得済み一覧の1 item だけを反映したい**場面が候補。Query refresh を既定とし、明確な latency / UX 価値と refresh overlap policy が必要になったら導入 |
 
 **Query Data Mutation を検証する候補:** Plan 一覧でお気に入りの着脱、公開 / 準備状態などの小さな Domain Command と、その完了後の一覧 item 表示を局所更新する操作。失敗前の optimistic update と、成功済み Command result の projection は別契約。現行 Query は `deep: false` が既定で、in-place mutation / root replacement / `onDataUpdated` 反応の違いを [Query Data Mutation](query-data-mutation.md) で扱う。導入のためだけの架空機能は実装しない。
 
 **H2 / H3 の用語:** 既存メモの「H2 アップデート」は Repository の H3 2 系移行と同じ意図の可能性があるが、正確な対象は着手時に確認する。異なる依存を同一テーマと決めつけない。
 
-**分割方針:** Formatting、Dev latency、Route Name / Query Key、Dependencies、Capability / Analytics、Query Data Mutation は、独立した責務・検証条件があるため無条件に一 PR へ束ねない。設計変更の根拠・テスト観測を残してから次の Vertical Slice へ進む。
+**分割方針:** Formatting、Dev latency、Dependencies、Capability / Analytics、Query Data Mutation は、独立した責務・検証条件があるため無条件に一 PR へ束ねない。設計変更の根拠・テスト観測を残してから次の Vertical Slice へ進む。
 
 ## 整理・着手の原則
 

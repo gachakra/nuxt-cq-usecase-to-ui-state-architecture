@@ -15,6 +15,7 @@ import { HttpApiClient } from '~/support/Http/HttpApiClient'
  * instance を返し、Context の Provider が Repository の具象選択・生成を所有する。
  */
 export function createHttpApiClient(): HttpApiClient {
+
   return new HttpApiClient((request, options) => $fetch(request, {
       // Nuxt 4.6 の typed fetch の body 型は、この transport adapter 内で閉じる。
       // request schema の検証済み値を変換せず渡し、HttpApiClient の unknown contract を保つ。

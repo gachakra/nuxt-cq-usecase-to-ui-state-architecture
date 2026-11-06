@@ -2,7 +2,6 @@
  * HTTP request method の domain-agnostic constant set。
  */
 export const HttpMethod = {
-
     Delete:  'DELETE',
     Get:     'GET',
     Head:    'HEAD',

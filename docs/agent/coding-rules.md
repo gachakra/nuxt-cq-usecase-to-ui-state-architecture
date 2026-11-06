@@ -301,12 +301,23 @@ rename(planId: TravelPlanId, title: TravelPlanTitle): Promise<TravelPlan>
 function / method / constructor の parameter、または呼び出しの argument が3つ以上ある場合は、括弧内を改行し、各 parameter / argument を別の行から記述する。2つ以下でも、式の長さや scanability に応じて改行してよい。
 ただし Vue の `watch` は監視対象が一つで短く読めるなら `watch(execution.completion,` のように最初の引数を同行へ置き、callback / options から改行してよい。複数 source の配列や長い getter へ強制しない。
 
+関数の return type が長く、宣言全体を一行で追いにくい場合は、`():` の直後で改行し、戻り値型を追加4 spacesの continuation として記述してよい。この書式は ESLint `@stylistic/indent` の `ignoredNodes` で**許容**する（4 spacesの強制ではない）。4 spacesは IntelliJの整形設定と人手レビューで揃える。これを全ての戻り値型へ機械的に適用しない。型パラメータや tuple 自体の改行は、型の構造・入れ子を判別しやすい位置を優先する。
+
+```ts
+export function useCostEstimateCreateUseCase():
+    CommandUseCase<[input: CostEstimateInput], CostEstimate> {
+
+  return new CostEstimateCreateUseCase(useCostEstimateRepository())
+}
+```
+
 ### Array / method chains
 
 `map` / `filter` / `find` / `some` 等の chain は、長さと操作のまとまり・リズムを見て改行する。
 起点が短い（4文字以内程度）場合は最初の呼び出しを同行に置き、次の操作から `.` / `?.` の前で改行してよい。
 4文字は機械的なしきい値ではなく、長い引数や callback があれば最初から改行してよい。
 短い単独の property access を一律に改行せず、callback 内も外側と内側の操作を追えるようにする。
+`plan.visits` のような短い連続 property access は一つの receiver として保ち、長い chain は `.some` / `.find` 等の操作の直前で改行すると読み取りやすい。receiver を `plan` と `.visits` に機械的に分断しない。
 
 Zod Schema は `z.string()` / `z.object(...)` / `z.iso.date()` 等の型の入口をひとまとまりにする。
 `z.string().min(1)` 等の短い定義は一行を基本にし、長い検証や複数の検証は型の入口の次から改行する。
@@ -384,7 +395,94 @@ export interface QueryExecution<Data> {
 }
 ```
 
+### Named Companion Object と Named Constant Set の余白
+
+`CostEstimate` / `Money` / `BudgetMapper` のような、**名前付き Concept に属する複数の Operation を持つ Companion Object** は、構文上は object literal でも、操作の集合を宣言している。method の区切りが見える場合は opening brace の直後と method 間に空行を置いてよい。各 method body の空行は後述の Function Body Rule で個別に判断し、短い単一 Operation へ余白を強制しない。
+
+一方、`HttpMethod` / `HttpStatus` のような値のみを並べる **Named Constant Set** は、method body の余白ルールを適用しない。先頭 Property の前へ空行を機械的に追加せず、関連する Constant をまとまりとして読む。
+
+```ts
+export const Money = {
+
+    create(amount: number): Money {
+      return { amount, currency: CurrencyCode.JPY }
+    },
+
+    sum(values: readonly Money[]): Money {
+      // ...
+    },
+} as const
+
+export const HttpMethod = {
+    Get: 'GET',
+    Put: 'PUT',
+} as const
+```
+
+この区別は Domain / Application の Ownership や Conceptual Namespace に基づくものであり、任意の object literal に opening blank line を追加する一般規則ではない。
+
 ## 8. Function body spacing
+
+### `if` / `else if` / `else` の明示的な Block
+
+TypeScript / JavaScript および Vue SFC の `<script>` / `<script setup>` では、`if` / `else if` / `else` の body は **1 statement でも必ず `{}` で囲む**。短い guard / early return / `throw` / 単独の function call も例外にしない。短さのために波括弧を省略するより、条件と処理範囲を明示することを優先する。
+
+```ts
+if (!canSave.value) {
+  return
+}
+
+if (setting.planId !== planId) {
+  throw new DomainInvariantError(
+      'inconsistent-budget-setting-response',
+      'Response belongs to a different plan.'
+  )
+}
+
+if (isReady) {
+  execute()
+}
+else {
+  reset()
+}
+```
+
+このルールは guard / early return の採用自体を制限しない。`if` 式ではない conditional (`condition ? a : b`)、Vue Template の `v-if`、型レベルの conditional には適用しない。既存の無関係なコードを一括整形する指示でもなく、新規・変更対象から適用する。
+
+**検査・移行:** 現行の `eslint.config.mjs` は Indent 調整を中心としており、この波括弧ルールを ESLint でまだ強制しない。将来 `curly: ['error', 'all']` を採用する場合、`for` / `while` / `do` にも適用される点、既存ソースと未マージ PR への影響を確認してから、対象コードの安全な自動修正・検証と同じ変更で有効化する。Lint のみ先行して既存の `format:indent:check` を失敗させない。
+
+### 条件（三項）演算子の改行
+
+TypeScript / JavaScript / Vue `<script>` では、三項演算子 `condition ? whenTrue : whenFalse` は **全体が十分短く、意味を一目で把握できる場合のみ** 1行を許容する。そうでなければ、原則として **`?` と `:` を各分岐の行頭に置き、条件・true 側・false 側を別行にする**。単純な式であっても長い名前や呼出引数で横に伸びるときは改行を優先する。
+
+```ts
+const label = isPending ? '保存中' : '保存'
+
+const associationLabel = estimate.visit === undefined
+    ? '旅行全体'
+    : `${place.name}への訪問予定`
+
+const message = error !== undefined
+    ? formatErrorMessage(error)
+    : getDefaultMessage()
+```
+
+これは条件演算子の使用そのものを禁止するものではない。多段にネストして条件分岐を読みにくくする場合は、条件を別の named expression に分離するか、`if` / `else` を検討する。1行に収まるかどうかを固定の文字数だけで判定せず、scanability を優先する。既存の `@stylistic/indent` では `ConditionalExpression` の alignment を Formatter に委ねているため、**この改行方針を ESLint で自動強制できているとは扱わない**。対象ファイルでの新規・変更部分から遵守し、無関係な一括改行は要求しない。
+
+### 長い複合条件の改行
+
+`if` / `return` 等の `&&` / `||` が長くなる場合は、左側の条件と演算子から始まる後続条件を分け、**`&&` / `||` を継続行の先頭**へ置くことを基本とする。特に独立した不変条件や Error 分類を並べる場合は、各条件を見つけやすくする。括弧によるグループ・短絡評価・評価順を改行のために変更しない。短い単一行の条件式を一律に展開しない。
+
+```ts
+if (typeof name !== 'string'
+    || name.trim().length === 0
+    || name.trim().length > 120) {
+  throw new DomainInvariantError('invalid-name', 'Invalid name.')
+}
+```
+
+`if` body が一つの `throw` / `return` だけなら、改行した条件の長さだけを理由に opening brace 直後へ空行を追加しない。複数の処理段階がある場合は Function Body Rule に従う。
+
 
 Function declaration / method / constructor では、body が複数 statement / declaration / processing phase を持つなど一定の大きさになる場合、opening brace と最初の statement の間に空行を入れる。
 
@@ -766,6 +864,17 @@ Runtime Value と Type は同じ名前を使用してよい。
 
 Magic String や意味のある Anonymous Literal Union を必要以上にばらまかない。
 
+### Validation Syntax と Domain Invariant の Ownership
+
+`Uuids.isCanonicalV7(value)` や `Strings.hasTrimmedLengthBetween(value, min, max)` のような **domain-agnostic な判定処理**は Support へ置ける。一方、`TravelPlanId.isValid` / `CostEstimate.parseName` 等の Named Concept は、自分の受理条件、Brand、正規化結果、違反時の Error の意味を引き続き所有する。Support の汎用検証関数に Domain 固有の範囲値や Error Mapping を押し込まない。
+
+### Error Code と HTTP 分類
+
+同じ領域内で同じ Application Meaning を表す Error Code は、`as const` Object + 同名 Literal Union Type の Named Constant Set で共有し、**外部へ公開する Error Code の文字列は大文字の `UPPER_SNAKE_CASE`** に揃える。比較時にも文字列リテラルを散在させず、Named Constant を参照する。UseCase ごとの `from(...)` と userMessage、元の cause / traceId は各 Concrete Error が所有する。内部の Domain invariant kind や HTTP status と Application Error Code を無条件に同一視しない。
+
+`HttpStatus` は普遍的な HTTP status 数値を保持する。複数 Context Port が共有する「400 / 409 / 422 をこの API では入力拒否と見なす」といった**契約固有の分類**は、Support ではなく Context の Infrastructure 側で名前付き predicate として表現する。特に HTTP 409 は常に入力不正とは限らず、他の Repository へ分類を強制しない。
+
+
 ## 13. Concept-owned operations
 
 Operation が自然に Named Concept に属する場合は `Concept.operation()` を優先する。
@@ -845,13 +954,15 @@ template literal等の文字列内容やVue Template / CSSへこの規則を適�
 Objects の `Align on value` を現在の試用設定とし、複数行のobjectでは値の開始位置を揃える。
 これはpropertyの4-space indentとは別に、キーの長さに応じてコロンの後ろへ空白を加える整列である。
 
+長い `super({ ... })` や `return { ... }`、Conditional Spread の内側でも、**複数行 object literal の member は囲む `{` から追加4 spaces** を保つ。`if` / callback 等の通常の Block（追加2 spaces）と混同しない。複雑な nested object / conditional ternary は外側と内側の境界が読めるように改行するが、短い一行の object literal は維持してよい。
+
 通常のindent / spacing等は共有の.editorconfigを参照する。
 object literal / 型リテラルの4-space indentは、新規作成・編集でも記述・レビューで維持する。
-補正が楽になる場合は `npm run format:indent` を任意で実行してよい。
+Repository全体を明示的に整形する場合は `npm run format:indent` を任意で実行してよい。少数の変更対象を補正する場合は、対象ファイルを指定したESLintを優先する。
 `npm run format:indent:check` は変更せずに確認する。ファイルを限定する場合は
 `npx eslint app/path/to/file.ts --fix` のように指定できる。
 毎回の実行、保存時の自動修正、Git hook、CIへの組み込みは要求しない。
-IntelliJの一括整形を再実行する必要はない。実行した場合は、最後にStylisticで内側4を復元する。
+IntelliJ CLIは必要なら1ファイルから使ってよい。使用の要否はファイル数ではなく、実行後のStylisticや個別調整も含む作業コストと品質で判断する。実行した場合は、最後にStylisticで内側4を復元する。
 
 `eslint.config.mjs` では `@stylistic/indent` 一つだけを有効にする。
 基本幅2に対して `ObjectExpression: 2`（倍率）を指定するため、内側は4 spacesになる。
@@ -864,6 +975,46 @@ VueはScriptを解析するparserだけを設定し、Template / Styleの整形�
 一律の上限ではない。意味的にまとまった140〜160文字程度の行や、長い import の一行表記を許容する。
 import は `{ name }`、object literal は `{ initial: 'server' }` のように内側へ空白を入れ、
 import を長さだけで自動分割しない。
+
+### 自動整形の対象ファイル境界
+
+**自動整形はTaskで対象としたファイルを列挙して実行する方式をDefaultとする。** IntelliJ CLI、ESLint `--fix`、その他のFormatterに共通して適用する。通常は現在のTaskで新規作成・変更するRepositoryの正式なソース・文書・設定ファイルに限定し、探索起点のディレクトリ全体やRepository全体を安易に渡さない。
+
+- 原則としてGitの管理対象で、かつTaskの編集対象に含まれるファイルを選ぶ。登録前でも、**今回正式に新規作成しGitへ登録予定のファイル**は個別に指定してよい。
+- GitのIgnore対象、Taskとは無関係な未追跡ファイル、一時作業物、生成物、ローカル専用の控えは整形しない。単にWorktree内に存在することや拡張子が一致することを対象選定の根拠としない。
+- ドットで始まるファイル・ディレクトリを**再帰探索で自動追加しない**。一方、正式にTask対象となる管理済み設定や、新規作成する設定等は明示指定して整形してよい。不可視かどうかだけを許可・禁止の唯一の条件にしない。
+- Repository全体の整形をユーザーが明示した場合でも、対象候補を確認してから行い、無関係な作業物・Ignore対象を除く。整形後のDiffと対象外への変更の有無を確認し、他Agentの未コミット変更を巻き込まない。
+
+`git ls-files` は管理対象の候補確認に使えるが、一覧全件が今回の整形許可を意味するわけではない。`.gitignore`やFormatterの既定除外だけでは、明示的に指定したパスや別のFormatterでの誤整形を防げない。全体用の`npm run format:indent`（`eslint . --fix`）は明示的な全体整形Taskに限定し、通常はファイル単位のCLI引数を使用する。
+
+### ローカルFormattingにおけるIntelliJ CLIの利用
+
+**IntelliJ IDEAのCLI `format.sh` は、単体ファイルでも少数ファイルでも、必要なら積極的に利用してよい。**
+複数ファイルの自動整形だけに利用範囲を限定しない。既存の`.editorconfig`を使い、対象ファイルを明示して実行する。
+IntelliJ CLIは自動整形が有効な場合の第一候補だが、**ファイル数を機械的な使用条件にはしない。**
+
+使用するかどうかは、IntelliJ CLIの起動・対象指定・実行後のStylistic適用・個別の手動補正・
+差分確認まで含めた**作業全体のコストと品質**で判断する。
+たとえば単体ファイルでもIDE整形の方が効率的なら利用し、少数ファイルでStylisticや手動補正だけの方が
+速く正確ならCLIを省略してよい。都度の厳密なコスト計測や両方式の試行を求めるものではない。
+Agentによる大量の機械的な手動書換えを当然の第一手段にせず、無関係なRepository全体の一括整形もしない。
+
+- 実行前にWorking Treeと対象差分を確認し、他者や他Agentの未コミット変更を保護する。必要なら独立した検証用Cloneやファイルのコピーで試す。
+- macOSの既定のインストール例は`/Applications/IntelliJ IDEA.app/Contents/bin/format.sh`。
+  実際のインストール先・使用できるClientは確認する。CLIの`-allowDefaults`と、
+  必要に応じて`IDEA_PROPERTIES`でconfig / system / plugins / logを隔離した実行例は
+  [Formatting検証記録](reports/formatting-intellij-2026-10-29.md)を参照する。
+- IntelliJ CLIで整形した後は**対象範囲へStylisticを適用**し、object literal / 型リテラルの内側4-spaceを復元する。
+  少数・個別ファイルでは`npx eslint <file> --fix`のように対象を限定する。`npm run format:indent`は`eslint . --fix`でRepository全体を変更し得るため、全体が明示的な整形対象である場合に限る。
+  `npm run format:indent:check`は非変更の検証であり、自動整形の代替ではない。
+- `format.sh`もStylisticも、Vue Templateの属性選択・本文Whitespaceや、全てのAlign on value・
+  意味的な改行を自動保証しない。出力Diffを確認し、必要な個別調整、再整形時の安定性、
+  変更されたUI Text/DOMの意味と必要なテスト・型検証を確かめる。
+- IDEがない、SandboxがCLIのSocket利用等を拒否する、または対象範囲では自動整形が不適切な場合は、
+  未許可の権限昇格や無理な一括実行を行わず、理由を示して限定的な手動編集など安全な代替を選ぶ。
+
+この手順は**自動整形が適切な場合の道具の選択基準**であり、
+IntelliJ CLIの毎回の実行を義務づけるものでも、Stylisticや人による最終判断を置き換えるものでもない。
 
 ### Compact bodies / control flow / CSS
 

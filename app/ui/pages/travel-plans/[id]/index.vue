@@ -62,9 +62,11 @@ const overview = computed(() => TravelPlanDetailOverview.from(planQuery.data.val
 <template>
   <div class="page detail-page">
     <!-- Loading 中の操作は native modal の全画面 Overlay で止める。 -->
-    <RouterLink class="text-button" :to="{ name: RouteName.Home }">← 次の旅へ戻る</RouterLink>
-    <RouterLink class="text-button" :to="{ name: RouteName.TravelPlanList }">旅行プラン一覧へ</RouterLink>
-    <RouterLink class="text-button" :to="{ name: RouteName.PlaceList }">場所の一覧を見る</RouterLink>
+    <nav class="detail-page__navigation" aria-label="旅行プラン詳細から移動">
+      <RouterLink class="ui-nav-link" :to="{ name: RouteName.Home }">次の旅へ戻る</RouterLink>
+      <RouterLink class="ui-nav-link" :to="{ name: RouteName.TravelPlanList }">旅行プラン一覧へ</RouterLink>
+      <RouterLink class="ui-nav-link" :to="{ name: RouteName.PlaceList }">場所の一覧を見る</RouterLink>
+    </nav>
 
     <LoadingOverlay
         class="detail-page__content"
@@ -84,12 +86,21 @@ const overview = computed(() => TravelPlanDetailOverview.from(planQuery.data.val
                 v-if="plan
                   && (planQuery.isSuccess.value || planQuery.isPending.value)
                 "
-                class="detail-page__edit-link"
+                class="ui-nav-link"
                 :aria-disabled="isTravelPlanDetailPending"
                 :tabindex="isTravelPlanDetailPending ? -1 : undefined"
                 :to="{ name: RouteName.TravelPlanEdit, params: { id: plan.id } }"
             >
-              編集する <span aria-hidden="true">↗</span>
+              編集する
+            </RouterLink>
+            <RouterLink
+                v-if="plan && (planQuery.isSuccess.value || planQuery.isPending.value)"
+                class="ui-nav-link"
+                :aria-disabled="isTravelPlanDetailPending"
+                :tabindex="isTravelPlanDetailPending ? -1 : undefined"
+                :to="{ name: RouteName.TravelPlanBudget, params: { id: plan.id } }"
+            >
+              見積・予算を管理
             </RouterLink>
             <RefreshButton
                 label="旅行プランを更新"
@@ -100,7 +111,9 @@ const overview = computed(() => TravelPlanDetailOverview.from(planQuery.data.val
           </div>
         </header>
 
-        <div v-if="planQuery.isError.value" class="message message--error" role="alert">
+        <div v-if="planQuery.isError.value"
+             class="message message--error"
+             role="alert">
           <span>旅行プランの読み込みに失敗しました。表示を復旧するには右上の更新ボタンから再試行してください。</span>
         </div>
 
@@ -129,8 +142,10 @@ const overview = computed(() => TravelPlanDetailOverview.from(planQuery.data.val
   padding: 32px 0 80px;
 }
 
-.detail-page > a {
-  display: inline-block;
+.detail-page__navigation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
   margin-bottom: 24px;
 }
 
@@ -157,21 +172,9 @@ const overview = computed(() => TravelPlanDetailOverview.from(planQuery.data.val
 .detail-page__actions {
   align-items: center;
   display: flex;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 10px;
   margin-left: auto;
-}
-
-.detail-page__edit-link {
-  background: var(--ink);
-  border-radius: 10px;
-  color: white;
-  font-size: 0.85rem;
-  font-weight: 600;
-  padding: 14px 20px;
-}
-
-.detail-page__edit-link:hover {
-  background: var(--moss-dark);
 }
 
 .detail-page__content {

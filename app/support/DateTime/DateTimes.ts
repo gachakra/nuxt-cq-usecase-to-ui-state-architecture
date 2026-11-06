@@ -63,6 +63,37 @@ export const DateTimes = {
     },
 
     /**
+     * Date の時点を、指定 Formatter の timezone における YYYY-MM-DD の暦日へ変換する。
+     *
+     * timezone・locale は caller が所有し、Support では日本時間等を固定しない。
+     * Gregorian calendar、latn 数字、numeric year と month / day を含む Formatter を要求する。
+     * locale 固有の並び・区切りを使わず、formatToParts の年・月・日を固定幅に組み立てる。
+     * Invalid Date や Formatter の契約違反は RangeError とする。
+     */
+    formatYmd(value: Date, formatter: Intl.DateTimeFormat): string {
+
+      const options = formatter.resolvedOptions()
+      if (options.calendar !== 'gregory'
+          || options.numberingSystem !== 'latn'
+          || options.year !== 'numeric'
+          || options.month === undefined
+          || options.day === undefined) {
+        throw new RangeError('Expected Gregorian calendar, Latin digits, and numeric year/month/day.')
+      }
+
+      const parts = formatter.formatToParts(value)
+      const year = parts.find(part => part.type === 'year')?.value
+      const month = parts.find(part => part.type === 'month')?.value
+      const day = parts.find(part => part.type === 'day')?.value
+
+      if (!year || !month || !day) {
+        throw new RangeError('Expected formatter to provide year, month, and day parts.')
+      }
+
+      return `${year.padStart(4, '0')}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`
+    },
+
+    /**
      * start から end までの UTC 暦日の日数差を返す。同日0、逆順は負数。
      * 各 Date の UTC 年月日で比較し、時刻部分・実行環境の timezone は計算へ含めない。
      * 入力 Date は変更せず、Invalid Date は RangeError にする。
