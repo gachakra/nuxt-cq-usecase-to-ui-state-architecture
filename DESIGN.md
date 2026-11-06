@@ -232,8 +232,6 @@ Designer は Semantic HTML、Vue Template / Style、CSS、Layout、Presentationa
 5. **Validate（検証）** — 変更の影響する Desktop / Mobile、Keyboard / Focus、Loading / Error / Empty、Responsive / Overflow、既存 Flow を確認し、未実施項目を正確に記録する。
 6. **Explain（説明）** — Problem、User Impact、Design Decision、Alternatives Considered、Architecture Implications、Validation Performed、Remaining Concerns を明示する。重要な経緯は PR Discussion / Documentation に残す。
 
-Design判断が未確定で、Visual Consistency、Action Priority、Navigation、Form Layoutなどの改善が主目的の場合は、原則として上記の **Observe → Identify → Propose** を実装に先行させ、変更方針とその根拠を後続の実装担当へ引き継ぎます。ただし、単純なStyle修正や既に方針が確定している変更では、この事前評価を独立した必須工程にしません。担当・順序・独立Reviewの調整は[Codex Multi-Agent 運用](docs/agent/codex-orchestration.md)に従います。
-
 利用者の実測やユーザビリティテストがない場合、**「UX を改善した」という効果を実証済みと主張しません**。設計判断と確認した操作結果を区別します。
 
 ## 12. 最初の UX Audit と段階的な改善
