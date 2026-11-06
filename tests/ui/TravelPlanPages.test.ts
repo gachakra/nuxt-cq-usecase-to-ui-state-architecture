@@ -849,6 +849,82 @@ async function fillCreate(page: VueWrapper): Promise<void> {
   await page.get('#create-end-date').setValue('2027-05-03')
 }
 
+describe('Create / Edit の native Form semantics', () => {
+  it.each([
+    { label: 'Create', component: CreatePage, prefix: 'create', formSelector: '.create-form' },
+    { label: 'Edit', component: EditPage, prefix: 'edit', formSelector: '.edit-form' },
+  ])('$label の Label / Group と Submit の Form owner を保ち、一回だけ保存する', async ({ component, prefix, formSelector }) => {
+    const page = mountPage(component)
+    // form属性とlabel.controlの参照解決には、実際のDocument内の関連を使う。
+    const host = document.createElement('div')
+    document.body.append(host)
+    host.append(page.element)
+
+    try {
+      await flushPromises()
+      if (component === CreatePage) {
+        await fillCreate(page)
+        await findButton(page, 'ハイライトを追加').trigger('click')
+      }
+      await page.get(`#${prefix}-highlight-0`).setValue('美術館を巡る')
+
+      for (const [suffix, labelText, required] of [
+        ['plan-title', 'プラン名', true],
+        ['destination', '行き先', true],
+        ['start-date', '出発日', true],
+        ['end-date', '帰着日', true],
+        ['description', '旅程の補足説明', false],
+        ['highlight-0', 'ハイライト 1', true],
+      ] as const) {
+        const id = `${prefix}-${suffix}`
+        const input = page.get(`#${id}`)
+        const label = page.get<HTMLLabelElement>(`label[for="${id}"]`)
+        expect(label.text()).toBe(labelText)
+        expect(label.element.control).toBe(input.element)
+        expect(input.attributes('required') !== undefined).toBe(required)
+      }
+      const highlightGroup = page.get(`#${prefix}-highlight-0`).element.closest('fieldset')
+      expect(highlightGroup?.querySelector('legend')?.textContent).toBe('旅のハイライト')
+
+      const form = page.get<HTMLFormElement>(formSelector)
+      const submit = page.get<HTMLButtonElement>('button[type="submit"]')
+      expect(page.findAll('form')).toHaveLength(1)
+      expect(page.findAll('button[type="submit"]')).toHaveLength(1)
+      expect(submit.element.form).toBe(form.element)
+      expect(form.element.contains(submit.element)).toBe(component === CreatePage)
+      if (component === EditPage) {
+        expect(submit.attributes('form')).toBe('travel-plan-content-form')
+      }
+      expect(submit.element.disabled).toBe(false)
+
+      const completion = Promise.withResolvers<TravelPlanWithPlaces>()
+      const operation = component === CreatePage ? repository.create : repository.update
+      vi.mocked(operation).mockReturnValueOnce(completion.promise)
+      const nativeSubmit = vi.fn()
+      form.element.addEventListener('submit', nativeSubmit)
+      submit.element.click()
+      await flushPromises()
+      expect(nativeSubmit).toHaveBeenCalledOnce()
+      expect(operation).toHaveBeenCalledOnce()
+
+      // Pending中にnative submitが再発しても、Commandは二重に開始しない。
+      form.element.requestSubmit(submit.element)
+      await flushPromises()
+      expect(operation).toHaveBeenCalledOnce()
+      expect(navigateTo).not.toHaveBeenCalled()
+
+      completion.resolve(TravelPlan.createWithPlaces({ ...stored, visits: [] }))
+      await flushPromises()
+      expect(navigateTo).toHaveBeenCalledExactlyOnceWith({
+          name: RouteName.TravelPlanDetail, params: { id: stored.id },
+      })
+    }
+    finally {
+      host.remove()
+    }
+  })
+})
+
 describe('共通の項目削除と内部 Navigation', () => {
   it.each([
     { label: 'Create', component: CreatePage, selector: '#create-highlight-0', form: '.create-form', save: '作成する' },

@@ -228,19 +228,23 @@ function orderDates(): void {
           <fieldset :disabled="!canEdit">
             <legend class="visually-hidden">編集可能な基本情報</legend>
 
-            <label for="edit-plan-title">プラン名</label>
-            <input id="edit-plan-title"
-                   v-model="form.title"
-                   required
-                   maxlength="80">
+            <div class="field">
+              <label for="edit-plan-title">プラン名</label>
+              <input id="edit-plan-title"
+                     v-model="form.title"
+                     required
+                     maxlength="80">
+            </div>
 
-            <label for="edit-destination">行き先</label>
-            <input id="edit-destination"
-                   v-model="form.destination"
-                   required>
+            <div class="field">
+              <label for="edit-destination">行き先</label>
+              <input id="edit-destination"
+                     v-model="form.destination"
+                     required>
+            </div>
 
             <div class="edit-form__dates">
-              <div>
+              <div class="field">
                 <label for="edit-start-date">出発日</label>
                 <input id="edit-start-date"
                        v-model="form.startDate"
@@ -248,7 +252,7 @@ function orderDates(): void {
                        required
                        @change="orderDates">
               </div>
-              <div>
+              <div class="field">
                 <label for="edit-end-date">帰着日</label>
                 <input id="edit-end-date"
                        v-model="form.endDate"
@@ -258,13 +262,15 @@ function orderDates(): void {
               </div>
             </div>
 
-            <label for="edit-description">旅程の補足説明</label>
-            <textarea
-                id="edit-description"
-                v-model="form.description"
-                rows="4"
-                aria-describedby="description-help"/>
-            <p id="description-help" class="edit-form__help">空欄で保存すると、補足説明を解除します。</p>
+            <div class="field">
+              <label for="edit-description">旅程の補足説明</label>
+              <textarea
+                  id="edit-description"
+                  v-model="form.description"
+                  rows="4"
+                  aria-describedby="description-help"/>
+              <p id="description-help" class="edit-form__help">空欄で保存すると、補足説明を解除します。</p>
+            </div>
 
             <fieldset class="edit-form__highlights">
               <legend>旅のハイライト</legend>
@@ -272,10 +278,12 @@ function orderDates(): void {
               <div v-for="(_, index) in form.highlights"
                    :key="index"
                    class="edit-form__highlight">
-                <label :for="`edit-highlight-${index}`" class="visually-hidden">ハイライト {{ index + 1 }}</label>
-                <input :id="`edit-highlight-${index}`"
-                       v-model="form.highlights[index]"
-                       required>
+                <div class="field">
+                  <label :for="`edit-highlight-${index}`">ハイライト {{ index + 1 }}</label>
+                  <input :id="`edit-highlight-${index}`"
+                         v-model="form.highlights[index]"
+                         required>
+                </div>
                 <RemoveItemButton
                     :label="`ハイライト ${index + 1} を削除`"
                     :disabled="!canEdit"
@@ -320,17 +328,28 @@ function orderDates(): void {
 
 <style scoped>
 .edit-page {
-  max-width: 900px;
-  padding: 32px 0 64px;
+  max-width: 1000px;
+  padding: 32px 0 80px;
 }
 
 .edit-page > a { margin-bottom: 24px; }
 
+.workspace {
+  background: var(--paper);
+  border-radius: 24px;
+  padding: clamp(24px, 5vw, 48px);
+}
+
+.section-heading { margin-bottom: 32px; }
+
+.kicker { margin-bottom: 8px; }
+
 h1 {
   font-family: 'Noto Serif JP', serif;
-  font-size: clamp(1.8rem, 4vw, 2.7rem);
+  font-size: clamp(1.9rem, 4vw, 2.8rem);
   font-weight: 500;
   margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .edit-form fieldset {
@@ -340,22 +359,34 @@ h1 {
   padding: 0;
 }
 
+.edit-form > fieldset {
+  display: grid;
+  gap: 24px;
+}
+
+.field {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
 .edit-form label,
 .edit-form legend {
   display: block;
   font-weight: 600;
-  margin: 18px 0 8px;
+  margin: 0;
 }
 
 .edit-form input,
 .edit-form textarea {
   background: var(--cream);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 8px;
   color: var(--ink);
   font: inherit;
+  min-height: 46px;
   min-width: 0;
-  padding: 12px 14px;
+  padding: 12px;
   width: 100%;
 }
 
@@ -379,31 +410,35 @@ h1 {
   color: var(--ink-soft);
   font-size: 0.85rem;
   line-height: 1.6;
-  margin: 8px 0 16px;
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .edit-form fieldset.edit-form__highlights {
   background: var(--cream);
   border: 1px solid var(--line);
   border-radius: 16px;
-  margin-top: 24px;
   padding: 24px;
 }
 
-.edit-form__highlight,
-.edit-form__actions {
+.edit-form__highlights > legend { padding: 0 8px; }
+
+.edit-form__highlights > .edit-form__help { margin-bottom: 16px; }
+
+.edit-form__highlight {
+  align-items: end;
   display: flex;
-  flex-wrap: wrap;
   gap: 12px;
-  margin: 12px 0;
+  margin-bottom: 16px;
 }
 
-.edit-form__highlight input {
-  flex: 1;
-}
+.edit-form__highlight .field { flex: 1; }
 
 .edit-form__actions {
   border-top: 1px solid var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
   margin-top: 28px;
   padding-top: 24px;
 }
@@ -418,9 +453,11 @@ h1 {
 }
 
 @media (max-width: 560px) {
-  .edit-form__dates {
-    gap: 0;
-    grid-template-columns: 1fr;
-  }
+  .workspace { padding: 18px; }
+
+  .edit-form__dates { grid-template-columns: 1fr; }
+
+  .edit-form fieldset.edit-form__highlights,
+  .visit-input { padding: 16px; }
 }
 </style>

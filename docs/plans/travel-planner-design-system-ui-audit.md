@@ -182,3 +182,25 @@ Designer は改修後の production build を Chrome の 1280×900 / 320×820 �
 この実 Browser 確認は Reduced Motion 有効下で行った。初回 SSR Pending、全 Page の全状態横断、人工的に延長した Label、Zoom、Screen Reader 音声、通常 Motion は未確認である。SSR の snapshot 描画テストと実 Browser の初回 SSR 観測は区別する。
 
 Create / Edit の Form 整合、§8.4 の Removal Focus、Error / Retry / Loading の横断整合はそれぞれ Slice 2–4 で扱い、Slice 1 の適用範囲には含めない。Screen Reader の音声や実利用者による Usability は、実施していない限り検証済みとしない。
+
+### 9.2 Slice 2 — Create / Edit Form Consistency
+
+Designer の先行比較で、Create / Edit の Page 幅、Field の余白・Label、ハイライトの見出しと入力の関係、保存 Action の区切りが異なっていた。既存の Input、淡い Navigation、Cream / Moss の表現を維持し、同じ意味の入力を次の範囲でそろえた。
+
+| 対象 | 採用した Design と実装 | 維持する差異・境界 |
+| --- | --- | --- |
+| Page / Field | Slice 1 と同じ Page 幅・Content 余白、Label の強調、入力間隔、入力面・枠・Focus 表示を使う | 取得済み Plan を編集する Edit と blank Form から作成する Create の lifecycle は別に保つ |
+| 日程 | 出発日・帰着日の2列配置を狭幅では1列にし、Field の幅を確保する | `required`、`v-model`、日付順序を調整する change handler は変更しない |
+| ハイライト | 両 Page を fieldset / legend の「旅のハイライト」で Group 化し、Edit の「ハイライト N」Label も可視にする | for / id、未保存入力、Secondary の追加と44px の削除操作を維持する |
+| 保存 Action | Create の保存周囲にも区切りを設け、Edit の Action Area と同じ余白の意味を与える | Create は Form 内の Submit、Edit は Form 外の `form="travel-plan-content-form"` による Submit とする |
+| Mobile の項目領域 | ハイライトと Visit 入力の Padding を狭幅でそろえる | Visit Input 本体を変更せず、Create / Edit の未保存編集と Detail の即時 Command を統合しない |
+
+DOM を完全に一致させる案や共通巨大 Form Component の導入は採用しなかった。Field の wrapper と局所 Style で整合でき、取得状態、保存先、Description を空欄で保存する場合の説明など、Page ごとに必要な意味を維持できるためである。Field の Label 文言・説明・関連付けと入力順を保ち、保存・Validation・Place Retry・Tracking・Navigation の script は変更しない。
+
+関連テストでは Label と Control の関連、Highlight の legend、Create 内 / Edit 外の Native Form owner、Native Click による単一 Command と Pending 中の再 Submit 抑止を確認する。Keyboard による暗黙 Submit の成立は、DOM fixture の keydown だけで検証済みとせず、production build の実 Browser で確認する。日付、Highlight / Visit、入力保持、保存失敗 / Retry の既存回帰も維持する。
+
+Designer は production build の Chrome 1280×900 / 320×820 で両 Page の Field / Highlight / Visit / Footer と横 Overflow がないことを確認した。日付は Desktop 2列 / Mobile 1列となり、同じ Label と Focus 表示を保つ。Place 取得503からの Retry でも、両 Page の Title / Destination / 日付 / Description の未保存入力を保持した。
+
+入力欄からの Enter は Create の POST / Edit の PUT を各1回、Edit の Form 外 Submit に Tab → Enter した場合は PUT を1回、Create の Click と Visit を含む一括保存では POST を1回発行した。UI の成功後 Detail 遷移と、Source を変更しない Proxy の Method / Path 記録から4操作・4保存 Request を確認した。Screen Reader 音声、Zoom、実 Browser の Command failure と初回 SSR Pending はこの確認には含めず、状態横断は Slice 4 で扱う。
+
+§8.4 の行削除後の Focus Policy は Slice 3 の対象であり、この Form 表現の整合では実装していない。Error / Retry / Loading の全状態横断は Slice 4 として区別する。
