@@ -174,6 +174,16 @@ function button(page: VueWrapper, text: string) {
 }
 
 describe('Budget Page', () => {
+  it('詳細へ戻る Navigation は枠付き Link と named route を保つ', async () => {
+    const page = await mountPage()
+    const link = page.getComponent(RouterLinkStub)
+
+    expect(link.classes()).toContain('ui-nav-link')
+    expect(link.props('to')).toEqual({ name: 'travel-plan-detail', params: { id: planId } })
+    expect(link.text()).not.toMatch(/[←→↗+]/)
+    expect(link.find('button').exists()).toBe(false)
+  })
+
   it('separates the Query lifecycle of different Plans', async () => {
     await mountPage()
     const secondId = TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651790')

@@ -13,6 +13,7 @@ import { createQueryExecution } from '~/framework/cq-execution/query/createQuery
 import Button from '~/ui/parts/Button.vue'
 import { ButtonVariant } from '~/ui/parts/ButtonVariant'
 import LoadingOverlay from '~/ui/parts/LoadingOverlay.vue'
+import RemoveItemButton from '~/ui/parts/RemoveItemButton.vue'
 import { useLoadingLabel } from '~/ui/support/feedback/useLoadingLabel'
 import { Toast } from '~/ui/support/feedback/Toast'
 import { RouteName } from '~/ui/support/navigation/RouteName'
@@ -194,8 +195,10 @@ function orderDates(): void {
       :label="loadingLabel"
   >
     <div class="page edit-page">
-      <RouterLink class="text-button" :to="{ name: RouteName.TravelPlanDetail, params: { id: planId } }">←
-        旅行プラン詳細へ戻る</RouterLink>
+      <RouterLink
+          class="ui-nav-link"
+          :to="{ name: RouteName.TravelPlanDetail, params: { id: planId } }"
+      >旅行プラン詳細へ戻る</RouterLink>
 
       <section
           class="workspace"
@@ -273,13 +276,11 @@ function orderDates(): void {
                 <input :id="`edit-highlight-${index}`"
                        v-model="form.highlights[index]"
                        required>
-                <Button
-                    :variant="ButtonVariant.Secondary"
-                    :aria-label="`ハイライト ${index + 1} を削除`"
+                <RemoveItemButton
+                    :label="`ハイライト ${index + 1} を削除`"
+                    :disabled="!canEdit"
                     @click="form.highlights.splice(index, 1)"
-                >
-                  削除
-                </Button>
+                />
               </div>
               <Button
                   :variant="ButtonVariant.Secondary"
@@ -323,10 +324,7 @@ function orderDates(): void {
   padding: 32px 0 64px;
 }
 
-.edit-page > a {
-  display: inline-block;
-  margin-bottom: 24px;
-}
+.edit-page > a { margin-bottom: 24px; }
 
 h1 {
   font-family: 'Noto Serif JP', serif;
@@ -382,6 +380,14 @@ h1 {
   font-size: 0.85rem;
   line-height: 1.6;
   margin: 8px 0 16px;
+}
+
+.edit-form fieldset.edit-form__highlights {
+  background: var(--cream);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  margin-top: 24px;
+  padding: 24px;
 }
 
 .edit-form__highlight,
