@@ -11,7 +11,7 @@ import RemoveItemButton from '~/ui/parts/RemoveItemButton.vue'
 /**
  * Create / Edit の未保存 Visit 入力。取得と保存は Page が所有し、この Component は通信しない。
  * 選択変更は親 Form へ返し、基本情報と同じ保存操作で確定する。
- * 取得失敗からの Retry は Page が所有し、この入力 Widget は通信操作を公開しない。
+ * 取得失敗からの Retry は Page が所有し、この入力 Component は通信操作を公開しない。
  */
 const props = defineProps<{
     modelValue: readonly TravelPlanVisitInput[]

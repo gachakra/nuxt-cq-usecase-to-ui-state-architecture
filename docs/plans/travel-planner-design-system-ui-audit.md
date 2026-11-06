@@ -116,6 +116,7 @@ P1/P2/P3は着手の優先順位であり、実測した不具合Severityでは�
 | 終了日未設定の Draft | 日程未確定の Draft を認める契約が成立した場合に、「日程未確定」を旅行中・これからのプランの後に置く。Home の表示枠に空きがあれば表示し、カードには「終了日未定」等を示す。 |
 | Plan Card の画像の個別化 | §8.3 の UI の安定選択と明示的な代表画像契約を比較し、後続タスクで採用を判断する。 |
 | Home プレビューの取得量 | 現行の3件制限は表示に適用し、一覧 API の全件を取得する。件数増加で転送量や待ち時間が問題になった場合に、表示方針が確定した上でプレビュー用の Server 側 Limit / Order を検討する。 |
+| 行削除後の Focus 継続 | Create / Edit のハイライト・未保存 Visit、Detail の即時 Visit 削除を対象に、§8.4 の後続 UX 候補を検討する。 |
 
 Quick Create（名前のみ・場所のみ）は、永続 Draft と Create Input、Destination と Visit の契約を別途設計する。Place 選択 UI への画像展開、ユーザー編集と永続化は具体的な利用場面が生じた時点で検討する。Page Header / Action Area の横断整合と Back / Cancel / Dirty、Toast / Modal は §4–5 の後続候補とする。
 
@@ -131,3 +132,15 @@ Quick Create（名前のみ・場所のみ）は、永続 Draft と Create Input
 両案とも自由入力の `destination` から Place ID を推測しない。実行時のランダム選択や外部画像生成を使わず、現在の Visual Identity と画像の代替テキストの役割を検証する。
 
 A 案は有限の画像候補を使うため、複数の Plan が同じ画像を使う場合もある。候補 Asset を追加・削除するときに既存 Plan の画像を維持するか、選択規則や Version の方針を決める。
+
+### 8.4 行削除後の Focus 継続（後続 UX 候補）
+
+[Design Architect Review](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/77#pullrequestreview-5796919506) で、行削除後に Focus を移す処理がなく、Keyboard 操作の位置が不安定になる可能性が挙げられた。今回の Part 化による新規 Regression とは扱わず、後続の UX タスクで検討する。Browser での影響と移動先の Policy は未検証・未採用であり、本 PR では実装しない。
+
+対象は Create / Edit のハイライトと未保存 Visit、Detail の即時 Visit 削除。行や操作を所有する親 Page / Component が次の操作先を選び、必要な非同期処理は Page / PageModel と調整する。`RemoveItemButton` に削除対象・保存方式に依存する Focus Policy や Domain / Execution 処理を持たせない。現行の UI 分類、Form 保存、Command completion と必須 Query refresh の契約を維持する。
+
+後続タスクの受け入れ条件案:
+
+- 先頭・中間・末尾・最後の1行を削除した場合に、親が選んだ次の操作先で Keyboard 操作を続けられる。残る行の値と未保存入力を保持する。
+- Detail の削除失敗時は対象行を保持し、再試行を続けられる。成功時は Command 完了だけで Focus を移さず、必須 Query refresh と Overlay 解除後に有効な移動先を確認する。
+- 各対象を実 Browser / Keyboard で検証し、Focus の移動先と時機、未保存入力の保持、成功・失敗時の継続操作を確認してから Policy を採用する。
