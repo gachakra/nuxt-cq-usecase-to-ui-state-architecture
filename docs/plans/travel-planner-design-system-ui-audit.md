@@ -1,0 +1,146 @@
+# TravelPlanner Design System — UI Audit / Improvement Plan
+
+> **PR #77 で Home・共通 Plan Card・Place Illustration、項目削除 Part と内部 Navigation の統一を実装。後続の改善は計画段階。**
+> 本書は [DESIGN.md](../../DESIGN.md) の設計判断を将来のUI改善へ引き継ぐ計画であり、Application Architectureの新たな正本ではない。
+
+## 1. 目的と範囲
+
+既存TravelPlannerのVisual Identityを維持し、Button/Linkの役割・優先順位・Placement、Page Header、Navigation、Create / Detail / Edit、FeedbackとRecoveryを一貫させる。
+
+- [#66](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/66) Budgeting、[#72](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/72) Loading、[#83](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/83) Analytics Tracking、[#86](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/86) Agent Rulesはmainに反映済み。後続実装はこれらの契約を保持し、[#75](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/75) Compact Rootは保留（Rich Root継続）。
+- Form/Edit Lifecycle、Modal/Toast Lifetime、Query Data Mutation、第2 Context/Eventは本PRで着手しない。UI Auditから具体的必要性が出た場合は、別途Architecture上の判断を求める。
+- Design Systemは **Foundations / Components / Patterns / Evolution という設計上の視点**であり、実装ディレクトリ階層や大規模Component Libraryの先行整備を指示しない。UI CompositionのOwnerは [UI Composition Units](../architecture/10-ui-composition-units.md) である。
+
+## 2. Code-observed baseline
+
+2026-10-29 時点の main における静的なPage調査で確認できる主要な位置づけ:
+
+| Page | 主な要素と導線 |
+| --- | --- |
+| Plan List | CreateへのLink、DetailへのLink、手動Refresh、Place ListへのLink |
+| Create | 作成Form、追加/削除操作、Place取得Retry、Create成功→Detail、Back→Plan List |
+| Detail | EditへのLink、手動Refresh、Visit関連操作、Back/Plan List、Place ListへのLink |
+| Edit | 保存Form、Place/Plan取得Retry、Save成功→Detail、Back→Detail |
+| Place List | 手動Refresh、Back→Plan List |
+
+[DESIGN.mdのMermaid Navigation Map](../../DESIGN.md#8-実際の-user-journey-と非同期-ux)はこの **Code-observed baseline** とPR #77で実装したHomeの導線を図示する。矢印はNavigationとCommand成功時Navigationであり、Query Retry、失敗時の残留、未保存フォームの扱い、すべてのRoute/Edgeを表す完全なグラフではない。
+
+## 3. Auditの成果物
+
+| 成果物 | 記録内容 |
+| --- | --- |
+| **UI Inventory** | 画面/Viewport、目的、既存の保護したいVisual Identity、Header/Content/Action Area、状態表示 |
+| **Action Matrix** | Control/Label、Command等の実行かNavigationか、対象、視覚的Priority、配置、Disabled/Pending/Feedback、画面間の再利用 |
+| **Journey Map** | Entry→操作→成功/失敗→Recovery/Back、Create→Detail→Edit→Detail、Place Listへの行き来 |
+| **Findings + Evidence** | 実画面で再現した問題とコード上の仮説を区別し、利用者影響、Severity、代替案、Architecture影響を記録 |
+| **最初の改善PR候補** | 1画面または1つの意味的に共通なUI Pattern、受け入れ条件と検証計画 |
+
+Desktop/Mobile、狭いViewport、長文/Empty、Query初期取得・Refresh、Command Pending/Failure、Keyboard/Focus、Semantic HTML、Contrast、Overflowを必要に応じて確認。**Browserで実際に検証するまでは、UX改善効果や描画成功を実測済みと書かない。**
+
+## 4. 初回Auditで比較する場所（不具合認定ではない）
+
+1. **Create / Edit:** Form幅、Header、Section構造、Submit/Backの位置と強調度、追加・削除・RetryのPriority。似た内容だけでForm Componentを無理に統合しない。
+2. **Plan List / Detail / Place List:** Page Header、現在地・戻り経路、作成/Edit/Refreshのグルーピング、Icon-only操作の意味。
+3. **Button / Link:** Action MeaningとVisual Priorityを分ける。強調されたCreate LinkをCommand Buttonへ変更しない。Primary/Secondary以外のVariantは必要性が確認された場合だけ導入する。
+4. **Recovery / Form lifecycle:** BackとCancelの違い、未保存変更、入力保持、RetryとNavigation。Dirty・Confirm・Form Replacement等の新たな契約は別途設計する。
+5. **Accessibility:** Focus、Keyboard、Touch Target、Responsiveでの優先Actionの発見性。
+
+## 5. 後続の小さな実装Slice
+
+**候補A — Page Header / Navigation整合:** List / Detail / Place Listの不整合が確認できれば、Route semanticsを保ったまま主Action・補助操作の位置とHierarchyを揃える。
+
+**候補B — Create / Edit Action Area整合:** Form FooterやButtonのPlacementを共通の意味に沿って整理する。CommandExecutionやForm保存契約を一貫性の名目で変更しない。
+
+**候補C — 必要最小限のComponent / Token:** 複数画面の安定した反復から抽出する。新Variantや大規模デザインシステムを先に作らない。
+
+A/Bの優先順位は実BrowserのAudit後に判断する。各PRでProblem、User Impact、Decision、Alternatives、Architecture Implications、Verification、残る問題を報告する。Visual Identityの維持、UI Composition契約、Query/Command Semantics、Accessibilityは必須のReview観点。
+
+## 6. 外部参考とOwnership
+
+[DESIGN.md §7](../../DESIGN.md#7-参考資料とその利用方針) を参考資料の案内先とする。Pencil & Paperを主参考に、必要な場面だけAtlassian、Carbon Button、Primer Product UI、GOV.UK Patternsを選ぶ。外部Design SystemのAppearanceや大規模コンポーネント構造をそのまま移植しない。
+
+**PR #77 の実装範囲**は Home の入口と実プラン表示、Plan List との Card 共通化、Place List の固定 Illustration、共通 UTC Formatter の復元、項目削除 Part と内部 Navigation の統一。Quick Create と画像の個別化・永続化は後続の設計対象とする。
+
+
+## 7. 2026-11-04 現行mainとのCode Audit差分
+
+2026-10-29の§2は**歴史的なCode-observed baseline**として保持し、最新状況はここへ追記する。GitHubで現行mainのPage/Componentを確認したが、実Browserの描画・操作は未検証。観測（Code-observed）、ユーザー報告（User-reported）、UX仮説（Proposal / Browser-unverified）を区別する。
+
+| 対象 | Code-observedな変化・状態 | 留意点 |
+| --- | --- | --- |
+| Home | 固定Demo Planの取得・Rename Form・保存が「次の旅」の中心。山/太陽のCSS IllustrationはTravelPlanCard内 | 「新規作成と混同する」はUser-reported。画像の雰囲気・CSS Illustrationを維持 |
+| List | Create/Detail/Place ListへのLink、共通Refresh、Place List LinkのAnalytics Tracking | 主要Create Actionの強調はBrowser未確認 |
+| Create | Visit編集とTracking、成功時DetailへNavigation | Quick Createの契約は未実装 |
+| Detail | EditとBudgetへの2つの強調Link、共通Refresh、Visit操作 | 同じ強調が妥当かBrowserで確認 |
+| Edit | Createと異なるForm配置・Action Area、保存後Detailへ移動 | Back / Cancel / Dirty等を無断で変更しない |
+| Place List | 閲覧・Refresh・Plan ListへBack、Analytics Tracking | Place-first Createは未実装 |
+| Budget（追加対象） | #66の見積/予算Page、DetailへのBack、CRUD/Refresh | Inventory / Action Matrix / Flow Auditへ追加 |
+| Loading | #72のNative Modal Dialog / inert / Focus制御 | Browserで操作停止・Focus復帰を確認。Execution semanticsを変更しない |
+
+上表は PR #77 の改修前に確認した main の記録。Home の改修後の導線は [DESIGN.md の Navigation Map](../../DESIGN.md#コードで確認できる主要なpage-navigation) に示す。
+
+## 8. 優先度付き修正候補（Planned）
+
+P1/P2/P3は着手の優先順位であり、実測した不具合Severityではない。**この表全件をPR #77で実装しない。** Design Systemの一般RuleはDESIGN.mdがOwnerであり、ここは個別の改善Inventoryと判定過程を所有する。
+
+| 優先 | 対象 | 修正案・観点 | Evidence | 主な境界 |
+| --- | --- | --- | --- | --- |
+| P1 | Home / Rename | 固定デモプランのRenameをHomeの中心から除く。UseCase自体は残す | Code-observed + User-reported | Designer / Page |
+| P1 | Home / Create | 「新しいプランを作成」を視覚的PrimaryなLinkとして設置 | Proposal + User-reported | Designer / Navigation |
+| P1 | Home / Illustration | 現在の山と太陽、色彩、Typography、背景を維持。Renameと表示が結合していれば最小分離 | Code-observed + User preference | Designer |
+| P1 | Home / Continue | 日本時間で旅行中、これからの順に最大3件表示。共通 Card と全件一覧への導線 | User request / 実装済み | Home Query と Card の責務分離 |
+| P1（次） | Detail / Actions | EditとBudgetの同強調LinkをAction Meaning / Priorityで比較 | Code-observed / UX未検証 | Designer |
+| P2 | List / Create | Create Linkの視覚的優先度を検証 | Code-observed / UX未検証 | Designer |
+| P2 | Page Header / Navigation | List/Detail/Budget/Place Listの戻りLink、主Action、Refreshの配置 | Code-observed / UX未検証 | Designer |
+| P2 | Create / Edit | Formの幅・Label・Spacing・Submit/Back・Action Areaの一致 | Code-observed / UX未検証 | Designer。Form Lifecycleは別判断 |
+| P2 | Error / Retry / Loading | Inline Error、共通Refresh、#72全画面Loading、Focus復元の一貫性 | Code-observed / Browser未検証 | Designer / Developer |
+| P3 | Button / Link | Primary/Secondary、LinkとButtonの意味、Placementを共通化。新Variantは必要に応じて | Proposal | Designer |
+| P3 | Place List / Empty | 次の操作への導線、空状態のメッセージとAction | Proposal | Designer |
+| P3 | Mobile / Accessibility | 幅・折返し・Overflow・Focus・Keyboard・Contrast・Touch Target | Browser未検証 | Designer / Reviewer |
+| P1 | Place Illustration | 清水寺・伏見稲荷大社・地中美術館の固定 SVG と未登録 ID 用の汎用 SVG | User request / 実装済み | UI 内の Place ID 対応 |
+
+### 8.1 PR #77 で実装した範囲
+
+- Home は固定デモの Rename UI を外し、山と太陽の CSS Illustration、Create Link、実プランのプレビューを配置した。
+- Home は日本時間で旅行中のプランを終了日順に、これからのプランを開始日順に、合わせて最大3件表示する。Plan List は全件を取得順に表示する。同じカードが日程・目的地・状態・詳細へのリンクを描画する。
+- Place List は Place ID から固定 Illustration を選ぶ。共通の `UtcMonthDayFormatter` は従来の UTC 月日表示として復元した。
+- Create / Edit のハイライト、未保存の Visit 入力、Detail の Visit 削除は `RemoveItemButton` を使う。薄い丸枠の × と44px の操作領域を共通化し、対象 label と処理は各 caller が所有する。
+- 内部 Navigation の `ui-nav-link` は行き先のラベルで表し、新規プラン作成への Link にだけ ＋ を添える。Card の「プランを開く ›」と項目追加の Secondary Button を使う。
+
+[統合実装指示書](travel-planner-home-first-slice-implementation-brief.md) に Checkout Preflight、Query / Card / Illustration の責務、受け入れ条件を記載する。
+
+### 8.2 未実装と後続判断
+
+| 候補 | 検討条件 |
+| --- | --- |
+| 終了日未設定の Draft | 日程未確定の Draft を認める契約が成立した場合に、「日程未確定」を旅行中・これからのプランの後に置く。Home の表示枠に空きがあれば表示し、カードには「終了日未定」等を示す。 |
+| Plan Card の画像の個別化 | §8.3 の UI の安定選択と明示的な代表画像契約を比較し、後続タスクで採用を判断する。 |
+| Home プレビューの取得量 | 現行の3件制限は表示に適用し、一覧 API の全件を取得する。件数増加で転送量や待ち時間が問題になった場合に、表示方針が確定した上でプレビュー用の Server 側 Limit / Order を検討する。 |
+| 行削除後の Focus 継続 | Create / Edit のハイライト・未保存 Visit、Detail の即時 Visit 削除を対象に、§8.4 の後続 UX 候補を検討する。 |
+
+Quick Create（名前のみ・場所のみ）は、永続 Draft と Create Input、Destination と Visit の契約を別途設計する。Place 選択 UI への画像展開、ユーザー編集と永続化は具体的な利用場面が生じた時点で検討する。Page Header / Action Area の横断整合と Back / Cancel / Dirty、Toast / Modal は §4–5 の後続候補とする。
+
+### 8.3 Plan Card の画像の個別化に向けた比較
+
+現在の Plan Card は汎用の風景を表示する。次の案は後続タスクの検討対象とし、本 Slice の画像 Asset・選択処理・Domain・HTTP 契約には追加しない。
+
+| 案 | 意味と Ownership | SSR / hydration と採用条件 |
+| --- | --- | --- |
+| A — Plan ID による UI の安定選択 | UI が Plan ID から固定の中立的な風景を選ぶ。旅先の写真や Place の指定を意味しない。Domain / HTTP への画像情報追加を要さない。 | 同じ ID と Asset 集合から server / browser が常に同じ画像を選ぶ。再読込や再訪で画像が変わらない規則と、未登録 ID の fallback を検証する。目的地を示さずカードを見分けやすくしたい場合の候補。 |
+| B — 代表 Place ID / Cover Image ID の明示契約 | プランを代表する場所または画像を明示する。選択権限、Owner、欠落・削除時の fallback、保存の必要性を定め、必要な Application / Transport 契約を設計する。 | SSR が検証済みの同じ参照を payload に渡し、browser でも対応する画像を使う。利用者が選んだ代表画像や旅先の意味を表したい場合の候補。 |
+
+両案とも自由入力の `destination` から Place ID を推測しない。実行時のランダム選択や外部画像生成を使わず、現在の Visual Identity と画像の代替テキストの役割を検証する。
+
+A 案は有限の画像候補を使うため、複数の Plan が同じ画像を使う場合もある。候補 Asset を追加・削除するときに既存 Plan の画像を維持するか、選択規則や Version の方針を決める。
+
+### 8.4 行削除後の Focus 継続（後続 UX 候補）
+
+[Design Architect Review](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/77#pullrequestreview-5796919506) で、行削除後に Focus を移す処理がなく、Keyboard 操作の位置が不安定になる可能性が挙げられた。今回の Part 化による新規 Regression とは扱わず、後続の UX タスクで検討する。Browser での影響と移動先の Policy は未検証・未採用であり、本 PR では実装しない。
+
+対象は Create / Edit のハイライトと未保存 Visit、Detail の即時 Visit 削除。行や操作を所有する親 Page / Component が次の操作先を選び、必要な非同期処理は Page / PageModel と調整する。`RemoveItemButton` に削除対象・保存方式に依存する Focus Policy や Domain / Execution 処理を持たせない。現行の UI 分類、Form 保存、Command completion と必須 Query refresh の契約を維持する。
+
+後続タスクの受け入れ条件案:
+
+- 先頭・中間・末尾・最後の1行を削除した場合に、親が選んだ次の操作先で Keyboard 操作を続けられる。残る行の値と未保存入力を保持する。
+- Detail の削除失敗時は対象行を保持し、再試行を続けられる。成功時は Command 完了だけで Focus を移さず、必須 Query refresh と Overlay 解除後に有効な移動先を確認する。
+- 各対象を実 Browser / Keyboard で検証し、Focus の移動先と時機、未保存入力の保持、成功・失敗時の継続操作を確認してから Policy を採用する。

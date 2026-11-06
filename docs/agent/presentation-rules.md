@@ -710,7 +710,7 @@ client hydration では同じ watcher の初期観測から一件の Error Toast
 TravelPlanner の Query 再取得は `QueryExecution.refresh()` を入口とする。
 Plan 一覧・Place 一覧・詳細は、右上の共通更新アイコンを平常時の手動更新と取得失敗時の再試行に使う。
 詳細は一つの Plan Query から Content と Visit[] を同時更新し、Visits Component に別の常設更新を置かない。
-Overview / Create / Edit の常設更新は置かず、初回失敗・Create/Edit の入力を保持する Place Retry を残す。
+Home / Create / Edit の常設更新は置かず、Home ではプレビューの局所 Retry、Create / Edit では入力を保持する Place Retry を用意する。
 編集中の Plan を手動で再取得して Form を上書きしない。
 Detail の Place Query と Visit Commands は Page / PageModel が所有する。Visits Component の追加候補 Retry Action は Place Query のみ、Visit 成功後の同期は Plan Query のみを
 再取得する。登録済み Visit は Find の nested Place から表示し、候補 Query failure でも削除を維持する。追加は両 Query の成功を要する。Visit 成功後の必須同期は pending guard で捨てず Nuxt の dedupe `cancel` に旧 GET を委ねる。

@@ -5,6 +5,8 @@ import type { Place } from '~/contexts/TravelPlanner/kernel/Place/domain/entitie
 import type { TravelPlanVisitId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanVisitId'
 import type { PlaceId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/PlaceId'
 import Button from '~/ui/parts/Button.vue'
+import { ButtonVariant } from '~/ui/parts/ButtonVariant'
+import RemoveItemButton from '~/ui/parts/RemoveItemButton.vue'
 
 /**
  * Detail Page の訪問予定領域。表示用 data / availability / Action は親が所有する。
@@ -87,15 +89,11 @@ async function addSelectedVisit(): Promise<void> {
             <strong>{{ visit.place.name }}</strong>
             <span>{{ visit.place.locality }}</span>
           </div>
-          <button
-              class="plan-visits__remove"
-              type="button"
-              :aria-label="`${visit.place.name}を訪問予定から削除`"
+          <RemoveItemButton
+              :label="`${visit.place.name}を訪問予定から削除`"
               :disabled="!canRemoveVisit(visit.id)"
               @click="removeVisit(visit.id)"
-          >
-            <span aria-hidden="true">×</span>
-          </button>
+          />
         </li>
       </ul>
     </template>
@@ -124,6 +122,7 @@ async function addSelectedVisit(): Promise<void> {
         <p v-if="canAddVisits && availablePlaces.length === 0">登録された場所はすべて訪問予定に追加されています。</p>
         <Button
             type="submit"
+            :variant="ButtonVariant.Secondary"
             :disabled="!canAddVisit(selectedPlace?.id)"
         >
           訪問予定に追加
@@ -178,23 +177,6 @@ async function addSelectedVisit(): Promise<void> {
   display: grid;
   gap: 4px;
   min-width: 0;
-}
-
-.plan-visits__remove {
-  background: transparent;
-  border: 1px solid var(--line);
-  border-radius: 50%;
-  color: var(--ink-soft);
-  cursor: pointer;
-  flex: 0 0 40px;
-  font: inherit;
-  font-size: 1.4rem;
-  height: 40px;
-}
-
-.plan-visits__remove:disabled {
-  cursor: default;
-  opacity: 0.5;
 }
 
 .plan-visits__list span,

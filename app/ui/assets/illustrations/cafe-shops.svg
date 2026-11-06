@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 960 600" width="960" height="600" role="img" aria-labelledby="title desc">
+<title id="title">喫茶店と商店街</title><desc id="desc">暖かな喫茶店と雑貨店が並び、木の看板やテラス席のある小さな街。</desc>
+<defs>
+ <linearGradient id="paper" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#FBF8F0"/><stop offset="1" stop-color="#F0E9DB"/></linearGradient>
+ <linearGradient id="sky" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#F9F5EC"/><stop offset="1" stop-color="#E5E5D7"/></linearGradient>
+ <linearGradient id="lake" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#A5C7B9"/><stop offset="1" stop-color="#5F968B"/></linearGradient>
+ <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#B1D7C6"/><stop offset="1" stop-color="#5C9F9D"/></linearGradient>
+ <linearGradient id="shopglass" x1="0" x2="0.7" y1="0" y2="1"><stop stop-color="#789B96"/><stop offset="1" stop-color="#4C6E67"/></linearGradient>
+ <linearGradient id="hill" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#91AE95"/><stop offset="1" stop-color="#507F6D"/></linearGradient>
+ 
+</defs>
+<rect width="960" height="600" fill="url(#paper)"/>
+<rect width="960" height="600" fill="#F3EDE0"/>
+<path d="M0 118h960v407H0Z" fill="#DDD7C7"/>
+<path d="M0 94h960v18H0Z" fill="#E8E1D4"/>
+<path d="M0 530h960v70H0Z" fill="#C4BAA8"/>
+<path d="M0 550h960v50H0Z" fill="#DCD5C6"/>
+<!-- warm coffee house -->
+<rect x="28" y="105" width="443" height="436" fill="#E9CBAC"/>
+<rect x="28" y="105" width="443" height="19" fill="#AF836A"/>
+<g fill="#F4E4C7"><rect x="61" y="145" width="92" height="95"/><rect x="178" y="145" width="92" height="95"/><rect x="295" y="145" width="118" height="95"/></g>
+<g stroke="#BD9B7E" stroke-width="7"><path d="M61 193h92m-46-48v95M178 193h92m-46-48v95M295 193h118m-59-48v95"/></g>
+<rect x="48" y="267" width="404" height="53" fill="#795D53"/>
+<rect x="51" y="267" width="398" height="13" fill="#F8EAD4"/>
+<path d="M48 315h404v29H48Z" fill="#BD7C69"/>
+<path d="M48 315h50v29H48Z" fill="#F5E4CB"/><path d="M148 315h50v29h-50Z" fill="#F5E4CB"/><path d="M248 315h50v29h-50Z" fill="#F5E4CB"/><path d="M348 315h50v29h-50Z" fill="#F5E4CB"/>
+<rect x="68" y="353" width="241" height="167" rx="4" fill="#4D7771"/>
+<rect x="82" y="363" width="213" height="143" fill="url(#shopglass)"/>
+<path d="M188 363v145" stroke="#D3B99A" stroke-width="8"/>
+<path d="M92 406h86m20 0h86" stroke="#A5C5B8" stroke-width="4"/>
+<rect x="334" y="352" width="87" height="176" rx="4" fill="#8E6758"/>
+<rect x="347" y="370" width="63" height="118" fill="#8EB6A5"/><circle cx="399" cy="448" r="4" fill="#EDE1C5"/>
+<!-- coffee symbol on a wooden sign (no words) -->
+<rect x="187" y="267" width="115" height="39" rx="6" fill="#EFE0CA"/>
+<path d="M225 279h27v13q-3 12-14 12t-13-12Zm27 3h6q9 0 3 10l-9 1" fill="none" stroke="#886957" stroke-width="4"/>
+<!-- second storefront -->
+<rect x="493" y="83" width="448" height="458" fill="#B9C7B7"/>
+<path d="M493 83h448v24H493Z" fill="#7D9687"/>
+<g><rect x="528" y="145" width="95" height="99" fill="#EAF0E2"/><rect x="654" y="145" width="95" height="99" fill="#EAF0E2"/><rect x="780" y="145" width="124" height="99" fill="#EAF0E2"/></g>
+<g stroke="#819B8E" stroke-width="7"><path d="M528 194h95m-48-49v99M654 194h95m-47-49v99M780 194h124m-62-49v99"/></g>
+<rect x="507" y="264" width="418" height="33" rx="3" fill="#667E71"/>
+<path d="M506 298h419v48H506Z" fill="#F2D9B4"/>
+<path d="M506 298h60v48h-60Zm120 0h60v48h-60Zm120 0h60v48h-60Zm120 0h59v48h-59Z" fill="#8AA798"/>
+<rect x="527" y="355" width="250" height="170" fill="#446F69"/>
+<rect x="539" y="368" width="226" height="145" fill="#94B8A6"/>
+<path d="M651 368v145m-112-65h226" stroke="#E7E4CF" stroke-width="7"/>
+<rect x="801" y="355" width="102" height="170" fill="#6B8075"/>
+<rect x="816" y="370" width="71" height="131" fill="#B7D4BF"/>
+<circle cx="875" cy="450" r="4" fill="#EDE3C9"/>
+<!-- displays behind shop glass -->
+<g fill="#D4B08E"><path d="M548 475h46v-30h-46Z"/><path d="M610 474h50v-44h-50Z"/><path d="M670 473h65v-28h-65Z"/></g>
+<g fill="#5C8069"><ellipse cx="567" cy="430" rx="19" ry="22"/><ellipse cx="632" cy="420" rx="15" ry="24"/><ellipse cx="696" cy="420" rx="28" ry="22"/></g>
+<!-- terrace details -->
+<path d="M229 506v49m-53-49h106" fill="none" stroke="#7B6555" stroke-width="10" stroke-linecap="round"/>
+<ellipse cx="229" cy="501" rx="68" ry="11" fill="#B68765"/>
+<g stroke="#876D5C" stroke-width="7" fill="none"><path d="M133 499v54h41v-54M316 499v54h39v-54"/><path d="M127 517h53M311 517h52"/></g>
+<path d="M176 494h19l-3 11h-12Z" fill="#F5ECE0"/><path d="M195 497q15-4 11 8h-12" fill="none" stroke="#F5ECE0" stroke-width="4"/>
+<!-- pots and shrubs -->
+<g><path d="M35 506h66l-9 41H45Z" fill="#B77A67"/><circle cx="66" cy="488" r="29" fill="#5B8166"/><circle cx="43" cy="493" r="23" fill="#80A081"/>
+<path d="M429 509h50l-8 37h-34Z" fill="#B77A67"/><circle cx="454" cy="492" r="24" fill="#719679"/><circle cx="478" cy="499" r="18" fill="#A0B394"/>
+<path d="M900 506h48l-8 41h-31Z" fill="#AA7763"/><circle cx="919" cy="483" r="29" fill="#557E64"/></g>
+<!-- stepping stones and warm reflections -->
+<g stroke="#EEE9DF" stroke-width="5" stroke-linecap="round" opacity=".9"><path d="M41 573h127M221 573h179M470 573h172M694 573h202"/></g>
+<g opacity=".75"><circle cx="755.7" cy="486.7" r="1.0" fill="#8E9486" opacity="0.049"/><circle cx="10.4" cy="394.4" r="1.0" fill="#8E9486" opacity="0.077"/><circle cx="360.8" cy="456.7" r="0.7" fill="#8E9486" opacity="0.079"/><circle cx="696.0" cy="250.1" r="1.0" fill="#8E9486" opacity="0.073"/><circle cx="191.4" cy="331.1" r="1.4" fill="#8E9486" opacity="0.050"/><circle cx="765.2" cy="407.7" r="1.4" fill="#8E9486" opacity="0.053"/><circle cx="97.5" cy="474.2" r="1.4" fill="#8E9486" opacity="0.059"/><circle cx="98.2" cy="124.4" r="1.2" fill="#8E9486" opacity="0.051"/><circle cx="904.3" cy="351.4" r="0.6" fill="#8E9486" opacity="0.071"/><circle cx="348.8" cy="551.0" r="1.5" fill="#8E9486" opacity="0.063"/><circle cx="615.9" cy="414.8" r="1.4" fill="#8E9486" opacity="0.089"/><circle cx="36.7" cy="219.6" r="1.1" fill="#8E9486" opacity="0.052"/><circle cx="563.8" cy="62.0" r="1.5" fill="#8E9486" opacity="0.064"/><circle cx="119.8" cy="394.4" r="0.8" fill="#8E9486" opacity="0.046"/><circle cx="464.7" cy="90.1" r="0.7" fill="#8E9486" opacity="0.083"/><circle cx="666.3" cy="17.3" r="1.3" fill="#8E9486" opacity="0.036"/><circle cx="322.9" cy="534.6" r="1.1" fill="#8E9486" opacity="0.052"/><circle cx="364.8" cy="235.7" r="0.6" fill="#8E9486" opacity="0.090"/><circle cx="60.6" cy="255.3" r="1.3" fill="#8E9486" opacity="0.057"/><circle cx="932.1" cy="152.3" r="1.6" fill="#8E9486" opacity="0.084"/><circle cx="640.0" cy="525.9" r="0.9" fill="#8E9486" opacity="0.081"/><circle cx="758.3" cy="309.7" r="1.0" fill="#8E9486" opacity="0.074"/><circle cx="394.5" cy="59.8" r="1.3" fill="#8E9486" opacity="0.050"/><circle cx="468.4" cy="464.7" r="0.6" fill="#8E9486" opacity="0.036"/><circle cx="126.1" cy="351.9" r="0.8" fill="#8E9486" opacity="0.049"/><circle cx="434.4" cy="548.0" r="0.7" fill="#8E9486" opacity="0.058"/><circle cx="836.5" cy="365.1" r="0.7" fill="#8E9486" opacity="0.061"/><circle cx="459.8" cy="92.5" r="0.9" fill="#8E9486" opacity="0.052"/><circle cx="766.5" cy="197.6" r="1.2" fill="#8E9486" opacity="0.088"/><circle cx="877.7" cy="228.1" r="1.1" fill="#8E9486" opacity="0.053"/><circle cx="384.4" cy="293.0" r="1.4" fill="#8E9486" opacity="0.087"/><circle cx="283.3" cy="13.6" r="0.9" fill="#8E9486" opacity="0.038"/><circle cx="38.3" cy="458.7" r="0.5" fill="#8E9486" opacity="0.075"/><circle cx="350.3" cy="554.3" r="1.4" fill="#8E9486" opacity="0.038"/><circle cx="191.1" cy="559.5" r="1.1" fill="#8E9486" opacity="0.058"/><circle cx="745.4" cy="481.8" r="1.0" fill="#8E9486" opacity="0.061"/><circle cx="104.1" cy="219.9" r="0.6" fill="#8E9486" opacity="0.069"/><circle cx="580.2" cy="93.7" r="1.2" fill="#8E9486" opacity="0.040"/><circle cx="109.1" cy="384.4" r="1.0" fill="#8E9486" opacity="0.084"/><circle cx="601.4" cy="416.8" r="0.6" fill="#8E9486" opacity="0.081"/><circle cx="88.5" cy="368.5" r="1.5" fill="#8E9486" opacity="0.085"/><circle cx="849.7" cy="272.2" r="1.2" fill="#8E9486" opacity="0.079"/><circle cx="138.8" cy="557.2" r="1.5" fill="#8E9486" opacity="0.059"/><circle cx="741.8" cy="269.3" r="0.7" fill="#8E9486" opacity="0.074"/><circle cx="69.8" cy="474.1" r="1.6" fill="#8E9486" opacity="0.051"/><circle cx="893.3" cy="58.5" r="1.4" fill="#8E9486" opacity="0.050"/><circle cx="918.2" cy="259.8" r="1.5" fill="#8E9486" opacity="0.037"/><circle cx="90.5" cy="483.5" r="1.2" fill="#8E9486" opacity="0.064"/><circle cx="40.7" cy="110.5" r="0.8" fill="#8E9486" opacity="0.038"/><circle cx="943.5" cy="453.8" r="1.5" fill="#8E9486" opacity="0.074"/><circle cx="332.9" cy="55.0" r="1.3" fill="#8E9486" opacity="0.041"/><circle cx="524.3" cy="279.1" r="1.0" fill="#8E9486" opacity="0.039"/><circle cx="79.5" cy="311.8" r="0.4" fill="#8E9486" opacity="0.064"/><circle cx="151.3" cy="173.4" r="0.6" fill="#8E9486" opacity="0.066"/><circle cx="375.0" cy="139.4" r="0.7" fill="#8E9486" opacity="0.066"/><circle cx="865.9" cy="253.1" r="0.6" fill="#8E9486" opacity="0.052"/><circle cx="235.9" cy="342.0" r="1.3" fill="#8E9486" opacity="0.066"/><circle cx="186.9" cy="198.7" r="0.9" fill="#8E9486" opacity="0.059"/><circle cx="383.7" cy="588.6" r="1.1" fill="#8E9486" opacity="0.071"/><circle cx="683.4" cy="384.2" r="1.4" fill="#8E9486" opacity="0.055"/><circle cx="636.6" cy="574.1" r="0.6" fill="#8E9486" opacity="0.069"/><circle cx="371.6" cy="45.4" r="0.4" fill="#8E9486" opacity="0.077"/><circle cx="117.7" cy="422.4" r="0.5" fill="#8E9486" opacity="0.055"/><circle cx="40.3" cy="324.8" r="1.3" fill="#8E9486" opacity="0.047"/><circle cx="541.4" cy="544.9" r="0.8" fill="#8E9486" opacity="0.061"/><circle cx="690.7" cy="511.2" r="0.6" fill="#8E9486" opacity="0.071"/><circle cx="122.9" cy="75.1" r="1.6" fill="#8E9486" opacity="0.038"/><circle cx="874.6" cy="445.1" r="1.2" fill="#8E9486" opacity="0.075"/><circle cx="621.9" cy="176.5" r="0.9" fill="#8E9486" opacity="0.046"/><circle cx="817.7" cy="461.7" r="1.3" fill="#8E9486" opacity="0.047"/><circle cx="566.7" cy="157.9" r="1.3" fill="#8E9486" opacity="0.076"/><circle cx="945.4" cy="420.8" r="1.2" fill="#8E9486" opacity="0.078"/><circle cx="98.1" cy="355.3" r="0.4" fill="#8E9486" opacity="0.055"/><circle cx="120.1" cy="560.1" r="0.4" fill="#8E9486" opacity="0.086"/><circle cx="901.0" cy="262.7" r="1.4" fill="#8E9486" opacity="0.038"/><circle cx="141.0" cy="15.7" r="0.5" fill="#8E9486" opacity="0.035"/><circle cx="788.6" cy="60.8" r="1.1" fill="#8E9486" opacity="0.050"/><circle cx="134.4" cy="253.1" r="0.6" fill="#8E9486" opacity="0.089"/><circle cx="370.9" cy="354.4" r="1.1" fill="#8E9486" opacity="0.069"/><circle cx="461.6" cy="166.7" r="0.6" fill="#8E9486" opacity="0.084"/><circle cx="191.0" cy="270.1" r="1.4" fill="#8E9486" opacity="0.067"/><circle cx="901.2" cy="479.5" r="1.0" fill="#8E9486" opacity="0.042"/><circle cx="567.1" cy="284.7" r="1.4" fill="#8E9486" opacity="0.064"/><circle cx="662.6" cy="480.7" r="1.0" fill="#8E9486" opacity="0.081"/><circle cx="855.4" cy="99.5" r="1.5" fill="#8E9486" opacity="0.083"/><circle cx="813.7" cy="205.9" r="0.7" fill="#8E9486" opacity="0.042"/><circle cx="358.7" cy="505.9" r="0.8" fill="#8E9486" opacity="0.035"/><circle cx="296.6" cy="57.9" r="1.1" fill="#8E9486" opacity="0.077"/><circle cx="881.0" cy="61.7" r="0.9" fill="#8E9486" opacity="0.042"/><circle cx="865.8" cy="495.4" r="1.0" fill="#8E9486" opacity="0.087"/><circle cx="499.1" cy="460.3" r="1.0" fill="#8E9486" opacity="0.055"/><circle cx="944.7" cy="498.2" r="1.1" fill="#8E9486" opacity="0.083"/><circle cx="620.5" cy="472.7" r="0.5" fill="#8E9486" opacity="0.042"/><circle cx="112.8" cy="359.8" r="1.3" fill="#8E9486" opacity="0.044"/><circle cx="484.8" cy="75.9" r="1.2" fill="#8E9486" opacity="0.078"/><circle cx="91.5" cy="578.4" r="1.2" fill="#8E9486" opacity="0.042"/><circle cx="340.0" cy="101.8" r="1.3" fill="#8E9486" opacity="0.085"/><circle cx="174.6" cy="116.7" r="1.2" fill="#8E9486" opacity="0.082"/><circle cx="704.6" cy="275.5" r="0.5" fill="#8E9486" opacity="0.069"/><circle cx="438.2" cy="476.2" r="1.1" fill="#8E9486" opacity="0.075"/><circle cx="922.8" cy="373.1" r="1.5" fill="#8E9486" opacity="0.050"/><circle cx="11.4" cy="521.8" r="0.4" fill="#8E9486" opacity="0.090"/><circle cx="438.4" cy="45.5" r="0.7" fill="#8E9486" opacity="0.075"/><circle cx="371.0" cy="371.8" r="0.5" fill="#8E9486" opacity="0.081"/><circle cx="360.8" cy="493.0" r="0.6" fill="#8E9486" opacity="0.072"/></g>
+</svg>

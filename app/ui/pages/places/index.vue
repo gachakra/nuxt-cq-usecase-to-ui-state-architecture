@@ -6,6 +6,7 @@ import { RouterLink } from 'vue-router'
 import { useTracking } from '~/contexts/Analytics/kernel/Tracking/useTracking'
 import { usePlaceListUseCase } from '~/contexts/TravelPlanner/kernel/Place/usecases/usePlaceListUseCase'
 import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
+import { PlaceIllustration } from '~/ui/assets/illustrations/PlaceIllustration'
 import LoadingOverlay from '~/ui/parts/LoadingOverlay.vue'
 import RefreshButton from '~/ui/parts/RefreshButton.vue'
 import { LoadingLabel } from '~/ui/support/feedback/LoadingLabel'
@@ -41,6 +42,7 @@ const listQuery = createQueryExecution(
 const places = computed(() => listQuery.data.value)
 
 const isPending = computed(() => listQuery.isPending.value)
+
 const isEmpty = computed(() => listQuery.isSuccess.value && places.value?.length === 0)
 
 const canRefreshPlaces = computed(() => !isPending.value)
@@ -76,7 +78,7 @@ async function refreshPlaces(): Promise<void> {
 <template>
   <div class="page place-page">
     <LoadingOverlay :active="isPending" full-screen :label="LoadingLabel.PlaceFetch"/>
-    <RouterLink class="text-button" :to="{ name: RouteName.TravelPlanList }">← 旅行プラン一覧へ</RouterLink>
+    <RouterLink class="ui-nav-link" :to="{ name: RouteName.TravelPlanList }">旅行プラン一覧へ</RouterLink>
     <section
         class="workspace"
         aria-labelledby="place-list-title"
@@ -105,12 +107,19 @@ async function refreshPlaces(): Promise<void> {
       <ul v-if="places?.length"
           class="place-list"
           aria-label="登録された場所"
+          role="list"
       >
-        <li v-for="place in places"
-            :key="place.id"
-        >
-          <h2>{{ place.name }}</h2>
-          <p>{{ place.locality }}</p>
+        <li v-for="place in places" :key="place.id" class="place-card">
+          <img class="place-card__image"
+               :src="PlaceIllustration.forPlaceId(place.id)"
+               width="480"
+               height="288"
+               alt=""
+          />
+          <div>
+            <h2>{{ place.name }}</h2>
+            <p>{{ place.locality }}</p>
+          </div>
         </li>
       </ul>
     </section>
@@ -150,15 +159,35 @@ h1 {
   margin: 24px 0;
 }
 
-.place-list li {
+.place-card {
+  align-items: center;
   border: 1px solid var(--line);
   border-radius: 16px;
-  padding: 20px;
+  display: grid;
+  gap: clamp(12px, 3vw, 28px);
+  grid-template-columns: minmax(0, 29%) minmax(0, 1fr);
   overflow-wrap: anywhere;
+  padding: 12px;
 }
 
-.place-list h2 {
-  margin-top: 0;
-  font-size: 1.2rem;
+.place-card__image {
+  aspect-ratio: 5 / 3;
+  border-radius: 10px;
+  display: block;
+  height: auto;
+  object-fit: cover;
+  width: 100%;
+}
+
+.place-card h2 {
+  font-family: 'Noto Serif JP', serif;
+  font-size: clamp(1.05rem, 2.5vw, 1.4rem);
+  margin: 0;
+}
+
+.place-card p {
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+  margin: 6px 0 0;
 }
 </style>

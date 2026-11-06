@@ -156,6 +156,18 @@ Git Blob Transport の実 E2E（Blob Upload → Dispatch → Bot Commit / Push�
 
 すべてのタスクに3 Agent 全員を参加させません。単純な作業に不要な委譲を増やさず、重要な独立性・検証は省略しない方針です。
 
+**UI orchestrationのSection構成を維持する:** Developer / 実装Designerは、Page / PageModel（必要に応じてWidget等）の責務が増減する変更では、[Coding Rules](coding-rules.md) のSection Comment規則を確認し、変更前後の責務別構成を再評価する。既存Sectionを理由なく削除せず、Query / Watcher / Action等の責務が増えたときは必要な区分を復元・追加する。単純なComponentやFunctionへ機械的に適用せず、Section名・順序・Spacingの詳細はCoding Rulesに従う。**独立Reviewerは変更したUI orchestration codeの実際の責務とSection構成を差分で照合し、Sectionの不適切な削除・再適用漏れも確認する。** ESLint / Typecheckの成功やSection見出しの有無だけで適用済みとは判断しない。Coordinatorは見つかった漏れを対象PR内の修正・必要な再Reviewへ引き継ぎ、新しい必須Workflowや承認段階を追加しない。
+
+### Design判断が主目的となるTaskの進め方
+
+UI/UX改善、画面間のVisual Consistency、Action Priority、Navigation、Form Layoutなど、**Design判断が未確定で、その判断自体が主目的となるTask**では、通常のDeveloper先行手順に固定せず、原則としてDesignerが現行UI・関連Design Rules・必要な実画面を先に評価し、問題、改善方針、根拠、未確認事項を整理する。実画面を観測できなければ、Code上の確認とUX仮説を区別する。
+
+Coordinatorはこの成果を後続Agentへ引き継ぎ、Designer / Developerの担当範囲、対象ファイル、編集順序を調整する。重複調査や同一ファイルの競合編集は避けるが、**独立Reviewerの評価・検証は先行Agentの結論で代替しない**。各Agentの担当内の裁量と、必要な専門的な異論は維持する。
+
+Designerは承認済みの範囲でVue Template / CSS等の実装も担当できる。Application Semantics、Execution、Form Lifecycleなどに影響する場合はDeveloperと責務・実装順序を調整し、Designerの判断だけで契約を変更しない。
+
+単純なStyle修正やDesign方針が既に確定したTaskではDesignerによる先行調査を必須にしない。技術的な制約の確認やDesignと実装の反復が先に必要な場合も、Coordinatorが理由を示して適切な順序を選ぶ。Designを先に考えることは、全TaskでAgentを増やす義務ではない。
+
 ### CoordinatorへのTask単位の一括委任
 
 ユーザーがCoordinatorへ、特定Taskを**実装・検証からCommit / Push・PR作成／更新・Independent Review・指摘修正／再Review・完了報告まで一括して進める**と明示した場合は、既存のGitHub公開契約で許可された**対象Task・PR・Operationの範囲内**で、各段階のユーザー確認を繰り返さずに委譲・遂行する。Coordinatorは実行するAgentを明示し、GitHub書込みは各Roleの承認済み専用Bot / Workflowに委ねる。Coordinator自身に新たなWrite Identityを付与しない。単にCoordinatorへ相談・実装を依頼しただけでは一括公開許可は成立せず、独立Developerの段階的確認も変更しない。
