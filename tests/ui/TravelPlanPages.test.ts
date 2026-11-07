@@ -159,6 +159,7 @@ const places: readonly Place[] = [
   { id: PlaceId.parse('01a16700-0000-7000-8000-000000000002'), name: '伏見稲荷大社', locality: '京都市伏見区' },
 ]
 const pages: VueWrapper[] = []
+const focusHosts: HTMLElement[] = []
 const sharedState = new Map<string, ShallowRef<string>>()
 const notifications: Toast = { success: vi.fn(), error: vi.fn() }
 const recordTracking = vi.fn<() => void | Promise<void>>()
@@ -225,7 +226,12 @@ beforeEach(() => {
 
 afterEach(() => {
   for (const page of pages.splice(0)) {
-    page.unmount()
+    if (page.exists()) {
+      page.unmount()
+    }
+  }
+  for (const host of focusHosts.splice(0)) {
+    host.remove()
   }
   queries.clear()
   vi.restoreAllMocks()
@@ -2083,5 +2089,294 @@ describe('TravelPlan の実ページにおける取得・編集 lifecycle', () =
       await page.get('form.edit-form').trigger('submit')
       expect(repository.update).not.toHaveBeenCalled()
     }
+  })
+})
+
+
+describe('行削除後の Keyboard Focus と Pointer 非奪取', () => {
+  const focusPlaces: readonly Place[] = [
+    ...places,
+    { id: PlaceId.parse('01a16700-0000-7000-8000-000000000003'), name: '地中美術館', locality: '香川県直島町' },
+  ]
+  const flows = [
+    { label: 'Create Highlight', component: CreatePage, kind: 'highlight', mode: 'create' },
+    { label: 'Edit Highlight', component: EditPage, kind: 'highlight', mode: 'edit' },
+    { label: 'Create Visit', component: CreatePage, kind: 'visit', mode: 'create' },
+    { label: 'Edit Visit', component: EditPage, kind: 'visit', mode: 'edit' },
+    { label: 'Detail Visit', component: DetailPage, kind: 'visit', mode: 'detail' },
+  ] as const
+  type RemovalFlow = typeof flows[number]
+
+  function currentDetails(): TravelPlanWithPlaces {
+    return TravelPlan.createWithPlaces({
+        ...stored,
+        visits: (storedVisits.get(stored.id) ?? []).map(visit => ({
+            ...visit, place: focusPlaces.find(place => place.id === visit.placeId)!,
+        })),
+    })
+  }
+
+  async function mountRemovalPage(flow: RemovalFlow, count: number, candidateState?: 'failure' | 'empty') {
+
+    const highlights = Array.from({ length: count }, (_, index) => `未保存ハイライト ${index + 1}`)
+    if (candidateState === 'failure') {
+      vi.mocked(placeRepository.list).mockRejectedValue(new Error('private candidate failure'))
+    }
+    else {
+      vi.mocked(placeRepository.list).mockResolvedValue(candidateState === 'empty' ? [] : focusPlaces)
+    }
+    vi.mocked(repository.find).mockImplementation(async () => currentDetails())
+    if (flow.kind === 'highlight') {
+      stored = TravelPlan.create({ ...stored, highlights })
+    }
+    else if (flow.mode !== 'create') {
+      storedVisits.set(stored.id, focusPlaces.slice(0, count).map(place => ({
+          id: TravelPlanVisitId.parse(place.id), travelPlanId: stored.id, placeId: place.id,
+      })))
+    }
+
+    const page = mountPage(flow.component)
+    const host = document.createElement('div')
+    document.body.append(host)
+    host.append(page.element)
+    focusHosts.push(host)
+    await flushPromises()
+    if (flow.mode === 'create') {
+      await fillCreate(page)
+      for (let index = 0; index < count; index++) {
+        if (flow.kind === 'highlight') {
+          await findButton(page, 'ハイライトを追加').trigger('click')
+          await page.get(`#create-highlight-${index}`).setValue(highlights[index])
+        }
+        else {
+          await page.get('#visit-place').setValue(focusPlaces[index]!.id)
+          await findButton(page, '訪問予定に追加').trigger('click')
+        }
+      }
+    }
+    if (flow.mode !== 'detail') {
+      await page.get(`#${flow.mode}-plan-title`).setValue('保持する未保存タイトル')
+      await page.get(`#${flow.mode}-description`).setValue('保持する未保存説明')
+    }
+    return { page, highlights }
+  }
+
+  function removalButtons(page: VueWrapper, kind: RemovalFlow['kind']) {
+    return page.findAll<HTMLButtonElement>('.remove-item-button').filter(button => (
+      kind === 'highlight'
+          ? button.attributes('aria-label')?.startsWith('ハイライト ')
+          : button.attributes('aria-label')?.includes('を訪問予定から削除')
+    ))
+  }
+
+  function keyboardRemove(button: HTMLButtonElement): void {
+    button.focus()
+    button.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }))
+  }
+
+  it.each(flows.flatMap(flow => [
+    { ...flow, position: '先頭', count: 3, index: 0 },
+    { ...flow, position: '中間', count: 3, index: 1 },
+    { ...flow, position: '末尾', count: 3, index: 2 },
+    { ...flow, position: '唯一行', count: 1, index: 0 },
+  ]))('$label / $position の削除後に次・前・追加先を選び、残る値を保持する', async (flow) => {
+    const { page, highlights } = await mountRemovalPage(flow, flow.count)
+    keyboardRemove(removalButtons(page, flow.kind)[flow.index]!.element)
+    await flushPromises()
+
+    const remaining = removalButtons(page, flow.kind)
+    expect(remaining).toHaveLength(flow.count - 1)
+    const expected = remaining[Math.min(flow.index, remaining.length - 1)]?.element
+        ?? (flow.kind === 'highlight'
+            ? findButton(page, 'ハイライトを追加').element
+            : page.get<HTMLSelectElement>('#visit-place').element)
+    expect(document.activeElement).toBe(expected)
+    if (flow.kind === 'highlight') {
+      const values = page.findAll<HTMLInputElement>(`input[id^="${flow.mode}-highlight-"]`)
+          .map(input => input.element.value)
+      expect(values).toEqual(highlights.filter((_, index) => index !== flow.index))
+    }
+    else {
+      const list = page.find('[aria-label="訪問予定"]')
+      const text = list.exists() ? list.text() : ''
+      for (const [index, place] of focusPlaces.slice(0, flow.count).entries()) {
+        expect(text.includes(place.name)).toBe(index !== flow.index)
+      }
+    }
+    if (flow.mode !== 'detail') {
+      expect(page.get<HTMLInputElement>(`#${flow.mode}-plan-title`).element.value).toBe('保持する未保存タイトル')
+      expect(page.get<HTMLTextAreaElement>(`#${flow.mode}-description`).element.value).toBe('保持する未保存説明')
+      expect(repository.create).not.toHaveBeenCalled()
+      expect(repository.update).not.toHaveBeenCalled()
+      expect(visitRepository.remove).not.toHaveBeenCalled()
+    }
+    else {
+      expect(visitRepository.remove).toHaveBeenCalledOnce()
+      expect(repository.find).toHaveBeenCalledTimes(2)
+      expect(page.get<HTMLDialogElement>('dialog').element.open).toBe(false)
+    }
+  })
+
+  it.each(flows.flatMap(flow => [
+    { ...flow, pointer: 'mouse' }, { ...flow, pointer: 'touch' }, { ...flow, pointer: 'pen' },
+  ]))('$label はdetail=0でも$pointer入力からFocusを強制しない', async (flow) => {
+    const { page } = await mountRemovalPage(flow, 1)
+    const fallback = flow.kind === 'highlight'
+        ? findButton(page, 'ハイライトを追加').element
+        : page.get<HTMLSelectElement>('#visit-place').element
+    const focus = vi.spyOn(fallback, 'focus')
+    const remove = removalButtons(page, flow.kind)[0]!.element
+    remove.focus()
+    remove.dispatchEvent(new PointerEvent('click', { bubbles: true, detail: 0, pointerType: flow.pointer }))
+    await flushPromises()
+    expect(removalButtons(page, flow.kind)).toHaveLength(0)
+    expect(focus).not.toHaveBeenCalled()
+  })
+
+  it.each(flows.filter(flow => flow.kind === 'highlight'))('$label は保存開始直後の直接dispatchでも行を削除しない', async (flow) => {
+    const { page } = await mountRemovalPage(flow, 1)
+    const operation = flow.mode === 'create' ? repository.create : repository.update
+    const saved = Promise.withResolvers<TravelPlanWithPlaces>()
+    vi.mocked(operation).mockReturnValueOnce(saved.promise)
+    const remove = removalButtons(page, 'highlight')[0]!.element
+    const form = page.get<HTMLFormElement>(flow.mode === 'create' ? '.create-form' : '.edit-form').element
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    remove.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }))
+    await flushPromises()
+    expect(operation).toHaveBeenCalledOnce()
+    expect(removalButtons(page, 'highlight')).toHaveLength(1)
+    saved.resolve(currentDetails())
+    await flushPromises()
+  })
+
+  it.each(flows.filter(flow => flow.kind === 'highlight'))('$label はDOM同期中の別ControlへのFocusを奪わない', async (flow) => {
+    const { page } = await mountRemovalPage(flow, 1)
+    const outside = document.createElement('button')
+    page.element.parentElement!.append(outside)
+    keyboardRemove(removalButtons(page, 'highlight')[0]!.element)
+    outside.focus()
+    await flushPromises()
+    expect(removalButtons(page, 'highlight')).toHaveLength(0)
+    expect(document.activeElement).toBe(outside)
+  })
+
+  it.each(flows.filter(flow => flow.kind === 'highlight'))('$label はDOM同期中にunmountされた後にFocusを再生しない', async (flow) => {
+    const { page } = await mountRemovalPage(flow, 1)
+    const outside = document.createElement('button')
+    page.element.parentElement!.append(outside)
+    keyboardRemove(removalButtons(page, 'highlight')[0]!.element)
+    page.unmount()
+    outside.focus()
+    await flushPromises()
+    expect(document.activeElement).toBe(outside)
+  })
+
+  it('DetailはCommand完了後もFindが未完了ならFocusを移さず、Overlay解除後に継続する', async () => {
+    const flow = flows[4]
+    const { page } = await mountRemovalPage(flow, 3)
+    const removed = Promise.withResolvers<void>()
+    const refreshed = Promise.withResolvers<TravelPlanWithPlaces>()
+    vi.mocked(visitRepository.remove).mockImplementationOnce(async (planId, visitId) => {
+      await removed.promise
+      storedVisits.set(planId, storedVisits.get(planId)!.filter(visit => visit.id !== visitId))
+    })
+    vi.mocked(repository.find).mockReturnValueOnce(refreshed.promise)
+    const next = removalButtons(page, 'visit')[1]!.element
+    const focus = vi.spyOn(next, 'focus')
+    keyboardRemove(removalButtons(page, 'visit')[0]!.element)
+    await flushPromises()
+    expect(page.get<HTMLDialogElement>('dialog').element.open).toBe(true)
+    expect(repository.find).toHaveBeenCalledTimes(1)
+    expect(focus).not.toHaveBeenCalled()
+
+    removed.resolve()
+    await flushPromises()
+    expect(repository.find).toHaveBeenCalledTimes(2)
+    expect(page.get<HTMLDialogElement>('dialog').element.open).toBe(true)
+    expect(focus).not.toHaveBeenCalled()
+
+    refreshed.resolve(currentDetails())
+    await flushPromises()
+    expect(page.get<HTMLDialogElement>('dialog').element.open).toBe(false)
+    expect(document.activeElement).toBe(next)
+    expect(visitRepository.remove).toHaveBeenCalledOnce()
+  })
+
+  it.each(['own modal', 'other control', 'other dialog'] as const)('Detailはnative close後の %s からFocusを判断する', async (focusOwner) => {
+    const { page } = await mountRemovalPage(flows[4], 3)
+    const removed = Promise.withResolvers<void>()
+    vi.mocked(visitRepository.remove).mockImplementationOnce(async (planId, visitId) => {
+      await removed.promise
+      storedVisits.set(planId, storedVisits.get(planId)!.filter(visit => visit.id !== visitId))
+    })
+    const dialog = page.get<HTMLDialogElement>('dialog').element
+    vi.spyOn(dialog, 'close').mockImplementation(() => { dialog.open = false })
+    const next = removalButtons(page, 'visit')[2]!.element
+    keyboardRemove(removalButtons(page, 'visit')[1]!.element)
+    await flushPromises()
+    expect(dialog.open).toBe(true)
+    // Happy DOMではshowModalの初期Focusが発生しないため、実機と同じ位置をfixtureに与える。
+    dialog.focus()
+    expect(document.activeElement).toBe(dialog)
+
+    removed.resolve()
+    await flushPromises()
+    expect(repository.find).toHaveBeenCalledTimes(2)
+    expect(removalButtons(page, 'visit')).toHaveLength(2)
+    expect(dialog.open).toBe(false)
+    expect(document.activeElement).toBe(dialog)
+
+    // Chromium観測と同じくnative closeの通知時点にもFocusは閉じた自Dialogに残る。
+    dialog.dispatchEvent(new Event('close'))
+    let expected: HTMLElement = next
+    if (focusOwner !== 'own modal') {
+      // 通知後に別操作へ移った場合も、判定時点のactiveElementを使用する。
+      const outside = document.createElement(focusOwner === 'other dialog' ? 'dialog' : 'button')
+      page.element.parentElement!.append(outside)
+      if (outside instanceof HTMLDialogElement) {
+        outside.tabIndex = -1
+        outside.showModal()
+      }
+      outside.focus()
+      expected = outside
+    }
+    await flushPromises()
+    expect(document.activeElement).toBe(expected)
+  })
+
+  it('Detailの削除失敗は対象とOverlayのtrigger復帰を維持し、Findを再送しない', async () => {
+    const { page } = await mountRemovalPage(flows[4], 1)
+    const failed = Promise.withResolvers<void>()
+    vi.mocked(visitRepository.remove).mockReturnValueOnce(failed.promise)
+    const remove = removalButtons(page, 'visit')[0]!.element
+    keyboardRemove(remove)
+    await flushPromises()
+    failed.reject(new Error('private delete failure'))
+    await flushPromises()
+    expect(removalButtons(page, 'visit')).toHaveLength(1)
+    expect(document.activeElement).toBe(remove)
+    expect(remove.disabled).toBe(false)
+    expect(repository.find).toHaveBeenCalledTimes(1)
+  })
+
+  it('Detailの削除後Find失敗は、候補Selectではなく既存Plan Refreshを復旧先にする', async () => {
+    const { page } = await mountRemovalPage(flows[4], 1)
+    vi.mocked(repository.find).mockRejectedValueOnce(new Error('private Find failure'))
+    keyboardRemove(removalButtons(page, 'visit')[0]!.element)
+    await flushPromises()
+    expect(page.find('[role="alert"]').exists()).toBe(true)
+    expect(document.activeElement).toBe(findButton(page, '旅行プランを更新').element)
+    expect(repository.find).toHaveBeenCalledTimes(2)
+  })
+
+  it.each(['failure', 'empty'] as const)('Detailの候補 %s では最後の削除後にRetry / 見出しを選ぶ', async (state) => {
+    const { page } = await mountRemovalPage(flows[4], 1, state)
+    keyboardRemove(removalButtons(page, 'visit')[0]!.element)
+    await flushPromises()
+    const expected = state === 'failure'
+        ? findButton(page, '場所をもう一度読み込む').element
+        : page.get<HTMLElement>('#visit-title').element
+    expect(document.activeElement).toBe(expected)
+    expect(document.activeElement).not.toBe(findButton(page, '旅行プランを更新').element)
   })
 })

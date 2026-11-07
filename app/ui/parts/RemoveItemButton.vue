@@ -5,19 +5,20 @@ import { ButtonVariant } from '~/ui/parts/ButtonVariant'
 /**
  * 項目の除去を示す共通 UI。label は呼び出し側が対象を識別できる文言で必ず指定する。
  * 操作可否を受け取り click のみ通知し、Form の編集や即時保存・確認・通知は呼び出し側が所有する。
+ * native eventをそのまま渡すが、入力手段の判定や削除後のFocus Policyは持たない。
  */
 const props = withDefaults(defineProps<{
     label: string
     disabled?: boolean
 }>(), { disabled: false })
 
-const emit = defineEmits<{ click: [] }>()
+const emit = defineEmits<{ click: [event: MouseEvent] }>()
 
-function onClick(): void {
+function onClick(event: MouseEvent): void {
   if (props.disabled) {
     return
   }
-  emit('click')
+  emit('click', event)
 }
 </script>
 

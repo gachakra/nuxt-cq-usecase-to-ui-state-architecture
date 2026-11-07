@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 
 import type { Place } from '~/contexts/TravelPlanner/kernel/Place/domain/entities/Place'
 import type { TravelPlanVisitInput } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/TravelPlanVisitInput'
@@ -7,6 +7,10 @@ import type { PlaceId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/P
 import Button from '~/ui/parts/Button.vue'
 import { ButtonVariant } from '~/ui/parts/ButtonVariant'
 import RemoveItemButton from '~/ui/parts/RemoveItemButton.vue'
+import { isKeyboardClick } from '~/ui/support/interaction/isKeyboardClick'
+
+
+/* ===== Inputs ===== */
 
 /**
  * Create / Edit の未保存 Visit 入力。取得と保存は Page が所有し、この Component は通信しない。
@@ -23,6 +27,10 @@ const emit = defineEmits<{
     'update:modelValue': [value: TravelPlanVisitInput[]]
     visitAdded: []
 }>()
+
+
+/* ===== Selection / Projection ===== */
+
 const selectedPlaceId = ref('')
 
 const availablePlaces = computed(() => props.places
@@ -33,6 +41,18 @@ const selectedPlace = computed(() => availablePlaces.value
 
 const visitPlaces = computed(() => props.modelValue
     .map(visit => ({ id: visit.placeId, name: props.places.find(place => place.id === visit.placeId)?.name })))
+
+
+/* ===== Removal Focus ===== */
+
+const visitInput = ref<HTMLElement>()
+const visitList = ref<HTMLElement>()
+const visitSelect = ref<HTMLSelectElement>()
+const visitHeading = ref<HTMLElement>()
+let removalFocusIntent: { readonly trigger: HTMLElement } | undefined
+
+
+/* ===== Actions ===== */
 
 function canAddVisit(place: Place | undefined): place is Place {
   return props.canEdit && place !== undefined
@@ -53,24 +73,81 @@ function addVisit(): void {
   selectedPlaceId.value = ''
 }
 
-function removeVisit(placeId: PlaceId): void {
+/**
+ * Formの更新だけを通知し、保存や通信を追加しない。
+ * DOM更新後の操作先は、削除前のPlace順と実際に残ったenabled controlから選ぶ。
+ */
+async function removeVisit(placeId: PlaceId, event: MouseEvent): Promise<void> {
+
   if (!canRemoveVisit(placeId)) {
     return
   }
+
+  const trigger = event.currentTarget
+  removalFocusIntent = undefined
+  const keyboard = import.meta.client
+      && isKeyboardClick(event)
+      && trigger instanceof HTMLElement
+      && document.activeElement === trigger
+  const ids = props.modelValue.map(visit => visit.placeId)
+  const index = ids.indexOf(placeId)
+  const choices = [...ids.slice(index + 1), ...ids.slice(0, index).reverse()]
   emit('update:modelValue', props.modelValue.filter(visit => visit.placeId !== placeId))
+  if (!keyboard) {
+    return
+  }
+
+  const intent = { trigger }
+  removalFocusIntent = intent
+  await nextTick()
+  if (removalFocusIntent !== intent) {
+    return
+  }
+  removalFocusIntent = undefined
+
+  // 親が編集不可にした場合や離脱・別操作の後に、古いForm操作のFocusを再生しない。
+  if (!props.canEdit
+      || !visitInput.value?.isConnected
+      || visitInput.value.closest('[inert]')
+      || (document.activeElement !== trigger && document.activeElement !== document.body)) {
+    return
+  }
+  if (props.modelValue.some(visit => visit.placeId === placeId)) {
+    return
+  }
+
+  for (const id of choices) {
+    const rowIndex = visitPlaces.value.findIndex(place => place.id === id)
+    const button = visitList.value?.children[rowIndex]
+        ?.querySelector<HTMLButtonElement>('.remove-item-button:not(:disabled)')
+    if (button && canRemoveVisit(id)) {
+      button.focus({ preventScroll: true })
+      return
+    }
+  }
+
+  // Addは未選択ならdisabled。実候補を選べるSelect、候補0件なら見出しへ戻す。
+  if (availablePlaces.value.length > 0 && visitSelect.value && !visitSelect.value.disabled) {
+    visitSelect.value.focus({ preventScroll: true })
+  }
+  else {
+    visitHeading.value?.focus({ preventScroll: true })
+  }
 }
 
 </script>
 
 <template>
   <section
+      ref="visitInput"
       class="visit-input"
       aria-labelledby="visit-input-title"
   >
-    <h2 id="visit-input-title">訪問予定の場所</h2>
+    <h2 id="visit-input-title" ref="visitHeading" tabindex="-1">訪問予定の場所</h2>
     <p id="visit-input-help">場所の追加・削除は、プランと一緒に保存されます。</p>
     <p v-if="visitPlaces.length === 0">訪問予定はまだありません。</p>
     <ul v-else
+        ref="visitList"
         aria-label="訪問予定"
     >
       <li v-for="place in visitPlaces"
@@ -80,7 +157,7 @@ function removeVisit(placeId: PlaceId): void {
         <RemoveItemButton
             :label="`${place.name ?? '取得できない場所'}を訪問予定から削除`"
             :disabled="!canRemoveVisit(place.id)"
-            @click="removeVisit(place.id)"
+            @click="removeVisit(place.id, $event)"
         />
       </li>
     </ul>
@@ -94,6 +171,7 @@ function removeVisit(placeId: PlaceId): void {
       <label for="visit-place">訪問予定に追加する場所</label>
       <select
           id="visit-place"
+          ref="visitSelect"
           v-model="selectedPlaceId"
           :disabled="!canEdit"
           aria-describedby="visit-input-help"
@@ -152,6 +230,7 @@ function removeVisit(placeId: PlaceId): void {
   overflow-wrap: anywhere;
 }
 
+.visit-input h2:focus-visible,
 .visit-input select:focus-visible {
   outline: 2px solid var(--moss);
   outline-offset: 2px;

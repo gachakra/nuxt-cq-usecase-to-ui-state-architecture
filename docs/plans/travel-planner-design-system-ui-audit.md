@@ -137,7 +137,7 @@ A 案は有限の画像候補を使うため、複数の Plan が同じ画像を
 
 ### 8.4 行削除後の Focus 継続（後続 UX 候補）
 
-[Design Architect Review](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/77#pullrequestreview-5796919506) で、行削除後に Focus を移す処理がなく、Keyboard 操作の位置が不安定になる可能性が挙げられた。PR #77 の Part 化による新規 Regression とは扱わず、同 PR では実装しなかった。影響と移動先の Policy は PR #88 の Slice 3 で Browser 観測を経て判断する。以下はその受け入れ条件案であり、採用済みの Focus Policy ではない。
+[Design Architect Review](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/77#pullrequestreview-5796919506) で、行削除後に Focus を移す処理がなく、Keyboard 操作の位置が不安定になる可能性が挙げられた。PR #77 の Part 化による新規 Regression とは扱わず、同 PR では実装しなかった。以下は採用前の受け入れ条件案として残し、PR #88 の Browser 観測に基づく採用 Policy と適用範囲は §9.3 を参照する。
 
 対象は Create / Edit のハイライトと未保存 Visit、Detail の即時 Visit 削除。行や操作を所有する親 Page / Component が次の操作先を選び、必要な非同期処理は Page / PageModel と調整する。`RemoveItemButton` に削除対象・保存方式に依存する Focus Policy や Domain / Execution 処理を持たせない。現行の UI 分類、Form 保存、Command completion と必須 Query refresh の契約を維持する。
 
@@ -204,3 +204,23 @@ Designer は production build の Chrome 1280×900 / 320×820 で両 Page の Fi
 入力欄からの Enter は Create の POST / Edit の PUT を各1回、Edit の Form 外 Submit に Tab → Enter した場合は PUT を1回、Create の Click と Visit を含む一括保存では POST を1回発行した。UI の成功後 Detail 遷移と、Source を変更しない Proxy の Method / Path 記録から4操作・4保存 Request を確認した。Screen Reader 音声、Zoom、実 Browser の Command failure と初回 SSR Pending はこの確認には含めず、状態横断は Slice 4 で扱う。
 
 §8.4 の行削除後の Focus Policy は Slice 3 の対象であり、この Form 表現の整合では実装していない。Error / Retry / Loading の全状態横断は Slice 4 として区別する。
+
+### 9.3 Slice 3 — Removal Focus
+
+Designer が Slice 2 の production で観測したところ、Create の中間 Highlight は index-key による同じ DOM への Focus を保つ一方、末尾 / 最後の Highlight・Visit は削除後に BODY へ移った。Detail の削除成功は DELETE → Find 成功後に BODY、削除失敗は対象行と Overlay の trigger 復帰を保ち、Find 失敗では選択不能のまま BODY へ移った。これらを起点に、Keyboard 相当の削除だけに次の Policy を採用した。
+
+| 所有する親 | 同期と移動先 | 維持する境界 |
+| --- | --- | --- |
+| Create / Edit の Highlight | DOM 同期後、次の enabled Remove → 前の enabled Remove → 最後の行なら enabled Add | Form 値を移し替えず、保存・通信を追加しない |
+| Create / Edit の Visit Input | 次の enabled Remove → 前の enabled Remove。0行なら実候補のある enabled Select、候補0件なら同じ領域の見出し | 未保存 Form の編集だけを親へ返す。取得失敗の Retry は引き続き Page が所有する |
+| Detail の Visits | 必須 Find と全 Pending / Overlay / DOM 同期後、次の enabled Remove → 前の enabled Remove | void Command の戻り値で成功を推測せず、既存 completion watcher / Toast / 必須 refresh を維持する |
+| Detail で0行になった場合 | 実候補のある enabled Select、候補取得失敗なら既存候補 Retry、成功0候補なら既存 Visits 見出し | 候補の回復先を無関係な Plan Refresh にしない。見出しは `tabindex="-1"` で Tab 順に追加しない |
+| Detail の Find failure | Page が所有する既存 Plan Refresh | 削除失敗で行が残る場合は、既存 Overlay の trigger 復帰を上書きしない |
+
+`RemoveItemButton` は元の native click event を透過するだけとし、対象 ID・入力手段・Domain / Form / Command / Focus Policy を持たない。単一 event の detail と pointerType の判定は UI の pure helper が担い、mouse / touch / pen 等の非空 pointerType を detail=0 でも除外する。AT / programmatic click も Keyboard 相当となり得るため、物理 Keyboard の使用を証明するものとは扱わない。親は削除元に実際の Focus があることも確認する。
+
+親の local Focus intent は起点 DOM と前後の行順だけを持ち、Execution の pending / status / error を mirror しない。同じ削除の Find / Pending を待つ間は意図を保つが、離脱、新たな削除、別 Control への Focus 移動があれば古い操作で奪わない。Pointer 操作では利用者の Focus を尊重する。PageModel が必須 refresh と通知を、LoadingOverlay が open / close / inert と元の Focus 復帰を引き続き所有する。
+
+production Chrome の遅延削除では、Find 完了、DOM 同期、native `close` 通知の後にも、閉じた自 Overlay の dialog に一時的に Focus が残った。Detail は `interactionReleased` を待ち、`ownsReleasedModalFocus()` で判定時点の自 dialog との一致を確認して次の操作先へ進む。別 Control や別 dialog へ移った場合はその Focus を保つ。Overlay が伝えるのは解除時機と現在の Focus の位置であり、移動先の Policy は行を所有する親に置く。
+
+先頭 / 中間 / 末尾 / 唯一行と残存値、入力手段、操作可否、遅延 Command / Find、削除失敗、Find failure、候補 error / 0、再 Pending、unmount と別 Focus は UI テストで組み合わせを確認する。最終候補の独立 Review と実 Browser 観測の結果は対象 SHA とともに PR Conversation に残す。局所 Retry 自体の完了後 Focus と Error / Loading の横断整合は Slice 4 の対象として区別する。

@@ -16,8 +16,9 @@ describe('RemoveItemButton', () => {
     expect(button.attributes('aria-label')).toBe('ハイライト 1 を削除')
     expect(button.attributes('title')).toBe('ハイライト 1 を削除')
     expect(button.get('[aria-hidden="true"]').exists()).toBe(true)
-    button.element.click()
-    expect(button.emitted('click')).toEqual([[]])
+    const nativeClick = new MouseEvent('click', { bubbles: true, detail: 0 })
+    button.element.dispatchEvent(nativeClick)
+    expect(button.emitted('click')).toEqual([[nativeClick]])
     button.unmount()
   })
 
@@ -33,7 +34,8 @@ describe('RemoveItemButton', () => {
 
     await button.setProps({ disabled: false })
     button.element.click()
-    expect(button.emitted('click')).toEqual([[]])
+    expect(button.emitted('click')).toHaveLength(1)
+    expect(button.emitted('click')![0]![0]).toBeInstanceOf(MouseEvent)
     button.unmount()
   })
 

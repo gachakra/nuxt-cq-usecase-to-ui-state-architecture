@@ -1,6 +1,6 @@
 import { renderToString } from '@vue/server-renderer'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createSSRApp } from 'vue'
+import { createSSRApp, defineComponent, h } from 'vue'
 
 import type { Place } from '~/contexts/TravelPlanner/kernel/Place/domain/entities/Place'
 import { PlaceId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/PlaceId'
@@ -11,6 +11,7 @@ import { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/
 import { TravelPlanTitle } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/value-objects/TravelPlanTitle'
 import { registerTravelPlanRepository } from '~/contexts/TravelPlanner/kernel/TravelPlan/providers/travelPlanRepository'
 import { registerTravelPlanVisitRepository } from '~/contexts/TravelPlanner/kernel/TravelPlan/providers/travelPlanVisitRepository'
+import LoadingOverlay from '~/ui/parts/LoadingOverlay.vue'
 import { Toast } from '~/ui/support/feedback/Toast'
 import HomePage from '~/ui/pages/index.vue'
 import ListPage from '~/ui/pages/travel-plans/index.vue'
@@ -179,5 +180,24 @@ describe('Place 一覧の Empty / Pending / Error SSR', () => {
     }
     expect(toast.error).not.toHaveBeenCalled()
     expect(toast.success).not.toHaveBeenCalled()
+  })
+})
+
+
+describe('LoadingOverlay の初期 SSR', () => {
+  it.each([true, false])('active=%s の初期HTMLと操作解除slotが一致する', async (active) => {
+    const app = createSSRApp(defineComponent({
+        setup: () => () => h(LoadingOverlay, { active, fullScreen: true }, {
+            default: (slot: { readonly interactionReleased: boolean, readonly ownsReleasedModalFocus: () => boolean }) =>
+              h('button', {
+                  'data-released':        String(slot.interactionReleased),
+                  'data-own-modal-focus': String(slot.ownsReleasedModalFocus()),
+              }, '対象ボタン'),
+        }),
+    }))
+    const html = await renderToString(app)
+    expect(html).toContain(`data-released="${String(!active)}"`)
+    expect(html.includes(' inert')).toBe(active)
+    expect(html).toContain('data-own-modal-focus="false"')
   })
 })

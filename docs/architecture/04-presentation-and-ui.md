@@ -320,6 +320,11 @@ Full-screen は browser の native modal dialog で pointer / keyboard / focus �
 inactive / unmount で UI blocking を解除する。Operation の cancel / ordering / 多重実行は所有せず、
 既存の handler guard / `canSave` / Button `busy` を維持する。
 
+default slot の `interactionReleased` は DOM の操作解除を示す。初期 SSR では `active` に従い、
+開いた Full-screen modal は native `close` 通知と従来の Focus 復帰を経て解放済みになる。
+Scope 切替や再 open の間は実際の解放を待つ。Part は解除時機を伝え、継続する操作と移動先は caller が決める。
+`ownsReleasedModalFocus()` は判定時の active element を照合し、この Part 自身の解放済み dialog に Focus が残る場合を伝える。
+
 操作可否は Page / Widget が `canSave` / `canRefreshPlaces` 等として一度定義し、
 template の disabled と handler の guard で同じ判定を利用する。DOM 更新前の再呼び出しも
 handler で抑止する。入力・保存・再取得は別の操作であり、取得失敗からの再取得を

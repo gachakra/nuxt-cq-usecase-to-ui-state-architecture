@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { definePageMeta, navigateTo, useHead } from '#imports'
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import { useTracking } from '~/contexts/Analytics/kernel/Tracking/useTracking'
@@ -15,6 +15,7 @@ import LoadingOverlay from '~/ui/parts/LoadingOverlay.vue'
 import RemoveItemButton from '~/ui/parts/RemoveItemButton.vue'
 import { useLoadingLabel } from '~/ui/support/feedback/useLoadingLabel'
 import { Toast } from '~/ui/support/feedback/Toast'
+import { isKeyboardClick } from '~/ui/support/interaction/isKeyboardClick'
 import { RouteName } from '~/ui/support/navigation/RouteName'
 import TravelPlanVisitInput from '~/ui/components/TravelPlanVisitInput.vue'
 
@@ -71,6 +72,12 @@ const canCreate = computed(() => (
 ))
 
 
+/* ===== Highlight Removal Focus ===== */
+
+const highlightFields = ref<HTMLElement>()
+let highlightFocusIntent: { readonly trigger: HTMLElement } | undefined
+
+
 /* ===== Synchronization / Reactions ===== */
 
 placeQuery.watch({
@@ -125,6 +132,53 @@ function orderDates(): void {
 
 function onVisitAdded(): void {
   tracking.planCreateVisitAdded()
+}
+
+/**
+ * index-keyで再利用されるDOMより、削除後の行順を根拠に次の操作先を選ぶ。
+ * Form値を移し替えず、Keyboard相当でFocusの起点がある操作だけを対象とする。
+ */
+async function removeHighlight(index: number, event: MouseEvent): Promise<void> {
+
+  if (!canEdit.value
+      || index < 0
+      || index >= form.value.highlights.length) {
+    return
+  }
+
+  const trigger = event.currentTarget
+  highlightFocusIntent = undefined
+  const keyboard = import.meta.client
+      && isKeyboardClick(event)
+      && trigger instanceof HTMLElement
+      && document.activeElement === trigger
+  form.value.highlights.splice(index, 1)
+  if (!keyboard) {
+    return
+  }
+
+  const intent = { trigger }
+  highlightFocusIntent = intent
+  await nextTick()
+  if (highlightFocusIntent !== intent) {
+    return
+  }
+  highlightFocusIntent = undefined
+
+  const fields = highlightFields.value
+  // 新しい保存・Overlay・離脱・別のFocus操作が始まったら、古い削除意図で奪わない。
+  if (!canEdit.value
+      || !fields?.isConnected
+      || fields.closest('[inert]')
+      || (document.activeElement !== trigger && document.activeElement !== document.body)) {
+    return
+  }
+
+  const remaining = Array.from(fields.querySelectorAll<HTMLButtonElement>('.remove-item-button'))
+  const target = remaining.slice(index).find(button => !button.disabled)
+      ?? remaining.slice(0, index).reverse().find(button => !button.disabled)
+      ?? fields.querySelector<HTMLButtonElement>('[data-highlight-add]:not(:disabled)')
+  target?.focus({ preventScroll: true })
 }
 </script>
 
@@ -183,7 +237,7 @@ function onVisitAdded(): void {
                   v-model="form.description"
                   rows="4"/>
             </div>
-            <fieldset class="highlights">
+            <fieldset ref="highlightFields" class="highlights">
               <legend>旅のハイライト</legend>
               <div v-for="(_, index) in form.highlights"
                    :key="index"
@@ -198,12 +252,13 @@ function onVisitAdded(): void {
                 <RemoveItemButton
                     :label="`ハイライト ${index + 1} を削除`"
                     :disabled="!canEdit"
-                    @click="form.highlights.splice(index, 1)"
+                    @click="removeHighlight(index, $event)"
                 />
               </div>
               <Button
                   type="button"
                   :variant="ButtonVariant.Secondary"
+                  data-highlight-add
                   @click="form.highlights.push('')">
                 ハイライトを追加</Button>
             </fieldset>

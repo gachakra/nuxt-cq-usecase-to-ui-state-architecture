@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { definePageMeta, useHead, useRoute } from '#imports'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
@@ -57,6 +57,30 @@ const {
 
 const plan = computed(() => planQuery.data.value)
 const overview = computed(() => TravelPlanDetailOverview.from(planQuery.data.value))
+
+
+/* ===== Recovery Focus ===== */
+
+const detailHeading = ref<HTMLElement>()
+
+/**
+ * Visit削除後のFind失敗だけをPage既存のRefreshへ接続する。
+ * Componentからの依頼は全Pending / Overlay / DOM同期後。候補Placeの復旧とは混同しない。
+ */
+function focusPlanRecovery(): void {
+
+  if (!import.meta.client
+      || isTravelPlanDetailPending.value
+      || !planQuery.isError.value) {
+    return
+  }
+  const heading = detailHeading.value
+  if (!heading?.isConnected || heading.closest('[inert]')) {
+    return
+  }
+  heading.querySelector<HTMLButtonElement>('.refresh-button:not(:disabled)')
+      ?.focus({ preventScroll: true })
+}
 </script>
 
 <template>
@@ -69,13 +93,14 @@ const overview = computed(() => TravelPlanDetailOverview.from(planQuery.data.val
     </nav>
 
     <LoadingOverlay
+        v-slot="{ interactionReleased, ownsReleasedModalFocus }"
         class="detail-page__content"
         :active="isTravelPlanDetailPending"
         full-screen
         :label="loadingLabel"
     >
       <section class="workspace" aria-labelledby="detail-page-title">
-        <header class="detail-page__heading">
+        <header ref="detailHeading" class="detail-page__heading">
           <div>
             <p class="kicker">YOUR JOURNEY</p>
             <h1 id="detail-page-title">旅行プラン詳細</h1>
@@ -123,6 +148,10 @@ const overview = computed(() => TravelPlanDetailOverview.from(planQuery.data.val
             :visits="plan?.visits"
             :available-places="availablePlacesToAdd"
             :has-place-error="placeQuery.isError.value"
+            :has-plan-error="planQuery.isError.value"
+            :is-pending="isTravelPlanDetailPending"
+            :interaction-released="interactionReleased"
+            :owns-released-modal-focus="ownsReleasedModalFocus"
             :can-add-visits="canAddVisits"
             :can-retry-places="canRetryPlaces"
             :can-add-visit="canAddVisit"
@@ -130,6 +159,7 @@ const overview = computed(() => TravelPlanDetailOverview.from(planQuery.data.val
             :add-visit="addVisit"
             :remove-visit="removeVisit"
             :retry-places="retryPlaces"
+            @request-plan-recovery-focus="focusPlanRecovery"
         />
       </section>
     </LoadingOverlay>
