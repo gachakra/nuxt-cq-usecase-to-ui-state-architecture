@@ -17,6 +17,7 @@ import RemoveItemButton from '~/ui/parts/RemoveItemButton.vue'
 import { useLoadingLabel } from '~/ui/support/feedback/useLoadingLabel'
 import { Toast } from '~/ui/support/feedback/Toast'
 import { isKeyboardClick } from '~/ui/support/interaction/isKeyboardClick'
+import { useKeyboardRetryFocus } from '~/ui/support/interaction/useKeyboardRetryFocus'
 import { RouteName } from '~/ui/support/navigation/RouteName'
 import TravelPlanVisitInput from '~/ui/components/TravelPlanVisitInput.vue'
 
@@ -121,6 +122,16 @@ const highlightFields = ref<HTMLElement>()
 let highlightFocusIntent: { readonly trigger: HTMLElement } | undefined
 
 
+/* ===== Local Retry Focus ===== */
+
+const loadingOverlay = ref<InstanceType<typeof LoadingOverlay>>()
+const visitInput = ref<InstanceType<typeof TravelPlanVisitInput>>()
+const placesFailure = ref<HTMLElement>()
+const planFailure = ref<HTMLElement>()
+const titleInput = ref<HTMLInputElement>()
+const retryWithFocus = useKeyboardRetryFocus(() => loadingOverlay.value)
+
+
 /* ===== Synchronization / Reactions ===== */
 
 placeListQuery.watch({
@@ -174,18 +185,40 @@ async function savePlan(): Promise<void> {
   )
 }
 
-async function retryPlan(): Promise<void> {
+async function retryPlan(event: MouseEvent): Promise<void> {
+
   if (!canRetryPlan.value) {
     return
   }
-  await planFindQuery.refresh()
+
+  await retryWithFocus(event, () => planFindQuery.refresh(), () => {
+    if (canRetryPlan.value) {
+      planFailure.value?.querySelector<HTMLButtonElement>('button:not([disabled])')?.focus()
+    }
+    else if (canEdit.value) {
+      titleInput.value?.focus()
+    }
+  })
 }
 
-async function retryPlaces(): Promise<void> {
+async function retryPlaces(event: MouseEvent): Promise<void> {
+
   if (!canRetryPlaces.value) {
     return
   }
-  await placeListQuery.refresh()
+
+  await retryWithFocus(event, () => placeListQuery.refresh(), () => {
+    if (canRetryPlaces.value) {
+      placesFailure.value?.querySelector<HTMLButtonElement>('button:not([disabled])')?.focus()
+    }
+    else if (canEditVisits.value) {
+      visitInput.value?.focusForAdding()
+    }
+    else if (canRetryPlan.value) {
+      // PlanとPlaceは独立して復旧する。Planが失敗中ならまだ訪問を編集できない。
+      planFailure.value?.querySelector<HTMLButtonElement>('button:not([disabled])')?.focus()
+    }
+  })
 }
 
 function orderDates(): void {
@@ -244,6 +277,7 @@ async function removeHighlight(index: number, event: MouseEvent): Promise<void> 
 
 <template>
   <LoadingOverlay
+      ref="loadingOverlay"
       :active="isBusy || placeListQuery.isPending.value"
       full-screen
       :label="loadingLabel"
@@ -266,12 +300,13 @@ async function removeHighlight(index: number, event: MouseEvent): Promise<void> 
         </div>
 
         <div v-if="planFindQuery.isError.value"
+             ref="planFailure"
              class="message message--error"
              role="alert">
           <span>旅行プランの読み込みに失敗しました。</span>
           <Button
               :disabled="!canRetryPlan"
-              @click="retryPlan">
+              @click="retryPlan($event)">
             もう一度読み込む
           </Button>
         </div>
@@ -285,6 +320,7 @@ async function removeHighlight(index: number, event: MouseEvent): Promise<void> 
             <div class="field">
               <label for="edit-plan-title">プラン名</label>
               <input id="edit-plan-title"
+                     ref="titleInput"
                      v-model="form.title"
                      required
                      maxlength="80">
@@ -355,14 +391,16 @@ async function removeHighlight(index: number, event: MouseEvent): Promise<void> 
           </fieldset>
         </form>
         <div v-if="placeListQuery.isError.value"
+             ref="placesFailure"
              class="message message--error"
              role="alert">
           <span>場所の一覧を読み込めませんでした。入力を保持したまま再試行できます。</span>
           <Button
               :disabled="!canRetryPlaces"
-              @click="retryPlaces">場所をもう一度読み込む</Button>
+              @click="retryPlaces($event)">場所をもう一度読み込む</Button>
         </div>
         <TravelPlanVisitInput
+            ref="visitInput"
             v-if="hasPlan && placeListQuery.hasData.value"
             v-model="form.visits"
             :places="placeListQuery.data.value!"

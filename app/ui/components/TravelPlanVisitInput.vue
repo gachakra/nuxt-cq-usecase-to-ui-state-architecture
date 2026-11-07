@@ -43,13 +43,41 @@ const visitPlaces = computed(() => props.modelValue
     .map(visit => ({ id: visit.placeId, name: props.places.find(place => place.id === visit.placeId)?.name })))
 
 
-/* ===== Removal Focus ===== */
+/* ===== Focus Continuation ===== */
 
 const visitInput = ref<HTMLElement>()
 const visitList = ref<HTMLElement>()
 const visitSelect = ref<HTMLSelectElement>()
 const visitHeading = ref<HTMLElement>()
 let removalFocusIntent: { readonly trigger: HTMLElement } | undefined
+
+
+/**
+ * 親の局所Retry成功や行削除後に、追加操作を継続できる先へFocusを移す。
+ * 実候補が無い場合は見出しに戻し、Form値や通信には関与しない。
+ */
+function focusForAdding(options?: FocusOptions): void {
+
+  if (!props.canEdit
+      || !visitInput.value?.isConnected
+      || visitInput.value.closest('[inert]')) {
+    return
+  }
+
+  // Addは未選択ならdisabled。実候補を選べるSelect、候補0件なら見出しへ戻す。
+  const select = visitSelect.value
+  if (availablePlaces.value.length > 0
+      && select
+      && !select.disabled
+      && !select.closest('fieldset[disabled]')) {
+    select.focus(options)
+  }
+  else {
+    visitHeading.value?.focus(options)
+  }
+}
+
+defineExpose({ focusForAdding })
 
 
 /* ===== Actions ===== */
@@ -126,13 +154,7 @@ async function removeVisit(placeId: PlaceId, event: MouseEvent): Promise<void> {
     }
   }
 
-  // Addは未選択ならdisabled。実候補を選べるSelect、候補0件なら見出しへ戻す。
-  if (availablePlaces.value.length > 0 && visitSelect.value && !visitSelect.value.disabled) {
-    visitSelect.value.focus({ preventScroll: true })
-  }
-  else {
-    visitHeading.value?.focus({ preventScroll: true })
-  }
+  focusForAdding({ preventScroll: true })
 }
 
 </script>

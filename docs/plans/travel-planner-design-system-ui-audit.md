@@ -224,3 +224,31 @@ Designer が Slice 2 の production で観測したところ、Create の中間 
 production Chrome の遅延削除では、Find 完了、DOM 同期、native `close` 通知の後にも、閉じた自 Overlay の dialog に一時的に Focus が残った。Detail は `interactionReleased` を待ち、`ownsReleasedModalFocus()` で判定時点の自 dialog との一致を確認して次の操作先へ進む。別 Control や別 dialog へ移った場合はその Focus を保つ。Overlay が伝えるのは解除時機と現在の Focus の位置であり、移動先の Policy は行を所有する親に置く。
 
 先頭 / 中間 / 末尾 / 唯一行と残存値、入力手段、操作可否、遅延 Command / Find、削除失敗、Find failure、候補 error / 0、再 Pending、unmount と別 Focus は UI テストで組み合わせを確認する。最終候補の独立 Review と実 Browser 観測の結果は対象 SHA とともに PR Conversation に残す。局所 Retry 自体の完了後 Focus と Error / Loading の横断整合は Slice 4 の対象として区別する。
+
+### 9.4 Slice 4 — Error / Retry / Loading Consistency
+
+取得失敗の通知は Error Toast、表示を復旧するための操作は Inline Error の案内と既存の Refresh / Retry が担う。Command の失敗は Error Toast で伝え、入力や同じ操作から再開できる状態を保つ。初回取得と再取得は対象の Execution State から表示し、成功0件と未取得・失敗を区別する。
+
+| 画面 | Query の復旧経路 | 既存の操作と入力の扱い |
+| --- | --- | --- |
+| Plan List / Place List | Inline Error が右上の Refresh を案内 | 平常時と再試行で同じ Button を使用。成功0件の表示とは分ける |
+| Detail | Plan は右上の Refresh、候補 Place は訪問予定内の Retry | Plan と Place は別々に復旧。Visit Command 成功後の必須 Plan 再取得は継続する |
+| Budget | Inline Error が右上の Refresh を案内 | 編集中の見積・上限の入力を保持。Command の成否に応じた既存の Focus 制御を維持する |
+| Create | 候補 Place の Inline Error 内に Retry | 入力を保持して候補だけを再取得する。保存失敗でも入力を維持する |
+| Edit | Plan 初回取得と候補 Place の失敗それぞれに Retry | Plan の取得で編集を開始し、候補 Retry で編集途中の Plan を再初期化しない |
+
+Designer は、Create と Detail で候補 Place の再試行が成功すると起点が消え、Focus が BODY に残ることを実 Browser で確認した。Create では再失敗でも、元の DOM が消えて再描画された Retry に Focus が戻らなかった。Edit も Plan と候補 Place の Inline Error が復旧時に消える構造を持つ。Plan List / Budget の右上 Refresh は同じ Button が残り、復旧後も Focus を保った。この差に合わせ、常設 Refresh は維持し、消える局所 Retry にだけ継続先を与える。
+
+| 局所 Retry | 成功時の Keyboard Focus |
+| --- | --- |
+| Create / Edit / Detail の候補 Place | 実候補のある操作可能な Select。操作できる候補がなければ訪問予定の見出し |
+| Edit の Plan 初回取得 | プラン名の入力 |
+| Edit の候補 Place が復旧し、Plan は失敗中 | 訪問予定の入力がまだ表示できないため、既存の Plan Retry |
+
+再失敗時に起点が再描画される場合は、同じ意味の Retry を継続先とする。Page / Component が各操作の起点と移動先を持ち、全 Pending・Overlay の解除と DOM 同期後に有効な対象へ移す。Pointer 操作や別 Control へ移った利用者の Focus は尊重する。解除と DOM 同期を待つ部分は局所 Retry の UI helper が担い、取得する対象・再試行の可否・移動先は呼出元が決める。Query の key、初回取得、SSR / Hydration、Command の実行・完了、既存 Form の初期化と保存の契約は変更しない。
+
+Detail の候補0件は「追加できる場所はありません。」と表示する。候補0件だけでは全登録場所が既に追加済みか判定できないためである。Error Toast の Close は既存のライブラリと閉じる操作を保ち、44px の操作領域と Moss の Keyboard Focus を与える。通知の表示位置や寿命は維持し、狭幅で複数の通知が重なる場合の扱いは後続の評価候補とする。
+
+復旧時の操作先・再失敗・未保存入力・Pointer・読み込み中の操作抑止を関連テストと実 Browser で確認する。SSR 描画、production Browser の観測、支援技術の音声や実機入力の未確認事項は区別し、実行結果は対象 SHA とともに PR Conversation に記録する。
+
+本 PR では、保存済み SVG の画面適用、地域・場所との関連付け、Domain / HTTP 契約、Place 作成、Quick Create / Draft は扱わない。

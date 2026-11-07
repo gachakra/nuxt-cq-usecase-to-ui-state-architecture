@@ -289,6 +289,13 @@ Feedback ref 自体は禁止せず、今回不要になった ref と `onDataUpd
 Page の handler guard と Command 成功後の必須同期は区別し、後者を pending guard で捨てない。
 Create / Edit と Detail の Visits 領域に平常時の常設更新 UI は持たず、Visit Input の refresh props / emit も追加しない。Create / Edit の
 未知 Place の選択を暗黙に消去せず、利用者による明示削除後に保存を許す。
+
+Create / Edit と Detail の候補 Retry は、キーボード操作後に消える起点の Focus を継続する。
+候補が復旧したら実候補を選べる Select、候補0件なら訪問予定の見出し、再失敗なら描画された同じ意味の Retry へ移す。
+Edit の Plan が復旧したらプラン名の入力へ移す。Edit で候補だけ復旧して Plan が失敗中なら Plan Retry を案内する。
+移動先は各 Page / Component が決め、全 Pending と Overlay の操作解除、DOM 更新を待つ。
+ポインター操作や別の操作先へ移った場合は追加の Focus 移動を行わない。
+
 Query 再取得の通常入口は対象の `QueryExecution.refresh()`。`refreshNuxtData` / `app:data:refresh`
 の未使用経路への防御を各 Page に追加しない。例外が必要になれば key・発火元・Form 上書き方針を明示する。
 Nuxt の keyed state / dedupe、Command の invocation semantics は変更しない。
@@ -320,7 +327,8 @@ Full-screen は browser の native modal dialog で pointer / keyboard / focus �
 inactive / unmount で UI blocking を解除する。Operation の cancel / ordering / 多重実行は所有せず、
 既存の handler guard / `canSave` / Button `busy` を維持する。
 
-default slot の `interactionReleased` は DOM の操作解除を示す。初期 SSR では `active` に従い、
+default slot と明示公開した Component instance の `interactionReleased` は同じ DOM の操作解除を示す。
+初期 SSR では `active` に従い、
 開いた Full-screen modal は native `close` 通知と従来の Focus 復帰を経て解放済みになる。
 Scope 切替や再 open の間は実際の解放を待つ。Part は解除時機を伝え、継続する操作と移動先は caller が決める。
 `ownsReleasedModalFocus()` は判定時の active element を照合し、この Part 自身の解放済み dialog に Focus が残る場合を伝える。

@@ -287,6 +287,20 @@ a {
   width: 20px;
 }
 
+/* Toast の Close に他の操作と同じクリック領域と Keyboard Focus を与える。 */
+.Toastify__toast .Toastify__close-button {
+  border-radius: 8px;
+  display: inline-grid;
+  flex: 0 0 44px;
+  min-height: 44px;
+  place-items: center;
+}
+
+.Toastify__toast .Toastify__close-button:focus-visible {
+  outline: 2px solid var(--moss);
+  outline-offset: 2px;
+}
+
 .flow-strip {
   align-items: center;
   color: var(--ink-soft);

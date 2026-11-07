@@ -50,7 +50,7 @@ Page（Route 固有の UI / Orchestration）
 例：`Button.vue`、`RefreshButton.vue`（更新対象は caller が決める）、`RemoveItemButton.vue`（取り除く対象と処理は caller が決める）、`LoadingOverlay.vue`、`Modal.vue`、`Select.vue`、`TextInput.vue`。
 
 `LoadingOverlay` が内部で native dialog / focus / inert を管理しても、Part のままである。
-default slot の `interactionReleased` は DOM の操作解除を伝える。Full-screen は native `close` 通知と既存の Focus 復帰を経て解除を示し、その後の移動先は caller が所有する。
+default slot と明示公開した Component instance の `interactionReleased` は同じ DOM の操作解除を伝える。Full-screen は native `close` 通知と既存の Focus 復帰を経て解除を示し、その後の移動先は caller が所有する。
 `ownsReleasedModalFocus()` は判定時点で自身の解放済み dialog に Focus が残るかを伝える。
 
 `RemoveItemButton` は対象を含む label と disabled を受け、`type="button"` の操作から元の native click event を透過して通知する。
@@ -149,7 +149,7 @@ Detail は次の Ownership とする。
 
 1. Page 近傍の `useTravelPlanDetailPageModel` が、Plan Query / Place Query を同じ setup で独立して構築する。既存の Detail 専用 Query Key と SSR / Hydration の lifecycle を維持する。
 2. PageModel が Visit Add / Remove Command、Query failure / Command completion の Toast、成功後の必須 Plan refresh、候補 Place Retry と追加・削除それぞれの操作可否を所有する。Place の回復は Plan の成功を前提にせず、Plan と Place を個別に再試行できる。各 Command completion を UI selection の事情で捨てない。
-3. `TravelPlanVisits` は optional な登録済み `TravelPlanVisitWithPlace[]`、追加候補 / 操作可否 / Action、親が導出した全 Pending と Find failure、Overlay の `interactionReleased` と `ownsReleasedModalFocus()` を受け取る。選択と Keyboard 削除の Focus 意図を instance-local に保持し、追加成功時は当該 Action の結果から選択を解除する。削除後の Focus は Find / 全 Pending、native modal の操作解除、DOM 同期を待つ。自 Overlay の解放済み dialog に残る Focus は継続対象とし、Find 復旧先は Page へ依頼する。void Command の戻り値で成否を推測せず、Execution State を別 ref に複製しない。取得前の Plan を空 Visit 一覧として確定表示しない。
+3. `TravelPlanVisits` は optional な登録済み `TravelPlanVisitWithPlace[]`、追加候補 / 操作可否 / Action、親が導出した全 Pending と Find failure、Overlay の `interactionReleased` と `ownsReleasedModalFocus()` を受け取る。選択と Keyboard の削除・候補 Retry の Focus 意図を instance-local に保持し、追加成功時は当該 Action の結果から選択を解除する。削除後の Focus は Find / 全 Pending、native modal の操作解除、DOM 同期を待つ。自 Overlay の解放済み dialog に残る Focus は継続対象とし、Find 復旧先は Page へ依頼する。void Command の戻り値で成否を推測せず、Execution State を別 ref に複製しない。候補 Retry の Focus は結果に応じて候補選択・見出し・再試行へ継続する。取得前の Plan を空 Visit 一覧として確定表示しない。
 4. Context Presentation の **`TravelPlanDetailOverview`** が、状態ラベル・日付の表示表現と未取得時の空表現を pure companion で生成する。Page が Query data から computed で導出し、Details に渡す。Loading / Error は ViewModel で複製しない。
 5. **`TravelPlanDetails` / `TravelPlanVisits` の名称を維持する。** Page で兄弟領域として構成し、Details の Visits slot は持たない。Detail Container 全体を単一の `LoadingOverlay` で覆い、Plan / Place Query と Visit Add / Remove Command の進行中は同じ領域を `inert` にする。Home / Plan List / Places への退出リンクは Overlay の外側へ置く。Edit リンクは header 内（Overlay の内側）に保ち、Visit 専用 LoadingOverlay は設けない。
 6. 初回 Pending から両 Component の UI 構造を mount し、再取得時は既存 Data を表示したまま Overlay を利用する。初回と再取得で Loading 文言を分けず、Find の data / Error によって未取得・失敗と真の Visit 0件を区別する。候補 PlaceList failure でも Find の登録済み Visit の表示・削除を保ち、Select / Add だけを停止する。Loading / Error / Empty State を watcher から別 `ref` に保存しない。空表現のための Domain Entity / ID / status は生成しない。
@@ -163,6 +163,10 @@ Detail は次の Ownership とする。
 ### UI 専用の非描画 Support
 
 `app/ui/support/{feedback,formatters,navigation,interaction}/` は Toast API / adapter、表示 formatter、RouteName、native event の入力特性判定等の UI 専用非描画 module を所有する。`isKeyboardClick` は単一 event の detail / pointerType だけを扱い、global な入力状態や Focus Policy を持たない。Domain / UI に依存しない `app/support/` と区別する。
+`useKeyboardRetryFocus` は Create / Edit と Detail Visits の局所 Retry で、起点と再取得後の Focus 意図を呼出元ごとに保持し、Overlay の操作解除と DOM 更新を待つ。
+操作可否・再取得する Query・成否に対応する移動先は Page / Component に残し、Execution State の複製や global な入力状態を持たない。
+Create / Edit の `TravelPlanVisitInput` は実候補の選択と見出しへの Focus だけを公開し、候補取得の Action は Page が持つ。
+
 PageModel は Page の近傍、Parts / Components はそれぞれの UI directory に保ち、TypeScript file という理由だけで support へ移さない。Toast の injection / client-only 初期化・SSR fallback、Formatter の UTC 表示、named route の意味は移動前から維持する。
 
 ## 8. 曖昧さの扱い

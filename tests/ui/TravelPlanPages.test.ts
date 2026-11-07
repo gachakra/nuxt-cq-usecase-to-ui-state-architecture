@@ -269,6 +269,21 @@ function mountPage(page: Component): VueWrapper {
   return wrapper
 }
 
+function mountFocusPage(component: Component): VueWrapper {
+
+  const page = mountPage(component)
+  const host = document.createElement('div')
+  document.body.append(host)
+  host.append(page.element)
+  focusHosts.push(host)
+  return page
+}
+
+function focusAndKeyboardClick(button: HTMLButtonElement): void {
+  button.focus()
+  button.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }))
+}
+
 function findButton(page: VueWrapper, label: string) {
 
   const button = page.findAll<HTMLButtonElement>('button')
@@ -2135,11 +2150,7 @@ describe('行削除後の Keyboard Focus と Pointer 非奪取', () => {
       })))
     }
 
-    const page = mountPage(flow.component)
-    const host = document.createElement('div')
-    document.body.append(host)
-    host.append(page.element)
-    focusHosts.push(host)
+    const page = mountFocusPage(flow.component)
     await flushPromises()
     if (flow.mode === 'create') {
       await fillCreate(page)
@@ -2169,11 +2180,6 @@ describe('行削除後の Keyboard Focus と Pointer 非奪取', () => {
     ))
   }
 
-  function keyboardRemove(button: HTMLButtonElement): void {
-    button.focus()
-    button.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }))
-  }
-
   it.each(flows.flatMap(flow => [
     { ...flow, position: '先頭', count: 3, index: 0 },
     { ...flow, position: '中間', count: 3, index: 1 },
@@ -2181,7 +2187,7 @@ describe('行削除後の Keyboard Focus と Pointer 非奪取', () => {
     { ...flow, position: '唯一行', count: 1, index: 0 },
   ]))('$label / $position の削除後に次・前・追加先を選び、残る値を保持する', async (flow) => {
     const { page, highlights } = await mountRemovalPage(flow, flow.count)
-    keyboardRemove(removalButtons(page, flow.kind)[flow.index]!.element)
+    focusAndKeyboardClick(removalButtons(page, flow.kind)[flow.index]!.element)
     await flushPromises()
 
     const remaining = removalButtons(page, flow.kind)
@@ -2253,7 +2259,7 @@ describe('行削除後の Keyboard Focus と Pointer 非奪取', () => {
     const { page } = await mountRemovalPage(flow, 1)
     const outside = document.createElement('button')
     page.element.parentElement!.append(outside)
-    keyboardRemove(removalButtons(page, 'highlight')[0]!.element)
+    focusAndKeyboardClick(removalButtons(page, 'highlight')[0]!.element)
     outside.focus()
     await flushPromises()
     expect(removalButtons(page, 'highlight')).toHaveLength(0)
@@ -2264,7 +2270,7 @@ describe('行削除後の Keyboard Focus と Pointer 非奪取', () => {
     const { page } = await mountRemovalPage(flow, 1)
     const outside = document.createElement('button')
     page.element.parentElement!.append(outside)
-    keyboardRemove(removalButtons(page, 'highlight')[0]!.element)
+    focusAndKeyboardClick(removalButtons(page, 'highlight')[0]!.element)
     page.unmount()
     outside.focus()
     await flushPromises()
@@ -2283,7 +2289,7 @@ describe('行削除後の Keyboard Focus と Pointer 非奪取', () => {
     vi.mocked(repository.find).mockReturnValueOnce(refreshed.promise)
     const next = removalButtons(page, 'visit')[1]!.element
     const focus = vi.spyOn(next, 'focus')
-    keyboardRemove(removalButtons(page, 'visit')[0]!.element)
+    focusAndKeyboardClick(removalButtons(page, 'visit')[0]!.element)
     await flushPromises()
     expect(page.get<HTMLDialogElement>('dialog').element.open).toBe(true)
     expect(repository.find).toHaveBeenCalledTimes(1)
@@ -2312,7 +2318,7 @@ describe('行削除後の Keyboard Focus と Pointer 非奪取', () => {
     const dialog = page.get<HTMLDialogElement>('dialog').element
     vi.spyOn(dialog, 'close').mockImplementation(() => { dialog.open = false })
     const next = removalButtons(page, 'visit')[2]!.element
-    keyboardRemove(removalButtons(page, 'visit')[1]!.element)
+    focusAndKeyboardClick(removalButtons(page, 'visit')[1]!.element)
     await flushPromises()
     expect(dialog.open).toBe(true)
     // Happy DOMではshowModalの初期Focusが発生しないため、実機と同じ位置をfixtureに与える。
@@ -2349,7 +2355,7 @@ describe('行削除後の Keyboard Focus と Pointer 非奪取', () => {
     const failed = Promise.withResolvers<void>()
     vi.mocked(visitRepository.remove).mockReturnValueOnce(failed.promise)
     const remove = removalButtons(page, 'visit')[0]!.element
-    keyboardRemove(remove)
+    focusAndKeyboardClick(remove)
     await flushPromises()
     failed.reject(new Error('private delete failure'))
     await flushPromises()
@@ -2362,7 +2368,7 @@ describe('行削除後の Keyboard Focus と Pointer 非奪取', () => {
   it('Detailの削除後Find失敗は、候補Selectではなく既存Plan Refreshを復旧先にする', async () => {
     const { page } = await mountRemovalPage(flows[4], 1)
     vi.mocked(repository.find).mockRejectedValueOnce(new Error('private Find failure'))
-    keyboardRemove(removalButtons(page, 'visit')[0]!.element)
+    focusAndKeyboardClick(removalButtons(page, 'visit')[0]!.element)
     await flushPromises()
     expect(page.find('[role="alert"]').exists()).toBe(true)
     expect(document.activeElement).toBe(findButton(page, '旅行プランを更新').element)
@@ -2371,12 +2377,181 @@ describe('行削除後の Keyboard Focus と Pointer 非奪取', () => {
 
   it.each(['failure', 'empty'] as const)('Detailの候補 %s では最後の削除後にRetry / 見出しを選ぶ', async (state) => {
     const { page } = await mountRemovalPage(flows[4], 1, state)
-    keyboardRemove(removalButtons(page, 'visit')[0]!.element)
+    focusAndKeyboardClick(removalButtons(page, 'visit')[0]!.element)
     await flushPromises()
     const expected = state === 'failure'
         ? findButton(page, '場所をもう一度読み込む').element
         : page.get<HTMLElement>('#visit-title').element
     expect(document.activeElement).toBe(expected)
     expect(document.activeElement).not.toBe(findButton(page, '旅行プランを更新').element)
+  })
+})
+
+
+describe('局所 Retry 後の Keyboard Focus', () => {
+  const placesRetryLabel = '場所をもう一度読み込む'
+  const planRetryLabel = 'もう一度読み込む'
+
+  it.each([
+    { pageName: 'Create', component: CreatePage, title: '#create-plan-title', heading: '#visit-input-title' },
+    { pageName: 'Edit', component: EditPage, title: '#edit-plan-title', heading: '#visit-input-title' },
+    { pageName: 'Detail', component: DetailPage, title: undefined, heading: '#visit-title' },
+  ].flatMap(page => ['available', 'empty', 'failure'].map(result => ({ ...page, result }))))(
+      '$pageName の候補 Retry が $result の場合に移動先を選び、入力を保持する',
+      async ({ component, title, heading, result }) => {
+        vi.mocked(placeRepository.list).mockRejectedValueOnce(new Error('initial places failure'))
+        const page = mountFocusPage(component)
+        await flushPromises()
+        if (title) {
+          await page.get(title).setValue('未保存の旅行プラン')
+        }
+
+        const retry = Promise.withResolvers<readonly Place[]>()
+        vi.mocked(placeRepository.list).mockReturnValueOnce(retry.promise)
+        const trigger = findButton(page, placesRetryLabel).element
+        focusAndKeyboardClick(trigger)
+        await flushPromises()
+        expect(trigger.isConnected).toBe(false)
+        expect(page.get<HTMLDialogElement>('dialog').element.open).toBe(true)
+
+        if (result === 'failure') {
+          retry.reject(new Error('places retry failure'))
+        }
+        else {
+          retry.resolve(result === 'available' ? places : [])
+        }
+        await flushPromises()
+
+        let target: HTMLElement
+        if (result === 'failure') {
+          const replacement = findButton(page, placesRetryLabel).element
+          expect(replacement).not.toBe(trigger)
+          expect(replacement.disabled).toBe(false)
+          target = replacement
+        }
+        else {
+          target = page.get<HTMLElement>(result === 'available' ? '#visit-place' : heading).element
+          if (result === 'empty' && component === DetailPage) {
+            expect(page.text()).toContain('追加できる場所はありません。')
+          }
+        }
+
+        expect(page.get<HTMLDialogElement>('dialog').element.open).toBe(false)
+        expect(document.activeElement).toBe(target)
+        expect(placeRepository.list).toHaveBeenCalledTimes(2)
+        expect(repository.find).toHaveBeenCalledTimes(component === CreatePage ? 0 : 1)
+        if (title) {
+          expect(page.get<HTMLInputElement>(title).element.value).toBe('未保存の旅行プラン')
+        }
+      },
+  )
+
+  it.each(['success', 'failure'] as const)('Edit の Plan Retry が %s なら最初の入力 / 再描画した Retry に戻る', async (result) => {
+    vi.mocked(repository.find).mockRejectedValueOnce(new Error('initial plan failure'))
+    const page = mountFocusPage(EditPage)
+    await flushPromises()
+    const trigger = findButton(page, planRetryLabel).element
+    if (result === 'failure') {
+      vi.mocked(repository.find).mockRejectedValueOnce(new Error('plan retry failure'))
+    }
+
+    focusAndKeyboardClick(trigger)
+    await flushPromises()
+
+    if (result === 'failure') {
+      const replacement = findButton(page, planRetryLabel).element
+      expect(replacement).not.toBe(trigger)
+      expect(document.activeElement).toBe(replacement)
+    }
+    else {
+      const title = page.get<HTMLInputElement>('#edit-plan-title').element
+      expect(title.value).toBe('初期のプラン')
+      expect(title.disabled).toBe(false)
+      expect(title.closest('fieldset[disabled]')).toBeNull()
+      expect(document.activeElement).toBe(title)
+    }
+    expect(repository.find).toHaveBeenCalledTimes(2)
+    expect(placeRepository.list).toHaveBeenCalledOnce()
+  })
+
+  it('Edit は候補だけ回復した場合に、操作可能な Plan Retry を継続先にする', async () => {
+    vi.mocked(repository.find).mockRejectedValueOnce(new Error('plan failure'))
+    vi.mocked(placeRepository.list).mockRejectedValueOnce(new Error('places failure'))
+    const page = mountFocusPage(EditPage)
+    await flushPromises()
+
+    focusAndKeyboardClick(findButton(page, placesRetryLabel).element)
+    await flushPromises()
+
+    expect(document.activeElement).toBe(findButton(page, planRetryLabel).element)
+    expect(page.find('#visit-place').exists()).toBe(false)
+    expect(repository.find).toHaveBeenCalledOnce()
+  })
+
+  it.each(['own modal', 'other control'] as const)('Create の Retry は native close 後の %s から継続を判断する', async (focusOwner) => {
+    vi.mocked(placeRepository.list).mockRejectedValueOnce(new Error('initial places failure'))
+    const page = mountFocusPage(CreatePage)
+    await flushPromises()
+
+    const retry = Promise.withResolvers<readonly Place[]>()
+    vi.mocked(placeRepository.list).mockReturnValueOnce(retry.promise)
+    const dialog = page.get<HTMLDialogElement>('dialog').element
+    vi.spyOn(dialog, 'close').mockImplementation(() => { dialog.open = false })
+    focusAndKeyboardClick(findButton(page, placesRetryLabel).element)
+    await flushPromises()
+    dialog.focus()
+
+    retry.resolve(places)
+    await flushPromises()
+    expect(dialog.open).toBe(false)
+    expect(document.activeElement).toBe(dialog)
+
+    dialog.dispatchEvent(new Event('close'))
+    const expected = focusOwner === 'own modal'
+        ? page.get<HTMLElement>('#visit-place').element
+        : page.get<HTMLElement>('#create-plan-title').element
+    if (focusOwner === 'other control') {
+      expected.focus()
+    }
+    await flushPromises()
+    expect(document.activeElement).toBe(expected)
+  })
+
+  it('Detail の Pointer Retry は候補を取得し、Select へ追加の Focus を移さない', async () => {
+    vi.mocked(placeRepository.list).mockRejectedValueOnce(new Error('initial places failure'))
+    const page = mountFocusPage(DetailPage)
+    await flushPromises()
+
+    const trigger = findButton(page, placesRetryLabel).element
+    trigger.focus()
+    trigger.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))
+    await flushPromises()
+
+    const select = page.get<HTMLSelectElement>('#visit-place').element
+    expect(select.disabled).toBe(false)
+    expect(select.closest('fieldset[disabled]')).toBeNull()
+    expect(select.options).toHaveLength(places.length + 1)
+    expect(document.activeElement).not.toBe(select)
+    expect(placeRepository.list).toHaveBeenCalledTimes(2)
+  })
+
+  it('Create の Retry が解決する前に離脱した場合は、次の画面の操作を奪わない', async () => {
+    vi.mocked(placeRepository.list).mockRejectedValueOnce(new Error('initial places failure'))
+    const page = mountFocusPage(CreatePage)
+    await flushPromises()
+
+    const retry = Promise.withResolvers<readonly Place[]>()
+    vi.mocked(placeRepository.list).mockReturnValueOnce(retry.promise)
+    focusAndKeyboardClick(findButton(page, placesRetryLabel).element)
+    await flushPromises()
+    const host = page.element.parentElement!
+    page.unmount()
+    const nextPageControl = document.createElement('button')
+    host.append(nextPageControl)
+    nextPageControl.focus()
+
+    retry.resolve(places)
+    await flushPromises()
+    expect(document.activeElement).toBe(nextPageControl)
   })
 })

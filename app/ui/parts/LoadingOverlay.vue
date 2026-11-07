@@ -88,6 +88,8 @@ function ownsReleasedModalFocus(): boolean {
       && document.activeElement === ownedDialog
 }
 
+defineExpose({ interactionReleased, ownsReleasedModalFocus })
+
 function onDialogClose(): void {
   if (mounted && unreleasedModalCount.value > 0) {
     unreleasedModalCount.value--

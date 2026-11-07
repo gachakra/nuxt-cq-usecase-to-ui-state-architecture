@@ -8,6 +8,7 @@ import Button from '~/ui/parts/Button.vue'
 import { ButtonVariant } from '~/ui/parts/ButtonVariant'
 import RemoveItemButton from '~/ui/parts/RemoveItemButton.vue'
 import { isKeyboardClick } from '~/ui/support/interaction/isKeyboardClick'
+import { useKeyboardRetryFocus } from '~/ui/support/interaction/useKeyboardRetryFocus'
 
 
 /* ===== Types / Inputs ===== */
@@ -25,7 +26,7 @@ interface VisitRemovalFocusIntent {
 
 /**
  * Detail Page の訪問予定領域。表示用 data / availability / Action は親が所有する。
- * selectionとKeyboard削除のFocus意図をinstance-localに保持し、Query / Command / Toastは構築しない。
+ * selectionとKeyboard操作のFocus意図をinstance-localに保持し、Query / Command / Toastは構築しない。
  * 追加成功時の選択解除はその Action の結果に従い、失敗時は選択を維持する。
  */
 const props = withDefaults(defineProps<{
@@ -57,13 +58,14 @@ const selectedPlace = computed(() => props.availablePlaces
     .find(place => place.id === selectedPlaceId.value))
 
 
-/* ===== Removal Focus ===== */
+/* ===== Focus Continuation ===== */
 
 const visitsSection = ref<HTMLElement>()
 const visitList = ref<HTMLElement>()
 const visitHeading = ref<HTMLElement>()
 const visitSelect = ref<HTMLSelectElement>()
 const placesFailure = ref<HTMLElement>()
+const retryWithFocus = useKeyboardRetryFocus(() => props)
 // Query / Commandのstateではなく、利用者が継続したい削除操作の起点と行順だけを保持する。
 let removalFocusIntent: VisitRemovalFocusIntent | undefined
 
@@ -177,6 +179,32 @@ async function removeRegisteredVisit(visitId: TravelPlanVisitId, event: MouseEve
   await synchronizeRemovalFocus()
 }
 
+async function retryAvailablePlaces(event: MouseEvent): Promise<void> {
+
+  if (!props.canRetryPlaces) {
+    return
+  }
+
+  await retryWithFocus(event, props.retryPlaces, () => {
+    const select = visitSelect.value
+    if (props.hasPlaceError) {
+      if (props.canRetryPlaces) {
+        placesFailure.value?.querySelector<HTMLButtonElement>('button:not([disabled])')?.focus()
+      }
+    }
+    else if (props.canAddVisits
+        && props.availablePlaces.length > 0
+        && select
+        && !select.disabled
+        && !select.closest('fieldset[disabled]')) {
+      select.focus()
+    }
+    else {
+      visitHeading.value?.focus()
+    }
+  })
+}
+
 async function addSelectedVisit(): Promise<void> {
 
   const place = selectedPlace.value
@@ -215,7 +243,7 @@ async function addSelectedVisit(): Promise<void> {
       <span>追加候補の場所を読み込めませんでした。</span>
       <Button
           :disabled="!canRetryPlaces"
-          @click="retryPlaces"
+          @click="retryAvailablePlaces($event)"
       >
         場所をもう一度読み込む
       </Button>
@@ -270,7 +298,7 @@ async function addSelectedVisit(): Promise<void> {
           </option>
         </select>
         <p id="visit-add-help" class="plan-visits__help">追加・削除は、訪問予定にすぐ反映されます。</p>
-        <p v-if="canAddVisits && availablePlaces.length === 0">登録された場所はすべて訪問予定に追加されています。</p>
+        <p v-if="canAddVisits && availablePlaces.length === 0">追加できる場所はありません。</p>
         <Button
             type="submit"
             :variant="ButtonVariant.Secondary"
