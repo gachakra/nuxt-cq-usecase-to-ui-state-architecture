@@ -252,3 +252,37 @@ Detail の候補0件は「追加できる場所はありません。」と表示
 復旧時の操作先・再失敗・未保存入力・Pointer・読み込み中の操作抑止を関連テストと実 Browser で確認する。SSR 描画、production Browser の観測、支援技術の音声や実機入力の未確認事項は区別し、実行結果は対象 SHA とともに PR Conversation に記録する。
 
 本 PR では、保存済み SVG の画面適用、地域・場所との関連付け、Domain / HTTP 契約、Place 作成、Quick Create / Draft は扱わない。
+
+### 9.5 Slice 5 — Navigation / Cancel / Typography
+
+利用者から、詳細の右上から編集を開いたあと、未保存のまま戻る操作を左上で探す必要があるという指摘があった。変更前の production Chrome（1280px / 320px）では、詳細の編集 Link と編集の戻る Link の位置が離れ、作成・編集の Form 末尾にはキャンセルがなかった。320px の詳細上部では3本の Link が2行に折り返した。Header メニューは13.44pxで、対象6画面の汎用 H1 は Desktop 44.8px、320px で30.4pxだった。
+
+| 対象 | 採用した設計 | 比較した代替と理由 |
+| --- | --- | --- |
+| Header と親画面への戻り | Global Navigation は共通 Header に集約し、旅行プラン一覧本文の重複 Link は除く。詳細と予算の上部には既知の親 Route を示す「‹ …へ戻る」を各1本 | 同じ移動先の反復を減らし、Global と親への移動を区別する。履歴に依存すると直接開いた場合の戻り先が一定しない |
+| 場所一覧の成功0件 | 重複する上部 Link を除き、実在する Header の「旅行プラン一覧」と右上の更新を案内 | 空状態に同じ Link を足す案も比較した。短い画面では Header の操作を案内すれば次の行動を示せる |
+| 新規作成・編集 | 見出し付近は行き先つきキャンセル、Form 末尾はキャンセルと Primary の作成・保存を近接配置 | 上部だけだと長い Form の末尾から戻る必要があり、末尾だけだと編集を開いた位置から出口を探しにくい |
+| Typography | Header メニューは1rem。6画面の汎用 H1 は24〜36px。Home Hero と詳細のプラン名は維持 | 詳細のプラン名を H1 に昇格すると未取得・失敗時の見出しと既存の階層を組み直す必要がある。今回は汎用見出しの強さだけを調整する |
+
+Header の現在位置表示、44px の操作領域、Focus 表示、折返しを保つ。親への戻りとキャンセルは RouterLink を使う。
+キャンセルは Create から Plan List、Edit から同じ ID の Detail へ移動し、作成・更新を送信しない。
+上下のキャンセルは既存 LoadingOverlay の操作制限内に置く。離脱確認や dirty 追跡は導入しない。
+Create の Form 内 Submit、Edit の `form` 属性による Form 外 Submit、入力検証、保存失敗時の入力保持、成功後の遷移は維持する。
+
+[GOV.UK Back link](https://design-system.service.gov.uk/components/back-link/) は戻る操作を見つけやすい位置に置くことと行き先の説明、
+[GOV.UK Button](https://design-system.service.gov.uk/components/button/) は作成・保存を主操作として区別する判断の参考にした。
+既存の Michi の色・外観・構造を使用する。
+
+旅行プラン一覧本文の「場所の一覧を見る」と、その導線専用の計測は終了する。
+Header の「ホーム／旅行プラン一覧／場所の一覧」のクリックは行き先別の新しいイベントで記録する。
+旧イベントへ Header のクリックを混ぜると過去の集計と意味が変わるため、流用しない。
+ロゴのクリックは対象外。クリックは遷移完了・閲覧を表さず、Navigation は計測結果を待たない。
+計測の正式な契約は [Cross-Context Integration](../architecture/08-cross-context-integration.md#analytics-tracking分析対象の記録) を参照する。
+
+最終候補の production Chrome（1280px / 320px）では、Header 3リンクの遷移先・現在位置・16px の文字・44px の操作領域と、
+320px で横 Overflow がないことを確認した。汎用 H1 は36px / 24px。本文の重複 Link がなく、Place の成功0件は Header の実在する操作を案内した。
+320px で入力済みの Create 下部・Edit 上部のキャンセルを Keyboard で操作し、それぞれ一覧・同一 ID の詳細へ戻ることと、POST / PUT が発生しないことを確認した。
+
+Form と関連 Style が同一の計測追加前の候補では、上下両方のキャンセルと画面再訪、遅延中の操作抑止、保存の成功・失敗とリクエスト件数、
+長いプラン名、Place の失敗・復旧も観測した。実 Browser での Link 操作と、イベント名・送信抑止を確認する自動テストは区別する。
+他 Browser、実機の Touch、スクリーンリーダーの読み上げ、実 Browser での GTM 送信は未確認。対象 Revision と詳細は PR Conversation に記録する。

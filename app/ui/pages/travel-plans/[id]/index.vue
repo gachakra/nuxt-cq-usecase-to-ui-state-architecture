@@ -86,11 +86,10 @@ function focusPlanRecovery(): void {
 <template>
   <div class="page detail-page">
     <!-- Loading 中の操作は native modal の全画面 Overlay で止める。 -->
-    <nav class="detail-page__navigation" aria-label="旅行プラン詳細から移動">
-      <RouterLink class="ui-nav-link" :to="{ name: RouteName.Home }">次の旅へ戻る</RouterLink>
-      <RouterLink class="ui-nav-link" :to="{ name: RouteName.TravelPlanList }">旅行プラン一覧へ</RouterLink>
-      <RouterLink class="ui-nav-link" :to="{ name: RouteName.PlaceList }">場所の一覧を見る</RouterLink>
-    </nav>
+    <RouterLink class="ui-context-back" :to="{ name: RouteName.TravelPlanList }">
+      <span aria-hidden="true">‹</span>
+      旅行プラン一覧へ戻る
+    </RouterLink>
 
     <LoadingOverlay
         v-slot="{ interactionReleased, ownsReleasedModalFocus }"
@@ -172,12 +171,7 @@ function focusPlanRecovery(): void {
   padding: 32px 0 80px;
 }
 
-.detail-page__navigation {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-bottom: 24px;
-}
+.detail-page > .ui-context-back { margin-bottom: 24px; }
 
 .detail-page__heading {
   align-items: flex-start;
@@ -199,8 +193,9 @@ function focusPlanRecovery(): void {
 
 .detail-page__heading h1 {
   font-family: 'Noto Serif JP', serif;
-  font-size: clamp(1.9rem, 4vw, 2.8rem);
+  font-size: clamp(1.5rem, 3vw, 2.25rem);
   font-weight: 500;
+  line-height: 1.3;
   margin: 0;
   overflow-wrap: anywhere;
 }

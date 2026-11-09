@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { definePageMeta, useHead } from '#imports'
 import { computed } from 'vue'
-import { RouterLink } from 'vue-router'
 
 import { useTracking } from '~/contexts/Analytics/kernel/Tracking/useTracking'
 import { usePlaceListUseCase } from '~/contexts/TravelPlanner/kernel/Place/usecases/usePlaceListUseCase'
@@ -11,7 +10,6 @@ import LoadingOverlay from '~/ui/parts/LoadingOverlay.vue'
 import RefreshButton from '~/ui/parts/RefreshButton.vue'
 import { LoadingLabel } from '~/ui/support/feedback/LoadingLabel'
 import { Toast } from '~/ui/support/feedback/Toast'
-import { RouteName } from '~/ui/support/navigation/RouteName'
 
 
 /* ===== Meta ===== */
@@ -78,7 +76,6 @@ async function refreshPlaces(): Promise<void> {
 <template>
   <div class="page place-page">
     <LoadingOverlay :active="isPending" full-screen :label="LoadingLabel.PlaceFetch"/>
-    <RouterLink class="ui-nav-link" :to="{ name: RouteName.TravelPlanList }">旅行プラン一覧へ</RouterLink>
     <section
         class="workspace"
         aria-labelledby="place-list-title"
@@ -105,7 +102,7 @@ async function refreshPlaces(): Promise<void> {
       </div>
       <div v-if="isEmpty" class="place-empty">
         <h2>表示できる場所はありません</h2>
-        <p>右上の更新ボタンで一覧を再確認できます。旅行の計画は、上の「旅行プラン一覧へ」から続けられます。</p>
+        <p>右上の更新ボタンで一覧を再確認できます。ヘッダーの「旅行プラン一覧」から旅行の計画を続けられます。</p>
       </div>
       <ul v-if="places?.length"
           class="place-list"
@@ -135,8 +132,6 @@ async function refreshPlaces(): Promise<void> {
   padding: 32px 0 80px;
 }
 
-.place-page > .ui-nav-link { margin-bottom: 24px; }
-
 .workspace { padding: clamp(24px, 5vw, 48px); }
 
 .place-heading {
@@ -157,8 +152,9 @@ async function refreshPlaces(): Promise<void> {
 
 h1 {
   font-family: 'Noto Serif JP', serif;
-  font-size: clamp(1.9rem, 4vw, 2.8rem);
+  font-size: clamp(1.5rem, 3vw, 2.25rem);
   font-weight: 500;
+  line-height: 1.3;
   margin: 0;
   overflow-wrap: anywhere;
 }

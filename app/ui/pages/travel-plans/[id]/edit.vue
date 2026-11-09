@@ -283,21 +283,22 @@ async function removeHighlight(index: number, event: MouseEvent): Promise<void> 
       :label="loadingLabel"
   >
     <div class="page edit-page">
-      <RouterLink
-          class="ui-nav-link"
-          :to="{ name: RouteName.TravelPlanDetail, params: { id: planId } }"
-      >旅行プラン詳細へ戻る</RouterLink>
-
       <section
           class="workspace"
           aria-labelledby="edit-title"
           :aria-busy="isBusy">
-        <div class="section-heading">
+        <header class="form-page-heading">
           <div>
             <p class="kicker">PLAN YOUR JOURNEY</p>
             <h1 id="edit-title">旅行プランを編集</h1>
           </div>
-        </div>
+          <RouterLink
+              class="ui-nav-link"
+              :to="{ name: RouteName.TravelPlanDetail, params: { id: planId } }"
+          >
+            キャンセル（詳細へ戻る）
+          </RouterLink>
+        </header>
 
         <div v-if="planFindQuery.isError.value"
              ref="planFailure"
@@ -407,6 +408,10 @@ async function removeHighlight(index: number, event: MouseEvent): Promise<void> 
             :can-edit="canEditVisits"
         />
         <div class="edit-form__actions">
+          <RouterLink
+              class="ui-nav-link"
+              :to="{ name: RouteName.TravelPlanDetail, params: { id: planId } }"
+          >キャンセル</RouterLink>
           <Button
               type="submit"
               form="travel-plan-content-form"
@@ -425,22 +430,21 @@ async function removeHighlight(index: number, event: MouseEvent): Promise<void> 
   padding: 32px 0 80px;
 }
 
-.edit-page > a { margin-bottom: 24px; }
-
 .workspace {
   background: var(--paper);
   border-radius: 24px;
   padding: clamp(24px, 5vw, 48px);
 }
 
-.section-heading { margin-bottom: 32px; }
+.form-page-heading { margin-bottom: 32px; }
 
 .kicker { margin-bottom: 8px; }
 
 h1 {
   font-family: 'Noto Serif JP', serif;
-  font-size: clamp(1.9rem, 4vw, 2.8rem);
+  font-size: clamp(1.5rem, 3vw, 2.25rem);
   font-weight: 500;
+  line-height: 1.3;
   margin: 0;
   overflow-wrap: anywhere;
 }
@@ -528,6 +532,7 @@ h1 {
 .edit-form__highlight .field { flex: 1; }
 
 .edit-form__actions {
+  align-items: center;
   border-top: 1px solid var(--line);
   display: flex;
   flex-wrap: wrap;

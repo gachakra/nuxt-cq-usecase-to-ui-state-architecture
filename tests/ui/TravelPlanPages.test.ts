@@ -737,17 +737,6 @@ describe('TravelPlan List / Create Page', () => {
     expect(illustrations.map(image => image.attributes('alt'))).toEqual(['', '', '', ''])
   })
 
-  it('場所一覧リンクをクリックしたときだけ記録し、表示だけでは記録しない', async () => {
-    const page = mountPage(ListPage)
-    await flushPromises()
-    expect(recordTracking).not.toHaveBeenCalled()
-    const link = page.findAllComponents(RouterLinkStub)
-        .find(candidate => (candidate.props('to') as { name?: string }).name === 'place-list')
-    expect(link).toBeDefined()
-    await link!.trigger('click')
-    expect(recordTracking).toHaveBeenCalledExactlyOnceWith(TrackingEvent.PlaceListLinkClicked)
-  })
-
   it('List の失敗を安全に表示し、Retry 復旧後に Detail の named route を持つ', async () => {
     vi.mocked(repository.list).mockRejectedValueOnce(new Error('internal list failure'))
     const page = mountPage(ListPage)
@@ -927,6 +916,12 @@ describe('Create / Edit の native Form semantics', () => {
       await flushPromises()
       expect(nativeSubmit).toHaveBeenCalledOnce()
       expect(operation).toHaveBeenCalledOnce()
+      const cancelLinks = page.findAllComponents(RouterLinkStub).filter(link => link.text().startsWith('キャンセル'))
+      expect(cancelLinks).toHaveLength(2)
+      for (const link of cancelLinks) {
+        expect(link.element.closest('[inert]')).not.toBeNull()
+      }
+      expect(page.get<HTMLDialogElement>('dialog').element.open).toBe(true)
 
       // Pending中にnative submitが再発しても、Commandは二重に開始しない。
       form.element.requestSubmit(submit.element)
@@ -942,6 +937,50 @@ describe('Create / Edit の native Form semantics', () => {
     }
     finally {
       host.remove()
+    }
+  })
+
+  it.each([
+    { label: 'Create', component: CreatePage, formSelector: '.create-form', headerLabel: 'キャンセル（旅行プラン一覧へ戻る）' },
+    { label: 'Edit', component: EditPage, formSelector: '.edit-form', headerLabel: 'キャンセル（詳細へ戻る）' },
+  ])('$label の上下 Cancel は入力済み Form を送らず、既知の親画面へ移動する Link', async ({ component, formSelector, headerLabel }) => {
+    const page = mountFocusPage(component)
+    await flushPromises()
+    if (component === CreatePage) {
+      await fillCreate(page)
+    }
+    else {
+      await page.get('#edit-plan-title').setValue('保存しない変更')
+    }
+
+    const form = page.get<HTMLFormElement>(formSelector).element
+    const submit = page.get<HTMLButtonElement>('button[type="submit"]').element
+    const nativeSubmit = vi.fn()
+    form.addEventListener('submit', nativeSubmit)
+    expect(submit.disabled).toBe(false)
+
+    const cancelLinks = page.findAllComponents(RouterLinkStub).filter(link => link.text().startsWith('キャンセル'))
+    expect(cancelLinks.map(link => link.text())).toEqual([headerLabel, 'キャンセル'])
+    const [headerCancel, footerCancel] = cancelLinks
+    expect(headerCancel!.element.closest('header')).not.toBeNull()
+    const footerActions = submit.parentElement!
+    const actions = Array.from(footerActions.children)
+    expect(footerCancel!.element.parentElement).toBe(footerActions)
+    expect(actions.indexOf(footerCancel!.element)).toBeLessThan(actions.indexOf(submit))
+
+    const destination = component === CreatePage
+        ? { name: RouteName.TravelPlanList }
+        : { name: RouteName.TravelPlanDetail, params: { id: stored.id } }
+    for (const link of cancelLinks) {
+      expect(link.element.tagName).toBe('A')
+      expect(link.props('to')).toEqual(destination)
+      // RouterLinkStubではnamed routeとnative submitを確認し、実際の遷移はBrowserで確認する。
+      const anchor = link.element as HTMLAnchorElement
+      anchor.click()
+      await flushPromises()
+      expect(nativeSubmit).not.toHaveBeenCalled()
+      expect(repository.create).not.toHaveBeenCalled()
+      expect(repository.update).not.toHaveBeenCalled()
     }
   })
 })
@@ -979,23 +1018,31 @@ describe('共通の項目削除と内部 Navigation', () => {
     }
   })
 
-  it.each([
-    ['Home', HomePage], ['Plan List', ListPage], ['Place List', PlacePage],
-    ['Create', CreatePage], ['Edit', EditPage], ['Detail', DetailPage],
-  ] as const)('%s の通常 Navigation は枠付き Link と named route を保つ', async (_label, component) => {
-    const page = mountPage(component)
+  it('Plan List は Global Navigation を本文で重複させず、新規作成への操作を保つ', async () => {
+    const page = mountPage(ListPage)
     await flushPromises()
-    const links = page.findAllComponents(RouterLinkStub).filter(link => link.classes().includes('ui-nav-link'))
 
-    expect(links.length).toBeGreaterThan(0)
-    for (const link of links) {
-      expect(link.props('to')).toHaveProperty('name')
-      expect(link.text()).not.toMatch(/[←→↗]/)
-      expect(link.find('button').exists()).toBe(false)
-      if ((link.props('to') as { name: string }).name !== RouteName.TravelPlanCreate) {
-        expect(link.text()).not.toContain('+')
-      }
-    }
+    const routes = page.findAllComponents(RouterLinkStub).map(link => link.props('to'))
+    expect(routes).not.toContainEqual({ name: RouteName.Home })
+    expect(routes).not.toContainEqual({ name: RouteName.PlaceList })
+    expect(routes).toContainEqual({ name: RouteName.TravelPlanCreate })
+    expect(recordTracking).not.toHaveBeenCalled()
+  })
+
+  it('Detail の Contextual Back は親の Plan List だけを案内する', async () => {
+    const page = mountPage(DetailPage)
+    await flushPromises()
+
+    const links = page.findAllComponents(RouterLinkStub)
+    const routes = links.map(link => link.props('to'))
+    const back = links.filter(link => link.props('to').name === RouteName.TravelPlanList)
+    expect(back).toHaveLength(1)
+    expect(back[0]!.element.tagName).toBe('A')
+    expect(back[0]!.props('to')).toEqual({ name: RouteName.TravelPlanList })
+    expect(back[0]!.text()).toContain('旅行プラン一覧へ戻る')
+    expect(back[0]!.get('[aria-hidden="true"]').text()).toBe('‹')
+    expect(routes).not.toContainEqual({ name: RouteName.Home })
+    expect(routes).not.toContainEqual({ name: RouteName.PlaceList })
   })
 })
 
@@ -1542,13 +1589,9 @@ describe('Place 一覧と Detail の Visit composition', () => {
     expect(page.find('[role="alert"]').exists()).toBe(false)
     expect(page.text()).toContain('表示できる場所はありません')
     expect(page.text()).toContain('右上の更新ボタンで一覧を再確認できます。')
-    expect(page.text()).toContain('旅行の計画は、上の「旅行プラン一覧へ」から続けられます。')
+    expect(page.text()).toContain('ヘッダーの「旅行プラン一覧」から旅行の計画を続けられます。')
     expect(page.find('ul[aria-label="登録された場所"]').exists()).toBe(false)
-    const links = page.findAllComponents(RouterLinkStub)
-    expect(links).toHaveLength(1)
-    expect(links[0]!.element.tagName).toBe('A')
-    expect(links[0]!.text()).toBe('旅行プラン一覧へ')
-    expect(links[0]!.props('to')).toEqual({ name: RouteName.TravelPlanList })
+    expect(page.findAllComponents(RouterLinkStub)).toHaveLength(0)
     expect(notifications.error).toHaveBeenCalledOnce()
 
     // 成功0件の data が残っていても、再取得中の snapshot を Empty と表示しない。
@@ -1711,7 +1754,6 @@ describe('TravelPlan の実ページにおける取得・編集 lifecycle', () =
     expect(detail.get('#travel-plan-title').text()).toBe('初期のプラン')
     expect(detail.find('form.edit-form').exists()).toBe(false)
     expect(detail.find('form.visit-form').exists()).toBe(true)
-    expect(detail.getComponent(RouterLinkStub).props('to')).toEqual({ name: RouteName.Home })
     expect(detail.findAllComponents(RouterLinkStub).find(link => link.props('to').name === RouteName.TravelPlanEdit)!.props('to')).toEqual({
         name:   'travel-plan-edit',
         params: { id: '01a162e1-5b04-708d-b034-8f69ae651789' }
@@ -1759,18 +1801,13 @@ describe('TravelPlan の実ページにおける取得・編集 lifecycle', () =
     expect(repository.find).toHaveBeenNthCalledWith(2, TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651789'))
   })
 
-  it('Detail / Edit のリンクは検証済み ID を named route params に渡す', async () => {
+  it('Detail の Edit / Budget Link は検証済み ID を named route params に渡す', async () => {
     const detail = mountPage(DetailPage)
-    const edit = mountPage(EditPage)
     await flushPromises()
-    expect(detail.findAllComponents(RouterLinkStub).find(link => link.props('to').name === RouteName.TravelPlanEdit)!.props('to')).toEqual({
-        name:   'travel-plan-edit',
-        params: { id: stored.id }
-    })
-    expect(edit.getComponent(RouterLinkStub).props('to')).toEqual({
-        name:   'travel-plan-detail',
-        params: { id: stored.id }
-    })
+
+    const routes = detail.findAllComponents(RouterLinkStub).map(link => link.props('to'))
+    expect(routes).toContainEqual({ name: RouteName.TravelPlanEdit, params: { id: stored.id } })
+    expect(routes).toContainEqual({ name: RouteName.TravelPlanBudget, params: { id: stored.id } })
   })
 
   it('初期 Query data の undefined を blank Form に正規化し、取得 data から置換する', async () => {

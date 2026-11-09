@@ -115,12 +115,19 @@ Create / Detail / Edit / List等のPageは、**目的 → 主要操作 → 関�
 
 Design Systemの導入を理由に、巨大なToken Set / Component Libraryや全画面の一括リデザインを先行させません。既存の良い表現は残し、複数画面で意味的に同じと確認できたものから小さく統一します。継続的な改善・検証は§11〜12に従います。
 
-#### TravelPlanner で適用した操作表現（PR #77）
+#### TravelPlanner で適用した操作表現（PR #77 / #88）
 
-Home / List / Detail / Create / Edit / Budget / Place の内部遷移には、
-控えめな枠付きの `ui-nav-link` を使用する。通常の内部 Navigation はラベルで行き先を示す。
+アプリ全体の「ホーム／旅行プラン一覧／場所の一覧」は共通 Header に置く。
+Detail と Budget の親画面への戻りには、本文の上部に行き先を明示した控えめな Link を置く。
+この親への戻りに限り、ラベルの前に装飾の「‹」を添える。親は既知の Route で指定する。
+他の通常の内部 Navigation ではラベルで行き先を示し、主要・補助操作の Link には必要に応じて
+控えめな枠付きの `ui-nav-link` を使う。
 新規プラン作成への Link にだけ装飾の「＋」を添える。Home の広い Create Link は既存の「＋」を一つ使う。
 見た目を Button に近づけても、HTML / Router semantics は Link を維持する。
+
+Create / Edit のキャンセルは、画面の見出し付近と Form の終了地点から親 Route へ移動する Link とする。
+終了地点ではキャンセルの隣に Primary の作成・保存を置く。キャンセルは送信せず、
+未保存入力は Page からの離脱で破棄される。Pending 中は既存の LoadingOverlay が操作を止める。
 
 旅行プラン Card の「プランを開く ›」は既存のカード内リンク表現を維持し、
 一律の枠付きボタン化の対象にしない。プラン作成・保存の主要 Command は Primary Button とし、
@@ -237,7 +244,6 @@ flowchart TD
     C["Create"]
     D["Detail"]
     E["Edit"]
-    P["Place List"]
     B["Budget"]
 
     H -->|"新しいプランを作成"| C
@@ -246,18 +252,16 @@ flowchart TD
     L -->|"新規作成"| C
     L -->|"プラン選択"| D
     C -->|"作成成功"| D
-    C -->|"戻る"| L
+    C -->|"キャンセル（送信なし）"| L
     D -->|"編集"| E
     D -->|"予算・見積"| B
     B -->|"戻る"| D
     E -->|"保存成功"| D
-    E -->|"戻る"| D
-    D -->|"一覧へ"| L
-    L -->|"場所一覧"| P
-    P -->|"戻る"| L
+    E -->|"キャンセル（送信なし）"| D
+    D -->|"一覧へ戻る"| L
 ```
 
-**図の範囲:** 矢印はPage NavigationとCommand成功時のNavigationを示し、QueryのRetry、Detail内のVisit追加・削除、Error時の滞留、Form離脱確認は省略しています。`Create → Detail` と `Edit → Detail` はCommand成功後のNavigationです。**「戻る」は既存Linkの意味を記述したもので、未保存入力を破棄するCancel仕様を確定したものではありません。**
+**図の範囲:** 矢印はPage NavigationとCommand成功時のNavigationを示し、QueryのRetry、Detail内のVisit追加・削除、Error時の滞留、Form離脱確認は省略しています。`Create → Detail` と `Edit → Detail` はCommand成功後のNavigationです。キャンセルは既知の親 Route へ移動する Link で、未保存 Form を送信しません。Place List の共通 Header 経由の導線は図から省略しています。
 
 この導線を起点に、Navigation / Page Header / Action Priority / Back・Cancel・Save / Responsive / Focus等を実画面で監査します。将来の改善でFlowを変更した場合は、対応する図・本文・[UI Audit Plan](docs/plans/travel-planner-design-system-ui-audit.md)の判断を同期します。
 

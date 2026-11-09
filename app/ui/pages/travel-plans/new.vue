@@ -208,11 +208,17 @@ async function removeHighlight(index: number, event: MouseEvent): Promise<void> 
       :label="loadingLabel"
   >
     <div class="page create-page">
-      <RouterLink class="ui-nav-link" :to="{ name: RouteName.TravelPlanList }">旅行プラン一覧へ戻る</RouterLink>
       <section class="workspace" aria-labelledby="create-title">
-        <p class="kicker">A NEW JOURNEY</p>
-        <h1 id="create-title">旅行プランを作成</h1>
-        <p class="create-page__intro">旅の基本情報を入力してください。</p>
+        <header class="form-page-heading">
+          <div>
+            <p class="kicker">A NEW JOURNEY</p>
+            <h1 id="create-title">旅行プランを作成</h1>
+            <p class="create-page__intro">旅の基本情報を入力してください。</p>
+          </div>
+          <RouterLink class="ui-nav-link" :to="{ name: RouteName.TravelPlanList }">
+            キャンセル（旅行プラン一覧へ戻る）
+          </RouterLink>
+        </header>
         <form class="create-form" @submit.prevent="createPlan">
           <fieldset :disabled="!canEdit">
             <legend class="sr-only">新しい旅行プランの基本情報</legend>
@@ -300,6 +306,7 @@ async function removeHighlight(index: number, event: MouseEvent): Promise<void> 
               @visit-added="onVisitAdded"
           />
           <div class="create-form__actions">
+            <RouterLink class="ui-nav-link" :to="{ name: RouteName.TravelPlanList }">キャンセル</RouterLink>
             <Button
                 class="create-form__submit"
                 type="submit"
@@ -319,8 +326,6 @@ async function removeHighlight(index: number, event: MouseEvent): Promise<void> 
   padding: 32px 0 80px;
 }
 
-.create-page > .ui-nav-link { margin-bottom: 24px; }
-
 .workspace {
   padding: clamp(24px, 5vw, 48px);
   background: var(--paper);
@@ -329,8 +334,9 @@ async function removeHighlight(index: number, event: MouseEvent): Promise<void> 
 
 h1 {
   font-family: 'Noto Serif JP', serif;
-  font-size: clamp(1.9rem, 4vw, 2.8rem);
+  font-size: clamp(1.5rem, 3vw, 2.25rem);
   font-weight: 500;
+  line-height: 1.3;
   margin: 0;
   overflow-wrap: anywhere;
 }
@@ -361,6 +367,7 @@ h1 {
 .create-form { margin-top: 32px; }
 
 .create-form__actions {
+  align-items: center;
   border-top: 1px solid var(--line);
   display: flex;
   flex-wrap: wrap;

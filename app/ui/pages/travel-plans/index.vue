@@ -3,7 +3,6 @@ import { definePageMeta, useHead } from '#imports'
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 
-import { useTracking } from '~/contexts/Analytics/kernel/Tracking/useTracking'
 import { useTravelPlanListUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanListUseCase'
 import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
 import TravelPlanListCard from '~/ui/components/TravelPlanListCard.vue'
@@ -23,7 +22,6 @@ useHead({ title: '旅行プラン一覧 — Michi' })
 /* ===== Dependencies ===== */
 
 const toast = Toast.use()
-const tracking = useTracking()
 
 
 /* ===== Query Execution ===== */
@@ -71,14 +69,6 @@ async function refreshPlans(): Promise<void> {
 <template>
   <div class="page list-page">
     <LoadingOverlay :active="isPending" full-screen :label="LoadingLabel.TravelPlanFetch"/>
-    <nav class="list-navigation" aria-label="旅行プラン一覧から移動">
-      <RouterLink class="ui-nav-link" :to="{ name: RouteName.Home }">次の旅へ戻る</RouterLink>
-      <RouterLink
-          class="ui-nav-link"
-          :to="{ name: RouteName.PlaceList }"
-          @click="tracking.placeListLinkClicked()"
-      >場所の一覧を見る</RouterLink>
-    </nav>
     <section
         class="workspace"
         aria-labelledby="list-title"
@@ -127,19 +117,6 @@ async function refreshPlans(): Promise<void> {
   padding: 32px 0 80px;
 }
 
-.list-navigation {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-bottom: 24px;
-}
-
-.list-navigation a {
-  align-items: center;
-  display: inline-flex;
-  min-height: 44px;
-}
-
 .workspace {
   padding: clamp(24px, 5vw, 48px);
   background: var(--paper);
@@ -177,8 +154,9 @@ async function refreshPlans(): Promise<void> {
 
 h1 {
   font-family: 'Noto Serif JP', serif;
-  font-size: clamp(1.9rem, 4vw, 2.8rem);
+  font-size: clamp(1.5rem, 3vw, 2.25rem);
   font-weight: 500;
+  line-height: 1.3;
   margin: 0;
   overflow-wrap: anywhere;
 }

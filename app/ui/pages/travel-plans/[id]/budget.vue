@@ -147,9 +147,10 @@ async function confirmRemoval(id: CostEstimateId, event: Event): Promise<void> {
 <template>
   <div class="page budget-page">
     <RouterLink
-        class="ui-nav-link"
+        class="ui-context-back"
         :to="{ name: RouteName.TravelPlanDetail, params: { id: planId } }"
     >
+      <span aria-hidden="true">‹</span>
       旅行プラン詳細へ戻る
     </RouterLink>
 
@@ -366,7 +367,7 @@ async function confirmRemoval(id: CostEstimateId, event: Event): Promise<void> {
   padding: 32px 0 80px;
 }
 
-.budget-page > a { margin-bottom: 24px; }
+.budget-page > .ui-context-back { margin-bottom: 24px; }
 
 .budget-page__content {
   background: var(--paper);
@@ -395,8 +396,9 @@ async function confirmRemoval(id: CostEstimateId, event: Event): Promise<void> {
 
 .budget-page h1 {
   font-family: 'Noto Serif JP', serif;
-  font-size: clamp(1.9rem, 4vw, 2.8rem);
+  font-size: clamp(1.5rem, 3vw, 2.25rem);
   font-weight: 500;
+  line-height: 1.3;
   margin: 0;
   overflow-wrap: anywhere;
 }
