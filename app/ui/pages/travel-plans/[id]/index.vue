@@ -85,12 +85,6 @@ function focusPlanRecovery(): void {
 
 <template>
   <div class="page detail-page">
-    <!-- Loading 中の操作は native modal の全画面 Overlay で止める。 -->
-    <RouterLink class="ui-context-back" :to="{ name: RouteName.TravelPlanList }">
-      <span aria-hidden="true">‹</span>
-      旅行プラン一覧へ戻る
-    </RouterLink>
-
     <LoadingOverlay
         v-slot="{ interactionReleased, ownsReleasedModalFocus }"
         class="detail-page__content"
@@ -170,8 +164,6 @@ function focusPlanRecovery(): void {
   max-width: 1000px;
   padding: 32px 0 80px;
 }
-
-.detail-page > .ui-context-back { margin-bottom: 24px; }
 
 .detail-page__heading {
   align-items: flex-start;

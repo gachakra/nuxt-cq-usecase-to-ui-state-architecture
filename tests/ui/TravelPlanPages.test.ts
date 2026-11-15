@@ -860,10 +860,12 @@ async function fillCreate(page: VueWrapper): Promise<void> {
 }
 
 describe('Create / Edit の native Form semantics', () => {
-  it.each([
-    { label: 'Create', component: CreatePage, prefix: 'create', formSelector: '.create-form' },
-    { label: 'Edit', component: EditPage, prefix: 'edit', formSelector: '.edit-form' },
-  ])('$label の Label / Group と Submit の Form owner を保ち、一回だけ保存する', async ({ component, prefix, formSelector }) => {
+  const forms = [
+    { label: 'Create', component: CreatePage, prefix: 'create', formSelector: '.create-form', stopLabel: '作成をやめる' },
+    { label: 'Edit', component: EditPage, prefix: 'edit', formSelector: '.edit-form', stopLabel: '編集をやめる' },
+  ]
+
+  it.each(forms)('$label の Label / Group と Submit の Form owner を保ち、一回だけ保存する', async ({ component, prefix, formSelector, stopLabel }) => {
     const page = mountPage(component)
     // form属性とlabel.controlの参照解決には、実際のDocument内の関連を使う。
     const host = document.createElement('div')
@@ -916,7 +918,7 @@ describe('Create / Edit の native Form semantics', () => {
       await flushPromises()
       expect(nativeSubmit).toHaveBeenCalledOnce()
       expect(operation).toHaveBeenCalledOnce()
-      const cancelLinks = page.findAllComponents(RouterLinkStub).filter(link => link.text().startsWith('キャンセル'))
+      const cancelLinks = page.findAllComponents(RouterLinkStub).filter(link => link.text() === stopLabel)
       expect(cancelLinks).toHaveLength(2)
       for (const link of cancelLinks) {
         expect(link.element.closest('[inert]')).not.toBeNull()
@@ -940,10 +942,7 @@ describe('Create / Edit の native Form semantics', () => {
     }
   })
 
-  it.each([
-    { label: 'Create', component: CreatePage, formSelector: '.create-form', headerLabel: 'キャンセル（旅行プラン一覧へ戻る）' },
-    { label: 'Edit', component: EditPage, formSelector: '.edit-form', headerLabel: 'キャンセル（詳細へ戻る）' },
-  ])('$label の上下 Cancel は入力済み Form を送らず、既知の親画面へ移動する Link', async ({ component, formSelector, headerLabel }) => {
+  it.each(forms)('$label の上下の中止 Link は入力済み Form を送らず、既知の親画面を指す', async ({ component, formSelector, stopLabel }) => {
     const page = mountFocusPage(component)
     await flushPromises()
     if (component === CreatePage) {
@@ -959,8 +958,8 @@ describe('Create / Edit の native Form semantics', () => {
     form.addEventListener('submit', nativeSubmit)
     expect(submit.disabled).toBe(false)
 
-    const cancelLinks = page.findAllComponents(RouterLinkStub).filter(link => link.text().startsWith('キャンセル'))
-    expect(cancelLinks.map(link => link.text())).toEqual([headerLabel, 'キャンセル'])
+    const cancelLinks = page.findAllComponents(RouterLinkStub).filter(link => link.text() === stopLabel)
+    expect(cancelLinks).toHaveLength(2)
     const [headerCancel, footerCancel] = cancelLinks
     expect(headerCancel!.element.closest('header')).not.toBeNull()
     const footerActions = submit.parentElement!
@@ -1029,20 +1028,17 @@ describe('共通の項目削除と内部 Navigation', () => {
     expect(recordTracking).not.toHaveBeenCalled()
   })
 
-  it('Detail の Contextual Back は親の Plan List だけを案内する', async () => {
+  it('Detail は Global Navigation を本文で重複させず、プラン固有の操作を保つ', async () => {
     const page = mountPage(DetailPage)
     await flushPromises()
 
     const links = page.findAllComponents(RouterLinkStub)
     const routes = links.map(link => link.props('to'))
-    const back = links.filter(link => link.props('to').name === RouteName.TravelPlanList)
-    expect(back).toHaveLength(1)
-    expect(back[0]!.element.tagName).toBe('A')
-    expect(back[0]!.props('to')).toEqual({ name: RouteName.TravelPlanList })
-    expect(back[0]!.text()).toContain('旅行プラン一覧へ戻る')
-    expect(back[0]!.get('[aria-hidden="true"]').text()).toBe('‹')
+    expect(routes).not.toContainEqual({ name: RouteName.TravelPlanList })
     expect(routes).not.toContainEqual({ name: RouteName.Home })
     expect(routes).not.toContainEqual({ name: RouteName.PlaceList })
+    expect(links.map(link => link.text())).toEqual(expect.arrayContaining(['編集する', '見積・予算を管理']))
+    expect(findButton(page, '旅行プランを更新').element.disabled).toBe(false)
   })
 })
 

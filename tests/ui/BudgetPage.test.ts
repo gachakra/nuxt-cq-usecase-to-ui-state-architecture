@@ -174,14 +174,28 @@ function button(page: VueWrapper, text: string) {
 }
 
 describe('Budget Page', () => {
-  it('Contextual Back は同じ ID の Detail に戻る', async () => {
-    const page = await mountPage()
-    const link = page.getComponent(RouterLinkStub)
+  it('カード見出しのプラン詳細 Link は同じ ID を使い、再取得中は Overlay で操作を止める', async () => {
+    const page = await mountPage(true)
+    const heading = page.get('section[aria-labelledby="budget-page-title"] header')
+    const link = heading.getComponent(RouterLinkStub)
 
+    expect(page.findAllComponents(RouterLinkStub)).toHaveLength(1)
     expect(link.element.tagName).toBe('A')
     expect(link.props('to')).toEqual({ name: 'travel-plan-detail', params: { id: planId } })
-    expect(link.text()).toContain('旅行プラン詳細へ戻る')
-    expect(link.get('[aria-hidden="true"]').text()).toBe('‹')
+    expect(link.text()).toBe('プラン詳細')
+    expect(link.element.closest('[inert]')).toBeNull()
+
+    const refresh = Promise.withResolvers<BudgetOverview>()
+    operations.find.mockReturnValueOnce(refresh.promise)
+    await page.get('button[aria-label="見積・予算を更新"]').trigger('click')
+    await flushPromises()
+    expect(page.get<HTMLDialogElement>('dialog').element.open).toBe(true)
+    expect(link.element.closest('[inert]')).not.toBeNull()
+
+    refresh.resolve(snapshot)
+    await flushPromises()
+    expect(page.get<HTMLDialogElement>('dialog').element.open).toBe(false)
+    expect(link.element.closest('[inert]')).toBeNull()
   })
 
   it('separates the Query lifecycle of different Plans', async () => {

@@ -227,24 +227,6 @@ a {
   color: var(--ink);
 }
 
-.ui-context-back {
-  align-items: center;
-  border-radius: 8px;
-  color: var(--moss-dark);
-  display: inline-flex;
-  font-size: 0.84rem;
-  font-weight: 600;
-  gap: 6px;
-  line-height: 1.35;
-  min-height: 44px;
-  padding: 4px 6px;
-  text-decoration: underline;
-  text-underline-offset: 0.22em;
-}
-
-.ui-context-back:hover { background: var(--paper-deep); }
-
-.ui-context-back:focus-visible,
 .ui-nav-link:focus-visible,
 .ui-button:focus-visible {
   outline: 2px solid var(--moss);

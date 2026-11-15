@@ -296,7 +296,7 @@ async function removeHighlight(index: number, event: MouseEvent): Promise<void> 
               class="ui-nav-link"
               :to="{ name: RouteName.TravelPlanDetail, params: { id: planId } }"
           >
-            キャンセル（詳細へ戻る）
+            編集をやめる
           </RouterLink>
         </header>
 
@@ -411,7 +411,7 @@ async function removeHighlight(index: number, event: MouseEvent): Promise<void> 
           <RouterLink
               class="ui-nav-link"
               :to="{ name: RouteName.TravelPlanDetail, params: { id: planId } }"
-          >キャンセル</RouterLink>
+          >編集をやめる</RouterLink>
           <Button
               type="submit"
               form="travel-plan-content-form"

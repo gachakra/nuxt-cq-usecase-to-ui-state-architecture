@@ -216,7 +216,7 @@ async function removeHighlight(index: number, event: MouseEvent): Promise<void> 
             <p class="create-page__intro">旅の基本情報を入力してください。</p>
           </div>
           <RouterLink class="ui-nav-link" :to="{ name: RouteName.TravelPlanList }">
-            キャンセル（旅行プラン一覧へ戻る）
+            作成をやめる
           </RouterLink>
         </header>
         <form class="create-form" @submit.prevent="createPlan">
@@ -306,7 +306,7 @@ async function removeHighlight(index: number, event: MouseEvent): Promise<void> 
               @visit-added="onVisitAdded"
           />
           <div class="create-form__actions">
-            <RouterLink class="ui-nav-link" :to="{ name: RouteName.TravelPlanList }">キャンセル</RouterLink>
+            <RouterLink class="ui-nav-link" :to="{ name: RouteName.TravelPlanList }">作成をやめる</RouterLink>
             <Button
                 class="create-form__submit"
                 type="submit"

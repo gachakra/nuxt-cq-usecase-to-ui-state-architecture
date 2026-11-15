@@ -259,19 +259,19 @@ Detail の候補0件は「追加できる場所はありません。」と表示
 
 | 対象 | 採用した設計 | 比較した代替と理由 |
 | --- | --- | --- |
-| Header と親画面への戻り | Global Navigation は共通 Header に集約し、旅行プラン一覧本文の重複 Link は除く。詳細と予算の上部には既知の親 Route を示す「‹ …へ戻る」を各1本 | 同じ移動先の反復を減らし、Global と親への移動を区別する。履歴に依存すると直接開いた場合の戻り先が一定しない |
+| 全体 Navigation | Home / Plan List / Place List は共通 Header に集約する。Detail 本文の一覧 Link も撤去する | 初回 Slice 5 の Detail 本文にも一覧 Link があり、実画面で Header と重複していたため一本化した |
+| Budget の関連画面 | カード内の見出し付近に「プラン詳細」を置き、同じ Plan ID の Detail へ移動する | 行き先を示す Link なら、予算へ直接アクセスした場合にも操作の意味が通じる |
 | 場所一覧の成功0件 | 重複する上部 Link を除き、実在する Header の「旅行プラン一覧」と右上の更新を案内 | 空状態に同じ Link を足す案も比較した。短い画面では Header の操作を案内すれば次の行動を示せる |
-| 新規作成・編集 | 見出し付近は行き先つきキャンセル、Form 末尾はキャンセルと Primary の作成・保存を近接配置 | 上部だけだと長い Form の末尾から戻る必要があり、末尾だけだと編集を開いた位置から出口を探しにくい |
+| 新規作成・編集 | 見出し付近と Form 末尾で「作成をやめる」「編集をやめる」に統一し、末尾には Primary の作成・保存を隣に置く | 括弧付きの行き先はラベルを長くし、「破棄する」はプラン自体の削除と紛らわしい。上下配置は長い Form の両端から中止できるよう維持する |
 | Typography | Header メニューは1rem。6画面の汎用 H1 は24〜36px。Home Hero と詳細のプラン名は維持 | 詳細のプラン名を H1 に昇格すると未取得・失敗時の見出しと既存の階層を組み直す必要がある。今回は汎用見出しの強さだけを調整する |
 
-Header の現在位置表示、44px の操作領域、Focus 表示、折返しを保つ。親への戻りとキャンセルは RouterLink を使う。
-キャンセルは Create から Plan List、Edit から同じ ID の Detail へ移動し、作成・更新を送信しない。
-上下のキャンセルは既存 LoadingOverlay の操作制限内に置く。離脱確認や dirty 追跡は導入しない。
+Header の現在位置表示、44px の操作領域、Focus 表示、折返しを保つ。関連画面への移動と作成・編集の中止は RouterLink を使う。
+中止は Create から Plan List、Edit から同じ ID の Detail へ移動し、作成・更新を送信しない。
+上下の中止 Link と Budget の「プラン詳細」は既存 LoadingOverlay の操作制限内に置く。
 Create の Form 内 Submit、Edit の `form` 属性による Form 外 Submit、入力検証、保存失敗時の入力保持、成功後の遷移は維持する。
 
-[GOV.UK Back link](https://design-system.service.gov.uk/components/back-link/) は戻る操作を見つけやすい位置に置くことと行き先の説明、
-[GOV.UK Button](https://design-system.service.gov.uk/components/button/) は作成・保存を主操作として区別する判断の参考にした。
-既存の Michi の色・外観・構造を使用する。
+作成・保存を主操作として区別する判断には [GOV.UK Button](https://design-system.service.gov.uk/components/button/) を参照した。
+既存の Michi の色・外観・構造を使い、関連画面への Link は予算や見積の実行操作より控えめに置く。
 
 旅行プラン一覧本文の「場所の一覧を見る」と、その導線専用の計測は終了する。
 Header の「ホーム／旅行プラン一覧／場所の一覧」のクリックは行き先別の新しいイベントで記録する。
@@ -279,10 +279,10 @@ Header の「ホーム／旅行プラン一覧／場所の一覧」のクリッ�
 ロゴのクリックは対象外。クリックは遷移完了・閲覧を表さず、Navigation は計測結果を待たない。
 計測の正式な契約は [Cross-Context Integration](../architecture/08-cross-context-integration.md#analytics-tracking分析対象の記録) を参照する。
 
-最終候補の production Chrome（1280px / 320px）では、Header 3リンクの遷移先・現在位置・16px の文字・44px の操作領域と、
+初回 Slice 5（`54d4ef9`）の production Chrome（1280px / 320px）では、Header 3リンクの遷移先・現在位置・16px の文字・44px の操作領域と、
 320px で横 Overflow がないことを確認した。汎用 H1 は36px / 24px。本文の重複 Link がなく、Place の成功0件は Header の実在する操作を案内した。
 320px で入力済みの Create 下部・Edit 上部のキャンセルを Keyboard で操作し、それぞれ一覧・同一 ID の詳細へ戻ることと、POST / PUT が発生しないことを確認した。
 
 Form と関連 Style が同一の計測追加前の候補では、上下両方のキャンセルと画面再訪、遅延中の操作抑止、保存の成功・失敗とリクエスト件数、
 長いプラン名、Place の失敗・復旧も観測した。実 Browser での Link 操作と、イベント名・送信抑止を確認する自動テストは区別する。
-他 Browser、実機の Touch、スクリーンリーダーの読み上げ、実 Browser での GTM 送信は未確認。対象 Revision と詳細は PR Conversation に記録する。
+他 Browser、実機の Touch、スクリーンリーダーの読み上げ、実 Browser での GTM 送信は未確認。追修正後の実測と検証結果は対象 Revision を明記して PR Conversation に記録する。

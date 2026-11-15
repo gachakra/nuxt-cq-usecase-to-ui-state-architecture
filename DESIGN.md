@@ -117,17 +117,19 @@ Design Systemの導入を理由に、巨大なToken Set / Component Libraryや�
 
 #### TravelPlanner で適用した操作表現（PR #77 / #88）
 
-アプリ全体の「ホーム／旅行プラン一覧／場所の一覧」は共通 Header に置く。
-Detail と Budget の親画面への戻りには、本文の上部に行き先を明示した控えめな Link を置く。
-この親への戻りに限り、ラベルの前に装飾の「‹」を添える。親は既知の Route で指定する。
-他の通常の内部 Navigation ではラベルで行き先を示し、主要・補助操作の Link には必要に応じて
+アプリ全体の「ホーム／旅行プラン一覧／場所の一覧」は共通 Header に集約する。
+Detail 本文には同じ旅行プランの編集と見積・予算への Link を置く。
+Budget はカードの見出し付近に「プラン詳細」を置き、現在の Plan ID で同じプランの詳細へ切り替える。
+関連画面の Link は、見積・保存・更新などの実行操作と視覚的に区別する。
+通常の内部 Navigation ではラベルで行き先を示し、主要・補助操作の Link には必要に応じて
 控えめな枠付きの `ui-nav-link` を使う。
 新規プラン作成への Link にだけ装飾の「＋」を添える。Home の広い Create Link は既存の「＋」を一つ使う。
 見た目を Button に近づけても、HTML / Router semantics は Link を維持する。
 
-Create / Edit のキャンセルは、画面の見出し付近と Form の終了地点から親 Route へ移動する Link とする。
-終了地点ではキャンセルの隣に Primary の作成・保存を置く。キャンセルは送信せず、
-未保存入力は Page からの離脱で破棄される。Pending 中は既存の LoadingOverlay が操作を止める。
+Create は「作成をやめる」、Edit は「編集をやめる」を、見出し付近と Form の終了地点に置く。
+終了地点では中止 Link の隣に Primary の作成・保存を置く。
+Create は一覧へ、Edit は同じ Plan ID の詳細へ移動する。未保存入力は送信せず Page からの離脱で破棄される。
+Pending 中は既存の LoadingOverlay が操作を止める。
 
 旅行プラン Card の「プランを開く ›」は既存のカード内リンク表現を維持し、
 一律の枠付きボタン化の対象にしない。プラン作成・保存の主要 Command は Primary Button とし、
@@ -252,16 +254,15 @@ flowchart TD
     L -->|"新規作成"| C
     L -->|"プラン選択"| D
     C -->|"作成成功"| D
-    C -->|"キャンセル（送信なし）"| L
+    C -->|"作成をやめる"| L
     D -->|"編集"| E
     D -->|"予算・見積"| B
-    B -->|"戻る"| D
+    B -->|"プラン詳細"| D
     E -->|"保存成功"| D
-    E -->|"キャンセル（送信なし）"| D
-    D -->|"一覧へ戻る"| L
+    E -->|"編集をやめる"| D
 ```
 
-**図の範囲:** 矢印はPage NavigationとCommand成功時のNavigationを示し、QueryのRetry、Detail内のVisit追加・削除、Error時の滞留、Form離脱確認は省略しています。`Create → Detail` と `Edit → Detail` はCommand成功後のNavigationです。キャンセルは既知の親 Route へ移動する Link で、未保存 Form を送信しません。Place List の共通 Header 経由の導線は図から省略しています。
+矢印は本文の Navigation と Command 成功時の遷移を示します。共通 Header、Retry、Detail 内の Visit 操作は省略しています。作成・保存成功時は Detail へ遷移します。作成・編集をやめる Link は未保存 Form を送信せず、Budget の「プラン詳細」は同じ Plan ID の Detail を開きます。
 
 この導線を起点に、Navigation / Page Header / Action Priority / Back・Cancel・Save / Responsive / Focus等を実画面で監査します。将来の改善でFlowを変更した場合は、対応する図・本文・[UI Audit Plan](docs/plans/travel-planner-design-system-ui-audit.md)の判断を同期します。
 

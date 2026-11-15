@@ -146,14 +146,6 @@ async function confirmRemoval(id: CostEstimateId, event: Event): Promise<void> {
 
 <template>
   <div class="page budget-page">
-    <RouterLink
-        class="ui-context-back"
-        :to="{ name: RouteName.TravelPlanDetail, params: { id: planId } }"
-    >
-      <span aria-hidden="true">‹</span>
-      旅行プラン詳細へ戻る
-    </RouterLink>
-
     <LoadingOverlay
         class="budget-page__content"
         :active="isBudgetPending"
@@ -162,17 +154,23 @@ async function confirmRemoval(id: CostEstimateId, event: Event): Promise<void> {
     >
       <section aria-labelledby="budget-page-title">
         <header class="budget-page__heading">
-          <div>
+          <div class="budget-page__title">
             <p class="kicker">PLAN YOUR BUDGET</p>
             <h1 id="budget-page-title">見積・予算を管理</h1>
             <p v-if="overview" class="budget-page__plan-name">{{ overview.plan.title }}</p>
           </div>
-          <RefreshButton
-              label="見積・予算を更新"
-              :disabled="!canRefresh"
-              :busy="budgetOverviewQuery.isPending.value"
-              @click="refreshOverview"
-          />
+          <div class="budget-page__heading-actions">
+            <RouterLink
+                class="ui-nav-link"
+                :to="{ name: RouteName.TravelPlanDetail, params: { id: planId } }"
+            >プラン詳細</RouterLink>
+            <RefreshButton
+                label="見積・予算を更新"
+                :disabled="!canRefresh"
+                :busy="budgetOverviewQuery.isPending.value"
+                @click="refreshOverview"
+            />
+          </div>
         </header>
 
         <div v-if="budgetOverviewQuery.isError.value"
@@ -367,8 +365,6 @@ async function confirmRemoval(id: CostEstimateId, event: Event): Promise<void> {
   padding: 32px 0 80px;
 }
 
-.budget-page > .ui-context-back { margin-bottom: 24px; }
-
 .budget-page__content {
   background: var(--paper);
   border: 1px solid var(--line);
@@ -385,12 +381,20 @@ async function confirmRemoval(id: CostEstimateId, event: Event): Promise<void> {
   margin-bottom: 24px;
 }
 
-.budget-page__heading > div {
+.budget-page__title {
   flex: 1 1 240px;
   min-width: 0;
 }
 
-.budget-page__heading > .refresh-button { margin-left: auto; }
+.budget-page__heading-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: flex-end;
+  margin-left: auto;
+  max-width: 100%;
+}
 
 .budget-page__heading .kicker { margin-bottom: 8px; }
 
