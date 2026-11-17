@@ -58,74 +58,74 @@ npm run dev
 <script setup lang="ts">
 
 
-  /* ===== Inputs ===== */
+/* ===== Inputs ===== */
 
-  const planId = TravelPlanId.parse(useRoute().params.id as string)
-
-
-  /* ===== Dependencies ===== */
-
-  const planFindUseCase = useTravelPlanFindUseCase()
-  const planUpdateUseCase = useTravelPlanUpdateUseCase()
+const planId = TravelPlanId.parse(useRoute().params.id as string)
 
 
-  /* ===== Command / Query Executions ===== */
+/* ===== Dependencies ===== */
 
-  const planFindQuery = createQueryExecution(
-      `travel-plan:detail:${planId}`, // State sharing の意図を明示するため key は暗黙生成しない
-      planFindUseCase,
-      () => ({ id: planId }), // UseCase へ渡す引数を実行時に生成
-      { initial: 'server' }, // Server で初回実行
+const planFindUseCase = useTravelPlanFindUseCase()
+const planUpdateUseCase = useTravelPlanUpdateUseCase()
+
+
+/* ===== Command / Query Executions ===== */
+
+const planFindQuery = createQueryExecution(
+  `travel-plan:detail:${planId}`, // State sharing の意図を明示するため key は暗黙生成しない
+  planFindUseCase,
+  () => ({ id: planId }), // UseCase へ渡す引数を実行時に生成
+  { initial: 'server' }, // Server で初回実行
+)
+
+const planUpdateCommand = createCommandExecution(planUpdateUseCase)
+
+
+/* ===== View Model / Derived State ===== */
+
+const form = ref<TravelPlanContentForm>(TravelPlanContentForm.new())
+const errorMessage = ref<string>()
+
+const plan = computed(() => planFindQuery.data.value)
+
+const isFetching = computed(() => planFindQuery.isPending.value)
+const isSaving = computed(() => planUpdateCommand.isPending.value)
+const isLoading = computed(() => isFetching.value || isSaving.value)
+
+
+/* ===== Synchronization / Reactions ===== */
+
+planFindQuery.watch({
+  onDataUpdated(plan) {
+    form.value = TravelPlanContentForm.fromPlan(plan)
+    // DOM 操作は import.meta.client で guard し、必要に応じて DOM 更新を待つ
+  },
+  onFailure(error) {
+    errorMessage.value = error.userMessage
+    // 簡略化したメッセージ状態管理例。Query の再取得成功時などのクリア処理は省略。
+  },
+})
+
+planUpdateCommand.watch({
+  onSuccess() {
+    toast.success('更新しました。')
+    void planFindQuery.refresh() // 再取得
+  },
+  onFailure(error) {
+    errorMessage.value = error.userMessage
+  },
+})
+
+
+/* ===== Actions ===== */
+
+async function updatePlan(): Promise<void> {
+  errorMessage.value = undefined
+
+  await planUpdateCommand.execute(
+    TravelPlanContentForm.toInput(form.value),
   )
-
-  const planUpdateCommand = createCommandExecution(planUpdateUseCase)
-
-
-  /* ===== View Model / Derived State ===== */
-
-  const form = ref<TravelPlanContentForm>(TravelPlanContentForm.new())
-  const errorMessage = ref<string>()
-
-  const plan = computed(() => planFindQuery.data.value)
-
-  const isFetching = computed(() => planFindQuery.isPending.value)
-  const isSaving = computed(() => planUpdateCommand.isPending.value)
-  const isLoading = computed(() => isFetching.value || isSaving.value)
-
-
-  /* ===== Synchronization / Reactions ===== */
-
-  planFindQuery.watch({
-    onDataUpdated(plan) {
-      form.value = TravelPlanContentForm.fromPlan(plan)
-      // DOM 操作は import.meta.client で guard し、必要に応じて DOM 更新を待つ
-    },
-    onFailure(error) {
-      errorMessage.value = error.userMessage
-      // 簡略化したメッセージ状態管理例。Query の再取得成功時などのクリア処理は省略。
-    },
-  })
-
-  planUpdateCommand.watch({
-    onSuccess() {
-      toast.success('更新しました。')
-      void planFindQuery.refresh() // 再取得
-    },
-    onFailure(error) {
-      errorMessage.value = error.userMessage
-    },
-  })
-
-
-  /* ===== Actions ===== */
-
-  async function updatePlan(): Promise<void> {
-    errorMessage.value = undefined
-
-    await planUpdateCommand.execute(
-        TravelPlanContentForm.toInput(form.value),
-    )
-  }
+}
 </script>
 
 <template>
@@ -139,12 +139,12 @@ npm run dev
 
     <input v-model="form.name">
     <input
-        v-model.number="form.budget"
-        type="number"
+      v-model.number="form.budget"
+      type="number"
     >
     <button
-        :disabled="!plan || isSaving"
-        @click="updatePlan"
+      :disabled="!plan || isSaving"
+      @click="updatePlan"
     >
       更新
     </button>
@@ -180,81 +180,81 @@ Nuxt の `useFetch` を使えば Query の取得結果や loading / error は Re
 // Query data / Form state / Command / Transport / Error handling を Page が直接扱う
 
 <script setup lang="ts">
-  interface Plan {
-    id: string
-    name: string
-    status: 'draft' | 'confirmed'
-    budget: number
+interface Plan {
+  id: string
+  name: string
+  status: 'draft' | 'confirmed'
+  budget: number
+}
+
+const route = useRoute()
+
+const planResponse = await useFetch<Plan>(
+  `/api/travel-plans/${route.params.id}`,
+)
+
+const plan = planResponse.data
+const isSaving = ref(false)
+const errorMessage = ref<string | null>(null)
+
+const isLoading = computed(
+  () => planResponse.pending.value || isSaving.value,
+)
+
+if (planResponse.error.value) {
+  if (planResponse.error.value.statusCode === 404) {
+    errorMessage.value = 'プランが見つかりません。'
+  } else {
+    errorMessage.value = '取得に失敗しました。'
+  }
+}
+
+async function updatePlan(): Promise<void> {
+  if (!plan.value) {
+    return
   }
 
-  const route = useRoute()
+  isSaving.value = true
+  errorMessage.value = null
 
-  const planResponse = await useFetch<Plan>(
-      `/api/travel-plans/${route.params.id}`,
-  )
+  try {
+    const updateResponse = await $fetch.raw(
+      `/api/travel-plans/${plan.value.id}`,
+      {
+        method: 'PATCH',
+        body: {
+          name: plan.value.name,
+          status: plan.value.status,
+          budget: plan.value.budget,
+        },
+      },
+    )
 
-  const plan = planResponse.data
-  const isSaving = ref(false)
-  const errorMessage = ref<string | null>(null)
-
-  const isLoading = computed(
-      () => planResponse.pending.value || isSaving.value,
-  )
-
-  if (planResponse.error.value) {
-    if (planResponse.error.value.statusCode === 404) {
-      errorMessage.value = 'プランが見つかりません。'
-    } else {
-      errorMessage.value = '取得に失敗しました。'
-    }
-  }
-
-  async function updatePlan(): Promise<void> {
-    if (!plan.value) {
-      return
-    }
-
-    isSaving.value = true
-    errorMessage.value = null
-
-    try {
-      const updateResponse = await $fetch.raw(
-          `/api/travel-plans/${plan.value.id}`,
-          {
-            method: 'PATCH',
-            body: {
-              name: plan.value.name,
-              status: plan.value.status,
-              budget: plan.value.budget,
-            },
-          },
-      )
-
-      if (updateResponse.status === 200) {
-        if (updateResponse._data?.status === 'confirmed') {
-          toast.success('プランを確定しました。')
-        } else {
-          toast.success('更新しました。')
-        }
-
-        void planResponse.refresh()
+    if (updateResponse.status === 200) {
+      if (updateResponse._data?.status === 'confirmed') {
+        toast.success('プランを確定しました。')
+      } else {
+        toast.success('更新しました。')
       }
-    } catch (error) {
-      if (error instanceof FetchError) {
-        if (error.response?.status === 409) {
-          errorMessage.value = '他の更新と競合しました。'
-        } else if (error.response?.status === 403) {
-          errorMessage.value = '更新する権限がありません。'
-        } else {
-          errorMessage.value = '更新に失敗しました。'
-        }
+
+      void planResponse.refresh()
+    }
+  } catch (error) {
+    if (error instanceof FetchError) {
+      if (error.response?.status === 409) {
+        errorMessage.value = '他の更新と競合しました。'
+      } else if (error.response?.status === 403) {
+        errorMessage.value = '更新する権限がありません。'
       } else {
         errorMessage.value = '更新に失敗しました。'
       }
-    } finally {
-      isSaving.value = false
+    } else {
+      errorMessage.value = '更新に失敗しました。'
     }
+  } finally {
+    isSaving.value = false
   }
+}
 </script>
 
 <template>
@@ -269,12 +269,12 @@ Nuxt の `useFetch` を使えば Query の取得結果や loading / error は Re
 
       <input v-model="plan.name">
       <input
-          v-model.number="plan.budget"
-          type="number"
+        v-model.number="plan.budget"
+        type="number"
       >
       <button
-          :disabled="isSaving"
-          @click="updatePlan"
+        :disabled="isSaving"
+        @click="updatePlan"
       >
         更新
       </button>
@@ -307,8 +307,8 @@ Communication / Transport を UseCase の背後へ分離しても、Command を 
 // 宣言的なコードと命令的なコードが混在
 
 const planResponse = await useAsyncData(
-    `travel-plan:detail:${planId}`,
-    () => planFindUseCase.execute({ id: planId }),
+  `travel-plan:detail:${planId}`,
+  () => planFindUseCase.execute({ id: planId }),
 )
 
 // ...（省略）
@@ -317,21 +317,21 @@ const isSaving = ref(false)
 const errorMessage = ref<string | null>(null)
 
 async function updatePlan(): Promise<void> {
-    isSaving.value = true
-    errorMessage.value = null
+  isSaving.value = true
+  errorMessage.value = null
 
-    try {
-        await planUpdateUseCase.execute(
-            TravelPlanContentForm.toInput(form.value),
-        )
+  try {
+    await planUpdateUseCase.execute(
+      TravelPlanContentForm.toInput(form.value),
+    )
 
-        toast.success('更新しました。')
-        void planResponse.refresh()
-    } catch {
-        errorMessage.value = '更新に失敗しました。'
-    } finally {
-        isSaving.value = false
-    }
+    toast.success('更新しました。')
+    void planResponse.refresh()
+  } catch {
+    errorMessage.value = '更新に失敗しました。'
+  } finally {
+    isSaving.value = false
+  }
 }
 ```
 
@@ -359,10 +359,10 @@ Query / Command をそれぞれの実行特性に適した Execution へ接続�
 /* ===== Command / Query Executions ===== */
 
 const planFindQuery = createQueryExecution(
-    `travel-plan:detail:${planId}`, // State sharing の意図を明示するため key は暗黙生成しない
-    planFindUseCase,
-    () => ({ id: planId }), // UseCase へ渡す引数を実行時に生成
-    { initial: 'server' }, // Server で初回実行
+  `travel-plan:detail:${planId}`, // State sharing の意図を明示するため key は暗黙生成しない
+  planFindUseCase,
+  () => ({ id: planId }), // UseCase へ渡す引数を実行時に生成
+  { initial: 'server' }, // Server で初回実行
 )
 
 const planUpdateCommand = createCommandExecution(planUpdateUseCase)
@@ -376,40 +376,40 @@ const errorMessage = ref<string>()
 const plan = computed(() => planFindQuery.data.value)
 
 const isLoading = computed(
-    () => planFindQuery.isPending.value || planUpdateCommand.isPending.value,
+  () => planFindQuery.isPending.value || planUpdateCommand.isPending.value,
 )
 
 
 /* ===== Synchronization / Reactions ===== */
 
 planFindQuery.watch({
-    onDataUpdated(plan) {
-        form.value = TravelPlanContentForm.fromPlan(plan)
-    },
-    onFailure(error) {
-        errorMessage.value = error.userMessage
-    },
+  onDataUpdated(plan) {
+    form.value = TravelPlanContentForm.fromPlan(plan)
+  },
+  onFailure(error) {
+    errorMessage.value = error.userMessage
+  },
 })
 
 planUpdateCommand.watch({
-    onSuccess() {
-        toast.success('更新しました。')
-        void planFindQuery.refresh() // 再取得
-    },
-    onFailure(error) {
-        errorMessage.value = error.userMessage
-    },
+  onSuccess() {
+    toast.success('更新しました。')
+    void planFindQuery.refresh() // 再取得
+  },
+  onFailure(error) {
+    errorMessage.value = error.userMessage
+  },
 })
 
 
 /* ===== Actions ===== */
 
 async function updatePlan(): Promise<void> {
-    errorMessage.value = undefined
+  errorMessage.value = undefined
 
-    await planUpdateCommand.execute(
-        TravelPlanContentForm.toInput(form.value),
-    )
+  await planUpdateCommand.execute(
+    TravelPlanContentForm.toInput(form.value),
+  )
 }
 ```
 
@@ -686,7 +686,7 @@ UI では、Query / Command ともに Execution watcher が `UiError` への変�
 planQuery.watch({
   onFailure(error) { // watcher 内で UiError に変換済み
     if (import.meta.client) {
-        errorDialog.open(error.userMessage) // ユーザーに表示してよいメッセージ
+      errorDialog.open(error.userMessage) // ユーザーに表示してよいメッセージ
     }
   },
 })
@@ -694,7 +694,7 @@ planQuery.watch({
 visitAddCommand.watch({
   onFailure(error) { // watcher 内で UiError に変換済み
     if (import.meta.client) {
-        toast.error(error) // UiError を受け取り、内部で userMessage を利用
+      toast.error(error) // UiError を受け取り、内部で userMessage を利用
     }
   },
 })
