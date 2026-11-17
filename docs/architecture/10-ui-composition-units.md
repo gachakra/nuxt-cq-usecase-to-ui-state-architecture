@@ -139,6 +139,7 @@ FavoritePlanCard.vue             [Component]
 | `app/ui/components/TravelPlanListCard.vue` | Component | Home / Plan List 共通のプラン表示と Detail へのリンク |
 | `app/ui/components/TravelPlanDetails.vue` | Component | Page から渡された Overview の詳細表示 |
 | `app/ui/components/TravelPlanVisits.vue` | Component | Detail Page の訪問予定 data / state / Action の表現と local selection / removal focus intent |
+| `app/ui/components/BudgetEstimateForm.vue` | Component | Budget の見積入力とラベル。追加、行内編集、復旧欄で排他的に利用する |
 | `app/ui/components/TravelPlanVisitInput.vue` | Component | Create / Edit Page が所有する Form / Places の入力 UI |
 | `app/ui/pages/**/*.vue` | Page | Route ごとの Orchestration |
 | `app/ui/layouts/default.vue` | Layout | Nuxt の Layout Convention |
