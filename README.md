@@ -4,8 +4,8 @@
 flowchart TD
     QUERY["QueryUseCase<br/>imperative read operation"] --> QEXEC["createQueryExecution<br/>Nuxt AsyncData-backed"]
     COMMAND["CommandUseCase<br/>imperative mutation request"] --> CEXEC["createCommandExecution<br/>Custom CommandExecution"]
-    QUERY -.->|"Promise-based I/O via Repository"| IOB["Infrastructure / Transport<br/>HTTP DTO + Zod boundary"]
-    COMMAND -.->|"Promise-based I/O via Repository"| IOB
+    QUERY -.->|"Promise-based I/O (via Repository when needed)"| IOB["Infrastructure / Transport<br/>HTTP DTO + Zod boundary"]
+    COMMAND -.->|"Promise-based I/O (via Repository when needed)"| IOB
     QEXEC --> QSTATE["Reactive Query State"]
     CEXEC --> CSTATE["Reactive Command State"]
     QSTATE -->|"computed / template"| UI["Declarative UI"]

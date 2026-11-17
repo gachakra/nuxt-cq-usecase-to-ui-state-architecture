@@ -30,7 +30,7 @@ app/
 
 ## 2. 最小の TravelPlan QueryUseCase
 
-以前の Greeting の概念例と同様、ここでは `QueryUseCase<void, readonly string[]>` を使い、専用の Domain Entity や複雑な Input / Output 型を作らずに Query から UI までを接続する。説明を明瞭にするため、まずは外部 I/O を持たない固定のサンプルデータを返す。
+ここでは `QueryUseCase<void, readonly string[]>` を使い、専用の Domain Entity や複雑な Input / Output 型を作らずに Query から UI までを接続する。説明を明瞭にするため、まずは外部 I/O を持たない固定のサンプルデータを返す。
 
 `app/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanListUseCase.ts`:
 
