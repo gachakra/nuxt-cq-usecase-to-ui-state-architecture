@@ -31,6 +31,10 @@ import fushimiInari from '~/ui/assets/illustrations/fushimi-inari.svg'
 import journeyLandscape from '~/ui/assets/illustrations/journey-landscape.svg'
 import kiyomizuDera from '~/ui/assets/illustrations/kiyomizu-dera.svg'
 import TravelPlanListCard from '~/ui/components/TravelPlanListCard.vue'
+import TravelPlanVisitInput from '~/ui/components/TravelPlanVisitInput.vue'
+import TravelPlanVisits from '~/ui/components/TravelPlanVisits.vue'
+import Button from '~/ui/parts/Button.vue'
+import { ButtonVariant } from '~/ui/parts/ButtonVariant'
 import RemoveItemButton from '~/ui/parts/RemoveItemButton.vue'
 import HomePage from '~/ui/pages/index.vue'
 import ListPage from '~/ui/pages/travel-plans/index.vue'
@@ -779,9 +783,12 @@ describe('TravelPlan List / Create Page', () => {
     expect(findButton(page, '作成する').element.disabled).toBe(false)
   })
 
-  it('作成フォームで訪問予定が追加されたときだけ記録しPlace IDは渡さない', async () => {
+  it('作成フォームで Secondary の訪問追加を実行したときだけ記録しPlace IDは渡さない', async () => {
     const page = mountPage(CreatePage)
     await flushPromises()
+    const add = page.getComponent(TravelPlanVisitInput).getComponent(Button)
+    expect(add.props('variant')).toBe(ButtonVariant.Secondary)
+    expect(add.attributes('type')).toBe('button')
     expect(findButton(page, '訪問予定に追加').element.disabled).toBe(true)
     expect(recordTracking).not.toHaveBeenCalled()
     await page.get('#visit-place').setValue(places[0]!.id)
@@ -1449,6 +1456,9 @@ describe('Place 一覧と Detail の Visit composition', () => {
     await flushPromises()
     expect(page.get('[aria-label="訪問予定"]').text()).toContain('清水寺')
     expect(page.find('.visit-form').exists()).toBe(false)
+    const add = page.getComponent(TravelPlanVisitInput).getComponent(Button)
+    expect(add.props('variant')).toBe(ButtonVariant.Secondary)
+    expect(add.attributes('type')).toBe('button')
     expect(page.findAllComponents(RemoveItemButton).map(button => button.props('label'))).toContain('清水寺を訪問予定から削除')
     await page.get('#edit-plan-title').setValue('未保存のプラン名')
     await page.get('button[aria-label="清水寺を訪問予定から削除"]').trigger('click')
@@ -1667,9 +1677,13 @@ describe('Place 一覧と Detail の Visit composition', () => {
     expect(placeRepository.list).toHaveBeenCalledTimes(2)
   })
 
-  it('Detail の追加完了ごとに Toast と Plan refresh を行い、Visit の表示元を一本化する', async () => {
+  it('Detail の Primary の訪問追加は完了ごとに Toast と Plan refresh を行う', async () => {
     const page = mountPage(DetailPage)
     await flushPromises()
+    const add = page.getComponent(TravelPlanVisits).getComponent(Button)
+    expect(add.props('variant')).toBe(ButtonVariant.Primary)
+    expect(add.attributes('type')).toBe('submit')
+    expect(page.text()).toContain('追加・削除は、訪問予定にすぐ反映されます。')
     for (const place of places) {
       await page.get('#visit-place').setValue(place.id)
       expect(findButton(page, '訪問予定に追加').element.disabled).toBe(false)

@@ -301,7 +301,7 @@ async function addSelectedVisit(): Promise<void> {
         <p v-if="canAddVisits && availablePlaces.length === 0">追加できる場所はありません。</p>
         <Button
             type="submit"
-            :variant="ButtonVariant.Secondary"
+            :variant="ButtonVariant.Primary"
             :disabled="!canAddVisit(selectedPlace?.id)"
         >
           訪問予定に追加
@@ -329,8 +329,9 @@ async function addSelectedVisit(): Promise<void> {
 
 .plan-visits__heading h2,
 .plan-visits__heading h3 {
-  color: var(--ink-soft);
-  font-size: 1rem;
+  color: var(--ink);
+  font-size: 1.125rem;
+  font-weight: 700;
   margin: 0;
 }
 

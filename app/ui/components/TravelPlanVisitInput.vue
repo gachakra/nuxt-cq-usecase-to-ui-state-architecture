@@ -248,6 +248,8 @@ async function removeVisit(placeId: PlaceId, event: MouseEvent): Promise<void> {
 }
 
 .visit-input li > span {
+  color: var(--ink);
+  font-weight: 600;
   min-width: 0;
   overflow-wrap: anywhere;
 }

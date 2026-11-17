@@ -133,7 +133,8 @@ Pending 中は既存の LoadingOverlay が操作を止める。
 
 旅行プラン Card の「プランを開く ›」は既存のカード内リンク表現を維持し、
 一律の枠付きボタン化の対象にしない。プラン作成・保存の主要 Command は Primary Button とし、
-ハイライトや訪問予定の項目追加は Supporting Action として Secondary Button に揃える。
+Detail の「訪問予定に追加」はその場で保存する主要操作として Primary Button にする。
+Create / Edit のハイライト追加と訪問予定の追加は保存前の入力を編集するため、Supporting Action として Secondary Button にする。
 項目の取り除きは共通 Part `RemoveItemButton` で表し、薄い丸枠の「×」、44px の操作領域、
 Focus 表示、disabled 表示を揃える。accessible label は対象を含めて呼び出し側が与える。
 Visit の即時保存と Form の未保存入力は異なる Application Operation であり、

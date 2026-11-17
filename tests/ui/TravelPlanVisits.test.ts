@@ -68,10 +68,17 @@ describe('親の data / state / Action を受け取る TravelPlanVisits', () => 
     wrapper.unmount()
   })
 
-  it('利用可能な Data がそろい Visit が0件なら Empty State を表示する', () => {
+  it('Visit が0件でも領域の見出しを保ち、指定のレベルで Empty State を案内する', async () => {
     const wrapper = mount(TravelPlanVisits, { props: createProps() })
 
+    expect(wrapper.get('h3#visit-title').text()).toBe('訪問予定の場所')
+    expect(wrapper.get('#visit-title').attributes('tabindex')).toBe('-1')
+    expect(wrapper.attributes('aria-labelledby')).toBe('visit-title')
     expect(wrapper.text()).toContain('訪問予定はまだありません。')
+
+    await wrapper.setProps({ headingLevel: 'h2' })
+    expect(wrapper.get('h2#visit-title').attributes('tabindex')).toBe('-1')
+    expect(wrapper.attributes('aria-labelledby')).toBe('visit-title')
     wrapper.unmount()
   })
 

@@ -53,11 +53,13 @@ function removeWithKeyboard(wrapper: VueWrapper): void {
 describe('未保存VisitのFocus意図の境界', () => {
   it('未知Placeの最後の行を除き実候補が0件なら、disabled Addではなく領域見出しへ戻す', async () => {
     const { wrapper, visits } = mountInput([])
+    expect(wrapper.get('[aria-label="訪問予定"] li').text()).toContain('取得できない場所')
+    const heading = wrapper.get('section[aria-labelledby="visit-input-title"] h2#visit-input-title')
+    expect(heading.attributes('tabindex')).toBe('-1')
     removeWithKeyboard(wrapper)
     await flushPromises()
     expect(visits.value).toEqual([])
-    expect(document.activeElement).toBe(wrapper.get('#visit-input-title').element)
-    expect(wrapper.get('#visit-input-title').attributes('tabindex')).toBe('-1')
+    expect(document.activeElement).toBe(heading.element)
     expect(wrapper.get<HTMLButtonElement>('.visit-input__add button').element.disabled).toBe(true)
   })
 
