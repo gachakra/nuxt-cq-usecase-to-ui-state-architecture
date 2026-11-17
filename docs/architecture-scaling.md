@@ -207,7 +207,7 @@ Context（最上位 Domain Boundary）
 
 ただし、その文書の **B（単一 Kernel Capability）、C（Capability-first）、D（Capability から Kernel を抽出）、G（一部の独立 Capability を初めから配置）や Capability → Capability の依存緩和**などは、意味的に検討する価値のある **未採用の Proposal** を含む。本書の例やリンクを理由に、現行の Capability 成立条件・依存規則を自動的に変更しない。採用は具体的 Vertical Slice と Review で判断する。
 
-また、Kernel / Capability はチームの人数や Organization Chart と1対1で対応させる必要はない。Module の公開 Domain / UseCase / Presentation Contract の再利用をどこまで許すかは、[Module Public Contract と Cross-team 再利用](architecture/planned/module-public-contract-and-cross-team-reuse.md) に未採用の検討として分けている。
+また、Kernel / Capability はチームの人数や Organization Chart と1対1で対応させる必要はない。Module の公開 Domain / UseCase / Presentation Contract の再利用をどこまで許すかは、[Module Public Contract と Cross-team 再利用（PR #89・未マージの Proposal）](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/blob/0036559c09549b7a351329c03b81aaef63caffac/docs/architecture/planned/module-public-contract-and-cross-team-reuse.md) に未採用の検討として分けている。
 
 ## 5. 進化するときに維持するもの
 
