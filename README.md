@@ -623,7 +623,7 @@ Context は最上位の Domain Boundary です。Context 内では **Capability 
 
 AI が必要なコードを特定しやすくなり、不要な探索や Context 消費を抑えやすくなることが期待できます。
 
-また、AI Agent が概念や責務の関係を把握しやすくするため、Concept Map などのドキュメント構造も試しています。こうした取り組みの効果はまだ明らかではありませんが、実際の開発を通じて有用性を探っています。
+また、AI Agent が概念や責務の関係を把握しやすくするため、[Concept Map](docs/agent/architecture-concept-map.md) などのドキュメント構造も試しています。こうした取り組みの効果はまだ明らかではありませんが、実際の開発を通じて有用性を探っています。
 
 ## Naming and coding style（命名とコードの書き味）
 
