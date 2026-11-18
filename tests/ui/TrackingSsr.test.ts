@@ -2,6 +2,7 @@ import { renderToString } from '@vue/server-renderer'
 import { describe, expect, it, vi } from 'vitest'
 import { createSSRApp, h } from 'vue'
 
+import { HeaderNavigationDestination } from '~/contexts/Analytics/kernel/Tracking/HeaderNavigationDestination'
 import { registerTracking, useTracking } from '~/contexts/Analytics/kernel/Tracking/useTracking'
 
 describe('Tracking SSR composition', () => {
@@ -12,7 +13,9 @@ describe('Tracking SSR composition', () => {
           tracking.planCreateRequested()
           tracking.planCreateSucceeded()
           tracking.planCreateVisitAdded()
-          tracking.placeListLinkClicked()
+          tracking.headerNavigationClicked(HeaderNavigationDestination.Home)
+          tracking.headerNavigationClicked(HeaderNavigationDestination.TravelPlanList)
+          tracking.headerNavigationClicked(HeaderNavigationDestination.PlaceList)
           tracking.placeListDataObserved()
           return () => h('p', '旅行プランを作成')
         },

@@ -6,9 +6,10 @@ export default defineConfig({
     plugins: [vue()],
     resolve: {
         alias: {
-            '#imports': fileURLToPath(new URL('./tests/stubs/nuxtImports.ts', import.meta.url)),
-            '~':        fileURLToPath(new URL('./app', import.meta.url)),
-            '#shared':  fileURLToPath(new URL('./shared', import.meta.url)),
+            '#components': fileURLToPath(new URL('./tests/stubs/nuxtComponents.ts', import.meta.url)),
+            '#imports':    fileURLToPath(new URL('./tests/stubs/nuxtImports.ts', import.meta.url)),
+            '~':           fileURLToPath(new URL('./app', import.meta.url)),
+            '#shared':     fileURLToPath(new URL('./shared', import.meta.url)),
         },
     },
     test:    {
