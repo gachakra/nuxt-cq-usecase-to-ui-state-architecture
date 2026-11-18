@@ -7,8 +7,8 @@ const delta = (
     cached = 0,
     output = 0
 ) => ({
-    input_tokens:  input, cached_input_tokens: cached,
-    output_tokens: output, reasoning_output_tokens: 0,
+  input_tokens:  input, cached_input_tokens: cached,
+  output_tokens: output, reasoning_output_tokens: 0,
 });
 const root = { id: 'root', kind: 'root' };
 const child = { id: 'child', kind: 'subagent' };

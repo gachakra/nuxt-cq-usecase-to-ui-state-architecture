@@ -19,14 +19,14 @@ class CostEstimateCreateUseCase implements CommandUseCase<[input: CostEstimateIn
   public async execute(input: CostEstimateInput): Promise<CostEstimate> {
     try {
       const validated = {
-          ...input,
-          planId: TravelPlanId.parse(input.planId),
-          name: CostEstimateValue.parseName(input.name),
-          amount: Money.create(
+        ...input,
+        planId: TravelPlanId.parse(input.planId),
+        name: CostEstimateValue.parseName(input.name),
+        amount: Money.create(
               input.amount?.amount ?? NaN,
               input.amount?.currency
-          ),
-          ...(input.visitId === undefined
+        ),
+        ...(input.visitId === undefined
               ? {}
               : { visitId: TravelPlanVisitId.parse(input.visitId) }),
       }

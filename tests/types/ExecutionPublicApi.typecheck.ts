@@ -11,20 +11,20 @@ function assertExecutionApi(
 ): void {
 
   const queryStop: WatchStopHandle = query.watch({
-      onDataUpdated(data) {
-        const value: string | null = data
-        void value
-      },
-      onFailure(error) {
-        const uiError: UiError = error
-        void uiError
-      },
+    onDataUpdated(data) {
+      const value: string | null = data
+      void value
+    },
+    onFailure(error) {
+      const uiError: UiError = error
+      void uiError
+    },
   })
   const commandStop: WatchStopHandle = command.watch({
-      onSuccess(data) {
-        const value: void = data
-        void value
-      },
+    onSuccess(data) {
+      const value: void = data
+      void value
+    },
   })
   const count: ComputedRef<number> = command.pendingCount
   void [queryStop, commandStop, count]

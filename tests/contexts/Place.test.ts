@@ -92,8 +92,8 @@ describe('Place ID / persistence / HTTP boundary', () => {
 
   it('実 HTTP の Zod boundary から Domain object へ mapping できる', async () => {
     const repository = new PlaceHttpApi(new HttpApiClient((url, options) => $fetch(url, {
-        baseURL,
-        method: options.method
+      baseURL,
+      method: options.method
     })))
     const places = await repository.list()
     expect(places).toEqual(PlaceSeeds.map(({ region_id, ...spot }) => ({ ...spot, regionId: region_id })))
@@ -145,9 +145,9 @@ describe('Place Query composition', () => {
     const transport = Object.assign(new Error('private details'), { data: { data: { traceId: 'trace-place' } } })
     const repositoryError = PlaceRepositoryError.from(new HttpApiError(transport, 503))
     const [useCase] = await resolveUseCases({
-        list: async () => {
-          throw repositoryError
-        }
+      list: async () => {
+        throw repositoryError
+      }
     })
     const error = await useCase
         .execute()
@@ -165,10 +165,10 @@ async function resolveUseCases(repository: PlaceRepository) {
 
   let result!: [ReturnType<typeof usePlaceListUseCase>, ReturnType<typeof usePlaceListUseCase>]
   const app = createSSRApp(defineComponent({
-      setup() {
-        result = [usePlaceListUseCase(), usePlaceListUseCase()]
-        return () => null
-      },
+    setup() {
+      result = [usePlaceListUseCase(), usePlaceListUseCase()]
+      return () => null
+    },
   }))
   registerPlaceRepository(
       app,

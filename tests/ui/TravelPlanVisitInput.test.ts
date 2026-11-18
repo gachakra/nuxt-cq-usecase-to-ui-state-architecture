@@ -11,7 +11,7 @@ import type { TravelPlanVisitInput } from '~/contexts/TravelPlanner/kernel/Trave
 import TravelPlanVisitInputComponent from '~/ui/components/TravelPlanVisitInput.vue'
 
 const place: Place = {
-    id: PlaceId.parse('01a16700-0000-7000-8000-000000000001'), name: '清水寺', locality: '京都', regionId: RegionId.Kansai,
+  id: PlaceId.parse('01a16700-0000-7000-8000-000000000001'), name: '清水寺', locality: '京都', regionId: RegionId.Kansai,
 }
 const fixtures: { wrapper: VueWrapper, host: HTMLElement }[] = []
 
@@ -31,12 +31,12 @@ function mountInput(places: readonly Place[] = [place]) {
   const host = document.createElement('div')
   document.body.append(host)
   const wrapper = mount(defineComponent({
-      setup: () => () => h(TravelPlanVisitInputComponent, {
-          modelValue: visits.value,
-          places,
-          canEdit: canEdit.value,
-          'onUpdate:modelValue': value => { visits.value = value },
-      }),
+    setup: () => () => h(TravelPlanVisitInputComponent, {
+      modelValue: visits.value,
+      places,
+      canEdit: canEdit.value,
+      'onUpdate:modelValue': value => { visits.value = value },
+    }),
   }), { attachTo: host })
   fixtures.push({ wrapper, host })
   const outside = document.createElement('button')

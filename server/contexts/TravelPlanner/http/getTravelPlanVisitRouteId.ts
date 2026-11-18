@@ -23,12 +23,12 @@ export function getTravelPlanVisitRouteId(event: H3Event): string {
   }
   catch (error) {
     throw createTracedHttpError(event, {
-        subject:       'TravelPlanVisit',
-        code:          TravelPlanVisitHttpErrorCode.InvalidPath,
-        error:         error instanceof Error ? error : new Error('Invalid encoded visit path'),
-        publicMessage: 'The travel plan visit request path is invalid.',
-        statusCode:    400,
-        statusMessage: 'Invalid travel plan visit path',
+      subject:       'TravelPlanVisit',
+      code:          TravelPlanVisitHttpErrorCode.InvalidPath,
+      error:         error instanceof Error ? error : new Error('Invalid encoded visit path'),
+      publicMessage: 'The travel plan visit request path is invalid.',
+      statusCode:    400,
+      statusMessage: 'Invalid travel plan visit path',
     })
   }
 }

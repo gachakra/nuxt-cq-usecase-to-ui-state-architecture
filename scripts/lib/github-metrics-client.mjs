@@ -14,8 +14,8 @@ export function ghInvoke(endpoint, { paginate = false } = {}) {
       'gh',
       args,
       {
-          encoding: 'utf8', maxBuffer: 48 * 1024 * 1024,
-          timeout:                     120_000, stdio: ['ignore', 'pipe', 'pipe']
+        encoding: 'utf8', maxBuffer: 48 * 1024 * 1024,
+        timeout:                     120_000, stdio: ['ignore', 'pipe', 'pipe']
       }
   );
 }

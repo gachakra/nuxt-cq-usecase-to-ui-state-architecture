@@ -13,23 +13,23 @@ async function mountLayout(record: TrackingAdapter['record']) {
 
   const component = { render: () => null }
   const router = createRouter({
-      history: createMemoryHistory(),
-      routes:  [
-        { path: '/', name: RouteName.Home, component },
-        { path: '/travel-plans', name: RouteName.TravelPlanList, component },
-        { path: '/places', name: RouteName.PlaceList, component },
-      ],
+    history: createMemoryHistory(),
+    routes:  [
+      { path: '/', name: RouteName.Home, component },
+      { path: '/travel-plans', name: RouteName.TravelPlanList, component },
+      { path: '/places', name: RouteName.PlaceList, component },
+    ],
   })
   await router.push({ name: RouteName.TravelPlanList })
   await router.isReady()
 
   const layout = mount(DefaultLayout, {
-      global: {
-          plugins: [
-            router,
-            { install(app) { registerTracking(app, { record }) } },
-          ],
-      },
+    global: {
+      plugins: [
+        router,
+        { install(app) { registerTracking(app, { record }) } },
+      ],
+    },
   })
   return { layout, router }
 }

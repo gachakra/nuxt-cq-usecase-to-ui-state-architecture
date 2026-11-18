@@ -14,50 +14,50 @@ import type { BudgetOverviewResponseSchema, BudgetSettingResponseSchema } from '
  */
 export const BudgetMapper = {
 
-    toSetting(response: z.infer<typeof BudgetSettingResponseSchema>): BudgetSetting {
-      return {
-          planId: TravelPlanId.parse(response.plan_id),
-          ...(response.limit === null
+  toSetting(response: z.infer<typeof BudgetSettingResponseSchema>): BudgetSetting {
+    return {
+      planId: TravelPlanId.parse(response.plan_id),
+      ...(response.limit === null
               ? {}
               : { limit: Money.create(response.limit.value, response.limit.currency) }),
-      }
-    },
+    }
+  },
 
-    toOverview(response: z.infer<typeof BudgetOverviewResponseSchema>): BudgetOverview {
+  toOverview(response: z.infer<typeof BudgetOverviewResponseSchema>): BudgetOverview {
 
-      const plan = TravelPlanMapper.toWithPlaces(response.plan)
-      const setting = BudgetMapper.toSetting(response.setting)
-      const estimates = response.estimates.map(CostEstimateMapper.toDomain)
-      const estimatedTotal = Money.sum(estimates.map(estimate => estimate.amount))
+    const plan = TravelPlanMapper.toWithPlaces(response.plan)
+    const setting = BudgetMapper.toSetting(response.setting)
+    const estimates = response.estimates.map(CostEstimateMapper.toDomain)
+    const estimatedTotal = Money.sum(estimates.map(estimate => estimate.amount))
 
-      const remaining = setting.limit === undefined
+    const remaining = setting.limit === undefined
           ? undefined
           : {
-              amount: setting.limit.amount - estimatedTotal.amount,
-              currency: estimatedTotal.currency,
+            amount: setting.limit.amount - estimatedTotal.amount,
+            currency: estimatedTotal.currency,
           }
 
-      const isOverBudget = remaining === undefined
+    const isOverBudget = remaining === undefined
           ? undefined
           : remaining.amount < 0
 
-      const snapshot = {
-          plan,
-          setting,
-          estimates,
-          estimatedTotal,
-          ...(remaining === undefined
+    const snapshot = {
+      plan,
+      setting,
+      estimates,
+      estimatedTotal,
+      ...(remaining === undefined
               ? {}
               : { remaining, isOverBudget }),
-      }
+    }
 
-      assertConsistentBudgetSnapshot(snapshot, response)
+    assertConsistentBudgetSnapshot(snapshot, response)
 
-      return {
-          ...snapshot,
-          historicalPlaces: response.historical_places.map(PlaceMapper.toDomain),
-      }
-    },
+    return {
+      ...snapshot,
+      historicalPlaces: response.historical_places.map(PlaceMapper.toDomain),
+    }
+  },
 } as const
 
 /**

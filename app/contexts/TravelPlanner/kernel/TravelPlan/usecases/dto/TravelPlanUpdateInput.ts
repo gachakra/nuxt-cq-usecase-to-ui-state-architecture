@@ -6,5 +6,5 @@ import type { TravelPlanVisitInput } from '../../domain/TravelPlanVisitInput'
  * [] は全削除、id なしは新規作成。Create の Place 選択入力とは異なる Application contract。
  */
 export type TravelPlanUpdateInput = Omit<TravelPlanInput, 'placeIdsToVisit'> & {
-    readonly visits: readonly TravelPlanVisitInput[]
+  readonly visits: readonly TravelPlanVisitInput[]
 }

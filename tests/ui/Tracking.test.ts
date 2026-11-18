@@ -51,10 +51,10 @@ describe('Tracking client composition', () => {
 
   it('hydration で記録せず、hydrate 後の操作は一件ずつ記録する', async () => {
     const component = {
-        setup() {
-          const tracking = useTracking()
-          return () => h('button', { onClick: tracking.planCreateRequested }, '作成する')
-        },
+      setup() {
+        const tracking = useTracking()
+        return () => h('button', { onClick: tracking.planCreateRequested }, '作成する')
+      },
     }
     const container = document.createElement('div')
     container.innerHTML = await renderToString(createSSRApp(component))
@@ -79,7 +79,7 @@ describe('Tracking client composition', () => {
     registerTracking(app, { record })
     const tracking = app.runWithContext(useTracking)
     const command = createCommandExecution({
-        execute: (operation: Promise<string>) => operation,
+      execute: (operation: Promise<string>) => operation,
     })
     const first = Promise.withResolvers<string>()
     const second = Promise.withResolvers<string>()

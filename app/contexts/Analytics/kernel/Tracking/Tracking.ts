@@ -27,9 +27,9 @@ export interface Tracking {
 }
 
 const headerNavigationEvents = {
-    [HeaderNavigationDestination.Home]:           TrackingEvent.HeaderHomeClicked,
-    [HeaderNavigationDestination.TravelPlanList]: TrackingEvent.HeaderTravelPlanListClicked,
-    [HeaderNavigationDestination.PlaceList]:      TrackingEvent.HeaderPlaceListClicked,
+  [HeaderNavigationDestination.Home]:           TrackingEvent.HeaderHomeClicked,
+  [HeaderNavigationDestination.TravelPlanList]: TrackingEvent.HeaderTravelPlanListClicked,
+  [HeaderNavigationDestination.PlaceList]:      TrackingEvent.HeaderPlaceListClicked,
 } as const satisfies Record<HeaderNavigationDestination, TrackingEvent>
 
 /** Tracking が記録先に委ねる契約。非同期記録の失敗は返却する Promise で通知する。 */
@@ -54,10 +54,10 @@ export function createTracking(adapter: TrackingAdapter): Tracking {
   }
 
   return {
-      planCreateRequested:     () => record(TrackingEvent.PlanCreateRequested),
-      planCreateSucceeded:     () => record(TrackingEvent.PlanCreateSucceeded),
-      planCreateVisitAdded:    () => record(TrackingEvent.PlanCreateVisitAdded),
-      headerNavigationClicked: destination => record(headerNavigationEvents[destination]),
-      placeListDataObserved:   () => record(TrackingEvent.PlaceListDataObserved),
+    planCreateRequested:     () => record(TrackingEvent.PlanCreateRequested),
+    planCreateSucceeded:     () => record(TrackingEvent.PlanCreateSucceeded),
+    planCreateVisitAdded:    () => record(TrackingEvent.PlanCreateVisitAdded),
+    headerNavigationClicked: destination => record(headerNavigationEvents[destination]),
+    placeListDataObserved:   () => record(TrackingEvent.PlaceListDataObserved),
   }
 }

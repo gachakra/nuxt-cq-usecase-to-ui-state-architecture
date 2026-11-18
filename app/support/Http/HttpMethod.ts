@@ -2,13 +2,13 @@
  * HTTP request method の domain-agnostic constant set。
  */
 export const HttpMethod = {
-    Delete:  'DELETE',
-    Get:     'GET',
-    Head:    'HEAD',
-    Options: 'OPTIONS',
-    Patch:   'PATCH',
-    Post:    'POST',
-    Put:     'PUT',
+  Delete:  'DELETE',
+  Get:     'GET',
+  Head:    'HEAD',
+  Options: 'OPTIONS',
+  Patch:   'PATCH',
+  Post:    'POST',
+  Put:     'PUT',
 } as const
 
 /**

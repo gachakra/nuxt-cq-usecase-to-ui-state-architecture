@@ -19,13 +19,13 @@ import { RouteName } from '~/ui/support/navigation/RouteName'
 /* ===== Meta ===== */
 
 useHead({
-    title: 'Michi — Travel plan prototype',
-    meta:  [
-      {
-          name:    'description',
-          content: 'Nuxt 4 CQ-separated travel planner architecture prototype.',
-      },
-    ],
+  title: 'Michi — Travel plan prototype',
+  meta:  [
+    {
+      name:    'description',
+      content: 'Nuxt 4 CQ-separated travel planner architecture prototype.',
+    },
+  ],
 })
 
 
@@ -63,8 +63,8 @@ const previewQuery = createQueryExecution(
 
 // Route は戻る際の復元元。進行中の replace だけは最後に選んだ値を即座に表示する。
 const pendingSelection = shallowRef<{
-    readonly ids: RegionId[]
-    readonly completion: Promise<unknown>
+  readonly ids: RegionId[]
+  readonly completion: Promise<unknown>
 }>()
 const destinationRegionIds = computed(() => (
     pendingSelection.value?.ids ?? readDestinationRegionQuery(route.query.region)
@@ -110,11 +110,11 @@ const canRetryPlans = computed(() => hasPlanLoadError.value && !isLoadingPlans.v
 /* ===== Synchronization / Reactions ===== */
 
 previewQuery.watch({
-    onFailure(error) {
-      if (import.meta.client) {
-        toast.error(error)
-      }
-    },
+  onFailure(error) {
+    if (import.meta.client) {
+      toast.error(error)
+    }
+  },
 })
 
 
@@ -127,11 +127,11 @@ previewQuery.watch({
 async function changeDestinationRegions(ids: RegionId[]): Promise<void> {
 
   const completion = router.replace({
-      name:  RouteName.Home,
-      query: {
-          ...route.query,
-          region: ids.length > 0 ? ids : undefined,
-      },
+    name:  RouteName.Home,
+    query: {
+      ...route.query,
+      region: ids.length > 0 ? ids : undefined,
+    },
   })
 
   const selection = { ids, completion }

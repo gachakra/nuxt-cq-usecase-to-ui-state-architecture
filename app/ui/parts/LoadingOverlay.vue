@@ -11,12 +11,12 @@ import { LoadingLabel } from '~/ui/support/feedback/LoadingLabel'
  * Execution、cancellation、多重実行制御は所有しない。
  */
 const props = withDefaults(defineProps<{
-    active: boolean
-    fullScreen?: boolean
-    label?: string
+  active: boolean
+  fullScreen?: boolean
+  label?: string
 }>(), {
-    fullScreen: false,
-    label:      LoadingLabel.Default,
+  fullScreen: false,
+  label:      LoadingLabel.Default,
 })
 
 /**
@@ -24,10 +24,10 @@ const props = withDefaults(defineProps<{
  * Full-screen は native close と従来の Focus 復帰後に true となり、移動先は caller が決める。
  */
 defineSlots<{
-    default?: (props: {
-        readonly interactionReleased: boolean
-        readonly ownsReleasedModalFocus: () => boolean
-    }) => unknown
+  default?: (props: {
+    readonly interactionReleased: boolean
+    readonly ownsReleasedModalFocus: () => boolean
+  }) => unknown
 }>()
 
 const labelId = useId()

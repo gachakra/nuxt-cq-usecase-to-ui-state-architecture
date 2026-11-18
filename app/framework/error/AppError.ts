@@ -41,9 +41,9 @@ export abstract class AppError extends Error {
   public readonly traceId?: TraceId
 
   protected constructor(options: {
-      readonly cause?: unknown
-      readonly message: string
-      readonly traceId?: TraceId
+    readonly cause?: unknown
+    readonly message: string
+    readonly traceId?: TraceId
   }) {
     super(options.message, { cause: options.cause })
     this.name = new.target.name

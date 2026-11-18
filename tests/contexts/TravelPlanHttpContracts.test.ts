@@ -26,13 +26,13 @@ const log = vi.spyOn(Loggers, 'error')
     .mockImplementation(() => {})
 const path = `/api/travel-plans/${TravelPlanDemoIds.Naoshima}`
 const body = {
-    plan_title:  '新しい旅',
-    destination_region_ids: ['kansai' as const],
-    start_date:  '2027-05-01',
-    end_date:    '2027-05-03',
-    description: '旅のメモ',
-    highlights:  ['美術館'],
-    visits:      []
+  plan_title:  '新しい旅',
+  destination_region_ids: ['kansai' as const],
+  start_date:  '2027-05-01',
+  end_date:    '2027-05-03',
+  description: '旅のメモ',
+  highlights:  ['美術館'],
+  visits:      []
 }
 
 beforeAll(async () => {
@@ -64,9 +64,9 @@ describe('独立した POST / PUT / PATCH の実 HTTP contract', () => {
   it.each([{}, { description: null }, { description: '説明' }])('POST は %j と空 highlights を受理し、Server が ID / Draft を決める', async (description) => {
     const { description: _description, visits: _visits, ...content } = body
     const result = await $fetch.raw('/api/travel-plans', {
-        baseURL,
-        method: 'POST',
-        body:   { ...content, ...description, highlights: [], place_ids_to_visit: [] }
+      baseURL,
+      method: 'POST',
+      body:   { ...content, ...description, highlights: [], place_ids_to_visit: [] }
     })
     expect(result.status).toBe(201)
     const created = TravelPlanResponseSchema.parse(result._data)
@@ -84,13 +84,13 @@ describe('独立した POST / PUT / PATCH の実 HTTP contract', () => {
     const updated = TravelPlanResponseSchema.parse(result)
     const { plan_title, visits, ...content } = body
     expect(updated).toEqual({
-        ...content,
-        title:      plan_title,
-        description,
-        highlights: [],
-        id:         before.id,
-        status:     before.status,
-        visits:     []
+      ...content,
+      title:      plan_title,
+      description,
+      highlights: [],
+      id:         before.id,
+      status:     before.status,
+      visits:     []
     })
     expect(Object.hasOwn(updated, 'description')).toBe(true)
     expect(TravelPlanStore.list()).toHaveLength(count)
@@ -113,20 +113,20 @@ describe('独立した POST / PUT / PATCH の実 HTTP contract', () => {
     const repository = new TravelPlanHttpApi(new HttpApiClient((url, options) => {
       requestBody = options.body
       return $fetch(url, {
-          baseURL,
-          method:  options.method,
-          body:    JSON.stringify(options.body),
-          headers: { 'content-type': 'application/json' },
-          retry:   0,
+        baseURL,
+        method:  options.method,
+        body:    JSON.stringify(options.body),
+        headers: { 'content-type': 'application/json' },
+        retry:   0,
       })
     }))
     const content: TravelPlanContent = {
-        title:       TravelPlanTitle.parse('全値更新した旅'),
-        destinationRegionIds: ['shikoku'],
-        startDate:   '2027-06-01',
-        endDate:     '2027-06-03',
-        highlights:  [],
-        ...description,
+      title:       TravelPlanTitle.parse('全値更新した旅'),
+      destinationRegionIds: ['shikoku'],
+      startDate:   '2027-06-01',
+      endDate:     '2027-06-03',
+      highlights:  [],
+      ...description,
     }
 
     const updated = await repository.update(
@@ -137,11 +137,11 @@ describe('独立した POST / PUT / PATCH の実 HTTP contract', () => {
     expect(before.description).toBe('更新前の説明')
     expect(requestBody).toHaveProperty('description', content.description ?? null)
     expect(updated).toEqual({
-        ...content,
-        description: content.description,
-        id:          before.id,
-        status:      before.status,
-        visits:      []
+      ...content,
+      description: content.description,
+      id:          before.id,
+      status:      before.status,
+      visits:      []
     })
     expect(TravelPlanStore.findById(before.id)!.description).toBe(content.description ?? null)
     expect(await $fetch(path, { baseURL })).toMatchObject({ description: content.description ?? null })
@@ -155,10 +155,10 @@ describe('独立した POST / PUT / PATCH の実 HTTP contract', () => {
   ])('PUT の不正 Content %j は保存せず trace 付き422を返す', async (invalid) => {
     const snapshot = TravelPlanStore.list()
     const failure = await $fetch(path, {
-        baseURL,
-        method: 'PUT',
-        body:   { ...body, ...invalid },
-        retry:  0
+      baseURL,
+      method: 'PUT',
+      body:   { ...body, ...invalid },
+      retry:  0
     }).catch(error => error)
     expect(failure.statusCode).toBe(422)
     expect(failure.data.data.traceId).toBe(failure.response.headers.get('x-trace-id'))
@@ -171,10 +171,10 @@ describe('独立した POST / PUT / PATCH の実 HTTP contract', () => {
   it('正形式 unknown ID の PUT は404 / no upsert、不正 ID は400、Map は不変', async () => {
     const snapshot = TravelPlanStore.list()
     await expect($fetch('/api/travel-plans/00000000-0000-7000-8000-000000000099', {
-        baseURL,
-        method: 'PUT',
-        body,
-        retry:  0
+      baseURL,
+      method: 'PUT',
+      body,
+      retry:  0
     }))
         .rejects.toMatchObject({ statusCode: 404 })
     await expect($fetch('/api/travel-plans/demo', { baseURL, method: 'PUT', body, retry: 0 }))
@@ -185,10 +185,10 @@ describe('独立した POST / PUT / PATCH の実 HTTP contract', () => {
   it.each(['%3Fother', '%253Fother', '%2Fother', '%ZZ'])('PUT の raw ID suffix %s は既存プランを誤更新しない', async (suffix) => {
     const snapshot = TravelPlanStore.list()
     await expect($fetch(path + suffix, {
-        baseURL,
-        method: 'PUT',
-        body,
-        retry:  0
+      baseURL,
+      method: 'PUT',
+      body,
+      retry:  0
     })).rejects.toMatchObject({ statusCode: 400 })
     expect(TravelPlanStore.list()).toEqual(snapshot)
   })
@@ -211,15 +211,15 @@ describe('独立した POST / PUT / PATCH の実 HTTP contract', () => {
   })
 
   it.each([body, { plan_title: '旅', description: null }, {
-      plan_title: '旅',
-      id:         TravelPlanDemoIds.Naoshima
+    plan_title: '旅',
+    id:         TravelPlanDemoIds.Naoshima
   }])('PATCH は旧 Full Edit / 余分な field %j を拒否する', async (invalid) => {
     const snapshot = TravelPlanStore.list()
     await expect($fetch(path, {
-        baseURL,
-        method: 'PATCH',
-        body:   invalid,
-        retry:  0
+      baseURL,
+      method: 'PATCH',
+      body:   invalid,
+      retry:  0
     })).rejects.toMatchObject({ statusCode: 422 })
     expect(TravelPlanStore.list()).toEqual(snapshot)
   })

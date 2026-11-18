@@ -12,11 +12,11 @@ import { Errors } from '~/support/Error/Errors'
  */
 export const TravelPlanRenameUseCaseErrorCode = {
 
-    Conflict:     TravelPlanUseCaseErrorDefinitions.Conflict.code,
-    InvalidTitle: TravelPlanUseCaseErrorDefinitions.InvalidTitle.code,
-    NotFound:     TravelPlanUseCaseErrorDefinitions.NotFound.code,
-    Unavailable:  TravelPlanUseCaseErrorDefinitions.SaveUnavailable.code,
-    Unexpected:   TravelPlanUseCaseErrorDefinitions.RenameUnexpected.code,
+  Conflict:     TravelPlanUseCaseErrorDefinitions.Conflict.code,
+  InvalidTitle: TravelPlanUseCaseErrorDefinitions.InvalidTitle.code,
+  NotFound:     TravelPlanUseCaseErrorDefinitions.NotFound.code,
+  Unavailable:  TravelPlanUseCaseErrorDefinitions.SaveUnavailable.code,
+  Unexpected:   TravelPlanUseCaseErrorDefinitions.RenameUnexpected.code,
 } as const
 
 /**
@@ -49,42 +49,42 @@ export class TravelPlanRenameUseCaseError extends UseCaseError<TravelPlanRenameU
 
     if (error instanceof RangeError) {
       return new TravelPlanRenameUseCaseError({
-          ...TravelPlanUseCaseErrorDefinitions.InvalidTitle,
-          cause: error,
-          traceId,
+        ...TravelPlanUseCaseErrorDefinitions.InvalidTitle,
+        cause: error,
+        traceId,
       })
     }
 
     if (error instanceof TravelPlanRepositoryError) {
       if (error.code === TravelPlanRepositoryErrorCode.NotFound) {
         return new TravelPlanRenameUseCaseError({
-            ...TravelPlanUseCaseErrorDefinitions.NotFound,
-            cause: error,
-            traceId,
+          ...TravelPlanUseCaseErrorDefinitions.NotFound,
+          cause: error,
+          traceId,
         })
       }
 
       if (error.code === TravelPlanRepositoryErrorCode.Conflict) {
         return new TravelPlanRenameUseCaseError({
-            ...TravelPlanUseCaseErrorDefinitions.Conflict,
-            cause: error,
-            traceId,
+          ...TravelPlanUseCaseErrorDefinitions.Conflict,
+          cause: error,
+          traceId,
         })
       }
 
       if (error.code === TravelPlanRepositoryErrorCode.Unavailable) {
         return new TravelPlanRenameUseCaseError({
-            ...TravelPlanUseCaseErrorDefinitions.SaveUnavailable,
-            cause: error,
-            traceId,
+          ...TravelPlanUseCaseErrorDefinitions.SaveUnavailable,
+          cause: error,
+          traceId,
         })
       }
     }
 
     return new TravelPlanRenameUseCaseError({
-        ...TravelPlanUseCaseErrorDefinitions.RenameUnexpected,
-        cause: error,
-        traceId,
+      ...TravelPlanUseCaseErrorDefinitions.RenameUnexpected,
+      cause: error,
+      traceId,
     })
   }
 }

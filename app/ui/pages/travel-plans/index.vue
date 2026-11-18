@@ -48,11 +48,11 @@ const canRefreshPlans = computed(() => !isPending.value)
 /* ===== Synchronization / Reactions ===== */
 
 listQuery.watch({
-    onFailure(error) {
-      if (import.meta.client) {
-        toast.error(error)
-      }
-    },
+  onFailure(error) {
+    if (import.meta.client) {
+      toast.error(error)
+    }
+  },
 })
 
 

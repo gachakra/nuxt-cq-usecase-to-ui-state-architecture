@@ -15,11 +15,11 @@ export const BudgetSettingResponseSchema = z.object({ plan_id: TravelPlanIdSchem
  * 同一 Server operation 内で構成された複合 read snapshot の egress。
  */
 export const BudgetOverviewResponseSchema = z.object({
-    plan:              TravelPlanFindResponseSchema,
-    setting:           BudgetSettingResponseSchema,
-    estimates:         z.array(CostEstimateResponseSchema),
-    estimated_total:   MoneySchema,
-    remaining:         z.object({ value: z.number().int().min(-Number.MAX_SAFE_INTEGER).max(Number.MAX_SAFE_INTEGER), currency: z.literal('JPY') }).nullable(),
-    is_over_budget:    z.boolean().nullable(),
-    historical_places: z.array(PlaceResponseSchema),
+  plan:              TravelPlanFindResponseSchema,
+  setting:           BudgetSettingResponseSchema,
+  estimates:         z.array(CostEstimateResponseSchema),
+  estimated_total:   MoneySchema,
+  remaining:         z.object({ value: z.number().int().min(-Number.MAX_SAFE_INTEGER).max(Number.MAX_SAFE_INTEGER), currency: z.literal('JPY') }).nullable(),
+  is_over_budget:    z.boolean().nullable(),
+  historical_places: z.array(PlaceResponseSchema),
 })

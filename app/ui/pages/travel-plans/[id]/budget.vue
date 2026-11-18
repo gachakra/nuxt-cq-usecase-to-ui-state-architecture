@@ -21,9 +21,9 @@ import { RouteName } from '~/ui/support/navigation/RouteName'
  * Route name と Query key は、それぞれ navigation と取得 lifecycle の別契約。
  */
 definePageMeta({
-    name:     'travel-plan-budget',
-    key:      route => `travel-plan:budget:${String(route.params.id)}`,
-    validate: route => TravelPlanId.isValid(route.params.id),
+  name:     'travel-plan-budget',
+  key:      route => `travel-plan:budget:${String(route.params.id)}`,
+  validate: route => TravelPlanId.isValid(route.params.id),
 })
 
 useHead({ title: '見積・予算を管理 — Michi' })
@@ -86,16 +86,16 @@ let submittedEdit: EditFocusIntent | undefined
 const editReturnFocus = shallowRef<EditFocusIntent>()
 
 estimateUpdateCommand.watch({
-    onSuccess(estimate) {
-      const submitted = submittedEdit
-      submittedEdit = undefined
-      if (submitted?.id === estimate.id) {
-        editReturnFocus.value = submitted
-      }
-    },
-    onFailure() {
-      submittedEdit = undefined
-    },
+  onSuccess(estimate) {
+    const submitted = submittedEdit
+    submittedEdit = undefined
+    if (submitted?.id === estimate.id) {
+      editReturnFocus.value = submitted
+    }
+  },
+  onFailure() {
+    submittedEdit = undefined
+  },
 })
 
 watch(
@@ -141,16 +141,16 @@ let removeConfirmation: HTMLElement | undefined
 // 成功で消える行と、失敗で残る確認操作の focus 先を区別する。
 // Command completion 自体は抑止せず、Model が開始する必須 refresh / modal の解除を待つ。
 estimateRemoveCommand.watch({
-    onSuccess() {
-      if (import.meta.client) {
-        removalFocus.value = 'list'
-      }
-    },
-    onFailure() {
-      if (import.meta.client) {
-        removalFocus.value = 'confirmation'
-      }
-    },
+  onSuccess() {
+    if (import.meta.client) {
+      removalFocus.value = 'list'
+    }
+  },
+  onFailure() {
+    if (import.meta.client) {
+      removalFocus.value = 'confirmation'
+    }
+  },
 })
 
 watch(

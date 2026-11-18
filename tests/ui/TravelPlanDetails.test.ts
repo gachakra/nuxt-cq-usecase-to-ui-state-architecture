@@ -11,15 +11,15 @@ import { TravelPlanDetailOverview } from '~/contexts/TravelPlanner/kernel/Travel
 import TravelPlanDetails from '~/ui/components/TravelPlanDetails.vue'
 
 const plan = TravelPlan.create({
-    id:          TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651789'),
-    title:       TravelPlanTitle.parse('海を歩く旅'),
-    destinationRegionIds: [RegionId.Okinawa, RegionId.Kyushu],
-    startDate:   '2026-11-03',
-    endDate:     '2026-11-07',
-    status:      TravelPlanStatus.Ready,
-    description: '初日は海沿いを散歩する。',
-    highlights:  ['海岸散歩', '市場散策'],
-    visits:      [],
+  id:          TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651789'),
+  title:       TravelPlanTitle.parse('海を歩く旅'),
+  destinationRegionIds: [RegionId.Okinawa, RegionId.Kyushu],
+  startDate:   '2026-11-03',
+  endDate:     '2026-11-07',
+  status:      TravelPlanStatus.Ready,
+  description: '初日は海沿いを散歩する。',
+  highlights:  ['海岸散歩', '市場散策'],
+  visits:      [],
 })
 
 describe('TravelPlanDetails', () => {
@@ -47,14 +47,14 @@ describe('TravelPlanDetails', () => {
 
   it('renders empty descriptions/highlights without inventing values', () => {
     const wrapper = mount(TravelPlanDetails, {
-        props: {
-            overview: TravelPlanDetailOverview.from(TravelPlan.create({
-                ...plan,
-                description: undefined,
-                highlights:  [],
-                status:      TravelPlanStatus.Draft,
-            })),
-        },
+      props: {
+        overview: TravelPlanDetailOverview.from(TravelPlan.create({
+          ...plan,
+          description: undefined,
+          highlights:  [],
+          status:      TravelPlanStatus.Draft,
+        })),
+      },
     })
 
     expect(wrapper.text()).toContain('下書き')
@@ -65,7 +65,7 @@ describe('TravelPlanDetails', () => {
 
   it('未取得でも同じ詳細構造を mount し、取得済み空状態や Domain status を偽装しない', () => {
     const wrapper = mount(TravelPlanDetails, {
-        props: { overview: TravelPlanDetailOverview.new() },
+      props: { overview: TravelPlanDetailOverview.new() },
     })
 
     expect(wrapper

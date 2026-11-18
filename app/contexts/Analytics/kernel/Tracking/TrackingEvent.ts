@@ -4,13 +4,13 @@
  * このSliceではID・フォーム内容は記録しない。
  */
 export const TrackingEvent = {
-    PlanCreateRequested:         'planCreateRequested',
-    PlanCreateSucceeded:         'planCreateSucceeded',
-    PlanCreateVisitAdded:        'planCreateVisitAdded',
-    HeaderHomeClicked:           'headerHomeClicked',
-    HeaderTravelPlanListClicked: 'headerTravelPlanListClicked',
-    HeaderPlaceListClicked:      'headerPlaceListClicked',
-    PlaceListDataObserved:       'placeListDataObserved',
+  PlanCreateRequested:         'planCreateRequested',
+  PlanCreateSucceeded:         'planCreateSucceeded',
+  PlanCreateVisitAdded:        'planCreateVisitAdded',
+  HeaderHomeClicked:           'headerHomeClicked',
+  HeaderTravelPlanListClicked: 'headerTravelPlanListClicked',
+  HeaderPlaceListClicked:      'headerPlaceListClicked',
+  PlaceListDataObserved:       'placeListDataObserved',
 } as const
 
 export type TrackingEvent =

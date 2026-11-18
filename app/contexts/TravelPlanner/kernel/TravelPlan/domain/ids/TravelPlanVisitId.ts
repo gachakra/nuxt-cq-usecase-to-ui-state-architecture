@@ -7,7 +7,7 @@ declare const travelPlanVisitIdBrand: unique symbol
  * Brand は他の文字列との取り違えを防ぐ。外部入力は必ず parse / isValid を通す。
  */
 export type TravelPlanVisitId = string & {
-    readonly [travelPlanVisitIdBrand]: 'TravelPlanVisitId'
+  readonly [travelPlanVisitIdBrand]: 'TravelPlanVisitId'
 }
 
 /**
@@ -15,27 +15,27 @@ export type TravelPlanVisitId = string & {
  */
 export const TravelPlanVisitId = {
 
-    /**
-     * version=7 / RFC variant を満たす、小文字 canonical text かを判定する。
-     * UUID 標準自体は大文字も許すが、このアプリでは一意な表記のため小文字だけを受理する。
-     */
-    isValid(value: unknown): value is TravelPlanVisitId {
-      return Uuids.isCanonicalV7(value)
-    },
+  /**
+   * version=7 / RFC variant を満たす、小文字 canonical text かを判定する。
+   * UUID 標準自体は大文字も許すが、このアプリでは一意な表記のため小文字だけを受理する。
+   */
+  isValid(value: unknown): value is TravelPlanVisitId {
+    return Uuids.isCanonicalV7(value)
+  },
 
-    /**
-     * 外部の文字列を検証する。trim / case 変換で別の識別子へ暗黙に補正しない。
-     *
-     * @throws RangeError 小文字 canonical UUID v7 でない場合。
-     */
-    parse(value: string): TravelPlanVisitId {
+  /**
+   * 外部の文字列を検証する。trim / case 変換で別の識別子へ暗黙に補正しない。
+   *
+   * @throws RangeError 小文字 canonical UUID v7 でない場合。
+   */
+  parse(value: string): TravelPlanVisitId {
 
-      if (!TravelPlanVisitId.isValid(value)) {
-        throw new RangeError(
-            'Travel plan visit ID must be a lowercase canonical UUID v7.',
-        )
-      }
+    if (!TravelPlanVisitId.isValid(value)) {
+      throw new RangeError(
+          'Travel plan visit ID must be a lowercase canonical UUID v7.',
+      )
+    }
 
-      return value
-    },
+    return value
+  },
 } as const

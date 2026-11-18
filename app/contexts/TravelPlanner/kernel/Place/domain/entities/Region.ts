@@ -11,15 +11,15 @@ export interface Region {
 }
 
 const namesById: Readonly<Record<RegionId, string>> = {
-    [RegionId.Hokkaido]: '北海道',
-    [RegionId.Tohoku]:   '東北',
-    [RegionId.Kanto]:    '関東',
-    [RegionId.Chubu]:    '中部',
-    [RegionId.Kansai]:   '関西',
-    [RegionId.Chugoku]:  '中国',
-    [RegionId.Shikoku]:  '四国',
-    [RegionId.Kyushu]:   '九州',
-    [RegionId.Okinawa]:  '沖縄',
+  [RegionId.Hokkaido]: '北海道',
+  [RegionId.Tohoku]:   '東北',
+  [RegionId.Kanto]:    '関東',
+  [RegionId.Chubu]:    '中部',
+  [RegionId.Kansai]:   '関西',
+  [RegionId.Chugoku]:  '中国',
+  [RegionId.Shikoku]:  '四国',
+  [RegionId.Kyushu]:   '九州',
+  [RegionId.Okinawa]:  '沖縄',
 }
 
 const allRegions: readonly Region[] = Object.freeze(RegionId.all.map(id => Object.freeze({ id, name: namesById[id] })))
@@ -28,9 +28,9 @@ const allRegions: readonly Region[] = Object.freeze(RegionId.all.map(id => Objec
  * 固定カタログは操作やリクエストを跨いで共有できる読み取り専用の値。
  */
 export const Region = {
-    all: allRegions,
+  all: allRegions,
 
-    nameOf(id: RegionId): string {
-      return namesById[id]
-    },
+  nameOf(id: RegionId): string {
+    return namesById[id]
+  },
 } as const

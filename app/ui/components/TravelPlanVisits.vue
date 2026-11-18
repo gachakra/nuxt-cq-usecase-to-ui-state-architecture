@@ -31,21 +31,21 @@ interface VisitRemovalFocusIntent {
  * 追加成功時の選択解除はその Action の結果に従い、失敗時は選択を維持する。
  */
 const props = withDefaults(defineProps<{
-    visits:          readonly TravelPlanVisitWithPlace[] | undefined
-    availablePlaces: readonly Place[]
-    hasPlaceError:   boolean
-    hasPlanError:    boolean
-    isPending:       boolean
-    interactionReleased: boolean
-    ownsReleasedModalFocus: () => boolean
-    canAddVisits:    boolean
-    canRetryPlaces:  boolean
-    canAddVisit:     (placeId: PlaceId | undefined) => boolean
-    canRemoveVisit:  (visitId: TravelPlanVisitId) => boolean
-    addVisit:        (placeId: PlaceId) => Promise<boolean>
-    removeVisit:     (visitId: TravelPlanVisitId) => Promise<void>
-    retryPlaces:     () => Promise<void>
-    headingLevel?:   'h2' | 'h3'
+  visits:          readonly TravelPlanVisitWithPlace[] | undefined
+  availablePlaces: readonly Place[]
+  hasPlaceError:   boolean
+  hasPlanError:    boolean
+  isPending:       boolean
+  interactionReleased: boolean
+  ownsReleasedModalFocus: () => boolean
+  canAddVisits:    boolean
+  canRetryPlaces:  boolean
+  canAddVisit:     (placeId: PlaceId | undefined) => boolean
+  canRemoveVisit:  (visitId: TravelPlanVisitId) => boolean
+  addVisit:        (placeId: PlaceId) => Promise<boolean>
+  removeVisit:     (visitId: TravelPlanVisitId) => Promise<void>
+  retryPlaces:     () => Promise<void>
+  headingLevel?:   'h2' | 'h3'
 }>(), { headingLevel: 'h3' })
 
 const emit = defineEmits<{ requestPlanRecoveryFocus: [] }>()
@@ -168,10 +168,10 @@ async function removeRegisteredVisit(visitId: TravelPlanVisitId, event: MouseEve
     const ids = props.visits?.map(visit => visit.id) ?? []
     const index = ids.indexOf(visitId)
     removalFocusIntent = {
-        trigger,
-        visitId,
-        nextIds:     ids.slice(index + 1),
-        previousIds: ids.slice(0, index).reverse(),
+      trigger,
+      visitId,
+      nextIds:     ids.slice(index + 1),
+      previousIds: ids.slice(0, index).reverse(),
     }
   }
 

@@ -8,7 +8,7 @@ charset = utf-8
 end_of_line = lf
 insert_final_newline = true
 
-# 通常Block等の基本indentは2スペース。object literal / 型リテラルの内側4は任意実行のStylisticで調整する。
+# 通常のブロックと object literal / 型リテラルの内側は、階層ごとに2スペース。
 [*.{vue,ts,tsx,mts,cts,js,jsx,mjs,cjs,html,css,scss,sass,less,json,jsonc,yml,yaml}]
 indent_style = space
 indent_size = 2
@@ -25,7 +25,7 @@ ij_continuation_indent_size = 2
 ij_continuation_indent_size = 4
 
 # JS / TS の Alignment / Spaces / Wrapping。Vue の <script> も対象とする。
-# IntelliJを再実行した場合、最後に npm run format:indent でobject / 型リテラルの内側4を復元する。
+# Object の値の整列と、メンバーの2スペースのインデントを併用する。
 [*.{vue,ts,tsx,mts,cts,js,jsx,mjs,cjs}]
 
 # 引数を先頭引数の桁へ揃えず、継続インデント幅を使う。

@@ -1,6 +1,6 @@
 # IntelliJ Formatting 検証 — 2026-10-29
 
-> 現在の運用は末尾「Stylisticを任意実行する運用へ更新」を参照する。以下は方針変更を含む実測の履歴。
+> 以下は当時の方針と実測の履歴。現行の規約は [Formatting principle](../coding-rules.md#15-formatting-principle) を参照する。
 
 ## 対象と方針の更新
 

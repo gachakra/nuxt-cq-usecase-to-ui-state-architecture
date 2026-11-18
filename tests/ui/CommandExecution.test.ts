@@ -16,10 +16,10 @@ class TestCommandUseCaseError extends UseCaseError<'SAVE_FAILED'> {
 
   public constructor() {
     super({
-        code:        'SAVE_FAILED',
-        message:     'technical save detail',
-        traceId:     TraceId.parse('trace-456'),
-        userMessage: '保存できませんでした。',
+      code:        'SAVE_FAILED',
+      message:     'technical save detail',
+      traceId:     TraceId.parse('trace-456'),
+      userMessage: '保存できませんでした。',
     })
   }
 }
@@ -38,7 +38,7 @@ describe.each(['standalone', 'method'] as const)('createCommandExecution (%s)', 
     const secondResult = Promise.withResolvers<string>()
     const failure = new TestCommandUseCaseError()
     const execution = createCommandExecution({
-        execute: (index: number) => index === 1 ? firstResult.promise : secondResult.promise,
+      execute: (index: number) => index === 1 ? firstResult.promise : secondResult.promise,
     })
     const counts: number[] = []
     const stopCount = watch(execution.pendingCount,
@@ -207,7 +207,7 @@ describe.each(['standalone', 'method'] as const)('createCommandExecution (%s)', 
   it('keeps the successful UseCase output unchanged in reactive state', async () => {
     const onSuccess = vi.fn()
     const execution = createCommandExecution({
-        execute: async (input: number) => input * 2,
+      execute: async (input: number) => input * 2,
     })
     const stop = observe(execution, { onSuccess })
 
@@ -243,7 +243,7 @@ describe.each(['standalone', 'method'] as const)('createCommandExecution (%s)', 
   it('does not treat a status trigger as a new command success', async () => {
     const onSuccess = vi.fn()
     const execution = createCommandExecution({
-        execute: async () => 'saved',
+      execute: async () => 'saved',
     })
     const stop = observe(execution, { onSuccess })
 
@@ -268,8 +268,8 @@ describe.each(['standalone', 'method'] as const)('createCommandExecution (%s)', 
           execution.completion,
           'value',
           {
-              type: CommandExecutionCompletionType.Success,
-              data: 'forged',
+            type: CommandExecutionCompletionType.Success,
+            data: 'forged',
           }
       )
     } finally {
@@ -294,11 +294,11 @@ describe.each(['standalone', 'method'] as const)('createCommandExecution (%s)', 
     let attempts = 0
     let secondExecution: Promise<string | undefined> | undefined
     const execution = createCommandExecution({
-        execute: async () => {
-          attempts += 1
+      execute: async () => {
+        attempts += 1
 
-          return attempts === 1 ? 'first' : await secondResult
-        },
+        return attempts === 1 ? 'first' : await secondResult
+      },
     })
     const stop = watch(execution.data,
         (data) => {
@@ -329,7 +329,7 @@ describe.each(['standalone', 'method'] as const)('createCommandExecution (%s)', 
       resolveCommand = resolve
     })
     const execution = createCommandExecution({
-        execute: async () => await commandResult,
+      execute: async () => await commandResult,
     })
     const onSuccess = vi.fn()
     const stop = observe(execution, { onSuccess })
@@ -358,11 +358,11 @@ describe.each(['standalone', 'method'] as const)('createCommandExecution (%s)', 
     let attempts = 0
     let secondExecution: Promise<string | undefined> | undefined
     const execution = createCommandExecution({
-        execute: async () => {
-          attempts += 1
+      execute: async () => {
+        attempts += 1
 
-          return attempts === 1 ? 'first' : await secondResult
-        },
+        return attempts === 1 ? 'first' : await secondResult
+      },
     })
 
     await execution.execute()
@@ -415,7 +415,7 @@ describe.each(['standalone', 'method'] as const)('createCommandExecution (%s)', 
   it('emits success for a command whose output is undefined', async () => {
     const onSuccess = vi.fn()
     const execution = createCommandExecution({
-        execute: async () => undefined,
+      execute: async () => undefined,
     })
     const stop = observe(execution, { onSuccess })
 
@@ -430,7 +430,7 @@ describe.each(['standalone', 'method'] as const)('createCommandExecution (%s)', 
   it('does not hide the runtime in which the command transition occurs', async () => {
     const onSuccess = vi.fn()
     const execution = createCommandExecution({
-        execute: async () => 'server-capable result',
+      execute: async () => 'server-capable result',
     })
     const stop = observe(execution, { onSuccess })
 
@@ -445,9 +445,9 @@ describe.each(['standalone', 'method'] as const)('createCommandExecution (%s)', 
     const failure = new TestCommandUseCaseError()
     const onFailure = vi.fn()
     const execution = createCommandExecution({
-        execute: async () => {
-          throw failure
-        },
+      execute: async () => {
+        throw failure
+      },
     })
     const stop = observe(execution, { onFailure })
 
@@ -471,9 +471,9 @@ describe.each(['standalone', 'method'] as const)('createCommandExecution (%s)', 
     const thrown = { reason: 'unexpected rejection' }
     const onFailure = vi.fn()
     const execution = createCommandExecution({
-        execute: async () => {
-          throw thrown
-        },
+      execute: async () => {
+        throw thrown
+      },
     })
     const stop = observe(execution, { onFailure })
 
@@ -491,9 +491,9 @@ describe.each(['standalone', 'method'] as const)('createCommandExecution (%s)', 
     const failure = new TestCommandUseCaseError()
     const onFailure = vi.fn()
     const execution = createCommandExecution({
-        execute: async () => {
-          throw failure
-        },
+      execute: async () => {
+        throw failure
+      },
     })
     const stop = observe(execution, { onFailure })
 
@@ -513,11 +513,11 @@ describe.each(['standalone', 'method'] as const)('createCommandExecution (%s)', 
     })
     let attempts = 0
     const execution = createCommandExecution({
-        execute: async () => {
-          attempts += 1
+      execute: async () => {
+        attempts += 1
 
-          return attempts === 1 ? 'first' : await secondResult
-        },
+        return attempts === 1 ? 'first' : await secondResult
+      },
     })
 
     await execution.execute()
@@ -553,7 +553,7 @@ describe.each(['standalone', 'method'] as const)('createCommandExecution (%s)', 
     const failure = new TestCommandUseCaseError()
     const onFailure = vi.fn()
     const execution = createCommandExecution({
-        execute: async (index: number) => await (index === 1 ? firstResult : secondResult),
+      execute: async (index: number) => await (index === 1 ? firstResult : secondResult),
     })
     const stop = observe(execution, { onFailure })
 
@@ -590,14 +590,14 @@ describe.each(['standalone', 'method'] as const)('createCommandExecution (%s)', 
     })
     const onSuccess = vi.fn()
     const execution = createCommandExecution({
-        execute: async (index: number) => await (index === 1 ? firstResult : secondResult),
+      execute: async (index: number) => await (index === 1 ? firstResult : secondResult),
     })
     const observedStatuses: ExecutionStatus[] = []
     const stop = observe(execution, {
-        onSuccess(data) {
-          observedStatuses.push(execution.status.value)
-          onSuccess(data)
-        },
+      onSuccess(data) {
+        observedStatuses.push(execution.status.value)
+        onSuccess(data)
+      },
     })
 
     const first = execution.execute(1)
@@ -641,7 +641,7 @@ describe.each(['standalone', 'method'] as const)('createCommandExecution (%s)', 
     const onSuccess = vi.fn()
     const onFailure = vi.fn()
     const execution = createCommandExecution({
-        execute: async (index: number) => await (index === 1 ? firstResult : secondResult),
+      execute: async (index: number) => await (index === 1 ? firstResult : secondResult),
     })
     const stop = observe(execution, { onSuccess, onFailure })
 
@@ -677,16 +677,16 @@ describe.each(['standalone', 'method'] as const)('createCommandExecution (%s)', 
     let secondExecution: Promise<string | undefined> | undefined
     const observedStatuses: ExecutionStatus[] = []
     const execution = createCommandExecution({
-        execute: async (index: number) => index === 1 ? 'first' : await secondResult,
+      execute: async (index: number) => index === 1 ? 'first' : await secondResult,
     })
     const stop = observe(execution, {
-        onSuccess(data) {
-          observedStatuses.push(execution.status.value)
+      onSuccess(data) {
+        observedStatuses.push(execution.status.value)
 
-          if (data === 'first') {
-            secondExecution = execution.execute(2)
-          }
-        },
+        if (data === 'first') {
+          secondExecution = execution.execute(2)
+        }
+      },
     })
 
     await execution.execute(1)
@@ -717,21 +717,21 @@ describe.each(['standalone', 'method'] as const)('createCommandExecution (%s)', 
     const observedStatuses: ExecutionStatus[] = []
 
     const execution = createCommandExecution({
-        execute: async () => {
-          attempts += 1
+      execute: async () => {
+        attempts += 1
 
-          if (attempts === 1) {
-            throw failure
-          }
+        if (attempts === 1) {
+          throw failure
+        }
 
-          return await retryResult
-        },
+        return await retryResult
+      },
     })
     const stop = observe(execution, {
-        onFailure() {
-          observedStatuses.push(execution.status.value)
-          retry = execution.execute()
-        },
+      onFailure() {
+        observedStatuses.push(execution.status.value)
+        retry = execution.execute()
+      },
     })
 
     await execution.execute()

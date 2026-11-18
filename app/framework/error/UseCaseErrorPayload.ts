@@ -32,54 +32,54 @@ export interface UseCaseErrorPayload {
  */
 export const UseCaseErrorPayload = {
 
-    /**
-     * Concrete UseCaseError から browser-safe な payload を生成する。
-     */
-    from(error: UseCaseError): UseCaseErrorPayload {
+  /**
+   * Concrete UseCaseError から browser-safe な payload を生成する。
+   */
+  from(error: UseCaseError): UseCaseErrorPayload {
 
-      return {
-          code:        error.code,
-          traceId:     error.traceId,
-          type:        useCaseErrorPayloadType,
-          userMessage: error.userMessage,
-      }
-    },
+    return {
+      code:        error.code,
+      traceId:     error.traceId,
+      type:        useCaseErrorPayloadType,
+      userMessage: error.userMessage,
+    }
+  },
 
-    /**
-     * unknown data がこの Architecture の UseCaseErrorPayload かを検証する。
-     *
-     * hydration 後の NuxtError.data は class identity を持たない plain data になり得るため、
-     * instanceof ではなく explicit discriminator と field type で確認する。
-     */
-    parse(value: unknown): UseCaseErrorPayload | undefined {
-      if (!Objects.isRecord(value)) {
-        return undefined
-      }
+  /**
+   * unknown data がこの Architecture の UseCaseErrorPayload かを検証する。
+   *
+   * hydration 後の NuxtError.data は class identity を持たない plain data になり得るため、
+   * instanceof ではなく explicit discriminator と field type で確認する。
+   */
+  parse(value: unknown): UseCaseErrorPayload | undefined {
+    if (!Objects.isRecord(value)) {
+      return undefined
+    }
 
-      if (
+    if (
         value.type !== useCaseErrorPayloadType
         || typeof value.code !== 'string'
         || typeof value.userMessage !== 'string'
-      ) {
-        return undefined
-      }
+    ) {
+      return undefined
+    }
 
-      const traceId = value.traceId === undefined
+    const traceId = value.traceId === undefined
         ? undefined
         : TraceId.tryParse(value.traceId)
 
-      if (
+    if (
         value.traceId !== undefined
         && traceId === undefined
-      ) {
-        return undefined
-      }
+    ) {
+      return undefined
+    }
 
-      return {
-          code:        value.code,
-          traceId,
-          type:        useCaseErrorPayloadType,
-          userMessage: value.userMessage,
-      }
-    },
+    return {
+      code:        value.code,
+      traceId,
+      type:        useCaseErrorPayloadType,
+      userMessage: value.userMessage,
+    }
+  },
 } as const

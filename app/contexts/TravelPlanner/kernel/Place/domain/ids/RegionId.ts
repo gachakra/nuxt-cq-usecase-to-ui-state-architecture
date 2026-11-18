@@ -1,13 +1,13 @@
 const regionIds = {
-    Hokkaido: 'hokkaido',
-    Tohoku:   'tohoku',
-    Kanto:    'kanto',
-    Chubu:    'chubu',
-    Kansai:   'kansai',
-    Chugoku:  'chugoku',
-    Shikoku:  'shikoku',
-    Kyushu:   'kyushu',
-    Okinawa:  'okinawa',
+  Hokkaido: 'hokkaido',
+  Tohoku:   'tohoku',
+  Kanto:    'kanto',
+  Chubu:    'chubu',
+  Kansai:   'kansai',
+  Chugoku:  'chugoku',
+  Shikoku:  'shikoku',
+  Kyushu:   'kyushu',
+  Okinawa:  'okinawa',
 } as const
 
 /**
@@ -22,10 +22,10 @@ const knownRegionIds: ReadonlySet<unknown> = new Set(allRegionIds)
  * 初期カタログの全 Region ID。表示言語や自由入力値から ID を生成しない。
  */
 export const RegionId = {
-    ...regionIds,
-    all: allRegionIds,
+  ...regionIds,
+  all: allRegionIds,
 
-    isValid(value: unknown): value is RegionId {
-      return knownRegionIds.has(value)
-    },
+  isValid(value: unknown): value is RegionId {
+    return knownRegionIds.has(value)
+  },
 } as const

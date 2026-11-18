@@ -13,9 +13,9 @@ class ConcreteAppError extends AppError {
 
   public constructor(cause: unknown, traceId: TraceId) {
     super({
-        cause,
-        message: 'internal application failure',
-        traceId,
+      cause,
+      message: 'internal application failure',
+      traceId,
     })
   }
 }
@@ -24,12 +24,12 @@ class ConcreteUseCaseError extends UseCaseError<'USE_CASE_FAILED'> {
 
   public constructor(cause: unknown, traceId: TraceId) {
     super({
-        cause,
-        code:        'USE_CASE_FAILED',
-        message:     'internal use case failure',
-        metadata:    { diagnostic: 'internal-only' },
-        traceId,
-        userMessage: '処理に失敗しました。',
+      cause,
+      code:        'USE_CASE_FAILED',
+      message:     'internal use case failure',
+      metadata:    { diagnostic: 'internal-only' },
+      traceId,
+      userMessage: '処理に失敗しました。',
     })
   }
 }
@@ -56,10 +56,10 @@ describe('Error architecture', () => {
 
     expect(error).toBeInstanceOf(AppError)
     expect(payload).toEqual({
-        code:        'USE_CASE_FAILED',
-        traceId,
-        type:        'use-case-error',
-        userMessage: '処理に失敗しました。',
+      code:        'USE_CASE_FAILED',
+      traceId,
+      type:        'use-case-error',
+      userMessage: '処理に失敗しました。',
     })
     expect(Object
         .keys(payload)
@@ -88,8 +88,8 @@ describe('Error architecture', () => {
   it('UiError.fromがhydration後のvalidated payloadを復元する', () => {
     const failure = new ConcreteUseCaseError(new Error('root failure'), traceId)
     const normalizedError = createError({
-        data:    JSON.parse(JSON.stringify(UseCaseErrorPayload.from(failure))),
-        message: 'QueryUseCase execution failed.',
+      data:    JSON.parse(JSON.stringify(UseCaseErrorPayload.from(failure))),
+      message: 'QueryUseCase execution failed.',
     })
     const error = UiError.from(normalizedError)
 

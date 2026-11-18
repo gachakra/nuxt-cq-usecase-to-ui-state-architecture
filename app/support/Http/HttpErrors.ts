@@ -7,21 +7,21 @@ import { Objects } from '~/support/Object/Objects'
  */
 export const HttpErrors = {
 
-    /**
-     * transport Error の statusCode / status から HTTP status を抽出する。
-     *
-     * 外部からの値なので既知の HttpStatus 定数には限定しない。status がない場合や
-     * number でない場合は undefined を返す。
-     */
-    extractStatus(error: unknown): number | undefined {
-      if (!Objects.isRecord(error)) {
-        return undefined
-      }
+  /**
+   * transport Error の statusCode / status から HTTP status を抽出する。
+   *
+   * 外部からの値なので既知の HttpStatus 定数には限定しない。status がない場合や
+   * number でない場合は undefined を返す。
+   */
+  extractStatus(error: unknown): number | undefined {
+    if (!Objects.isRecord(error)) {
+      return undefined
+    }
 
-      if (typeof error.statusCode === 'number') {
-        return error.statusCode
-      }
+    if (typeof error.statusCode === 'number') {
+      return error.statusCode
+    }
 
-      return typeof error.status === 'number' ? error.status : undefined
-    },
+    return typeof error.status === 'number' ? error.status : undefined
+  },
 } as const

@@ -31,13 +31,13 @@ const illustrationsBySeedId: ReadonlyMap<string, string> = new Map([
  * 一覧の各 Spot は未割当でも描画できる。Plan Card は割当の有無を区別し、後続の Visit を確認できる。
  */
 export const PlaceIllustration = {
-    fallback: journeyLandscape,
+  fallback: journeyLandscape,
 
-    findForPlaceId(id: PlaceId): string | undefined {
-      return illustrationsBySeedId.get(id)
-    },
+  findForPlaceId(id: PlaceId): string | undefined {
+    return illustrationsBySeedId.get(id)
+  },
 
-    forPlaceId(id: PlaceId): string {
-      return illustrationsBySeedId.get(id) ?? journeyLandscape
-    },
+  forPlaceId(id: PlaceId): string {
+    return illustrationsBySeedId.get(id) ?? journeyLandscape
+  },
 } as const

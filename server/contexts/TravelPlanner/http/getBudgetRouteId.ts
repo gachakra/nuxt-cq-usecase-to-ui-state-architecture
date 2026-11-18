@@ -9,10 +9,10 @@ import { createTracedHttpError } from './createTracedHttpError'
  */
 export function getBudgetRouteId(event: H3Event, endpoint: 'budget' | 'limit' | 'estimates' | 'estimate'): string {
   const patterns = {
-      budget:    /^\/api\/travel-plans\/([^/]+)\/budget\/?$/,
-      limit:     /^\/api\/travel-plans\/([^/]+)\/budget\/limit\/?$/,
-      estimates: /^\/api\/travel-plans\/([^/]+)\/cost-estimates\/?$/,
-      estimate:  /^\/api\/cost-estimates\/([^/]+)\/?$/,
+    budget:    /^\/api\/travel-plans\/([^/]+)\/budget\/?$/,
+    limit:     /^\/api\/travel-plans\/([^/]+)\/budget\/limit\/?$/,
+    estimates: /^\/api\/travel-plans\/([^/]+)\/cost-estimates\/?$/,
+    estimate:  /^\/api\/cost-estimates\/([^/]+)\/?$/,
   }
   try {
     const encoded = patterns[endpoint].exec(getRequestURL(event).pathname)?.[1]
@@ -23,12 +23,12 @@ export function getBudgetRouteId(event: H3Event, endpoint: 'budget' | 'limit' | 
   }
   catch (error) {
     throw createTracedHttpError(event, {
-        code:          'INVALID_BUDGET_ROUTE_ID',
-        error:         error instanceof Error ? error : new Error('Invalid route ID'),
-        publicMessage: 'The requested identifier is invalid.',
-        statusCode:    400,
-        statusMessage: 'Invalid identifier',
-        subject:       'Budgeting',
+      code:          'INVALID_BUDGET_ROUTE_ID',
+      error:         error instanceof Error ? error : new Error('Invalid route ID'),
+      publicMessage: 'The requested identifier is invalid.',
+      statusCode:    400,
+      statusMessage: 'Invalid identifier',
+      subject:       'Budgeting',
     })
   }
 }
