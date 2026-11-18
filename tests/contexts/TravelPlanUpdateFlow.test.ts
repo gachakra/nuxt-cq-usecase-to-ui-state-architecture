@@ -147,7 +147,7 @@ describe('TravelPlanContentForm の blank 生成', () => {
 
     expect(first).toEqual({
         description: '',
-        destination: '',
+        destinationRegionIds: [],
         endDate:     '',
         highlights:  [],
         visits:      [],
@@ -270,7 +270,7 @@ describe('TravelPlan 基本情報編集の HTTP Vertical Slice', () => {
       flow.form.value.description = ''
       flow.form.value.highlights = []
       flow.form.value.title = '基本情報を保存した旅'
-      flow.form.value.destination = '  新しい行き先  '
+      flow.form.value.destinationRegionIds = ['chugoku', 'shikoku']
       flow.form.value.startDate = '2026-11-01'
       flow.form.value.endDate = '2026-11-03'
       const noValueInput = TravelPlanContentForm.toUpdateInput(flow.form.value)
@@ -283,7 +283,7 @@ describe('TravelPlan 基本情報編集の HTTP Vertical Slice', () => {
       expect(Object.hasOwn(flow.query.data.value!, 'description')).toBe(true)
       expect(flow.query.data.value!.description).toBeUndefined()
       expect(flow.query.data.value!.highlights).toEqual([])
-      expect(flow.query.data.value!.destination).toBe('  新しい行き先  ')
+      expect(flow.query.data.value!.destinationRegionIds).toEqual(['chugoku', 'shikoku'])
       expect(flow.query.data.value!.startDate).toBe('2026-11-01')
       expect(flow.query.data.value!.endDate).toBe('2026-11-03')
       expect(flow.query.data.value!.id).toBe(initial.id)
@@ -296,7 +296,7 @@ describe('TravelPlan 基本情報編集の HTTP Vertical Slice', () => {
       const formBeforeFailedRefresh = flow.form.value
       await flow.command.execute(planId, {
           ...TravelPlanContentForm.toUpdateInput(flow.form.value),
-          destination: '再取得で反映される行き先',
+          destinationRegionIds: ['kyushu'],
       })
       await flow.afterRefresh()
       failedFind.mockRestore()
@@ -308,7 +308,7 @@ describe('TravelPlan 基本情報編集の HTTP Vertical Slice', () => {
 
       await flow.query.refresh()
       expect(flow.query.isSuccess.value).toBe(true)
-      expect(flow.form.value.destination).toBe('再取得で反映される行き先')
+      expect(flow.form.value.destinationRegionIds).toEqual(['kyushu'])
       expect(flow.form.value).not.toBe(formBeforeFailedRefresh)
 
       const stored = await $fetch<Record<string, unknown>>('/api/travel-plans/01a162e1-5b04-708d-b034-8f69ae651789', { baseURL })
@@ -333,7 +333,7 @@ describe('TravelPlan 基本情報編集の HTTP Vertical Slice', () => {
     const transport = vi.fn()
     const client = new HttpApiClient(transport)
     const invalidBody = {
-        destination: before.destination,
+        destination_region_ids: before.destinationRegionIds,
         end_date:    before.endDate,
         highlights:  null,
         plan_title:  before.title,
@@ -359,7 +359,7 @@ describe('TravelPlan 基本情報編集の HTTP Vertical Slice', () => {
   })
 
   it.each([
-    { destination: '' },
+    { destination_region_ids: [] },
     { end_date: 'not-a-date' },
     { description: 123 },
     { plan_title: '' },

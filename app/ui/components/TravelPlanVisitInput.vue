@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue'
 
+import { Region } from '~/contexts/TravelPlanner/kernel/Place/domain/entities/Region'
 import type { Place } from '~/contexts/TravelPlanner/kernel/Place/domain/entities/Place'
 import type { TravelPlanVisitInput } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/TravelPlanVisitInput'
 import type { PlaceId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/PlaceId'
@@ -204,7 +205,7 @@ async function removeVisit(placeId: PlaceId, event: MouseEvent): Promise<void> {
             :key="place.id"
             :value="place.id"
         >
-          {{ place.name }}（{{ place.locality }}）
+          {{ place.name }}（{{ Region.nameOf(place.regionId) }}・{{ place.locality }}）
         </option>
       </select>
       <Button

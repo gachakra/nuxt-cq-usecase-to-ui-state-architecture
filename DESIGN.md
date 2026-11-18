@@ -253,7 +253,7 @@ flowchart TD
     E["Edit"]
     B["Budget"]
 
-    H -->|"新しいプランを作成"| C
+    H -->|"地域を検索して選択"| C
     H -->|"すべてのプランを見る"| L
     H -->|"プレビューのプランを開く"| D
     L -->|"新規作成"| C
@@ -267,7 +267,7 @@ flowchart TD
     E -->|"編集をやめる"| D
 ```
 
-矢印は本文の Navigation と Command 成功時の遷移を示します。共通 Header、Retry、Detail 内の Visit 操作は省略しています。作成・保存成功時は Detail へ遷移します。作成・編集をやめる Link は未保存 Form を送信せず、Budget の「プラン詳細」は同じ Plan ID の Detail を開きます。
+TOP の作成区画で地域を複数選択し、Create の行き先と初期プラン名へ引き継ぎます。選択済みの地域は検索結果とは別に表示し、個別に解除できます。矢印は本文の Navigation と Command 成功時の遷移を示します。共通 Header、Retry、Detail 内の Visit 操作は省略しています。作成・保存成功時は Detail へ遷移します。作成・編集をやめる Link は未保存 Form を送信せず、Budget の「プラン詳細」は同じ Plan ID の Detail を開きます。
 
 この導線を起点に、Navigation / Page Header / Action Priority / Back・Cancel・Save / Responsive / Focus等を実画面で監査します。将来の改善でFlowを変更した場合は、対応する図・本文・[UI Audit Plan](docs/plans/travel-planner-design-system-ui-audit.md)の判断を同期します。
 

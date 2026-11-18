@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { VueWrapper } from '@vue/test-utils'
 import type { App } from 'vue'
 
+import { RegionId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/RegionId'
 import type { BudgetOverview } from '~/contexts/TravelPlanner/capabilities/Budgeting/usecases/outputs/BudgetOverview'
 import type { CostEstimate } from '~/contexts/TravelPlanner/kernel/CostEstimate/domain/entities/CostEstimate'
 import { CostEstimateForm } from '~/contexts/TravelPlanner/kernel/CostEstimate/presentation/view-models/CostEstimateForm'
@@ -106,7 +107,7 @@ const placeId = PlaceId.parse('01a16700-0000-7000-8000-000000000001')
 const visitId = TravelPlanVisitId.parse('01a16700-0000-7000-8000-000000000002')
 const estimateId = CostEstimateId.parse('01a16700-0000-7000-8000-000000000003')
 const secondEstimateId = CostEstimateId.parse('01a16700-0000-7000-8000-000000000005')
-const place = { id: placeId, name: '清水寺', locality: '京都市' }
+const place = { id: placeId, name: '清水寺', locality: '京都市', regionId: RegionId.Kansai }
 const notifications: Toast = { success: vi.fn(), error: vi.fn() }
 const pages: VueWrapper[] = []
 let snapshot: BudgetOverview
@@ -121,7 +122,7 @@ beforeEach(() => {
       plan:             {
           id:          planId,
           title:       TravelPlanTitle.parse('京都の旅'),
-          destination: '京都',
+          destinationRegionIds: [RegionId.Kansai],
           startDate:   '2026-11-01',
           endDate:     '2026-11-03',
           status:      TravelPlanStatus.Draft,

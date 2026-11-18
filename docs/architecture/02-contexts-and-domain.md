@@ -191,7 +191,7 @@ User + UserEditDraft --apply--> updated User
 
 > **2026-10-25 の設計合意を実装:** Domain、HTTP、Server 保存、UI を同じ Plan / Visit 状態へ統合する。再レビューと Ready / merge は別の判断とする。PR #44 の基本契約を起点に、2026-10-27 の **派生 Domain 表現による Find 契約**と、PR #66 の安定 Visit ID / 更新入力を反映した現行契約を示す。
 
-`TravelPlanContent` は title / destination / startDate / endDate / description / highlights の**6基本項目**のまま。成立済み `TravelPlan` が ID / status と訪問予定を持つ。
+`TravelPlanContent` は title / destinationRegionIds / startDate / endDate / description / highlights の**6基本項目**のまま。成立済み `TravelPlan` が ID / status と訪問予定を持つ。行き先は選択順の `destinationRegionIds: readonly RegionId[]` で、1〜9件の既知 Region を重複なく保持する。
 
 ```ts
 export interface TravelPlanVisit {
@@ -262,7 +262,9 @@ Visit 関連を作成・変更するときは Server が同じ Plan の有効 Vi
 
 ## Place / Visit
 
-Place は TravelPlanner の独立 Kernel。`PlaceId` は小文字 canonical UUID v7 の branded string とし、`parse` / `isValid` は形式のみ検査、登録有無は Server の責務。`Place` は `id / name / locality` を持ち、`PlaceListUseCase` と `/places` を提供する。
+Place Kernel は日本国内の `Region`（広域エリア）と `Place`（訪問可能な Spot）を所有する。`RegionId` は北海道から沖縄までの9エリアを識別する固定コード。`PlaceId` は従来どおり小文字 canonical UUID v7 の branded string とし、`parse` / `isValid` は形式を検査する。Spot の登録有無は Server が検証する。`Place` は `id / name / locality / regionId` を持ち、`PlaceListUseCase` と `/places` は Spot を返す。
+
+TravelPlan の Destination は Region を、Visit は Spot を参照する。Spot の所属 Region は固定 Spot Seed が所有する。Destination 外の Spot も登録でき、Destination 選択と Visit の追加・削除は独立する。固定5 Demo Plan は ID、Visit、見積との関係を維持し、直島を四国、京都を関西、札幌を北海道、金沢を中部、那覇を沖縄に対応させる。
 
 `TravelPlanVisit` は TravelPlan Kernel が所有する「一つの訪問予定」。Domain 側の `PlaceId` は type-only import、Transport Schema / Mapper で `PlaceId.parse / isValid` を runtime import できる。**Kernel は Bounded Context ではなく、他 Kernel の Domain Concept を基本モデルへ含めることは自然**。可能なら ID 参照を優先するが、将来の参照を ID 型に固定した一般禁止ではない。Place の Provider / HTTP Adapter へ直接依存せず、不要な逆方向 import と循環を回避し、新たな Kernel 間依存はレビューする。PR #43 の依存表全体・Capability 条件の緩和は Planned のまま。
 

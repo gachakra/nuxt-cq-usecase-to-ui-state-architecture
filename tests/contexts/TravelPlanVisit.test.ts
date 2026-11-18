@@ -18,6 +18,7 @@ import { PlaceStore } from '../../server/contexts/TravelPlanner/persistence/Plac
 import { TravelPlanStore } from '../../server/contexts/TravelPlanner/persistence/TravelPlanStore'
 import { TravelPlanVisitStore } from '../../server/contexts/TravelPlanner/persistence/TravelPlanVisitStore'
 import { PlaceId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/PlaceId'
+import { RegionId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/RegionId'
 import { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
 import { TravelPlanVisitHttpApi } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/repositories/TravelPlanVisitHttpApi'
 import { TravelPlanVisitRepositoryError, TravelPlanVisitRepositoryErrorCode } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/errors/TravelPlanVisitRepositoryError'
@@ -35,7 +36,7 @@ import { Loggers } from '~/support/Logging/Loggers'
 
 const content = {
     plan_title:         'Visit test',
-    destination:        '京都',
+    destination_region_ids: ['kansai' as const],
     start_date:         '2027-05-01',
     end_date:           '2027-05-03',
     description:        null,
@@ -85,6 +86,20 @@ function pathFor(id: string) {
 }
 
 describe('Visit の実 HTTP / 保存契約', () => {
+  it('同じ Region のコードでも Visit には指定できず、行き先の外にある Spot を追加できる', async () => {
+    const plan = newPlan()
+    const path = pathFor(plan.id)
+    const outsideSpot = PlaceStore.list().find(spot => spot.region_id === RegionId.Shikoku)!
+    await expect($fetch(path, { baseURL, method: 'POST', body: { place_id: RegionId.Kansai } }))
+        .rejects.toMatchObject({ statusCode: 422 })
+    expect(TravelPlanStore.findById(plan.id)).toEqual(plan)
+
+    const response = await $fetch.raw(path, { baseURL, method: 'POST', body: { place_id: outsideSpot.id } })
+    expect(response.status).toBe(201)
+    expect(TravelPlanVisitStore.list(plan.id)).toEqual([outsideSpot.id])
+    expect(TravelPlanStore.findById(plan.id)?.destination_region_ids).toEqual(plan.destination_region_ids)
+  })
+
   it('DELETE は対象の関係だけを204で削除し、再削除・再追加できる', async () => {
     const first = newPlan()
     const second = newPlan()
@@ -234,11 +249,11 @@ describe('Visit の実 HTTP / 保存契約', () => {
     await $fetch(`/api/travel-plans/${plan.id}`, {
         baseURL,
         method: 'PUT',
-        body:   { ...(({ place_ids_to_visit, ...rest }) => rest)(content), destination: '直島', plan_title: 'PUT 後', visits: TravelPlanStore.findById(plan.id)!.visits }
+        body:   { ...(({ place_ids_to_visit, ...rest }) => rest)(content), destination_region_ids: ['shikoku'], plan_title: 'PUT 後', visits: TravelPlanStore.findById(plan.id)!.visits }
     })
     await $fetch(`/api/travel-plans/${plan.id}`, { baseURL, method: 'PATCH', body: { plan_title: 'Rename 後' } })
     const saved = TravelPlanStore.findById(plan.id)!
-    expect(saved).toMatchObject({ id: plan.id, status: plan.status, destination: '直島', title: 'Rename 後' })
+    expect(saved).toMatchObject({ id: plan.id, status: plan.status, destination_region_ids: ['shikoku'], title: 'Rename 後' })
     expect(await $fetch(pathFor(plan.id), { baseURL })).toEqual(TravelPlanStore.findById(plan.id)!.visits)
   })
 })
@@ -328,6 +343,15 @@ describe('Visit Infrastructure / CQ UseCases', () => {
     expect(UiError.from(command.error.value).traceId).toBeDefined()
     await expect(useCases.list.execute(planId)).resolves.toEqual([{ id: expect.any(String), travelPlanId: planId, placeId }])
     scope.stop()
+  })
+
+  it('型を迂回した Region ID は Visit 追加用 Repository を呼ぶ前に拒否する', async () => {
+    const transport = vi.fn()
+    const repository = new TravelPlanVisitHttpApi(new HttpApiClient(transport))
+    const { add } = await resolveUseCases(repository)
+    await expect(add.execute(TravelPlanId.parse(newPlan().id), RegionId.Kansai as unknown as PlaceId))
+        .rejects.toMatchObject({ code: TravelPlanVisitAddUseCaseErrorCode.InvalidInput })
+    expect(transport).not.toHaveBeenCalled()
   })
 
   it('未知 Plan / Place を Application Error に変換し、空一覧や成功へ変えない', async () => {

@@ -4,13 +4,14 @@ import type { VueWrapper } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
 
+import { RegionId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/RegionId'
 import { PlaceId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/PlaceId'
 import type { Place } from '~/contexts/TravelPlanner/kernel/Place/domain/entities/Place'
 import type { TravelPlanVisitInput } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/TravelPlanVisitInput'
 import TravelPlanVisitInputComponent from '~/ui/components/TravelPlanVisitInput.vue'
 
 const place: Place = {
-    id: PlaceId.parse('01a16700-0000-7000-8000-000000000001'), name: '清水寺', locality: '京都',
+    id: PlaceId.parse('01a16700-0000-7000-8000-000000000001'), name: '清水寺', locality: '京都', regionId: RegionId.Kansai,
 }
 const fixtures: { wrapper: VueWrapper, host: HTMLElement }[] = []
 

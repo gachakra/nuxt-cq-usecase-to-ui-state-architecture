@@ -15,6 +15,7 @@ import patchHandler from '../../server/api/travel-plans/[id].patch'
 import traceMiddleware from '../../server/middleware/TraceId'
 import { TravelPlanStore } from '../../server/contexts/TravelPlanner/persistence/TravelPlanStore'
 import { TravelPlanCreateRequestSchema } from '../../server/contexts/TravelPlanner/http/schemas/TravelPlanCreateRequestSchema'
+import { RegionId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/RegionId'
 import { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
 import { TravelPlanHttpApi } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/repositories/TravelPlanHttpApi'
 import { registerTravelPlanRepository } from '~/contexts/TravelPlanner/kernel/TravelPlan/providers/travelPlanRepository'
@@ -26,7 +27,7 @@ import { Loggers } from '~/support/Logging/Loggers'
 
 const body = {
     plan_title:         '新しい旅行',
-    destination:        '東京',
+    destination_region_ids: [RegionId.Kanto, RegionId.Chubu],
     start_date:         '2027-04-01',
     end_date:           '2027-04-02',
     highlights:         [],
@@ -35,7 +36,7 @@ const body = {
 const input: TravelPlanInput = {
     description:     undefined,
     title:           body.plan_title,
-    destination:     body.destination,
+    destinationRegionIds: body.destination_region_ids,
     startDate:       body.start_date,
     endDate:         body.end_date,
     highlights:      [],
@@ -107,6 +108,14 @@ describe('UUID v7 Create / List の実 HTTP Vertical Slice', () => {
     expect(plans).toHaveLength(5)
     expect(new Set(plans.map(plan => plan.id))).toEqual(new Set(Object.values(TravelPlanDemoIds)))
     expect(plans.every(plan => TravelPlanId.isValid(plan.id))).toBe(true)
+    expect(Object.fromEntries(plans.map(plan => [plan.id, plan.destinationRegionIds]))).toEqual({
+        [TravelPlanDemoIds.Naoshima]: [RegionId.Shikoku],
+        [TravelPlanDemoIds.Kyoto]:    [RegionId.Kansai],
+        [TravelPlanDemoIds.Hokkaido]: [RegionId.Hokkaido],
+        [TravelPlanDemoIds.Kanazawa]: [RegionId.Chubu],
+        [TravelPlanDemoIds.Okinawa]:  [RegionId.Okinawa],
+    })
+    expect(plans.every(plan => plan.visits.length === 0)).toBe(true)
     const actualOrder = plans.map(plan => `${plan.startDate}:${plan.id}`)
     expect(actualOrder).toEqual([...actualOrder].sort())
     expect(plans.some(plan => !Object.hasOwn(plan, 'description'))).toBe(true)
@@ -127,13 +136,15 @@ describe('UUID v7 Create / List の実 HTTP Vertical Slice', () => {
     expect(TravelPlanId.isValid(created.id)).toBe(true)
     expect(Object.values(TravelPlanDemoIds)).not.toContain(created.id)
     expect(created.status).toBe('draft')
+    expect(created.destinationRegionIds).toEqual(body.destination_region_ids)
     expect(Object.hasOwn(created, 'description')).toBe(Object.hasOwn(description, 'description'))
     expect(created.description).toBe(values.description)
     expect(created.highlights).toEqual([])
     expect(await repository.find(created.id)).toEqual(created)
     expect((await repository.list()).length).toBe(count + 1)
     const updated = await repository.rename(created.id, (await repository.find(TravelPlanId.parse(TravelPlanDemoIds.Naoshima))).title)
-    expect((await repository.list()).find(plan => plan.id === created.id)?.title).toBe(updated.title)
+    expect(updated.destinationRegionIds).toEqual(body.destination_region_ids)
+    expect((await repository.list()).find(plan => plan.id === created.id)).toEqual(updated)
   })
 
   it('同時の POST でも、作成ごとに異なる ID を201で返し保存する', async () => {
@@ -153,7 +164,7 @@ describe('UUID v7 Create / List の実 HTTP Vertical Slice', () => {
 
   it.each([
     {}, { ...body, plan_title: '' }, { ...body, plan_title: ' ' }, { ...body, plan_title: '旅'.repeat(81) },
-    { ...body, destination: '' }, { ...body, start_date: '2027-02-30' },
+    { ...body, destination_region_ids: [] }, { ...body, start_date: '2027-02-30' },
     { ...body, end_date: '2026-01-01' }, { ...body, highlights: null }, { ...body, highlights: [''] },
     { ...body, description: 1 }, { ...body, id: TravelPlanDemoIds.Naoshima }, { ...body, status: 'ready' },
   ])('不正 POST %j は422で拒否し、ID を発行・保存しない', async (invalidBody) => {
@@ -172,7 +183,7 @@ describe('UUID v7 Create / List の実 HTTP Vertical Slice', () => {
   })
 
   it.each([
-    { ...input, title: ' ' }, { ...input, destination: '' },
+    { ...input, title: ' ' }, { ...input, destinationRegionIds: [] },
     { ...input, endDate: '2026-01-01' }, { ...input, highlights: [''] },
   ])('Application 入力 %j の不正は保存せず UseCaseError へ変換する', async (invalidInput) => {
     const count = TravelPlanStore.list().length

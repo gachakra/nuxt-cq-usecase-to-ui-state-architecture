@@ -1,3 +1,4 @@
+import { TravelPlanInvariantError, TravelPlanInvariantErrorCode } from '../../domain/errors/TravelPlanInvariantError'
 import { TravelPlanVisitRepositoryError, TravelPlanVisitRepositoryErrorCode } from '../../infrastructure/errors/TravelPlanVisitRepositoryError'
 import { UseCaseError } from '~/framework/error/UseCaseError'
 import type { UseCaseErrorOptions } from '~/framework/error/UseCaseErrorOptions'
@@ -33,7 +34,11 @@ export class TravelPlanVisitAddUseCaseError extends UseCaseError<TravelPlanVisit
 
     let code: TravelPlanVisitAddUseCaseErrorCode = TravelPlanVisitAddUseCaseErrorCode.Unexpected
     let userMessage = '訪問予定の追加に失敗しました。'
-    if (error instanceof TravelPlanVisitRepositoryError) {
+    if (error instanceof TravelPlanInvariantError && error.code === TravelPlanInvariantErrorCode.InvalidVisitPlace) {
+      code = TravelPlanVisitAddUseCaseErrorCode.InvalidInput
+      userMessage = '追加する場所の指定が正しくありません。'
+    }
+    else if (error instanceof TravelPlanVisitRepositoryError) {
       switch (error.code) {
         case TravelPlanVisitRepositoryErrorCode.Duplicate:
           code = TravelPlanVisitAddUseCaseErrorCode.Duplicate

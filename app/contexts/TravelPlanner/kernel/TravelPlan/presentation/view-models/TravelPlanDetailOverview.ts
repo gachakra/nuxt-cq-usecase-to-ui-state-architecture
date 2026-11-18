@@ -1,4 +1,5 @@
 import type { TravelPlan } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlan'
+import { formatDestinationRegions } from '~/contexts/TravelPlanner/kernel/TravelPlan/presentation/converters/formatDestinationRegions'
 import { TravelPlanStatus } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/enums/TravelPlanStatus'
 
 /**
@@ -59,7 +60,7 @@ export const TravelPlanDetailOverview = {
 
       return {
           title:                  plan.title,
-          destination:            plan.destination,
+          destination:            formatDestinationRegions(plan.destinationRegionIds),
           startDateLabel:         plan.startDate,
           endDateLabel:           plan.endDate,
           statusLabel:            plan.status === TravelPlanStatus.Ready ? '準備完了' : '下書き',

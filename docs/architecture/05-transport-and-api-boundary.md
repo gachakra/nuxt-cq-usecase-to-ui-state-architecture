@@ -239,7 +239,7 @@ Zod Schema で ingress / egress を検証する。Client Domain / Schema を Ser
 
 | API | 成功値 | 失敗 |
 | --- | --- | --- |
-| GET /api/places | 200 `{ id, name, locality }[]` | 不正な collection raw path は400 |
+| GET /api/places | 200 `{ id, name, locality, region_id }[]` | 不正な collection raw path は400 |
 | GET /api/travel-plans/:id/visits | 200 `{ id, place_id }[]`、既存 Plan の未登録は `[]` | 未知 Plan は404 |
 | POST /api/travel-plans/:id/visits | body `{ place_id }`、新規201 `{ id, place_id }` | 同一組409、未知 Plan / Place 404、body schema 不正422 |
 | DELETE /api/travel-plans/:id/visits/:visitId | 204（body なし）、同じ Visit ID の削除済み再試行も成功 | 未知 Plan 404、不正な両 URL ID / raw path 400 |
@@ -295,6 +295,8 @@ Overview は prototype の同一 process 内で await を挟まず defensive cop
 | PATCH existing ID | 従来どおり strict title-only Rename。余分な field を拒否 |
 | POST / DELETE visits | Detail から一件の訪問予定を即時変更。同じ Plan の Visit 状態へ反映する |
 
+POST / PUT と Plan Response（List / Find / Create / Update / Rename）は、必須の `destination_region_ids` を選択順の配列として扱う。既知の Region コード1〜9件を重複なく許容する。空、重複、未知コード、Spot ID は POST / PUT で422。Visit は従来の UUID v7 の Spot ID を検証するため、Region コードを含む body も422。Spot の `region_id` と Destination の一致は保存条件に含めない。Place Response の `region_id` は一覧、Find、Budgeting の関連 Place で同じ既知コードを使う。
+
 Create の `place_ids_to_visit`、PUT の `visits` は省略不可で、`[]` は「訪問予定なし / 全削除」を意味する。現行モデルでは重複 PlaceId を Create / PUT の不正入力（422）として拒否する。既存関係への個別 POST は従来の409。形式が正しい未登録 Place は404とし、**いずれの失敗でも Content / Visit とも保存しない**。この重複拒否は将来の複数回訪問を禁止する恒久規則ではない。
 
 Application の Create Input は `placeIdsToVisit: readonly PlaceId[]`、Update Input は `visits: { id?: TravelPlanVisitId; placeId: PlaceId }[]`、成立済み Domain は ID 付き `visits`、Transport は Schema で検証された別の DTO とする。Domain Entity を HTTP DTO として送らない。`description` は Create で省略 / null / string、PUT で required nullable、`highlights: []` は空、PUT の `visits: []` は全 Visit 消去として扱う。
@@ -318,7 +320,7 @@ Mapper が Domain `TravelPlanVisit` へ補う。個別 Visit API と全体 PUT �
 
 [Contexts and Domain](02-contexts-and-domain.md#travelplan-findquery-interface-と-domain-拡張) に記載する Domain 拡張を使い、`GET /api/travel-plans/:id` は登録済み Visit と **対応する Place** を同梱する。Client は Find 専用 Response を Zod Schema で検証し、Domain `TravelPlanWithPlaces`（`visits: TravelPlanVisitWithPlace[]`）に適応する。
 
-- `TravelPlanResponseSchema` は List / Create / PUT / PATCH の基本応答として `visits: { id, place_id }[]` を保持する。GET Find 専用の `TravelPlanFindResponseSchema` は `visits: { id, place_id, place: { id, name, locality } }[]` を必須とする。Server / Client は独立した Schema を持つ。
+- `TravelPlanResponseSchema` は List / Create / PUT / PATCH の基本応答として `visits: { id, place_id }[]` を保持する。GET Find 専用の `TravelPlanFindResponseSchema` は `visits: { id, place_id, place: { id, name, locality, region_id } }[]` を必須とする。Server / Client は独立した Schema を持つ。
 - Find に必要な Place 情報は専用の GET Response / Server・Client Schema で表現し、Create / Update / Rename / List の Response に一律追加しない。HTTP DTO と Domain Entity を同じ型として流用せず、Client Mapper が `visit.placeId` / `visit.place.id` を一致させて整合性を扱う。
 - Select の全追加候補は別 `GET /api/places` / `PlaceListUseCase`（**A：Detail + PlaceList**）。PlaceList の失敗で、Detail Find から取得した登録済み Visit を消さない。
 - `TravelPlanWithPlaces` の必須 `place` を補完できないときは欠落 Visit を黙って削除・無視しない。Server 欠落は保存済み参照の整合性 failure として HTTP 500 / `TRAVEL_PLAN_VISIT_PLACE_MISSING` を返す。Plan 不在の404 / `TRAVEL_PLAN_NOT_FOUND` とは区別する。内部の Plan / Place ID は Server log の cause に残し、応答は安全な文言・code・traceId のみ。Repository の既存5xx分類と Find UseCase は Unavailable に変換し、cause / trace を保持する。Client の Place ID 不一致は DomainInvariantError を cause とする InvalidResponse。`Partial Place` / `place?: Place` を自動採用しない。

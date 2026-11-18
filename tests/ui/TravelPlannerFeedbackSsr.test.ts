@@ -2,6 +2,7 @@ import { renderToString } from '@vue/server-renderer'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createSSRApp, defineComponent, h } from 'vue'
 
+import { RegionId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/RegionId'
 import type { Place } from '~/contexts/TravelPlanner/kernel/Place/domain/entities/Place'
 import { PlaceId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/PlaceId'
 import { registerPlaceRepository } from '~/contexts/TravelPlanner/kernel/Place/providers/placeRepository'
@@ -20,10 +21,11 @@ import DetailPage from '~/ui/pages/travel-plans/[id]/index.vue'
 import EditPage from '~/ui/pages/travel-plans/[id]/edit.vue'
 import CreatePage from '~/ui/pages/travel-plans/new.vue'
 
-const { readSsrData, readSsrStatus, recordSsrState } = vi.hoisted(() => ({
+const { readSsrData, readSsrStatus, recordSsrState, routeRegion } = vi.hoisted(() => ({
     readSsrData:    vi.fn<() => readonly TravelPlan[] | readonly Place[] | undefined>(),
     readSsrStatus:  vi.fn<() => 'pending' | 'success' | 'error' | undefined>(),
     recordSsrState: vi.fn<(key: string, value: string) => void>(),
+    routeRegion:     vi.fn<() => readonly string[] | undefined>(),
 }))
 
 vi.mock('#imports', async () => {
@@ -32,7 +34,8 @@ vi.mock('#imports', async () => {
       $fetch:         vi.fn(),
       definePageMeta: vi.fn(),
       useHead:        vi.fn(),
-      useRoute:       () => ({ params: { id: '01a162e1-5b04-708d-b034-8f69ae651789' } }),
+      useRoute:       () => ({ params: { id: '01a162e1-5b04-708d-b034-8f69ae651789' }, query: { region: routeRegion() } }),
+      useRouter:      () => ({ replace: vi.fn() }),
       navigateTo:     vi.fn(),
       useState:       (key: string, init: () => string) => {
         const value = init()
@@ -102,6 +105,22 @@ describe('TravelPlanner の Query failure SSR', () => {
   })
 })
 
+it('Create の SSR は URL 選択順に地域とタイトルの初期値を描画する', async () => {
+  routeRegion.mockReturnValueOnce(['chugoku', 'invalid-region', 'kansai', 'chugoku'])
+  readSsrData.mockReturnValueOnce([])
+  const app = createSSRApp(CreatePage)
+  registerTravelPlanRepository(app, {}, {
+      list: vi.fn(), create: vi.fn(), find: vi.fn(), rename: vi.fn(), update: vi.fn(),
+  })
+  registerPlaceRepository(app, {}, { list: vi.fn() })
+
+  const html = await renderToString(app)
+  expect(html).toContain('value="中国・関西への旅"')
+  expect(html).toContain('aria-label="中国を行き先から削除"')
+  expect(html).toContain('aria-label="関西を行き先から削除"')
+  expect(html).not.toContain('invalid-region')
+})
+
 describe('Home の Query success SSR', () => {
   afterEach(() => {
     vi.useRealTimers()
@@ -123,7 +142,7 @@ describe('Home の Query success SSR', () => {
     const plans = records.map(([title, startDate, endDate], index) => TravelPlan.create({
         id:          TravelPlanId.parse(`01a162e1-5b04-708d-b034-8f69ae65178${index}`),
         title:       TravelPlanTitle.parse(title),
-        destination: '京都',
+        destinationRegionIds: [RegionId.Kansai],
         startDate,
         endDate,
         status:      TravelPlanStatus.Ready,
@@ -151,8 +170,8 @@ describe('Home の Query success SSR', () => {
 
 describe('Place 一覧の Empty / Pending / Error SSR', () => {
   const places: readonly Place[] = [
-    { id: PlaceId.parse('01a16700-0000-7000-8000-000000000001'), name: '清水寺', locality: '京都市東山区' },
-    { id: PlaceId.parse('01a16700-0000-7000-8000-000000000002'), name: '伏見稲荷大社', locality: '京都市伏見区' },
+    { id: PlaceId.parse('01a16700-0000-7000-8000-000000000001'), name: '清水寺', locality: '京都市東山区', regionId: RegionId.Kansai },
+    { id: PlaceId.parse('01a16700-0000-7000-8000-000000000002'), name: '伏見稲荷大社', locality: '京都市伏見区', regionId: RegionId.Kansai },
   ]
 
   it.each([

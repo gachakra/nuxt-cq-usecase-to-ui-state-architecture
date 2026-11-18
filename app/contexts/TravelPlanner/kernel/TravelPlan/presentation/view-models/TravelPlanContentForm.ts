@@ -1,4 +1,6 @@
+import type { RegionId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/RegionId'
 import type { TravelPlan } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlan'
+import { formatDestinationRegions } from '~/contexts/TravelPlanner/kernel/TravelPlan/presentation/converters/formatDestinationRegions'
 import { TravelPlanContentFormValidation } from '~/contexts/TravelPlanner/kernel/TravelPlan/presentation/validations/TravelPlanContentFormValidation'
 import type { TravelPlanInput } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/dto/TravelPlanInput'
 import { DateTimes } from '~/support/DateTime/DateTimes'
@@ -16,7 +18,7 @@ export interface TravelPlanContentForm {
 
   title: string
 
-  destination: string
+  destinationRegionIds: RegionId[]
 
   startDate: string
 
@@ -35,20 +37,27 @@ export interface TravelPlanContentForm {
  */
 export const TravelPlanContentForm = {
     /**
-     * 取得前から入力 UI を表示できる blank Form を生成する。
+     * 取得待ちの blank Form や、TOP で選択された地域から始める Create Form を生成する。
      * Form の存在は編集元 data の取得成功を意味しない。Collection は呼び出しごとに生成し、
      * 別の編集画面や SSR request と未保存入力を共有しない。
      */
-    new(): TravelPlanContentForm {
+    new(destinationRegionIds: readonly RegionId[] = []): TravelPlanContentForm {
       return {
-          title:       '',
-          destination: '',
-          startDate:   '',
-          endDate:     '',
-          description: '',
-          highlights:  [],
-          visits:      [],
+          title:                TravelPlanContentForm.initialTitle(destinationRegionIds),
+          destinationRegionIds: [...destinationRegionIds],
+          startDate:            '',
+          endDate:              '',
+          description:          '',
+          highlights:           [],
+          visits:               [],
       }
+    },
+
+    /** Create Form の初期値。入力済み title に適用するかの判断は Page が所有する。 */
+    initialTitle(destinationRegionIds: readonly RegionId[]): string {
+
+      const destination = formatDestinationRegions(destinationRegionIds)
+      return destination ? `${destination}への旅` : ''
     },
 
     /**
@@ -64,13 +73,13 @@ export const TravelPlanContentForm = {
       }
 
       return {
-          title:       plan.title,
-          destination: plan.destination,
-          startDate:   plan.startDate,
-          endDate:     plan.endDate,
-          description: plan.description ?? '',
-          highlights:  [...plan.highlights],
-          visits:      plan.visits.map(visit => ({ id: visit.id, placeId: visit.placeId })),
+          title:                plan.title,
+          destinationRegionIds: [...plan.destinationRegionIds],
+          startDate:            plan.startDate,
+          endDate:              plan.endDate,
+          description:          plan.description ?? '',
+          highlights:           [...plan.highlights],
+          visits:               plan.visits.map(visit => ({ id: visit.id, placeId: visit.placeId })),
       }
     },
 
@@ -122,13 +131,13 @@ export const TravelPlanContentForm = {
      */
     toInput(form: TravelPlanContentForm): TravelPlanInput {
       return {
-          title:           form.title,
-          destination:     form.destination,
-          startDate:       form.startDate,
-          endDate:         form.endDate,
-          description:     Strings.toUndefinedIfEmpty(form.description),
-          highlights:      [...form.highlights],
-          placeIdsToVisit: form.visits.map(visit => visit.placeId),
+          title:                form.title,
+          destinationRegionIds: [...form.destinationRegionIds],
+          startDate:            form.startDate,
+          endDate:              form.endDate,
+          description:          Strings.toUndefinedIfEmpty(form.description),
+          highlights:           [...form.highlights],
+          placeIdsToVisit:      form.visits.map(visit => visit.placeId),
       }
     },
 } as const

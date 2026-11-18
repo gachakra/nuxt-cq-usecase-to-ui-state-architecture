@@ -1,14 +1,17 @@
 <script setup lang="ts">
-import { definePageMeta, navigateTo, useHead } from '#imports'
+import { definePageMeta, navigateTo, useHead, useRoute } from '#imports'
 import { computed, nextTick, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import { useTracking } from '~/contexts/Analytics/kernel/Tracking/useTracking'
+import type { RegionId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/RegionId'
 import { usePlaceListUseCase } from '~/contexts/TravelPlanner/kernel/Place/usecases/usePlaceListUseCase'
 import { TravelPlanContentForm } from '~/contexts/TravelPlanner/kernel/TravelPlan/presentation/view-models/TravelPlanContentForm'
 import { useTravelPlanCreateUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanCreateUseCase'
 import { createCommandExecution } from '~/framework/cq-execution/command/createCommandExecution'
 import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
+import DestinationRegionPicker from '~/ui/components/DestinationRegionPicker.vue'
+import TravelPlanVisitInput from '~/ui/components/TravelPlanVisitInput.vue'
 import Button from '~/ui/parts/Button.vue'
 import { ButtonVariant } from '~/ui/parts/ButtonVariant'
 import LoadingOverlay from '~/ui/parts/LoadingOverlay.vue'
@@ -17,8 +20,8 @@ import { useLoadingLabel } from '~/ui/support/feedback/useLoadingLabel'
 import { Toast } from '~/ui/support/feedback/Toast'
 import { isKeyboardClick } from '~/ui/support/interaction/isKeyboardClick'
 import { useKeyboardRetryFocus } from '~/ui/support/interaction/useKeyboardRetryFocus'
+import { readDestinationRegionQuery } from '~/ui/support/navigation/readDestinationRegionQuery'
 import { RouteName } from '~/ui/support/navigation/RouteName'
-import TravelPlanVisitInput from '~/ui/components/TravelPlanVisitInput.vue'
 
 
 /* ===== Meta ===== */
@@ -31,6 +34,12 @@ useHead({ title: '旅行プランを作成 — Michi' })
 
 const toast = Toast.use()
 const tracking = useTracking()
+
+
+/* ===== Inputs ===== */
+
+// URL は初期化時にだけ読む。その後に保存されるのは、このページの Form にある選択。
+const initialRegionIds = readDestinationRegionQuery(useRoute().query.region)
 
 
 /* ===== Command / Query Executions ===== */
@@ -47,7 +56,8 @@ const createCommand = createCommandExecution(useTravelPlanCreateUseCase())
 
 /* ===== View Model / Derived State ===== */
 
-const form = ref(TravelPlanContentForm.new())
+const form = ref(TravelPlanContentForm.new(initialRegionIds))
+let titleInitializationFinished = initialRegionIds.length > 0
 
 const loadingLabel = useLoadingLabel({
     TravelPlanSave: [createCommand.isPending],
@@ -144,6 +154,25 @@ async function retryPlaces(event: MouseEvent): Promise<void> {
   })
 }
 
+function finishTitleInitialization(): void {
+  titleInitializationFinished = true
+}
+
+function changeDestinationRegions(ids: RegionId[]): void {
+
+  if (!canEdit.value) {
+    return
+  }
+
+  form.value.destinationRegionIds = ids
+
+  // 直接アクセス時も最初の選択で初期値を作る。手入力・消去した後は地域を変えても保持する。
+  if (!titleInitializationFinished && ids.length > 0) {
+    form.value.title = TravelPlanContentForm.initialTitle(ids)
+    finishTitleInitialization()
+  }
+}
+
 function orderDates(): void {
   form.value = TravelPlanContentForm.orderDates(form.value)
 }
@@ -228,15 +257,15 @@ async function removeHighlight(index: number, event: MouseEvent): Promise<void> 
                      v-model="form.title"
                      type="text"
                      maxlength="80"
-                     required>
+                     required
+                     @input="finishTitleInitialization">
             </div>
-            <div class="field">
-              <label for="create-destination">行き先</label>
-              <input id="create-destination"
-                     v-model="form.destination"
-                     type="text"
-                     required>
-            </div>
+            <DestinationRegionPicker
+                id="create-destination"
+                :model-value="form.destinationRegionIds"
+                :disabled="!canEdit"
+                @update:model-value="changeDestinationRegions"
+            />
             <div class="date-fields">
               <div class="field">
                 <label for="create-start-date">出発日</label>

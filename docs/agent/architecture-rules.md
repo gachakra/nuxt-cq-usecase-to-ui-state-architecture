@@ -186,7 +186,7 @@ Kernel は Bounded Context と同義ではなく、Context 内で基本 Domain C
 
 Kernel → Kernel は他 Kernel が所有する**必要な Domain Concept**への依存を意味・主従・循環から個別に判断する。**可能なら ID だけを参照する**のが望ましいが、ID のみを公開可能な Domain Contract の上限とはしない。Provider / Infrastructure / 内部実装へ直接依存しない。新規の依存範囲はレビューする。Kernel / Capability は必要な `domain/` / `usecases/` / `providers/` / `infrastructure/` / `presentation/` のみを持ち、top-level Layer へ機械的に再配置しない。
 
-### 3.1 Place / Visit — PR #44 の実装契約
+### 3.1 Place / Visit / Destination — PR #44 と PR #89 の実装契約
 
 TravelPlan は Place の公開 ID / Domain 型を参照する。PR #66 の CostEstimate は Plan / Visit / Place の公開 ID を参照し、Budgeting は各 Kernel の公開 Concept を利用する。Provider / Infrastructure の Kernel 間依存、Kernel → Capability の逆依存と実行時循環は作らない。
 
@@ -204,15 +204,16 @@ type TravelPlan = TravelPlanContent & {
   readonly visits: readonly TravelPlanVisit[]
 }
 interface TravelPlanInput {
-  // title / destination / startDate / endDate / description? / highlights ...
+  // title / destinationRegionIds / startDate / endDate / description? / highlights ...
   readonly placeIdsToVisit: readonly PlaceId[]
 }
 interface TravelPlanUpdateInput {
-  // title / destination / startDate / endDate / description? / highlights ...
+  // title / destinationRegionIds / startDate / endDate / description? / highlights ...
   readonly visits: readonly { id?: TravelPlanVisitId; placeId: PlaceId }[]
 }
 ```
 
+- Place Kernel は固定9エリアの Region と、所在地の `regionId` を持つ Spot（`Place`）を所有する。Destination は選択順の1〜9件の重複しない Region ID、Visit は Spot ID。Destination による Spot の絞り込みは保存条件にしない。
 - `TravelPlanContent` は6基本情報を維持。`TravelPlan` が一つのプランの全訪問予定を所有。`TravelPlanVisit` を独立 Aggregate / Capability としない。PR #66 の identity は Server 発行 UUID v7 の `TravelPlanVisitId`。同一 Plan の重複 Place 禁止は維持し、重複 Visit ID も拒否する。
 - `TravelPlan.create(values: TravelPlan)` が各 Visit の親 ID 一致と、現 identity に限る同一 Place 重複禁止を検査して defensive copy。重複禁止は複数回訪問を将来永久禁止する規則ではない。raw title は UseCase 側で `TravelPlanTitle.parse(input.title)` を呼び出せる。
 - Create Input は `placeIdsToVisit`、Update Input は `visits` を持つ。Create 時に Plan / Visit ID は不要。Create UI でも Visit を選べる。Create / Edit は **各一 Command・HTTP Request・Server-side 一保存単位**。全体 Update は Visit の置換後全リストを送り、空配列は全削除。既存 Visit は明示 ID で保持し、削除 ID の復活・別 Plan / Place への転用・Place からの暗黙照合は禁止する。title-only PATCH の意味は維持する。

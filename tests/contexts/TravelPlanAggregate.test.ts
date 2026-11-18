@@ -19,6 +19,7 @@ import { PlaceStore } from '../../server/contexts/TravelPlanner/persistence/Plac
 import { TravelPlanStore } from '../../server/contexts/TravelPlanner/persistence/TravelPlanStore'
 import { TravelPlanVisitStore } from '../../server/contexts/TravelPlanner/persistence/TravelPlanVisitStore'
 import { PlaceId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/PlaceId'
+import { RegionId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/RegionId'
 import { TravelPlanInvariantError, TravelPlanInvariantErrorCode } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/errors/TravelPlanInvariantError'
 import { TravelPlanMapper } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/mappers/TravelPlanMapper'
 import { TravelPlanHttpApi } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/repositories/TravelPlanHttpApi'
@@ -43,7 +44,7 @@ const placeIds = PlaceStore
 const unknownPlace = '01a16700-0000-7000-8000-000000000099'
 const body = {
     plan_title:         '一括保存の旅',
-    destination:        '京都',
+    destination_region_ids: [RegionId.Shikoku, RegionId.Chugoku],
     start_date:         '2027-05-01',
     end_date:           '2027-05-03',
     description:        null,
@@ -104,12 +105,17 @@ describe('Plan / Visit 一括保存の実 HTTP contract', () => {
     const created = await repository.create(content, placeIds)
     expect(transport).toHaveBeenCalledOnce()
     expect(transport.mock.calls[0]![1]).toMatchObject({ method: 'POST', body: { place_ids_to_visit: placeIds } })
+    expect(created.destinationRegionIds).toEqual(body.destination_region_ids)
     expect(created.visits.map(visit => visit.placeId)).toEqual(placeIds)
     expect(created.visits.every(visit => TravelPlanVisitId.isValid(visit.id))).toBe(true)
-    expect((await repository.find(created.id)).visits.map(({ place: _place, ...visit }) => visit)).toEqual(created.visits)
+    const found = await repository.find(created.id)
+    expect(found.destinationRegionIds).toEqual(body.destination_region_ids)
+    expect(found.visits.map(({ place: _place, ...visit }) => visit)).toEqual(created.visits)
+    expect(found.visits.every(visit => visit.place.regionId === RegionId.Kansai)).toBe(true)
     expect((await repository.list()).find(plan => plan.id === created.id)?.visits).toEqual(created.visits)
     const form = TravelPlanContentForm.fromPlan(created)
     const input = TravelPlanContentForm.toInput(form)
+    expect(input.destinationRegionIds).toEqual(body.destination_region_ids)
     expect(input.placeIdsToVisit).toEqual(placeIds)
     form.visits.pop()
     expect(input.placeIdsToVisit).toHaveLength(2)
@@ -209,6 +215,11 @@ describe('Plan / Visit 一括保存の実 HTTP contract', () => {
       [{ place_ids_to_visit: undefined }, 422],
       [{ place_ids_to_visit: null }, 422],
       [{ place_ids_to_visit: ['demo'] }, 422],
+      [{ place_ids_to_visit: [RegionId.Kansai] }, 422],
+      [{ destination_region_ids: [placeIds[0]] }, 422],
+      [{ destination_region_ids: [RegionId.Kansai, RegionId.Kansai] }, 422],
+      [{ destination_region_ids: ['unknown-region'] }, 422],
+      [{ destination_region_ids: [] }, 422],
       [{ place_ids_to_visit: [placeIds[0], placeIds[0]] }, 422],
       [{ place_ids_to_visit: [placeIds[0], unknownPlace] }, 404],
       [{ plan_title: '' }, 422],
@@ -275,7 +286,12 @@ describe('Plan / Visit 一括保存の実 HTTP contract', () => {
 })
 
 describe('Domain invariant の Application meaning', () => {
-  it('Form を迂回した重複入力も Create / Update UseCase が Repository 呼出し前に拒否する', async () => {
+  it.each([
+    { placeIdsToVisit: [placeIds[0]!, placeIds[0]!] },
+    { destinationRegionIds: [RegionId.Kansai, RegionId.Kansai] },
+    { destinationRegionIds: [placeIds[0]! as unknown as RegionId] },
+    { placeIdsToVisit: [RegionId.Kansai as unknown as PlaceId] },
+  ])('Form を迂回した不正な選択 %j を Create / Update UseCase が Repository 呼出し前に拒否する', async (invalid) => {
     const transport = vi.fn((path, options) => $fetch(path, { baseURL, ...options, retry: 0 }))
     const repository = new TravelPlanHttpApi(new HttpApiClient(transport))
     let create!: ReturnType<typeof useTravelPlanCreateUseCase>
@@ -294,12 +310,12 @@ describe('Domain invariant の Application meaning', () => {
     )
     await renderToString(app)
     const plan = TravelPlanMapper.toDomain(TravelPlanResponseSchema.parse(TravelPlanStore.create(body)))
-    const input = {
-        ...TravelPlanContentForm.toInput(TravelPlanContentForm.fromPlan(plan)),
-        placeIdsToVisit: [placeIds[0]!, placeIds[0]!]
-    }
-    await expect(create.execute(input)).rejects.toMatchObject({ code: TravelPlanCreateUseCaseErrorCode.InvalidInformation })
-    await expect(update.execute(plan.id, { ...TravelPlanContentForm.toUpdateInput(TravelPlanContentForm.fromPlan(plan)), visits: input.placeIdsToVisit.map(placeId => ({ placeId })) })).rejects.toMatchObject({ code: TravelPlanUpdateUseCaseErrorCode.InvalidInformation })
+    const form = TravelPlanContentForm.fromPlan(plan)
+    const { placeIdsToVisit, ...content } = { ...TravelPlanContentForm.toInput(form), ...invalid }
+    await expect(create.execute({ ...content, placeIdsToVisit }))
+        .rejects.toMatchObject({ code: TravelPlanCreateUseCaseErrorCode.InvalidInformation })
+    await expect(update.execute(plan.id, { ...content, visits: placeIdsToVisit.map(placeId => ({ placeId })) }))
+        .rejects.toMatchObject({ code: TravelPlanUpdateUseCaseErrorCode.InvalidInformation })
     expect(transport).not.toHaveBeenCalled()
   })
 

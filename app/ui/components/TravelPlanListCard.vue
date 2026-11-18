@@ -1,25 +1,40 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import type { TravelPlan } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlan'
 import { TravelPlanStatus } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/enums/TravelPlanStatus'
-import journeyLandscape from '~/ui/assets/illustrations/journey-landscape.svg'
+import { formatDestinationRegions } from '~/contexts/TravelPlanner/kernel/TravelPlan/presentation/converters/formatDestinationRegions'
+import { PlaceIllustration } from '~/ui/assets/illustrations/PlaceIllustration'
 import { RouteName } from '~/ui/support/navigation/RouteName'
 
 /**
  * 取得済みプランの概要と詳細へのリンクを描画する。見出し階層は親のセクションに合わせる。
- * 一覧の Plan には代表地点の指定がないため、共通の風景イラストを表示する。
+ * 取得済みの Visit を登録順に読み、最初の割当 Illustration を表紙に使う。
  */
-withDefaults(defineProps<{
+const props = withDefaults(defineProps<{
     plan: TravelPlan
     headingLevel?: 'h2' | 'h3'
 }>(), { headingLevel: 'h2' })
+
+const coverImage = computed(() => {
+
+  for (const visit of props.plan.visits) {
+    const illustration = PlaceIllustration.findForPlaceId(visit.placeId)
+
+    if (illustration) {
+      return illustration
+    }
+  }
+
+  return PlaceIllustration.fallback
+})
 </script>
 
 <template>
   <li class="plan-card">
     <img class="plan-card__image"
-         :src="journeyLandscape"
+         :src="coverImage"
          width="480"
          height="288"
          alt=""
@@ -39,7 +54,7 @@ withDefaults(defineProps<{
         <span> — </span>
         <time :datetime="plan.endDate">{{ plan.endDate }}</time>
       </p>
-      <p class="plan-card__destination">{{ plan.destination }}</p>
+      <p class="plan-card__destination">{{ formatDestinationRegions(plan.destinationRegionIds) }}</p>
     </div>
     <span class="plan-card__cue" aria-hidden="true">プランを開く <span>›</span></span>
   </li>

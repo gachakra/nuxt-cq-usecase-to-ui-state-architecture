@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import type { TravelPlanVisitWithPlace } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/TravelPlanVisitWithPlace'
+import { Region } from '~/contexts/TravelPlanner/kernel/Place/domain/entities/Region'
 import type { Place } from '~/contexts/TravelPlanner/kernel/Place/domain/entities/Place'
 import type { TravelPlanVisitId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanVisitId'
 import type { PlaceId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/PlaceId'
@@ -265,7 +266,7 @@ async function addSelectedVisit(): Promise<void> {
         >
           <div class="plan-visits__place">
             <strong>{{ visit.place.name }}</strong>
-            <span>{{ visit.place.locality }}</span>
+            <span>{{ Region.nameOf(visit.place.regionId) }}・{{ visit.place.locality }}</span>
           </div>
           <RemoveItemButton
               :label="`${visit.place.name}を訪問予定から削除`"
@@ -294,7 +295,7 @@ async function addSelectedVisit(): Promise<void> {
               :key="place.id"
               :value="place.id"
           >
-            {{ place.name }}（{{ place.locality }}）
+            {{ place.name }}（{{ Region.nameOf(place.regionId) }}・{{ place.locality }}）
           </option>
         </select>
         <p id="visit-add-help" class="plan-visits__help">追加・削除は、訪問予定にすぐ反映されます。</p>

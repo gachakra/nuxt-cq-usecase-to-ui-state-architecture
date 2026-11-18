@@ -31,7 +31,7 @@ import { AppError } from '~/framework/error/AppError'
 import { HttpApiError } from '~/support/Http/errors/HttpApiError'
 
 const plan = TravelPlan.createWithPlaces({
-    destination: '直島',
+    destinationRegionIds: ['shikoku'],
     endDate:     '2026-10-14',
     highlights:  ['美術館'],
     visits:      [],

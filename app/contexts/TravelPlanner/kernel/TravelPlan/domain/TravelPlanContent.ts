@@ -1,3 +1,4 @@
+import type { RegionId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/RegionId'
 import type { TravelPlanTitle } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/value-objects/TravelPlanTitle'
 
 /**
@@ -10,7 +11,8 @@ export interface TravelPlanContent {
 
   readonly title: TravelPlanTitle
 
-  readonly destination: string
+  /** 一つ以上の重複しない行き先 Region。選択順を保持する。 */
+  readonly destinationRegionIds: readonly RegionId[]
 
   readonly startDate: string
 
