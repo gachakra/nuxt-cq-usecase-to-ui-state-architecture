@@ -1,0 +1,56 @@
+import { AppError } from '~/framework/error/AppError'
+import { Errors } from '~/support/Error/Errors'
+import { ApiResponseSchemaContractError } from '~/support/Http/errors/ApiResponseSchemaContractError'
+import { ApiRequestSchemaContractError } from '~/support/Http/errors/ApiRequestSchemaContractError'
+import { HttpApiError } from '~/support/Http/errors/HttpApiError'
+import { DomainInvariantError } from '~/contexts/TravelPlanner/shared/errors/DomainInvariantError'
+import { HttpStatus } from '~/support/Http/HttpStatus'
+import { HttpRequestFailureStatus } from '~/contexts/TravelPlanner/shared/infrastructure/HttpRequestFailureStatus'
+import { BudgetPortErrorCode } from './BudgetPortErrorCode'
+
+/**
+ * BudgetQueryError が公開する Port 固有の失敗分類。HTTP detail は Application へ流さない。
+ */
+export type BudgetQueryErrorCode = BudgetPortErrorCode
+
+/**
+ * 複合取得 Port 固有の失敗。Repository の保存エラーとは区別し、下位 cause / trace を保つ。
+ */
+export class BudgetQueryError extends AppError {
+
+  public readonly code: BudgetQueryErrorCode
+
+  private constructor(code: BudgetQueryErrorCode, cause: unknown) {
+    super({
+        message: 'BudgetQueryError: ' + code,
+        cause,
+        traceId: Errors.extractTraceId(cause)
+    })
+    this.code = code
+  }
+
+  public static from(error: unknown): BudgetQueryError {
+
+    if (error instanceof BudgetQueryError) {
+      return error
+    }
+    if (error instanceof ApiResponseSchemaContractError || error instanceof DomainInvariantError) {
+      return new BudgetQueryError(BudgetPortErrorCode.InvalidResponse, error)
+    }
+    if (error instanceof ApiRequestSchemaContractError || error instanceof RangeError) {
+      return new BudgetQueryError(BudgetPortErrorCode.InvalidInput, error)
+    }
+    if (error instanceof HttpApiError) {
+      if (error.status === HttpStatus.NotFound) {
+        return new BudgetQueryError(BudgetPortErrorCode.NotFound, error)
+      }
+      if (HttpRequestFailureStatus.isInvalidInput(error.status)) {
+        return new BudgetQueryError(BudgetPortErrorCode.InvalidInput, error)
+      }
+      if (error.status === undefined || error.status >= HttpStatus.InternalServerError) {
+        return new BudgetQueryError(BudgetPortErrorCode.Unavailable, error)
+      }
+    }
+    return new BudgetQueryError(BudgetPortErrorCode.Unexpected, error)
+  }
+}

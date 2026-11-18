@@ -165,6 +165,10 @@ Architecture-independent helper
 
 ## Filename（ファイル名）
 
+共通 Component は role で命名し、`App` prefix を一律に要求しない。
+例えば `Button.vue` / `ButtonVariant.ts` とし、CSS は `.ui-button` のような衝突を避ける名前にする。
+無関係な既存 Component の一括 rename は行わない。
+
 Primary Export の kind / name を filename に反映する。
 
 ### Named concept / class / interface / type / companion object（名前付き概念 / クラス / インターフェース / 型 / 同名オブジェクト）
@@ -176,7 +180,7 @@ UserRepository.ts
 UserId.ts
 UiError.ts
 QueryExecution.ts
-TravelPlanEditForm.ts
+TravelPlanContentForm.ts
 ```
 
 ### Function-primary module（関数が主役のモジュール）
@@ -186,7 +190,7 @@ lower camel case + primary function と一致。
 ```text
 createQueryExecution.ts
 watchCommandExecution.ts
-useAsTravelPlanEditForm.ts
+useAsTravelPlanContentForm.ts
 useUserFindUseCase.ts
 useUserEditPageModel.ts
 ```
@@ -315,7 +319,7 @@ export type TravelPlanStatus =
 操作が自然に Named Concept に属するなら `Concept.operation()` を優先する。
 
 ```text
-TravelPlan.new(...)
+TravelPlan.create(...)
 UserId.parse(...)
 SomeError.from(...)
 ```

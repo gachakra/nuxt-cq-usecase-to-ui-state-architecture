@@ -14,11 +14,11 @@ import { HttpApiError } from '~/support/Http/errors/HttpApiError'
  * URL、method、unknown body / response だけを共有する。
  */
 export type HttpApiTransport = (
-  request: string,
-  options: {
-    readonly body?: unknown
-    readonly method?: HttpMethod
-  },
+    request: string,
+    options: {
+        readonly body?: unknown
+        readonly method?: HttpMethod
+    },
 ) => Promise<unknown>
 
 /**
@@ -30,13 +30,13 @@ export type HttpApiTransport = (
  * 同時に通す。現時点では body のみを検証対象とする。
  */
 export interface HttpApiRequestOptions<
-  TRequestSchema extends z.ZodType | undefined = undefined,
-  TResponseSchema extends z.ZodType | undefined = undefined,
+    TRequestSchema extends z.ZodType | undefined = undefined,
+    TResponseSchema extends z.ZodType | undefined = undefined,
 > {
 
   readonly body?: TRequestSchema extends z.ZodType
-    ? NoInfer<z.input<TRequestSchema>>
-    : unknown
+      ? NoInfer<z.input<TRequestSchema>>
+      : unknown
 
   readonly method?: HttpMethod
 
@@ -63,11 +63,11 @@ export class HttpApiClient {
    * HTTP request を発行する操作なので、CQ UseCase の execute と区別して request と呼ぶ。
    */
   public async request<
-    TRequestSchema extends z.ZodType | undefined = undefined,
-    TResponseSchema extends z.ZodType | undefined = undefined,
+      TRequestSchema extends z.ZodType | undefined = undefined,
+      TResponseSchema extends z.ZodType | undefined = undefined,
   >(
-    request: string,
-    options: HttpApiRequestOptions<TRequestSchema, TResponseSchema> = {},
+      request: string,
+      options: HttpApiRequestOptions<TRequestSchema, TResponseSchema> = {},
   ): Promise<TResponseSchema extends z.ZodType ? z.output<TResponseSchema> : unknown> {
 
     const body = parseRequestBody(options.body, options.requestSchema)
@@ -76,8 +76,8 @@ export class HttpApiClient {
 
     try {
       response = await this.transport(request, {
-        body,
-        method: options.method,
+          body,
+          method: options.method,
       })
     }
     catch (error) {
@@ -85,8 +85,8 @@ export class HttpApiClient {
     }
 
     return parseResponse(response, options.responseSchema) as TResponseSchema extends z.ZodType
-      ? z.output<TResponseSchema>
-      : unknown
+        ? z.output<TResponseSchema>
+        : unknown
   }
 }
 
@@ -95,7 +95,6 @@ export class HttpApiClient {
  * contract 違反時は transport を呼ぶ前に technical Error へ変換する。
  */
 function parseRequestBody(candidate: unknown, schema: z.ZodType | undefined): unknown {
-
   if (schema === undefined) {
     return candidate
   }
@@ -105,8 +104,8 @@ function parseRequestBody(candidate: unknown, schema: z.ZodType | undefined): un
   }
   catch (thrown) {
     throw thrown instanceof ZodError
-      ? new ApiRequestSchemaContractError(thrown)
-      : thrown
+        ? new ApiRequestSchemaContractError(thrown)
+        : thrown
   }
 }
 
@@ -115,7 +114,6 @@ function parseRequestBody(candidate: unknown, schema: z.ZodType | undefined): un
  * contract 違反は HTTP failure と区別して保持する。
  */
 function parseResponse(response: unknown, schema: z.ZodType | undefined): unknown {
-
   if (schema === undefined) {
     return response
   }
@@ -125,7 +123,7 @@ function parseResponse(response: unknown, schema: z.ZodType | undefined): unknow
   }
   catch (thrown) {
     throw thrown instanceof ZodError
-      ? new ApiResponseSchemaContractError(thrown)
-      : thrown
+        ? new ApiResponseSchemaContractError(thrown)
+        : thrown
   }
 }

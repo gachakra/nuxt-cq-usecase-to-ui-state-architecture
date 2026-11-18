@@ -5,15 +5,17 @@
  * 未知の status も保持できるよう number のまま扱う。
  */
 export const HttpStatus = {
-
-  NotFound: 404,
-  Conflict: 409,
-  UnprocessableEntity: 422,
+    BadRequest:          400,
+    NotFound:            404,
+    Conflict:            409,
+    UnprocessableEntity: 422,
+    InternalServerError: 500,
 } as const
 
 /**
  * このコードベースで名前を付けて参照する HTTP status。
  */
-export type HttpStatus = typeof HttpStatus[
-  keyof typeof HttpStatus
-]
+export type HttpStatus =
+    typeof HttpStatus[
+        keyof typeof HttpStatus
+        ]

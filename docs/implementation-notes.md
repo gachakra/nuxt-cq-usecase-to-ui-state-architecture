@@ -8,6 +8,386 @@
 
 Architecture Specification へ昇格していない項目を含む。実際の Vertical Slice を通して責務と必要性を確認し、確定したものだけを Architecture Rules / Specification へ反映する。
 
+## Query Execution / SSR / SPA Navigation 調査（PR #72）
+
+[Designer の最終調査報告](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/72#issuecomment-6451811047) と [前段の SSR 比較](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/72#issuecomment-6449286822) を記録する。**現行契約**は [CQ UseCases and Execution](architecture/03-cq-usecases-and-execution.md#synchronous-factory-and-asynchronous-query同期-factory-と非同期-query) に集約し、この節は **実測条件・試作結果・採否** を残す。
+
+### 実測条件と境界
+
+- Nuxt **4.6.2** / Node.js **24.22.1**。production build の独立環境で、同じ Plan の取得 API に意図的に **3000ms 遅延**を追加して比較。
+- API 応答や localhost 環境による単回測定であり、一般的なパフォーマンス benchmark ではない。
+- `await` × `lazy` の 4 通りは **`useAsyncData` を直接呼ぶ比較**。`createQueryExecution` の async 化、または await 可能な QueryExecution Factory の検証ではない。
+- 初回 SSR の 3 通りは **現行 QueryExecution 経由**で Overview を一時変更して比較。4 通りの直接比較とは別実験。
+- 比較用 Page / Middleware 等は製品コードには残していない。採用済みの `initial` / `lazy` / Error・watcher 契約は変更していない。
+
+### `useAsyncData` 直接比較：4 通り
+
+`server: true`、同じ Plan / 3000ms API 遅延での実測。
+
+| `await` | `lazy` | 呼び出し / await 直後 | SPA 遷移中の表示 | 初回 SSR HTML 応答 |
+| --- | --- | --- | --- | ---: |
+| なし | `false` | `pending` | 遷移先 + Loading | 3021ms |
+| なし | `true` | `idle` | 遷移先 + Loading | 3025ms |
+| あり | `false` | `success` | 旧画面を保持 | 3017ms |
+| あり | `true` | `idle` | 遷移先 + Loading | 3016ms |
+
+4 通りとも Query の最終状態は success。比較中の browser console warning / error は 0 件。独立コピーの型検査・production build も成功した。`lazy: true` は初回 SPA setup 直後は idle、その後に自動取得が始まり pending となった。`await` なし + `lazy: false` でも遷移先 Loading を確認した。これは [Nuxt 4.6.2 公式の await 説明](https://github.com/nuxt/nuxt/blob/v4.6.2/docs/4.api/2.composables/use-async-data.md#usage) と整合する。
+
+### 現行 QueryExecution 経由：初回 SSR
+
+Overview の Query 設定だけを変え、API に 3000ms の遅延を加えた production 比較。
+
+| `QueryExecution` 初回方針 | 最初の HTML 応答 | 初回取得中の Loading |
+| --- | ---: | --- |
+| `initial: 'server', lazy: false` | 3095ms | 先行表示なし。取得済み HTML |
+| `initial: 'server', lazy: true` | 3006ms | 先行表示なし。取得済み HTML |
+| `initial: 'client', lazy: true` | 4ms | HTML 到着・hydration 開始後に Spinner。ただし mismatch を観測 |
+
+`server: true` に対応する `initial: 'server'` では、`lazy` にかかわらず SSR が Query を待った。`server: false` に対応する `initial: 'client'` の比較では Loading を確認したが、**Overview で hydration mismatch を再現**したため採用していない。初回 HTML の早さは、取得済みデータの表示完了の早さを保証しない。
+
+また `initial: 'manual'` + `await execute()` を Home に試した際にも、入力・ボタンの hydration 属性不一致を観測したため撤回した。これは当該試作構成の観測であり、全ての明示実行 / await に共通する欠陥と断定しない。
+
+### 採用判断・次の検討単位
+
+現行の `createQueryExecution` は **同期 Factory** とし、`useAsyncData` を await しない。`initial: 'server'` / `lazy: false` を維持し、`lazy: true` や client-only 取得を一律適用しない。SPA Navigation 時の Loading と、HTML 未到着時の初回 SSR Loading は別の UI / 配信課題として扱う。
+
+今後、直接アクセス直後の Loading を要件とする Page ができたら、`server: false` での SSR / hydration 一致、Loading 用 HTML と native dialog mount の境界、payload / Form 初期化、実データが表示されるまでの UX を **その Page の Vertical Slice** で検証する。SSR Streaming は別の配信設計とし、`lazy` オプションの効果として扱わない。
+
+今回の Designer の公開コード検証は `dd8c802` で **39 ファイル・637 テスト成功**、typecheck / production build 成功。調査用の一時差分を含まないコードに対する結果であり、実験ケースの成功と混ぜない。実測比較の詳細は上記 PR コメントを参照する。
+
+## Refresh / Feedback の整理（PR #45）
+
+PR #44 の事後レビューで、Visit の成功後同期が手動 refresh の pending guard により欠落することが
+判明した。Add / Remove 成功後は関連 `planQuery.refresh()` を直接呼び、Nuxt の default dedupe
+`cancel` が旧 GET の result を新しい state へ確定しないことを unit と production browser で確認した。
+HTTP の強制停止、Server の競合制御、汎用 Queue / revision は追加しない。
+
+P2 の初回 browser 検証は、常設更新 UI を除去する前の最小修正で Add / Remove の両方を実行した。
+mutation を Server 到達前、旧 snapshot GET を応答前で独立して保留し、mutation 成功後の
+新 GET を表示してから旧 GET を解放しても表示が巻き戻らないことを確認した。回帰テストも
+同じ順序を制御する。mock は最新 request の
+state 所有だけを再現し、実際の HTTP abort / hydration を再現するものではない。
+
+当初は常設更新ボタンを除去したが、最新の Architect 追補 `ffa096b` に合わせ、Plan 一覧・Place 一覧・詳細に右上の共通更新アイコンを戻した。
+同じアイコンを平常時の手動更新と失敗時の再試行に使い、詳細は Content と Visit[] を一度の Plan GET で更新する。
+Detail Widget の常設更新と Visit Input の refresh props / emit は追加しない。失敗時の取得 Retry と
+保存の再送は保持し、Place Retry は Place Query のみ、Visit 成功後の同期は Plan Query のみとする。
+旅行プラン一覧・詳細の desktop 配置、詳細の390px幅での配置、取得中の操作抑止を
+production browser で確認した。詳細の手動更新は Plan GET 一回で、Place Query を再実行しない。
+最新追補に合わせた Place 一覧でも、Tab によるフォーカス表示、Enter による一回の再取得、
+取得中の操作抑止と完了後の復帰を production browser で確認した。
+Query / Command の failure は watcher から安全な Error Toast、取得不能状態は state から Inline に
+表示する。単なる Error 文言の ref、事前 clear、外部 refresh 想定の `onDataUpdated` 消去は不要になった。
+SSR は Inline を描画し、Toast の browser-only guard を維持する。`errorMessage` API は未採用。
+
+production browser で Create / Visit の失敗後の入力保持と再送、保存成功後の Plan GET 失敗を
+Query だけの Retry で復旧すること、Edit の Place Retry で未保存 Form が保持されることを確認した。
+Edit の PUT を一度失敗させても基本情報と訪問予定は保持され、再送成功後は SPA 遷移した
+Detail に最新の内容が表示された。保存は失敗と成功の計二回で、遷移による document 再取得はなかった。
+直接 URL の取得失敗では SSR HTML に Inline が含まれ、hydration 後の Error Toast は一件、
+余分な Plan GET と hydration warning はなかった。SSR の Toast 抑止は各 Page / Widget のテストでも検証する。
+
+採用済みの方針は [Presentation and UI](architecture/04-presentation-and-ui.md#travelplanner-の再取得-ui)
+と `docs/agent/presentation-rules.md` に記載する。以下の PR #44 の節は変更前の履歴である。
+
+## Error Feedback の再試行 lifecycle（PR #44・履歴）
+
+Architect の Error hierarchy 整理 `71d9206` を取り込み、レビュー訂正に従い watcher の
+`onFailure → UiError.userMessage → ref` は維持した。Create / Edit の Place 再取得は Page の
+`refreshPlaces()` に集約し、対応する feedback を通信開始直前に解除する。
+表示を消すための Query.clear() は使用せず、Execution の error / data / status は変更しない。
+
+`onDataUpdated` による同じ Query の feedback 解除は、Nuxt の `app:data:refresh` 等が
+Page action を経由せず回復させる場合のために残す。Page action 外の Query 更新による回復もテストする。
+Edit の Find / Update 共通表示は最後の failure を表し、次の Find / Update 開始で解除する。
+Place の再試行・回復で保存 failure や未保存 Form を消さない。
+
+31 files / 532 tests、型チェック、production build、diff check が通過。
+追加した8ケースで Query / Command の再試行中の文言解除、Query.clear 不使用、
+Page action 外の Query 回復、別操作の feedback 保持を確認した。
+production build の実ブラウザでは Create / Edit の Place 取得へ503を注入し、Retry Request を
+保留して前回の文言だけが消えることと未保存入力の保持を確認。Create の失敗・再送から
+Detail への移動、Edit の回復後の一括保存と最新 Detail・Toast も確認した。
+これらの操作は初回 Document GET 一回の SPA navigation で、Hydration warning はなかった。
+503は検証用 proxy による意図的な失敗で、解除後の実サーバーへの再送は成功した。
+
+## TravelPlan / Visit の一括保存（PR #44）
+
+2026-10-25 の設計合意に従い、成立済み `TravelPlan` が `visits` を所有する。
+6基本項目の `TravelPlanContent` は維持し、Application `TravelPlanInput` と未保存 Form に
+`placeIdsToVisit` を追加した。Create 前は Plan ID を要求しない。Domain factory は全 Visit の親一致と
+現行の `(travelPlanId, placeId)` identity による重複禁止を検査し、配列・各 Visit object をコピーする。
+Context 共通の実験的 `DomainInvariantError` を継承した `TravelPlanInvariantError` が固有 code と固定診断 message を所有し、重複入力と内部の親不一致を区別する。Repository Error は Context shared の `RepositoryError` 基底型で original cause / trace を共有し、個別の分類は各 Concrete RepositoryError に残す。
+不正 response の invariant failure は Repository の InvalidResponse を経由し、入力不備へ誤分類しない。
+
+Create / Edit は一 Command・一 POST / PUT で基本情報と全 Place ID を保存する。
+必須 `place_ids_to_visit` は全値置換で、`[]` は全削除。Edit の即時 Visit Command を除去し、
+通信しない `TravelPlanVisitInput` が Form へ選択を返す。保存せず離れれば Content / Visit とも Server は不変。
+Place Query の失敗・未取得・不明な選択 ID がある間は保存を抑止し、Place の再取得で未保存 Form を破棄しない。
+保存成功後は Toast と Detail 遷移。遷移中の再保存は Command の success state で抑止する。
+
+Server は `TravelPlanStore` の同じレコードに Content と Visit を保存し、
+全検証と保存用・返却用 clone の完了後、一回の Map.set で確定する。
+独立した Relation Map は廃止し、`TravelPlanVisitStore` は同じレコードへの facade とした。
+故障注入では返却用 clone の失敗まで含め、Create / Update が保存値を残さないことを確認する。
+DB / 汎用 transaction abstraction は追加しない。同一 process の同期保存保証に限定される。
+
+Detail は個別 POST / DELETE と成功 Toast を維持し、Plan Query を refresh する。
+`TravelPlan.visits` 以外の Visit Query を表示元として並行保持しない。関係のみを返す既存
+`TravelPlanVisitListUseCase` / GET visits は射影用 port として残し、現在の Page では使用しない。
+HTTP response は `{ visits: { place_id }[] }` と外側の Plan ID から Domain Visit を構築する。
+Find / List / Create / Update / Rename は同じ関係を返す。
+
+古い Edit Form の全体 PUT は他画面の Detail 操作も上書きし得る。現在は version / precondition を
+導入しておらず後勝ちで置換する。未保存離脱の確認・DB・複数回訪問の VisitId / 日時も別 scope とする。
+
+実ブラウザでは production build と検証用透過 proxy で次を確認した。
+
+- 複数 Place を選んだ Create は POST 一回。作成前に個別 Visit POST / DELETE はない。
+- Edit の追加・削除・未保存離脱では書込なし。再訪しても元の基本情報と Visit を表示する。
+- 個別 POST / DELETE を遅延対象にした Edit でも個別 Request は発生しない。全体 PUT を遅延すると
+  保存 overlay を表示し、完了まで遷移しない。一回の PUT 完了後に新しい title / Visit の Detail と成功 Toast を表示する。
+- 上記 SPA 操作と Detail の個別追加・削除まで Document GET は初回の一回だけ。
+  個別操作は201 / 204で、直後に Plan Query を再取得する。独立 Visit GET は発生しない。
+- Create / Detail / Edit の直接 URL の SSR HTML に Place / Visit を含む。
+  Detail / Edit は直接アクセスでも最新値を表示し、Hydration 後に重複した browser API Request はない。
+  browser warning / error log はなかった。
+
+最終検証は `npm test`（30 files / 520 tests）、`npm run typecheck`、`npm run build`、
+`git diff --check` が通過。遅延した個別 Add / Remove が Edit から開始されない回帰ケース、
+保存成功後の再送抑止、保存失敗時の未保存 Visit 保持と再試行、Place 取得 failure / Retry もテストした。
+
+## TravelPlan Edit 保存後の詳細遷移（PR #44）
+
+2026-10-24 の UX 変更で、Edit の保存成功後は Global Toast を表示して同じ Plan の Detail へ
+named route で SPA 遷移する。離脱する Edit Query は refresh せず、Detail が独立した Query で
+保存済み data を取得する。Command の success state から遷移中の編集・保存・Visit 操作を抑止する。
+Update failure は Edit に留まり、入力と error feedback を保持して再保存できる。
+Detail の GET failure は保存成功と区別し、Update を再送せず Detail の Retry で復旧する。
+
+以下の旧実装・検証記録にある「保存後も Edit に留まり refresh」「保存後の GET failure で Form を保持」は
+当時の仕様であり、この変更で置き換わった。現在の動作は
+[UI Feedback](architecture/04-presentation-and-ui.md) と
+[TravelPlan Edit の実装例](architecture/planned/form-editing-lifecycle.md#current-travelplan-verified-example検証済みの実装例) を参照する。
+
+検証は `npm test`（27 files / 478 tests）、`npm run typecheck`、`npm run build`、
+`git diff --check` を実行した。Page test では遷移中の二重保存・Visit 操作の抑止、
+Update failure 後の再保存、遷移先 Detail の GET failure / Retry を確認した。
+production build の実ブラウザでは Detail → Edit → 保存 → Detail の再訪で新しい title / description が
+表示され、成功 Toast も遷移先へ継続した。検証用透過 proxy の記録は初回の Document GET 1 回、
+Edit の GET、PUT、Detail の GET であり、保存後の Edit refresh と full reload は発生していない。
+browser warning / error log はなかった。
+
+## TravelPlan UseCase Error の共通定義（PR #44）
+
+Create / Update / Rename / Find / List の code / message / userMessage を
+`TravelPlanUseCaseErrorDefinitions` へ集約した。各 operation の Error class / `from()` は保持し、
+原因の分類と instance ごとの cause / traceId を所有する。`XxxUseCaseErrorCode` は各操作が公開する
+category の subset として残し、値は共通定義から参照する。
+作成・保存・名前変更・詳細取得・一覧取得の failure 文言は区別し、Create の不正 Response は Update / Rename と同じ
+`Unexpected` へ分類する。元の Repository / transport failure は cause chain に保持する。
+Find / List の不正 Response は既存の `InvalidData` 分類を維持する。
+
+`tests/contexts/TravelPlanWriteErrors.test.ts` の13テストで、不正 Response の分類、
+操作別の安全な文言、title validation / 404 / 409 / 503 と cause / trace の保持を確認した。
+`tests/contexts/TravelPlanReadErrors.test.ts` の7テストでは、取得系の分類・文言・cause / trace と、
+JSON serialization を介して安全な情報だけを UI へ渡すことを確認する。
+`npm test` は29 files / 498 tests、`npm run typecheck`、`npm run build`、`git diff --check` は通過した。
+
+## TravelPlanner / ContentForm / HTTP operation（PR #41）
+
+#39 を含む main を取り込み、Context を `TravelPlanner`、Kernel を `TravelPlan` として整理した。
+Server は `server/contexts/TravelPlanner/{persistence,seeds,http}/` に移設し、route は薄く維持する。
+Schema の Server suffix を除去し、Client / Server の ingress / egress validation は独立させた。
+`StoredTravelPlan`、固定5 Seed、process-local Map、defensive copy、trace / cause を維持する。
+Support 全体を cross-runtime とみなさず、現在利用する Loggers / TraceId / Strings の runtime contract を明示した。
+
+Domain は `TravelPlanContent` と必須 ID / status の `TravelPlan` に整理した。
+`create` は値構築と highlights の配列コピーを所有する。本番用途のない Domain の汎用部分更新 helper は削除した。
+`TravelPlanChanges = Partial<Omit<TravelPlan, 'id'>>` は ID 以外の変更候補 field を表す独立した型として残す。
+この型は適用 operation・変更権限・runtime validation・省略 / undefined の適用方法を定義しない。
+status を含むため、Repository の Content 更新や将来の HTTP Content patch へ直接流用しない。
+
+Create / Edit は `TravelPlanContentForm` / `TravelPlanInput` を共有するが、Page-local instance と CQ lifecycle は共有しない。
+Domain Content / Input の description は optional。全 Content 更新は省略 / undefined をいずれも説明なしとし、
+Mapper は必ず PUT の description を出力し、値なしを null に写す。値なし専用の追加型や own-property 必須 guard は不要になった。
+fake Repository も Content から全値を構成し、ID / status だけを保持して旧説明を残さない。
+Form の blank は従来どおり明示 undefined を生成する。Create の内容検証と、Update の title 検証 +
+transport Schema の内容検証という役割は維持した。
+Rename Form は `copy(source, title)` で元 Form を変更せず新しい Form を返す。raw string を trim / validation しない。
+
+- POST: description omission / null / string を引き続き許可。生成 ID / Draft を201で返す。
+- PUT: existing ID の全 Content 置換。description を含む全6項目必須、null / [] は有効。unknown404 / no upsert。
+- PATCH: strict title-only Rename。旧 Full Edit body は422。PUT 不正値 / 省略も422で Store 不変。
+- Edit は保存後も Edit に留まり Toast / Query refresh。raw URL / SSR guard と legacy302を維持する。
+
+全体置換に version 条件はなく、他操作の変更を上書きする可能性は残る。ETag / If-Match 等は後続課題であり、
+DB / auth / dirty guard / shared layout / generic validation framework は追加していない。
+
+追加議題の採用方針は [Architect の判断](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/41#issuecomment-6348645431) と
+[Reviewer の返信](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/41#issuecomment-6347862178)、
+[Rename Form の訂正後の返信](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/41#issuecomment-6348456074) を参照。
+正式な現行仕様は `docs/architecture/`、実装規約は `AGENTS.md` / `docs/agent/` に反映し、一時 handoff は削除した。
+
+後続の検証単位:
+
+- Repository の create / update は今回は分離を維持する。将来の inline edit 等で Content patch object を検討するが、
+  現在の strict Rename-only PATCH を先行して一般化しない。
+- H3 2 系への移行は対応する Nuxt / Nitro / H3 の組合せを選んだ別 PR で行う。
+  現 guard のまま回帰を通した後、API raw-path guard と SSR URL 補正を個別に削除検証する。
+  UUID grammar / single-segment / unknown ID の入力契約は維持する。
+
+2026-10-23 の初回公開 head `d0b7cbf` のローカル検証（追加議題適用前、Node 24.12.0）:
+
+- 配置変更 A 単独: 既存337 tests / typecheck passed。
+- 最終: `npm test` 25 files / 382 tests、`npm run typecheck`、変更した通常テストの追加 vue-tsc、
+  `npm run build`、Python helper 23 tests、`git diff --check` はすべて passed。
+- 実 H3 tests: POST omission / null / string、PUT 全6 field presence / null / [] / 日付 / unknown404 / no-upsert / ID保護、
+  PATCH 旧 Full Edit 拒否、invalid request の Map 不変、trace / cause / Context log label を確認。
+- production Nitro HTTP 43ケース: 上記 operation 契約、直接 SSR、無効 ID / unknown UUID、encoded raw path、legacy302 を確認。
+- production browser: SSR List → Create503（入力保持）→ Retry201 → 新 ID の Detail → Edit。
+  PUT503（入力保持）→ Retry200 → Toast / GET refresh、description の空入力保存と null 消去、
+  Detail / List の再訪と新しい GET、browser back / forward、Top の title-only Rename、legacy直接アクセスを確認。
+  proxy 通信記録に SPA flow 中の document reload はなく、SSR hydration の重複 client GET もなかった。
+  検証用 proxy 以外に失敗注入コードを追加していない。
+
+2026-10-23 の追加議題適用後のローカル検証（追加議題を反映した差分、Node 24.12.0）:
+
+- `npm test`: 25 files / 378 tests passed。不要になった merge / presence 拒否テストを削除し、
+  optional Input の Create、説明ありからの省略 / 明示 undefined / 具体値による全値更新を確認した。
+  Repository → Mapper → JSON → 実 H3 → Store → GET の経路で、旧説明が残らないことを検証した。
+- `npm run typecheck`、変更した通常テストの追加 `vue-tsc`、`npm run build`、
+  `git diff --check` が passed。Python helper は変更対象外のため、この追加差分では再実行していない。
+- production Nitro HTTP 10ケース: 説明なしの保存結果、直接 Detail / Edit SSR、HTTP PUT の description
+  省略422 / Store 不変、明示 null、title-only PATCH、POST omission / 新 ID / Draft / GET、legacy302を確認した。
+- production browser: Top の Rename 入力の前後空白保持と保存時の正規化、成功 Toast、
+  Detail → Edit → 説明追加保存 → Detail 再訪 → Edit → 空欄保存 → Detail 再訪を確認した。
+  保存後は Edit に留まり、再訪した Detail に新しい説明と消去結果が表示された。警告 / Error log はなかった。
+  今回は失敗注入や SPA 通信記録の再収集は行っておらず、上の初回公開時の記録と区別する。
+
+以下の #39 / #37 および旧 Value Semantics の記録は導入時点の履歴で、
+現在の HTTP operation / optional description の全値更新はこの節と現行 Architecture を基準とする。
+過去の説明中の symbol / import path は現在の名称へ追従させている。
+
+## TravelPlan UUID v7 / Create / List（PR #39）
+
+`TravelPlanId` は branded string を維持し、小文字の canonical UUID v7（version / variant を含む）だけを
+受け入れる。`parse` は trim / case normalization を行わず、`demo` 等の alias も受け入れない。
+Domain は `uuid` の validation API、server ingress は独立した Zod Schema で同じ契約を検証する。
+UUID の発行は server の `TravelPlanStore.create` だけが `uuid.v7()` で行い、読取・mapping・起動時には発行しない。
+
+5件の固定 seed は `shared/demo/TravelPlanDemoIds.ts` の immutable な ID metadata を参照する。
+ここには Domain brand / transport schema / mutable state を置かず、server から client Context の schema も import しない。
+prototype の module-scope Map と defensive copy を維持するため、作成済みデータは server 再起動で消える。
+DB / auth / pagination は今回の対象外である。
+
+### List / Create の boundary
+
+- `TravelPlanRepository.list` → List Query UseCase → `travel-plan:list` QueryExecution → `/travel-plans`。
+  `GET /api/travel-plans` は `start_date` 昇順、同日は ID 昇順で返す。UUID の時刻順を表示順には使わない。
+- `TravelPlanRepository.create` → Create Command UseCase → CommandExecution → `/travel-plans/new`。
+  server は専用の strict request schema で検証してから ID を発行し、`Draft` として保存して201を返す。
+  caller の ID / status は拒否する。description の未指定 / 明示 null / 文字列という既存契約を維持する。
+- Create Form は ID / status を持たない専用 ViewModel とし、Edit Form と
+  `TravelPlanContentFormValidation` の純粋な入力 validation policy を共有する。
+  pending / success は Execution から導出し、二重送信防止用の別 flag や Command result の mirror は作らない。
+  失敗時は入力を維持して Retry でき、成功時は completion callback が受け取った当該 invocation の ID で Detail へ移動する。
+
+Top の既存 Widget / Rename と Detail / Edit の Query key 分離・保存後の Toast / refresh を維持した。
+Top → List、List → Create / Detail、Detail → List の最小限の導線を追加する。
+UI は named route params を使い、HTTP path の encoding は `TravelPlanHttpApi.pathFor` に集約する。
+旧 `/travel-plan/edit` は固定 Naoshima ID の Edit へ302 redirect する。旧 Page と新 Edit の route name が
+衝突しないよう、旧 Page には `travel-plan-legacy-edit` を明示した。
+
+### Route / SSR と検証
+
+不正な Page ID（大文字・旧 `demo` 等）は route validation で404、正しい形式の unknown ID は
+従来どおり in-page NotFound / Retry とする。API は不正 ID が400、unknown ID が404。
+PR #37 の raw pathname 検証・一度だけの decode・SSR URL 補正は維持し、UUID validation をその後に追加した。
+collection endpoint も raw path を検証し、H3 の早期 decode による `%3F` 等の別 URL への alias を拒否する。
+CQ Execution 全体の cache / lifecycle semantics は変更していない。
+
+- `npm test`: 23 files / 337 tests。Domain / server / client の ID 契約、実 H3 の List / Create / 同時作成、
+  invalid request 時の Map 不変、description presence、DTO validation、Form / Page / Query 分離を含む。
+- `npm run typecheck`、変更した通常テストの追加 `vue-tsc`、`npm run build`、`git diff --check` を実行。
+- `python3 -B -m unittest discover -s tests/scripts -p 'test_*.py'`: 23 tests。
+- production browser: SSR List、Create 失敗時の入力保持と Retry、発行 ID の Detail、List への反映、
+  Detail → Edit → 保存 → Detail と browser back / forward を確認した。
+  一時 proxy の通信記録で SPA navigation、Edit refresh、再訪時の新しい GET を確認した。
+  Application server に失敗注入処理は追加していない。
+- production HTTP: List / Create / Detail / Edit の直接 URL、無効 ID・予約文字・unknown ID、旧 URL の302を確認した。
+
+実行環境は Node 24.12.0。依存は `uuid@14.0.3` を固定して追加し、既存依存の一括更新は行っていない。
+未保存 Form の破棄確認や共通 Router / Form Lifecycle Framework は保留する。
+
+## TravelPlan Detail / SPA Navigation（PR #37）
+
+以下は PR #37 完了時点の記録。現行の ID grammar / seed / Create・List は上記 PR #39 の項目を参照する。
+
+既存の Detail Widget / ID-based Detail・Edit Page を継続し、最新 main の Toast API と整合させた。
+旧 `/travel-plan/edit` は `/travel-plans/demo/edit` への302 redirect として残す。
+保存成功は Edit に留まり、setup で取得した `Toast.use()` の API と Edit Query refresh を使う。
+Detail / Edit の Query key はそれぞれ `travel-plan:detail:<id>` / `travel-plan:edit:<id>`。
+Page key も role / route ID ごとに分け、ID 変更時は別 Page instance として構築する。
+
+### Freshness と URL boundary
+
+インストール済み Nuxt 4.5.2 の AsyncData は、最後の scope subscriber の破棄で entry を
+deactivate し、既定の `purgeCachedData=true` により次 tick に data / error を解放する。
+通常の SPA 再訪では新しい entry が初回取得を行う。production browser の通信記録でも
+Detail → Edit → 保存（PATCH と Edit GET）→ Detail（新しい GET）を確認したため、
+Page の強制 clear / 二重 refresh や CQ Execution 全体の semantics 変更は追加していない。
+これは現在の Nuxt 設定での検証であり、将来 KeepAlive / cache 設定を変更する際は再検証する。
+
+任意の route ID を受けるようになったため、HTTP / RouterLink の URL segment は encode する。
+Nuxt 4.5.2 / H3 1.x ではさらに、decoded path 中の `%3F` が query 区切りとして扱われ、
+`demo?other` が `demo` を参照する問題を実 HTTP で確認した。
+
+- `travel-plan-route.server.ts`: router の初期化前に、対象 Page の SSR URL / payload path を
+  original encoded request URL に揃える。current request のみに作用する互換性対策。
+- `getTravelPlanRouteId`: original raw pathname が単一 ID segment の endpoint に完全一致することを
+  確認し、一度だけ decode する。GET / PATCH で同じ処理を使い、複数 segment や不正 encoding を拒否する。
+- Domain の ID grammar は狭めない。unknown ID は API 404 → safe な UiError / Retry とし、
+  Page 自体は Error UI を含む通常の200応答を返す。空白だけの route ID は Page validation で404になる。
+
+### 検証と残課題
+
+- `npm test`: 21 files / 274 tests。Detail の読み取り専用表示、Query / error 分離、別 ID、Retry、
+  reserved ID の実 H3 GET / PATCH での404と demo 不変、不正 raw path の400/404を含む。
+- `npm run typecheck`、変更した通常テストの追加 `vue-tsc`、`npm run build`、`git diff --check` を実行。
+- `python3 -B -m unittest discover -s tests/scripts -p 'test_*.py'`: 23 tests。
+  Bot の main 取込みで exact main / target head / resolved tree と二親履歴を検証する。
+- 実 browser: Detail → Edit → 保存 → Detail、成功 Toast、Edit Query refresh、SPA の document reload 不在、
+  同じ Query key の取得失敗後の再訪、Retry 復旧、unknown ID から demo への遷移、直接 URL の SSR / hydration、
+  旧 URL redirect、予約文字を含む ID の NotFound を確認した。初回 hydration の重複 client GET もなかった。
+  一時 proxy で通信を観測・503を注入し、Application server にテスト用失敗処理は加えていない。
+
+独立レビューで URL boundary の問題を発見・修正した。main 取込みの公開は既存 dev Bot の
+development operation に限定オプションを追加し、二親 merge commit / 通常 push で行う。
+既存の credential boundary / Bot identity / 通常 publication の ancestry guard は維持する。
+この経路は差分を伴う main merge を対象とし、空 tree diff の ancestry-only merge は対象外とする。
+
+未保存 Form の確認・Navigation Guard、Server-generated ID / 複数プラン作成、DB / Persistence は
+別 Vertical Slice として保留。URL 補正は上流の Nuxt / H3 修正時に削除を検討する。
+
+## CQ Execution Public API（PR #35）
+
+architect の合意に基づき、Execution の `.watch(callbacks)`、Command の `pendingCount`、
+`isIdle` / `isPending` / `isSuccess` / `isError` を実装した。検討経緯と不採用案Bは
+[CQ Execution Public API](architecture/planned/execution-public-api.md)、現在の契約は
+[CQ UseCases and Execution](architecture/03-cq-usecases-and-execution.md) を参照する。
+
+Method は Standalone Watcher への同期委譲とし、UiError / Logger / flush policy を共有する。
+Command の件数は data / error / status と単一 snapshot で所有し、旧件数変数は廃止した。
+Query の実行中判定は AsyncData.pending をそのまま公開し、更新順序や SSR policy を変えない。
+
+既存を含む250テストで、両入口の通知・stop・scope dispose、SSR Form 同期と hydration 相当の
+初期観測、異順・混在 completion、count watcher からの再入を確認した。型専用テストも
+`npm run typecheck` から実行し、旧API、Query件数、引数なしwatch、件数の外部書換えを拒否する。
+production build の実ブラウザでは、Form validation、保存中の modal Overlay と Tab / Escape
+抑止、保存成功後の再取得失敗からの Retry、同文Toastの独立表示とSPA遷移後の維持を確認した。
+実際の SSR HTML に Form 入力値が含まれることも確認した。
+
 ## HTTP Communication
 
 Infrastructure から Nuxt / ofetch 固有の `$fetch` を直接扱わなくてよいように、HTTP Communication Boundary を用意する。
@@ -227,7 +607,7 @@ Normalization
 
 `nullableValue` / `optionalNullableValue`、non-empty collection、PATCH / Update semantics 等は concrete API Contract が必要になった時点で追加を検討する。
 
-PATCH / Update では現在、`property absence = unchanged`、内部の `present + undefined = no value を適用する意図`、Transport の `present + null = explicit no value` と整理している。`null` 自体を clear command と定義せず、既存値へ explicit no value を適用した結果として clear になると考える。
+過去の partial PATCH / Update 検証では、`property absence = unchanged`、内部の `present + undefined = no value を適用する意図`、Transport の `present + null = explicit no value` と整理している。`null` 自体を clear command と定義せず、既存値へ explicit no value を適用した結果として clear になると考える。
 
 Request / Response がほぼ同じ shape で Response にだけ field が追加される場合の `response-only`、Request にだけ存在する `request-only` も検討対象とする。ただしこれは value presence ではなく Contract Role なので、Zod の `.extend()` 等の composition で十分かを先に確認する。
 
@@ -246,10 +626,13 @@ Concrete Transport Schema
 
 ### TravelPlan 基本情報編集による Value Semantics の検証
 
+この節は当初の PATCH-based Full Edit の検証記録である。現在の PUT 全値置換と optional description は
+[PR #41 の記録](#travelplanner--contentform--http-operationpr-41) を参照する。
+
 `/travel-plan/edit` は既存 `/` の Rename とは別の編集ページ。`TravelPlanUpdateUseCase` は
 「編集可能な基本情報を保存する」操作として title / destination / startDate / endDate /
 highlights を必須とし、id は対象指定として別に受け取り、status は編集しない。
-`TravelPlanUpdateInput`、Domain の `TravelPlanBasicInformation`、`TravelPlanEditForm`、
+`TravelPlanInput`、Domain の `TravelPlanContent`、`TravelPlanContentForm`、
 Transport Schema はそれぞれの boundary が所有する。title は既存 `TravelPlanTitle`
 invariant に従うが、description / destination / highlights へ共通 trim は行わない。
 
@@ -262,39 +645,62 @@ Form はどちらの未入力状態でも `description: ''` を構築する。�
 
 ```text
 FindUseCase → QueryExecution.data → watchQueryExecution.onDataUpdated(data)
-→ TravelPlanEditForm.fromPlan(data) → reactive Form
-→ TravelPlanEditForm.toUpdateInput → CommandExecution → UpdateUseCase
+→ TravelPlanContentForm.fromPlan(data) → reactive Form
+→ TravelPlanContentForm.toInput → CommandExecution → UpdateUseCase
 → Repository.update → Request Mapper → HttpApiClient（Request Schema parse）
 → JSON / HTTP → Server ingress Schema → property presence に基づく保存
 → Response Schema parse → Response Mapper
 → watchCommandExecution.onSuccess → findQuery.refresh()
 ```
 
-Page は `ref(TravelPlanEditForm.fromPlan(findQuery.data.value))` で local な Form を生成し、
+Page は `ref(TravelPlanContentForm.fromPlan(findQuery.data.value))` で local な Form を生成し、
 初回取得前から常時表示する。Form の存在は編集元 data の取得成功を意味しない。SSR / hydration を含む
 取得 data の反映は `onDataUpdated(data)` で行う。`fromPlan(plan: TravelPlan | undefined)` は
 optional source を Form representation へ正規化し、`undefined` なら `new()` に委譲して blank Form を
 返す。blank Form の生成は編集元 data の取得成功や Save availability を意味しない。
 取得失敗時に保持中の Form を blank へ戻す用途には使わない。
 このページでの再取得は保存後とボタン操作に限り、
-取得データで毎回 Form を置き換える。編集中の自動再取得は導入しない。
-Command 成功時に「保存しました」を表示して
+取得 data の更新を観測して Form を置き換える。編集中の自動再取得は導入しない。
+Command 成功時に Global Toast で「保存しました。」を表示して
 `refreshPlan()` から Query を refresh し、Query watcher が受け取った data から Form を
 構築し直す。保存から再取得が終わるまで入力を disable し、再取得失敗時は Form を保持する。
 初回取得失敗時も blank Form を表示したまま failure feedback / 再取得導線を維持し、
 次の再取得成功時に取得 data で Form を置き換える。専用の破棄操作と `canDiscard` は設けず、
-ページ離脱で local Form の lifecycle を終える。保存開始時に前回の error / success feedback、
-再取得開始時に前回の error feedback を解除する。
-今回の変更は Form existence を Query data existence から分離する範囲に限る。
-初回取得失敗後の Save availability、Form provenance、validity は次の設計・実装段階で扱い、
-現在の保存 handler は `isBusy` のみで実行中の操作を抑止する。
-pure conversion は Form companion が所有し、この slice に reactive Presenter は追加しない。
+ページ離脱で local Form の lifecycle を終える。保存開始時と再取得開始時に前回の Page-local
+error feedback を解除する。成功 Toast は利用者が閉じるまで SPA navigation を含めて保持する。
+
+PR #25 では、初回取得前・取得失敗中・refresh pending / failure 中の入力と保存も停止する
+TravelPlan Edit 固有の UX policy を実装した。`QueryExecution.hasData` は `data !== undefined` による
+current snapshot の存在であり、`isSuccess`（最新 lifecycle の success）とは別の意味を持つ。
+retained data がある refresh pending では `hasData=true` / `isSuccess=false`、failure / clear により
+data が undefined になれば `hasData=false`。null / false / 0 / 空文字も存在する Output として扱う。
+
+Page は `formDataReady = isSuccess && hasData`、`canEdit = formDataReady && !isSaving`、
+`canSave = canEdit && TravelPlanContentForm.isValid(form)` を computed で導出する。
+fieldset は `!canEdit`、保存ボタンと handler の入口は同じ `canSave` を使い、
+invalid Form は取得成功後に修正できる。再取得は `isBusy` だけで抑止し、Form validity に連動させない。
+Update success 後の GET failure では保存成功 feedback と retained Form を保持し、
+取得失敗の feedback / 再取得導線で Query だけを復旧する。これは lost update / 競合防止の保証ではない。
+
+content validity の公開 API は `TravelPlanContentForm.isValid(form)`、複数 field の検証の実体は
+`TravelPlanContentFormValidation` に薄く委譲する。Validation は Create / Edit に共通する入力 field の構造だけを受け取り、
+runtime cycle を作らない。実在する年月日の検査は `DateTimes.isValidYmd`、日付順序と他 field の規則は
+Presentation Validation、non-mutating な日付交換は `TravelPlanContentForm.orderDates`、
+両 date input の `change` で適用する timing は Page が所有する。
+取得・判定・保存変換には暗黙の swap を入れず、逆転した取得値もそのまま表示する。
+
+Query watcher は data が success status より先に更新される場合があるため、
+`onDataUpdated` の Form 反映に `isSuccess` / `canSave` guard を加えない。
+pure conversion / input adjustment は Form companion が所有し、この slice に reactive Presenter は追加しない。
+dirty / baseline / provenance の別 state、未保存入力の自動 refresh 保護、server-side version check も追加しない。
+具体条件と今後の設計候補は [Form Editing Lifecycle](architecture/planned/form-editing-lifecycle.md) に整理する。
 
 overview は `travel-plan:overview:<id>`、edit は `travel-plan:edit:<id>` を Query key とする。
 同じ resource を取得しても、overview の failure / pending 等を edit の Form 初期化へ
 持ち込まない。edit のページ入場時には独立した取得 lifecycle で現在値を読み込む。
 
-共有 `PATCH /api/travel-plans/:id` の Server Schema は title 必須、他項目 optional として
+以下は PUT 導入前の履歴。現在は上記 #41 の PUT / Rename-only PATCH に分離済み。
+旧共有 `PATCH /api/travel-plans/:id` の Server Schema は title 必須、他項目 optional として
 既存 `{ plan_title }` only request を受理する。省略項目は保存値を維持し、description の null
 と highlights の [] は own property の存在を見て適用する。Server Schema は Client Schema
 を import しない。保存先は従来の in-memory store で、process restart によりリセットされる。
@@ -308,7 +714,7 @@ title-only Rename 以外の不正な destination / dates / description / highlig
 npm test
 npm run typecheck
 npm run build
-./node_modules/.bin/tsc --ignoreConfig --strict --exactOptionalPropertyTypes --noEmit --skipLibCheck tests/types/TravelPlanUpdateInput.typecheck.ts
+./node_modules/.bin/tsc --ignoreConfig --strict --exactOptionalPropertyTypes --noEmit --skipLibCheck tests/types/TravelPlanInput.typecheck.ts
 ```
 
 `tests/contexts/TravelPlanUpdateFlow.test.ts` は localhost の一時 H3 HTTP server と実際の JSON
@@ -317,7 +723,7 @@ serialization を使い、Response absence、description の維持 / 値なし /
 とし、Execution / Form / watcher / UseCase / Repository / Mapper / HttpApiClient と実際の
 Server handler を接続する。422 の response error code と、拒否後の保存値維持も確認する。
 `tests/ui/TravelPlanPages.test.ts` は Vue Test Utils と happy-dom で実際の overview / edit page
-および AppButton を操作する。Nuxt AsyncData の test double は key ごとに state を保持し、
+および Button を操作する。Nuxt AsyncData の test double は key ごとに state を保持し、
 same key では data / error / status を共有する。初期 Query data の undefined から blank Form を
 構築・表示し、取得中の表示と入力の disable、成功 data による Form 置換を検証する。
 初回取得失敗でも Form と復旧導線を保持し、再取得成功で Form を置き換えることを確認する。
@@ -325,8 +731,13 @@ same key では data / error / status を共有する。初期 Query data の un
 開始時の feedback 解除 → Form 置換も検証する。専用の破棄ボタンが存在しないこと、
 overview failure の分離、Rename 後の edit 入場時の取得も確認する。
 Repository は test double とし、HTTP 自体は上記 HTTP Vertical Slice test が検証する。
-production build の browser では別途、保存・Query refresh・
-ページ遷移・SSR / hydration 後の入力・既存 Rename を確認する。
+PR #25 では、初回 idle / pending / failure と refresh pending / failure の入力・保存停止、
+直接 submit の guard、invalid Form の修正、Command pending 中の二重送信抑止、Command failure 後の再保存、
+保存成功と GET failure の区別、両日付の input → change による pure swap も検証した。
+`tests/ui/createQueryExecution.test.ts` は実 factory と AsyncData test double で `hasData` の状態遷移と
+hydration 相当の初期 snapshot / falsy Output を確認し、Form / DateTimes の境界条件は
+`tests/contexts/TravelPlanPresentation.test.ts` / `tests/support/DateTimes.test.ts` が検証する。
+実 Nuxt browser E2E による SSR / hydration / focus の検証は未実施で、これらの自動テストとは区別する。
 
 ### HTTP Errors
 
@@ -867,22 +1278,149 @@ Loggers.error(error, {
 
 既存の `Loggers.error(error)` 呼び出しも対応し、server terminal log は同じ format で出力する。Query では log と throw に同じ wrapper を使用し、Command では Error identity、non-Error cause preservation、重複実行の各 completion を保持する。
 
+## UI Feedback (Loading / Global Toast)
+
+### Implementation and ownership
+
+- `app/ui/components/Button.vue` / `ButtonVariant.ts`: `App` prefix を外した共通 button。
+  既存の type / busy / disabled / variant / slot / click / submit と visual style を維持し、
+  Pages / TravelPlanCard / CSS / 文書の参照を更新する。無関係な Component は rename しない。
+- `app/ui/components/LoadingOverlay.vue`: `active` / `fullScreen` / `label` と default slot。
+  active は Execution.isPending から導出する。Local は slot を inert にし、必要な場合だけ focus を
+  status へ移動して解除時に復元する。領域外へ移った利用者の focus は奪わない。
+  Full-screen は native modal dialog / top layer により pointer / keyboard / focus を止め、
+  Tab / Escape を抑止し、CSS `:has(dialog[open])` で document scroll を止める。
+  画面全体の独自 Store / manager は追加しない。inactive / unmount で UI blocking を解除する。
+- TravelPlan Edit: 保存中は Full-screen、retained data の再取得中は Form の Local Overlay。
+  初回取得は Inline 表示、既存の `canEdit` / `canSave` / disabled fieldset / 直接 submit guard を維持する。
+  Overview は初回 Skeleton、取得済みカードの refresh 中は Local Overlay とする。
+- `app/ui/support/feedback/Toast.ts` / `createToastAdapter.ts` と
+  `app/plugins/toast.client.ts`: UI feedback の薄い API と browser composition root。
+  Library 自身が browser の body に通知を描画し、Page をまたぐ rendering lifetime を持つ。
+  Library が identity / timer / rendering を所有し、自前の ToastStore / Host / reactive notification state は
+  作らない。SSR の未登録は stateless no-op、新しい browser app の初期化と app unmount で以前の通知を終了する。
+  `createToastAdapter` は `.client` plugin が app 初期化時に一度だけ呼ぶ。既存 library state の終了、
+  `app.use` による初期化、`app.onUnmount` への cleanup 登録を伴う browser-only factory として
+  JSDoc に責務を明記する。`Toast.use()` から呼び直さない。
+- `Toast` interface / companion object は同名とし、Page setup で `Toast.use()` を取得する。
+  completion callback は取得済み API を使い、callback 内で inject しない。登録済みなら SSR / client とも
+  current app の adapter 自体を返す。未登録は `inject(key, undefined)` で正常な SSR warning を抑え、
+  SSR だけ stateless no-op、client では構成不備を表す native `Error` を投げる。旧名 alias は残さない。
+- Rename / Update の `watchCommandExecution.onSuccess` から固定の成功 message を通知する。
+  Update 後の refresh failure でも成功 Toast を保持し、Query の Error / Retry UI は継続する。
+  Error API は `UiError.userMessage` だけを受け渡し、internal Error detail を表示しない。
+
+### Library evaluation and current policy (2026-10-13)
+
+現在は第一候補の `vue3-toastify` 0.2.9 を採用する。Vue peer dependency は `>=3.2.0` で、
+Nuxt plugin の案内がある。MIT、追加の runtime dependency はなく、`.client` plugin で初期化する。
+`clearOnUrlChange: false` / `autoClose: false` / `closeOnClick: false` / `multiple: true` /
+`newestOnTop: true` / `closeButton: true` / `pauseOnHover: true` / `pauseOnFocusLoss: true` /
+`dangerouslyHTMLString: false` を設定する。`limit` は指定しない。
+
+表示件数の制限を設けず、全通知を表示対象として新しい通知を上へ追加する。
+件数制限による Queue 待機、既存通知の押し出し、独自の重複排除・件数管理は導入しない。
+文言から固定の toastId を作らず、発生ごとの identity を library に生成させる。
+2 回送信して成功したら同じ文言でも 2 件通知し、それぞれ個別に閉じられる。
+標準は × を押すまで表示する。通知ごとの finite な `autoClose` 指定は最低 15 秒とし、
+Hover で CSS timer を停止する。画面を占有しすぎる等の UX 問題が実際に生じた時点で再検討する。
+
+通知が viewport を超えて積み上がる場合も古い通知へ直接到達できるよう、library の `style` に
+`maxHeight: calc(100dvh - 2em)` / `overflowY: auto` / `overscrollBehavior: contain` を設定する。
+高さだけを viewport 内に収め、通知領域の縦スクロールで全件の閲覧・個別 Close を可能にする。
+通知件数・identity・新しい順の並びは library が引き続き所有する。
+
+初期評価では、`vue3-toastify` 0.2.9 に同じ tick で 5 件追加すると `limit: 3` を超えて 5 件表示される
+不具合を再現した。その時点では件数上限を要件としていたため、`vue-toastflow` 1.3.0 を採用した。
+また初期実装では未読通知の蓄積を抑えるため重複抑制を有効にしたが、操作ごとの完了が分からなくなる
+ため無効へ変更した。現在の方針は件数制限自体を設けないため、limit の不具合は採用判断の制約にならない。
+当初の第一候補へ戻し、`vue-toastflow` / `toastflow-core` と root の ToastContainer は削除した。
+
+確認した一次資料:
+
+- [vue3-toastify Container Props](https://vue3-toastify.js-bridge.com/api/container.html)
+- [vue3-toastify Nuxt](https://vue3-toastify.js-bridge.com/usage/nuxt.html)
+- npm 公開 package `vue3-toastify@0.2.9` の source / 型と、library の実体を使うテスト
+
+### Verification boundary
+
+- `tests/ui/Button.test.ts`: variants / CSS class、busy / disabled、native click / submit、busy 解除。
+- `tests/ui/LoadingOverlay.test.ts`: Local / Full-screen / active、inert、focus 移動と復元、
+  領域外の focus 維持、ARIA / label、Tab / cancel 抑止、範囲変更 / unmount の解除。
+- `tests/ui/Toast.test.ts`: client 未登録の native Error、登録済み adapter の同一性、app 間の登録分離。
+- `tests/ui/ToastAdapter.test.ts`: `Toast.register / use` を通した実 library の Success / safe Error / manual Close /
+  標準の無期限表示 / 最低 15 秒の CSS timer / Hover pause / 同一 tick の 10 件全件表示 / 新しい順 /
+  同じ Success / Error を 2 回通知した場合の独立 identity / 個別 Close / 同文言の 5 件全件表示 /
+  2 回の Command execution → watcher → 2 件の Toast /
+  Vue Router の SPA navigation / 新しい browser app の初期化 / app unmount。
+  happy-dom は CSS animation を実行しないため、timer 設定・play state と animation 終了 event の接続を検証する。
+- `tests/ui/ToastSsr.test.ts`: DOM のない複数 SSR app で warning なしの no-op と safe Overlay rendering、
+  登録済み adapter の同一性、request 間の登録分離。browser library を import したら失敗する mock を置く。
+  Vitest projects の `define` で `import.meta.server` を SSR は `true`、他の unit / UI は `false` にし、
+  Node / happy-dom の有無だけで runtime 分岐を推測しない。
+- `tests/types/Toast.typecheck.ts`: `Toast` 型と取得 API、factory の戻り値、通知 options、`UiError` の入力契約。
+- Toast API / Provider 契約変更後の Production build でも、両 Page の SSR 応答と hydration 後の保存を確認した。
+  同じ文言の通知 2 件は独立した identity を持ち、Overview → Edit → Overview の SPA navigation 後も残る。
+  Edit の保存成功と個別 Close も動作し、確認した browser で console warning / error は発生していない。
+- `tests/ui/TravelPlanPages.test.ts`: 実 Page / Component と Execution / watcher の接続、
+  保存中 Overlay、直接 submit guard、成功通知と Query refresh failure / recovery の区別。
+  Nuxt AsyncData と Repository は test double。既存の HTTP integration test と区別する。
+- 初期実装の Production build を Chrome で manual verification。localhost proxy だけで API 応答を遅らせ、
+  保存中の native modal、Tab / Escape 抑止、document scroll lock、背面 hit-testing を確認した。
+  SSR HTML には Toast container がなく、hydration 後の input / 保存操作が機能することも確認した。
+  保存成功後の GET を自動 Retry 分も含めて 503 にした場合、成功 Toast と Query Error / Retry が
+  共存し、Save が停止することを確認した。
+  Retry 成功による Save 復旧、Edit → Overview の SPA navigation 後の成功 Toast 継続表示、
+  Close Button での終了、Overview の Local Overlay 中のカード inert / 領域外の操作可能性も確認した。
+  Repository の Server handler には検証用 delay を追加しない。
+  この初期確認は `vue-toastflow` 採用時のものであり、現在の library への切り替え後の browser 検証とは区別する。
+- 現在の `vue3-toastify` 採用版の Production build も Chrome で手動確認した。
+  Edit の 5 回の保存に対して同じ文言の通知が 5 件残り、DOM の identity がすべて独立し、
+  最新の通知から順に並ぶことを確認した。SPA navigation 後も 5 件を保持し、Close Button の
+  退場アニメーション後に通知が消えること、full reload で通知が復元されないことも確認した。
+  SSR / hydration 後の保存操作が機能し、確認した画面で console warning / error は発生していない。
+- PR #29 の review で指摘された画面外の通知への到達性を修正し、2026-10-15 に Production build を
+  Chrome で手動確認した。1280×720 の viewport で実際に 12 回保存し、12 件すべてを保持したまま
+  通知領域の高さが 688px（内容の高さは 968px）に収まることを確認した。通知領域をスクロールすると
+  scrollTop が 280px になり、最古の Close Button が viewport 内へ入る。その Button をクリックすると
+  最古の 1 件だけが消え、残り 11 件の identity を維持した。390×640 の viewport でも領域の高さは
+  608px となり、全件を縦スクロールできる範囲に保持した。console warning / error は発生していない。
+  これらの layout / hit-testing / 実スクロールの検証は happy-dom の DOM 存在確認とは区別する。
+
+自動の Nuxt browser E2E suite、screen reader による読み上げ、Safari / Firefox / mobile browser は未検証。
+Page 破棄後の Command completion 通知保証、Modal flow / invocation identity、送信中の reload / outcome
+recovery は PR #27 の Planned な論点として残し、Execution semantics / watcher lifetime は変更しない。
+
 ## Support
 
-`app/support/` の technical utility を、具体的な利用箇所が増えたものから充実させる。
+`app/support/` は Domain / Context / UI purpose / Architecture 固有の意味に依存しない
+技術的・値レベルの operation を所有する。
+**複数の concrete usage が成立してから抽出する、という条件は設けない。**
+semantics が明確で、命名により caller の可読性・discoverability が高まり、
+自然に再利用可能で abstraction cost が小さければ初回から抽出してよい。
+一方、初回からの抽出を義務とはせず、巨大な generic utility collection の先行実装を目的にしない。
 
-候補:
+具体例:
 
 ```text
-ZodUtil / Zod utilities
-Forms
-Numbers
-DateTimes
+Strings.toUndefinedIfEmpty(value)
+→ 空文字を undefined に変換するだけ。空白は保持する。
+TravelPlanContentForm.toInput(form)
+→ description の空文字を「値なし」と解釈し、この操作を選択する。
+
+DateTimes.isValidYmd(date)
+→ 年月日の実在性を検査する。
+TravelPlanContentFormValidation.isValid(form)
+→ Form 入力条件と日付の順序を判断する。
 ```
 
-generic utility collection を増やすこと自体を目的にしない。
+Support は「どう処理するか」、caller は「どこに使いどう意味付けるか」を所有する。
+単に使い回せそうという理由で特定 Form / Context の policy を `support/` に逃がさない。
+generic な String / Object / Number / DateTime / Zod helper 等が候補になり得るが、
+`Forms` のような巨大 Utility Namespace を先行作成する理由にはならない。
 
-Domain / Application / Architecture Meaning を持つ処理を `support/` に逃がさず、複数の concrete usage が成立したものから抽出する。
+確定基準は [Structure and Ownership](architecture/01-structure-and-ownership.md) と
+[Agent Architecture Rules](agent/architecture-rules.md) を参照する。
 
 ## Context Integration
 

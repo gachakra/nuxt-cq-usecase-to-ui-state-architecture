@@ -1,34 +1,54 @@
 # Nuxt 4 CQ-Separated UseCases to UI-Oriented State Architecture
 
-**命令的な UseCase をシームレスに UI へ接続し、宣言的に扱うための Nuxt 4 / Vue 3 / TypeScript Architecture の Reference Implementation です。**
+```mermaid
+flowchart TD
+    QUERY["QueryUseCase<br/>imperative read operation"] --> QEXEC["createQueryExecution<br/>Nuxt AsyncData-backed"]
+    COMMAND["CommandUseCase<br/>imperative mutation request"] --> CEXEC["createCommandExecution<br/>Custom CommandExecution"]
+    QUERY -.->|"Promise-based I/O (via Repository when needed)"| IOB["Infrastructure / Transport<br/>HTTP DTO + Zod boundary"]
+    COMMAND -.->|"Promise-based I/O (via Repository when needed)"| IOB
+    QEXEC --> QSTATE["Reactive Query State"]
+    CEXEC --> CSTATE["Reactive Command State"]
+    QSTATE -->|"computed / template"| UI["Declarative UI"]
+    CSTATE -->|"computed / template"| UI
+    QSTATE -.->|"watcher"| REACTION["Imperative UI reaction<br/>toast / navigation / refresh"]
+    CSTATE -.->|"watcher"| REACTION
+```
 
-UseCase は Query と Command に分かれますが、どちらも Reactive State へ適応され、UI からは一貫した語彙で扱えます。また、小さく始めながら、機能・Domain・コード量が増えても責務と依存関係を追いやすい構造を想定しています。
+**命令的な UseCase をシームレスに UI へ接続し、宣言的に扱うための Nuxt 4 / Vue 3 / TypeScript Architecture Reference Implementation です。**
 
-このリポジトリは、多様なフロントエンドの責務をどのように分類するか、拡張に対しても整合性を損なわず、破綻を招かない一貫したルールをアプリケーション全体でいかに確立できるか、実際の実装と検証を通して探求する試みでもあります。
+UseCase は Query と Command に分かれますが、どちらも Reactive State へ適応され、UI からは一貫した語彙で扱えます。
+
+また、このリポジトリは、ミニマルなアプリから大規模な開発までを見据えた構造の実現に挑戦しています。
+
+小さく始められる柔軟性を持ちながら、多様なフロントエンドの責務をどのように分類するか、拡張に対しても整合性を損なわず、破綻を招かない一貫したルールをアプリケーション全体でいかに確立できるかを、実際の実装と検証を通して探求する試みでもあります。
+
+さらに、AI 時代における Architecture のあり方を考えるとともに、AI Agent を活用した開発プロセスそのものも検証の対象とし、開発ルールやドキュメントの整備、計測・分析を通じて継続的な改善を行っています。
 
 ## Core idea（中心となる考え方）
 
-Query と Command では、求められる キャッシュ / 再利用 / 実行特性 が異なります。それぞれに適した実行方式を維持しながら、`data` / `error` / `status` / `pending` を持つ Reactive State として UI へ接続します。
-
-```text
-Communication / Transport / DTO Schemas
-(通信・送受信スキーマなど、UseCase の背後で扱う詳細)
-        ↑
-Imperative Command / Query UseCases
-(取得・状態変更を行う命令的な UseCase)
-        ↓
-Reactive Execution State
-(取得データ・通信や処理のエラー・実行状態)
-        ↓
-Declarative UI
-(状態に応じて表示を決める UI)
-```
+Query と Command では、求められる キャッシュ / 再利用 / 実行特性 が異なります。それぞれに適した実行方式を維持しながら、`data` / `error` / `status` / `isPending` を持つ Reactive State として UI へ接続します。
 
 同時に、フロントエンドで散らかりがちな責務を、その意味と役割に沿って整理し、それぞれを適切な場所へ配置します。
 
-全体として、**然るべき場所で然るべきことを行い、各責務を UI まで淀みなくつなぐ**ことを設計の目的としています。
+全体として、**然るべき場所で然るべきことを行い、Error も含めた各責務を UI まで淀みなくつなぐ**ことを設計の目的としています。
 
 例えば、Communication / Transport は原則として UseCase の背後で扱われ、**UI は通信や送受信スキーマの都合に振り回されません。**
+
+## Example application（サンプルアプリケーション）
+
+このリポジトリでは、旅行プランを管理するアプリケーションを題材に、Architecture の実装と検証を行っています。
+
+### Setup（セットアップ）
+
+`.node-version` に合わせて Node.js を使用します。
+
+```bash
+npm install
+npm run dev
+# DEV_API_DELAY_MS=3000 npm run dev  # Loading や SSR / SPA navigation の挙動を確認する場合（API 応答を3秒遅延）
+```
+
+開発サーバーは通常 `http://localhost:3000` で起動します。
 
 ## What this looks like in UI（UI でどう見えるか）
 
@@ -63,29 +83,30 @@ const planUpdateCommand = createCommandExecution(planUpdateUseCase)
 
 /* ===== View Model / Derived State ===== */
 
-const form = ref<TravelPlanEditForm>(TravelPlanEditForm.new())
+const form = ref<TravelPlanContentForm>(TravelPlanContentForm.new())
 const errorMessage = ref<string>()
 
 const plan = computed(() => planFindQuery.data.value)
 
-const isFetching = computed(() => planFindQuery.pending.value)
-const isSaving = computed(() => planUpdateCommand.pending.value)
+const isFetching = computed(() => planFindQuery.isPending.value)
+const isSaving = computed(() => planUpdateCommand.isPending.value)
 const isLoading = computed(() => isFetching.value || isSaving.value)
 
 
 /* ===== Synchronization / Reactions ===== */
 
-watchQueryExecution(planFindQuery, {
+planFindQuery.watch({
   onDataUpdated(plan) {
-    form.value = TravelPlanEditForm.fromPlan(plan)
-    // DOM 操作を伴う場合は import.meta.client で guard し、hydration 後など必要に応じて DOM 更新を待つ
+    form.value = TravelPlanContentForm.fromPlan(plan)
+    // DOM 操作は import.meta.client で guard し、必要に応じて DOM 更新を待つ
   },
   onFailure(error) {
     errorMessage.value = error.userMessage
+    // 簡略化したメッセージ状態管理例。Query の再取得成功時などのクリア処理は省略。
   },
 })
 
-watchCommandExecution(planUpdateCommand, {
+planUpdateCommand.watch({
   onSuccess() {
     toast.success('更新しました。')
     void planFindQuery.refresh() // 再取得
@@ -102,7 +123,7 @@ async function updatePlan(): Promise<void> {
   errorMessage.value = undefined
 
   await planUpdateCommand.execute(
-    TravelPlanEditForm.toUpdateInput(form.value),
+    TravelPlanContentForm.toInput(form.value),
   )
 }
 </script>
@@ -135,11 +156,11 @@ async function updatePlan(): Promise<void> {
 </template>
 ```
 
-Query は Nuxt AsyncData-backed、Command は custom CommandExecution として別々に実装します。UseCase 自身は Vue / Nuxt の Reactive API を知りません。
+取得結果や loading は Execution State から宣言的に導出し、編集用 State は独立した ViewModel として扱います。
 
-取得結果や loading は Execution State から `computed` で導出し、編集用 State は ViewModel として分離します。Query の `onDataUpdated` は 現在の data を Presentation へ同期し、Command の 成功 / 失敗 などに対する imperative UI 操作 は 反応 として接続します。
+Form の同期や Toast、再取得などの命令的な UI 操作は reaction として接続します。
 
-表示上の判定や編集用 State は ViewModel / Derived State へ寄せ、業務上の状態判定・変更はその意味に応じて UseCase / Domain 側で扱います。
+UseCase 自身は Vue / Nuxt の Reactive API を知りません。
 
 ## What this replaces（何を置き換えるのか）
 
@@ -301,7 +322,7 @@ async function updatePlan(): Promise<void> {
 
   try {
     await planUpdateUseCase.execute(
-      TravelPlanEditForm.toUpdateInput(form.value),
+      TravelPlanContentForm.toInput(form.value),
     )
 
     toast.success('更新しました。')
@@ -328,7 +349,7 @@ Query は Reactive State として扱えても Command だけ命令的な 状態
 <sub>コードを表示</sub>
 </summary>
 
-Query / Command をそれぞれの実行特性に適した Execution へ接続すると、[冒頭の canonical sample](#what-this-looks-like-in-ui) の形になります。
+Query / Command をそれぞれの実行特性に適した Execution へ接続すると、[冒頭の canonical sample](#what-this-looks-like-in-uiui-でどう見えるか) の形になります。
 
 ```ts
 // 例3: 冒頭のサンプルとほとんど同じコード template は省略
@@ -349,28 +370,28 @@ const planUpdateCommand = createCommandExecution(planUpdateUseCase)
 
 /* ===== View Model / Derived State ===== */
 
-const form = ref<TravelPlanEditForm>(TravelPlanEditForm.new())
+const form = ref<TravelPlanContentForm>(TravelPlanContentForm.new())
 const errorMessage = ref<string>()
 
 const plan = computed(() => planFindQuery.data.value)
 
 const isLoading = computed(
-  () => planFindQuery.pending.value || planUpdateCommand.pending.value,
+  () => planFindQuery.isPending.value || planUpdateCommand.isPending.value,
 )
 
 
 /* ===== Synchronization / Reactions ===== */
 
-watchQueryExecution(planFindQuery, {
+planFindQuery.watch({
   onDataUpdated(plan) {
-    form.value = TravelPlanEditForm.fromPlan(plan)
+    form.value = TravelPlanContentForm.fromPlan(plan)
   },
   onFailure(error) {
     errorMessage.value = error.userMessage
   },
 })
 
-watchCommandExecution(planUpdateCommand, {
+planUpdateCommand.watch({
   onSuccess() {
     toast.success('更新しました。')
     void planFindQuery.refresh() // 再取得
@@ -387,7 +408,7 @@ async function updatePlan(): Promise<void> {
   errorMessage.value = undefined
 
   await planUpdateCommand.execute(
-    TravelPlanEditForm.toUpdateInput(form.value),
+    TravelPlanContentForm.toInput(form.value),
   )
 }
 ```
@@ -404,164 +425,326 @@ async function updatePlan(): Promise<void> {
 
 ## Why this architecture exists（なぜこの設計が必要なのか）
 
-この Architecture は、小さな機能に必要以上の構造を持ち込まずに始められる一方で、**機能・Domain・コード量・開発者が増えた場合にも、責務と依存関係を追い続けられる構造**を想定しています。
-
 規模が大きくなるほど、個々のコードの短さだけではなく、何のためのコードなのか、どこに置かれるべきなのか、何に依存しているのかを一貫して判断できることが重要になります。
 
-この Architecture は、大きく3つの問題意識から構成されています。
+この Architecture は、大きく3つの問題意識を軸とし、それらを横断する Error Architecture / Traceability と Consistent Value Semantics によって、一貫した責務と意味の維持を目指しています。
 
-```text
-1. Meaningful Structure / Ownership
-   (意味と責務に沿った整理)
+```mermaid
+---
+config:
+  flowchart:
+    nodeSpacing: 20
+    rankSpacing: 15
+---
+flowchart TB
+subgraph CORE["Core Principles"]
+direction LR
 
-   → 通信、業務処理、状態管理、UI 向けデータ変換、
-     概念や型の定義を「何のためのコードか」が分かる場所へ置く
+subgraph P1[" "]
+direction TB
+A["<div style='width:250px'><b>1. Meaningful Structure<br/>/ Ownership</b><br/>意味と責務に沿った整理</div>"]
+AD["<div style='width:250px;text-align:left'>通信、業務処理、状態管理、UI 向けデータ変換、概念や型の定義を「何のためのコードか」が分かる場所へ置く</div>"]
+A ~~~ AD
+end
 
+subgraph P2[" "]
+direction TB
+B["<div style='width:250px'><b>2. Query / Command<br/>Execution Semantics</b><br/>取得 / 状態変更ごとの実行特性</div>"]
+BD["<div style='width:250px;text-align:left'>Query と Command では cache / reuse / execution lifecycle が異なるため、それぞれに適した実行方式を使う</div>"]
+B ~~~ BD
+end
 
-2. Query / Command Execution Semantics
-   (取得 / 状態変更ごとの実行特性)
+subgraph P3[" "]
+direction TB
+C["<div style='width:250px'><b>3. Consistent UI<br/>Programming Model</b><br/>UI から見た一貫した扱い方</div>"]
+CD["<div style='width:250px;text-align:left'>実行方式は違っても Reactive Execution State として UI へ公開し、loading / data / error / status を同じ語彙で扱う</div>"]
+C ~~~ CD
+end
 
-   → Query と Command では cache / reuse / execution lifecycle が異なる
-   → それぞれに適した実行方式を使う
+P1 ~~~ P2 ~~~ P3
+end
 
+E["<div style='width:870px'><b>Error Architecture / Traceability</b><br/>一貫したエラー設計と追跡可能性</div>"]
+V["<div style='width:870px'><b>Consistent Value Semantics</b><br/>値の意味と変換責務の一貫性</div>"]
 
-3. Consistent UI Programming Model
-   (UI から見た一貫した扱い方)
+CORE --- E
+E ~~~ V
 
-   → 実行方式は違っても Reactive Execution State として UI へ公開する
-   → loading / data / error / status を同じ語彙 で扱う
+style CORE fill:none,stroke:#888,stroke-width:1px
+style P1 fill:none,stroke:none
+style P2 fill:none,stroke:none
+style P3 fill:none,stroke:none
+
+classDef heading font-size:18px
+classDef description fill:none,stroke:none,font-weight:normal,font-size:16px
+
+class A,B,C,E,V heading
+class AD,BD,CD description
 ```
 
-このリポジトリでは DDD / Clean Architecture の考え方をベースに責務と依存関係を整理していますが、特定の Layer 構成をそのまま再現することを目的としているわけではありません。
+### 構造と柔軟性の両立
 
-UseCase の背後には必要な責務だけを持たせることができ、実際の Domain や機能の複雑さに応じて、各部分の抽象化の粒度を柔軟に選択できます。小さな機能へ不要な Layer や抽象 を機械的に要求する必要はありません。
+このリポジトリでは、DDD / Clean Architecture の考え方をベースに、責務と依存関係を整理しています。ただし、特定の Layer 構成をそのまま再現することが目的ではなく、すべての機能に同じ Layer や抽象を強制するわけではありません。
 
-ただし、**不要な Layer を増やさないことと、構造を持たないことは別です。**
+一方で、**不要な Layer を増やさないことと、構造を持たないことは別です。**
 
-Context / Framework / Support / UI といった大枠の 境界や代表的な責務配置を最初からある程度構造化しておけば、機能ごとに配置をゼロから考える負担を減らし、一貫性と発見しやすさを保ちやすくなります。その大枠が適切に分かれていれば、各機能で Repository / Presenter / ViewModel / PageModel 等を使うかどうかは、必要性や読みやすさに応じて柔軟に選べます。
+どのような Architecture でも、適切な Model の抽出と一貫した責務・配置のルールがなければ、機能の成長とともにコードの所在や依存関係が曖昧になり、全体を把握しにくくなります。
 
-このため、ミニマルな機能では `Page → Execution → UseCase` のような小さい構成を選べます。一方、Domain やチーム、外部接続、UI の連携処理が増えた場合は、同じ 境界 / 責務の所在の考え方を保ったまま Repository / Infrastructure / Presenter / ViewModel / PageModel 等へ責務を分けていけます。**規模ごとに別の Architecture へ切り替えるのではなく、同じ分類体系の中で必要な粒度を選べること**を狙います。
+### 責務の分類と拡張性
 
-Vertical Slice は、その構造や選択が実際のアプリケーションの処理の流れとして自然かを確認し、必要に応じて調整するための有力な方法として利用します。Vertical Slice 自体を常に最初の設計手順として強制することが目的ではありません。
+フロントエンドにおいても、Domain や Application の責務だけでなく、フォーム・表示用データ・状態管理・画面操作など、固有の役割をできる限り整理し、それぞれの責務の所在を明確にすることが重要だと考えています。
 
-どのような Architecture でも、適切な Model の抽出と、一貫した責務・配置のルールがなければ、機能の成長とともにプロジェクトは次第に混沌へ向かいます。
+そのため、大枠の境界や代表的な責務配置をあらかじめ構造化し、機能ごとに配置をゼロから考える負担を減らすことを目指しています。同時に、実際の Domain や機能の複雑さに応じて抽象化の粒度を選択し、小さな機能に不要な Layer や抽象を機械的に要求しない柔軟性も重視しています。
 
-このリポジトリでは、フロントエンド固有の役割についてもできる限り責務を分け、それぞれの責務の所在を明確にする試みをしています。
+**規模ごとに別の Architecture へ切り替えるのではなく、同じ分類体系の中で必要な粒度を選べること**が、この設計の重要な考え方です。
 
-完璧な分類はありませんが、責務をどう分け、どこへ配置し、いかに UI までつなぐかについて一定のルールを持つことで迷いを減らし、Architecture を考えるうえでの整理につながればと考えています。
+その具体例として、[最小構成から責務分離への発展](docs/architecture-scaling.md) では、単純な QueryUseCase から始め、必要に応じて Repository / Infrastructure / Presenter / ViewModel / PageModel などへ責務を分離する構成を紹介しています。
 
-## Human Readable / AI Friendly（人にも AI にも読みやすい構造）
+### 人間と AI が追いやすい構造
+
+責務の分類や配置のルールが明確であることは、人にとっての理解や発見のしやすさだけでなく、AI Agent がコードの構造を把握し、変更すべき場所を判断する際の助けにもなります。これは後述する Human Readable / AI Friendly にもつながる考え方です。
+
+完璧な分類はありません。それでも、責務をどう分け、どこへ配置し、どのように UI までつなぐかについて一貫したルールを持ち、実装を通じて検証・改善を重ねることで、設計上の迷いを減らし、機能が成長しても構造の整合性と発見しやすさを保つことを目指しています。
+
+## Repository structure（リポジトリ構成）
+
+以下は、この Architecture で想定する代表的なディレクトリ構成です。現在の実装に存在しない配置先も含みますが、固定の Scaffold ではありません。各機能の責務と規模に応じて、必要なものだけを導入します。
+
+Kernel と Capability は上下の Layer 関係ではなく、それぞれ必要に応じて同じ種類の責務を持てます。
+
+```text
+app/
+├─ contexts/                    # 旅行計画・トラッキング・通知・認証など、意味の異なる領域を分ける境界
+│  └─ <Context>/
+│     ├─ kernel/                   # 基本となる Domain 概念（旅行プラン・場所・費用見積など）
+│     │  └─ <Kernel>/
+│     │     ├─ providers/             # Repository などの生成・依存注入
+│     │     ├─ usecases/              # データ取得・作成・更新などの Application 操作
+│     │     │  ├─ queries/               # データの取得・検索用 UseCase
+│     │     │  ├─ commands/              # データの作成・更新・削除用 UseCase
+│     │     │  ├─ inputs/                # UseCase に渡す入力オブジェクト
+│     │     │  ├─ outputs/               # UseCase が返す結果オブジェクト
+│     │     │  └─ errors/                # UseCase の失敗を表す Error
+│     │     ├─ domain/                # 業務上の概念・ルール・不変条件
+│     │     │  ├─ entities/              # 識別子を持つ業務オブジェクト
+│     │     │  ├─ value-objects/         # 金額・期間など値に意味を持つオブジェクト
+│     │     │  ├─ ids/                   # 業務オブジェクトの識別子
+│     │     │  ├─ enums/                 # 状態・種類などの名前付き定数
+│     │     │  ├─ repositories/          # 業務データの取得・保存に関する契約
+│     │     │  └─ errors/                # 業務ルール違反などの Error
+│     │     ├─ infrastructure/        # API・DB など外部とのデータのやり取り
+│     │     │  ├─ repositories/          # 実際の通信などによるデータの取得・保存
+│     │     │  ├─ schemas/               # Request / Response の構造と値の検証
+│     │     │  ├─ mappers/               # HTTP DTO と Domain / UseCase I/O の相互変換
+│     │     │  └─ errors/                # 通信・レスポンス検証などの Error
+│     │     └─ presentation/          # Domain / UseCase の結果を UI 向けに適応
+│     │        ├─ presenters/            # Domain / UseCase の結果を UI 用データへ適応
+│     │        ├─ view-models/           # フォーム・表示用オブジェクトなど
+│     │        ├─ converters/            # Domain / UseCase I/O と ViewModel の値変換
+│     │        ├─ states/                # Context 固有の Presentation State
+│     │        ├─ options/               # 選択肢の生成・並び順・選択可否など
+│     │        └─ validations/           # フォーム入力などの UI 向け検証
+│     │
+│     ├─ capabilities/             # 複数 Kernel を組み合わせた機能（予算管理など）
+│     │  └─ <Capability>/             # Kernel と同じ責務構成（各配下も同様）
+│     │     ├─ providers/
+│     │     ├─ usecases/
+│     │     ├─ domain/
+│     │     ├─ infrastructure/
+│     │     └─ presentation/
+│     │
+│     └─ shared/                   # 同一 Context 内で共有する概念や処理
+│        ├─ domain/                   # 複数 Kernel / Capability で共有する業務概念
+│        ├─ errors/                   # 共通の業務・Repository Error
+│        └─ infrastructure/           # Context 内で共有する外部接続関連の処理
+│           └─ schemas/                  # 共有する通信 Schema
+│
+├─ framework/                   # CQ Execution や Error など Architecture 共通の仕組み
+│  ├─ cq-execution/                # UseCase の実行結果を Reactive State に接続
+│  │  ├─ usecases/                    # Query / Command UseCase の共通契約
+│  │  ├─ query/                       # Nuxt AsyncData による Query の実行・状態管理
+│  │  ├─ command/                     # Command の実行・状態管理・完了通知
+│  │  └─ shared/                      # Query / Command Execution 共通の定義
+│  └─ error/                       # AppError / UseCaseError / UiError など
+│
+├─ support/                     # Domain 非依存の技術的な処理・ユーティリティ
+│  ├─ DateTime/
+│  ├─ Error/
+│  ├─ Http/
+│  ├─ Logging/
+│  ├─ Number/
+│  ├─ Object/
+│  ├─ String/
+│  ├─ Tracing/
+│  ├─ Uuid/
+│  └─ ...
+│
+├─ stores/                      # アプリケーション全体で共有する Reactive State
+├─ plugins/
+│
+└─ ui/
+   ├─ assets/
+   ├─ layouts/
+   ├─ pages/
+   │  └─ <Route>/
+   │     └─ <PageModel>                  # Page 固有の処理・状態・UI 操作の調整
+   ├─ parts/                       # Button・Modal・Input などの汎用 UI 部品
+   ├─ components/                  # Page / Widget の一部分となる表示・入力 UI
+   ├─ widgets/                     # 独立した機能として利用できる UI
+   │  └─ <Widget>/
+   │     ├─ <WidgetModel>                # Widget 固有の処理・状態の調整
+   │     └─ components/                  # Widget 内で使用する専用 Component
+   └─ support/                     # 表示・操作に関する UI 専用の非描画処理
+      ├─ date/
+      │  └─ formatters/                  # 日付の表示形式への変換
+      ├─ currency/
+      │  └─ formatters/                  # 金額・通貨の表示形式への変換
+      ├─ feedback/                    # Toast などユーザーへの通知表示
+      ├─ navigation/                  # Route 名・画面遷移に関する処理
+      └─ ...
+
+server/
+shared/
+
+# <PageModel> / <WidgetModel> はディレクトリではなく、Page / Widget の近くに配置する任意の Module
+# 責務ごとのディレクトリ分類は一律に必須ではなく、必要に応じて設ける
+# 特に queries/ / commands/ / inputs/ / outputs/ などの細かな分類は、必要な場合のみ導入する
+```
+
+Context は最上位の Domain Boundary です。Context 内では **Capability → Kernel の依存を許可し、Kernel → Capability の依存は禁止**します。Kernel 間の依存は、それぞれの Domain Concept の意味や所有権に基づいて判断します。
+
+また、前述のとおり、**UseCase は Vue / Nuxt の Reactive API に依存せず**、Execution がその実行結果を UI 向けの Reactive State に適応します。
+
+詳細な構造・責務・依存ルールは [Structure and Ownership](docs/architecture/01-structure-and-ownership.md) と [Contexts and Domain](docs/architecture/02-contexts-and-domain.md)、UseCase と Execution の境界については [CQ UseCases and Execution](docs/architecture/03-cq-usecases-and-execution.md) を参照してください。
+
+## Human Readable / AI Friendly（人間にも AI にも読みやすい構造）
 
 もしプロジェクト構築の初期段階から、ある程度決まった方法で責務・境界・依存関係を明示的に構造化できれば、それは Human Readable であるだけでなく、AI Friendly な Architecture にもつながります。
 
 AI が必要なコードを特定しやすくなり、不要な探索や Context 消費を抑えやすくなることが期待できます。
 
+また、AI Agent が概念や責務の関係を把握しやすくするため、[Concept Map](docs/agent/architecture-concept-map.md) などのドキュメント構造も試しています。こうした取り組みの効果はまだ明らかではありませんが、実際の開発を通じて有用性を探っています。
+
 ## Naming and coding style（命名とコードの書き味）
 
-このリポジトリの 命名、Object 構造、File 配置、Import style には、一般的な Frontend の慣習とは少し異なる部分があります。そのため、最初はコードの書き味に違和感を覚える箇所があるかもしれません。
+このリポジトリの命名、Object 構造、File 配置、Import style には、一般的な Frontend の慣習とは少し異なる部分があります。そのため、最初はコードの書き味に違和感を覚えるかもしれません。
 
-ここでは既存の Convention をそのまま出発点とするのではなく、**何が人にとって読みやすいか、Concept の意味や責務の所在 を追いやすいか、関連するコードを発見しやすいか**を改めて考え、それぞれのルールを決めています。
-
-例えば、Domain-first の命名、Concept に属する操作 の配置、明示的な依存関係、責務ごとの ファイル構成 なども、その考え方に基づいています。
+ここでは既存の Convention をそのまま出発点とするのではなく、**何が人にとって読みやすいか、Concept の意味や責務の所在を追いやすいか、関連するコードを発見しやすいか**を改めて考え、それぞれのルールを決めています。
 
 特にこの Architecture は、小規模な画面だけで完結する構成ではなく、機能・Domain・開発者が増えた場合にも、コードの意味と配置を追い続けられる構造を想定しています。
 
-そのため、短いコードでの簡潔さや一般的な Frontend の慣習 への適合だけではなく、規模が大きくなったときの 意味の一貫性、責務分離、明示的な依存関係、IDE での発見しやすさ を重視しています。
+そのため、短いコードでの簡潔さや一般的な Frontend の慣習への適合だけでなく、規模が大きくなったときの **意味の一貫性、責務分離、明示的な依存関係、IDE での発見しやすさ**を重視しています。
 
-同じ理由から、小規模な内部 Domain / Application API では、細粒度の tree-shaking を常に最優先にはしていません。例えば Concept に自然に属する操作 は、細かなバンドル最適化 のためだけに 独立した関数 へ分解せず、`TravelPlan.new()` や `UserId.parse()` のように 概念上の名前空間、可読性、IDE での発見しやすさ、意味的な凝集性を優先します。
+例えば、Domain Object や Form の生成・変換など、Concept に自然に属する操作は、その Concept 自身に持たせることを優先します。
 
-一方で、大きな任意依存 や実際に バンドルサイズ へ影響する境界では、モジュール境界、ESM、動的 import、コード分割、副作用、実測した バンドルサイズ を重視します。
+**独立した関数による表現**
 
-## Error Architecture（エラー設計）
+```ts
+const plan = createTravelPlan(input)
+const form = createTravelPlanEditForm(plan)
+const userId = createUserId(rawId)
+```
 
-一貫した Execution / watcher 機構と併せて Error Architecture を提供することで、Query / Command の エラー処理 も同じ語彙 で記述でき、Page ごとの実装をシンプルに保てます。
+**Concept に属する操作としての表現**
 
-`UseCaseError` / `UiError` / `traceId` などによって Error の意味と責務を保ちながら変換し、original cause / stack trace を辿れる traceability を可能な限り維持します。
+```ts
+const plan = TravelPlan.new(input)
+const form = TravelPlanEditForm.fromPlan(plan)
+const userId = UserId.parse(rawId)
+```
 
-また、**Error の変換だけでなく、ユーザーへ表示する message をどの責務で生成・決定するかも追える構造**とし、lower-level Error や HTTP response から Page が直接 message を組み立てないようにします。
+独立した関数も単体では問題ありませんが、Concept や操作が増えるにつれて、関数名が冗長になったり、主語となる Concept や操作の意味が分かりにくくなったり、動詞の選択に迷いが生じたりします。
+
+後者では、Concept を起点に new / fromPlan / parse などの操作を整理でき、命名の一貫性や IDE での発見しやすさにもつながります。また、ファイル名も基本的に Concept の名前に揃えられるため、命名や配置に迷いにくくなります。
+
+なお、これらは class の static method ではなく、Object Literal を Concept の名前空間として利用したものです。
+
+同じ考え方から、Domain-first の命名、明示的な Import、責務ごとの File 分離も重視しています。
+
+**Nuxt の Auto Import も意図的に使用していません。** Composable や Component、Vue / Nuxt API などの依存を明示的に Import することで、File 単位で依存元や責務の境界を把握できるようにしています。Import 文は IDE で折りたたむこともできるため、記述量の削減よりも、依存関係の可視性や追跡・発見のしやすさを優先しています。
+
+また、小規模な内部 Domain / Application API では、細粒度の tree-shaking よりも意味の一貫性や可読性を優先します。一方で、大きな任意依存や実際に Bundle Size へ影響する箇所では、モジュール境界やコード分割、実測に基づく最適化を重視します。
+
+## Error Architecture / Traceability（エラー設計と追跡可能性）
+
+この Architecture では、Infrastructure から UI まで一貫した Error Architecture を設け、**Error の意味と責務を保ちながら、必要な Boundary で変換する**ことを重視しています。
+
+例えば、UseCase では Repository の Error を Application の意味へ変換します。
+
+```ts
+try {
+  return await this.repository.find(id)
+}
+catch (error) { // Repository Error。HTTP / Schema Error などから変換済み
+  throw TravelPlanFindUseCaseError.from(error)
+}
+```
+
+UI では、Query / Command ともに Execution watcher が `UiError` への変換を担うため、同じ語彙で Error を扱えます。
+
+```ts
+planQuery.watch({
+  onFailure(error) { // watcher 内で UiError に変換済み
+    if (import.meta.client) {
+      errorDialog.open(error.userMessage) // ユーザーに表示してよいメッセージ
+    }
+  },
+})
+
+visitAddCommand.watch({
+  onFailure(error) { // watcher 内で UiError に変換済み
+    if (import.meta.client) {
+      toast.error(error) // UiError を受け取り、内部で userMessage を利用
+    }
+  },
+})
+```
+
+`UiError.userMessage` はユーザーに表示してよいメッセージです。メッセージの内容は Application Error の定義で決定され、Page が HTTP Response や内部 Error から直接組み立てる必要はありません。
+
+また、**SSR で発生した Error についても、サーバー側では original cause / stack trace を可能な限り保持**します。Hydration を越える際には安全な Error 情報を引き継ぎ、`traceId` などを通じてサーバー側の原因まで追跡できる構造を目指しています。
 
 ## Consistent Value Semantics（値の意味の一貫性）
 
-この Architecture では、`undefined` / `null` / `''` / `[]` / `{}` / Property Absence などを安易に同一視せず、UI から Application、HTTP Transport、Server まで、値の意味が一貫して保たれることを重視しています。
+この Architecture では、`undefined` / `null` / `''` / `[]` / `{}` / Property Absence などを安易に同一視せず、UI から Application、HTTP Transport、Server まで、値の意味と変換責務に一貫したルールを設けています。
 
-Form / Domain を含むアプリケーション内部では、原則として `null` を許容せず、値なしは `undefined` で表現します。これにより、同じ意味を複数の値で表すことによる曖昧さや、値の意味が各所でばらつくことを防ぎます。
+例えば、アプリケーション内部では原則として `null` を使用せず、「値なし」は `undefined` で表現します。また、部分更新では Property が存在しないことと、`undefined` が明示されていることを区別し、必要な変換は Infrastructure などの適切な Boundary で行います。
 
-例えば、部分更新では Property が存在しない場合は「更新対象外」、`undefined` が明示されている場合は「値なしを適用する」と区別します。HTTP / JSON では、後者を必要に応じて `null` に変換してその意味を維持します。この変換は Infrastructure が責務を持ち、Transport 固有の表現をアプリケーション内部へ持ち込みません。
+```ts
+const unchanged = {}
+const cleared = { description: undefined }
+const empty = { description: '' }
 
-また、Form の `''` は入力表現、`[]` は明示的な空 Collection、`{}` はデータ構造の契約を満たす場合には有効な空 Object として扱われ、必要な変換は各 Field や Boundary の責務に応じて行います。
+Object.hasOwn(unchanged, 'description') // false: 更新対象外
+Object.hasOwn(cleared, 'description')   // true: 値なしを明示
+Object.hasOwn(empty, 'description')     // true: 空文字を明示
 
-**値の意味と変換責務を明確にすることで、Boundary を越える際の意図しない情報の欠落や、更新処理の不整合を防ぎます。**
-
-一方、Response では API の拡張や表現の差異に対して、互換性を損なわない範囲で柔軟に受け入れることも検討します。その際も、必要な検証と変換を Infrastructure が担い、アプリケーション内部では値の意味と表現の一貫性を維持します。
-
-この方針の一部は TravelPlan の編集機能で実装・検証しており、詳細と未検証の事項は [API Value Semantics](docs/architecture/planned/api-value-semantics.md) に整理しています。
-
-## First vertical slice（最初の縦断実装）
-
-旅行プラン領域を仮題材に、1つの機能を UI から通信まで縦に通す最初の Vertical Slice を実装しています。
-
-```text
-Composition
-app/plugins/repository-dependencies.ts
-→ registerTravelPlanRepository(nuxtApp.vueApp, publicConfig)
-
-providers/travelPlanRepository.ts
-→ createHttpApiClient() で HTTP client を生成
-→ TravelPlanHttpApi を選択・生成
-→ vueApp.provide() で application-level DI scope へ binding
-
-TravelPlanHttpApi
-→ TravelPlanRepository を直接実装
-→ HttpApiClient で request / response を検証して HTTP API へ接続
-
-app/ui/pages/index.vue
-→ useTravelPlanFindUseCase / useTravelPlanRenameUseCase
-→ useTravelPlanRepository
-→ module-private TravelPlan UseCase
-
-Execution
-app/ui/pages/index.vue
-→ createQueryExecution / createCommandExecution
-→ TravelPlan UseCase
-→ provider-scoped TravelPlanRepository
-→ /api/travel-plans/demo
+JSON.stringify(cleared) // '{}' — undefined が消え、unchanged と区別できなくなる
 ```
 
-現在の旅行プラン領域は仮実装です。Context / Kernel の境界を保ったまま、実際のプロダクト定義に応じて Kernel や Capability を追加します。
+このように、アプリケーション内部では区別できる値も、JSON への変換で意味が失われる場合があります。
+
+特に、POST による新規作成、PUT による全体更新、PATCH による部分更新などでは、Property の省略や「値なし」の意味が異なるため、**それぞれの API Contract に従い**、Transport Boundary で明示的に変換します。
+
+**値の意味を明確にすることで、Boundary を越える際の意図しない情報の欠落や、更新処理の不整合を防ぐことを目指しています。**
+
+具体的なルールや実装・検証状況については、[API Value Semantics](docs/architecture/planned/api-value-semantics.md) を参照してください。
 
 ## Documentation（ドキュメント）
 
+Architecture の理解を助けるため、図・フローチャート・比較表などを文章やコード例と併用しています。図表の作成方針は [Documentation Rules](docs/agent/documentation-rules.md) を参照してください。
+
 - [Architecture Motivation](docs/architecture-motivation.md) — なぜこの Architecture が必要なのか
 - [Architecture Specification](docs/architecture/README.md) — 構造 / Context / CQ Execution / Presentation / Transport / Error / Logging などの 現在の仕様
-- [AGENTS.md](AGENTS.md) / [docs/agent/](docs/agent/) — 実装時の 実装時の運用ルール
-
-## Repository structure（リポジトリ構成）
-
-このリポジトリでは、例えば次のように責務を配置しています。
-
-Pending.
-
-## Setup（セットアップ）
-
-Node.js 22 以上を使用します。
-
-```bash
-npm install
-npm run dev
-```
-
-開発サーバーは通常 `http://localhost:3000` で起動します。
-
-## Verification（検証）
-
-```bash
-npm run typecheck
-npm test
-npm run build
-```
+- [AGENTS.md](AGENTS.md) / [Agent 運用ドキュメント](docs/agent/README.md) — 実装規則、Codex の役割分担・GitHub Bot 運用
+- [DESIGN.md — UX 方針](DESIGN.md) — Designer の Interaction・画面遷移・Visual Consistency・UX Audit の判断基準
+- [Codex Multi-Agent 運用](docs/agent/codex-orchestration.md) — Coordinator と Developer / Reviewer / Designer の協働・レビュー方針
+- [Codex の定量計測](docs/agent/codex-metrics.md) — トークン・PR・Review・CI の追加推論を伴わない集計方法
 
 ## License and reuse（ライセンスと再利用）
 
-このリポジトリは、フロントエンド Architecture の設計・実装・検証を公開する Reference Implementation であり、コードの再利用を目的としたライセンスは付与していません。
+本リポジトリは Architecture Reference Implementation です。学習・研究・評価・実験を目的としたローカルでの閲覧・実行・改変、および GitHub の利用規約に基づく Fork を許可します。一方、ソースコード・ドキュメント等の他プロジェクトへの流用・組み込み、許諾範囲を超える再配布は、商用・非商用を問わず許可しません。
 
-将来的には、汎用的な Framework / Support の一部を独立した Repository として切り出し、再利用可能なライブラリとして公開することを検討しています。
+Architecture の設計思想・責務分離・ディレクトリ構成・命名方針などを参考にした独自のソフトウェアや文書の作成・利用は制限しません。Framework / Support の一部は、将来別 Repository で MIT License 等により公開する可能性があります。
+
+詳細な利用条件と第三者由来著作物の扱いは [LICENSE.md](LICENSE.md) を参照してください。

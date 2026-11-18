@@ -23,11 +23,13 @@ app/
 
 ```text
 contexts/
-→ TravelPlan
-→ Auth
-→ Analytics
+→ TravelPlanner（TravelPlan / Place / CostEstimate Kernel と Budgeting Capability）
+→ Analytics（Tracking Kernel）
+→ Auth（将来例）
 → ...
 ```
+
+この図は代表的な配置例であり、すべての現行Context / Kernel / Capabilityを維持する台帳ではない。実在する構成は `app/contexts/` 以下の現行Codeで確認する。
 
 分割単位はページ数、API endpoint、DB table、技術レイヤーではなく、**業務・機能上の意味のまとまり**を基準にする。
 
@@ -86,6 +88,68 @@ Logging technical mechanism
 
 Architecture 語彙や Context の意味 を `support/` へ逃がさない。
 
+`app/support/` は意味上の分類であり、全 export の cross-runtime 利用を保証する名前ではない。
+Nitro から利用する場合も各 module の実際の依存と runtime contract を確認する。
+現在の `Loggers` / `TraceId` / `Strings` は Vue instance / DOM に依存せず Server でも利用できる。
+
+#### Support extraction criteria（Support への抽出基準）
+
+`support/` への配置は、**利用回数ではなく operation の意味と ownership** で判断する。
+次が満たされれば、最初の concrete usage が1か所だけでも抽出してよい。
+
+- Domain / Context / UI purpose / この Architecture の固有 vocabulary を知らなくても、技術的・値レベルの semantics を説明できる。
+- 操作と戻り値の contract が小さく明確で、Named Operation にすることで caller の読みやすさ・discoverability が改善する。
+- 同じ意味での再利用が自然に見込め、抽象化・依存追加のコストが小さい。
+
+**Support は値の変換・検査など「どう処理するか」を所有する。
+その operation をどの入力に適用するか、結果を何と解釈するかは caller が所有する。**
+
+```text
+Strings.toUndefinedIfEmpty(value)
+→ '' のみを undefined にする string-level operation
+
+TravelPlanContentForm.toInput(form)
+→ description の '' を「値なし」と扱う Presentation policy
+→ 必要な箇所で上記 Support operation を呼ぶ
+
+DateTimes.isValidYmd(date)
+→ 単体の年月日の実在性を検査する technical operation
+
+TravelPlanContentFormValidation.isValid(form)
+→ 日付の順序を含む Form content validity を判定する Presentation policy
+
+DateTimes.parseYmdAsUtcDate(value)
+→ 検証済みの年月日を UTC 00:00 の Date 表現へ変換する technical operation
+
+DateTimes.differenceInUtcCalendarDays(start, end)
+→ UTC 暦日の日数差を返す。同日0、逆順は負数。入力 Date は変更しない
+
+DateTimes.formatYmd(value, formatter)
+→ Formatter の暦・数字体系を確認し、指定timezoneでの年月日を YYYY-MM-DD に組み立てる
+
+TravelPlanDetailOverview の startDateLabel / endDateLabel
+→ 詳細画面向けに YYYY-MM-DD の表示を選ぶ責務は Presentation が所有する
+```
+
+年月日用の UTC Date は計算・表示のための表現であり、地域における実際の開始時刻を定義しない。
+`DateTimes` の1日分の milliseconds 定数は UTC 暦日計算の内部に閉じ、地域の local day が常に24時間であるとは扱わない。
+`app/ui/support/formatters/UtcMonthDayFormatter.ts` は `ja-JP` の月日表示と UTC を固定する UI 共通の Formatter。UTC は UTC 00:00 の Date 表現から元の暦日をずらさず表示するためであり、旅行の時刻基準を定めない。
+`app/ui/support/formatters/TokyoYmdFormatter.ts` は `ja-JP`・Gregorian / latn・`Asia/Tokyo` を固定し、Home の基準日（日本時間の今日）を得るために使う。
+表示・地域の方針は UI Support が所有し、`DateTimes.formatYmd` が暦日を組み立てる。汎用の日付計算・形式検証は `app/support/DateTime/` が所有する。
+
+**Support 化を複数箇所での利用まで待つ必要はないが、初回から必ず抽出する義務もない。**
+単なる重複削減や予測だけで巨大な Utility Namespace / generic framework を先行構築せず、
+特定 field / Context / UI の意味判断を technical utility に吸収しない。
+Small Named Operation の抽出と architecture-level mechanism の導入は別の判断とする。
+
+### Prototype Server の所有
+
+`server/api/travel-plans/` / `server/api/places/` は薄い route entrypoint とし、実装は
+`server/contexts/TravelPlanner/` の `persistence/`、固定データの `seeds/`、`http/schemas/` と
+HTTP helper に分ける。Server の規模に対して不要な Kernel / Layer の並行構造は作らない。
+`StoredTravelPlan` は保存表現として維持し、shape が同じだけの Response DTO を重複定義しない。
+egress の Zod 検証は HTTP boundary が所有する。Client / Server Schema は別々の boundary contract である。
+
 ### `stores/`（アプリ全体の共有状態）
 
 特定 Context に自然に所有されない **application 全体で共有する Reactive State** を所有する。
@@ -119,22 +183,28 @@ Context
 └─ shared/
 ```
 
+
 ### Kernel（中核ドメイン）
 
-Context 内で、それ以上意味のある Domain 単位へ分けにくい それ以上分割しにくい中核 Domain。
-
-Domain / Repository / UseCase 等の 責務 が単一 Kernel の 語彙 だけで自然に説明できるなら Kernel に置く。
+Kernel は Context 内で基本的な Domain Concept とその意味・不変条件・操作を所有する。**Kernel 自体は Bounded Context ではない。** その基本 Concept が他 Kernel の Domain Concept を参照または内包しても、それだけで Capability へ移す理由にはならない。
 
 ### Capability（複数カーネルを組み合わせる機能）
 
-同一 Context 内の複数 Kernel の Domain concept を組み合わせないと成立しない能力がある場合のみ導入する。
+現行の分類規則では複数 Kernel を組み合わせる**独立した業務目的**が成立する場合にのみ導入する。Kernel 間の import 数や参照先 Entity 数で機械的に判断しない。単一 Kernel 依存 Capability / Capability → Capability 等の一般的条件変更は引き続き Planned Proposal。
 
 ```text
-Capability → Kernel
-Kernel -X→ Capability
+Capability → Kernel    # 許可
+Kernel → Capability    # 禁止
+Kernel → Kernel        # 必要な Domain Concept の意味・所有権・依存方向で判断
 ```
 
-技術 utility の再利用や import の都合だけを理由に Capability を作らない。
+同一 Context の Kernel 間では、自己の基本 Concept に必要な他 Kernel 所有の Domain Concept を利用し得る。**可能なら ID のような最小の公開 Domain Concept への参照を優先**するが、ID だけを唯一の許可範囲にはしない。依存先の Provider / Infrastructure / 内部実装へ自由に侵入することは許可しない。Semantic Ownership、主従、変更への結合、不要な逆方向依存、実行時循環を検討する。公開専用 Barrel や `shared/` への概念移動を機械的に要求しない。
+
+PR #44 の TravelPlan → PlaceId、関連 Place を含む Find の公開 Domain 型に加え、PR #66 では CostEstimate → Plan / Visit / Place の公開 ID 参照を扱う。いずれも自身の基本概念を表すための依存であり、他 Kernel の Provider / Infrastructure へ依存しない。新たな参照は必要性と境界を別途レビューする。PR #43 の未採用依存表全体の承認ではない。
+
+TravelPlan が `visits: TravelPlanVisit[]` を所有することは Plan の自然な Domain Meaning として採用する（PR #44 の Domain Composition）。Visit の個別追加・削除という Application Operation が別に存在しても、それだけで独立 Capability / Aggregate とはならない。詳細は [Contexts and Domain](02-contexts-and-domain.md#place--visit) を参照する。
+
+`Budgeting` は Plan / Visit / Place / CostEstimate を予算管理という独立した目的に合わせて読み取り、任意上限を保存する具体的な Capability。`CostEstimate` は上限との比較がなくても成立するため Kernel が所有する。中立的な Money は Context の `shared/domain/` が所有する。Application の複合 `BudgetOverview` は Capability に置き、Kernel から逆参照しない。[具体的な契約](02-contexts-and-domain.md#budgeting--costestimatepr-66)を参照する。
 
 ### Kernel / Capability are not layers（カーネル / ケイパビリティはレイヤーではない）
 

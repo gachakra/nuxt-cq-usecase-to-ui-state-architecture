@@ -4,6 +4,6 @@ import { NuxtLayout, NuxtPage } from '#components'
 
 <template>
   <NuxtLayout>
-    <NuxtPage />
+    <NuxtPage/>
   </NuxtLayout>
 </template>

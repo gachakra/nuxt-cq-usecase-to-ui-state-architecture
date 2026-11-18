@@ -1,5 +1,6 @@
-import type { ComputedRef } from 'vue'
+import type { ComputedRef, WatchStopHandle } from 'vue'
 
+import type { CommandExecutionWatcher } from '~/framework/cq-execution/command/watchCommandExecution'
 import type { ExecutionStatus } from '~/framework/cq-execution/shared/ExecutionStatus'
 
 /**
@@ -8,16 +9,17 @@ import type { ExecutionStatus } from '~/framework/cq-execution/shared/ExecutionS
  * aggregateなExecutionStatusとは独立し、実行中でも個別の完了を表せる。
  */
 export const CommandExecutionCompletionType = {
-  Failure: 'failure',
-  Success: 'success',
+    Failure: 'failure',
+    Success: 'success',
 } as const
 
 /**
  * CommandExecutionCompletionTypeが公開するliteral値のunion。
  */
-export type CommandExecutionCompletionType = typeof CommandExecutionCompletionType[
-  keyof typeof CommandExecutionCompletionType
-]
+export type CommandExecutionCompletionType =
+    typeof CommandExecutionCompletionType[
+        keyof typeof CommandExecutionCompletionType
+        ]
 
 /**
  * 実際に完了した各Command invocationの結果を表す。
@@ -25,14 +27,15 @@ export type CommandExecutionCompletionType = typeof CommandExecutionCompletionTy
  * 共有statusがpendingのままでも、このeventは実行ごとに発行される。
  */
 export type CommandExecutionCompletion<Data> =
-  | { readonly type: typeof CommandExecutionCompletionType.Success, readonly data: Data }
-  | { readonly type: typeof CommandExecutionCompletionType.Failure, readonly error: Error }
+    | { readonly type: typeof CommandExecutionCompletionType.Success, readonly data: Data }
+    | { readonly type: typeof CommandExecutionCompletionType.Failure, readonly error: Error }
 
 /**
  * CommandUseCase の imperative な実行を Reactive State として表す。
  *
  * 各invocationは独立してUseCaseを実行し、個別のcompletionを発行する。
- * status / pendingは実行中の件数を、data / errorは直近に完了した結果を表す。
+ * pendingCountは未完了件数、status / isPendingはaggregate lifecycleを表す。
+ * data / errorは直近に完了した結果を表す。
  * UseCase Output / Error はPresentation変換せず、`data` / `error`にそのまま保持する。
  */
 export interface CommandExecution<Data, Inputs extends unknown[]> {
@@ -50,7 +53,7 @@ export interface CommandExecution<Data, Inputs extends unknown[]> {
    * 各invocationの完了eventを読み取る低レベルなstate。
    *
    * 発行元はExecution内部が所有し、外部から書き換えられない。
-   * 通常のUI reactionは直接watchせずwatchCommandExecutionを使用する。
+   * 通常のUI reactionは直接watchせず.watch()またはwatchCommandExecutionを使用する。
    * 実行前とclear後は`undefined`。同じ結果・Error instanceでも実行ごとに新しいeventになる。
    */
   readonly completion: ComputedRef<CommandExecutionCompletion<Data> | undefined>
@@ -88,23 +91,38 @@ export interface CommandExecution<Data, Inputs extends unknown[]> {
    *
    * errorが残っていても実行中はfalseになる。
    * 他の invocation が未完了なら `watchCommandExecution.onFailure` 内でも false となる。
-   * 個別の failure reaction は callback の error を根拠とし、hasFailed を追加条件にしない。
+   * 個別の failure reaction は callback の error を根拠とし、isError を追加条件にしない。
    */
-  readonly hasFailed: ComputedRef<boolean>
+  readonly isError: ComputedRef<boolean>
+
+  /**
+   * 未完了の実行がなく、初期状態またはclear後のidleかを表す。
+   * 一度も実行していないという履歴判定ではない。
+   */
+  readonly isIdle: ComputedRef<boolean>
 
   /**
    * 未完了の実行がなく、直近に完了したCommandがsuccessかを表す。
    *
    * dataが残っていても実行中はfalseになる。
    * 他の invocation が未完了なら `watchCommandExecution.onSuccess` 内でも false となる。
-   * 個別の success reaction は callback の data を根拠とし、hasSucceeded を追加条件にしない。
+   * 個別の success reaction は callback の data を根拠とし、isSuccess を追加条件にしない。
    */
-  readonly hasSucceeded: ComputedRef<boolean>
+  readonly isSuccess: ComputedRef<boolean>
 
   /**
    * 未完了のCommandが1件以上あるかを表す。
    */
-  readonly pending: ComputedRef<boolean>
+  readonly isPending: ComputedRef<boolean>
+
+  /**
+   * 開始済みでまだ完了していないinvocationの件数。
+   *
+   * 常に0以上で、0より大きいこととisPending / status === Pendingが一致する。
+   * data / error / statusと同じsnapshotから導出し、同期watcherにも整合した値を公開する。
+   * clearは件数を変更せず、operationの取消しや完了通知の抑制を意味しない。
+   */
+  readonly pendingCount: ComputedRef<number>
 
   /**
    * 実行中はpending、全件完了後は最後の完了結果を表す。
@@ -112,4 +130,13 @@ export interface CommandExecution<Data, Inputs extends unknown[]> {
    * clear後は未完了の実行があればpending、なければidleとなる。
    */
   readonly status: ComputedRef<ExecutionStatus>
+
+  /**
+   * 登録後の各invocationの完了を観測する。過去のcompletionは再通知しない。
+   *
+   * watchCommandExecutionへ同期的に委譲し、呼び出し時のactive effect scopeで購読する。
+   * scope外ではcallerが返されたstopで解除する。呼び出しごとに独立した購読となる。
+   * UiError変換はWatcher boundaryが所有し、error snapshotのidentityは変更しない。
+   */
+  watch(watcher: CommandExecutionWatcher<Data>): WatchStopHandle
 }

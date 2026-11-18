@@ -16,7 +16,7 @@ import { UiError } from '~/framework/error/UiError'
  * watcher自体はruntimeをclient-onlyにしない。DOM / focus / toast等のbrowser-only
  * operationはcallback利用側が`import.meta.client`等でguardする。
  *
- * loading / pending / statusはExecution Stateを宣言的に利用するため、
+ * loading / isPending / pendingCount / statusはExecution Stateを宣言的に利用するため、
  * started / settled callbackはこのcontractに含めない。
  */
 export interface CommandExecutionWatcher<Data> {
@@ -24,7 +24,7 @@ export interface CommandExecutionWatcher<Data> {
   /**
    * 成功した各 invocation の Output を受け取る。
    *
-   * 共有 state の更新後に通知する。他の invocation が未完了なら hasSucceeded は
+   * 共有 state の更新後に通知する。他の invocation が未完了なら isSuccess は
    * false のままでも呼ばれるため、受け取った data を reaction の根拠とする。
    */
   readonly onSuccess?: (data: Data) => void
@@ -32,7 +32,7 @@ export interface CommandExecutionWatcher<Data> {
   /**
    * 失敗した各 invocation の Error を安全な UiError へ変換して受け取る。
    *
-   * 共有 state の更新後に通知する。他の invocation が未完了なら hasFailed は
+   * 共有 state の更新後に通知する。他の invocation が未完了なら isError は
    * false のままでも呼ばれるため、受け取った error を reaction の根拠とする。
    */
   readonly onFailure?: (error: UiError) => void
@@ -51,8 +51,8 @@ export interface CommandExecutionWatcher<Data> {
  * browser-only UI operationはcallback利用側で明示的にguardする。
  */
 export function watchCommandExecution<Data, Inputs extends unknown[]>(
-  execution: CommandExecution<Data, Inputs>,
-  watcher: CommandExecutionWatcher<Data>,
+    execution: CommandExecution<Data, Inputs>,
+    watcher: CommandExecutionWatcher<Data>,
 ): WatchStopHandle {
 
   const stops: WatchStopHandle[] = []
@@ -60,39 +60,35 @@ export function watchCommandExecution<Data, Inputs extends unknown[]>(
   const onSuccess = watcher.onSuccess
   if (onSuccess) {
     stops.push(
-      watch(
-        execution.completion,
-        (event) => {
+        watch(execution.completion,
+            (event) => {
+              if (event?.type !== CommandExecutionCompletionType.Success) {
+                return
+              }
 
-          if (event?.type !== CommandExecutionCompletionType.Success) {
-            return
-          }
-
-          ExecutionLogger.commandReaction('success')
-          onSuccess(event.data)
-        },
-        { flush: 'sync' },
-      ),
+              ExecutionLogger.commandReaction('success')
+              onSuccess(event.data)
+            },
+            { flush: 'sync' },
+        ),
     )
   }
 
   const onFailure = watcher.onFailure
   if (onFailure) {
     stops.push(
-      watch(
-        execution.completion,
-        (event) => {
+        watch(execution.completion,
+            (event) => {
+              if (event?.type !== CommandExecutionCompletionType.Failure) {
+                return
+              }
 
-          if (event?.type !== CommandExecutionCompletionType.Failure) {
-            return
-          }
-
-          const uiError = UiError.from(event.error)
-          ExecutionLogger.commandReaction('failure')
-          onFailure(uiError)
-        },
-        { flush: 'sync' },
-      ),
+              const uiError = UiError.from(event.error)
+              ExecutionLogger.commandReaction('failure')
+              onFailure(uiError)
+            },
+            { flush: 'sync' },
+        ),
     )
   }
 

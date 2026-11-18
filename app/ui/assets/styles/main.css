@@ -15,9 +15,7 @@
   font-synthesis: none;
 }
 
-* {
-  box-sizing: border-box;
-}
+* { box-sizing: border-box; }
 
 html {
   background: var(--paper);
@@ -30,14 +28,10 @@ body {
 }
 
 button,
-input {
-  font: inherit;
-}
+input { font: inherit; }
 
 button,
-a {
-  -webkit-tap-highlight-color: transparent;
-}
+a { -webkit-tap-highlight-color: transparent; }
 
 a {
   color: inherit;
@@ -46,7 +40,8 @@ a {
 
 .app-shell {
   min-height: 100vh;
-  overflow: hidden;
+  /* 見切れを抑えつつ、局所 Loading の sticky が viewport を参照できるようにする。 */
+  overflow: clip;
 }
 
 .site-header,
@@ -84,9 +79,7 @@ a {
 }
 
 .brand strong,
-.brand small {
-  display: block;
-}
+.brand small { display: block; }
 
 .brand strong {
   font-family: 'Noto Serif JP', serif;
@@ -115,44 +108,9 @@ a {
   padding: 8px 12px;
 }
 
-.hero {
-  align-items: end;
-  display: grid;
-  gap: 64px;
-  grid-template-columns: minmax(0, 1fr) 240px;
-  padding: 96px 0 88px;
-}
-
 .kicker {
   color: var(--coral);
   margin: 0 0 18px;
-}
-
-.hero h1,
-.section-heading h2,
-.plan-card h2 {
-  font-family: 'Noto Serif JP', serif;
-  font-weight: 500;
-}
-
-.hero h1 {
-  font-size: clamp(3.1rem, 8vw, 7rem);
-  letter-spacing: -0.055em;
-  line-height: 1.07;
-  margin: 0;
-}
-
-.hero h1 em {
-  color: var(--moss);
-  font-style: normal;
-}
-
-.hero__lead {
-  color: var(--ink-soft);
-  font-family: 'Noto Serif JP', serif;
-  line-height: 2;
-  margin: 36px 0 0;
-  max-width: 630px;
 }
 
 .architecture-note {
@@ -186,12 +144,12 @@ a {
   margin-bottom: 30px;
 }
 
-.section-heading .kicker {
-  margin-bottom: 8px;
-}
+.section-heading .kicker { margin-bottom: 8px; }
 
 .section-heading h2 {
+  font-family: 'Noto Serif JP', serif;
   font-size: clamp(2rem, 4vw, 3.5rem);
+  font-weight: 500;
   margin: 0;
 }
 
@@ -203,91 +161,9 @@ a {
   padding: 10px 0;
 }
 
-.text-button:hover {
-  color: var(--ink);
-}
+.text-button:hover { color: var(--ink); }
 
-.plan-card {
-  background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: 20px;
-  display: grid;
-  grid-template-columns: minmax(280px, 0.86fr) 1.14fr;
-  min-height: 450px;
-  overflow: hidden;
-}
-
-.plan-card__visual {
-  background: #aebfaf;
-  min-height: 420px;
-  overflow: hidden;
-  position: relative;
-}
-
-.plan-card__visual::after {
-  background: linear-gradient(180deg, transparent 55%, rgba(36, 57, 47, 0.24));
-  content: '';
-  inset: 0;
-  position: absolute;
-}
-
-.sun-disc {
-  background: #eed7a6;
-  border-radius: 50%;
-  height: 170px;
-  position: absolute;
-  right: 13%;
-  top: 12%;
-  width: 170px;
-}
-
-.mountain {
-  border-radius: 48% 52% 0 0;
-  bottom: -25%;
-  position: absolute;
-  transform: rotate(-7deg);
-}
-
-.mountain--back {
-  background: #789283;
-  height: 75%;
-  left: -22%;
-  width: 105%;
-}
-
-.mountain--front {
-  background: #425f50;
-  bottom: -34%;
-  height: 76%;
-  right: -26%;
-  transform: rotate(12deg);
-  width: 105%;
-}
-
-.destination-stamp {
-  bottom: 24px;
-  color: white;
-  font-family: 'Noto Serif JP', serif;
-  font-size: 0.9rem;
-  letter-spacing: 0.15em;
-  position: absolute;
-  right: 26px;
-  z-index: 1;
-}
-
-.plan-card__content {
-  padding: clamp(28px, 5vw, 58px);
-}
-
-.eyebrow-row {
-  align-items: center;
-  display: flex;
-  justify-content: space-between;
-}
-
-.eyebrow {
-  color: var(--coral);
-}
+.eyebrow { color: var(--coral); }
 
 .status-pill {
   background: rgba(82, 109, 92, 0.12);
@@ -297,67 +173,7 @@ a {
   padding: 6px 10px;
 }
 
-.plan-card h2 {
-  font-size: clamp(1.9rem, 4vw, 3.1rem);
-  line-height: 1.35;
-  margin: 24px 0 8px;
-}
-
-.date-range {
-  color: var(--ink-soft);
-  margin: 0;
-}
-
-.highlight-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  list-style: none;
-  margin: 28px 0 34px;
-  padding: 0;
-}
-
-.highlight-list li {
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  font-size: 0.78rem;
-  padding: 7px 11px;
-}
-
-.rename-form {
-  border-top: 1px solid var(--line);
-  padding-top: 28px;
-}
-
-.rename-form label {
-  display: block;
-  font-size: 0.78rem;
-  font-weight: 600;
-  margin-bottom: 10px;
-}
-
-.rename-form__controls {
-  display: flex;
-  gap: 10px;
-}
-
-.rename-form input {
-  background: var(--cream);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  color: var(--ink);
-  min-width: 0;
-  outline: none;
-  padding: 13px 14px;
-  width: 100%;
-}
-
-.rename-form input:focus {
-  border-color: var(--moss);
-  box-shadow: 0 0 0 3px rgba(82, 109, 92, 0.12);
-}
-
-.app-button {
+.ui-button {
   align-items: center;
   border: 1px solid transparent;
   border-radius: 10px;
@@ -371,20 +187,84 @@ a {
   white-space: nowrap;
 }
 
-.app-button--primary {
+.ui-button--primary {
   background: var(--ink);
   color: white;
 }
 
-.app-button--secondary {
-  background: transparent;
-  border-color: currentColor;
+.ui-button--secondary {
+  background: var(--cream);
+  border-color: var(--line);
+  color: var(--ink-soft);
+}
+
+.ui-button--secondary:hover:not(:disabled) {
+  background: var(--paper-deep);
   color: var(--ink);
 }
 
-.app-button:disabled {
+/* Navigation remains a Link even when its appearance is a quiet bordered Button. */
+.ui-nav-link {
+  align-items: center;
+  background: var(--cream);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--ink-soft);
+  display: inline-flex;
+  font-size: 0.84rem;
+  font-weight: 600;
+  gap: 10px;
+  justify-content: center;
+  line-height: 1.35;
+  min-height: 44px;
+  padding: 10px 15px;
+  text-align: center;
+  text-decoration: none;
+}
+
+.ui-nav-link:hover {
+  background: var(--paper-deep);
+  color: var(--ink);
+}
+
+.ui-nav-link:focus-visible,
+.ui-button:focus-visible {
+  outline: 2px solid var(--moss);
+  outline-offset: 3px;
+}
+
+.ui-nav-link__icon {
+  flex: none;
+  font-size: 1.1em;
+}
+
+.ui-nav-link[aria-disabled='true'] {
+  opacity: 0.48;
+  pointer-events: none;
+}
+
+.ui-button:disabled {
   cursor: not-allowed;
   opacity: 0.48;
+}
+
+.form-page-heading {
+  align-items: flex-start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  justify-content: space-between;
+}
+
+.form-page-heading > div {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.form-page-heading > .ui-nav-link {
+  margin-inline-start: auto;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .button-spinner {
@@ -414,9 +294,7 @@ a {
   flex-direction: column;
 }
 
-.message--success {
-  color: var(--moss-dark);
-}
+.message--success { color: var(--moss-dark); }
 
 .message__icon {
   background: var(--moss);
@@ -428,15 +306,18 @@ a {
   width: 20px;
 }
 
-.plan-skeleton {
-  align-items: center;
-  animation: pulse 1.6s ease-in-out infinite;
-  background: var(--paper-deep);
-  border-radius: 20px;
-  color: var(--ink-soft);
-  display: flex;
-  justify-content: center;
-  min-height: 450px;
+/* Toast の Close に他の操作と同じクリック領域と Keyboard Focus を与える。 */
+.Toastify__toast .Toastify__close-button {
+  border-radius: 8px;
+  display: inline-grid;
+  flex: 0 0 44px;
+  min-height: 44px;
+  place-items: center;
+}
+
+.Toastify__toast .Toastify__close-button:focus-visible {
+  outline: 2px solid var(--moss);
+  outline-offset: 2px;
 }
 
 .flow-strip {
@@ -470,29 +351,11 @@ a {
   to { transform: rotate(360deg); }
 }
 
-@keyframes pulse {
-  50% { opacity: 0.6; }
-}
-
 @media (max-width: 820px) {
-  .hero {
-    gap: 44px;
-    grid-template-columns: 1fr;
-    padding: 68px 0 58px;
-  }
-
   .architecture-note {
     border-left: 0;
     border-top: 1px solid var(--line);
     padding: 20px 0 0;
-  }
-
-  .plan-card {
-    grid-template-columns: 1fr;
-  }
-
-  .plan-card__visual {
-    min-height: 300px;
   }
 
   .flow-strip {
@@ -502,25 +365,13 @@ a {
     margin-left: 12px;
   }
 
-  .flow-strip i {
-    transform: rotate(90deg);
-  }
+  .flow-strip i { transform: rotate(90deg); }
 }
 
 @media (max-width: 560px) {
   .site-header,
   .site-footer,
-  .page {
-    width: calc(100% - 28px);
-  }
-
-  .prototype-label {
-    display: none;
-  }
-
-  .hero h1 {
-    font-size: 3.15rem;
-  }
+  .page { width: calc(100% - 28px); }
 
   .workspace {
     border-radius: 18px;
@@ -531,10 +382,6 @@ a {
     align-items: start;
     flex-direction: column;
     gap: 12px;
-  }
-
-  .rename-form__controls {
-    flex-direction: column;
   }
 
   .site-footer {

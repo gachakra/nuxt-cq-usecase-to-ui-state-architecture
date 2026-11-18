@@ -23,7 +23,7 @@ describe('support utilities', () => {
   it('native Error と transport error shape から message を抽出する', () => {
     expect(Errors.extractMessage(new Error('native failure'))).toBe('native failure')
     expect(Errors.extractMessage({
-      data: { message: 'transport failure' },
+        data: { message: 'transport failure' },
     })).toBe('transport failure')
   })
 
@@ -33,7 +33,11 @@ describe('support utilities', () => {
     const cyclic: Record<string, unknown> = { cause: nested }
 
     cyclic.data = cyclic
-    Object.defineProperty(root, 'cause', { value: cyclic })
+    Object.defineProperty(
+        root,
+        'cause',
+        { value: cyclic }
+    )
 
     expect(Errors.extractMessage(cyclic)).toBe('root failure')
     expect(Errors.extractTraceId(cyclic)).toBeUndefined()
@@ -41,24 +45,24 @@ describe('support utilities', () => {
 
   it('ofetch の FetchError に入った H3 response data から traceId を復元する', async () => {
     const responseBody = {
-      data: {
-        code: 'TRAVEL_PLAN_NOT_FOUND',
-        message: 'The requested travel plan was not found.',
-        traceId: 'trace-404',
-      },
-      statusCode: 404,
-      statusMessage: 'Travel plan not found',
+        data:          {
+            code:    'TRAVEL_PLAN_NOT_FOUND',
+            message: 'The requested travel plan was not found.',
+            traceId: 'trace-404',
+        },
+        statusCode:    404,
+        statusMessage: 'Travel plan not found',
     }
     const fetch = createFetch({
-      fetch: async () => new Response(JSON.stringify(responseBody), {
-        headers: { 'content-type': 'application/json' },
-        status: 404,
-        statusText: 'Not Found',
-      }),
+        fetch: async () => new Response(JSON.stringify(responseBody), {
+            headers:    { 'content-type': 'application/json' },
+            status:     404,
+            statusText: 'Not Found',
+        }),
     })
 
     const failure = await fetch('/api/travel-plans/missing', { retry: 0 })
-      .catch(error => error)
+        .catch(error => error)
 
     expect(failure).toBeInstanceOf(FetchError)
     expect(failure.data).toEqual(responseBody)
@@ -76,7 +80,8 @@ describe('support utilities', () => {
   it('Loggers.error で cause chain の全 stack を一つの entry に出力する', () => {
     const root = new Error('root')
     const outer = new Error('outer', { cause: root })
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const consoleError = vi.spyOn(console, 'error')
+        .mockImplementation(() => undefined)
 
     root.stack = 'Error: root\n    at root.ts:1:1'
     outer.stack = 'Error: outer\n    at outer.ts:1:1'
@@ -85,9 +90,9 @@ describe('support utilities', () => {
 
     expect(consoleError).toHaveBeenCalledOnce()
     expect(consoleError).toHaveBeenCalledWith(
-      'Operation failed\nruntime: server\n\n'
-      + '[Error]\nouter\n    at outer.ts:1:1\n\n'
-      + '[Error]\nroot\n    at root.ts:1:1',
+        'Operation failed\nruntime: server\n\n'
+        + '[Error]\nouter\n    at outer.ts:1:1\n\n'
+        + '[Error]\nroot\n    at root.ts:1:1',
     )
 
     consoleError.mockRestore()

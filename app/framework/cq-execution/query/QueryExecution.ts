@@ -1,5 +1,6 @@
-import type { ComputedRef, Ref } from 'vue'
+import type { ComputedRef, Ref, WatchStopHandle } from 'vue'
 
+import type { QueryExecutionWatcher } from '~/framework/cq-execution/query/watchQueryExecution'
 import type { ExecutionStatus } from '~/framework/cq-execution/shared/ExecutionStatus'
 
 /**
@@ -26,7 +27,7 @@ import type { ExecutionStatus } from '~/framework/cq-execution/shared/ExecutionS
  *
  * ViewModel / Form / UiError への変換は QueryExecution 自体の責務ではなく、UI boundary 側で行う。
  * Query は Nuxt AsyncData を backing mechanism とするため、CommandExecution と異なり `refresh`
- * を公開する。loading 表示等は `pending` / `status` から宣言的に導出し、別 ref へ mirror しない。
+ * を公開する。loading 表示等は `isPending` / `status` から宣言的に導出し、別 ref へ mirror しない。
  * `key` は AsyncData identity と同じ値を保持し、watcher callback の log context 等に利用できる。
  */
 export interface QueryExecution<Data> {
@@ -65,15 +66,32 @@ export interface QueryExecution<Data> {
   readonly key: string
 
   /**
+   * 現在の data snapshot が undefined 以外かを表す Reactive State。
+   *
+   * Data 型に含まれる null / false / 0 / 空文字も存在する値として扱う。
+   * retained data がある再取得中は true、failure / clear で data が undefined になれば false。
+   * isSuccess は最新 lifecycle の判定であり、この値とは独立する。data 更新時の同期
+   * watcher では true と isSuccess = false が両立する。
+   * freshness、Form の取得元履歴・妥当性、編集・保存の許可は保証しない。
+   */
+  readonly hasData: ComputedRef<boolean>
+
+  /**
    * 最新のQuery lifecycleがerrorかをstatusから導出したReactive State。
    *
    * error の存在を表す判定ではない。再取得中は前回の error があっても false となる。
    * Nuxt AsyncData は error 更新後に status を error にするため、`flush: 'sync'` の
    * `watchQueryExecution.onFailure` 内では、新しい error を受け取っていてもまだ
    * false の場合がある。failure reaction は callback の error を根拠とし、
-   * hasFailed を追加条件にしない。
+   * isError を追加条件にしない。
    */
-  readonly hasFailed: ComputedRef<boolean>
+  readonly isError: ComputedRef<boolean>
+
+  /**
+   * 現在のstatusがidleかを表す。manual初期状態やclear後もtrueとなる。
+   * 一度も実行していないという履歴や、dataの欠損を意味しない。
+   */
+  readonly isIdle: ComputedRef<boolean>
 
   /**
    * 最新のQuery lifecycleがsuccessかをstatusから導出したReactive State。
@@ -82,14 +100,15 @@ export interface QueryExecution<Data> {
    * Nuxt AsyncData は data 更新後に status を success にするため、`flush: 'sync'` の
    * `watchQueryExecution.onDataUpdated` 内では、新しい data を受け取っていてもまだ
    * false の場合がある。Form / ViewModel の同期は callback の data を根拠とし、
-   * hasSucceeded を追加条件にしない。
+   * isSuccess を追加条件にしない。
    */
-  readonly hasSucceeded: ComputedRef<boolean>
+  readonly isSuccess: ComputedRef<boolean>
 
   /**
    * Query requestが実行中かを表すReactive State。
+   * Nuxt AsyncDataのpending Refをそのまま公開し、status等との更新順序を変更しない。
    */
-  readonly pending: Ref<boolean>
+  readonly isPending: Ref<boolean>
 
   /**
    * 同じkeyのQueryを再実行する。
@@ -102,4 +121,14 @@ export interface QueryExecution<Data> {
    * Query lifecycleのidle / pending / success / errorを表すReactive State。
    */
   readonly status: Ref<ExecutionStatus>
+
+  /**
+   * current runtimeのdata / errorを初期観測を含めて同期する。
+   *
+   * watchQueryExecutionへ同期的に委譲し、SSR / hydrationとUiError変換の意味を保つ。
+   * 購読は呼び出し時のactive effect scopeに属し、生成元scopeへ固定しない。
+   * scope外ではcallerが返されたstopで解除する。各呼び出しは独立した購読となる。
+   * Form / ViewModelの同期はSSRでも行い、browser-only operationだけをcallback側でguardする。
+   */
+  watch(watcher: QueryExecutionWatcher<Data>): WatchStopHandle
 }
