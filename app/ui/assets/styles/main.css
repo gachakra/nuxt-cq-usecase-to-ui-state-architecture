@@ -248,6 +248,25 @@ a {
   opacity: 0.48;
 }
 
+.form-page-heading {
+  align-items: flex-start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  justify-content: space-between;
+}
+
+.form-page-heading > div {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.form-page-heading > .ui-nav-link {
+  margin-inline-start: auto;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
 .button-spinner {
   animation: spin 0.8s linear infinite;
   border: 2px solid rgba(255, 255, 255, 0.35);
@@ -285,6 +304,20 @@ a {
   height: 20px;
   place-items: center;
   width: 20px;
+}
+
+/* Toast の Close に他の操作と同じクリック領域と Keyboard Focus を与える。 */
+.Toastify__toast .Toastify__close-button {
+  border-radius: 8px;
+  display: inline-grid;
+  flex: 0 0 44px;
+  min-height: 44px;
+  place-items: center;
+}
+
+.Toastify__toast .Toastify__close-button:focus-visible {
+  outline: 2px solid var(--moss);
+  outline-offset: 2px;
 }
 
 .flow-strip {

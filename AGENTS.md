@@ -15,6 +15,8 @@
 
 関連領域を変更する場合は、実装前に該当文書を確認すること。
 
+**README.md の事前承認（全 Role）:** README の追記・削除・文言修正・構成・図・リンク等の変更は、理由と具体的な差分案を提示し、ユーザーから対象変更への明示的な承認を得てから行う。通常の PR Review、Commit / Push 許可、Architecture 文書の更新は README 編集の承認を兼ねない。ユーザーが README の具体的な変更を直接指示した場合は、その指定範囲の承認として扱い、重ねて確認を求めない。未承認なら README には手を加えず修正案を提示する。詳細は `docs/agent/documentation-rules.md` を参照する。
+
 **Analyst は原則ユーザー起動の独立Sessionとし、Coordinatorはユーザーの明示的な起動・委譲指示がない限りAnalystをspawnしない。** `.codex/agents/analyst.toml` の存在は起動許可ではない。実験対象のToken / WindowとAnalyst自身の推論・収集コストは分離し、Account-wide QuotaをRole間に按分しない。詳細は `docs/agent/analyst.md`。
 
 **Coordinator は、Agent への委譲・Review / Validation 計画・GitHub 操作の前に `docs/agent/codex-orchestration.md` を明示的に読むこと。** GitHub への書き込みや PR lifecycle / comment / review 操作の前には、この `AGENTS.md` 後半の `GitHub development operations`、`GitHub pull request conversation comments`、`GitHub development task pull request lifecycle`、`GitHub review operations` もファイルから直接確認する。長い初期指示に後半が含まれていると仮定しない。

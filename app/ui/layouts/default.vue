@@ -1,7 +1,11 @@
 <script setup lang="ts">
 import { NuxtLink } from '#components'
 
+import { HeaderNavigationDestination } from '~/contexts/Analytics/kernel/Tracking/HeaderNavigationDestination'
+import { useTracking } from '~/contexts/Analytics/kernel/Tracking/useTracking'
 import { RouteName } from '~/ui/support/navigation/RouteName'
+
+const tracking = useTracking()
 </script>
 
 <template>
@@ -19,9 +23,18 @@ import { RouteName } from '~/ui/support/navigation/RouteName'
         </span>
       </NuxtLink>
       <nav class="site-nav" aria-label="メインナビゲーション">
-        <NuxtLink :to="{ name: RouteName.Home }">ホーム</NuxtLink>
-        <NuxtLink :to="{ name: RouteName.TravelPlanList }">旅行プラン一覧</NuxtLink>
-        <NuxtLink :to="{ name: RouteName.PlaceList }">場所の一覧</NuxtLink>
+        <NuxtLink
+            :to="{ name: RouteName.Home }"
+            @click="tracking.headerNavigationClicked(HeaderNavigationDestination.Home)"
+        >ホーム</NuxtLink>
+        <NuxtLink
+            :to="{ name: RouteName.TravelPlanList }"
+            @click="tracking.headerNavigationClicked(HeaderNavigationDestination.TravelPlanList)"
+        >旅行プラン一覧</NuxtLink>
+        <NuxtLink
+            :to="{ name: RouteName.PlaceList }"
+            @click="tracking.headerNavigationClicked(HeaderNavigationDestination.PlaceList)"
+        >場所の一覧</NuxtLink>
       </nav>
       <span class="prototype-label">Architecture prototype</span>
     </header>
@@ -51,7 +64,7 @@ import { RouteName } from '~/ui/support/navigation/RouteName'
   border-radius: 8px;
   color: var(--ink-soft);
   display: inline-flex;
-  font-size: 0.84rem;
+  font-size: 1rem;
   font-weight: 600;
   min-height: 44px;
   padding: 4px clamp(6px, 1.2vw, 14px);

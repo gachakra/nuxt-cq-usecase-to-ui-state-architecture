@@ -3,6 +3,7 @@ import { renderToString } from '@vue/server-renderer'
 import { describe, expect, it, vi } from 'vitest'
 import { createApp, createSSRApp, h } from 'vue'
 
+import { HeaderNavigationDestination } from '~/contexts/Analytics/kernel/Tracking/HeaderNavigationDestination'
 import { TrackingEvent } from '~/contexts/Analytics/kernel/Tracking/TrackingEvent'
 import { TrackingInMemoryAdapter } from '~/contexts/Analytics/kernel/Tracking/infrastructure/TrackingInMemoryAdapter'
 import { registerTracking, useTracking } from '~/contexts/Analytics/kernel/Tracking/useTracking'
@@ -21,6 +22,7 @@ describe('Tracking client composition', () => {
     first.runWithContext(useTracking).planCreateRequested()
     second.runWithContext(useTracking).planCreateSucceeded()
     expect(() => missing.runWithContext(useTracking).planCreateSucceeded()).not.toThrow()
+    expect(() => missing.runWithContext(useTracking).headerNavigationClicked(HeaderNavigationDestination.Home)).not.toThrow()
 
     expect(firstAdapter.count(TrackingEvent.PlanCreateRequested)).toBe(1)
     expect(firstAdapter.count(TrackingEvent.PlanCreateSucceeded)).toBe(0)
@@ -28,16 +30,21 @@ describe('Tracking client composition', () => {
     expect(secondAdapter.count(TrackingEvent.PlanCreateSucceeded)).toBe(1)
   })
 
-  it('訪問予定の追加と場所一覧リンクは別々の操作として記録する', () => {
+  it('Headerの行き先別クリックをForm操作や場所一覧data観測から独立して記録する', () => {
     const app = createApp({})
     const adapter = new TrackingInMemoryAdapter()
     registerTracking(app, adapter)
     const tracking = app.runWithContext(useTracking)
     tracking.planCreateVisitAdded()
-    tracking.placeListLinkClicked()
+    tracking.headerNavigationClicked(HeaderNavigationDestination.Home)
+    tracking.headerNavigationClicked(HeaderNavigationDestination.TravelPlanList)
+    tracking.headerNavigationClicked(HeaderNavigationDestination.PlaceList)
+    tracking.headerNavigationClicked(HeaderNavigationDestination.PlaceList)
     tracking.placeListDataObserved()
     expect(adapter.count(TrackingEvent.PlanCreateVisitAdded)).toBe(1)
-    expect(adapter.count(TrackingEvent.PlaceListLinkClicked)).toBe(1)
+    expect(adapter.count(TrackingEvent.HeaderHomeClicked)).toBe(1)
+    expect(adapter.count(TrackingEvent.HeaderTravelPlanListClicked)).toBe(1)
+    expect(adapter.count(TrackingEvent.HeaderPlaceListClicked)).toBe(2)
     expect(adapter.count(TrackingEvent.PlaceListDataObserved)).toBe(1)
     expect(adapter.count(TrackingEvent.PlanCreateRequested)).toBe(0)
   })

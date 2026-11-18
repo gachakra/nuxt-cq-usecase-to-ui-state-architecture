@@ -52,10 +52,12 @@ export function useTravelPlanBudgetPageModel(planId: TravelPlanId) {
       estimateForm.value.originalVisitId !== undefined
       && !visits.value.some(visit => visit.id === estimateForm.value.originalVisitId)
   ))
-  const editingEstimateMissing = computed(() => (
+  const editingEstimateOutsideList = computed(() => (
       editingEstimateId.value !== undefined
-      && budgetOverviewQuery.isSuccess.value
-      && !overview.value?.estimates.some(estimate => estimate.id === editingEstimateId.value)
+      && !estimateItems.value.some(estimate => estimate.id === editingEstimateId.value)
+  ))
+  const editingEstimateMissing = computed(() => (
+      budgetOverviewQuery.isSuccess.value && editingEstimateOutsideList.value
   ))
 
   const isBudgetPending = computed(() => (
@@ -257,13 +259,15 @@ export function useTravelPlanBudgetPageModel(planId: TravelPlanId) {
 
   return {
       budgetOverviewQuery,
-      // DOM を所有する Page が、削除 completion に対する focus reaction を登録する。
+      // DOM を所有する Page が、更新・削除 completion に対する focus reaction を登録する。
+      estimateUpdateCommand,
       estimateRemoveCommand,
       overview,
       estimateItems,
       visits,
       estimateForm,
       editingEstimateId,
+      editingEstimateOutsideList,
       editingEstimateMissing,
       hasHistoricalSelection,
       hasEstimateInput,

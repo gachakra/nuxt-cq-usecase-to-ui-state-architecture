@@ -11,7 +11,7 @@ const disabledTracking: Tracking = {
     planCreateRequested() {},
     planCreateSucceeded() {},
     planCreateVisitAdded() {},
-    placeListLinkClicked() {},
+    headerNavigationClicked() {},
     placeListDataObserved() {},
 }
 

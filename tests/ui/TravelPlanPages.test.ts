@@ -31,6 +31,10 @@ import fushimiInari from '~/ui/assets/illustrations/fushimi-inari.svg'
 import journeyLandscape from '~/ui/assets/illustrations/journey-landscape.svg'
 import kiyomizuDera from '~/ui/assets/illustrations/kiyomizu-dera.svg'
 import TravelPlanListCard from '~/ui/components/TravelPlanListCard.vue'
+import TravelPlanVisitInput from '~/ui/components/TravelPlanVisitInput.vue'
+import TravelPlanVisits from '~/ui/components/TravelPlanVisits.vue'
+import Button from '~/ui/parts/Button.vue'
+import { ButtonVariant } from '~/ui/parts/ButtonVariant'
 import RemoveItemButton from '~/ui/parts/RemoveItemButton.vue'
 import HomePage from '~/ui/pages/index.vue'
 import ListPage from '~/ui/pages/travel-plans/index.vue'
@@ -159,6 +163,7 @@ const places: readonly Place[] = [
   { id: PlaceId.parse('01a16700-0000-7000-8000-000000000002'), name: '伏見稲荷大社', locality: '京都市伏見区' },
 ]
 const pages: VueWrapper[] = []
+const focusHosts: HTMLElement[] = []
 const sharedState = new Map<string, ShallowRef<string>>()
 const notifications: Toast = { success: vi.fn(), error: vi.fn() }
 const recordTracking = vi.fn<() => void | Promise<void>>()
@@ -225,7 +230,12 @@ beforeEach(() => {
 
 afterEach(() => {
   for (const page of pages.splice(0)) {
-    page.unmount()
+    if (page.exists()) {
+      page.unmount()
+    }
+  }
+  for (const host of focusHosts.splice(0)) {
+    host.remove()
   }
   queries.clear()
   vi.restoreAllMocks()
@@ -261,6 +271,21 @@ function mountPage(page: Component): VueWrapper {
   })
   pages.push(wrapper)
   return wrapper
+}
+
+function mountFocusPage(component: Component): VueWrapper {
+
+  const page = mountPage(component)
+  const host = document.createElement('div')
+  document.body.append(host)
+  host.append(page.element)
+  focusHosts.push(host)
+  return page
+}
+
+function focusAndKeyboardClick(button: HTMLButtonElement): void {
+  button.focus()
+  button.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }))
 }
 
 function findButton(page: VueWrapper, label: string) {
@@ -716,17 +741,6 @@ describe('TravelPlan List / Create Page', () => {
     expect(illustrations.map(image => image.attributes('alt'))).toEqual(['', '', '', ''])
   })
 
-  it('場所一覧リンクをクリックしたときだけ記録し、表示だけでは記録しない', async () => {
-    const page = mountPage(ListPage)
-    await flushPromises()
-    expect(recordTracking).not.toHaveBeenCalled()
-    const link = page.findAllComponents(RouterLinkStub)
-        .find(candidate => (candidate.props('to') as { name?: string }).name === 'place-list')
-    expect(link).toBeDefined()
-    await link!.trigger('click')
-    expect(recordTracking).toHaveBeenCalledExactlyOnceWith(TrackingEvent.PlaceListLinkClicked)
-  })
-
   it('List の失敗を安全に表示し、Retry 復旧後に Detail の named route を持つ', async () => {
     vi.mocked(repository.list).mockRejectedValueOnce(new Error('internal list failure'))
     const page = mountPage(ListPage)
@@ -769,9 +783,12 @@ describe('TravelPlan List / Create Page', () => {
     expect(findButton(page, '作成する').element.disabled).toBe(false)
   })
 
-  it('作成フォームで訪問予定が追加されたときだけ記録しPlace IDは渡さない', async () => {
+  it('作成フォームで Secondary の訪問追加を実行したときだけ記録しPlace IDは渡さない', async () => {
     const page = mountPage(CreatePage)
     await flushPromises()
+    const add = page.getComponent(TravelPlanVisitInput).getComponent(Button)
+    expect(add.props('variant')).toBe(ButtonVariant.Secondary)
+    expect(add.attributes('type')).toBe('button')
     expect(findButton(page, '訪問予定に追加').element.disabled).toBe(true)
     expect(recordTracking).not.toHaveBeenCalled()
     await page.get('#visit-place').setValue(places[0]!.id)
@@ -849,6 +866,131 @@ async function fillCreate(page: VueWrapper): Promise<void> {
   await page.get('#create-end-date').setValue('2027-05-03')
 }
 
+describe('Create / Edit の native Form semantics', () => {
+  const forms = [
+    { label: 'Create', component: CreatePage, prefix: 'create', formSelector: '.create-form', stopLabel: '作成をやめる' },
+    { label: 'Edit', component: EditPage, prefix: 'edit', formSelector: '.edit-form', stopLabel: '編集をやめる' },
+  ]
+
+  it.each(forms)('$label の Label / Group と Submit の Form owner を保ち、一回だけ保存する', async ({ component, prefix, formSelector, stopLabel }) => {
+    const page = mountPage(component)
+    // form属性とlabel.controlの参照解決には、実際のDocument内の関連を使う。
+    const host = document.createElement('div')
+    document.body.append(host)
+    host.append(page.element)
+
+    try {
+      await flushPromises()
+      if (component === CreatePage) {
+        await fillCreate(page)
+        await findButton(page, 'ハイライトを追加').trigger('click')
+      }
+      await page.get(`#${prefix}-highlight-0`).setValue('美術館を巡る')
+
+      for (const [suffix, labelText, required] of [
+        ['plan-title', 'プラン名', true],
+        ['destination', '行き先', true],
+        ['start-date', '出発日', true],
+        ['end-date', '帰着日', true],
+        ['description', '旅程の補足説明', false],
+        ['highlight-0', 'ハイライト 1', true],
+      ] as const) {
+        const id = `${prefix}-${suffix}`
+        const input = page.get(`#${id}`)
+        const label = page.get<HTMLLabelElement>(`label[for="${id}"]`)
+        expect(label.text()).toBe(labelText)
+        expect(label.element.control).toBe(input.element)
+        expect(input.attributes('required') !== undefined).toBe(required)
+      }
+      const highlightGroup = page.get(`#${prefix}-highlight-0`).element.closest('fieldset')
+      expect(highlightGroup?.querySelector('legend')?.textContent).toBe('旅のハイライト')
+
+      const form = page.get<HTMLFormElement>(formSelector)
+      const submit = page.get<HTMLButtonElement>('button[type="submit"]')
+      expect(page.findAll('form')).toHaveLength(1)
+      expect(page.findAll('button[type="submit"]')).toHaveLength(1)
+      expect(submit.element.form).toBe(form.element)
+      expect(form.element.contains(submit.element)).toBe(component === CreatePage)
+      if (component === EditPage) {
+        expect(submit.attributes('form')).toBe('travel-plan-content-form')
+      }
+      expect(submit.element.disabled).toBe(false)
+
+      const completion = Promise.withResolvers<TravelPlanWithPlaces>()
+      const operation = component === CreatePage ? repository.create : repository.update
+      vi.mocked(operation).mockReturnValueOnce(completion.promise)
+      const nativeSubmit = vi.fn()
+      form.element.addEventListener('submit', nativeSubmit)
+      submit.element.click()
+      await flushPromises()
+      expect(nativeSubmit).toHaveBeenCalledOnce()
+      expect(operation).toHaveBeenCalledOnce()
+      const cancelLinks = page.findAllComponents(RouterLinkStub).filter(link => link.text() === stopLabel)
+      expect(cancelLinks).toHaveLength(2)
+      for (const link of cancelLinks) {
+        expect(link.element.closest('[inert]')).not.toBeNull()
+      }
+      expect(page.get<HTMLDialogElement>('dialog').element.open).toBe(true)
+
+      // Pending中にnative submitが再発しても、Commandは二重に開始しない。
+      form.element.requestSubmit(submit.element)
+      await flushPromises()
+      expect(operation).toHaveBeenCalledOnce()
+      expect(navigateTo).not.toHaveBeenCalled()
+
+      completion.resolve(TravelPlan.createWithPlaces({ ...stored, visits: [] }))
+      await flushPromises()
+      expect(navigateTo).toHaveBeenCalledExactlyOnceWith({
+          name: RouteName.TravelPlanDetail, params: { id: stored.id },
+      })
+    }
+    finally {
+      host.remove()
+    }
+  })
+
+  it.each(forms)('$label の上下の中止 Link は入力済み Form を送らず、既知の親画面を指す', async ({ component, formSelector, stopLabel }) => {
+    const page = mountFocusPage(component)
+    await flushPromises()
+    if (component === CreatePage) {
+      await fillCreate(page)
+    }
+    else {
+      await page.get('#edit-plan-title').setValue('保存しない変更')
+    }
+
+    const form = page.get<HTMLFormElement>(formSelector).element
+    const submit = page.get<HTMLButtonElement>('button[type="submit"]').element
+    const nativeSubmit = vi.fn()
+    form.addEventListener('submit', nativeSubmit)
+    expect(submit.disabled).toBe(false)
+
+    const cancelLinks = page.findAllComponents(RouterLinkStub).filter(link => link.text() === stopLabel)
+    expect(cancelLinks).toHaveLength(2)
+    const [headerCancel, footerCancel] = cancelLinks
+    expect(headerCancel!.element.closest('header')).not.toBeNull()
+    const footerActions = submit.parentElement!
+    const actions = Array.from(footerActions.children)
+    expect(footerCancel!.element.parentElement).toBe(footerActions)
+    expect(actions.indexOf(footerCancel!.element)).toBeLessThan(actions.indexOf(submit))
+
+    const destination = component === CreatePage
+        ? { name: RouteName.TravelPlanList }
+        : { name: RouteName.TravelPlanDetail, params: { id: stored.id } }
+    for (const link of cancelLinks) {
+      expect(link.element.tagName).toBe('A')
+      expect(link.props('to')).toEqual(destination)
+      // RouterLinkStubではnamed routeとnative submitを確認し、実際の遷移はBrowserで確認する。
+      const anchor = link.element as HTMLAnchorElement
+      anchor.click()
+      await flushPromises()
+      expect(nativeSubmit).not.toHaveBeenCalled()
+      expect(repository.create).not.toHaveBeenCalled()
+      expect(repository.update).not.toHaveBeenCalled()
+    }
+  })
+})
+
 describe('共通の項目削除と内部 Navigation', () => {
   it.each([
     { label: 'Create', component: CreatePage, selector: '#create-highlight-0', form: '.create-form', save: '作成する' },
@@ -882,23 +1024,28 @@ describe('共通の項目削除と内部 Navigation', () => {
     }
   })
 
-  it.each([
-    ['Home', HomePage], ['Plan List', ListPage], ['Place List', PlacePage],
-    ['Create', CreatePage], ['Edit', EditPage], ['Detail', DetailPage],
-  ] as const)('%s の通常 Navigation は枠付き Link と named route を保つ', async (_label, component) => {
-    const page = mountPage(component)
+  it('Plan List は Global Navigation を本文で重複させず、新規作成への操作を保つ', async () => {
+    const page = mountPage(ListPage)
     await flushPromises()
-    const links = page.findAllComponents(RouterLinkStub).filter(link => link.classes().includes('ui-nav-link'))
 
-    expect(links.length).toBeGreaterThan(0)
-    for (const link of links) {
-      expect(link.props('to')).toHaveProperty('name')
-      expect(link.text()).not.toMatch(/[←→↗]/)
-      expect(link.find('button').exists()).toBe(false)
-      if ((link.props('to') as { name: string }).name !== RouteName.TravelPlanCreate) {
-        expect(link.text()).not.toContain('+')
-      }
-    }
+    const routes = page.findAllComponents(RouterLinkStub).map(link => link.props('to'))
+    expect(routes).not.toContainEqual({ name: RouteName.Home })
+    expect(routes).not.toContainEqual({ name: RouteName.PlaceList })
+    expect(routes).toContainEqual({ name: RouteName.TravelPlanCreate })
+    expect(recordTracking).not.toHaveBeenCalled()
+  })
+
+  it('Detail は Global Navigation を本文で重複させず、プラン固有の操作を保つ', async () => {
+    const page = mountPage(DetailPage)
+    await flushPromises()
+
+    const links = page.findAllComponents(RouterLinkStub)
+    const routes = links.map(link => link.props('to'))
+    expect(routes).not.toContainEqual({ name: RouteName.TravelPlanList })
+    expect(routes).not.toContainEqual({ name: RouteName.Home })
+    expect(routes).not.toContainEqual({ name: RouteName.PlaceList })
+    expect(links.map(link => link.text())).toEqual(expect.arrayContaining(['編集する', '見積・予算を管理']))
+    expect(findButton(page, '旅行プランを更新').element.disabled).toBe(false)
   })
 })
 
@@ -1309,6 +1456,9 @@ describe('Place 一覧と Detail の Visit composition', () => {
     await flushPromises()
     expect(page.get('[aria-label="訪問予定"]').text()).toContain('清水寺')
     expect(page.find('.visit-form').exists()).toBe(false)
+    const add = page.getComponent(TravelPlanVisitInput).getComponent(Button)
+    expect(add.props('variant')).toBe(ButtonVariant.Secondary)
+    expect(add.attributes('type')).toBe('button')
     expect(page.findAllComponents(RemoveItemButton).map(button => button.props('label'))).toContain('清水寺を訪問予定から削除')
     await page.get('#edit-plan-title').setValue('未保存のプラン名')
     await page.get('button[aria-label="清水寺を訪問予定から削除"]').trigger('click')
@@ -1426,19 +1576,47 @@ describe('Place 一覧と Detail の Visit composition', () => {
     const page = mountPage(PlacePage)
     await flushPromises()
     expect(page.text()).toContain('場所を読み込んでいます')
-    expect(page.text()).not.toContain('登録された場所はまだありません')
+    expect(page.text()).not.toContain('表示できる場所はありません')
     expect(page.get<HTMLDialogElement>('dialog').element.open).toBe(true)
     pending.reject(new Error('private place failure'))
     await flushPromises()
     expect(page.get('[role="alert"]').text()).not.toContain('private place failure')
     expect(lastErrorMessage()).not.toContain('private place failure')
-    expect(page.text()).not.toContain('登録された場所はまだありません')
-    vi.mocked(placeRepository.list).mockResolvedValueOnce([])
+    expect(page.text()).not.toContain('表示できる場所はありません')
+    const recovery = Promise.withResolvers<readonly Place[]>()
+    vi.mocked(placeRepository.list).mockReturnValueOnce(recovery.promise)
     await findButton(page, '場所の一覧を更新').trigger('click')
     await flushPromises()
+    expect(page.text()).not.toContain('表示できる場所はありません')
+    expect(page.get<HTMLDialogElement>('dialog').element.open).toBe(true)
+
+    recovery.resolve([])
+    await flushPromises()
     expect(page.find('[role="alert"]').exists()).toBe(false)
-    expect(page.text()).toContain('登録された場所はまだありません')
+    expect(page.text()).toContain('表示できる場所はありません')
+    expect(page.text()).toContain('右上の更新ボタンで一覧を再確認できます。')
+    expect(page.text()).toContain('ヘッダーの「旅行プラン一覧」から旅行の計画を続けられます。')
+    expect(page.find('ul[aria-label="登録された場所"]').exists()).toBe(false)
+    expect(page.findAllComponents(RouterLinkStub)).toHaveLength(0)
     expect(notifications.error).toHaveBeenCalledOnce()
+
+    // 成功0件の data が残っていても、再取得中の snapshot を Empty と表示しない。
+    const populated = Promise.withResolvers<readonly Place[]>()
+    vi.mocked(placeRepository.list).mockReturnValueOnce(populated.promise)
+    await findButton(page, '場所の一覧を更新').trigger('click')
+    await flushPromises()
+    expect(page.text()).not.toContain('表示できる場所はありません')
+    expect(findButton(page, '場所の一覧を更新').element.disabled).toBe(true)
+
+    populated.resolve(places)
+    await flushPromises()
+    expect(page.text()).not.toContain('表示できる場所はありません')
+    expect(page.get('ul[aria-label="登録された場所"]').findAll('li')).toHaveLength(2)
+    for (const place of places) {
+      expect(page.text()).toContain(place.name)
+    }
+    expect(page.get<HTMLDialogElement>('dialog').element.open).toBe(false)
+    expect(findButton(page, '場所の一覧を更新').element.disabled).toBe(false)
   })
 
   it('候補 Query Pending は単一 Overlay と追加 guard で停止し、Find 成功の表示を保つ', async () => {
@@ -1499,9 +1677,13 @@ describe('Place 一覧と Detail の Visit composition', () => {
     expect(placeRepository.list).toHaveBeenCalledTimes(2)
   })
 
-  it('Detail の追加完了ごとに Toast と Plan refresh を行い、Visit の表示元を一本化する', async () => {
+  it('Detail の Primary の訪問追加は完了ごとに Toast と Plan refresh を行う', async () => {
     const page = mountPage(DetailPage)
     await flushPromises()
+    const add = page.getComponent(TravelPlanVisits).getComponent(Button)
+    expect(add.props('variant')).toBe(ButtonVariant.Primary)
+    expect(add.attributes('type')).toBe('submit')
+    expect(page.text()).toContain('追加・削除は、訪問予定にすぐ反映されます。')
     for (const place of places) {
       await page.get('#visit-place').setValue(place.id)
       expect(findButton(page, '訪問予定に追加').element.disabled).toBe(false)
@@ -1582,7 +1764,6 @@ describe('TravelPlan の実ページにおける取得・編集 lifecycle', () =
     expect(detail.get('#travel-plan-title').text()).toBe('初期のプラン')
     expect(detail.find('form.edit-form').exists()).toBe(false)
     expect(detail.find('form.visit-form').exists()).toBe(true)
-    expect(detail.getComponent(RouterLinkStub).props('to')).toEqual({ name: RouteName.Home })
     expect(detail.findAllComponents(RouterLinkStub).find(link => link.props('to').name === RouteName.TravelPlanEdit)!.props('to')).toEqual({
         name:   'travel-plan-edit',
         params: { id: '01a162e1-5b04-708d-b034-8f69ae651789' }
@@ -1630,18 +1811,13 @@ describe('TravelPlan の実ページにおける取得・編集 lifecycle', () =
     expect(repository.find).toHaveBeenNthCalledWith(2, TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651789'))
   })
 
-  it('Detail / Edit のリンクは検証済み ID を named route params に渡す', async () => {
+  it('Detail の Edit / Budget Link は検証済み ID を named route params に渡す', async () => {
     const detail = mountPage(DetailPage)
-    const edit = mountPage(EditPage)
     await flushPromises()
-    expect(detail.findAllComponents(RouterLinkStub).find(link => link.props('to').name === RouteName.TravelPlanEdit)!.props('to')).toEqual({
-        name:   'travel-plan-edit',
-        params: { id: stored.id }
-    })
-    expect(edit.getComponent(RouterLinkStub).props('to')).toEqual({
-        name:   'travel-plan-detail',
-        params: { id: stored.id }
-    })
+
+    const routes = detail.findAllComponents(RouterLinkStub).map(link => link.props('to'))
+    expect(routes).toContainEqual({ name: RouteName.TravelPlanEdit, params: { id: stored.id } })
+    expect(routes).toContainEqual({ name: RouteName.TravelPlanBudget, params: { id: stored.id } })
   })
 
   it('初期 Query data の undefined を blank Form に正規化し、取得 data から置換する', async () => {
@@ -1975,5 +2151,454 @@ describe('TravelPlan の実ページにおける取得・編集 lifecycle', () =
       await page.get('form.edit-form').trigger('submit')
       expect(repository.update).not.toHaveBeenCalled()
     }
+  })
+})
+
+
+describe('行削除後の Keyboard Focus と Pointer 非奪取', () => {
+  const focusPlaces: readonly Place[] = [
+    ...places,
+    { id: PlaceId.parse('01a16700-0000-7000-8000-000000000003'), name: '地中美術館', locality: '香川県直島町' },
+  ]
+  const flows = [
+    { label: 'Create Highlight', component: CreatePage, kind: 'highlight', mode: 'create' },
+    { label: 'Edit Highlight', component: EditPage, kind: 'highlight', mode: 'edit' },
+    { label: 'Create Visit', component: CreatePage, kind: 'visit', mode: 'create' },
+    { label: 'Edit Visit', component: EditPage, kind: 'visit', mode: 'edit' },
+    { label: 'Detail Visit', component: DetailPage, kind: 'visit', mode: 'detail' },
+  ] as const
+  type RemovalFlow = typeof flows[number]
+
+  function currentDetails(): TravelPlanWithPlaces {
+    return TravelPlan.createWithPlaces({
+        ...stored,
+        visits: (storedVisits.get(stored.id) ?? []).map(visit => ({
+            ...visit, place: focusPlaces.find(place => place.id === visit.placeId)!,
+        })),
+    })
+  }
+
+  async function mountRemovalPage(flow: RemovalFlow, count: number, candidateState?: 'failure' | 'empty') {
+
+    const highlights = Array.from({ length: count }, (_, index) => `未保存ハイライト ${index + 1}`)
+    if (candidateState === 'failure') {
+      vi.mocked(placeRepository.list).mockRejectedValue(new Error('private candidate failure'))
+    }
+    else {
+      vi.mocked(placeRepository.list).mockResolvedValue(candidateState === 'empty' ? [] : focusPlaces)
+    }
+    vi.mocked(repository.find).mockImplementation(async () => currentDetails())
+    if (flow.kind === 'highlight') {
+      stored = TravelPlan.create({ ...stored, highlights })
+    }
+    else if (flow.mode !== 'create') {
+      storedVisits.set(stored.id, focusPlaces.slice(0, count).map(place => ({
+          id: TravelPlanVisitId.parse(place.id), travelPlanId: stored.id, placeId: place.id,
+      })))
+    }
+
+    const page = mountFocusPage(flow.component)
+    await flushPromises()
+    if (flow.mode === 'create') {
+      await fillCreate(page)
+      for (let index = 0; index < count; index++) {
+        if (flow.kind === 'highlight') {
+          await findButton(page, 'ハイライトを追加').trigger('click')
+          await page.get(`#create-highlight-${index}`).setValue(highlights[index])
+        }
+        else {
+          await page.get('#visit-place').setValue(focusPlaces[index]!.id)
+          await findButton(page, '訪問予定に追加').trigger('click')
+        }
+      }
+    }
+    if (flow.mode !== 'detail') {
+      await page.get(`#${flow.mode}-plan-title`).setValue('保持する未保存タイトル')
+      await page.get(`#${flow.mode}-description`).setValue('保持する未保存説明')
+    }
+    return { page, highlights }
+  }
+
+  function removalButtons(page: VueWrapper, kind: RemovalFlow['kind']) {
+    return page.findAll<HTMLButtonElement>('.remove-item-button').filter(button => (
+      kind === 'highlight'
+          ? button.attributes('aria-label')?.startsWith('ハイライト ')
+          : button.attributes('aria-label')?.includes('を訪問予定から削除')
+    ))
+  }
+
+  it.each(flows.flatMap(flow => [
+    { ...flow, position: '先頭', count: 3, index: 0 },
+    { ...flow, position: '中間', count: 3, index: 1 },
+    { ...flow, position: '末尾', count: 3, index: 2 },
+    { ...flow, position: '唯一行', count: 1, index: 0 },
+  ]))('$label / $position の削除後に次・前・追加先を選び、残る値を保持する', async (flow) => {
+    const { page, highlights } = await mountRemovalPage(flow, flow.count)
+    focusAndKeyboardClick(removalButtons(page, flow.kind)[flow.index]!.element)
+    await flushPromises()
+
+    const remaining = removalButtons(page, flow.kind)
+    expect(remaining).toHaveLength(flow.count - 1)
+    const expected = remaining[Math.min(flow.index, remaining.length - 1)]?.element
+        ?? (flow.kind === 'highlight'
+            ? findButton(page, 'ハイライトを追加').element
+            : page.get<HTMLSelectElement>('#visit-place').element)
+    expect(document.activeElement).toBe(expected)
+    if (flow.kind === 'highlight') {
+      const values = page.findAll<HTMLInputElement>(`input[id^="${flow.mode}-highlight-"]`)
+          .map(input => input.element.value)
+      expect(values).toEqual(highlights.filter((_, index) => index !== flow.index))
+    }
+    else {
+      const list = page.find('[aria-label="訪問予定"]')
+      const text = list.exists() ? list.text() : ''
+      for (const [index, place] of focusPlaces.slice(0, flow.count).entries()) {
+        expect(text.includes(place.name)).toBe(index !== flow.index)
+      }
+    }
+    if (flow.mode !== 'detail') {
+      expect(page.get<HTMLInputElement>(`#${flow.mode}-plan-title`).element.value).toBe('保持する未保存タイトル')
+      expect(page.get<HTMLTextAreaElement>(`#${flow.mode}-description`).element.value).toBe('保持する未保存説明')
+      expect(repository.create).not.toHaveBeenCalled()
+      expect(repository.update).not.toHaveBeenCalled()
+      expect(visitRepository.remove).not.toHaveBeenCalled()
+    }
+    else {
+      expect(visitRepository.remove).toHaveBeenCalledOnce()
+      expect(repository.find).toHaveBeenCalledTimes(2)
+      expect(page.get<HTMLDialogElement>('dialog').element.open).toBe(false)
+    }
+  })
+
+  it.each(flows.flatMap(flow => [
+    { ...flow, pointer: 'mouse' }, { ...flow, pointer: 'touch' }, { ...flow, pointer: 'pen' },
+  ]))('$label はdetail=0でも$pointer入力からFocusを強制しない', async (flow) => {
+    const { page } = await mountRemovalPage(flow, 1)
+    const fallback = flow.kind === 'highlight'
+        ? findButton(page, 'ハイライトを追加').element
+        : page.get<HTMLSelectElement>('#visit-place').element
+    const focus = vi.spyOn(fallback, 'focus')
+    const remove = removalButtons(page, flow.kind)[0]!.element
+    remove.focus()
+    remove.dispatchEvent(new PointerEvent('click', { bubbles: true, detail: 0, pointerType: flow.pointer }))
+    await flushPromises()
+    expect(removalButtons(page, flow.kind)).toHaveLength(0)
+    expect(focus).not.toHaveBeenCalled()
+  })
+
+  it.each(flows.filter(flow => flow.kind === 'highlight'))('$label は保存開始直後の直接dispatchでも行を削除しない', async (flow) => {
+    const { page } = await mountRemovalPage(flow, 1)
+    const operation = flow.mode === 'create' ? repository.create : repository.update
+    const saved = Promise.withResolvers<TravelPlanWithPlaces>()
+    vi.mocked(operation).mockReturnValueOnce(saved.promise)
+    const remove = removalButtons(page, 'highlight')[0]!.element
+    const form = page.get<HTMLFormElement>(flow.mode === 'create' ? '.create-form' : '.edit-form').element
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    remove.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }))
+    await flushPromises()
+    expect(operation).toHaveBeenCalledOnce()
+    expect(removalButtons(page, 'highlight')).toHaveLength(1)
+    saved.resolve(currentDetails())
+    await flushPromises()
+  })
+
+  it.each(flows.filter(flow => flow.kind === 'highlight'))('$label はDOM同期中の別ControlへのFocusを奪わない', async (flow) => {
+    const { page } = await mountRemovalPage(flow, 1)
+    const outside = document.createElement('button')
+    page.element.parentElement!.append(outside)
+    focusAndKeyboardClick(removalButtons(page, 'highlight')[0]!.element)
+    outside.focus()
+    await flushPromises()
+    expect(removalButtons(page, 'highlight')).toHaveLength(0)
+    expect(document.activeElement).toBe(outside)
+  })
+
+  it.each(flows.filter(flow => flow.kind === 'highlight'))('$label はDOM同期中にunmountされた後にFocusを再生しない', async (flow) => {
+    const { page } = await mountRemovalPage(flow, 1)
+    const outside = document.createElement('button')
+    page.element.parentElement!.append(outside)
+    focusAndKeyboardClick(removalButtons(page, 'highlight')[0]!.element)
+    page.unmount()
+    outside.focus()
+    await flushPromises()
+    expect(document.activeElement).toBe(outside)
+  })
+
+  it('DetailはCommand完了後もFindが未完了ならFocusを移さず、Overlay解除後に継続する', async () => {
+    const flow = flows[4]
+    const { page } = await mountRemovalPage(flow, 3)
+    const removed = Promise.withResolvers<void>()
+    const refreshed = Promise.withResolvers<TravelPlanWithPlaces>()
+    vi.mocked(visitRepository.remove).mockImplementationOnce(async (planId, visitId) => {
+      await removed.promise
+      storedVisits.set(planId, storedVisits.get(planId)!.filter(visit => visit.id !== visitId))
+    })
+    vi.mocked(repository.find).mockReturnValueOnce(refreshed.promise)
+    const next = removalButtons(page, 'visit')[1]!.element
+    const focus = vi.spyOn(next, 'focus')
+    focusAndKeyboardClick(removalButtons(page, 'visit')[0]!.element)
+    await flushPromises()
+    expect(page.get<HTMLDialogElement>('dialog').element.open).toBe(true)
+    expect(repository.find).toHaveBeenCalledTimes(1)
+    expect(focus).not.toHaveBeenCalled()
+
+    removed.resolve()
+    await flushPromises()
+    expect(repository.find).toHaveBeenCalledTimes(2)
+    expect(page.get<HTMLDialogElement>('dialog').element.open).toBe(true)
+    expect(focus).not.toHaveBeenCalled()
+
+    refreshed.resolve(currentDetails())
+    await flushPromises()
+    expect(page.get<HTMLDialogElement>('dialog').element.open).toBe(false)
+    expect(document.activeElement).toBe(next)
+    expect(visitRepository.remove).toHaveBeenCalledOnce()
+  })
+
+  it.each(['own modal', 'other control', 'other dialog'] as const)('Detailはnative close後の %s からFocusを判断する', async (focusOwner) => {
+    const { page } = await mountRemovalPage(flows[4], 3)
+    const removed = Promise.withResolvers<void>()
+    vi.mocked(visitRepository.remove).mockImplementationOnce(async (planId, visitId) => {
+      await removed.promise
+      storedVisits.set(planId, storedVisits.get(planId)!.filter(visit => visit.id !== visitId))
+    })
+    const dialog = page.get<HTMLDialogElement>('dialog').element
+    vi.spyOn(dialog, 'close').mockImplementation(() => { dialog.open = false })
+    const next = removalButtons(page, 'visit')[2]!.element
+    focusAndKeyboardClick(removalButtons(page, 'visit')[1]!.element)
+    await flushPromises()
+    expect(dialog.open).toBe(true)
+    // Happy DOMではshowModalの初期Focusが発生しないため、実機と同じ位置をfixtureに与える。
+    dialog.focus()
+    expect(document.activeElement).toBe(dialog)
+
+    removed.resolve()
+    await flushPromises()
+    expect(repository.find).toHaveBeenCalledTimes(2)
+    expect(removalButtons(page, 'visit')).toHaveLength(2)
+    expect(dialog.open).toBe(false)
+    expect(document.activeElement).toBe(dialog)
+
+    // Chromium観測と同じくnative closeの通知時点にもFocusは閉じた自Dialogに残る。
+    dialog.dispatchEvent(new Event('close'))
+    let expected: HTMLElement = next
+    if (focusOwner !== 'own modal') {
+      // 通知後に別操作へ移った場合も、判定時点のactiveElementを使用する。
+      const outside = document.createElement(focusOwner === 'other dialog' ? 'dialog' : 'button')
+      page.element.parentElement!.append(outside)
+      if (outside instanceof HTMLDialogElement) {
+        outside.tabIndex = -1
+        outside.showModal()
+      }
+      outside.focus()
+      expected = outside
+    }
+    await flushPromises()
+    expect(document.activeElement).toBe(expected)
+  })
+
+  it('Detailの削除失敗は対象とOverlayのtrigger復帰を維持し、Findを再送しない', async () => {
+    const { page } = await mountRemovalPage(flows[4], 1)
+    const failed = Promise.withResolvers<void>()
+    vi.mocked(visitRepository.remove).mockReturnValueOnce(failed.promise)
+    const remove = removalButtons(page, 'visit')[0]!.element
+    focusAndKeyboardClick(remove)
+    await flushPromises()
+    failed.reject(new Error('private delete failure'))
+    await flushPromises()
+    expect(removalButtons(page, 'visit')).toHaveLength(1)
+    expect(document.activeElement).toBe(remove)
+    expect(remove.disabled).toBe(false)
+    expect(repository.find).toHaveBeenCalledTimes(1)
+  })
+
+  it('Detailの削除後Find失敗は、候補Selectではなく既存Plan Refreshを復旧先にする', async () => {
+    const { page } = await mountRemovalPage(flows[4], 1)
+    vi.mocked(repository.find).mockRejectedValueOnce(new Error('private Find failure'))
+    focusAndKeyboardClick(removalButtons(page, 'visit')[0]!.element)
+    await flushPromises()
+    expect(page.find('[role="alert"]').exists()).toBe(true)
+    expect(document.activeElement).toBe(findButton(page, '旅行プランを更新').element)
+    expect(repository.find).toHaveBeenCalledTimes(2)
+  })
+
+  it.each(['failure', 'empty'] as const)('Detailの候補 %s では最後の削除後にRetry / 見出しを選ぶ', async (state) => {
+    const { page } = await mountRemovalPage(flows[4], 1, state)
+    focusAndKeyboardClick(removalButtons(page, 'visit')[0]!.element)
+    await flushPromises()
+    const expected = state === 'failure'
+        ? findButton(page, '場所をもう一度読み込む').element
+        : page.get<HTMLElement>('#visit-title').element
+    expect(document.activeElement).toBe(expected)
+    expect(document.activeElement).not.toBe(findButton(page, '旅行プランを更新').element)
+  })
+})
+
+
+describe('局所 Retry 後の Keyboard Focus', () => {
+  const placesRetryLabel = '場所をもう一度読み込む'
+  const planRetryLabel = 'もう一度読み込む'
+
+  it.each([
+    { pageName: 'Create', component: CreatePage, title: '#create-plan-title', heading: '#visit-input-title' },
+    { pageName: 'Edit', component: EditPage, title: '#edit-plan-title', heading: '#visit-input-title' },
+    { pageName: 'Detail', component: DetailPage, title: undefined, heading: '#visit-title' },
+  ].flatMap(page => ['available', 'empty', 'failure'].map(result => ({ ...page, result }))))(
+      '$pageName の候補 Retry が $result の場合に移動先を選び、入力を保持する',
+      async ({ component, title, heading, result }) => {
+        vi.mocked(placeRepository.list).mockRejectedValueOnce(new Error('initial places failure'))
+        const page = mountFocusPage(component)
+        await flushPromises()
+        if (title) {
+          await page.get(title).setValue('未保存の旅行プラン')
+        }
+
+        const retry = Promise.withResolvers<readonly Place[]>()
+        vi.mocked(placeRepository.list).mockReturnValueOnce(retry.promise)
+        const trigger = findButton(page, placesRetryLabel).element
+        focusAndKeyboardClick(trigger)
+        await flushPromises()
+        expect(trigger.isConnected).toBe(false)
+        expect(page.get<HTMLDialogElement>('dialog').element.open).toBe(true)
+
+        if (result === 'failure') {
+          retry.reject(new Error('places retry failure'))
+        }
+        else {
+          retry.resolve(result === 'available' ? places : [])
+        }
+        await flushPromises()
+
+        let target: HTMLElement
+        if (result === 'failure') {
+          const replacement = findButton(page, placesRetryLabel).element
+          expect(replacement).not.toBe(trigger)
+          expect(replacement.disabled).toBe(false)
+          target = replacement
+        }
+        else {
+          target = page.get<HTMLElement>(result === 'available' ? '#visit-place' : heading).element
+          if (result === 'empty' && component === DetailPage) {
+            expect(page.text()).toContain('追加できる場所はありません。')
+          }
+        }
+
+        expect(page.get<HTMLDialogElement>('dialog').element.open).toBe(false)
+        expect(document.activeElement).toBe(target)
+        expect(placeRepository.list).toHaveBeenCalledTimes(2)
+        expect(repository.find).toHaveBeenCalledTimes(component === CreatePage ? 0 : 1)
+        if (title) {
+          expect(page.get<HTMLInputElement>(title).element.value).toBe('未保存の旅行プラン')
+        }
+      },
+  )
+
+  it.each(['success', 'failure'] as const)('Edit の Plan Retry が %s なら最初の入力 / 再描画した Retry に戻る', async (result) => {
+    vi.mocked(repository.find).mockRejectedValueOnce(new Error('initial plan failure'))
+    const page = mountFocusPage(EditPage)
+    await flushPromises()
+    const trigger = findButton(page, planRetryLabel).element
+    if (result === 'failure') {
+      vi.mocked(repository.find).mockRejectedValueOnce(new Error('plan retry failure'))
+    }
+
+    focusAndKeyboardClick(trigger)
+    await flushPromises()
+
+    if (result === 'failure') {
+      const replacement = findButton(page, planRetryLabel).element
+      expect(replacement).not.toBe(trigger)
+      expect(document.activeElement).toBe(replacement)
+    }
+    else {
+      const title = page.get<HTMLInputElement>('#edit-plan-title').element
+      expect(title.value).toBe('初期のプラン')
+      expect(title.disabled).toBe(false)
+      expect(title.closest('fieldset[disabled]')).toBeNull()
+      expect(document.activeElement).toBe(title)
+    }
+    expect(repository.find).toHaveBeenCalledTimes(2)
+    expect(placeRepository.list).toHaveBeenCalledOnce()
+  })
+
+  it('Edit は候補だけ回復した場合に、操作可能な Plan Retry を継続先にする', async () => {
+    vi.mocked(repository.find).mockRejectedValueOnce(new Error('plan failure'))
+    vi.mocked(placeRepository.list).mockRejectedValueOnce(new Error('places failure'))
+    const page = mountFocusPage(EditPage)
+    await flushPromises()
+
+    focusAndKeyboardClick(findButton(page, placesRetryLabel).element)
+    await flushPromises()
+
+    expect(document.activeElement).toBe(findButton(page, planRetryLabel).element)
+    expect(page.find('#visit-place').exists()).toBe(false)
+    expect(repository.find).toHaveBeenCalledOnce()
+  })
+
+  it.each(['own modal', 'other control'] as const)('Create の Retry は native close 後の %s から継続を判断する', async (focusOwner) => {
+    vi.mocked(placeRepository.list).mockRejectedValueOnce(new Error('initial places failure'))
+    const page = mountFocusPage(CreatePage)
+    await flushPromises()
+
+    const retry = Promise.withResolvers<readonly Place[]>()
+    vi.mocked(placeRepository.list).mockReturnValueOnce(retry.promise)
+    const dialog = page.get<HTMLDialogElement>('dialog').element
+    vi.spyOn(dialog, 'close').mockImplementation(() => { dialog.open = false })
+    focusAndKeyboardClick(findButton(page, placesRetryLabel).element)
+    await flushPromises()
+    dialog.focus()
+
+    retry.resolve(places)
+    await flushPromises()
+    expect(dialog.open).toBe(false)
+    expect(document.activeElement).toBe(dialog)
+
+    dialog.dispatchEvent(new Event('close'))
+    const expected = focusOwner === 'own modal'
+        ? page.get<HTMLElement>('#visit-place').element
+        : page.get<HTMLElement>('#create-plan-title').element
+    if (focusOwner === 'other control') {
+      expected.focus()
+    }
+    await flushPromises()
+    expect(document.activeElement).toBe(expected)
+  })
+
+  it('Detail の Pointer Retry は候補を取得し、Select へ追加の Focus を移さない', async () => {
+    vi.mocked(placeRepository.list).mockRejectedValueOnce(new Error('initial places failure'))
+    const page = mountFocusPage(DetailPage)
+    await flushPromises()
+
+    const trigger = findButton(page, placesRetryLabel).element
+    trigger.focus()
+    trigger.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))
+    await flushPromises()
+
+    const select = page.get<HTMLSelectElement>('#visit-place').element
+    expect(select.disabled).toBe(false)
+    expect(select.closest('fieldset[disabled]')).toBeNull()
+    expect(select.options).toHaveLength(places.length + 1)
+    expect(document.activeElement).not.toBe(select)
+    expect(placeRepository.list).toHaveBeenCalledTimes(2)
+  })
+
+  it('Create の Retry が解決する前に離脱した場合は、次の画面の操作を奪わない', async () => {
+    vi.mocked(placeRepository.list).mockRejectedValueOnce(new Error('initial places failure'))
+    const page = mountFocusPage(CreatePage)
+    await flushPromises()
+
+    const retry = Promise.withResolvers<readonly Place[]>()
+    vi.mocked(placeRepository.list).mockReturnValueOnce(retry.promise)
+    focusAndKeyboardClick(findButton(page, placesRetryLabel).element)
+    await flushPromises()
+    const host = page.element.parentElement!
+    page.unmount()
+    const nextPageControl = document.createElement('button')
+    host.append(nextPageControl)
+    nextPageControl.focus()
+
+    retry.resolve(places)
+    await flushPromises()
+    expect(document.activeElement).toBe(nextPageControl)
   })
 })

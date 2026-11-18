@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from 'vue'
 import type { App } from 'vue'
 
+import { HeaderNavigationDestination } from '~/contexts/Analytics/kernel/Tracking/HeaderNavigationDestination'
 import { useTracking } from '~/contexts/Analytics/kernel/Tracking/useTracking'
 import trackingPlugin from '~/plugins/tracking.client'
 
@@ -44,12 +45,12 @@ describe('Tracking Client plugin', () => {
     const app = createApp({})
 
     install({ vueApp: app })
-    app.runWithContext(useTracking).placeListLinkClicked()
+    app.runWithContext(useTracking).headerNavigationClicked(HeaderNavigationDestination.PlaceList)
 
     expect(browser.dataLayer).toBe(originalLayer)
     expect(originalLayer).toEqual([
       { event: 'existing_event' },
-      { event: 'place_list_link_clicked' },
+      { event: 'header_place_list_clicked' },
     ])
   })
 
@@ -57,7 +58,7 @@ describe('Tracking Client plugin', () => {
     runtime.trackingAdapter = 'gtm'
     const app = createApp({})
     install({ vueApp: app })
-    app.runWithContext(useTracking).planCreateRequested()
+    app.runWithContext(useTracking).headerNavigationClicked(HeaderNavigationDestination.Home)
 
     expect(browser.dataLayer).toBeUndefined()
   })

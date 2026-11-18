@@ -3,7 +3,6 @@ import { definePageMeta, useHead } from '#imports'
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 
-import { useTracking } from '~/contexts/Analytics/kernel/Tracking/useTracking'
 import { useTravelPlanListUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanListUseCase'
 import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
 import TravelPlanListCard from '~/ui/components/TravelPlanListCard.vue'
@@ -23,7 +22,6 @@ useHead({ title: '旅行プラン一覧 — Michi' })
 /* ===== Dependencies ===== */
 
 const toast = Toast.use()
-const tracking = useTracking()
 
 
 /* ===== Query Execution ===== */
@@ -71,22 +69,16 @@ async function refreshPlans(): Promise<void> {
 <template>
   <div class="page list-page">
     <LoadingOverlay :active="isPending" full-screen :label="LoadingLabel.TravelPlanFetch"/>
-    <nav class="list-navigation" aria-label="旅行プラン一覧から移動">
-      <RouterLink class="ui-nav-link" :to="{ name: RouteName.Home }">次の旅へ戻る</RouterLink>
-      <RouterLink
-          class="ui-nav-link"
-          :to="{ name: RouteName.PlaceList }"
-          @click="tracking.placeListLinkClicked()"
-      >場所の一覧を見る</RouterLink>
-    </nav>
     <section
         class="workspace"
         aria-labelledby="list-title"
         :aria-busy="isPending"
     >
       <header class="list-heading">
-        <div><p class="kicker">YOUR JOURNEYS</p>
-          <h1 id="list-title">旅行プラン一覧</h1></div>
+        <div>
+          <p class="kicker">YOUR JOURNEYS</p>
+          <h1 id="list-title">旅行プラン一覧</h1>
+        </div>
         <div class="list-heading__actions">
           <RouterLink class="ui-nav-link" :to="{ name: RouteName.TravelPlanCreate }">
             <span class="ui-nav-link__icon" aria-hidden="true">+</span>
@@ -120,25 +112,12 @@ async function refreshPlans(): Promise<void> {
 
 <style scoped>
 .list-page {
-  max-width: 1080px;
+  max-width: 1000px;
   margin: 0 auto;
-  padding: 32px 24px 72px;
-}
-
-.list-navigation {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.list-navigation a {
-  align-items: center;
-  display: inline-flex;
-  min-height: 44px;
+  padding: 32px 0 80px;
 }
 
 .workspace {
-  margin-top: 16px;
   padding: clamp(24px, 5vw, 48px);
   background: var(--paper);
   border-radius: 24px;
@@ -146,11 +125,16 @@ async function refreshPlans(): Promise<void> {
 
 .list-heading {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 24px;
   flex-wrap: wrap;
-  margin-bottom: 28px;
+  margin-bottom: 24px;
+}
+
+.list-heading > div:first-child {
+  flex: 1 1 240px;
+  min-width: 0;
 }
 
 .list-heading__actions {
@@ -158,17 +142,29 @@ async function refreshPlans(): Promise<void> {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
+  justify-content: flex-end;
   margin-left: auto;
+  max-width: 100%;
+}
+
+.list-heading__actions .ui-nav-link {
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 h1 {
   font-family: 'Noto Serif JP', serif;
-  font-size: clamp(2rem, 4vw, 3rem);
+  font-size: clamp(1.5rem, 3vw, 2.25rem);
   font-weight: 500;
-  margin: 8px 0;
+  line-height: 1.3;
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 
-.kicker { color: var(--ink-soft); }
+.kicker {
+  color: var(--ink-soft);
+  margin-bottom: 8px;
+}
 
 .plan-list {
   list-style: none;
@@ -180,7 +176,6 @@ h1 {
 .empty-message { padding: 32px 0; }
 
 @media (max-width: 560px) {
-  .list-page { padding-inline: 0; }
   .workspace { padding: 18px; }
 }
 </style>
