@@ -25,13 +25,13 @@ export const TravelPlanMapper = {
      */
     toCreateRequest(content: TravelPlanContent, placeIdsToVisit: readonly PlaceId[]): TravelPlanCreateRequest {
       return {
-          plan_title:         content.title,
-          destination:        content.destination,
-          start_date:         content.startDate,
-          end_date:           content.endDate,
+          plan_title:             content.title,
+          destination_region_ids: [...content.destinationRegionIds],
+          start_date:             content.startDate,
+          end_date:               content.endDate,
           ...(Object.hasOwn(content, 'description') ? { description: content.description ?? null } : {}),
-          highlights:         [...content.highlights],
-          place_ids_to_visit: [...placeIdsToVisit],
+          highlights:             [...content.highlights],
+          place_ids_to_visit:     [...placeIdsToVisit],
       }
     },
 
@@ -44,16 +44,16 @@ export const TravelPlanMapper = {
       const id = TravelPlanId.parse(response.id)
       return TravelPlan.create({
           id,
-          status:      response.status,
-          title:       TravelPlanTitle.parse(response.title),
-          destination: response.destination,
-          startDate:   response.start_date,
-          endDate:     response.end_date,
+          status:               response.status,
+          title:                TravelPlanTitle.parse(response.title),
+          destinationRegionIds: response.destination_region_ids,
+          startDate:            response.start_date,
+          endDate:              response.end_date,
           ...(Object.hasOwn(response, 'description')
           ? { description: response.description ?? undefined }
           : {}),
-          highlights:  response.highlights,
-          visits:      response.visits.map(visit => TravelPlanVisitMapper.toDomain(id, visit)),
+          highlights:           response.highlights,
+          visits:               response.visits.map(visit => TravelPlanVisitMapper.toDomain(id, visit)),
       })
     },
 
@@ -72,6 +72,7 @@ export const TravelPlanMapper = {
                   id:       PlaceId.parse(visit.place.id),
                   name:     visit.place.name,
                   locality: visit.place.locality,
+                  regionId: visit.place.region_id,
               },
           })),
       })
@@ -92,13 +93,13 @@ export const TravelPlanMapper = {
      */
     toUpdateRequest(content: TravelPlanContent, visits: readonly TravelPlanVisitInput[]): TravelPlanUpdateRequest {
       return {
-          plan_title:  content.title,
-          destination: content.destination,
-          start_date:  content.startDate,
-          end_date:    content.endDate,
-          description: content.description ?? null,
-          highlights:  [...content.highlights],
-          visits:      visits.map(visit => ({ ...(visit.id === undefined ? {} : { id: visit.id }), place_id: visit.placeId })),
+          plan_title:             content.title,
+          destination_region_ids: [...content.destinationRegionIds],
+          start_date:             content.startDate,
+          end_date:               content.endDate,
+          description:            content.description ?? null,
+          highlights:             [...content.highlights],
+          visits:                 visits.map(visit => ({ ...(visit.id === undefined ? {} : { id: visit.id }), place_id: visit.placeId })),
       }
     },
 } as const

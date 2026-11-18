@@ -3,6 +3,7 @@ import { definePageMeta, useHead } from '#imports'
 import { computed } from 'vue'
 
 import { useTracking } from '~/contexts/Analytics/kernel/Tracking/useTracking'
+import { Region } from '~/contexts/TravelPlanner/kernel/Place/domain/entities/Region'
 import { usePlaceListUseCase } from '~/contexts/TravelPlanner/kernel/Place/usecases/usePlaceListUseCase'
 import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
 import { PlaceIllustration } from '~/ui/assets/illustrations/PlaceIllustration'
@@ -118,7 +119,7 @@ async function refreshPlaces(): Promise<void> {
           />
           <div>
             <h2>{{ place.name }}</h2>
-            <p>{{ place.locality }}</p>
+            <p>{{ Region.nameOf(place.regionId) }}・{{ place.locality }}</p>
           </div>
         </li>
       </ul>

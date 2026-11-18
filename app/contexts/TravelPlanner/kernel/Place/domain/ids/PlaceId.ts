@@ -3,7 +3,7 @@ import { Uuids } from '~/support/Uuid/Uuids'
 declare const placeIdBrand: unique symbol
 
 /**
- * 訪問可能な場所の内部識別子。外部 Provider の ID や TravelPlanId と区別する。
+ * 訪問可能な Spot の内部識別子。RegionId / TravelPlanId や外部 Provider の ID と区別する。
  * Brand は静的な取り違え防止であり、存在確認は Server が所有する。
  */
 export type PlaceId = string & { readonly [placeIdBrand]: 'PlaceId' }

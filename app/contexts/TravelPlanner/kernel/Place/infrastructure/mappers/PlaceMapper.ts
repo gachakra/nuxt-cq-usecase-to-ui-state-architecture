@@ -11,6 +11,7 @@ export const PlaceMapper = {
           id:       PlaceId.parse(response.id),
           name:     response.name,
           locality: response.locality,
+          regionId: response.region_id,
       }
     },
 } as const

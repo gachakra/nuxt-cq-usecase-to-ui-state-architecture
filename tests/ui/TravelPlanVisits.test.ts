@@ -4,6 +4,7 @@ import type { VueWrapper } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, reactive, watch } from 'vue'
 
+import { RegionId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/RegionId'
 import { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
 import { TravelPlanVisitId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanVisitId'
 import { PlaceId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/PlaceId'
@@ -13,6 +14,7 @@ const place = {
     id:       PlaceId.parse('01a16700-0000-7000-8000-000000000001'),
     name:     '清水寺',
     locality: '京都市東山区',
+    regionId: RegionId.Kansai,
 }
 
 function createProps() {

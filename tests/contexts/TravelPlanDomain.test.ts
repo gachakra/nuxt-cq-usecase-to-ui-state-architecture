@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { TravelPlan } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlan'
 import { TravelPlanInvariantError, TravelPlanInvariantErrorCode } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/errors/TravelPlanInvariantError'
 import { PlaceId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/PlaceId'
+import { RegionId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/RegionId'
 import { DomainInvariantError } from '~/contexts/TravelPlanner/shared/errors/DomainInvariantError'
 import { AppError } from '~/framework/error/AppError'
 import { TravelPlanStatus } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/enums/TravelPlanStatus'
@@ -14,7 +15,7 @@ const values: TravelPlan = {
     id:          TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651789'),
     status:      TravelPlanStatus.Draft,
     title:       TravelPlanTitle.parse('秋の旅'),
-    destination: '直島',
+    destinationRegionIds: [RegionId.Shikoku],
     startDate:   '2026-10-11',
     endDate:     '2026-10-14',
     highlights:  ['美術館'],
@@ -23,6 +24,36 @@ const values: TravelPlan = {
 
 describe('TravelPlan の値構築', () => {
   const placeId = PlaceId.parse('01a16700-0000-7000-8000-000000000001')
+
+  it('行き先の選択順と範囲外 Spot を保ち、行き先配列を共有しない', () => {
+    const selected = [RegionId.Chugoku, RegionId.Shikoku]
+    const visit = { id: TravelPlanVisitId.parse(placeId), travelPlanId: values.id, placeId }
+    const created = TravelPlan.create({ ...values, destinationRegionIds: selected, visits: [visit] })
+
+    selected.reverse()
+    expect(created.destinationRegionIds).toEqual([RegionId.Chugoku, RegionId.Shikoku])
+    expect(created.visits).toEqual([visit])
+  })
+
+  it.each([
+    { regionIds: [] },
+    { regionIds: ['kansai', 'kansai'] },
+    { regionIds: ['unknown'] },
+    { regionIds: [placeId] },
+  ])('空・重複・未知・Spot の行き先 $regionIds を拒否する', ({ regionIds }) => {
+    expect(() => TravelPlan.create({ ...values, destinationRegionIds: regionIds as RegionId[] }))
+        .toThrow(expect.objectContaining({ code: TravelPlanInvariantErrorCode.InvalidDestinationRegions }))
+  })
+
+  it('Region ID の訪問予定は拒否する', () => {
+    const visit = {
+        id:           TravelPlanVisitId.parse(placeId),
+        travelPlanId: values.id,
+        placeId:      RegionId.Kansai as unknown as PlaceId,
+    }
+    expect(() => TravelPlan.create({ ...values, visits: [visit] }))
+        .toThrow(expect.objectContaining({ code: TravelPlanInvariantErrorCode.InvalidVisitPlace }))
+  })
 
   it('Visit の配列と各 object をコピーし、呼び出し元の変更から Domain 値を隔離する', () => {
     const visit = { id: TravelPlanVisitId.parse(placeId), travelPlanId: values.id, placeId }
@@ -76,7 +107,7 @@ describe('TravelPlan の値構築', () => {
   })
 
   it('Place を伴う構築は nested Place / Visit / 配列を独立してcopyする', () => {
-    const place = { id: placeId, name: '清水寺', locality: '京都市東山区' }
+    const place = { id: placeId, name: '清水寺', locality: '京都市東山区', regionId: 'kansai' as const }
     const visit = { id: TravelPlanVisitId.parse(placeId), travelPlanId: values.id, placeId, place }
     const source = { ...values, visits: [visit] }
     const created = TravelPlan.createWithPlaces(source)
@@ -106,7 +137,8 @@ describe('TravelPlan の値構築', () => {
         place:        {
             id:       mismatch ? PlaceId.parse('01a16700-0000-7000-8000-000000000002') : placeId,
             name:     '清水寺',
-            locality: '京都'
+            locality: '京都',
+            regionId: RegionId.Kansai,
         },
     }
     expect(() => TravelPlan.createWithPlaces({ ...values, visits: duplicate ? [visit, visit] : [visit] }))

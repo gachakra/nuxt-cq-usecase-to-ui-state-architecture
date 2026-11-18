@@ -5,10 +5,12 @@ import { DomainInvariantError } from '~/contexts/TravelPlanner/shared/errors/Dom
  * HTTP / browser に公開する Application Error Code とは異なる。
  */
 export const TravelPlanInvariantErrorCode = {
-    VisitParentMismatch: 'TRAVEL_PLAN_VISIT_PARENT_MISMATCH',
-    DuplicateVisit:      'DUPLICATE_TRAVEL_PLAN_VISIT',
-    DuplicateVisitId:    'DUPLICATE_TRAVEL_PLAN_VISIT_ID',
-    VisitPlaceMismatch:  'TRAVEL_PLAN_VISIT_PLACE_MISMATCH',
+    InvalidDestinationRegions: 'INVALID_TRAVEL_PLAN_DESTINATION_REGIONS',
+    InvalidVisitPlace:          'INVALID_TRAVEL_PLAN_VISIT_PLACE',
+    VisitParentMismatch:       'TRAVEL_PLAN_VISIT_PARENT_MISMATCH',
+    DuplicateVisit:            'DUPLICATE_TRAVEL_PLAN_VISIT',
+    DuplicateVisitId:          'DUPLICATE_TRAVEL_PLAN_VISIT_ID',
+    VisitPlaceMismatch:        'TRAVEL_PLAN_VISIT_PLACE_MISMATCH',
 } as const
 
 export type TravelPlanInvariantErrorCode =
@@ -21,6 +23,10 @@ export type TravelPlanInvariantErrorCode =
  * Domain Entity は判断のみを行い、診断文言を重複して所有しない。
  */
 const invariantMessages = {
+    [TravelPlanInvariantErrorCode.InvalidDestinationRegions]:
+        'A plan must have one or more distinct, known destination regions.',
+    [TravelPlanInvariantErrorCode.InvalidVisitPlace]:
+        'A visit must identify a spot by its canonical place ID.',
     [TravelPlanInvariantErrorCode.DuplicateVisitId]:
         'Visit IDs must be unique within a plan.',
     [TravelPlanInvariantErrorCode.VisitPlaceMismatch]:

@@ -20,7 +20,7 @@ const placeId = PlaceStore.list()[0]!.id
 const money = (value: number) => ({ value, currency: 'JPY' as const })
 const createPlan = () => TravelPlanStore.create({
     plan_title:         'Budget test',
-    destination:        '京都',
+    destination_region_ids: ['kansai' as const],
     start_date:         '2027-01-01',
     end_date:           '2027-01-03',
     highlights:         [],
@@ -101,7 +101,7 @@ describe('CostEstimate persistence / Budgeting snapshot', () => {
     const estimate = CostEstimateStore.create(plan.id, { name: '予約', amount: money(500), visit_id: plan.visits[0]!.id })
     TravelPlanStore.replacePlan(plan.id, {
         plan_title:  plan.title,
-        destination: plan.destination,
+        destination_region_ids: plan.destination_region_ids,
         start_date:  plan.start_date,
         end_date:    plan.end_date,
         description: null,

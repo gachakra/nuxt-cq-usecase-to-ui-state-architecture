@@ -27,7 +27,7 @@ const log = vi.spyOn(Loggers, 'error')
 const path = `/api/travel-plans/${TravelPlanDemoIds.Naoshima}`
 const body = {
     plan_title:  '新しい旅',
-    destination: '京都',
+    destination_region_ids: ['kansai' as const],
     start_date:  '2027-05-01',
     end_date:    '2027-05-03',
     description: '旅のメモ',
@@ -97,7 +97,7 @@ describe('独立した POST / PUT / PATCH の実 HTTP contract', () => {
     expect(await $fetch(path, { baseURL })).toEqual(updated)
   })
 
-  it.each(['plan_title', 'destination', 'start_date', 'end_date', 'description', 'highlights', 'visits'])('PUT の %s 省略は422で保存値を変えない', async (field) => {
+  it.each(['plan_title', 'destination_region_ids', 'start_date', 'end_date', 'description', 'highlights', 'visits'])('PUT の %s 省略は422で保存値を変えない', async (field) => {
     const snapshot = TravelPlanStore.list()
     const invalid = { ...body } as Record<string, unknown>
     delete invalid[field]
@@ -122,7 +122,7 @@ describe('独立した POST / PUT / PATCH の実 HTTP contract', () => {
     }))
     const content: TravelPlanContent = {
         title:       TravelPlanTitle.parse('全値更新した旅'),
-        destination: '直島',
+        destinationRegionIds: ['shikoku'],
         startDate:   '2027-06-01',
         endDate:     '2027-06-03',
         highlights:  [],
@@ -148,7 +148,7 @@ describe('独立した POST / PUT / PATCH の実 HTTP contract', () => {
   })
 
   it.each([
-    { plan_title: '' }, { plan_title: '旅'.repeat(81) }, { destination: '' },
+    { plan_title: '' }, { plan_title: '旅'.repeat(81) }, { destination_region_ids: [] },
     { start_date: '2027-02-30' }, { end_date: '2027-04-01' },
     { description: 1 }, { highlights: null }, { highlights: [''] },
     { id: TravelPlanDemoIds.Kyoto }, { status: 'confirmed' }, { extra: true },
@@ -200,10 +200,13 @@ describe('独立した POST / PUT / PATCH の実 HTTP contract', () => {
   })
 
   it('Store の全 Content 置換は request / response と保存配列を共有しない', () => {
-    const request = { ...body, highlights: ['保存値'] }
+    const request = { ...body, destination_region_ids: [...body.destination_region_ids], highlights: ['保存値'] }
     const updated = TravelPlanStore.replacePlan(TravelPlanDemoIds.Naoshima, request)!
     request.highlights.push('request の後続変更')
     updated.highlights.push('response の後続変更')
+    request.destination_region_ids.pop()
+    updated.destination_region_ids.pop()
+    expect(TravelPlanStore.findById(TravelPlanDemoIds.Naoshima)!.destination_region_ids).toEqual(body.destination_region_ids)
     expect(TravelPlanStore.findById(TravelPlanDemoIds.Naoshima)!.highlights).toEqual(['保存値'])
   })
 

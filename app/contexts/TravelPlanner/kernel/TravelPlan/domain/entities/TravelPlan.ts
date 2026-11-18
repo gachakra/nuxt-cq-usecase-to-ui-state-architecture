@@ -3,7 +3,8 @@ import type { TravelPlanContent } from '~/contexts/TravelPlanner/kernel/TravelPl
 import type { TravelPlanStatus } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/enums/TravelPlanStatus'
 import type { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
 import type { TravelPlanVisit } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/TravelPlanVisit'
-import type { PlaceId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/PlaceId'
+import { RegionId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/RegionId'
+import { PlaceId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/PlaceId'
 import { TravelPlanInvariantError, TravelPlanInvariantErrorCode } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/errors/TravelPlanInvariantError'
 
 /**
@@ -23,11 +24,13 @@ export const TravelPlan = {
 
     /**
      * Boundary で検証済みの値から新しい Domain object を構築する。
-     * 全 Visit の親 ID 一致と現在の identity による重複禁止を検証する。
-     * highlights / visits / 各 Visit object を defensive copy し、description の presence は保持する。
+     * 行き先 Region と、全 Visit の親 ID 一致・Spot ID・重複禁止を検証する。
+     * 行き先 / highlights / visits / 各 Visit object を defensive copy し、description の presence は保持する。
      * Server Create や全 Content の runtime validation を意味しない。
      */
     create(plan: TravelPlan): TravelPlan {
+
+      TravelPlan.assertValidDestinationRegions(plan.destinationRegionIds)
 
       if (plan.visits
           .some(visit => visit.travelPlanId !== plan.id)) {
@@ -36,7 +39,7 @@ export const TravelPlan = {
             TravelPlanInvariantErrorCode.VisitParentMismatch)
       }
 
-      TravelPlan.assertUniquePlaces(
+      TravelPlan.assertValidVisitPlaces(
           plan.visits
               .map(visit => visit.placeId))
 
@@ -47,8 +50,9 @@ export const TravelPlan = {
 
       return {
           ...plan,
-          highlights: [...plan.highlights],
-          visits:     plan
+          destinationRegionIds: [...plan.destinationRegionIds],
+          highlights:           [...plan.highlights],
+          visits:               plan
               .visits
               .map(visit => ({ ...visit })),
       }
@@ -72,10 +76,30 @@ export const TravelPlan = {
     },
 
     /**
-     * Visit ID とは別の現行制約として、同一 Plan 内の Place の重複を禁止する。
-     * Create 前の入力にも適用できる。将来の複数回訪問・日時導入時に再評価する。
+     * 行き先の順序を保ちつつ、既知の Region を一つ以上求める。Spot の所在地はこの検証の条件にしない。
      */
-    assertUniquePlaces(placeIds: readonly PlaceId[]): void {
+    assertValidDestinationRegions(regionIds: readonly RegionId[]): void {
+
+      if (
+          !Array.isArray(regionIds)
+          || regionIds.length < 1
+          || regionIds.length > RegionId.all.length
+          || !Array.from(regionIds).every(RegionId.isValid)
+          || new Set(regionIds).size !== regionIds.length
+      ) {
+        throw new TravelPlanInvariantError(TravelPlanInvariantErrorCode.InvalidDestinationRegions)
+      }
+    },
+
+    /**
+     * Visit は Spot の ID を使い、同一 Plan で同じ Spot を重複させない。
+     * 保存済みかどうかは Server が確認する。複数回訪問・日時導入時に重複の規則を再評価する。
+     */
+    assertValidVisitPlaces(placeIds: readonly PlaceId[]): void {
+
+      if (!Array.from(placeIds).every(PlaceId.isValid)) {
+        throw new TravelPlanInvariantError(TravelPlanInvariantErrorCode.InvalidVisitPlace)
+      }
 
       if (new Set(placeIds).size !== placeIds.length) {
 

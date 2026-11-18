@@ -1,3 +1,4 @@
+import type { RegionId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/RegionId'
 import type { PlaceId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/PlaceId'
 
 /**
@@ -11,7 +12,7 @@ export interface TravelPlanInput {
 
   readonly title: string
 
-  readonly destination: string
+  readonly destinationRegionIds: readonly RegionId[]
 
   readonly startDate: string
 

@@ -10,6 +10,7 @@ import { useTravelPlanFindUseCase } from '~/contexts/TravelPlanner/kernel/Travel
 import { useTravelPlanUpdateUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanUpdateUseCase'
 import { createCommandExecution } from '~/framework/cq-execution/command/createCommandExecution'
 import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
+import DestinationRegionPicker from '~/ui/components/DestinationRegionPicker.vue'
 import Button from '~/ui/parts/Button.vue'
 import { ButtonVariant } from '~/ui/parts/ButtonVariant'
 import LoadingOverlay from '~/ui/parts/LoadingOverlay.vue'
@@ -69,7 +70,9 @@ const planUpdateCommand = createCommandExecution(updateUseCase)
 
 // ページ内だけの未保存入力。取得前から blank Form を表示し、SSR / hydration を含む
 // 取得 data の反映は Query watcher が行う。Form の存在は取得成功や保存可否を意味しない。
-const form = ref(TravelPlanContentForm.fromPlan(planFindQuery.data.value))
+const planForInitialization = planFindQuery.data.value
+const form = ref(TravelPlanContentForm.fromPlan(planForInitialization))
+let formInitialized = planForInitialization !== undefined
 
 const isFetching = computed(() => planFindQuery.isPending.value)
 const isSaving = computed(() => planUpdateCommand.isPending.value)
@@ -144,8 +147,11 @@ placeListQuery.watch({
 
 planFindQuery.watch({
     onDataUpdated(data) {
-    // 初回取得と初回失敗からの Retry data で初期化する。編集中の手動 refresh は提供しない。
-      form.value = TravelPlanContentForm.fromPlan(data)
+      // 取得・初回失敗からの復旧で一度だけ初期化し、以降は未保存の入力を Form が所有する。
+      if (!formInitialized) {
+        form.value = TravelPlanContentForm.fromPlan(data)
+        formInitialized = true
+      }
     },
     onFailure(error) {
       if (import.meta.client) {
@@ -327,12 +333,11 @@ async function removeHighlight(index: number, event: MouseEvent): Promise<void> 
                      maxlength="80">
             </div>
 
-            <div class="field">
-              <label for="edit-destination">行き先</label>
-              <input id="edit-destination"
-                     v-model="form.destination"
-                     required>
-            </div>
+            <DestinationRegionPicker
+                id="edit-destination"
+                v-model="form.destinationRegionIds"
+                :disabled="!canEdit"
+            />
 
             <div class="edit-form__dates">
               <div class="field">

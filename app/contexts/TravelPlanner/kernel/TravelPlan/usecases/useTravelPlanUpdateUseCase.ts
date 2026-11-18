@@ -19,7 +19,7 @@ class TravelPlanUpdateUseCase implements CommandUseCase<
   public constructor(private readonly repository: TravelPlanRepository) {}
 
   /**
-   * title / Visit の重複を検証して全 Content と Visit を置換する。description の省略 / undefined は既存の説明の消去を意味する。
+   * title / 行き先 Region / Spot を検証して全 Content と Visit を置換する。description の省略 / undefined は既存の説明の消去を意味する。
    * その他の field / 日付順序は Repository の送信前 Schema と Server ingress が検証する。Create と型が同じでも
    * Application の runtime validation policy を共通化したことにはしない。
    *
@@ -29,7 +29,8 @@ class TravelPlanUpdateUseCase implements CommandUseCase<
     try {
       const { visits, ...content } = input
       const title = TravelPlanTitle.parse(input.title)
-      TravelPlan.assertUniquePlaces(visits.map(visit => visit.placeId))
+      TravelPlan.assertValidDestinationRegions(content.destinationRegionIds)
+      TravelPlan.assertValidVisitPlaces(visits.map(visit => visit.placeId))
 
       return await this.repository.update(
           planId,

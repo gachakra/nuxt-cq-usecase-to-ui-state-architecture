@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import { RegionId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/RegionId'
 import { TravelPlan } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlan'
 import { TravelPlanStatus } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/enums/TravelPlanStatus'
 import { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
@@ -9,7 +10,7 @@ import { TravelPlanDetailOverview } from '~/contexts/TravelPlanner/kernel/Travel
 const plan = TravelPlan.create({
     id:          TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651789'),
     title:       TravelPlanTitle.parse('海を歩く旅'),
-    destination: '沖縄',
+    destinationRegionIds: [RegionId.Okinawa, RegionId.Kyushu],
     startDate:   '2026-11-03',
     endDate:     '2026-11-07',
     status:      TravelPlanStatus.Ready,
@@ -24,7 +25,7 @@ describe('TravelPlanDetailOverview', () => {
 
     expect(overview).toMatchObject({
         title:          plan.title,
-        destination:    plan.destination,
+        destination:    '沖縄・九州',
         startDateLabel: '2026-11-03',
         endDateLabel:   '2026-11-07',
         statusLabel:    '準備完了',

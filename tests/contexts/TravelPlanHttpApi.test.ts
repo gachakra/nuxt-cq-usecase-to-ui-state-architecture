@@ -20,7 +20,7 @@ import { ApiResponseSchemaContractError } from '~/support/Http/errors/ApiRespons
 import { HttpApiError } from '~/support/Http/errors/HttpApiError'
 
 const response = {
-    destination: '直島',
+    destination_region_ids: ['shikoku' as const],
     end_date:    '2026-10-14',
     highlights:  ['美術館'],
     visits:      [],
@@ -54,7 +54,7 @@ describe('TravelPlanHttpApi', () => {
     const repository = new TravelPlanHttpApi(new HttpApiClient(transport))
     const created = await repository.create({
         title:       TravelPlanTitle.parse('新しい旅'),
-        destination: '京都',
+        destinationRegionIds: ['kansai'],
         startDate:   '2027-05-01',
         endDate:     '2027-05-02',
         description: undefined,
@@ -65,7 +65,7 @@ describe('TravelPlanHttpApi', () => {
         method: HttpMethod.Post,
         body:   {
             plan_title:         '新しい旅',
-            destination:        '京都',
+            destination_region_ids: ['kansai'],
             start_date:         '2027-05-01',
             end_date:           '2027-05-02',
             description:        null,
@@ -80,11 +80,26 @@ describe('TravelPlanHttpApi', () => {
     const repository = new TravelPlanHttpApi(new HttpApiClient(transport))
     await expect(repository.create({
         title:       TravelPlanTitle.parse('旅'),
-        destination: '京都',
+        destinationRegionIds: ['kansai'],
         startDate:   '2027-05-02',
         endDate:     '2027-05-01',
         highlights:  [],
     }, [])).rejects.toMatchObject({ code: TravelPlanRepositoryErrorCode.InvalidRequest })
+    expect(transport).not.toHaveBeenCalled()
+  })
+
+  it('Create / PUT の重複した行き先は Client DTO 検証でも送信前に拒否する', async () => {
+    const transport = vi.fn(async () => response)
+    const repository = new TravelPlanHttpApi(new HttpApiClient(transport))
+    const plan = {
+        title:                TravelPlanTitle.parse('旅'),
+        destinationRegionIds: ['kansai', 'kansai'] as const,
+        startDate:            '2027-05-01',
+        endDate:              '2027-05-02',
+        highlights:           [],
+    }
+    await expect(repository.create(plan, [])).rejects.toMatchObject({ code: TravelPlanRepositoryErrorCode.InvalidRequest })
+    await expect(repository.update(planId, plan, [])).rejects.toMatchObject({ code: TravelPlanRepositoryErrorCode.InvalidRequest })
     expect(transport).not.toHaveBeenCalled()
   })
 
@@ -186,21 +201,22 @@ describe('TravelPlanHttpApi', () => {
   it('Find は登録済み Place を必須とし、Create / List の通常 Visit はそのまま受理する', async () => {
     const visit = { id: '01a16700-0000-7000-8000-000000000001', place_id: '01a16700-0000-7000-8000-000000000001' }
     const basic = { ...response, visits: [visit] }
-    const place = { id: visit.place_id, name: '清水寺', locality: '京都' }
+    const place = { id: visit.place_id, name: '清水寺', locality: '京都', region_id: 'kansai' }
     const repository = new TravelPlanHttpApi(new HttpApiClient(async () => ({
         ...basic,
         visits: [{ ...visit, place }]
     })))
-    expect((await repository.find(planId)).visits[0]).toEqual({ id: TravelPlanVisitId.parse(visit.place_id), travelPlanId: planId, placeId: visit.place_id, place })
+    expect((await repository.find(planId)).visits[0]).toEqual({ id: TravelPlanVisitId.parse(visit.place_id), travelPlanId: planId, placeId: visit.place_id, place: { id: place.id, name: place.name, locality: place.locality, regionId: 'kansai' } })
     expect(TravelPlanResponseSchema.safeParse(basic).success).toBe(true)
     expect(TravelPlanFindResponseSchema.safeParse(basic).success).toBe(false)
   })
 
   it.each([
     undefined,
-    { id: 'invalid', name: '清水寺', locality: '京都' },
-    { id: '01a16700-0000-7000-8000-000000000001', name: '', locality: '京都' },
-    { id: '01a16700-0000-7000-8000-000000000001', name: '清水寺', locality: '', extra: true },
+    { id: 'invalid', name: '清水寺', locality: '京都', region_id: 'kansai' },
+    { id: '01a16700-0000-7000-8000-000000000001', name: '', locality: '京都', region_id: 'kansai' },
+    { id: '01a16700-0000-7000-8000-000000000001', name: '清水寺', locality: '', region_id: 'kansai', extra: true },
+    { id: '01a16700-0000-7000-8000-000000000001', name: '清水寺', locality: '京都' },
   ])('Find の不完全な Place は InvalidResponse と schema cause を返す: %j', async (place) => {
     const repository = new TravelPlanHttpApi(new HttpApiClient(async () => ({
         ...response,
@@ -219,7 +235,7 @@ describe('TravelPlanHttpApi', () => {
         visits: [{
             id:       '01a16700-0000-7000-8000-000000000009',
             place_id: '01a16700-0000-7000-8000-000000000001',
-            place:    { id: '01a16700-0000-7000-8000-000000000002', name: '別の場所', locality: '京都' },
+            place:    { id: '01a16700-0000-7000-8000-000000000002', name: '別の場所', locality: '京都', region_id: 'kansai' },
         }],
     })))
     const failure = await repository
@@ -241,9 +257,10 @@ describe('TravelPlanHttpApi', () => {
         id:       '01a16700-0000-7000-8000-000000000001',
         name:     '清水寺',
         locality: '京都',
+        region_id: 'kansai',
         ...(level === 'place' ? { extra: true } : {})
     }
-    const visit = { place_id: place.id, place, ...(level === 'visit' ? { extra: true } : {}) }
+    const visit = { id: place.id, place_id: place.id, place, ...(level === 'visit' ? { extra: true } : {}) }
     const repository = new TravelPlanHttpApi(new HttpApiClient(async () => ({
         ...response,
         visits: [visit],

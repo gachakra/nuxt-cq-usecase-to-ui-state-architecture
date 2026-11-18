@@ -52,6 +52,17 @@ export class TravelPlanCreateUseCaseError extends UseCaseError<TravelPlanCreateU
           traceId,
       })
     }
+    if (
+        error instanceof TravelPlanInvariantError
+        && (error.code === TravelPlanInvariantErrorCode.InvalidDestinationRegions
+            || error.code === TravelPlanInvariantErrorCode.InvalidVisitPlace)
+    ) {
+      return new TravelPlanCreateUseCaseError({
+          ...TravelPlanUseCaseErrorDefinitions.InvalidInformation,
+          cause: error,
+          traceId,
+      })
+    }
     if (error instanceof TravelPlanRepositoryError && error.code === TravelPlanRepositoryErrorCode.PlaceNotFound) {
       return new TravelPlanCreateUseCaseError({
           ...TravelPlanUseCaseErrorDefinitions.PlaceNotFound,

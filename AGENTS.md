@@ -266,6 +266,7 @@ Architecture-specific な concept を `support/` に generic utility として�
 ## Context / Kernel / Capability
 
 `TravelPlanner` の Kernel は `TravelPlan` / `Place` / `CostEstimate` とし、予算管理は `capabilities/Budgeting/` が所有する。
+Place Kernel は固定9エリアの `Region` と訪問可能な Spot（`Place`）を所有する。TravelPlan の Destination は選択順の重複しない `RegionId`、Visit は既存の `PlaceId` で参照し、Destination 外の Visit も登録できる。
 `Analytics` の `Tracking` Kernel は UI 操作の目的別計測を所有する。Page 等の UI Composition がその公開 API を利用する。現行契約は [Cross-Context Integration](docs/architecture/08-cross-context-integration.md) を参照する。
 TravelPlanner の Client 側 Kernel は `app/contexts/TravelPlanner/kernel/{TravelPlan,Place,CostEstimate}/` が所有する。小さな prototype Server は
 `server/contexts/TravelPlanner/{persistence,seeds,http}/` とし、Client の Layer / Kernel tree を

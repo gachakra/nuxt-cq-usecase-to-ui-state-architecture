@@ -9,7 +9,7 @@ const id = TravelPlanDemoIds.Naoshima
 const response = {
     id,
     title:       '旅',
-    destination: '京都',
+    destination_region_ids: ['kansai' as const],
     start_date:  '2026-11-01',
     end_date:    '2026-11-02',
     highlights:  [],

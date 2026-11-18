@@ -2,6 +2,7 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 
+import { RegionId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/RegionId'
 import { TravelPlan } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlan'
 import { TravelPlanStatus } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/enums/TravelPlanStatus'
 import { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
@@ -12,7 +13,7 @@ import TravelPlanDetails from '~/ui/components/TravelPlanDetails.vue'
 const plan = TravelPlan.create({
     id:          TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651789'),
     title:       TravelPlanTitle.parse('海を歩く旅'),
-    destination: '沖縄',
+    destinationRegionIds: [RegionId.Okinawa, RegionId.Kyushu],
     startDate:   '2026-11-03',
     endDate:     '2026-11-07',
     status:      TravelPlanStatus.Ready,

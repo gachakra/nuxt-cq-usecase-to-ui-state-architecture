@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { PlaceIdSchema } from './PlaceIdSchema'
+import { DestinationRegionIdsSchema } from './DestinationRegionIdsSchema'
 
 /**
  * 新規作成専用の Server ingress contract。PATCH の省略可能な基本情報は流用しない。
@@ -8,18 +9,18 @@ import { PlaceIdSchema } from './PlaceIdSchema'
  * id / status を含む余分な field は拒否し、ID 発行前に日付順序まで検証する。
  */
 export const TravelPlanCreateRequestSchema = z.object({
-    plan_title:         z.string()
+    plan_title:             z.string()
         .trim()
         .min(1)
         .max(80),
-    destination:        z.string().min(1),
-    start_date:         z.iso.date(),
-    end_date:           z.iso.date(),
-    description:        z.string()
+    destination_region_ids: DestinationRegionIdsSchema,
+    start_date:             z.iso.date(),
+    end_date:               z.iso.date(),
+    description:            z.string()
         .nullable()
         .optional(),
-    highlights:         z.array(z.string().min(1)),
-    place_ids_to_visit: z.array(PlaceIdSchema)
+    highlights:             z.array(z.string().min(1)),
+    place_ids_to_visit:     z.array(PlaceIdSchema)
         .refine(ids => new Set(ids).size === ids.length, 'Duplicate places are not allowed.'),
 })
     .strict()

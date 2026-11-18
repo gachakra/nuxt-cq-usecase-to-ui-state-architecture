@@ -1,3 +1,4 @@
+import type { StoredRegionId } from './StoredRegionId'
 import type { StoredTravelPlanStatus } from './StoredTravelPlanStatus'
 
 /**
@@ -9,7 +10,7 @@ export interface StoredTravelPlan {
   readonly id: string
   readonly status: StoredTravelPlanStatus
   readonly title: string
-  readonly destination: string
+  readonly destination_region_ids: StoredRegionId[]
   readonly start_date: string
   readonly end_date: string
   readonly description?: string | null

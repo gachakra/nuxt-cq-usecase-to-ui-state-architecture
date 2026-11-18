@@ -2,19 +2,20 @@ import { z } from 'zod'
 
 import { PlaceId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/PlaceId'
 import { TravelPlanVisitId } from '../../domain/ids/TravelPlanVisitId'
+import { DestinationRegionIdsSchema } from './DestinationRegionIdsSchema'
 
 /**
  * 全体 PUT の独立 Transport contract。既存 Visit ID は明示し、新規 ID は Server が発行する。
  * Create の Place 配列と混同せず、description null と visits [] は明示的な全体置換値。
  */
 export const TravelPlanUpdateRequestSchema = z.object({
-    plan_title:  z.string().min(1).max(80),
-    destination: z.string().min(1),
-    start_date:  z.iso.date(),
-    end_date:    z.iso.date(),
-    description: z.string().nullable(),
-    highlights:  z.array(z.string().min(1)),
-    visits:      z.array(z.object({
+    plan_title:             z.string().min(1).max(80),
+    destination_region_ids: DestinationRegionIdsSchema,
+    start_date:             z.iso.date(),
+    end_date:               z.iso.date(),
+    description:            z.string().nullable(),
+    highlights:             z.array(z.string().min(1)),
+    visits:                 z.array(z.object({
         id:       z.string().refine(TravelPlanVisitId.isValid).optional(),
         place_id: z.string().refine(PlaceId.isValid),
     }).strict())

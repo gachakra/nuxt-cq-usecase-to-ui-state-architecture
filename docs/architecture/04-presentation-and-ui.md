@@ -307,6 +307,14 @@ Nuxt の keyed state / dedupe、Command の invocation semantics は変更しな
 read-only `errorMessage` API と将来の比較案は
 [Query 再取得と Error Feedback](planned/query-refresh-and-error-feedback.md) に Planned として残す。
 
+### Region の選択と Plan Card の画像
+
+TOP の「プランを作成」で固定9 Region を検索・複数選択する。URL には選択した Region ID を順番に `region` query で保存して Create へ渡す。TOP の履歴を置換することで戻る操作でも選択を復元する。Create は初期化時の URL を読み、以後は Page ローカルの Form が編集値を所有する。検索の入力文字列や編集中のタイトルは URL に保存しない。直接開いた Create でも地域を選択できる。
+
+選択順の地域名を「・」で連結し、「〜への旅」を初期タイトルとして設定する。ユーザーが編集したタイトルを地域変更で上書きしない。Edit は保存済み Destination を初期化に使用し、Visit は Destination の Region にかかわらず Spot から選択する。
+
+Plan Card は取得済み Plan の Visit を登録順に確認し、割当済み Illustration を持つ最初の Spot を使う。割当がなければ `journey-landscape.svg` を表示する。割当は UI の `PlaceIllustration` が Place ID ごとに所有し、同じ画像を複数 Spot で共有できる。画像決定のための API 呼び出しは発生しない。
+
 ## UI feedback（Loading / Toast）
 
 共通 Part は `app/ui/parts/` が所有し、role で命名する。`App` prefix は必須にしない。`Button.vue` / `ButtonVariant.ts` は
