@@ -17,35 +17,35 @@ export interface Money {
  */
 export const Money = {
 
-    create(amount: number, currency: CurrencyCode = CurrencyCode.JPY): Money {
+  create(amount: number, currency: CurrencyCode = CurrencyCode.JPY): Money {
 
-      if (!Number.isSafeInteger(amount)
+    if (!Number.isSafeInteger(amount)
           || amount < 0
           || currency !== CurrencyCode.JPY) {
 
+      throw new DomainInvariantError(
+          'invalid-money',
+          'Money must be a nonnegative safe integer in JPY.')
+    }
+
+    return { amount, currency }
+  },
+
+  sum(values: readonly Money[]): Money {
+
+    let total = 0
+
+    for (const value of values) {
+      const money = Money.create(value.amount, value.currency)
+      total += money.amount
+
+      if (!Number.isSafeInteger(total)) {
         throw new DomainInvariantError(
-            'invalid-money',
-            'Money must be a nonnegative safe integer in JPY.')
+            'money-overflow',
+            'The sum exceeds the safe integer range.')
       }
+    }
 
-      return { amount, currency }
-    },
-
-    sum(values: readonly Money[]): Money {
-
-      let total = 0
-
-      for (const value of values) {
-        const money = Money.create(value.amount, value.currency)
-        total += money.amount
-
-        if (!Number.isSafeInteger(total)) {
-          throw new DomainInvariantError(
-              'money-overflow',
-              'The sum exceeds the safe integer range.')
-        }
-      }
-
-      return Money.create(total)
-    },
+    return Money.create(total)
+  },
 } as const

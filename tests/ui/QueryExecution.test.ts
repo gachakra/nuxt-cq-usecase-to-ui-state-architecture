@@ -19,10 +19,10 @@ class TestQueryUseCaseError extends UseCaseError<'QUERY_FAILED'> {
 
   public constructor() {
     super({
-        code:        'QUERY_FAILED',
-        message:     'technical query detail',
-        traceId:     TraceId.parse('trace-query-123'),
-        userMessage: '読み込みに失敗しました。',
+      code:        'QUERY_FAILED',
+      message:     'technical query detail',
+      traceId:     TraceId.parse('trace-query-123'),
+      userMessage: '読み込みに失敗しました。',
     })
   }
 }
@@ -30,37 +30,37 @@ class TestQueryUseCaseError extends UseCaseError<'QUERY_FAILED'> {
 describe('watchQueryExecution', () => {
   it('initializes presentation state from already hydrated data', () => {
     const data = ref<{ title: string }>({
-        title: 'hydrated plan',
+      title: 'hydrated plan',
     })
     const form = ref({ title: '' })
     const onDataUpdated = vi.fn((editSource: { title: string }) => {
       form.value = {
-          title: editSource.title,
+        title: editSource.title,
       }
     })
     const execution: QueryExecution<{ title: string }> = {
-        watch:     watcher => watchQueryExecution(execution, watcher),
-        clear:     () => undefined,
-        data,
-        error:     ref(),
-        execute:   async () => undefined,
-        hasData:   computed(() => data.value !== undefined),
-        isIdle:    computed(() => false),
-        isError:   computed(() => false),
-        isSuccess: computed(() => true),
-        key:       'travel-plan:hydrated',
-        isPending: computed(() => false),
-        refresh:   async () => undefined,
-        status:    ref(ExecutionStatus.Success),
+      watch:     watcher => watchQueryExecution(execution, watcher),
+      clear:     () => undefined,
+      data,
+      error:     ref(),
+      execute:   async () => undefined,
+      hasData:   computed(() => data.value !== undefined),
+      isIdle:    computed(() => false),
+      isError:   computed(() => false),
+      isSuccess: computed(() => true),
+      key:       'travel-plan:hydrated',
+      isPending: computed(() => false),
+      refresh:   async () => undefined,
+      status:    ref(ExecutionStatus.Success),
     }
 
     const stop = watchQueryExecution(execution, {
-        onDataUpdated,
+      onDataUpdated,
     })
 
     expect(onDataUpdated).toHaveBeenCalledTimes(1)
     expect(form.value).toEqual({
-        title: 'hydrated plan',
+      title: 'hydrated plan',
     })
     stop()
   })
@@ -69,19 +69,19 @@ describe('watchQueryExecution', () => {
     const data = ref<string>()
     const status = ref<ExecutionStatus>(ExecutionStatus.Pending)
     const execution: QueryExecution<string> = {
-        watch:     watcher => watchQueryExecution(execution, watcher),
-        clear:     () => undefined,
-        data,
-        error:     ref(),
-        execute:   async () => undefined,
-        hasData:   computed(() => data.value !== undefined),
-        isIdle:    computed(() => false),
-        isError:   computed(() => status.value === ExecutionStatus.Error),
-        isSuccess: computed(() => status.value === ExecutionStatus.Success),
-        key:       'travel-plan:data-before-status',
-        isPending: computed(() => status.value === ExecutionStatus.Pending),
-        refresh:   async () => undefined,
-        status,
+      watch:     watcher => watchQueryExecution(execution, watcher),
+      clear:     () => undefined,
+      data,
+      error:     ref(),
+      execute:   async () => undefined,
+      hasData:   computed(() => data.value !== undefined),
+      isIdle:    computed(() => false),
+      isError:   computed(() => status.value === ExecutionStatus.Error),
+      isSuccess: computed(() => status.value === ExecutionStatus.Success),
+      key:       'travel-plan:data-before-status',
+      isPending: computed(() => status.value === ExecutionStatus.Pending),
+      refresh:   async () => undefined,
+      status,
     }
     const form = ref<string>()
     const onDataUpdated = vi.fn((source: string) => {
@@ -108,19 +108,19 @@ describe('watchQueryExecution', () => {
     )
     const onFailure = vi.fn()
     const execution: QueryExecution<string> = {
-        watch:     watcher => watchQueryExecution(execution, watcher),
-        clear:     () => undefined,
-        data:      ref(),
-        error,
-        execute:   async () => undefined,
-        hasData:   computed(() => false),
-        isIdle:    computed(() => false),
-        isError:   computed(() => true),
-        isSuccess: computed(() => false),
-        key:       'travel-plan:hydrated-failure',
-        isPending: computed(() => false),
-        refresh:   async () => undefined,
-        status:    ref(ExecutionStatus.Error),
+      watch:     watcher => watchQueryExecution(execution, watcher),
+      clear:     () => undefined,
+      data:      ref(),
+      error,
+      execute:   async () => undefined,
+      hasData:   computed(() => false),
+      isIdle:    computed(() => false),
+      isError:   computed(() => true),
+      isSuccess: computed(() => false),
+      key:       'travel-plan:hydrated-failure',
+      isPending: computed(() => false),
+      refresh:   async () => undefined,
+      status:    ref(ExecutionStatus.Error),
     }
 
     const stop = watchQueryExecution(execution, { onFailure })
@@ -133,39 +133,39 @@ describe('watchQueryExecution', () => {
 
   it('reports each observed data update including an explicit same-reference trigger', () => {
     const initial = {
-        title: 'first',
+      title: 'first',
     }
     const data = shallowRef(initial)
     const onDataUpdated = vi.fn()
     const execution: QueryExecution<{ title: string }> = {
-        watch:     watcher => watchQueryExecution(execution, watcher),
-        clear:     () => undefined,
-        data,
-        error:     ref(),
-        execute:   async () => undefined,
-        hasData:   computed(() => data.value !== undefined),
-        isIdle:    computed(() => false),
-        isError:   computed(() => false),
-        isSuccess: computed(() => true),
-        key:       'travel-plan:updated',
-        isPending: computed(() => false),
-        refresh:   async () => undefined,
-        status:    ref(ExecutionStatus.Success),
+      watch:     watcher => watchQueryExecution(execution, watcher),
+      clear:     () => undefined,
+      data,
+      error:     ref(),
+      execute:   async () => undefined,
+      hasData:   computed(() => data.value !== undefined),
+      isIdle:    computed(() => false),
+      isError:   computed(() => false),
+      isSuccess: computed(() => true),
+      key:       'travel-plan:updated',
+      isPending: computed(() => false),
+      refresh:   async () => undefined,
+      status:    ref(ExecutionStatus.Success),
     }
     const stop = watchQueryExecution(execution, {
-        onDataUpdated,
+      onDataUpdated,
     })
 
     data.value = initial
     triggerRef(data)
     data.value = {
-        title: 'second',
+      title: 'second',
     }
 
     expect(onDataUpdated).toHaveBeenCalledTimes(3)
     expect(onDataUpdated).toHaveBeenNthCalledWith(2, initial)
     expect(onDataUpdated).toHaveBeenLastCalledWith({
-        title: 'second',
+      title: 'second',
     })
     stop()
   })
@@ -181,8 +181,8 @@ describe('watchQueryExecution', () => {
         JSON.stringify(normalizedError.data),
     )
     const hydratedError = createError({
-        data:    serializedData,
-        message: normalizedError.message,
+      data:    serializedData,
+      message: normalizedError.message,
     })
 
     const uiError = UiError.from(hydratedError)
@@ -200,22 +200,22 @@ describe('watchQueryExecution', () => {
     const error = ref<Error>()
     const onFailure = vi.fn()
     const execution: QueryExecution<string> = {
-        watch:     watcher => watchQueryExecution(execution, watcher),
-        clear:     () => undefined,
-        data:      ref(),
-        error,
-        execute:   async () => undefined,
-        hasData:   computed(() => false),
-        isIdle:    computed(() => false),
-        isError:   computed(() => true),
-        isSuccess: computed(() => false),
-        key:       'travel-plan:failure',
-        isPending: computed(() => false),
-        refresh:   async () => undefined,
-        status:    ref(ExecutionStatus.Error),
+      watch:     watcher => watchQueryExecution(execution, watcher),
+      clear:     () => undefined,
+      data:      ref(),
+      error,
+      execute:   async () => undefined,
+      hasData:   computed(() => false),
+      isIdle:    computed(() => false),
+      isError:   computed(() => true),
+      isSuccess: computed(() => false),
+      key:       'travel-plan:failure',
+      isPending: computed(() => false),
+      refresh:   async () => undefined,
+      status:    ref(ExecutionStatus.Error),
     }
     const stop = watchQueryExecution(execution, {
-        onFailure,
+      onFailure,
     })
 
     error.value = createNormalizedQueryError(failure)
@@ -237,22 +237,22 @@ describe('watchQueryExecution', () => {
     const error = shallowRef<Error>()
     const onFailure = vi.fn()
     const execution: QueryExecution<string> = {
-        watch:     watcher => watchQueryExecution(execution, watcher),
-        clear:     () => undefined,
-        data:      ref(),
-        error,
-        execute:   async () => undefined,
-        hasData:   computed(() => false),
-        isIdle:    computed(() => false),
-        isError:   computed(() => true),
-        isSuccess: computed(() => false),
-        key:       'travel-plan:repeated-failure',
-        isPending: computed(() => false),
-        refresh:   async () => undefined,
-        status:    ref(ExecutionStatus.Error),
+      watch:     watcher => watchQueryExecution(execution, watcher),
+      clear:     () => undefined,
+      data:      ref(),
+      error,
+      execute:   async () => undefined,
+      hasData:   computed(() => false),
+      isIdle:    computed(() => false),
+      isError:   computed(() => true),
+      isSuccess: computed(() => false),
+      key:       'travel-plan:repeated-failure',
+      isPending: computed(() => false),
+      refresh:   async () => undefined,
+      status:    ref(ExecutionStatus.Error),
     }
     const stop = watchQueryExecution(execution, {
-        onFailure,
+      onFailure,
     })
 
     error.value = normalizedError
@@ -268,22 +268,22 @@ describe('watchQueryExecution', () => {
     const error = ref<Error>()
     const onFailure = vi.fn()
     const execution: QueryExecution<string> = {
-        watch:     watcher => watchQueryExecution(execution, watcher),
-        clear:     () => undefined,
-        data:      ref(),
-        error,
-        execute:   async () => undefined,
-        hasData:   computed(() => false),
-        isIdle:    computed(() => false),
-        isError:   computed(() => true),
-        isSuccess: computed(() => false),
-        key:       'travel-plan:unexpected-failure',
-        isPending: computed(() => false),
-        refresh:   async () => undefined,
-        status:    ref(ExecutionStatus.Error),
+      watch:     watcher => watchQueryExecution(execution, watcher),
+      clear:     () => undefined,
+      data:      ref(),
+      error,
+      execute:   async () => undefined,
+      hasData:   computed(() => false),
+      isIdle:    computed(() => false),
+      isError:   computed(() => true),
+      isSuccess: computed(() => false),
+      key:       'travel-plan:unexpected-failure',
+      isPending: computed(() => false),
+      refresh:   async () => undefined,
+      status:    ref(ExecutionStatus.Error),
     }
     const stop = watchQueryExecution(execution, {
-        onFailure,
+      onFailure,
     })
 
     const failure = new Error('sensitive technical detail')
@@ -302,14 +302,14 @@ function createNormalizedQueryError(
 ): ReturnType<typeof createError> {
   if (error instanceof UseCaseError) {
     return createError({
-        cause:   error,
-        data:    UseCaseErrorPayload.from(error),
-        message: 'QueryUseCase execution failed.',
+      cause:   error,
+      data:    UseCaseErrorPayload.from(error),
+      message: 'QueryUseCase execution failed.',
     })
   }
 
   return createError({
-      cause:   error,
-      message: 'QueryUseCase execution failed.',
+    cause:   error,
+    message: 'QueryUseCase execution failed.',
   })
 }

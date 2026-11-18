@@ -8,8 +8,8 @@ import { ButtonVariant } from '~/ui/parts/ButtonVariant'
  * native eventをそのまま渡すが、入力手段の判定や削除後のFocus Policyは持たない。
  */
 const props = withDefaults(defineProps<{
-    label: string
-    disabled?: boolean
+  label: string
+  disabled?: boolean
 }>(), { disabled: false })
 
 const emit = defineEmits<{ click: [event: MouseEvent] }>()

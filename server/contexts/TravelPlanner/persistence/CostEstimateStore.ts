@@ -26,50 +26,50 @@ const estimates = new Map<string, CostEstimateResponse>()
  * 全ての検証・clone を終えてから一回の Map mutation で確定する。
  */
 export const CostEstimateStore = {
-    list(planId: string): CostEstimateResponse[] {
-      assertPlan(planId)
-      return [...estimates.values()].filter(value => value.plan_id === planId).map(value => structuredClone(value))
-    },
-    create(planId: string, input: CostEstimateCreateRequest): CostEstimateResponse {
-      assertPlan(planId)
-      const id = v7()
-      if (estimates.has(id)) {
-        throw new CostEstimateStoreError('inconsistent', 'Generated estimate ID already exists.')
-      }
-      const candidate = CostEstimateResponseSchema.parse({
-          id,
-          plan_id: planId,
-          name:    input.name,
-          amount:  input.amount,
-          visit:   resolveVisit(planId, input.visit_id),
-      })
-      assertTotal(candidate)
-      return commit(candidate)
-    },
-    update(id: string, changes: CostEstimateUpdateRequest): CostEstimateResponse {
-      const current = estimates.get(id)
-      if (current === undefined) {
-        throw new CostEstimateStoreError('not-found', 'Cost estimate was not found.')
-      }
-      assertPlan(current.plan_id)
-      // 関連を変更しない PATCH は、既に削除された Visit snapshot もそのまま保つ。
-      const candidate = CostEstimateResponseSchema.parse({
-          ...current,
-          ...(Object.hasOwn(changes, 'name') ? { name: changes.name } : {}),
-          ...(Object.hasOwn(changes, 'amount') ? { amount: changes.amount } : {}),
-          ...(Object.hasOwn(changes, 'visit_id') ? { visit: resolveVisit(current.plan_id, changes.visit_id) } : {}),
-      })
-      assertTotal(candidate)
-      return commit(candidate)
-    },
-    remove(id: string): void {
-      const value = estimates.get(id)
-      if (value === undefined) {
-        throw new CostEstimateStoreError('not-found', 'Cost estimate was not found.')
-      }
-      assertPlan(value.plan_id)
-      estimates.delete(id)
-    },
+  list(planId: string): CostEstimateResponse[] {
+    assertPlan(planId)
+    return [...estimates.values()].filter(value => value.plan_id === planId).map(value => structuredClone(value))
+  },
+  create(planId: string, input: CostEstimateCreateRequest): CostEstimateResponse {
+    assertPlan(planId)
+    const id = v7()
+    if (estimates.has(id)) {
+      throw new CostEstimateStoreError('inconsistent', 'Generated estimate ID already exists.')
+    }
+    const candidate = CostEstimateResponseSchema.parse({
+      id,
+      plan_id: planId,
+      name:    input.name,
+      amount:  input.amount,
+      visit:   resolveVisit(planId, input.visit_id),
+    })
+    assertTotal(candidate)
+    return commit(candidate)
+  },
+  update(id: string, changes: CostEstimateUpdateRequest): CostEstimateResponse {
+    const current = estimates.get(id)
+    if (current === undefined) {
+      throw new CostEstimateStoreError('not-found', 'Cost estimate was not found.')
+    }
+    assertPlan(current.plan_id)
+    // 関連を変更しない PATCH は、既に削除された Visit snapshot もそのまま保つ。
+    const candidate = CostEstimateResponseSchema.parse({
+      ...current,
+      ...(Object.hasOwn(changes, 'name') ? { name: changes.name } : {}),
+      ...(Object.hasOwn(changes, 'amount') ? { amount: changes.amount } : {}),
+      ...(Object.hasOwn(changes, 'visit_id') ? { visit: resolveVisit(current.plan_id, changes.visit_id) } : {}),
+    })
+    assertTotal(candidate)
+    return commit(candidate)
+  },
+  remove(id: string): void {
+    const value = estimates.get(id)
+    if (value === undefined) {
+      throw new CostEstimateStoreError('not-found', 'Cost estimate was not found.')
+    }
+    assertPlan(value.plan_id)
+    estimates.delete(id)
+  },
 } as const
 
 function assertPlan(planId: string): void {

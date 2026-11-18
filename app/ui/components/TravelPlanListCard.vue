@@ -13,8 +13,8 @@ import { RouteName } from '~/ui/support/navigation/RouteName'
  * 取得済みの Visit を登録順に読み、最初の割当 Illustration を表紙に使う。
  */
 const props = withDefaults(defineProps<{
-    plan: TravelPlan
-    headingLevel?: 'h2' | 'h3'
+  plan: TravelPlan
+  headingLevel?: 'h2' | 'h3'
 }>(), { headingLevel: 'h2' })
 
 const coverImage = computed(() => {

@@ -14,16 +14,16 @@ export interface BudgetLimitForm {
  */
 export const BudgetLimitForm = {
 
-    fromSetting(setting: BudgetSetting): BudgetLimitForm {
-      return { amount: setting.limit === undefined ? '' : String(setting.limit.amount) }
-    },
+  fromSetting(setting: BudgetSetting): BudgetLimitForm {
+    return { amount: setting.limit === undefined ? '' : String(setting.limit.amount) }
+  },
 
-    isValid(form: BudgetLimitForm): boolean {
-      const amount = form.amount.trim()
-      return amount === '' || (/^\d+$/.test(amount) && Number.isSafeInteger(Number(amount)))
-    },
+  isValid(form: BudgetLimitForm): boolean {
+    const amount = form.amount.trim()
+    return amount === '' || (/^\d+$/.test(amount) && Number.isSafeInteger(Number(amount)))
+  },
 
-    toLimit(form: BudgetLimitForm): Money | undefined {
-      return form.amount.trim() === '' ? undefined : Money.create(Number(form.amount))
-    },
+  toLimit(form: BudgetLimitForm): Money | undefined {
+    return form.amount.trim() === '' ? undefined : Money.create(Number(form.amount))
+  },
 }

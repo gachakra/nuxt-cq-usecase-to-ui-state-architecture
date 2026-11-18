@@ -7,7 +7,7 @@ import type { TravelPlanDetailOverview } from '~/contexts/TravelPlanner/kernel/T
  * 未取得の空 ViewModel でも同じ UI 構造を mount する。
  */
 defineProps<{
-    overview: TravelPlanDetailOverview
+  overview: TravelPlanDetailOverview
 }>()
 </script>
 

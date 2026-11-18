@@ -112,10 +112,10 @@ export function createQueryExecution<Query, Output>(
         }
       },
       {
-          deep:      options.deep ?? false,
-          lazy:      options.lazy ?? false,
-          immediate: initial !== 'manual',
-          server:    initial === 'server',
+        deep:      options.deep ?? false,
+        lazy:      options.lazy ?? false,
+        immediate: initial !== 'manual',
+        server:    initial === 'server',
       },
   )
 
@@ -159,19 +159,19 @@ export function createQueryExecution<Query, Output>(
   }
 
   const execution: QueryExecution<Output> = {
-      clear,
-      data,
-      error,
-      execute,
-      key,
-      hasData,
-      isError,
-      isIdle,
-      isPending,
-      isSuccess,
-      refresh,
-      status,
-      watch,
+    clear,
+    data,
+    error,
+    execute,
+    key,
+    hasData,
+    isError,
+    isIdle,
+    isPending,
+    isSuccess,
+    refresh,
+    status,
+    watch,
   }
 
   return execution
@@ -187,14 +187,14 @@ function createExecutionError(
 ): ReturnType<typeof createError> {
   if (error instanceof UseCaseError) {
     return createError({
-        cause:   error,
-        data:    UseCaseErrorPayload.from(error),
-        message: executionErrorMessage,
+      cause:   error,
+      data:    UseCaseErrorPayload.from(error),
+      message: executionErrorMessage,
     })
   }
 
   return createError({
-      cause:   error,
-      message: executionErrorMessage,
+    cause:   error,
+    message: executionErrorMessage,
   })
 }

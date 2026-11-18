@@ -18,8 +18,8 @@ function releaseProbe({ interactionReleased }: { readonly interactionReleased: b
 describe('LoadingOverlay', () => {
   it('label 未指定時は共通の Default 文言を使う', () => {
     const wrapper = mount(LoadingOverlay, {
-        attachTo: document.body,
-        props:    { active: true, fullScreen: true },
+      attachTo: document.body,
+      props:    { active: true, fullScreen: true },
     })
     expect(wrapper.get('dialog').text()).toBe(LoadingLabel.Default)
     wrapper.unmount()
@@ -29,9 +29,9 @@ describe('LoadingOverlay', () => {
     const outside = document.createElement('button')
     document.body.append(outside)
     const wrapper = mount(LoadingOverlay, {
-        attachTo: document.body,
-        props:    { active: false, label: '再取得中' },
-        slots:    { default: '<button>対象ボタン</button>' },
+      attachTo: document.body,
+      props:    { active: false, label: '再取得中' },
+      slots:    { default: '<button>対象ボタン</button>' },
     })
     const button = wrapper.get('button').element
     button.focus()
@@ -63,8 +63,8 @@ describe('LoadingOverlay', () => {
 
   it('Full-screen は modal を開き、Tab / Escape を抑止して inactive で閉じる', async () => {
     const wrapper = mount(LoadingOverlay, {
-        attachTo: document.body,
-        props:    { active: true, fullScreen: true, label: '保存しています' },
+      attachTo: document.body,
+      props:    { active: true, fullScreen: true, label: '保存しています' },
     })
     const dialog = wrapper.get('dialog').element
     expect(dialog.open).toBe(true)
@@ -89,9 +89,9 @@ describe('LoadingOverlay', () => {
 
   it('Full-screenはopenとinertが解除されてもnative close通知までslotを解放しない', async () => {
     const wrapper = mount(LoadingOverlay, {
-        attachTo: document.body,
-        props:    { active: false, fullScreen: true },
-        slots:    { default: releaseProbe },
+      attachTo: document.body,
+      props:    { active: false, fullScreen: true },
+      slots:    { default: releaseProbe },
     })
     const button = wrapper.get('button')
     const dialog = wrapper.get('dialog').element
@@ -116,9 +116,9 @@ describe('LoadingOverlay', () => {
 
   it('native closeがキューに残ったまま再open / closeしても前の通知では解放しない', async () => {
     const wrapper = mount(LoadingOverlay, {
-        attachTo: document.body,
-        props:    { active: true, fullScreen: true },
-        slots:    { default: releaseProbe },
+      attachTo: document.body,
+      props:    { active: true, fullScreen: true },
+      slots:    { default: releaseProbe },
     })
     const dialog = wrapper.get('dialog').element
     vi.spyOn(dialog, 'close').mockImplementation(() => { dialog.open = false })
@@ -138,9 +138,9 @@ describe('LoadingOverlay', () => {
 
   it('表示範囲の変更と unmount で native dialog を終了する', async () => {
     const wrapper = mount(LoadingOverlay, {
-        attachTo: document.body,
-        props:    { active: true },
-        slots:    { default: releaseProbe },
+      attachTo: document.body,
+      props:    { active: true },
+      slots:    { default: releaseProbe },
     })
     const dialog = wrapper.get('dialog').element
     await wrapper.setProps({ fullScreen: true })

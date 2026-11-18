@@ -9,8 +9,8 @@ import type { ExecutionStatus } from '~/framework/cq-execution/shared/ExecutionS
  * aggregateなExecutionStatusとは独立し、実行中でも個別の完了を表せる。
  */
 export const CommandExecutionCompletionType = {
-    Failure: 'failure',
-    Success: 'success',
+  Failure: 'failure',
+  Success: 'success',
 } as const
 
 /**

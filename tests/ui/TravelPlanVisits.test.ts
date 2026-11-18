@@ -11,28 +11,28 @@ import { PlaceId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/PlaceI
 import TravelPlanVisits from '~/ui/components/TravelPlanVisits.vue'
 
 const place = {
-    id:       PlaceId.parse('01a16700-0000-7000-8000-000000000001'),
-    name:     '清水寺',
-    locality: '京都市東山区',
-    regionId: RegionId.Kansai,
+  id:       PlaceId.parse('01a16700-0000-7000-8000-000000000001'),
+  name:     '清水寺',
+  locality: '京都市東山区',
+  regionId: RegionId.Kansai,
 }
 
 function createProps() {
   return {
-      visits:          [],
-      availablePlaces: [place],
-      hasPlaceError:   false,
-      hasPlanError:    false,
-      isPending:       false,
-      interactionReleased: true,
-      ownsReleasedModalFocus: () => false,
-      canAddVisits:    true,
-      canRetryPlaces:  false,
-      canAddVisit:     (placeId: PlaceId | undefined) => placeId === place.id,
-      canRemoveVisit:  vi.fn(() => false),
-      addVisit:        vi.fn(async () => false),
-      removeVisit:     vi.fn(async () => undefined),
-      retryPlaces:     vi.fn(async () => undefined),
+    visits:          [],
+    availablePlaces: [place],
+    hasPlaceError:   false,
+    hasPlanError:    false,
+    isPending:       false,
+    interactionReleased: true,
+    ownsReleasedModalFocus: () => false,
+    canAddVisits:    true,
+    canRetryPlaces:  false,
+    canAddVisit:     (placeId: PlaceId | undefined) => placeId === place.id,
+    canRemoveVisit:  vi.fn(() => false),
+    addVisit:        vi.fn(async () => false),
+    removeVisit:     vi.fn(async () => undefined),
+    retryPlaces:     vi.fn(async () => undefined),
   }
 }
 
@@ -40,7 +40,7 @@ describe('親の data / state / Action を受け取る TravelPlanVisits', () => 
   it('provider なしで描画し、Action failure は選択保持・success はその選択を解除する', async () => {
     const props = createProps()
     const wrapper = mount(TravelPlanVisits, {
-        props,
+      props,
     })
     const select = wrapper.get<HTMLSelectElement>('#visit-place')
     await select.setValue(place.id)
@@ -87,7 +87,7 @@ describe('親の data / state / Action を受け取る TravelPlanVisits', () => 
   it('親の availability を Button と直接 submit guard の両方で利用する', async () => {
     const props = { ...createProps(), canAddVisits: false, canAddVisit: () => false }
     const wrapper = mount(TravelPlanVisits, {
-        props,
+      props,
     })
     await wrapper
         .get('#visit-place')
@@ -121,15 +121,15 @@ function mountRemovalFocus() {
 
   const planId = TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651789')
   const records = [1, 2, 3].map(index => ({
-      id:           TravelPlanVisitId.parse(`01a16700-0000-7000-8000-00000000000${index}`),
-      travelPlanId: planId,
-      placeId:      PlaceId.parse(`01a16700-0000-7000-8000-00000000000${index}`),
-      place:        { ...place, name: `場所 ${index}`, id: PlaceId.parse(`01a16700-0000-7000-8000-00000000000${index}`) },
+    id:           TravelPlanVisitId.parse(`01a16700-0000-7000-8000-00000000000${index}`),
+    travelPlanId: planId,
+    placeId:      PlaceId.parse(`01a16700-0000-7000-8000-00000000000${index}`),
+    place:        { ...place, name: `場所 ${index}`, id: PlaceId.parse(`01a16700-0000-7000-8000-00000000000${index}`) },
   }))
   const state = reactive({
-      visits: records,
-      isPending: false,
-      disabledIds: [] as TravelPlanVisitId[],
+    visits: records,
+    isPending: false,
+    disabledIds: [] as TravelPlanVisitId[],
   })
   const completion = Promise.withResolvers<void>()
   const remove = vi.fn(async () => {
@@ -139,16 +139,16 @@ function mountRemovalFocus() {
   const host = document.createElement('div')
   document.body.append(host)
   const wrapper = mount(defineComponent({
-      setup: () => () => h(TravelPlanVisits, {
-          ...createProps(),
-          visits: state.visits,
-          isPending: state.isPending,
-          canAddVisits: !state.isPending,
-          canRemoveVisit: id => !state.isPending
+    setup: () => () => h(TravelPlanVisits, {
+      ...createProps(),
+      visits: state.visits,
+      isPending: state.isPending,
+      canAddVisits: !state.isPending,
+      canRemoveVisit: id => !state.isPending
               && !state.disabledIds.includes(id)
               && state.visits.some(visit => visit.id === id),
-          removeVisit: remove,
-      }),
+      removeVisit: remove,
+    }),
   }), { attachTo: host })
   const component = wrapper.getComponent(TravelPlanVisits)
   const outside = document.createElement('button')

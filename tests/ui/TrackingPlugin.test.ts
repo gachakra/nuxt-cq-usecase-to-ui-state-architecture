@@ -8,15 +8,15 @@ import { useTracking } from '~/contexts/Analytics/kernel/Tracking/useTracking'
 import trackingPlugin from '~/plugins/tracking.client'
 
 const { runtime } = vi.hoisted(() => ({
-    runtime: {
-        trackingAdapter:        'in-memory',
-        trackingGtmDemoConsent: false,
-    },
+  runtime: {
+    trackingAdapter:        'in-memory',
+    trackingGtmDemoConsent: false,
+  },
 }))
 
 vi.mock('#imports', () => ({
-    defineNuxtPlugin: (plugin: unknown) => plugin,
-    useRuntimeConfig:  () => ({ public: runtime }),
+  defineNuxtPlugin: (plugin: unknown) => plugin,
+  useRuntimeConfig:  () => ({ public: runtime }),
 }))
 
 const browser = window as Window & { dataLayer?: Array<{ event: string }> }
@@ -79,8 +79,8 @@ describe('Tracking Client plugin', () => {
     runtime.trackingAdapter = 'gtm'
     const getter = vi.fn(() => { throw new Error('dataLayer getter unavailable') })
     Object.defineProperty(browser, 'dataLayer', {
-        configurable: true,
-        get: getter,
+      configurable: true,
+      get: getter,
     })
 
     try {
@@ -99,8 +99,8 @@ describe('Tracking Client plugin', () => {
     runtime.trackingGtmDemoConsent = true
     const getter = vi.fn(() => { throw new Error('dataLayer getter unavailable') })
     Object.defineProperty(browser, 'dataLayer', {
-        configurable: true,
-        get: getter,
+      configurable: true,
+      get: getter,
     })
 
     try {
@@ -119,9 +119,9 @@ describe('Tracking Client plugin', () => {
     runtime.trackingAdapter = 'gtm'
     runtime.trackingGtmDemoConsent = true
     Object.defineProperty(browser, 'dataLayer', {
-        configurable: true,
-        value: undefined,
-        writable: false,
+      configurable: true,
+      value: undefined,
+      writable: false,
     })
 
     try {
@@ -139,9 +139,9 @@ describe('Tracking Client plugin', () => {
     runtime.trackingGtmDemoConsent = true
     const setter = vi.fn(() => { throw new Error('dataLayer setter unavailable') })
     Object.defineProperty(browser, 'dataLayer', {
-        configurable: true,
-        get() { return undefined },
-        set: setter,
+      configurable: true,
+      get() { return undefined },
+      set: setter,
     })
 
     try {

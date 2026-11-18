@@ -50,17 +50,17 @@ const canRefreshPlaces = computed(() => !isPending.value)
 /* ===== Synchronization / Reactions ===== */
 
 listQuery.watch({
-    onDataUpdated() {
-      // 初回のSSR payloadをhydrateして観測した場合も含む。Queryの成功完了ではない。
-      if (import.meta.client) {
-        tracking.placeListDataObserved()
-      }
-    },
-    onFailure(error) {
-      if (import.meta.client) {
-        toast.error(error)
-      }
-    },
+  onDataUpdated() {
+    // 初回のSSR payloadをhydrateして観測した場合も含む。Queryの成功完了ではない。
+    if (import.meta.client) {
+      tracking.placeListDataObserved()
+    }
+  },
+  onFailure(error) {
+    if (import.meta.client) {
+      toast.error(error)
+    }
+  },
 })
 
 

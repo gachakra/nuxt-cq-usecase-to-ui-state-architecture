@@ -56,9 +56,9 @@ describe('TrackingGtmAdapter (unwired example)', () => {
   it('dataLayerの同期例外をTrackingのNo-throw契約が隔離する', () => {
     const tracking = createTracking(
         new TrackingGtmAdapter({
-            push() {
-              throw new Error('GTM unavailable')
-            },
+          push() {
+            throw new Error('GTM unavailable')
+          },
         }, () => true),
     )
 

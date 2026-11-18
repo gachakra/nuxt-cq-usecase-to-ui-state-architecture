@@ -17,9 +17,9 @@ import RefreshButton from '~/ui/parts/RefreshButton.vue'
  * 他画面と Query lifecycle を共有しないため、Detail 固有の key を使用する。
  */
 definePageMeta({
-    name:     'travel-plan-detail',
-    key:      route => `travel-plan:detail:${String(route.params.id)}`,
-    validate: route => TravelPlanId.isValid(route.params.id),
+  name:     'travel-plan-detail',
+  key:      route => `travel-plan:detail:${String(route.params.id)}`,
+  validate: route => TravelPlanId.isValid(route.params.id),
 })
 
 useHead({ title: '旅行プラン詳細 — Michi' })

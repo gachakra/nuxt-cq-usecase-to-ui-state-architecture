@@ -8,12 +8,12 @@ const places = new Map(PlaceSeeds.map(place => [place.id, structuredClone(place)
  * 返却 object / collection はコピーし、caller に保存値を変更させない。
  */
 export const PlaceStore = {
-    list(): StoredPlace[] {
-      return [...places.values()].map(place => structuredClone(place))
-    },
+  list(): StoredPlace[] {
+    return [...places.values()].map(place => structuredClone(place))
+  },
 
-    findById(id: string): StoredPlace | undefined {
-      const place = places.get(id)
-      return place === undefined ? undefined : structuredClone(place)
-    },
+  findById(id: string): StoredPlace | undefined {
+    const place = places.get(id)
+    return place === undefined ? undefined : structuredClone(place)
+  },
 } as const

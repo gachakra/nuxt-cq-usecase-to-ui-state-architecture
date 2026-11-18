@@ -2,8 +2,8 @@
  * Server-side status values persisted by the in-memory prototype store.
  */
 export const StoredTravelPlanStatus = {
-    Draft: 'draft',
-    Ready: 'ready',
+  Draft: 'draft',
+  Ready: 'ready',
 } as const
 
 /**

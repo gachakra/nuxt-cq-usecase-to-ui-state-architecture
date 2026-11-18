@@ -22,52 +22,52 @@ import EditPage from '~/ui/pages/travel-plans/[id]/edit.vue'
 import CreatePage from '~/ui/pages/travel-plans/new.vue'
 
 const { readSsrData, readSsrStatus, recordSsrState, routeRegion } = vi.hoisted(() => ({
-    readSsrData:    vi.fn<() => readonly TravelPlan[] | readonly Place[] | undefined>(),
-    readSsrStatus:  vi.fn<() => 'pending' | 'success' | 'error' | undefined>(),
-    recordSsrState: vi.fn<(key: string, value: string) => void>(),
-    routeRegion:     vi.fn<() => readonly string[] | undefined>(),
+  readSsrData:    vi.fn<() => readonly TravelPlan[] | readonly Place[] | undefined>(),
+  readSsrStatus:  vi.fn<() => 'pending' | 'success' | 'error' | undefined>(),
+  recordSsrState: vi.fn<(key: string, value: string) => void>(),
+  routeRegion:     vi.fn<() => readonly string[] | undefined>(),
 }))
 
 vi.mock('#imports', async () => {
   const { shallowRef } = await import('vue')
   return {
-      $fetch:         vi.fn(),
-      definePageMeta: vi.fn(),
-      useHead:        vi.fn(),
-      useRoute:       () => ({ params: { id: '01a162e1-5b04-708d-b034-8f69ae651789' }, query: { region: routeRegion() } }),
-      useRouter:      () => ({ replace: vi.fn() }),
-      navigateTo:     vi.fn(),
-      useState:       (key: string, init: () => string) => {
-        const value = init()
-        recordSsrState(key, value)
-        return shallowRef(value)
-      },
-      // Nuxt が SSR rendering 時に公開する取得済み data / error の snapshot fixture。
-      // asyncData の取得・dedupe は Page integration / 実ブラウザで別に検証する。
-      useAsyncData: () => {
-        const data = readSsrData()
-        const status = readSsrStatus() ?? (data ? 'success' : 'error')
-        return {
-            data:    shallowRef(data),
-            error:   shallowRef(status === 'error' ? new Error('private SSR failure') : undefined),
-            status:  shallowRef(status),
-            pending: shallowRef(status === 'pending'),
-            clear:   vi.fn(),
-            execute: vi.fn(),
-            refresh: vi.fn(),
-        }
-      },
+    $fetch:         vi.fn(),
+    definePageMeta: vi.fn(),
+    useHead:        vi.fn(),
+    useRoute:       () => ({ params: { id: '01a162e1-5b04-708d-b034-8f69ae651789' }, query: { region: routeRegion() } }),
+    useRouter:      () => ({ replace: vi.fn() }),
+    navigateTo:     vi.fn(),
+    useState:       (key: string, init: () => string) => {
+      const value = init()
+      recordSsrState(key, value)
+      return shallowRef(value)
+    },
+    // Nuxt が SSR rendering 時に公開する取得済み data / error の snapshot fixture。
+    // asyncData の取得・dedupe は Page integration / 実ブラウザで別に検証する。
+    useAsyncData: () => {
+      const data = readSsrData()
+      const status = readSsrStatus() ?? (data ? 'success' : 'error')
+      return {
+        data:    shallowRef(data),
+        error:   shallowRef(status === 'error' ? new Error('private SSR failure') : undefined),
+        status:  shallowRef(status),
+        pending: shallowRef(status === 'pending'),
+        clear:   vi.fn(),
+        execute: vi.fn(),
+        refresh: vi.fn(),
+      }
+    },
   }
 })
 
 vi.mock('vue-router', async () => {
   const { defineComponent, h } = await import('vue')
   return {
-      RouterLink: defineComponent({
-          setup(_props, { slots }) {
-            return () => h('a', slots.default?.())
-          },
-      }),
+    RouterLink: defineComponent({
+      setup(_props, { slots }) {
+        return () => h('a', slots.default?.())
+      },
+    }),
   }
 })
 
@@ -83,7 +83,7 @@ describe('TravelPlanner の Query failure SSR', () => {
         app,
         {},
         {
-            list: vi.fn(), create: vi.fn(), find: vi.fn(), rename: vi.fn(), update: vi.fn(),
+          list: vi.fn(), create: vi.fn(), find: vi.fn(), rename: vi.fn(), update: vi.fn(),
         }
     )
     registerPlaceRepository(
@@ -110,7 +110,7 @@ it('Create の SSR は URL 選択順に地域とタイトルの初期値を描�
   readSsrData.mockReturnValueOnce([])
   const app = createSSRApp(CreatePage)
   registerTravelPlanRepository(app, {}, {
-      list: vi.fn(), create: vi.fn(), find: vi.fn(), rename: vi.fn(), update: vi.fn(),
+    list: vi.fn(), create: vi.fn(), find: vi.fn(), rename: vi.fn(), update: vi.fn(),
   })
   registerPlaceRepository(app, {}, { list: vi.fn() })
 
@@ -140,20 +140,20 @@ describe('Home の Query success SSR', () => {
       ['11月4日のプラン', '2026-11-04', '2026-11-04'],
     ] as const
     const plans = records.map(([title, startDate, endDate], index) => TravelPlan.create({
-        id:          TravelPlanId.parse(`01a162e1-5b04-708d-b034-8f69ae65178${index}`),
-        title:       TravelPlanTitle.parse(title),
-        destinationRegionIds: [RegionId.Kansai],
-        startDate,
-        endDate,
-        status:      TravelPlanStatus.Ready,
-        highlights:  [],
-        visits:      [],
+      id:          TravelPlanId.parse(`01a162e1-5b04-708d-b034-8f69ae65178${index}`),
+      title:       TravelPlanTitle.parse(title),
+      destinationRegionIds: [RegionId.Kansai],
+      startDate,
+      endDate,
+      status:      TravelPlanStatus.Ready,
+      highlights:  [],
+      visits:      [],
     }))
     readSsrData.mockReturnValueOnce(plans)
 
     const app = createSSRApp(HomePage)
     registerTravelPlanRepository(app, {}, {
-        list: vi.fn(), create: vi.fn(), find: vi.fn(), rename: vi.fn(), update: vi.fn(),
+      list: vi.fn(), create: vi.fn(), find: vi.fn(), rename: vi.fn(), update: vi.fn(),
     })
 
     const html = await renderToString(app)
@@ -207,13 +207,13 @@ describe('Place 一覧の Empty / Pending / Error SSR', () => {
 describe('LoadingOverlay の初期 SSR', () => {
   it.each([true, false])('active=%s の初期HTMLと操作解除slotが一致する', async (active) => {
     const app = createSSRApp(defineComponent({
-        setup: () => () => h(LoadingOverlay, { active, fullScreen: true }, {
-            default: (slot: { readonly interactionReleased: boolean, readonly ownsReleasedModalFocus: () => boolean }) =>
+      setup: () => () => h(LoadingOverlay, { active, fullScreen: true }, {
+        default: (slot: { readonly interactionReleased: boolean, readonly ownsReleasedModalFocus: () => boolean }) =>
               h('button', {
-                  'data-released':        String(slot.interactionReleased),
-                  'data-own-modal-focus': String(slot.ownsReleasedModalFocus()),
+                'data-released':        String(slot.interactionReleased),
+                'data-own-modal-focus': String(slot.ownsReleasedModalFocus()),
               }, '対象ボタン'),
-        }),
+      }),
     }))
     const html = await renderToString(app)
     expect(html).toContain(`data-released="${String(!active)}"`)

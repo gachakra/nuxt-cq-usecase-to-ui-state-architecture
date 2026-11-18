@@ -7,15 +7,15 @@ import { ButtonVariant } from '~/ui/parts/ButtonVariant'
  * Execution や多重実行 policy は所有しない。
  */
 withDefaults(defineProps<{
-    busy?: boolean
-    disabled?: boolean
-    type?: 'button' | 'submit'
-    variant?: ButtonVariant
+  busy?: boolean
+  disabled?: boolean
+  type?: 'button' | 'submit'
+  variant?: ButtonVariant
 }>(), {
-    busy:     false,
-    disabled: false,
-    type:     'button',
-    variant:  ButtonVariant.Primary,
+  busy:     false,
+  disabled: false,
+  type:     'button',
+  variant:  ButtonVariant.Primary,
 })
 </script>
 

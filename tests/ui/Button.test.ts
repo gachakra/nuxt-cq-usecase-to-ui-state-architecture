@@ -33,10 +33,10 @@ describe('Button', () => {
     const click = vi.fn()
     const submit = vi.fn()
     const wrapper = mount(defineComponent({
-        components: { Button },
-        props:      { busy: Boolean },
-        setup:      () => ({ click, submit }),
-        template:   '<form @submit.prevent="submit"><Button type="submit" :busy="busy" @click="click">送信</Button></form>',
+      components: { Button },
+      props:      { busy: Boolean },
+      setup:      () => ({ click, submit }),
+      template:   '<form @submit.prevent="submit"><Button type="submit" :busy="busy" @click="click">送信</Button></form>',
     }), { attachTo: document.body })
     wrapper.get('button').element.click()
     expect(click).toHaveBeenCalledOnce()

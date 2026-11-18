@@ -19,14 +19,14 @@ import { isKeyboardClick } from '~/ui/support/interaction/isKeyboardClick'
  * 取得失敗からの Retry は Page が所有し、この入力 Component は通信操作を公開しない。
  */
 const props = defineProps<{
-    modelValue: readonly TravelPlanVisitInput[]
-    places:     readonly Place[]
-    canEdit:    boolean
+  modelValue: readonly TravelPlanVisitInput[]
+  places:     readonly Place[]
+  canEdit:    boolean
 }>()
 
 const emit = defineEmits<{
-    'update:modelValue': [value: TravelPlanVisitInput[]]
-    visitAdded: []
+  'update:modelValue': [value: TravelPlanVisitInput[]]
+  visitAdded: []
 }>()
 
 

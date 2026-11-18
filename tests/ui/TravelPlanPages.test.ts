@@ -68,10 +68,10 @@ interface TestAsyncDataState {
 }
 
 const { nuxtApp, queries, readHydratedState, route } = vi.hoisted(() => ({
-    nuxtApp:           { isHydrating: false },
-    queries:           new Map<string, TestAsyncDataState>(),
-    readHydratedState: vi.fn<(key: string) => string | undefined>(),
-    route:             { params: { id: '01a162e1-5b04-708d-b034-8f69ae651789' }, query: {} as LocationQuery },
+  nuxtApp:           { isHydrating: false },
+  queries:           new Map<string, TestAsyncDataState>(),
+  readHydratedState: vi.fn<(key: string) => string | undefined>(),
+  route:             { params: { id: '01a162e1-5b04-708d-b034-8f69ae651789' }, query: {} as LocationQuery },
 }))
 
 // 同じ Nuxt app 内の Query cache を代替する。same key は failure / data を含む state を再利用する。
@@ -82,79 +82,79 @@ vi.mock('#imports', async () => {
   const { computed, shallowRef } = await import('vue')
 
   return {
-      $fetch:         vi.fn(),
-      useHead:        vi.fn(),
-      definePageMeta: vi.fn(),
-      navigateTo:     vi.fn(async () => undefined),
-      useRoute:       vi.fn(() => route),
-      useRouter:      vi.fn(() => ({ replace: vi.fn() })),
-      useNuxtApp:     () => nuxtApp,
-      useState:       vi.fn((key: string, init: () => string) => {
-        const state = sharedState.get(key)
-        if (state) {
-          return state
-        }
-        const created = shallowRef(readHydratedState(key) ?? init())
-        sharedState.set(key, created)
-        return created
-      }),
-      useAsyncData:   vi.fn((
-          key: string,
-          handler: () => Promise<unknown>,
-          options: { immediate?: boolean },
-      ) => {
-        const existing = queries.get(key)
-        if (existing !== undefined) {
-          return existing
-        }
-
-        const data = shallowRef<unknown>()
-        const error = shallowRef<Error>()
-        const status = shallowRef<TestAsyncDataState['status']['value']>('idle')
-        let currentRequest: Promise<void> | undefined
-        const execute = (): Promise<void> => {
-          status.value = 'pending'
-          const request = handler()
-              .then((result) => {
-                if (currentRequest !== request) return
-                data.value = result
-                error.value = undefined
-                status.value = 'success'
-              })
-              .catch((thrown) => {
-                if (currentRequest !== request) return
-                error.value = thrown as Error
-                data.value = undefined
-                status.value = 'error'
-              })
-              .finally(() => {
-                if (currentRequest === request) currentRequest = undefined
-              })
-          currentRequest = request
-          return request
-        }
-        const state: TestAsyncDataState = {
-            clear() {
-              currentRequest = undefined
-              data.value = undefined
-              error.value = undefined
-              status.value = 'idle'
-            },
-            data,
-            error,
-            execute,
-            pending: computed(() => status.value === 'pending'),
-            refresh: execute,
-            status,
-        }
-        queries.set(key, state)
-
-        if (options.immediate) {
-          queueMicrotask(() => { void execute() })
-        }
-
+    $fetch:         vi.fn(),
+    useHead:        vi.fn(),
+    definePageMeta: vi.fn(),
+    navigateTo:     vi.fn(async () => undefined),
+    useRoute:       vi.fn(() => route),
+    useRouter:      vi.fn(() => ({ replace: vi.fn() })),
+    useNuxtApp:     () => nuxtApp,
+    useState:       vi.fn((key: string, init: () => string) => {
+      const state = sharedState.get(key)
+      if (state) {
         return state
-      }),
+      }
+      const created = shallowRef(readHydratedState(key) ?? init())
+      sharedState.set(key, created)
+      return created
+    }),
+    useAsyncData:   vi.fn((
+        key: string,
+        handler: () => Promise<unknown>,
+        options: { immediate?: boolean },
+    ) => {
+      const existing = queries.get(key)
+      if (existing !== undefined) {
+        return existing
+      }
+
+      const data = shallowRef<unknown>()
+      const error = shallowRef<Error>()
+      const status = shallowRef<TestAsyncDataState['status']['value']>('idle')
+      let currentRequest: Promise<void> | undefined
+      const execute = (): Promise<void> => {
+        status.value = 'pending'
+        const request = handler()
+            .then((result) => {
+              if (currentRequest !== request) return
+              data.value = result
+              error.value = undefined
+              status.value = 'success'
+            })
+            .catch((thrown) => {
+              if (currentRequest !== request) return
+              error.value = thrown as Error
+              data.value = undefined
+              status.value = 'error'
+            })
+            .finally(() => {
+              if (currentRequest === request) currentRequest = undefined
+            })
+        currentRequest = request
+        return request
+      }
+      const state: TestAsyncDataState = {
+        clear() {
+          currentRequest = undefined
+          data.value = undefined
+          error.value = undefined
+          status.value = 'idle'
+        },
+        data,
+        error,
+        execute,
+        pending: computed(() => status.value === 'pending'),
+        refresh: execute,
+        status,
+      }
+      queries.set(key, state)
+
+      if (options.immediate) {
+        queueMicrotask(() => { void execute() })
+      }
+
+      return state
+    }),
   }
 })
 
@@ -183,54 +183,54 @@ beforeEach(() => {
   route.params.id = '01a162e1-5b04-708d-b034-8f69ae651789'
   route.query = {}
   stored = TravelPlan.create({
-      destinationRegionIds: [RegionId.Kansai],
-      endDate:     '2026-11-03',
-      highlights:  ['景色を楽しむ'],
-      visits:      [],
-      id:          TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651789'),
-      startDate:   '2026-11-01',
-      status:      TravelPlanStatus.Draft,
-      title:       TravelPlanTitle.parse('初期のプラン'),
+    destinationRegionIds: [RegionId.Kansai],
+    endDate:     '2026-11-03',
+    highlights:  ['景色を楽しむ'],
+    visits:      [],
+    id:          TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651789'),
+    startDate:   '2026-11-01',
+    status:      TravelPlanStatus.Draft,
+    title:       TravelPlanTitle.parse('初期のプラン'),
   })
   repository = {
-      list:   vi.fn(async () => [TravelPlan.create(stored)]),
-      create: vi.fn(async (content, placeIds) => TravelPlan.create({
-          ...stored,
-          ...content,
-          visits: placeIds.map(placeId => ({ id: TravelPlanVisitId.parse(placeId), travelPlanId: stored.id, placeId }))
+    list:   vi.fn(async () => [TravelPlan.create(stored)]),
+    create: vi.fn(async (content, placeIds) => TravelPlan.create({
+      ...stored,
+      ...content,
+      visits: placeIds.map(placeId => ({ id: TravelPlanVisitId.parse(placeId), travelPlanId: stored.id, placeId }))
+    })),
+    find:   vi.fn(async id => TravelPlan.createWithPlaces({
+      ...stored,
+      id,
+      visits: (storedVisits.get(id) ?? []).map(visit => ({
+        ...visit,
+        place: places.find(place => place.id === visit.placeId)!,
       })),
-      find:   vi.fn(async id => TravelPlan.createWithPlaces({
-          ...stored,
-          id,
-          visits: (storedVisits.get(id) ?? []).map(visit => ({
-              ...visit,
-              place: places.find(place => place.id === visit.placeId)!,
-          })),
-      })),
-      rename: vi.fn(),
-      update: vi.fn(async (
-          _id,
-          content,
-          inputs
-      ) => {
-        const visits = inputs.map(input => ({ id: input.id ?? TravelPlanVisitId.parse(input.placeId), travelPlanId: stored.id, placeId: input.placeId }))
-        storedVisits.set(stored.id, visits)
-        stored = TravelPlan.create({ ...content, id: stored.id, status: stored.status, visits })
-        return TravelPlan.create(stored)
-      }),
+    })),
+    rename: vi.fn(),
+    update: vi.fn(async (
+        _id,
+        content,
+        inputs
+    ) => {
+      const visits = inputs.map(input => ({ id: input.id ?? TravelPlanVisitId.parse(input.placeId), travelPlanId: stored.id, placeId: input.placeId }))
+      storedVisits.set(stored.id, visits)
+      stored = TravelPlan.create({ ...content, id: stored.id, status: stored.status, visits })
+      return TravelPlan.create(stored)
+    }),
   }
   storedVisits = new Map()
   placeRepository = { list: vi.fn(async () => places) }
   visitRepository = {
-      remove: vi.fn(async (planId, visitId) => {
-        storedVisits.set(planId, (storedVisits.get(planId) ?? []).filter(visit => visit.id !== visitId))
-      }),
-      list:   vi.fn(async planId => [...(storedVisits.get(planId) ?? [])]),
-      add:    vi.fn(async (travelPlanId, placeId) => {
-        const visit = { id: TravelPlanVisitId.parse(placeId), travelPlanId, placeId }
-        storedVisits.set(travelPlanId, [...(storedVisits.get(travelPlanId) ?? []), visit])
-        return visit
-      }),
+    remove: vi.fn(async (planId, visitId) => {
+      storedVisits.set(planId, (storedVisits.get(planId) ?? []).filter(visit => visit.id !== visitId))
+    }),
+    list:   vi.fn(async planId => [...(storedVisits.get(planId) ?? [])]),
+    add:    vi.fn(async (travelPlanId, placeId) => {
+      const visit = { id: TravelPlanVisitId.parse(placeId), travelPlanId, placeId }
+      storedVisits.set(travelPlanId, [...(storedVisits.get(travelPlanId) ?? []), visit])
+      return visit
+    }),
   }
 })
 
@@ -250,30 +250,30 @@ afterEach(() => {
 function mountPage(page: Component, router?: Router): VueWrapper {
 
   const wrapper = mount(page, {
-      global: {
-          plugins: [{
-              install(app: App) {
-                Toast.register(app, notifications)
-                registerTracking(app, { record: recordTracking })
-                registerTravelPlanRepository(
-                    app,
-                    {},
-                    repository,
-                )
-                registerPlaceRepository(
-                    app,
-                    {},
-                    placeRepository,
-                )
-                registerTravelPlanVisitRepository(
-                    app,
-                    {},
-                    visitRepository,
-                )
-              },
-          }, ...(router ? [router] : [])],
-          stubs:   router ? {} : { RouterLink: RouterLinkStub },
-      },
+    global: {
+      plugins: [{
+        install(app: App) {
+          Toast.register(app, notifications)
+          registerTracking(app, { record: recordTracking })
+          registerTravelPlanRepository(
+              app,
+              {},
+              repository,
+          )
+          registerPlaceRepository(
+              app,
+              {},
+              placeRepository,
+          )
+          registerTravelPlanVisitRepository(
+              app,
+              {},
+              visitRepository,
+          )
+        },
+      }, ...(router ? [router] : [])],
+      stubs:   router ? {} : { RouterLink: RouterLinkStub },
+    },
   })
   pages.push(wrapper)
   return wrapper
@@ -458,35 +458,35 @@ describe('Home', () => {
   it('旅行中を終了日順・同じ終了日は取得順で優先し、一覧は全件を表示する', async () => {
     vi.setSystemTime(new Date('2026-11-01T15:00:00Z'))
     const ended = TravelPlan.create({
-        ...stored,
-        id:        TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651788'),
-        startDate: '2026-10-30',
-        endDate:   '2026-11-01',
+      ...stored,
+      id:        TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651788'),
+      startDate: '2026-10-30',
+      endDate:   '2026-11-01',
     })
     const tiedEarlier = TravelPlan.create({
-        ...stored,
-        id:        TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651792'),
-        title:     TravelPlanTitle.parse('同じ終了日で取得順が先のプラン'),
-        startDate: '2026-10-30',
+      ...stored,
+      id:        TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651792'),
+      title:     TravelPlanTitle.parse('同じ終了日で取得順が先のプラン'),
+      startDate: '2026-10-30',
     })
     const tiedLater = TravelPlan.create({
-        ...stored,
-        title:     TravelPlanTitle.parse('同じ終了日で取得順が後のプラン'),
-        startDate: '2026-10-31',
+      ...stored,
+      title:     TravelPlanTitle.parse('同じ終了日で取得順が後のプラン'),
+      startDate: '2026-10-31',
     })
     const endingToday = TravelPlan.create({
-        ...stored,
-        id:          TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651790'),
-        title:       TravelPlanTitle.parse('今日で終わるプラン'),
-        endDate:     '2026-11-02',
-        destinationRegionIds: [RegionId.Kansai, RegionId.Chugoku],
-        status:      TravelPlanStatus.Ready,
+      ...stored,
+      id:          TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651790'),
+      title:       TravelPlanTitle.parse('今日で終わるプラン'),
+      endDate:     '2026-11-02',
+      destinationRegionIds: [RegionId.Kansai, RegionId.Chugoku],
+      status:      TravelPlanStatus.Ready,
     })
     const upcoming = TravelPlan.create({
-        ...stored,
-        id:        TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651791'),
-        title:     TravelPlanTitle.parse('明日のプラン'),
-        startDate: '2026-11-03',
+      ...stored,
+      id:        TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651791'),
+      title:     TravelPlanTitle.parse('明日のプラン'),
+      startDate: '2026-11-03',
     })
     const plans = [ended, tiedEarlier, tiedLater, endingToday, upcoming]
     vi.mocked(repository.list).mockResolvedValue(plans)
@@ -499,8 +499,8 @@ describe('Home', () => {
     expect(list.findAllComponents(TravelPlanListCard).map(card => card.props('plan'))).toEqual(plans)
     const firstCard = home.getComponent(TravelPlanListCard)
     expect(firstCard.getComponent(RouterLinkStub).props('to')).toEqual({
-        name:   RouteName.TravelPlanDetail,
-        params: { id: endingToday.id },
+      name:   RouteName.TravelPlanDetail,
+      params: { id: endingToday.id },
     })
     expect(firstCard.findAll('time').map(date => date.attributes('datetime'))).toEqual([endingToday.startDate, endingToday.endDate])
     expect(firstCard.text()).toContain('関西・中国')
@@ -511,10 +511,10 @@ describe('Home', () => {
     expect(repository.list).toHaveBeenCalledTimes(2)
     expect(repository.find).not.toHaveBeenCalled()
     expect(useAsyncData).toHaveBeenCalledWith('travel-plan:home-preview', expect.any(Function), {
-        deep:      false,
-        immediate: true,
-        lazy:      true,
-        server:    true,
+      deep:      false,
+      immediate: true,
+      lazy:      true,
+      server:    true,
     })
   })
 
@@ -522,21 +522,21 @@ describe('Home', () => {
     vi.setSystemTime(new Date('2026-11-01T15:00:00Z'))
     const startingToday = TravelPlan.create({ ...stored, startDate: '2026-11-02' })
     const nextDate = TravelPlan.create({
-        ...stored,
-        id:        TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651791'),
-        startDate: '2026-11-03',
-        endDate:   '2026-11-05',
+      ...stored,
+      id:        TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651791'),
+      startDate: '2026-11-03',
+      endDate:   '2026-11-05',
     })
     const nextDateHigherId = TravelPlan.create({
-        ...nextDate,
-        id:      TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651792'),
-        endDate: '2026-11-03',
+      ...nextDate,
+      id:      TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651792'),
+      endDate: '2026-11-03',
     })
     const laterDate = TravelPlan.create({
-        ...nextDate,
-        id:        TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651790'),
-        startDate: '2026-11-04',
-        endDate:   '2026-11-04',
+      ...nextDate,
+      id:        TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651790'),
+      startDate: '2026-11-04',
+      endDate:   '2026-11-04',
     })
     vi.mocked(repository.list).mockResolvedValueOnce([startingToday, nextDate, nextDateHigherId, laterDate])
 
@@ -575,9 +575,9 @@ describe('Home', () => {
     vi.setSystemTime(new Date('2026-11-01T15:00:00Z'))
     const ended = TravelPlan.create({ ...stored, endDate: '2026-11-01' })
     const upcoming = TravelPlan.create({
-        ...stored,
-        id:        TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651790'),
-        startDate: '2026-11-03',
+      ...stored,
+      id:        TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651790'),
+      startDate: '2026-11-03',
     })
     vi.mocked(repository.list).mockResolvedValueOnce([ended, upcoming])
 
@@ -647,13 +647,13 @@ describe('Home', () => {
 describe('TOP から Create への地域選択', () => {
   it('確定した地域だけを順に渡し、SPA の戻る操作で地域選択を復元する', async () => {
     const router = createRouter({
-        history: createMemoryHistory(),
-        routes:  [
-          { path: '/', name: RouteName.Home, component: HomePage },
-          { path: '/travel-plans/new', name: RouteName.TravelPlanCreate, component: CreatePage },
-          { path: '/travel-plans', name: RouteName.TravelPlanList, component: ListPage },
-          { path: '/travel-plans/:id', name: RouteName.TravelPlanDetail, component: DetailPage },
-        ],
+      history: createMemoryHistory(),
+      routes:  [
+        { path: '/', name: RouteName.Home, component: HomePage },
+        { path: '/travel-plans/new', name: RouteName.TravelPlanCreate, component: CreatePage },
+        { path: '/travel-plans', name: RouteName.TravelPlanList, component: ListPage },
+        { path: '/travel-plans/:id', name: RouteName.TravelPlanDetail, component: DetailPage },
+      ],
     })
     await router.push({ name: RouteName.Home })
     vi.mocked(useRoute).mockImplementation(useVueRoute)
@@ -755,14 +755,14 @@ describe('TOP から Create への地域選択', () => {
     const candidates = () => page.get('[aria-labelledby="create-destination-candidate-label"]').findAll('button')
     expect(candidates()).toHaveLength(8)
     expect(input.dispatchEvent(new KeyboardEvent('keydown', {
-        key: 'Enter', bubbles: true, cancelable: true, isComposing: true,
+      key: 'Enter', bubbles: true, cancelable: true, isComposing: true,
     }))).toBe(true)
 
     input.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }))
     await flushPromises()
     expect(candidates().map(button => button.text())).toEqual(['中国'])
     expect(input.dispatchEvent(new KeyboardEvent('keydown', {
-        key: 'Enter', bubbles: true, cancelable: true,
+      key: 'Enter', bubbles: true, cancelable: true,
     }))).toBe(false)
     expect(repository.create).not.toHaveBeenCalled()
 
@@ -805,28 +805,28 @@ describe('TOP から Create への地域選択', () => {
 describe('TravelPlan List / Create Page', () => {
   it.each([
     {
-        label:          'Plan List',
-        component:      ListPage,
-        refreshLabel:   '旅行プラン一覧を更新',
-        visibleContent: () => stored.title,
-        loadingLabel:   LoadingLabel.TravelPlanFetch,
-        defer() {
-          const pending = Promise.withResolvers<readonly TravelPlan[]>()
-          vi.mocked(repository.list).mockReturnValueOnce(pending.promise)
-          return () => pending.resolve([TravelPlan.create(stored)])
-        },
+      label:          'Plan List',
+      component:      ListPage,
+      refreshLabel:   '旅行プラン一覧を更新',
+      visibleContent: () => stored.title,
+      loadingLabel:   LoadingLabel.TravelPlanFetch,
+      defer() {
+        const pending = Promise.withResolvers<readonly TravelPlan[]>()
+        vi.mocked(repository.list).mockReturnValueOnce(pending.promise)
+        return () => pending.resolve([TravelPlan.create(stored)])
+      },
     },
     {
-        label:          'Place List',
-        component:      PlacePage,
-        refreshLabel:   '場所の一覧を更新',
-        visibleContent: () => places[0]!.name,
-        loadingLabel:   LoadingLabel.PlaceFetch,
-        defer() {
-          const pending = Promise.withResolvers<readonly Place[]>()
-          vi.mocked(placeRepository.list).mockReturnValueOnce(pending.promise)
-          return () => pending.resolve(places)
-        },
+      label:          'Place List',
+      component:      PlacePage,
+      refreshLabel:   '場所の一覧を更新',
+      visibleContent: () => places[0]!.name,
+      loadingLabel:   LoadingLabel.PlaceFetch,
+      defer() {
+        const pending = Promise.withResolvers<readonly Place[]>()
+        vi.mocked(placeRepository.list).mockReturnValueOnce(pending.promise)
+        return () => pending.resolve(places)
+      },
     },
   ])('$label は取得済み data の refresh 中も全画面 modal で操作を止め、完了後に解除する', async ({
     component,
@@ -915,8 +915,8 @@ describe('TravelPlan List / Create Page', () => {
     expect(page.find('[role="alert"]').exists()).toBe(false)
     expect(page.text()).toContain(stored.title)
     expect(page.findAllComponents(RouterLinkStub).map(link => link.props('to'))).toContainEqual({
-        name:   'travel-plan-detail',
-        params: { id: stored.id }
+      name:   'travel-plan-detail',
+      params: { id: stored.id }
     })
     expect(repository.list).toHaveBeenCalledTimes(2)
     expect(repository.find).not.toHaveBeenCalled()
@@ -1105,7 +1105,7 @@ describe('Create / Edit の native Form semantics', () => {
       completion.resolve(TravelPlan.createWithPlaces({ ...stored, visits: [] }))
       await flushPromises()
       expect(navigateTo).toHaveBeenCalledExactlyOnceWith({
-          name: RouteName.TravelPlanDetail, params: { id: stored.id },
+        name: RouteName.TravelPlanDetail, params: { id: stored.id },
       })
     }
     finally {
@@ -1349,11 +1349,11 @@ describe('Place 一覧と Detail の Visit composition', () => {
     expect(page.get('dialog').text()).toBe(mutationLabel)
 
     const oldSnapshot = TravelPlan.createWithPlaces({
-        ...stored,
-        visits: (storedVisits.get(stored.id) ?? []).map(visit => ({
-            ...visit,
-            place: places.find(place => place.id === visit.placeId)!
-        })),
+      ...stored,
+      visits: (storedVisits.get(stored.id) ?? []).map(visit => ({
+        ...visit,
+        place: places.find(place => place.id === visit.placeId)!
+      })),
     })
     const oldGet = Promise.withResolvers<TravelPlanWithPlaces>()
     vi.mocked(repository.find).mockReturnValueOnce(oldGet.promise)
@@ -1371,8 +1371,8 @@ describe('Place 一覧と Detail の Visit composition', () => {
 
     const query = queries.get(`travel-plan:detail:${stored.id}`)!
     expect((query.data.value as TravelPlanWithPlaces).visits).toEqual(operation === 'add' ? [{
-        ...visit,
-        place: places[0]
+      ...visit,
+      place: places[0]
     }] : [])
     expect(page.find('[aria-label="訪問予定"]').exists()).toBe(operation === 'add')
     if (operation === 'add') expect(page.get('[aria-label="訪問予定"]').text()).toContain('清水寺')
@@ -1929,8 +1929,8 @@ describe('TravelPlan の実ページにおける取得・編集 lifecycle', () =
     expect(detail.find('form.edit-form').exists()).toBe(false)
     expect(detail.find('form.visit-form').exists()).toBe(true)
     expect(detail.findAllComponents(RouterLinkStub).find(link => link.props('to').name === RouteName.TravelPlanEdit)!.props('to')).toEqual({
-        name:   'travel-plan-edit',
-        params: { id: '01a162e1-5b04-708d-b034-8f69ae651789' }
+      name:   'travel-plan-edit',
+      params: { id: '01a162e1-5b04-708d-b034-8f69ae651789' }
     })
 
     vi.mocked(repository.find).mockRejectedValueOnce(new Error('Edit の取得失敗'))
@@ -2094,8 +2094,8 @@ describe('TravelPlan の実ページにおける取得・編集 lifecycle', () =
     expect(stored.title).toBe('保存したプラン')
     expect(notifications.success).toHaveBeenCalledExactlyOnceWith('保存しました。')
     expect(navigateTo).toHaveBeenCalledExactlyOnceWith({
-        name:   'travel-plan-detail',
-        params: { id: stored.id },
+      name:   'travel-plan-detail',
+      params: { id: stored.id },
     })
     expect(repository.find).toHaveBeenCalledOnce()
     expect(page.get('form.edit-form > fieldset').attributes('disabled')).toBeDefined()
@@ -2120,8 +2120,8 @@ describe('TravelPlan の実ページにおける取得・編集 lifecycle', () =
     await edit.get('form.edit-form').trigger('submit')
     await flushPromises()
     expect(navigateTo).toHaveBeenCalledExactlyOnceWith({
-        name:   'travel-plan-detail',
-        params: { id: stored.id },
+      name:   'travel-plan-detail',
+      params: { id: stored.id },
     })
 
     // navigateTo は stub。遷移先 Page の取得と Retry を個別に mount して検証する。
@@ -2209,16 +2209,16 @@ describe('TravelPlan の実ページにおける取得・編集 lifecycle', () =
 
   it.each([
     {
-        selector:  '#edit-start-date',
-        value:     '2026-11-05',
-        startDate: '2026-11-03',
-        endDate:   '2026-11-05',
+      selector:  '#edit-start-date',
+      value:     '2026-11-05',
+      startDate: '2026-11-03',
+      endDate:   '2026-11-05',
     },
     {
-        selector:  '#edit-end-date',
-        value:     '2026-10-30',
-        startDate: '2026-10-30',
-        endDate:   '2026-11-01',
+      selector:  '#edit-end-date',
+      value:     '2026-10-30',
+      startDate: '2026-10-30',
+      endDate:   '2026-11-01',
     },
   ])('$selector の最新 v-model 値を change で交換し、確定前の直接 submit は抑止する', async (dates) => {
     const page = mountPage(EditPage)
@@ -2269,39 +2269,39 @@ describe('TravelPlan の実ページにおける取得・編集 lifecycle', () =
 
   it.each([
     {
-        selector:  '#edit-start-date',
-        value:     '2026-11-03',
-        startDate: '2026-11-03',
-        endDate:   '2026-11-03',
-        valid:     true,
+      selector:  '#edit-start-date',
+      value:     '2026-11-03',
+      startDate: '2026-11-03',
+      endDate:   '2026-11-03',
+      valid:     true,
     },
     {
-        selector:  '#edit-end-date',
-        value:     '2026-11-02',
-        startDate: '2026-11-01',
-        endDate:   '2026-11-02',
-        valid:     true,
+      selector:  '#edit-end-date',
+      value:     '2026-11-02',
+      startDate: '2026-11-01',
+      endDate:   '2026-11-02',
+      valid:     true,
     },
     {
-        selector:  '#edit-start-date',
-        value:     '',
-        startDate: '',
-        endDate:   '2026-11-03',
-        valid:     false,
+      selector:  '#edit-start-date',
+      value:     '',
+      startDate: '',
+      endDate:   '2026-11-03',
+      valid:     false,
     },
     {
-        selector:  '#edit-end-date',
-        value:     '',
-        startDate: '2026-11-01',
-        endDate:   '',
-        valid:     false,
+      selector:  '#edit-end-date',
+      value:     '',
+      startDate: '2026-11-01',
+      endDate:   '',
+      valid:     false,
     },
     {
-        selector:  '#edit-end-date',
-        value:     'invalid',
-        startDate: '2026-11-01',
-        endDate:   '',
-        valid:     false,
+      selector:  '#edit-end-date',
+      value:     'invalid',
+      startDate: '2026-11-01',
+      endDate:   '',
+      valid:     false,
     },
   ])('同日・昇順・空欄・不正な入力 $selector = $value を change で交換しない', async (dates) => {
     const page = mountPage(EditPage)
@@ -2335,10 +2335,10 @@ describe('行削除後の Keyboard Focus と Pointer 非奪取', () => {
 
   function currentDetails(): TravelPlanWithPlaces {
     return TravelPlan.createWithPlaces({
-        ...stored,
-        visits: (storedVisits.get(stored.id) ?? []).map(visit => ({
-            ...visit, place: focusPlaces.find(place => place.id === visit.placeId)!,
-        })),
+      ...stored,
+      visits: (storedVisits.get(stored.id) ?? []).map(visit => ({
+        ...visit, place: focusPlaces.find(place => place.id === visit.placeId)!,
+      })),
     })
   }
 
@@ -2357,7 +2357,7 @@ describe('行削除後の Keyboard Focus と Pointer 非奪取', () => {
     }
     else if (flow.mode !== 'create') {
       storedVisits.set(stored.id, focusPlaces.slice(0, count).map(place => ({
-          id: TravelPlanVisitId.parse(place.id), travelPlanId: stored.id, placeId: place.id,
+        id: TravelPlanVisitId.parse(place.id), travelPlanId: stored.id, placeId: place.id,
       })))
     }
 

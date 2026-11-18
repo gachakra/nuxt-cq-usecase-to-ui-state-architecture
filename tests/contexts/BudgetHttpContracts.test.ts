@@ -50,12 +50,12 @@ const log = vi.spyOn(Loggers, 'error').mockImplementation(() => {})
 const placeId = PlaceStore.list()[0]!.id
 const money = (value: number) => ({ value, currency: 'JPY' as const })
 const createPlan = () => TravelPlanStore.create({
-    plan_title:         'HTTP budget',
-    destination_region_ids: ['kansai' as const],
-    start_date:         '2027-01-01',
-    end_date:           '2027-01-03',
-    highlights:         [],
-    place_ids_to_visit: [placeId],
+  plan_title:         'HTTP budget',
+  destination_region_ids: ['kansai' as const],
+  start_date:         '2027-01-01',
+  end_date:           '2027-01-03',
+  highlights:         [],
+  place_ids_to_visit: [placeId],
 })
 const budgetPath = (id: string) => `/api/travel-plans/${id}/budget`
 const estimatePath = (id: string) => `/api/travel-plans/${id}/cost-estimates`
@@ -107,12 +107,12 @@ function resolveUseCases() {
       budgetHttpApi
   )
   return app.runWithContext(() => ({
-      create:     useCostEstimateCreateUseCase(),
-      update:     useCostEstimateUpdateUseCase(),
-      remove:     useCostEstimateRemoveUseCase(),
-      limit:      useBudgetLimitSetUseCase(),
-      find:       useBudgetOverviewFindUseCase(),
-      secondFind: useBudgetOverviewFindUseCase(),
+    create:     useCostEstimateCreateUseCase(),
+    update:     useCostEstimateUpdateUseCase(),
+    remove:     useCostEstimateRemoveUseCase(),
+    limit:      useBudgetLimitSetUseCase(),
+    find:       useBudgetOverviewFindUseCase(),
+    secondFind: useBudgetOverviewFindUseCase(),
   }))
 }
 

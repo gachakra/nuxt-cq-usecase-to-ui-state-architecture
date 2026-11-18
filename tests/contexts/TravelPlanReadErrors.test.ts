@@ -9,16 +9,16 @@ import { HttpApiError } from '~/support/Http/errors/HttpApiError'
 
 describe.each([
   {
-      operation:          'Find',
-      ErrorType:          TravelPlanFindUseCaseError,
-      unexpectedMessage:  '旅行プランの読み込みに失敗しました。',
-      unavailableMessage: '現在、旅行プランを読み込めません。少し時間をおいてお試しください。',
+    operation:          'Find',
+    ErrorType:          TravelPlanFindUseCaseError,
+    unexpectedMessage:  '旅行プランの読み込みに失敗しました。',
+    unavailableMessage: '現在、旅行プランを読み込めません。少し時間をおいてお試しください。',
   },
   {
-      operation:          'List',
-      ErrorType:          TravelPlanListUseCaseError,
-      unexpectedMessage:  '旅行プランの一覧取得に失敗しました。',
-      unavailableMessage: '現在、一覧を読み込めません。少し時間をおいてお試しください。',
+    operation:          'List',
+    ErrorType:          TravelPlanListUseCaseError,
+    unexpectedMessage:  '旅行プランの一覧取得に失敗しました。',
+    unavailableMessage: '現在、一覧を読み込めません。少し時間をおいてお試しください。',
   },
 ])('$operation の Application Error', ({ ErrorType, unexpectedMessage, unavailableMessage }) => {
   it('不正 Response の分類と cause / trace を保持し、JSON を介して安全な情報だけを UI へ渡す', () => {
@@ -32,9 +32,9 @@ describe.each([
     expect(repositoryError.cause).toBe(original)
     expect(serialized).not.toContain('private response body')
     expect(UiError.from(JSON.parse(serialized))).toMatchObject({
-        code:        'INVALID_TRAVEL_PLAN_DATA',
-        traceId:     'trace-read',
-        userMessage: '旅行プランのデータを正しく読み込めませんでした。',
+      code:        'INVALID_TRAVEL_PLAN_DATA',
+      traceId:     'trace-read',
+      userMessage: '旅行プランのデータを正しく読み込めませんでした。',
     })
   })
 
@@ -45,9 +45,9 @@ describe.each([
 
     expect(failure.cause).toBe(repositoryError)
     expect(UiError.from(failure)).toMatchObject({
-        code:        'TRAVEL_PLAN_UNAVAILABLE',
-        traceId:     'trace-unavailable',
-        userMessage: unavailableMessage,
+      code:        'TRAVEL_PLAN_UNAVAILABLE',
+      traceId:     'trace-unavailable',
+      userMessage: unavailableMessage,
     })
   })
 
@@ -57,9 +57,9 @@ describe.each([
 
     expect(failure.cause).toBe(original)
     expect(UiError.from(failure)).toMatchObject({
-        code:        'UNEXPECTED',
-        traceId:     'trace-unexpected',
-        userMessage: unexpectedMessage,
+      code:        'UNEXPECTED',
+      traceId:     'trace-unexpected',
+      userMessage: unexpectedMessage,
     })
   })
 })
@@ -71,8 +71,8 @@ it('Find は対象なしの共通定義を参照し、原因と trace を保持�
 
   expect(failure.cause).toBe(repositoryError)
   expect(UiError.from(failure)).toMatchObject({
-      code:        'TRAVEL_PLAN_NOT_FOUND',
-      traceId:     'trace-missing',
-      userMessage: '対象の旅行プランが見つかりません。',
+    code:        'TRAVEL_PLAN_NOT_FOUND',
+    traceId:     'trace-missing',
+    userMessage: '対象の旅行プランが見つかりません。',
   })
 })

@@ -26,8 +26,8 @@ export interface Toast {
 const key: InjectionKey<Toast> = Symbol('Toast')
 // 通知 state を持たないため、SSR request 間で結果や副作用を共有しない。
 const serverToast: Toast = {
-    success() {},
-    error() {},
+  success() {},
+  error() {},
 }
 
 /**
@@ -36,26 +36,26 @@ const serverToast: Toast = {
  * browser app の配線ミスを黙って隠さず、未登録は native Error で検出する。
  */
 export const Toast = {
-    register(app: App, adapter: Toast): void {
-      app.provide(key, adapter)
-    },
+  register(app: App, adapter: Toast): void {
+    app.provide(key, adapter)
+  },
 
-    /**
-     * Component setup 等、Vue の有効な injection context で current app の API を取得する。
-     * 非同期 completion 内では再取得せず、setup で取得した API を利用する。
-     * SSR の provider 未登録は正常系だが、context 外の inject warning は隠さない。
-     */
-    use(): Toast {
+  /**
+   * Component setup 等、Vue の有効な injection context で current app の API を取得する。
+   * 非同期 completion 内では再取得せず、setup で取得した API を利用する。
+   * SSR の provider 未登録は正常系だが、context 外の inject warning は隠さない。
+   */
+  use(): Toast {
 
-      const toast = inject(key, undefined)
-      if (toast !== undefined) {
-        return toast
-      }
+    const toast = inject(key, undefined)
+    if (toast !== undefined) {
+      return toast
+    }
 
-      if (import.meta.server) {
-        return serverToast
-      }
+    if (import.meta.server) {
+      return serverToast
+    }
 
-      throw new Error('Toast provider is not registered in the client app.')
-    },
+    throw new Error('Toast provider is not registered in the client app.')
+  },
 }

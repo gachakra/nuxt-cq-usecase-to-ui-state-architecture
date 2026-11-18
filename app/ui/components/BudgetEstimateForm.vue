@@ -13,21 +13,21 @@ import { ButtonVariant } from '~/ui/parts/ButtonVariant'
 const form = defineModel<CostEstimateForm>({ required: true })
 
 const props = defineProps<{
-    headingId:              string
-    descriptionId?:         string
-    editing?:               boolean
-    visits:                 readonly TravelPlanVisitWithPlace[]
-    hasVisitSnapshot:       boolean
-    hasHistoricalSelection: boolean
-    canEdit:                boolean
-    canSave:                boolean
-    hasInput:               boolean
-    canCancel:              boolean
+  headingId:              string
+  descriptionId?:         string
+  editing?:               boolean
+  visits:                 readonly TravelPlanVisitWithPlace[]
+  hasVisitSnapshot:       boolean
+  hasHistoricalSelection: boolean
+  canEdit:                boolean
+  canSave:                boolean
+  hasInput:               boolean
+  canCancel:              boolean
 }>()
 
 const emit = defineEmits<{
-    submit: [event: SubmitEvent]
-    cancel: [event: MouseEvent]
+  submit: [event: SubmitEvent]
+  cancel: [event: MouseEvent]
 }>()
 
 // 取得失敗や候補から消えた選択は、一覧を取り直すまで Form に残す。

@@ -13,9 +13,9 @@ import { isKeyboardClick } from '~/ui/support/interaction/isKeyboardClick'
 /* ===== Inputs ===== */
 
 const props = withDefaults(defineProps<{
-    id: string
-    modelValue: readonly RegionId[]
-    disabled?: boolean
+  id: string
+  modelValue: readonly RegionId[]
+  disabled?: boolean
 }>(), { disabled: false })
 
 const emit = defineEmits<{ 'update:modelValue': [RegionId[]] }>()

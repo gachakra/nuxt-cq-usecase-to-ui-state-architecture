@@ -21,9 +21,9 @@ export abstract class RepositoryError<Code extends string = string> extends AppE
       cause: unknown
   ) {
     super({
-        message,
-        cause,
-        traceId: Errors.extractTraceId(cause),
+      message,
+      cause,
+      traceId: Errors.extractTraceId(cause),
     })
     this.code = code
   }

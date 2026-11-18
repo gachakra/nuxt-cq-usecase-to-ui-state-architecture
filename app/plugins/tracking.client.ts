@@ -7,8 +7,8 @@ import { TrackingInMemoryAdapter } from '~/contexts/Analytics/kernel/Tracking/in
 import { registerTracking } from '~/contexts/Analytics/kernel/Tracking/useTracking'
 
 const TrackingAdapterMode = {
-    InMemory: 'in-memory',
-    Gtm:      'gtm',
+  InMemory: 'in-memory',
+  Gtm:      'gtm',
 } as const
 
 /**
@@ -31,10 +31,10 @@ export default defineNuxtPlugin((nuxtApp) => {
     // Getter / Setter / push の失敗は createTracking() の no-throw 境界で隔離される。
     // GTM が監視する既存配列は置換せず、Script も読み込まない。
     const dataLayer: GtmDataLayer = {
-        push(message) {
-          const target: GtmDataLayer = (gtmWindow.dataLayer ??= [])
-          return target.push(message)
-        },
+      push(message) {
+        const target: GtmDataLayer = (gtmWindow.dataLayer ??= [])
+        return target.push(message)
+      },
     }
 
     adapter = new TrackingGtmAdapter(

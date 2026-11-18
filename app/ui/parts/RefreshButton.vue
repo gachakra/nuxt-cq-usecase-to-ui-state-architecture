@@ -8,9 +8,9 @@ import { ButtonVariant } from '~/ui/parts/ButtonVariant'
  * Query / Command や再取得の対象・順序は所有しない。
  */
 withDefaults(defineProps<{
-    label: string
-    disabled?: boolean
-    busy?: boolean
+  label: string
+  disabled?: boolean
+  busy?: boolean
 }>(), { disabled: false, busy: false })
 
 const emit = defineEmits<{ click: [] }>()

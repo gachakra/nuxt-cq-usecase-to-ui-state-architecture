@@ -14,12 +14,12 @@ export default defineEventHandler((event) => {
   const result = TravelPlanVisitStore.remove(planId, visitId)
   if (result !== TravelPlanVisitRemoveResult.Removed) {
     throw createTracedHttpError(event, {
-        subject:       'TravelPlanVisit',
-        code:          TravelPlanVisitHttpErrorCode.PlanNotFound,
-        error:         new Error(`Visit could not be removed: ${result}.`),
-        publicMessage: 'The requested plan was not found.',
-        statusCode:    404,
-        statusMessage: 'Visit target not found',
+      subject:       'TravelPlanVisit',
+      code:          TravelPlanVisitHttpErrorCode.PlanNotFound,
+      error:         new Error(`Visit could not be removed: ${result}.`),
+      publicMessage: 'The requested plan was not found.',
+      statusCode:    404,
+      statusMessage: 'Visit target not found',
     })
   }
   return sendNoContent(event)

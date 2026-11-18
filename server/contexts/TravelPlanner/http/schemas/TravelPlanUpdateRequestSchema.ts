@@ -9,26 +9,26 @@ import { DestinationRegionIdsSchema } from './DestinationRegionIdsSchema'
  * Create の Place 配列と混同せず、description null と visits [] は明示的な全体置換値。
  */
 export const TravelPlanUpdateRequestSchema = z.object({
-    plan_title:             z.string().min(1).max(80),
-    destination_region_ids: DestinationRegionIdsSchema,
-    start_date:             z.iso.date(),
-    end_date:               z.iso.date(),
-    description:            z.string().nullable(),
-    highlights:             z.array(z.string().min(1)),
-    visits:                 z.array(z.object({
-        id:       TravelPlanVisitIdSchema.optional(),
-        place_id: PlaceIdSchema,
-    }).strict())
-        .refine(visits => new Set(visits.map(visit => visit.place_id)).size === visits.length, 'Duplicate places are not allowed.')
-        .refine(visits => {
-          const ids = visits.flatMap(visit => visit.id === undefined ? [] : [visit.id])
-          return new Set(ids).size === ids.length
-        }, 'Duplicate visit IDs are not allowed.'),
+  plan_title:             z.string().min(1).max(80),
+  destination_region_ids: DestinationRegionIdsSchema,
+  start_date:             z.iso.date(),
+  end_date:               z.iso.date(),
+  description:            z.string().nullable(),
+  highlights:             z.array(z.string().min(1)),
+  visits:                 z.array(z.object({
+    id:       TravelPlanVisitIdSchema.optional(),
+    place_id: PlaceIdSchema,
+  }).strict())
+      .refine(visits => new Set(visits.map(visit => visit.place_id)).size === visits.length, 'Duplicate places are not allowed.')
+      .refine(visits => {
+        const ids = visits.flatMap(visit => visit.id === undefined ? [] : [visit.id])
+        return new Set(ids).size === ids.length
+      }, 'Duplicate visit IDs are not allowed.'),
 })
     .strict()
     .refine(value => value.start_date <= value.end_date, {
-        message: 'End date must not precede start date.',
-        path:    ['end_date'],
+      message: 'End date must not precede start date.',
+      path:    ['end_date'],
     })
 
 /**

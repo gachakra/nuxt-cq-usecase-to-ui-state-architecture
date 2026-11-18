@@ -80,11 +80,11 @@ export function sessionIdentity(meta) {
   const role = meta.agent_role ?? spawn?.agent_role ?? null;
   const nickname = meta.agent_nickname ?? spawn?.agent_nickname ?? null;
   return {
-      id, root_session_id:        declaredRoot ?? (kind === 'root' ? id : null),
-      parent_thread_id:           parent,
-      kind, role:                 typeof role === 'string' && role ? role : null,
-      nickname:                   typeof nickname === 'string' && nickname ? nickname : null,
-      inherited_history_possible: Boolean(meta.forked_from_id || meta.subagent_history_start_ordinal != null),
+    id, root_session_id:        declaredRoot ?? (kind === 'root' ? id : null),
+    parent_thread_id:           parent,
+    kind, role:                 typeof role === 'string' && role ? role : null,
+    nickname:                   typeof nickname === 'string' && nickname ? nickname : null,
+    inherited_history_possible: Boolean(meta.forked_from_id || meta.subagent_history_start_ordinal != null),
   };
 }
 
@@ -138,25 +138,25 @@ function localDay(iso, formatter) {
 
 function phaseBucket() {
   return {
-      total:        zeroUsage(), attributed_root_total: zeroUsage(),
-      usage_events: 0, session_usage: new Map(),
-      root_ids:     new Set(), subagent_ids: new Set(), unknown_lineage_ids: new Set()
+    total:        zeroUsage(), attributed_root_total: zeroUsage(),
+    usage_events: 0, session_usage: new Map(),
+    root_ids:     new Set(), subagent_ids: new Set(), unknown_lineage_ids: new Set()
   };
 }
 
 function finishPhase(phase) {
   return {
-      total:             phase.total, attributed_root_total: phase.attributed_root_total,
-      usage_events:      phase.usage_events,
-      observed_sessions: phase.session_usage.size,
-      observed_roots:    phase.root_ids.size, observed_subagents: phase.subagent_ids.size,
-      unknown_lineage:   phase.unknown_lineage_ids.size,
-      // Unknown-lineage usage remains in total, but is excluded from per-root
-      // normalization so unknown sessions cannot inflate a known root's average.
-      tokens_per_observed_root: phase.root_ids.size
+    total:             phase.total, attributed_root_total: phase.attributed_root_total,
+    usage_events:      phase.usage_events,
+    observed_sessions: phase.session_usage.size,
+    observed_roots:    phase.root_ids.size, observed_subagents: phase.subagent_ids.size,
+    unknown_lineage:   phase.unknown_lineage_ids.size,
+    // Unknown-lineage usage remains in total, but is excluded from per-root
+    // normalization so unknown sessions cannot inflate a known root's average.
+    tokens_per_observed_root: phase.root_ids.size
                                   ? {
-                                      input_tokens:  Math.round(phase.attributed_root_total.input_tokens / phase.root_ids.size),
-                                      output_tokens: Math.round(phase.attributed_root_total.output_tokens / phase.root_ids.size)
+                                    input_tokens:  Math.round(phase.attributed_root_total.input_tokens / phase.root_ids.size),
+                                    output_tokens: Math.round(phase.attributed_root_total.output_tokens / phase.root_ids.size)
                                   }
                                   : null
   };
@@ -172,16 +172,16 @@ export async function collectCodexUsage({
 }) {
 
   const formatter = new Intl.DateTimeFormat('en-US', {
-      timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit',
+    timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit',
   });
   const cutoff = cutoverAt ? Date.parse(cutoverAt) : null;
   const result = {
-      matched_sessions:        0, matched_usage_events: 0,
-      by_day:                  {}, by_local_day: {}, total: zeroUsage(),
-      checked_session_files:   0, invalid_lines: 0, skipped_missing_cwd: 0,
-      duplicate_session_files: 0, skipped_inherited_events: 0,
-      sessions:                [], root_groups: [], unattributed: { total: zeroUsage(), sessions: [] },
-      comparison:              null, timezone, cutover_at: cutoverAt
+    matched_sessions:        0, matched_usage_events: 0,
+    by_day:                  {}, by_local_day: {}, total: zeroUsage(),
+    checked_session_files:   0, invalid_lines: 0, skipped_missing_cwd: 0,
+    duplicate_session_files: 0, skipped_inherited_events: 0,
+    sessions:                [], root_groups: [], unattributed: { total: zeroUsage(), sessions: [] },
+    comparison:              null, timezone, cutover_at: cutoverAt
   };
   const files = [...rolloutFiles(join(codexHome, 'sessions')),
     ...rolloutFiles(join(codexHome, 'archived_sessions'))];
@@ -219,8 +219,8 @@ export async function collectCodexUsage({
           historyStart = Number.isSafeInteger(payload.subagent_history_start_ordinal)
               ? payload.subagent_history_start_ordinal : null;
           session = {
-              ...identity, total:   zeroUsage(), by_day: {},
-              matched_usage_events: 0, first_usage_at: null, last_usage_at: null
+            ...identity, total:   zeroUsage(), by_day: {},
+            matched_usage_events: 0, first_usage_at: null, last_usage_at: null
           };
           result.sessions.push(session);
         }
@@ -295,9 +295,9 @@ export async function collectCodexUsage({
       continue;
     }
     if (!groups.has(groupId)) groups.set(groupId, {
-        root_session_id: groupId,
-        total:           zeroUsage(), root_sessions: 0, subagent_sessions: 0,
-        unknown_roles:   0, roles: {}, sessions: []
+      root_session_id: groupId,
+      total:           zeroUsage(), root_sessions: 0, subagent_sessions: 0,
+      unknown_roles:   0, roles: {}, sessions: []
     });
     const group = groups.get(groupId);
     mergeUsage(group.total, session.total);
@@ -315,7 +315,7 @@ export async function collectCodexUsage({
   result.sessions.sort((a, b) =>
       b.total.input_tokens + b.total.output_tokens - a.total.input_tokens - a.total.output_tokens);
   if (cutoff !== null) result.comparison = {
-      baseline: finishPhase(phases.baseline), pilot: finishPhase(phases.pilot),
+    baseline: finishPhase(phases.baseline), pilot: finishPhase(phases.pilot),
   };
   result.activity = activity.finish();
   return result;

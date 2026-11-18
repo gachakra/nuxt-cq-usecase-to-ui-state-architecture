@@ -10,11 +10,11 @@ type FiniteNumber = number & { readonly [finiteNumber]: true }
  * 数値の検査を行う domain-agnostic utility。単位や用途ごとの範囲制約は呼び出し側が所有する。
  */
 export const Numbers = {
-    /**
-     * 値が有限の number かを判定する。0 / 負数 / 小数も許容する。
-     * NaN / ±Infinity と number 以外は false。数値文字列や boxed Number の変換は行わない。
-     */
-    isFinite(value: unknown): value is FiniteNumber {
-      return typeof value === 'number' && Number.isFinite(value)
-    },
+  /**
+   * 値が有限の number かを判定する。0 / 負数 / 小数も許容する。
+   * NaN / ±Infinity と number 以外は false。数値文字列や boxed Number の変換は行わない。
+   */
+  isFinite(value: unknown): value is FiniteNumber {
+    return typeof value === 'number' && Number.isFinite(value)
+  },
 } as const

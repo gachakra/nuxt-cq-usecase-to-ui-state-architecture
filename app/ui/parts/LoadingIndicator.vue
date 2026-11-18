@@ -8,11 +8,11 @@
  * License: licenses/epic-spinners-MIT.txt
  */
 withDefaults(defineProps<{
-    size?: number
-    animationDuration?: number
+  size?: number
+  animationDuration?: number
 }>(), {
-    size:              70,
-    animationDuration: 1200,
+  size:              70,
+  animationDuration: 1200,
 })
 </script>
 

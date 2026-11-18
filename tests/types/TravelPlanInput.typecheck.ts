@@ -2,12 +2,12 @@ import type { TravelPlanInput } from '../../app/contexts/TravelPlanner/kernel/Tr
 
 // 全 Content 保存は省略 / 明示 undefined のどちらも説明なしとして受理する。
 const basicInformation = {
-    destinationRegionIds: ['shikoku'],
-    endDate:         '2026-10-14',
-    highlights:      [],
-    placeIdsToVisit: [],
-    startDate:       '2026-10-11',
-    title:           '秋の旅',
+  destinationRegionIds: ['shikoku'],
+  endDate:         '2026-10-14',
+  highlights:      [],
+  placeIdsToVisit: [],
+  startDate:       '2026-10-11',
+  title:           '秋の旅',
 } as const
 
 const absent: TravelPlanInput = basicInformation

@@ -26,15 +26,15 @@ export class UiError extends AppError {
   private constructor(
       userMessage: string,
       options: {
-          readonly cause?: unknown
-          readonly code?: string
-          readonly traceId?: TraceId
+        readonly cause?: unknown
+        readonly code?: string
+        readonly traceId?: TraceId
       } = {},
   ) {
     super({
-        cause:   options.cause,
-        message: userMessage,
-        traceId: options.traceId,
+      cause:   options.cause,
+      message: userMessage,
+      traceId: options.traceId,
     })
     this.code = options.code
     this.userMessage = userMessage
@@ -57,9 +57,9 @@ export class UiError extends AppError {
       return new UiError(
           error.userMessage,
           {
-              cause:   error,
-              code:    error.code,
-              traceId: error.traceId,
+            cause:   error,
+            code:    error.code,
+            traceId: error.traceId,
           },
       )
     }
@@ -70,9 +70,9 @@ export class UiError extends AppError {
       return new UiError(
           payload.userMessage,
           {
-              cause:   error,
-              code:    payload.code,
-              traceId: payload.traceId,
+            cause:   error,
+            code:    payload.code,
+            traceId: payload.traceId,
           },
       )
     }

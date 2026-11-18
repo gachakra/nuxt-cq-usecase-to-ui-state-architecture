@@ -13,8 +13,8 @@ import { UiError } from '~/framework/error/UiError'
 import { Loggers } from '~/support/Logging/Loggers'
 
 const { hydratedSnapshots, hydratedErrors } = vi.hoisted(() => ({
-    hydratedSnapshots: new Map<string, unknown>(),
-    hydratedErrors:    new Map<string, Error>(),
+  hydratedSnapshots: new Map<string, unknown>(),
+  hydratedErrors:    new Map<string, Error>(),
 }))
 
 // AsyncData の境界だけを代替し、presence 判定は実際の factory が返す API を観測する。
@@ -23,49 +23,49 @@ vi.mock('#imports', async () => {
   const { computed, shallowRef } = await import('vue')
 
   return {
-      useAsyncData: vi.fn((
-          key: string,
-          handler: () => Promise<unknown>,
-          options: { immediate: boolean },
-      ) => {
-        const hydrated = hydratedSnapshots.has(key)
-        const data = shallowRef(hydratedSnapshots.get(key))
-        const error = shallowRef<Error | undefined>(hydratedErrors.get(key))
-        const status = shallowRef<'idle' | 'pending' | 'success' | 'error'>(error.value ? 'error' : hydrated ? 'success' : 'idle')
-        const execute = async () => {
-          status.value = 'pending'
-          try {
-            data.value = await handler()
-            error.value = undefined
-            status.value = 'success'
-          }
-          catch (thrown) {
-            error.value = thrown as Error
-            data.value = undefined
-            status.value = 'error'
-          }
+    useAsyncData: vi.fn((
+        key: string,
+        handler: () => Promise<unknown>,
+        options: { immediate: boolean },
+    ) => {
+      const hydrated = hydratedSnapshots.has(key)
+      const data = shallowRef(hydratedSnapshots.get(key))
+      const error = shallowRef<Error | undefined>(hydratedErrors.get(key))
+      const status = shallowRef<'idle' | 'pending' | 'success' | 'error'>(error.value ? 'error' : hydrated ? 'success' : 'idle')
+      const execute = async () => {
+        status.value = 'pending'
+        try {
+          data.value = await handler()
+          error.value = undefined
+          status.value = 'success'
         }
+        catch (thrown) {
+          error.value = thrown as Error
+          data.value = undefined
+          status.value = 'error'
+        }
+      }
 
-        if (options.immediate
+      if (options.immediate
           && !hydrated
           && !error.value) {
-          void execute()
-        }
+        void execute()
+      }
 
-        return {
-            clear() {
-              data.value = undefined
-              error.value = undefined
-              status.value = 'idle'
-            },
-            data,
-            error,
-            execute,
-            pending: computed(() => status.value === 'pending'),
-            refresh: execute,
-            status,
-        }
-      }),
+      return {
+        clear() {
+          data.value = undefined
+          error.value = undefined
+          status.value = 'idle'
+        },
+        data,
+        error,
+        execute,
+        pending: computed(() => status.value === 'pending'),
+        refresh: execute,
+        status,
+      }
+    }),
   }
 })
 
@@ -197,22 +197,22 @@ describe.each(['standalone', 'method'] as const)('Query observation (%s)', (api)
     const useCase = { execute: vi.fn(async () => output) }
     const serverForm = ref('')
     const app = createSSRApp(defineComponent({
-        setup() {
+      setup() {
 
-          const query = createQueryExecution(
-              'ssr',
-              useCase,
+        const query = createQueryExecution(
+            'ssr',
+            useCase,
             () => undefined,
             { initial: 'manual' },
-          )
-          observe(query, {
-              onDataUpdated: data => {
-                serverForm.value = data.title
-              }
-          })
-          onServerPrefetch(() => query.execute())
-          return () => h('input', { value: serverForm.value })
-        },
+        )
+        observe(query, {
+          onDataUpdated: data => {
+            serverForm.value = data.title
+          }
+        })
+        onServerPrefetch(() => query.execute())
+        return () => h('input', { value: serverForm.value })
+      },
     }))
 
     const html = await renderToString(app)
@@ -227,9 +227,9 @@ describe.each(['standalone', 'method'] as const)('Query observation (%s)', (api)
         () => undefined,
     )
     const stop = observe(query, {
-        onDataUpdated: data => {
-          browserForm.value = data.title
-        }
+      onDataUpdated: data => {
+        browserForm.value = data.title
+      }
     })
     expect(browserForm.value).toBe(serverForm.value)
     expect(useCase.execute).toHaveBeenCalledTimes(1)
@@ -239,10 +239,10 @@ describe.each(['standalone', 'method'] as const)('Query observation (%s)', (api)
   it('observes a safe hydrated error immediately and stops data and error together', () => {
     hydratedSnapshots.set('error', null)
     const payload = JSON.parse(JSON.stringify({
-        type:        'use-case-error',
-        code:        'QUERY_FAILED',
-        userMessage: '読み込みに失敗しました。',
-        traceId:     'trace-query',
+      type:        'use-case-error',
+      code:        'QUERY_FAILED',
+      userMessage: '読み込みに失敗しました。',
+      traceId:     'trace-query',
     }))
     const error = createError({ data: payload, message: 'internal message' })
     hydratedErrors.set('error', error)

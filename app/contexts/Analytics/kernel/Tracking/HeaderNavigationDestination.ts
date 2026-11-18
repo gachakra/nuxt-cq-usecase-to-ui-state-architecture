@@ -3,9 +3,9 @@
  * URLやRouteNameに依存せず、ブランドロゴやページ固有のリンクは対象に含めない。
  */
 export const HeaderNavigationDestination = {
-    Home:           'home',
-    TravelPlanList: 'travelPlanList',
-    PlaceList:      'placeList',
+  Home:           'home',
+  TravelPlanList: 'travelPlanList',
+  PlaceList:      'placeList',
 } as const
 
 export type HeaderNavigationDestination =

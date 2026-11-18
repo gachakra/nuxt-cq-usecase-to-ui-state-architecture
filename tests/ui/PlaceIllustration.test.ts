@@ -30,18 +30,18 @@ const planId = TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651789')
 
 function planWithVisits(...placeIds: PlaceId[]): TravelPlan {
   return TravelPlan.create({
-      id:                   planId,
-      title:                TravelPlanTitle.parse('秋の旅'),
-      destinationRegionIds: [RegionId.Kansai, RegionId.Chugoku],
-      startDate:            '2026-10-11',
-      endDate:              '2026-10-14',
-      status:               TravelPlanStatus.Ready,
-      highlights:           [],
-      visits:               placeIds.map((placeId, index) => ({
-          id:           TravelPlanVisitId.parse(`01a162e1-5b04-708d-b034-8f69ae65178${index}`),
-          placeId,
-          travelPlanId: planId,
-      })),
+    id:                   planId,
+    title:                TravelPlanTitle.parse('秋の旅'),
+    destinationRegionIds: [RegionId.Kansai, RegionId.Chugoku],
+    startDate:            '2026-10-11',
+    endDate:              '2026-10-14',
+    status:               TravelPlanStatus.Ready,
+    highlights:           [],
+    visits:               placeIds.map((placeId, index) => ({
+      id:           TravelPlanVisitId.parse(`01a162e1-5b04-708d-b034-8f69ae65178${index}`),
+      placeId,
+      travelPlanId: planId,
+    })),
   })
 }
 
@@ -74,8 +74,8 @@ describe('Spot と Plan Card の Illustration', () => {
     const kenrokuenId = seedId('004')
     const odori = seedId('005')
     const wrapper = mount(TravelPlanListCard, {
-        props:  { plan: planWithVisits(unassigned, kenrokuenId, odori) },
-        global: { stubs: { RouterLink: { template: '<a><slot/></a>' } } },
+      props:  { plan: planWithVisits(unassigned, kenrokuenId, odori) },
+      global: { stubs: { RouterLink: { template: '<a><slot/></a>' } } },
     })
 
     const cover = wrapper.get('img')

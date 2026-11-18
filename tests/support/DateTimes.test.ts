@@ -150,12 +150,12 @@ describe('DateTimes.differenceInUtcCalendarDays', () => {
 describe('DateTimes.formatYmd', () => {
 
   const options: Intl.DateTimeFormatOptions = {
-      timeZone:        'Asia/Tokyo',
-      calendar:        'gregory',
-      numberingSystem: 'latn',
-      year:            'numeric',
-      month:           '2-digit',
-      day:             '2-digit',
+    timeZone:        'Asia/Tokyo',
+    calendar:        'gregory',
+    numberingSystem: 'latn',
+    year:            'numeric',
+    month:           '2-digit',
+    day:             '2-digit',
   }
 
   it.each(['ja-JP', 'en-US'])('locale %s の表示順に依存せず YYYY-MM-DD に組み立てる', (locale) => {

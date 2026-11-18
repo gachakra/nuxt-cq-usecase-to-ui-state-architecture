@@ -12,15 +12,15 @@ export type CostEstimateId = string & { readonly [costEstimateIdBrand]: 'CostEst
  */
 export const CostEstimateId = {
 
-    isValid(value: unknown): value is CostEstimateId {
+  isValid(value: unknown): value is CostEstimateId {
 
-      return Uuids.isCanonicalV7(value)
-    },
+    return Uuids.isCanonicalV7(value)
+  },
 
-    parse(value: string): CostEstimateId {
-      if (!CostEstimateId.isValid(value)) {
-        throw new RangeError('Cost estimate ID must be a lowercase canonical UUID v7.')
-      }
-      return value
-    },
+  parse(value: string): CostEstimateId {
+    if (!CostEstimateId.isValid(value)) {
+      throw new RangeError('Cost estimate ID must be a lowercase canonical UUID v7.')
+    }
+    return value
+  },
 } as const

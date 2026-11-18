@@ -8,17 +8,17 @@ import { registerTracking, useTracking } from '~/contexts/Analytics/kernel/Track
 describe('Tracking SSR composition', () => {
   it('登録済みの記録先も SSR では使用せず、描画に副作用を起こさない', async () => {
     const app = createSSRApp({
-        setup() {
-          const tracking = useTracking()
-          tracking.planCreateRequested()
-          tracking.planCreateSucceeded()
-          tracking.planCreateVisitAdded()
-          tracking.headerNavigationClicked(HeaderNavigationDestination.Home)
-          tracking.headerNavigationClicked(HeaderNavigationDestination.TravelPlanList)
-          tracking.headerNavigationClicked(HeaderNavigationDestination.PlaceList)
-          tracking.placeListDataObserved()
-          return () => h('p', '旅行プランを作成')
-        },
+      setup() {
+        const tracking = useTracking()
+        tracking.planCreateRequested()
+        tracking.planCreateSucceeded()
+        tracking.planCreateVisitAdded()
+        tracking.headerNavigationClicked(HeaderNavigationDestination.Home)
+        tracking.headerNavigationClicked(HeaderNavigationDestination.TravelPlanList)
+        tracking.headerNavigationClicked(HeaderNavigationDestination.PlaceList)
+        tracking.placeListDataObserved()
+        return () => h('p', '旅行プランを作成')
+      },
     })
     const record = vi.fn()
     registerTracking(app, { record })

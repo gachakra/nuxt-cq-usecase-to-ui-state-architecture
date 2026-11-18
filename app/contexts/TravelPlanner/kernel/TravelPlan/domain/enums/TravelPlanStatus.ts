@@ -2,8 +2,8 @@
  * Lifecycle state currently supported by the TravelPlan prototype.
  */
 export const TravelPlanStatus = {
-    Draft: 'draft',
-    Ready: 'ready',
+  Draft: 'draft',
+  Ready: 'ready',
 } as const
 
 /**

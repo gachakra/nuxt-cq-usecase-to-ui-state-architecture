@@ -20,15 +20,15 @@ import BudgetPage from '~/ui/pages/travel-plans/[id]/budget.vue'
 import { Toast } from '~/ui/support/feedback/Toast'
 
 const { route, queryStates, operations } = vi.hoisted(() => ({
-    route:       { params: { id: '01a162e1-5b04-708d-b034-8f69ae651789' } },
-    queryStates: new Map(),
-    operations:  {
-        find:   vi.fn(),
-        create: vi.fn(),
-        update: vi.fn(),
-        remove: vi.fn(),
-        limit:  vi.fn(),
-    },
+  route:       { params: { id: '01a162e1-5b04-708d-b034-8f69ae651789' } },
+  queryStates: new Map(),
+  operations:  {
+    find:   vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
+    remove: vi.fn(),
+    limit:  vi.fn(),
+  },
 }))
 
 // Page の同期・入力保持を実際の Execution / watcher で検証する。
@@ -37,69 +37,69 @@ vi.mock('#imports', async () => {
   const { computed, shallowRef } = await import('vue')
 
   return {
-      useRoute:       () => route,
-      definePageMeta: vi.fn(),
-      useHead:        vi.fn(),
-      useAsyncData:   vi.fn((
-          key: string,
-          handler: () => Promise<unknown>,
-          options: { immediate: boolean }
-      ) => {
-        const data = shallowRef<unknown>()
-        const error = shallowRef<Error>()
-        const status = shallowRef('idle')
-        let revision = 0
-        const execute = async () => {
-          const request = ++revision
-          status.value = 'pending'
-          try {
-            const result = await handler()
-            if (request !== revision) return
-            data.value = result
-            error.value = undefined
-            status.value = 'success'
-          }
-          catch (thrown) {
-            if (request !== revision) return
-            data.value = undefined
-            error.value = thrown as Error
-            status.value = 'error'
-          }
+    useRoute:       () => route,
+    definePageMeta: vi.fn(),
+    useHead:        vi.fn(),
+    useAsyncData:   vi.fn((
+        key: string,
+        handler: () => Promise<unknown>,
+        options: { immediate: boolean }
+    ) => {
+      const data = shallowRef<unknown>()
+      const error = shallowRef<Error>()
+      const status = shallowRef('idle')
+      let revision = 0
+      const execute = async () => {
+        const request = ++revision
+        status.value = 'pending'
+        try {
+          const result = await handler()
+          if (request !== revision) return
+          data.value = result
+          error.value = undefined
+          status.value = 'success'
         }
-        const state = {
-            data,
-            error,
-            status,
-            pending: computed(() => status.value === 'pending'),
-            execute,
-            refresh: execute,
-            clear() {
-              revision++
-              data.value = undefined
-              error.value = undefined
-              status.value = 'idle'
-            },
+        catch (thrown) {
+          if (request !== revision) return
+          data.value = undefined
+          error.value = thrown as Error
+          status.value = 'error'
         }
-        queryStates.set(key, state)
-        if (options.immediate) queueMicrotask(() => { void execute() })
-        return state
-      }),
+      }
+      const state = {
+        data,
+        error,
+        status,
+        pending: computed(() => status.value === 'pending'),
+        execute,
+        refresh: execute,
+        clear() {
+          revision++
+          data.value = undefined
+          error.value = undefined
+          status.value = 'idle'
+        },
+      }
+      queryStates.set(key, state)
+      if (options.immediate) queueMicrotask(() => { void execute() })
+      return state
+    }),
   }
 })
 vi.mock('~/contexts/TravelPlanner/capabilities/Budgeting/usecases/useBudgetOverviewFindUseCase', () => ({
-    useBudgetOverviewFindUseCase: () => ({ execute: operations.find }),
+  useBudgetOverviewFindUseCase: () => ({ execute: operations.find }),
 }))
 vi.mock('~/contexts/TravelPlanner/capabilities/Budgeting/usecases/useBudgetLimitSetUseCase', () => ({
-    useBudgetLimitSetUseCase: () => ({ execute: operations.limit }),
+  useBudgetLimitSetUseCase: () => ({ execute: operations.limit }),
 }))
 vi.mock('~/contexts/TravelPlanner/kernel/CostEstimate/usecases/useCostEstimateCreateUseCase', () => ({
-    useCostEstimateCreateUseCase: () => ({ execute: operations.create }),
+  useCostEstimateCreateUseCase: () => ({ execute: operations.create }),
 }))
 vi.mock('~/contexts/TravelPlanner/kernel/CostEstimate/usecases/useCostEstimateUpdateUseCase', () => ({
-    useCostEstimateUpdateUseCase: () => ({ execute: operations.update }),
+  useCostEstimateUpdateUseCase: () => ({ execute: operations.update }),
 }))
 vi.mock('~/contexts/TravelPlanner/kernel/CostEstimate/usecases/useCostEstimateRemoveUseCase', () => ({
-    useCostEstimateRemoveUseCase: () => ({ execute: operations.remove }),
+  useCostEstimateRemoveUseCase: () => ({ execute: operations.remove }),
 }))
 
 const planId = TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651789')
@@ -119,20 +119,20 @@ beforeEach(() => {
   vi.spyOn(Loggers, 'debug').mockImplementation(() => undefined)
   vi.spyOn(Loggers, 'error').mockImplementation(() => undefined)
   snapshot = {
-      plan:             {
-          id:          planId,
-          title:       TravelPlanTitle.parse('京都の旅'),
-          destinationRegionIds: [RegionId.Kansai],
-          startDate:   '2026-11-01',
-          endDate:     '2026-11-03',
-          status:      TravelPlanStatus.Draft,
-          highlights:  [],
-          visits:      [{ id: visitId, travelPlanId: planId, placeId, place }],
-      },
-      setting:          { planId },
-      estimates:        [],
-      estimatedTotal:   Money.create(0),
-      historicalPlaces: [place],
+    plan:             {
+      id:          planId,
+      title:       TravelPlanTitle.parse('京都の旅'),
+      destinationRegionIds: [RegionId.Kansai],
+      startDate:   '2026-11-01',
+      endDate:     '2026-11-03',
+      status:      TravelPlanStatus.Draft,
+      highlights:  [],
+      visits:      [{ id: visitId, travelPlanId: planId, placeId, place }],
+    },
+    setting:          { planId },
+    estimates:        [],
+    estimatedTotal:   Money.create(0),
+    historicalPlaces: [place],
   }
   operations.find.mockImplementation(async () => snapshot)
   operations.create.mockImplementation(async input => ({ id: estimateId, ...input }))
@@ -149,14 +149,14 @@ afterEach(() => {
 
 async function mountPage(useRealOverlay = false): Promise<VueWrapper> {
   const page = mount(BudgetPage, {
-      attachTo: document.body,
-      global:   {
-          plugins: [{ install(app: App) { Toast.register(app, notifications) } }],
-          stubs:   {
-              RouterLink:     RouterLinkStub,
-              LoadingOverlay: useRealOverlay ? false : { template: '<div><slot /></div>' },
-          },
+    attachTo: document.body,
+    global:   {
+      plugins: [{ install(app: App) { Toast.register(app, notifications) } }],
+      stubs:   {
+        RouterLink:     RouterLinkStub,
+        LoadingOverlay: useRealOverlay ? false : { template: '<div><slot /></div>' },
       },
+    },
   })
   pages.push(page)
   await flushPromises()
@@ -433,7 +433,7 @@ describe('Budget Page', () => {
 
     expect(nativeSubmit).toHaveBeenCalledTimes(2)
     expect(operations.update).toHaveBeenCalledExactlyOnceWith(estimateId, {
-        name: '変更した交通費', amount: Money.create(650), visitId,
+      name: '変更した交通費', amount: Money.create(650), visitId,
     })
     expect(page.get<HTMLDialogElement>('dialog').element.open).toBe(true)
     expect(form.element.closest('[inert]')).not.toBeNull()
@@ -566,8 +566,8 @@ describe('Budget Page', () => {
   it('retains a removed Visit association while editing amount, then permits explicit unlink', async () => {
     const oldVisit = TravelPlanVisitId.parse('01a16700-0000-7000-8000-000000000004')
     snapshot = {
-        ...snapshot,
-        estimates: [{ id: estimateId, planId, name: '拝観料', amount: Money.create(500), visit: { id: oldVisit, placeId } }],
+      ...snapshot,
+      estimates: [{ id: estimateId, planId, name: '拝観料', amount: Money.create(500), visit: { id: oldVisit, placeId } }],
     }
     const page = await mountPage()
     expect(page.text()).toContain('清水寺（関連する訪問予定は削除済み）')
@@ -592,16 +592,16 @@ describe('Budget Page', () => {
 
   it('does not infer Place deletion from unavailable historical Place data', async () => {
     snapshot = {
-        ...snapshot,
-        historicalPlaces: [],
-        estimates:        [{ id: estimateId,
-            planId,
-            name:   '歴史的見積',
-            amount: Money.create(100),
-            visit:  {
-                id: TravelPlanVisitId.parse('01a16700-0000-7000-8000-000000000004'),
-                placeId,
-            } }],
+      ...snapshot,
+      historicalPlaces: [],
+      estimates:        [{ id: estimateId,
+        planId,
+        name:   '歴史的見積',
+        amount: Money.create(100),
+        visit:  {
+          id: TravelPlanVisitId.parse('01a16700-0000-7000-8000-000000000004'),
+          placeId,
+        } }],
     }
     const page = await mountPage()
     expect(page.text()).toContain('場所の情報を取得できません')
@@ -629,12 +629,12 @@ describe('Budget Page', () => {
 
   it('displays over-budget state and requires an explicit row confirmation before removing', async () => {
     snapshot = {
-        ...snapshot,
-        setting:        { planId, limit: Money.create(100) },
-        estimates:      [{ id: estimateId, planId, name: '宿泊費', amount: Money.create(500) }],
-        estimatedTotal: Money.create(500),
-        remaining:      { amount: -400, currency: 'JPY' },
-        isOverBudget:   true,
+      ...snapshot,
+      setting:        { planId, limit: Money.create(100) },
+      estimates:      [{ id: estimateId, planId, name: '宿泊費', amount: Money.create(500) }],
+      estimatedTotal: Money.create(500),
+      remaining:      { amount: -400, currency: 'JPY' },
+      isOverBudget:   true,
     }
     const page = await mountPage()
     expect(page.text()).toContain('上限超過額')

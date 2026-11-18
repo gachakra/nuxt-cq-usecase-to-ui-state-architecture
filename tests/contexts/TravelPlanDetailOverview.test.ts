@@ -8,15 +8,15 @@ import { TravelPlanTitle } from '~/contexts/TravelPlanner/kernel/TravelPlan/doma
 import { TravelPlanDetailOverview } from '~/contexts/TravelPlanner/kernel/TravelPlan/presentation/view-models/TravelPlanDetailOverview'
 
 const plan = TravelPlan.create({
-    id:          TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651789'),
-    title:       TravelPlanTitle.parse('海を歩く旅'),
-    destinationRegionIds: [RegionId.Okinawa, RegionId.Kyushu],
-    startDate:   '2026-11-03',
-    endDate:     '2026-11-07',
-    status:      TravelPlanStatus.Ready,
-    description: '海沿いを散歩する。',
-    highlights:  ['海岸散歩'],
-    visits:      [],
+  id:          TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651789'),
+  title:       TravelPlanTitle.parse('海を歩く旅'),
+  destinationRegionIds: [RegionId.Okinawa, RegionId.Kyushu],
+  startDate:   '2026-11-03',
+  endDate:     '2026-11-07',
+  status:      TravelPlanStatus.Ready,
+  description: '海沿いを散歩する。',
+  highlights:  ['海岸散歩'],
+  visits:      [],
 })
 
 describe('TravelPlanDetailOverview', () => {
@@ -24,12 +24,12 @@ describe('TravelPlanDetailOverview', () => {
     const overview = TravelPlanDetailOverview.from(plan)
 
     expect(overview).toMatchObject({
-        title:          plan.title,
-        destination:    '沖縄・九州',
-        startDateLabel: '2026-11-03',
-        endDateLabel:   '2026-11-07',
-        statusLabel:    '準備完了',
-        description:    plan.description,
+      title:          plan.title,
+      destination:    '沖縄・九州',
+      startDateLabel: '2026-11-03',
+      endDateLabel:   '2026-11-07',
+      statusLabel:    '準備完了',
+      description:    plan.description,
     })
     expect(overview.highlights).toEqual(plan.highlights)
     expect(overview.highlights).not.toBe(plan.highlights)
@@ -41,10 +41,10 @@ describe('TravelPlanDetailOverview', () => {
     const empty = TravelPlanDetailOverview.from(undefined)
     const another = TravelPlanDetailOverview.new()
     const acquired = TravelPlanDetailOverview.from(TravelPlan.create({
-        ...plan,
-        status:      TravelPlanStatus.Draft,
-        description: undefined,
-        highlights:  [],
+      ...plan,
+      status:      TravelPlanStatus.Draft,
+      description: undefined,
+      highlights:  [],
     }))
 
     expect(empty).toEqual(another)

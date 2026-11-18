@@ -8,7 +8,7 @@ import RemoveItemButton from '~/ui/parts/RemoveItemButton.vue'
 describe('RemoveItemButton', () => {
   it('対象を含むラベルを持つ native button として描画し、click だけを通知する', () => {
     const button = mount(RemoveItemButton, {
-        props: { label: 'ハイライト 1 を削除' },
+      props: { label: 'ハイライト 1 を削除' },
     })
 
     expect(button.element.tagName).toBe('BUTTON')
@@ -24,7 +24,7 @@ describe('RemoveItemButton', () => {
 
   it('disabled 中は native click と直接 dispatch のどちらも通知せず、解除後に再び通知する', async () => {
     const button = mount(RemoveItemButton, {
-        props: { label: '清水寺を訪問予定から削除', disabled: true },
+      props: { label: '清水寺を訪問予定から削除', disabled: true },
     })
 
     expect(button.element.disabled).toBe(true)
@@ -43,9 +43,9 @@ describe('RemoveItemButton', () => {
     const click = vi.fn()
     const submit = vi.fn()
     const wrapper = mount(defineComponent({
-        components: { RemoveItemButton },
-        setup:      () => ({ click, submit }),
-        template:   '<form @submit.prevent="submit"><RemoveItemButton label="ハイライト 1 を削除" @click="click" /></form>',
+      components: { RemoveItemButton },
+      setup:      () => ({ click, submit }),
+      template:   '<form @submit.prevent="submit"><RemoveItemButton label="ハイライト 1 を削除" @click="click" /></form>',
     }), { attachTo: document.body })
 
     const button = wrapper.get<HTMLButtonElement>('button')

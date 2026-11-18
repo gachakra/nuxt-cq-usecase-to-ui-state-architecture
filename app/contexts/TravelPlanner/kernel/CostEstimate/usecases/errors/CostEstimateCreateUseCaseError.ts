@@ -16,11 +16,11 @@ export class CostEstimateCreateUseCaseError extends UseCaseError {
       cause: unknown
   ) {
     super({
-        code,
-        userMessage,
-        message: 'CostEstimateCreate failed: ' + code,
-        cause,
-        traceId: Errors.extractTraceId(cause)
+      code,
+      userMessage,
+      message: 'CostEstimateCreate failed: ' + code,
+      cause,
+      traceId: Errors.extractTraceId(cause)
     })
   }
 

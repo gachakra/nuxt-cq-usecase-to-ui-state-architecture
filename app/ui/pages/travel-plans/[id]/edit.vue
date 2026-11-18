@@ -26,9 +26,9 @@ import TravelPlanVisitInput from '~/ui/components/TravelPlanVisitInput.vue'
 /* ===== Meta ===== */
 
 definePageMeta({
-    name:     'travel-plan-edit',
-    key:      route => `travel-plan:edit:${String(route.params.id)}`,
-    validate: route => TravelPlanId.isValid(route.params.id),
+  name:     'travel-plan-edit',
+  key:      route => `travel-plan:edit:${String(route.params.id)}`,
+  validate: route => TravelPlanId.isValid(route.params.id),
 })
 
 useHead({ title: '旅行プランを編集 — Michi' })
@@ -79,9 +79,9 @@ const isSaving = computed(() => planUpdateCommand.isPending.value)
 const isBusy = computed(() => isFetching.value || isSaving.value)
 
 const loadingLabel = useLoadingLabel({
-    TravelPlanSave:  [planUpdateCommand.isPending],
-    TravelPlanFetch: [planFindQuery.isPending],
-    PlaceFetch:      [placeListQuery.isPending],
+  TravelPlanSave:  [planUpdateCommand.isPending],
+  TravelPlanFetch: [planFindQuery.isPending],
+  PlaceFetch:      [placeListQuery.isPending],
 })
 
 // 取得 Query が成功し、編集元のプランを利用できる間だけ編集・保存を許す、この画面の UX policy。
@@ -138,44 +138,44 @@ const retryWithFocus = useKeyboardRetryFocus(() => loadingOverlay.value)
 /* ===== Synchronization / Reactions ===== */
 
 placeListQuery.watch({
-    onFailure(error) {
-      if (import.meta.client) {
-        toast.error(error)
-      }
-    },
+  onFailure(error) {
+    if (import.meta.client) {
+      toast.error(error)
+    }
+  },
 })
 
 planFindQuery.watch({
-    onDataUpdated(data) {
-      // 取得・初回失敗からの復旧で一度だけ初期化し、以降は未保存の入力を Form が所有する。
-      if (!formInitialized) {
-        form.value = TravelPlanContentForm.fromPlan(data)
-        formInitialized = true
-      }
-    },
-    onFailure(error) {
-      if (import.meta.client) {
-        toast.error(error)
-      }
-    },
+  onDataUpdated(data) {
+    // 取得・初回失敗からの復旧で一度だけ初期化し、以降は未保存の入力を Form が所有する。
+    if (!formInitialized) {
+      form.value = TravelPlanContentForm.fromPlan(data)
+      formInitialized = true
+    }
+  },
+  onFailure(error) {
+    if (import.meta.client) {
+      toast.error(error)
+    }
+  },
 })
 
 planUpdateCommand.watch({
-    onSuccess() {
-      toast.success('保存しました。')
+  onSuccess() {
+    toast.success('保存しました。')
 
-      if (import.meta.server) {
-        return
-      }
+    if (import.meta.server) {
+      return
+    }
 
-      // 保存後は詳細へ戻る。遷移完了までは Command の success state で再送を抑止する。
-      void navigateTo({ name: RouteName.TravelPlanDetail, params: { id: planId } })
-    },
-    onFailure(error) {
-      if (import.meta.client) {
-        toast.error(error)
-      }
-    },
+    // 保存後は詳細へ戻る。遷移完了までは Command の success state で再送を抑止する。
+    void navigateTo({ name: RouteName.TravelPlanDetail, params: { id: planId } })
+  },
+  onFailure(error) {
+    if (import.meta.client) {
+      toast.error(error)
+    }
+  },
 })
 
 

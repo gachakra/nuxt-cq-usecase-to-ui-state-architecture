@@ -26,21 +26,21 @@ import { HttpApiClient } from '~/support/Http/HttpApiClient'
 import { Loggers } from '~/support/Logging/Loggers'
 
 const body = {
-    plan_title:         '新しい旅行',
-    destination_region_ids: [RegionId.Kanto, RegionId.Chubu],
-    start_date:         '2027-04-01',
-    end_date:           '2027-04-02',
-    highlights:         [],
-    place_ids_to_visit: []
+  plan_title:         '新しい旅行',
+  destination_region_ids: [RegionId.Kanto, RegionId.Chubu],
+  start_date:         '2027-04-01',
+  end_date:           '2027-04-02',
+  highlights:         [],
+  place_ids_to_visit: []
 }
 const input: TravelPlanInput = {
-    description:     undefined,
-    title:           body.plan_title,
-    destinationRegionIds: body.destination_region_ids,
-    startDate:       body.start_date,
-    endDate:         body.end_date,
-    highlights:      [],
-    placeIdsToVisit: []
+  description:     undefined,
+  title:           body.plan_title,
+  destinationRegionIds: body.destination_region_ids,
+  startDate:       body.start_date,
+  endDate:         body.end_date,
+  highlights:      [],
+  placeIdsToVisit: []
 }
 let server: Server
 let baseURL: string
@@ -65,18 +65,18 @@ beforeAll(async () => {
   if (address === null || typeof address === 'string') throw new Error('Missing HTTP test address')
   baseURL = `http://127.0.0.1:${address.port}`
   repository = new TravelPlanHttpApi(new HttpApiClient((path, options) => $fetch(path, {
-      baseURL,
-      retry:   0,
-      method:  options.method,
-      body:    options.body === undefined ? undefined : JSON.stringify(options.body),
-      headers: { 'content-type': 'application/json' },
+    baseURL,
+    retry:   0,
+    method:  options.method,
+    body:    options.body === undefined ? undefined : JSON.stringify(options.body),
+    headers: { 'content-type': 'application/json' },
   })))
   const appWithDependencies = createSSRApp(defineComponent({
-      setup() {
-        createUseCase = useTravelPlanCreateUseCase()
-        listUseCase = useTravelPlanListUseCase()
-        return () => null
-      },
+    setup() {
+      createUseCase = useTravelPlanCreateUseCase()
+      listUseCase = useTravelPlanListUseCase()
+      return () => null
+    },
   }))
   registerTravelPlanRepository(
       appWithDependencies,
@@ -109,11 +109,11 @@ describe('UUID v7 Create / List の実 HTTP Vertical Slice', () => {
     expect(new Set(plans.map(plan => plan.id))).toEqual(new Set(Object.values(TravelPlanDemoIds)))
     expect(plans.every(plan => TravelPlanId.isValid(plan.id))).toBe(true)
     expect(Object.fromEntries(plans.map(plan => [plan.id, plan.destinationRegionIds]))).toEqual({
-        [TravelPlanDemoIds.Naoshima]: [RegionId.Shikoku],
-        [TravelPlanDemoIds.Kyoto]:    [RegionId.Kansai],
-        [TravelPlanDemoIds.Hokkaido]: [RegionId.Hokkaido],
-        [TravelPlanDemoIds.Kanazawa]: [RegionId.Chubu],
-        [TravelPlanDemoIds.Okinawa]:  [RegionId.Okinawa],
+      [TravelPlanDemoIds.Naoshima]: [RegionId.Shikoku],
+      [TravelPlanDemoIds.Kyoto]:    [RegionId.Kansai],
+      [TravelPlanDemoIds.Hokkaido]: [RegionId.Hokkaido],
+      [TravelPlanDemoIds.Kanazawa]: [RegionId.Chubu],
+      [TravelPlanDemoIds.Okinawa]:  [RegionId.Okinawa],
     })
     expect(plans.every(plan => plan.visits.length === 0)).toBe(true)
     const actualOrder = plans.map(plan => `${plan.startDate}:${plan.id}`)
@@ -150,7 +150,7 @@ describe('UUID v7 Create / List の実 HTTP Vertical Slice', () => {
   it('同時の POST でも、作成ごとに異なる ID を201で返し保存する', async () => {
     const before = TravelPlanStore.list().length
     const responses = await Promise.all(Array.from({ length: 10 }, () => $fetch.raw<{
-        id: string
+      id: string
     }>('/api/travel-plans', { baseURL, method: 'POST', body })))
     expect(responses.every(response => response.status === 201)).toBe(true)
     const ids = responses.map(response => response._data!.id)
@@ -177,8 +177,8 @@ describe('UUID v7 Create / List の実 HTTP Vertical Slice', () => {
   it.each(['demo', TravelPlanDemoIds.Naoshima.toUpperCase(), TravelPlanDemoIds.Naoshima.replace('-708d-', '-408d-')])('API は不正 ID %s を400、有効な未知 ID を404に分ける', async (id) => {
     await expect($fetch(`/api/travel-plans/${id}`, { baseURL, retry: 0 })).rejects.toMatchObject({ statusCode: 400 })
     await expect($fetch('/api/travel-plans/00000000-0000-7000-8000-000000000099', {
-        baseURL,
-        retry: 0
+      baseURL,
+      retry: 0
     })).rejects.toMatchObject({ statusCode: 404 })
   })
 

@@ -19,17 +19,17 @@ describe('UI feedback SSR boundary', () => {
     const warning = vi.fn()
     const render = () => {
       const app = createSSRApp({
-          setup() {
+        setup() {
 
-            const toast = Toast.use()
-            toast.success('SSR では通知しない')
-            toast.error(UiError.from(new Error('秘密')))
-            return () => h(
-                LoadingOverlay,
-                { active: true, fullScreen: true },
+          const toast = Toast.use()
+          toast.success('SSR では通知しない')
+          toast.error(UiError.from(new Error('秘密')))
+          return () => h(
+              LoadingOverlay,
+              { active: true, fullScreen: true },
               () => '画面'
-            )
-          },
+          )
+        },
       })
       app.config.warnHandler = warning
       return renderToString(app)
@@ -50,14 +50,14 @@ describe('UI feedback SSR boundary', () => {
     const warning = vi.fn()
     const render = (adapter?: Toast) => {
       const app = createSSRApp({
-          setup() {
+        setup() {
 
-            const toast = Toast.use()
-            if (adapter) expect(toast).toBe(adapter)
-            toast.success('SSR success')
-            toast.error(error)
-            return () => h('p', 'SSR')
-          },
+          const toast = Toast.use()
+          if (adapter) expect(toast).toBe(adapter)
+          toast.success('SSR success')
+          toast.error(error)
+          return () => h('p', 'SSR')
+        },
       })
       app.config.warnHandler = warning
       if (adapter) Toast.register(app, adapter)

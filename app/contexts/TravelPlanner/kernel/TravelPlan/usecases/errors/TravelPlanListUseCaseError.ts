@@ -11,9 +11,9 @@ import { Errors } from '~/support/Error/Errors'
  * 共通定義から選ぶ、一覧取得操作が公開する browser-safe な failure category。
  */
 export const TravelPlanListUseCaseErrorCode = {
-    InvalidData: TravelPlanUseCaseErrorDefinitions.InvalidData.code,
-    Unavailable: TravelPlanUseCaseErrorDefinitions.ListUnavailable.code,
-    Unexpected:  TravelPlanUseCaseErrorDefinitions.ListUnexpected.code,
+  InvalidData: TravelPlanUseCaseErrorDefinitions.InvalidData.code,
+  Unavailable: TravelPlanUseCaseErrorDefinitions.ListUnavailable.code,
+  Unexpected:  TravelPlanUseCaseErrorDefinitions.ListUnexpected.code,
 } as const
 
 /**
@@ -44,22 +44,22 @@ export class TravelPlanListUseCaseError extends UseCaseError<TravelPlanListUseCa
 
     if (error instanceof TravelPlanRepositoryError && error.code === TravelPlanRepositoryErrorCode.InvalidResponse) {
       return new TravelPlanListUseCaseError({
-          ...TravelPlanUseCaseErrorDefinitions.InvalidData,
-          cause: error,
-          traceId,
+        ...TravelPlanUseCaseErrorDefinitions.InvalidData,
+        cause: error,
+        traceId,
       })
     }
     if (error instanceof TravelPlanRepositoryError && error.code === TravelPlanRepositoryErrorCode.Unavailable) {
       return new TravelPlanListUseCaseError({
-          ...TravelPlanUseCaseErrorDefinitions.ListUnavailable,
-          cause: error,
-          traceId,
+        ...TravelPlanUseCaseErrorDefinitions.ListUnavailable,
+        cause: error,
+        traceId,
       })
     }
     return new TravelPlanListUseCaseError({
-        ...TravelPlanUseCaseErrorDefinitions.ListUnexpected,
-        cause: error,
-        traceId,
+      ...TravelPlanUseCaseErrorDefinitions.ListUnexpected,
+      cause: error,
+      traceId,
     })
   }
 }
