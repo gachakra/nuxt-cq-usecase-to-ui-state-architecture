@@ -740,3 +740,15 @@ Architecture の理解を助けるため、図・フローチャート・比較�
 - [DESIGN.md — UX 方針](DESIGN.md) — Designer の Interaction・画面遷移・Visual Consistency・UX Audit の判断基準
 - [Codex Multi-Agent 運用](docs/agent/codex-orchestration.md) — Coordinator と Developer / Reviewer / Designer の協働・レビュー方針
 - [Codex の定量計測](docs/agent/codex-metrics.md) — トークン・PR・Review・CI の追加推論を伴わない集計方法
+
+## License and reuse（ライセンスと再利用）
+
+本リポジトリは Architecture Reference Implementation です。
+
+学習・研究・評価・実験を目的としたローカルでの閲覧・実行・改変、および GitHub 上での学習・改善目的の Fork を許可しています。
+
+一方、本リポジトリ独自のソースコード・ドキュメント等を他の製品やプロジェクトへ流用・組み込むこと、許諾範囲を超えて再配布することは、商用・非商用を問わず許可していません。また、本リポジトリのアプリケーションを業務で運用したり、第三者向けの製品・サービスとして提供したりすることも許可していません。
+
+Architecture の設計思想や原則を参考にした独自実装は、商用・非商用を問わず制限しません。第三者の著作物にはそれぞれのライセンスが適用されます。
+
+詳細は [LICENSE.md](LICENSE.md) を参照してください。
