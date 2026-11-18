@@ -52,6 +52,8 @@
 | Event 発火と反応 | Server 保存確定など独立 Consumer が必要なとき、発行元 Context が所有する Application / Domain Event、Publisher、Subscription、Delivery / retry / idempotency を検証。#83 の UI Tracking には EventBus を導入しない | [Analytics Tracking](analytics-tracking-context.md#8-application-event-は必要になったら後続-slice)、[Cross-Context Integration](../08-cross-context-integration.md) |
 | Server-side 競合制御 | 全 Content PUT が古い状態で別操作を上書きする問題。Version / ETag / If-Match、Idempotency、結果不明時の再照会 | #41 では未実装。[HTTP contract](../05-transport-and-api-boundary.md) と [PR #27](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/27) |
 | CQ Execution の追加観測要件 | invocation correlation、duration、structured logging、production telemetry の必要性を実 usage から判断 | [Implementation Notes](../../implementation-notes.md#execution-logging--error-trace-design) |
+| CommandExecution の Invocation Result / Instance Ownership | `execute()` の success(undefined) / failure をどう区別するか。既存 Completion 型を戻り値として再利用する案と、UI Operation ごとに Execution Instance を分ける設計指針を別々に評価 | [Command Invocation Result / Instance Ownership](command-execution-invocation-result.md) — **Proposal / 未採用**。現行 `Promise<Output \| undefined>` / Completion Semantics は維持 |
+| QueryExecution の `watch` / `dedupe` / AbortSignal | Reactive Input の自動再取得、固定 Query Key / shared lifecycle、Command 後の必須 Refresh、HTTP Cancellation と Error を別軸で比較。`await` / Suspense と同期 Factory は既存方針を確認 | [Query Reactive Options / Cancellation](query-execution-options-and-cancellation.md) — **Planned Candidates / 未採用**。新しい Generic Execution Framework は先行実装しない |
 
 **部分更新の2つの論点は分ける。** Repository/Server の PATCH は永続化状態を変える Application Operation、Query Data Mutation は client-side Query State の同期・表示調整であり、片方を実装すればもう片方が自動的に必要になるわけではない。
 
