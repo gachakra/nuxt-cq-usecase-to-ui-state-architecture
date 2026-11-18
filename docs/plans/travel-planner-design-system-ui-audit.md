@@ -247,7 +247,7 @@ Designer は、Create と Detail で候補 Place の再試行が成功すると�
 
 再失敗時に起点が再描画される場合は、同じ意味の Retry を継続先とする。Page / Component が各操作の起点と移動先を持ち、全 Pending・Overlay の解除と DOM 同期後に有効な対象へ移す。Pointer 操作や別 Control へ移った利用者の Focus は尊重する。解除と DOM 同期を待つ部分は局所 Retry の UI helper が担い、取得する対象・再試行の可否・移動先は呼出元が決める。Query の key、初回取得、SSR / Hydration、Command の実行・完了、既存 Form の初期化と保存の契約は変更しない。
 
-Detail の候補0件は「追加できる場所はありません。」と表示する。候補0件だけでは全登録場所が既に追加済みか判定できないためである。Error Toast の Close は既存のライブラリと閉じる操作を保ち、44px の操作領域と Moss の Keyboard Focus を与える。通知の表示位置や寿命は維持し、狭幅で複数の通知が重なる場合の扱いは後続の評価候補とする。
+Detail の候補0件は「追加できる場所はありません。」と表示する。候補0件だけでは全登録場所が既に追加済みか判定できないためである。Error Toast の Close は既存のライブラリと閉じる操作を保ち、44px の操作領域と Moss の Keyboard Focus を与える。通知の表示位置や寿命は維持し、狭幅で複数の通知が重なる場合の扱いは §9.8 の後続評価対象とする。
 
 復旧時の操作先・再失敗・未保存入力・Pointer・読み込み中の操作抑止を関連テストと実 Browser で確認する。SSR 描画、production Browser の観測、支援技術の音声や実機入力の未確認事項は区別し、実行結果は対象 SHA とともに PR Conversation に記録する。
 
@@ -319,3 +319,17 @@ SSR / Hydration、操作可否、アクセシビリティを検討する。
 フォームの状態と Query / Command は引き続き Budget Page と PageModel が所有する。
 Focus は実際に表示された編集操作へ移し、移動先がない場合は一覧見出しなどの復旧先を使う。
 画面幅、保存・再取得・取り消しの操作、未検証事項は対象 Revision を明記して PR Conversation に記録する。
+
+
+### 9.8 PR #88 終了時の後続項目 — 観測した問題と未検証を区別する
+
+PR #88 の最終レビューでは、本PRの機能変更を妨げる修正必須事項は確認されなかった。一方、**観測されたUX上の問題**と、**未実施の環境別検証**は意味が異なるため、以下のように後続へ引き継ぐ。未検証を既知の不具合や動作保証と扱わず、後続作業の実施・完了時には対象 Revision、環境、観測結果を記録する。いずれも本PRのマージ前に一括して実装・検証する条件とはしない。
+
+| 項目 | Evidence / 現状 | 後続の扱いと着手条件 | 完了・判定条件 |
+| --- | --- | --- | --- |
+| 狭幅で複数 Toast が重なる | **観測されたUX問題**。PR #88 の初期独立Reviewで、320px幅における連続失敗時の複数ToastがBudgetのリンクのポインター操作面を覆うと報告された。最新HEADでの解消は確認していない | **P2のUI改善候補**。次の小さなUI改善時に再現を確認し、表示数・積み重ね・配置・寿命・Closeの扱いを比較する。新しいToast機構やCommand Error契約の変更を先行させない | 320pxで複数Toastを同時表示し、重要な操作への到達・Close・Keyboard Focusが阻害されないか実ブラウザーで確認。主要操作が隠れて公開用途に影響すると判明した場合は、公開前の修正必須へ格上げする |
+| Safari / Firefox等のブラウザー互換性 | **未検証**。PR #88 の主な実Browser確認はChrome 320px / 1280px。別Browserでの問題は未確認 | 公開対象ブラウザーを決め、**その環境での公開前QA**に組み込む。ブラウザー横断E2Eの自動化範囲は [planned の自動Browser E2E](../architecture/planned/topics-inventory.md) と区別して判断する | 対象環境でCreate / Editの中止・保存、Budgetの行内編集・取消・失敗復旧、Dialog / LoadingOverlay、Navigation / Focusを確認し、発見した不具合のみ別修正タスクへ送る |
+| iPhone / Androidなどの実機Touch | **未検証**。320pxのChrome表示確認は実機Touch操作の検証を代替しない | Mobileを公開対象とする際の**公開前QA**として実施。タップ領域、Form入力、スクロール、Toast/Overlay、長い一覧・編集フォームを重点確認 | 対象実機・OS・Browserと操作結果を記録し、主要操作のTap、Dialog解除・スクロール復帰、横Overflow、未保存入力保持を確認。問題があれば修正Issueを作る |
+| Screen Readerの読み上げ | **未検証**。Keyboard FocusやARIA属性の検証は、支援技術による実際の音声確認と同一ではない | Accessibility検証の範囲・環境を定めた**公開前QA**に含める。代表的なScreen Reader / Browserの組合せを決めて確認する | 見出し階層、Form Label / Error、見積の行内編集切替、Toast通知、Dialog開始・終了・Focus移動が適切に伝わるか確認し、問題は具体的な再現手順とともに修正タスク化する |
+
+**Ownership / 管理方針:** 本節はPR #88で残った具体的なUX問題と検証ギャップの引継ぎ先とする。横断的な自動E2E、Modal / Toastの長期的な契約検討は [planned/topics-inventory.md](../architecture/planned/topics-inventory.md) と既存の関連文書を参照し、同じ課題の一覧を重複して増やさない。着手日や担当が確定した時点、または再現できる実不具合が見つかった時点でGitHub Issue / 小規模PRへ移す。**実装・検証していない状態は未完了のまま残す**。
