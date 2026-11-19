@@ -61,3 +61,7 @@
 4. Visit→Illustration: 製品向け名称/画像対応表と未割当例、探索ケースをFixtureへ追加。
 
 証拠画像に対する後加工はせず、元画面14枚＋更新前Error/Loading4枚は `coordination/evidence/` へ隔離。正式パッケージには元の技術文言を含む画像が混入しない。
+
+## 修正後の再撮影（2026-11-19）
+
+`242cbcd4e165418aad25e4168649e4163ea7269b` のStatic Error / LoadingをDesktop / Mobileで計4枚再撮影し、製品向けManifestへ追加した。Loadingの位置・Backdrop、失敗後の表示と通知の操作仕様、画像割当・探索ケースを再確認。Toastの外観には差が残る。[再撮影・再比較記録](recheck-capture-record.md)とPRの再レビューを参照する。
