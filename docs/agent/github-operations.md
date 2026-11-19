@@ -177,8 +177,8 @@ Pull request review を GitHub へ投稿・編集する場合は、Repository �
 
 - Coding Agent / Codex は `CDX_REVIEW_PRIVATE_KEY` を直接扱わない。
 - GitHub App private key を prompt、comment、log、artifact、repository file に出力しない。
-- Review 作成時に渡すのは対象 Pull Request number と review body のみとする。
-- Review workflow の作成 dispatch には `bash scripts/cdx-review.sh <PR_NUMBER> "<REVIEW_BODY>"` を使用する。
+- Review 作成時には対象 Pull Request number、Reviewer自身が検証した40桁のCommit SHA、review bodyを渡す。投稿時の最新HEADを暗黙にレビュー対象としない。
+- Review workflow の作成 dispatch には `bash scripts/cdx-review.sh <PR_NUMBER> --reviewed-sha <REVIEWED_COMMIT_SHA> "<REVIEW_BODY>"` を使用する。HEADが進んだ場合も、検証済みSHAが現在のHEADの祖先なら旧SHAへCOMMENT Reviewを投稿できる。後続変更は未レビューと明示し、履歴から外れたSHAは拒否する。履歴判定には250件上限のあるPRコミット一覧ではなく、read-only Contents tokenによるCompare APIを使用する。
 - 既存 review を編集する場合は `bash scripts/cdx-review.sh <PR_NUMBER> --review-id <REVIEW_ID> "<REVIEW_BODY>"` を使用する。
 - 複数行の review body は stdin から helper へ渡してよい。
 - Review 編集は `gachakra-cdx-review[bot]` が所有する review に限る。workflow は更新前に owner を検証し、他 identity の review は編集しない。
