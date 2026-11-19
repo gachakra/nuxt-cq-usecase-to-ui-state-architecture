@@ -42,6 +42,8 @@
 
 ## 検証状況
 
+以下は抽出時点の記録。2026-11-19の実ブラウザ撮影・比較結果と残差は [capture-record.md](capture-record.md) を参照する。
+
 - HTML・CSSの抽出とGitへの登録: **実施済み**
 - SVG/Imageの同一Blobでの登録: **実施済み**
 - 全HTML・CSS/SVGの静的検証: **確認中**
