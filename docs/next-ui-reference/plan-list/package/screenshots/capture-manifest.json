@@ -91,22 +91,6 @@
       "sha256": "83faa822af89279885cd78de58de5448dca42a781cc8d1b852d5d3db9ed03491"
     },
     {
-      "file": "static-error-desktop.png",
-      "source": "static",
-      "scenario": "error",
-      "capturedAt": "2026-11-19T14:21:53.836Z",
-      "viewport": {
-        "width": 1440,
-        "height": 1000
-      },
-      "fullPage": true,
-      "imagePixels": {
-        "width": 1440,
-        "height": 1000
-      },
-      "sha256": "49f3254fe2dd42c5fbc21c0ddf93362149685387f58271c3c4c79ec225406fa0"
-    },
-    {
       "file": "static-loading-mobile.png",
       "source": "static",
       "scenario": "loading",
@@ -121,24 +105,8 @@
         "height": 844
       },
       "sha256": "0828fe8a072a097789c092bfd0207edb7742c12c90bea595cc8c1fe46c17fe26"
-    },
-    {
-      "file": "static-error-mobile.png",
-      "source": "static",
-      "scenario": "error",
-      "capturedAt": "2026-11-19T14:22:05.855Z",
-      "viewport": {
-        "width": 390,
-        "height": 844
-      },
-      "fullPage": true,
-      "imagePixels": {
-        "width": 390,
-        "height": 844
-      },
-      "sha256": "3de3e265722837278da344ff99e27468caf2ad7a0d5212db5b7496e648ad9172"
     }
   ],
-  "note": "通常・Empty・Error・Loadingの計8枚。Error Toastの外観には差が残る。画像は同梱HTMLの実際の描画記録であり、Visual受入完了を意味しない。",
+  "note": "通常/Empty/Loadingの6枚のみ現在のHTML/CSSに対応。ToastのCSS/HTML変更後のError Desktop/Mobileは再撮影・元画面比較が必要。",
   "captureNotes": "capture-notes.md"
 }

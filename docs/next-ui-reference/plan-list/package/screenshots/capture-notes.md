@@ -1,8 +1,8 @@
 # 状態別スクリーンショットの撮影条件
 
-通常・0件・Error・LoadingのDesktop / Mobile、計8枚の実ブラウザ画像を収録する。個別の撮影時刻・Viewport・PNG寸法・SHA-256は [capture-manifest.json](capture-manifest.json) を参照。
+この資料の画像は静的HTMLをChromeで実際に描画したものです。画像は加工していません。現在のPackageに残る通常・0件・Loadingの**6枚**は撮影時点のHTML/CSSに対応します。**ErrorのDesktop / MobileはToastのレイアウト変更後の再撮影待ち**です。
 
-## 条件
+## 撮影条件
 
 | 項目 | 条件 |
 | --- | --- |
@@ -14,25 +14,19 @@
 | Font | Google Fontsの使用Face読込成功。DM Sans / Noto Serif JP |
 | 配信 | 同梱HTML・CSS・SVGを変更せずローカルHTTPで配信 |
 | 撮影時 | Font・画像の読込と描画を待ち、ポインタを画面左上へ移動。PNGを直接保存し、加工していない |
-| 保存範囲 | 通常・0件・Errorはfull-page、LoadingはViewport全体。SpinnerのAnimationは稼働中の任意の位相 |
+| 保存範囲 | 通常・0件はfull-page、LoadingはViewport全体。SpinnerのAnimationは稼働中の任意の位相 |
 
-## 状態と画像
+## 画像
 
 | 状態 | 表示元 | Desktop | Mobile |
 | --- | --- | --- | --- |
 | 通常 | `index.html` | [画像](static-normal-desktop.png) | [画像](static-normal-mobile.png) |
 | 0件 | `states/empty.html` | [画像](static-empty-desktop.png) | [画像](static-empty-mobile.png) |
-| Error | `states/error.html` | [画像](static-error-desktop.png) | [画像](static-error-mobile.png) |
 | Loading | `states/loading.html` | [画像](static-loading-desktop.png) | [画像](static-loading-mobile.png) |
+| Error | `states/error.html` | 再撮影待ち | 再撮影待ち |
 
-通常表示は `fixtures/sample-plans.json` に対応する5件。ErrorはInline Alertと503時の通知文言を持つ静的HTML、Loadingはカードなしの静的HTMLを撮影した。通常・0件は21時台、Error・Loadingは23時台（JST）の撮影である。
+個別画像の撮影時刻・Viewport・PNG寸法・SHA-256は [capture-manifest.json](capture-manifest.json) を参照します。
 
-すべて静的HTMLの外観参照であり、Navigation・再取得・通知を閉じる操作・Modalの抑止動作を実装した画像ではない。これらの操作は `behavior.md` を参照する。
+Loadingは背景の透明度とSpinner・Labelの寸法・座標が元画面と一致することをDesktop/Mobileで確認しています。Error Toastの文字・余白・SVG・Mobile全幅表示は元Styleに合わせて更新したものの、**更新後の実ブラウザ比較はまだ行われていません**。対応するスクリーンショットが再撮影されるまでは外観の受入完了を主張しません。
 
-## 外観照合の範囲
-
-LoadingはBackdropの `rgba(28,29,28,.62)` と、Spinner・Labelの位置・寸法が両Viewportで一致することを確認した。
-
-**ErrorのToastは外観確定前。** 390pxでは比較対象が画面上端から全幅390pxで表示するのに対し、この静的HTMLは上14px・右14pxの320px幅で表示する。文字も比較対象の16pxに対し14pxであり、Desktopの通知の高さ・文字折返し・アイコン配置にも差がある。今回のError画像は同梱HTMLの実際の描画記録であり、外観の一致が完了した参照とは扱わない。
-
-この記録はChromeによる描画確認。ほかのブラウザ、Touch実機、スクリーンリーダーの検証結果は含めない。
+このPackageのHTMLは見た目の参照であり、Notificationの閉じる操作・Navigation・再取得・Modal抑止などの実動作を実装したものではありません。詳しくは `behavior.md` を参照します。

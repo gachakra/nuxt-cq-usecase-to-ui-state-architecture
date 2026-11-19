@@ -55,3 +55,14 @@ Loadingに関する初回P2は解消。Toastの外観には差が残り、実装
 `npm ci --offline` とproduction buildが成功。Application / dependenciesは初回検証から不変のため、19件の既存UIテストは機械的に繰り返していない。今回新たに実施した証拠は上記の固定SHAに対するBuild・Browser比較・Fixture照合。Full suite / Typecheck、Chrome以外、Touch実機、スクリーンリーダーは未実施。
 
 残るP2はToastのVisual Parity。P3の資料整理も提案する。PRはDraft・未Mergeを維持し、Handoff受入完了とは扱わない。
+
+
+## Toast外観修正（独立レビュー2回目への対応）
+
+- 変更前静的Errorスクリーンショット2枚を、Git Blobを変更せず作業側の `coordination/evidence/screenshots/` へ移管した。修正後のError画面との混同を避ける。
+- 原本にある通知の **Container → Toast → Body(Icon/Message) + Close** を、フレームワーク中立な静的HTMLとして再現。
+- Desktopは320px Container / padding 4px / top-right 16px、その内側Toast 312pxを描画。Toast padding 8px、Body padding 6px、Icon 20px + 10px margin、文字16px #757575 sans-serif、Close 44px、元の2層ShadowとSVG shapeを使用する。
+- 480px以下はContainerを画面上端の横幅100vwへ移し、Toastの角丸と下Marginを0にする。
+- Toast高さは固定しない。表示文言の折り返しから自然に決める。
+- **修正後のDesktop/Mobile実ブラウザ再撮影と画素比較は未実施**。Reviewerに追加の修正要否を判定してもらう。
+- `package/README.md` と `package/screenshots/README.md` の撮影完了記述は現在古い。RepositoryのREADME事前承認規則に従い、ユーザーの個別承認までは編集しない。

@@ -26,11 +26,23 @@
       </section>
     </div>
   </main>
-  <!-- 取得失敗時に右上へ現れる通知の静的外観参照。閉じる操作は動作実装側の責務。 -->
-  <aside class="static-error-toast" role="alert" aria-label="エラー通知">
-    <span class="static-error-toast__icon" aria-hidden="true">!</span>
-    <span class="static-error-toast__message">現在、一覧を読み込めません。少し時間をおいてお試しください。</span>
-    <button class="static-error-toast__close" type="button" aria-label="通知を閉じる">×</button>
+  <!-- 通知の静的外観参照。Close / Toastクリックの挙動は実装側が所有する。 -->
+  <aside class="static-toast-container" aria-label="エラー通知">
+    <div class="static-toast" role="alert">
+      <div class="static-toast__body">
+        <span class="static-toast__icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="#e74c3c" focusable="false">
+            <path d="M11.983 0a12.206 12.206 0 00-8.51 3.653A11.8 11.8 0 000 12.207 11.779 11.779 0 0011.8 24h.214A12.111 12.111 0 0024 11.791 11.766 11.766 0 0011.983 0zM10.5 16.542a1.476 1.476 0 011.449-1.53h.027a1.527 1.527 0 011.523 1.47 1.475 1.475 0 01-1.449 1.53h-.027a1.529 1.529 0 01-1.523-1.47zM11 12.5v-6a1 1 0 012 0v6a1 1 0 11-2 0z"></path>
+          </svg>
+        </span>
+        <div class="static-toast__message">現在、一覧を読み込めません。少し時間をおいてお試しください。</div>
+      </div>
+      <button class="static-toast__close" type="button" aria-label="通知を閉じる">
+        <svg viewBox="0 0 14 16" aria-hidden="true" focusable="false">
+          <path fill-rule="evenodd" clip-rule="evenodd" d="M7.71 8.23l3.75 3.75-1.48 1.48-3.75-3.75-3.75 3.75L1 11.98l3.75-3.75L1 4.48 2.48 3l3.75 3.75L9.98 3l1.48 1.48-3.75 3.75z"></path>
+        </svg>
+      </button>
+    </div>
   </aside>
   
 </div>
