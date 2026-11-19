@@ -65,3 +65,5 @@
 ## 修正後の再撮影（2026-11-19）
 
 `242cbcd4e165418aad25e4168649e4163ea7269b` のStatic Error / LoadingをDesktop / Mobileで計4枚再撮影し、製品向けManifestへ追加した。Loadingの位置・Backdrop、失敗後の表示と通知の操作仕様、画像割当・探索ケースを再確認。Toastの外観には差が残る。[再撮影・再比較記録](recheck-capture-record.md)とPRの再レビューを参照する。
+
+Toast再修正後の `af0d7656857e0ac9caa14df0792c43a11f2b0895` について、Error 2枚を再撮影し、元画面と矩形・SVG・Focus・画素を再比較した。主要なP2差分は解消し、本文の1px残差が残る。現在の条件・証拠・未完了事項は[最終Toast撮影・比較記録](final-toast-capture-record.md)を参照する。

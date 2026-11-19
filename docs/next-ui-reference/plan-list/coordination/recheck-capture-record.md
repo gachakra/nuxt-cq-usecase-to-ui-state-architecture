@@ -66,3 +66,7 @@ Loadingに関する初回P2は解消。Toastの外観には差が残り、実装
 - Toast高さは固定しない。表示文言の折り返しから自然に決める。
 - **修正後のDesktop/Mobile実ブラウザ再撮影と画素比較は未実施**。Reviewerに追加の修正要否を判定してもらう。
 - `package/README.md` と `package/screenshots/README.md` の撮影完了記述は現在古い。RepositoryのREADME事前承認規則に従い、ユーザーの個別承認までは編集しない。
+
+## 最新Toastの再撮影
+
+`af0d7656857e0ac9caa14df0792c43a11f2b0895` に対してError Desktop / Mobileを再撮影。主要寸法・SVG・FocusのP2差分は解消し、本文の固定行高に由来する1pxの残差を確認した。[最終Toast撮影・比較記録](final-toast-capture-record.md)を参照する。元画面の新規2枚は作業側へ、Static Error 2枚は製品向けManifestへ登録する。

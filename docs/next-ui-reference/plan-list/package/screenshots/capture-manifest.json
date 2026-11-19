@@ -105,8 +105,40 @@
         "height": 844
       },
       "sha256": "0828fe8a072a097789c092bfd0207edb7742c12c90bea595cc8c1fe46c17fe26"
+    },
+    {
+      "file": "static-error-desktop.png",
+      "source": "static",
+      "scenario": "error",
+      "capturedAt": "2026-11-19T14:57:02.860Z",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "fullPage": true,
+      "imagePixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "sha256": "d6544dc32cb99dd54a1667b029a7aaee0121034aa65cedc83c00bf104182a654"
+    },
+    {
+      "file": "static-error-mobile.png",
+      "source": "static",
+      "scenario": "error",
+      "capturedAt": "2026-11-19T14:57:06.814Z",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "fullPage": true,
+      "imagePixels": {
+        "width": 390,
+        "height": 844
+      },
+      "sha256": "be43cca026bdcc6305ad0acae95172ec843898eeb8b7fbd08deb9fef5a257221"
     }
   ],
-  "note": "通常/Empty/Loadingの6枚のみ現在のHTML/CSSに対応。ToastのCSS/HTML変更後のError Desktop/Mobileは再撮影・元画面比較が必要。",
+  "note": "通常・Empty・Loading・Errorの計8枚。ErrorはToastの位置・寸法・SVG・Focusを照合済み。本文の描画位置に1pxの残差があり、完全な画素一致は主張しない。",
   "captureNotes": "capture-notes.md"
 }
