@@ -1,20 +1,27 @@
-# 旅行プラン一覧 — 製品UI用スクリーンショット
+# 旅行プラン一覧 — 製品UIスクリーンショット
 
-製品向けの参照に、内部アーキテクチャを紹介する文字を含む画像は入れない。画像の特定部分を塗りつぶすなどの後加工はせず、元実装の比較用画像は作業側で別に保管する。
+このディレクトリには、同梱の静的HTMLを実ブラウザで描画した、**製品UIの外観参照**を収録しています。画像は加工していません。
 
-## 現在含まれている、実ブラウザ撮影済み画像
+## 収録画像
 
 | 状態 | Desktop | Mobile |
 | --- | --- | --- |
 | 通常表示 | [画像](static-normal-desktop.png) | [画像](static-normal-mobile.png) |
-| 0件表示 | [画像](static-empty-desktop.png) | [画像](static-empty-mobile.png) |
+| Empty（0件） | [画像](static-empty-desktop.png) | [画像](static-empty-mobile.png) |
+| Loading | [画像](static-loading-desktop.png) | [画像](static-loading-mobile.png) |
+| Error | **再撮影待ち** | **再撮影待ち** |
 
-上記は2026-11-19、macOSのHeadless Chrome 157.0.8103.79、DPR 1、Light Mode、ja-JP、Asia/Tokyo、Desktop 1440×1000 / Mobile 390×844で撮影。Google Fontsは読込成功。個別画像のSHA-256と条件は [capture-manifest.json](capture-manifest.json) を参照する。
+**現在の収録数は6枚です。** Errorの静的HTML/CSSはToastの見た目を修正済みですが、変更後のDesktop / Mobileの実ブラウザ再撮影と外観比較が未完了のため、対応する画像はまだ収録していません。Loadingについては、背景・Spinner・Labelの位置を比較確認済みです。
 
-## 再撮影待ち（未完了）
+## 撮影条件と検証範囲
 
-- **Error**：修正した `states/error.html` には右上のError Toastを追加した。Desktop・Mobileで再撮影し、元の製品UIの通知と外観を照合する。旧スクリーンショットは更新前のため同梱しない。
-- **Loading**：修正した `states/loading.html` / CSSでは元のBackdrop透過率・Spinner・Label配置を再現する。Desktop・Mobileで再撮影・検証する。旧スクリーンショットは同梱しない。
-- 元画面（技術紹介文言を含む）と、修正前Error / Loadingの旧画像は作業側 `coordination/evidence/screenshots/` にそのまま隔離し、証拠として保持している。正式な製品向け資料には含めない。
+- 撮影日：2026-11-19
+- ブラウザ：macOS上のHeadless Chrome 157.0.8103.79
+- Desktop：1440 × 1000 CSS px
+- Mobile：390 × 844 CSS px（実機・Touch操作の検証ではありません）
+- DPR 1、Zoom 100%、Light、ja-JP、Asia/Tokyo。Google Fontsは読み込み済み
+- 通常・Emptyはページ全体、LoadingはViewport全体を保存
 
-**画像が再撮影されるまでは、Loading・ErrorについてブラウザのVisual受入完了とは扱わない。** スクリーンショットはアプリの動作実装ではない。
+個別の撮影時刻・画像寸法・SHA-256は [capture-manifest.json](capture-manifest.json) を参照してください。詳細な撮影条件と未検証事項は [capture-notes.md](capture-notes.md) にまとめています。
+
+各画像は**静的HTMLの描画記録**です。リンク・更新・Toastの終了・Loading中の操作抑止など、アプリとしての動作の検証を示すものではありません。動作仕様は [../behavior.md](../behavior.md) を参照してください。

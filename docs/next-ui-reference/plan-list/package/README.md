@@ -1,21 +1,32 @@
 # Plan List UI Reference Package（UI参照パッケージ）
 
-旅行プラン一覧の構造・色・文字・画像・表示状態・操作仕様を、フレームワーク非依存で渡すための資料です。
+旅行プラン一覧の構造・色・文字・画像・表示状態・操作仕様を、フレームワーク非依存で伝えるための資料です。**参照資料のディレクトリ構成やCSS Class名は、移植先の実装構造を指定しません。** UIの表示・操作上の契約を守りながら、実装先で適切な構成を決めてください。
+
+## 収録内容
 
 - `index.html`：通常表示の静的HTML
 - `states/*.html`：Empty / Error / Loadingの静的HTML
 - `styles/shared.css`：共通CSS（Font・Color・Navigation等）
-- `styles/plan-list.css`：一覧・Card・Refresh・LoadingのCSS
-- `assets/*.svg`：実際のSVGを変更せず複製したもの（更新アイコンも含む）
+- `styles/plan-list.css`：一覧・Card・Refresh・Loading・Error ToastのCSS
+- `assets/*.svg`：画面に使用するSVG（更新アイコンを含む）
 - `fixtures/sample-plans.json`：外観確認用の訪問先・表紙期待結果を含むサンプル。実データやHTTP DTOではない
 - `fixtures/place-illustrations.json`：訪問先名と専用画像・Fallback・探索ケースの対応表
 - `behavior.md`：利用者から見える状態・操作・遷移・画像選択・Accessibility
-- `screenshots/`：ブラウザで描画した**製品UI参照のみ**の画像。修正後のError / Loadingは再撮影待ちであり、旧画像を完成品として提供しない
+- `screenshots/`：Desktop / Mobileの実ブラウザ撮影画像と撮影条件
+- `licenses/`：SpinnerおよびToastの参照素材に関するライセンス表示
 
-通常表示は `index.html` をブラウザで開くか、静的HTTPサーバから参照します。HTMLにあるリンク先やRefreshは**動作するアプリではありません**。挙動は `behavior.md` を基準に実装してください。
+## 表示資料と動作の区別
 
-技術的な紹介が写った元画面の比較画像は、引き渡し対象ではなく作業側に隔離している。画像の文字だけを後から消す加工は行っていない。
+`index.html` はブラウザまたは静的HTTPサーバで表示できます。各HTMLは**外観と構造を確認するための静的な参照**であり、Navigation、Refresh、Toastの閉じる操作、Loading中のModal操作抑止を実装していません。製品の動作仕様は `behavior.md` を参照してください。
 
-画面のFontはGoogle Fontsを参照するため、外部通信不可の場合はFallbackになります。参照画像が静的HTMLのレンダリングであることと、元アプリのブラウザ実測済みであることは区別してください。
+画面はGoogle Fontsを利用します。外部通信できない環境ではFallback Fontになり、撮影画像と外観が異なる場合があります。
 
-読み込み中のSpinnerにはEpic Spinners由来のMIT素材を含みます。ライセンスは `licenses/epic-spinners-MIT.txt` を参照してください。
+## スクリーンショットの収録状況
+
+現在、**通常・Empty・LoadingのDesktop / Mobile計6枚**を収録しています。Loadingは比較表示で位置・背景を確認済みです。**Error Toastの外観を修正した後のError画像2枚は、再撮影と比較確認待ち**であり、受入済み画像としては提供していません。
+
+画像の一覧は [screenshots/README.md](screenshots/README.md)、撮影条件は [screenshots/capture-notes.md](screenshots/capture-notes.md)、個別画像のメタデータとSHA-256は [screenshots/capture-manifest.json](screenshots/capture-manifest.json) を参照してください。
+
+## ライセンス
+
+Loading SpinnerにはEpic Spinners由来のMIT素材、Error Toastの静的な外観参照にはvue3-toastify由来のMIT素材を含みます。対応するライセンスは `licenses/epic-spinners-MIT.txt` と `licenses/vue3-toastify-MIT.txt` です。実装先で異なるライブラリを採用する場合は、採用するライブラリのライセンスも確認してください。
