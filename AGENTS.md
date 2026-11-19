@@ -627,7 +627,7 @@ Pull Request の本文は、**変更の目的・設計意図・対象範囲・�
 実装やレビューのたびに古くなる **進行状態・暫定情報は本文に固定しない**。
 GitHub の Draft / Ready / Merged は Pull Request の状態で表現する。
 
-- 実装内容・PR の目的や範囲が変わったときは、必要な箇所だけ本文を改訂する。
+- **進捗報告・追加 Commit / Push・CI の完了・レビュー依頼／指摘／再レビュー／修正完了のたびに PR 本文を更新しない。** 本文更新は目的・設計意図・対象 Scope・受け入れ条件・長期的な制約など、本文に保持すべき内容が実質的に変わった場合に限る。定型的な進捗報告のために本文を編集する必要はない。
 - 実装途中の重要な進捗、commit SHA、特定の head に対する test / typecheck / build / Browser の結果、
   Ready 判断、確定したレビュー結果や外部判断を必要とする議論は **PR conversation / review コメントで時系列に記録**する。
   ただし **Coordinator が委譲した Reviewer と Developer の途中の指摘・修正・再レビューの往復**は、
@@ -678,8 +678,8 @@ Pull request review を GitHub へ投稿・編集する場合は、Repository �
 
 - Coding Agent / Codex は `CDX_REVIEW_PRIVATE_KEY` を直接扱わない。
 - GitHub App private key を prompt、comment、log、artifact、repository file に出力しない。
-- Review 作成時に渡すのは対象 Pull Request number と review body のみとする。
-- Review workflow の作成 dispatch には `bash scripts/cdx-review.sh <PR_NUMBER> "<REVIEW_BODY>"` を使用する。
+- Review 作成時には対象 Pull Request number、Reviewerが実際に検証した40桁のCommit SHA、review bodyを渡す。HEADが投稿までに進んでも、検証済みSHAが現在のHEADの祖先であれば旧SHAへのCOMMENT Reviewを許可する。
+- Review workflow の作成 dispatch には `bash scripts/cdx-review.sh <PR_NUMBER> --reviewed-sha <REVIEWED_COMMIT_SHA> "<REVIEW_BODY>"` を使用する。`REVIEWED_COMMIT_SHA` はReviewer自身が実際に検証した40桁のCommit SHAとし、現在のPR HEADを暗黙に代用しない。後続のDoc・画像・実装CommitによってHEADが進んでいても、Review対象CommitがPR履歴に残る限り、そのSHAへCOMMENT Reviewを投稿できる。Workflowは投稿時に観測したHEADが異なる場合、後続変更は未レビューであると本文に明記する。対象CommitがPR履歴に存在しない場合は投稿しない。
 - 既存 review を編集する場合は `bash scripts/cdx-review.sh <PR_NUMBER> --review-id <REVIEW_ID> "<REVIEW_BODY>"` を使用する。
 - 複数行の review body は stdin から helper へ渡してよい。
 - Review 編集は `gachakra-cdx-review[bot]` が所有する review に限る。workflow は更新前に owner を検証し、他 identity の review は編集しない。
