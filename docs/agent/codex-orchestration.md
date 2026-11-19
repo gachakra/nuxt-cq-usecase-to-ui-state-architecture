@@ -227,7 +227,7 @@ Coordinator / Developer / Reviewer / Designer は、Tool の結果をモデル�
 **この節は Coordinator による Reviewer Subagent 委譲の途中経過・最終報告確認を定める。** 単独Reviewerも通常のPRレビュー依頼では上記の投稿デフォルトに従い、明示されたConsultation-onlyだけを除外する。
 
 1. Reviewer が独立した Review Scope の評価を行い、途中の指摘・反論・Developer / Designer による修正・再レビューを、原則 Agent Thread 内でやり取りする。往復ごとの GitHub Review / Comment 投稿は要求しない。
-2. Scope の検証・修正往復が一区切りついたら、Reviewer が対象 PR に専用 `gachakra-cdx-review[bot]` の **`COMMENT` Review を原則1回**投稿する。指摘なしの場合も報告する。Coordinator や Developer は独立レビューの評価を代筆しない。
+2. Scope の検証・修正往復が一区切りついたら、Reviewer は **投稿直前にPRの最新HEADを原則1回確認**し、レビュー済みSHAから進んでいれば、その間のDiff・変更の意味・依存影響を確認する。軽微かつ必要な検証を追加実施できる変更なら、新HEADを新たな検証済みSHAとして明示したうえで投稿してよい。影響が大きい、検証できない、または追加更新が続いている場合は、既に検証した旧SHAへのCOMMENT Reviewを投稿し、後続の変更は未検証と明記する。**最新HEADへの無制限な追従・無限再レビューは行わない。** Reviewer は共有Checkoutや元のReview Targetを変更せず、追加検証は独立環境で行う。投稿自体は専用 `gachakra-cdx-review[bot]` の **`COMMENT` Review を原則1回**とし、指摘なしでも報告する。Coordinator や Developer は独立レビューの評価を代筆しない。
 3. 対象 PR / HEAD SHA、担当 Scope、実施した検証、発見した問題と解消経緯、残留リスク・未検証事項、最終判断を記録する。対象外の Scope（例: Blob Transport のレビューに対する Dependency Refresh）の検証・マージ許可を暗示しない。
 4. 未解決 Blocker、レビュー不能、ユーザーの裁定待ちのまま作業を終了・中断する場合は、根拠と未完了事項を **保留報告**として記録する。重大な問題は投稿時刻を待たず Coordinator に通知し、ユーザー指示や設計上の重要な議論が必要なら途中 GitHub 投稿を例外的に認める。
 5. 最終報告後に対象 Scope に関わる HEAD が実質的に更新された場合は必要な範囲を再レビューし、対象 revision を区別して結果を残す。既存 Bot Review の訂正には許可された `--review-id` を使えるが、過去の確認結果を新 HEAD にそのまま移さない。
