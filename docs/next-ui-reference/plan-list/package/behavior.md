@@ -1,54 +1,41 @@
-# Plan List — UI Behavior Specification
+# 旅行プラン一覧 — UI挙動仕様
 
-This document describes user-observable product behavior, not a required internal application architecture. It accompanies a static HTML/CSS/assets reference; the static markup itself is not a functioning implementation.
+本書は利用者から観測できる製品UIの仕様を記録する。内部実装、データ取得ライブラリ、Component分割、型やHTTP契約は指定しない。添付HTMLは**静的な表示参照**であり、Navigationや再取得を実装したアプリではない。
 
-## Page and contents
+## 表示と操作
 
-- The page heading is **旅行プラン一覧**, with the small kicker **YOUR JOURNEYS**.
-- A navigation link labeled **＋ 新しいプランを作成** leads to the plan-creation page.
-- A round, icon-only refresh **button** has the accessible name **旅行プラン一覧を更新**.
-- Successful nonempty results appear as a vertical list of Plan Cards, retaining the order supplied for the list. There is no additional sorting or filtering in this page.
-- The shared site header contains brand navigation and links for **ホーム**, **旅行プラン一覧**, and **場所の一覧**.
-- Framework- and architecture-specific explanatory copy is intentionally excluded from the product-facing reference.
+画面見出しは「旅行プラン一覧」、Kickerは「YOUR JOURNEYS」。作成ページへの「＋ 新しいプランを作成」はリンクであり、右上の更新アイコンは一覧の再取得を要求するボタン。共通Headerには「Michi」ホームリンクと「ホーム」「旅行プラン一覧」「場所の一覧」のリンクを置く。取得したプランは**取得結果順**にカード表示し、この画面では追加のソートや絞り込みを行わない。
 
-## Plan Card
+## カード
 
-Each item contains:
+各カードは装飾的な表紙画像（空のalt）、見出し兼詳細リンクのタイトル、状態ラベル、開始日・終了日（time要素とdatetime）、目的地の地域名、表示上の「プランを開く ›」を持つ。タイトルのリンクは疑似要素でカード全域にクリック領域を広げる。視覚的なCueは二重のリンクではない。
 
-- A cover illustration (decorative image with empty alternative text).
-- The plan title, presented as a heading and a link to that plan's detail page.
-- A status pill: **準備完了** for a ready plan, otherwise **下書き**.
-- Start and end date displayed as date text with corresponding semantic `time` elements.
-- Selected destination region names, joined with **・** in selection order.
-- A visible cue **プランを開く ›**. This is a visual cue, not a second link; the heading link extends its clickable area over the entire card.
+状態がReadyなら「準備完了」、それ以外は「下書き」。目的地の地域名は選択順に「・」で連結する。
 
-The cover is selected by examining the plan's registered visits in order. Use the first visit with a specifically assigned illustration. If an earlier visit has no assigned illustration, continue searching subsequent visits. If none is assigned or there are no visits, show the default journey-landscape illustration. The image mapping and samples are specified by the accompanying asset/fixture reference.
+表紙画像は登録済みの訪問先を順に調べ、**最初に専用Illustrationが割り当てられている訪問先**を使用する。最初の訪問先に割当がなくても後続へ探索する。どれにも割当がなければ `journey-landscape.svg` を使う。
 
-## Page states
+## 状態
 
-| State | Visible behavior |
+| 状態 | 利用者に見える内容 |
 | --- | --- |
-| Loading / refresh in progress | A full-screen modal loading overlay blocks background interaction and displays **旅行プランを読み込んでいます…**; the refresh button is disabled/busy. |
-| Successful, nonempty | Show one Plan Card per result in the received order. |
-| Successful, empty | Show **旅行プランはまだありません。最初の旅を作成してください。** |
-| Failed | Show an alert: **旅行プランの読み込みに失敗しました。右上の更新ボタンから再試行できます。** |
-| Refresh | The icon button requests another list retrieval when not already loading. |
+| 初回読込中 / 再取得中 | 全画面Loading。「旅行プランを読み込んでいます…」。背後の操作を抑止し、更新は無効。 |
+| 取得成功・1件以上 | 取得結果順にカードを表示。 |
+| 取得成功・0件 | 「旅行プランはまだありません。最初の旅を作成してください。」 |
+| 取得失敗 | Alert「旅行プランの読み込みに失敗しました。右上の更新ボタンから再試行できます。」 |
+| 手動更新 | 読込中でなければ更新ボタンで再取得できる。 |
 
-A failure can produce an error alert; whether previously displayed cards remain visible alongside that alert depends on retained data. Do not automatically require blanking the cards merely because an error exists. Confirm the relevant example with the product behavior tests before finalizing fixtures.
+取得失敗時には一時的なError通知も出る。以前のCardデータが残ったままAlertを表示する場合があり、Errorという理由だけで必ず一覧を消去しない。通知の具体的な文言やDurationは実ブラウザで確認すること。
 
-A failure may also trigger a transient error notification in addition to the inline alert. Exact notification styling, duration and failure-message projection must be verified with the reference before signoff.
+## Navigation・Accessibility・Responsive
 
-## Interaction and accessibility
+画面遷移はリンク、更新はボタン。更新ボタンの操作領域は44×44pxで、Accessible Nameは「旅行プラン一覧を更新」。カードタイトルのFocus表示はカード全体の外周へ示し、Hoverでも背景と境界色を変える。読込中はBusy状態を示し、ModalでPointer / Keyboard / Focus操作を抑止する。終了後のFocus復帰も考慮する。
 
-- Navigation uses links; refresh is a button. A visual style resembling a button does not change navigation semantics.
-- The refresh button has a **44 × 44 px** interactive area and a clearly visible focus treatment.
-- The plan-card title link has a focus-visible outline surrounding the card; hovering/focusing the card highlights it.
-- The page/list exposes a busy state during retrieval. Full-screen loading prevents keyboard, pointer and focus interaction with background content; after closing, focus recovery follows the product interaction contract.
-- At narrow viewports the heading actions wrap and cards become two-column layouts, with the opening cue flowing below the card content.
-- The app is usable at a minimum body width of **320 px**. Test longer titles, region lists, keyboard-only interaction, and narrow mobile widths.
+画面が狭い場合、HeaderのActionが折り返される。620px以下ではCardが画像と本文の2カラムになり「プランを開く ›」が本文の下に回る。320px幅、長い文字、Keyboard操作、Focus可視性を確認する。
 
-## Reference fixtures and visual examples
+## 静的参照・Fixtures
 
-A standalone set of visual fixtures and actual browser screenshots must accompany this document before the package is considered complete. At minimum cover normal cards, empty result, error, loading/refresh, assigned illustration, fallback illustration, desktop and mobile.
+`index.html` は通常表示、`states/empty.html`、`states/error.html`、`states/loading.html` は状態別の**静的な外観**。動作実装ではない。
 
-No data access implementation, React component hierarchy, framework cache, Query/Command execution mechanics, or internal Domain/DTO schema is prescribed by this specification.
+`fixtures/sample-plans.json` は表示確認用投影であり、実データ・HTTP DTOではない。Title/日付は代表的なデータを利用するが、画像割当はバリエーションを確認するためのサンプルであり、元の実データのVisit保持状態を証明しない。
+
+アーキテクチャの説明用ラベル・Footerは製品UIから意図的に除外する。
