@@ -7,3 +7,6 @@ Revision A is the reviewed snapshot. A later fixture-only commit will advance
 PR HEAD before a COMMENT review is submitted against revision A.
 
 No application source, workflow, or agent instruction is changed by this fixture.
+
+Revision B advances PR HEAD after revision A was examined. This extra paragraph
+is deliberately outside the review scope submitted against revision A.
