@@ -9,9 +9,9 @@
 | 通常表示 | [画像](static-normal-desktop.png) | [画像](static-normal-mobile.png) |
 | Empty（0件） | [画像](static-empty-desktop.png) | [画像](static-empty-mobile.png) |
 | Loading | [画像](static-loading-desktop.png) | [画像](static-loading-mobile.png) |
-| Error | **再撮影待ち** | **再撮影待ち** |
+| Error（再撮影前の参照画像） | [画像](static-error-desktop.png) | [画像](static-error-mobile.png) |
 
-**現在の収録数は6枚です。** Errorの静的HTML/CSSはToastの見た目を修正済みですが、変更後のDesktop / Mobileの実ブラウザ再撮影と外観比較が未完了のため、対応する画像はまだ収録していません。Loadingについては、背景・Spinner・Labelの位置を比較確認済みです。
+**現在の収録数は8枚です。** 通常・Empty・Loadingの6枚は現行のHTML/CSSに対応しています。ErrorのDesktop/Mobile 2枚も実ブラウザで撮影済みですが、本文の行高を最終修正する前の画像です。**画像中のToast本文には元画面に対する1pxの描画差が残り、現行CSSでの再撮影・最終比較が必要です。** Loadingは背景・Spinner・Labelの位置が照合済みです。
 
 ## 撮影条件と検証範囲
 

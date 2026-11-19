@@ -139,6 +139,6 @@
       "sha256": "be43cca026bdcc6305ad0acae95172ec843898eeb8b7fbd08deb9fef5a257221"
     }
   ],
-  "note": "通常・Empty・Loading・Errorの計8枚。ErrorはToastの位置・寸法・SVG・Focusを照合済み。本文の描画位置に1pxの残差があり、完全な画素一致は主張しない。",
+  "note": "通常・Empty・Loading・Errorの実ブラウザ撮影計8枚。Error2枚はToastの行高変更前の画像であり、比較対象に対する本文の1px差を含む。現行のCSSはline-height指定を削除済みのため、Error2枚を最新CSSで再撮影し最終比較する必要がある。",
   "captureNotes": "capture-notes.md"
 }

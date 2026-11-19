@@ -23,7 +23,7 @@
 
 ## スクリーンショットの収録状況
 
-現在、**通常・Empty・LoadingのDesktop / Mobile計6枚**を収録しています。Loadingは比較表示で位置・背景を確認済みです。**Error Toastの外観を修正した後のError画像2枚は、再撮影と比較確認待ち**であり、受入済み画像としては提供していません。
+現在、**通常・Empty・Loading・ErrorのDesktop / Mobile計8枚**を実ブラウザ撮影済みです。Loadingは背景と位置を比較確認済みで、Errorも通知の位置・寸法・形状・Responsiveを照合しています。ただし、収録済みのError画像2枚は本文が元画面より1px上に描画される旧CSSで撮影されています。現在のCSSでは元の行高へ修正済みですが、**修正後のError 2枚の再撮影と最終Visual確認は未完了**です。画像を最新CSSの撮影結果と誤認しないでください。
 
 画像の一覧は [screenshots/README.md](screenshots/README.md)、撮影条件は [screenshots/capture-notes.md](screenshots/capture-notes.md)、個別画像のメタデータとSHA-256は [screenshots/capture-manifest.json](screenshots/capture-manifest.json) を参照してください。
 
