@@ -26,6 +26,12 @@
       </section>
     </div>
   </main>
+  <!-- 取得失敗時に右上へ現れる通知の静的外観参照。閉じる操作は動作実装側の責務。 -->
+  <aside class="static-error-toast" role="alert" aria-label="エラー通知">
+    <span class="static-error-toast__icon" aria-hidden="true">!</span>
+    <span class="static-error-toast__message">現在、一覧を読み込めません。少し時間をおいてお試しください。</span>
+    <button class="static-error-toast__close" type="button" aria-label="通知を閉じる">×</button>
+  </aside>
   
 </div>
 </body>

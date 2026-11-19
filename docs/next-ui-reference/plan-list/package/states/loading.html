@@ -26,7 +26,15 @@
       </section>
     </div>
   </main>
-  <div class="static-loading-preview" role="status" aria-live="polite"><span class="loading-indicator" style="--indicator-size:110px;--indicator-duration:1200ms" aria-hidden="true"><span class="loading-indicator__circles"><span class="loading-indicator__circle"></span><span class="loading-indicator__circle"></span><span class="loading-indicator__circle"></span><span class="loading-indicator__circle"></span><span class="loading-indicator__circle"></span><span class="loading-indicator__circle"></span><span class="loading-indicator__circle"></span></span></span><span>旅行プランを読み込んでいます…</span></div>
+  <div class="static-loading-backdrop" aria-hidden="true"></div>
+  <div class="loading-overlay__dialog static-loading-dialog" aria-labelledby="static-loading-label">
+    <div class="loading-overlay__status" role="status" aria-live="polite">
+      <span class="loading-indicator" style="--indicator-size:110px;--indicator-duration:1200ms" aria-hidden="true">
+        <span class="loading-indicator__circles"><span class="loading-indicator__circle"></span><span class="loading-indicator__circle"></span><span class="loading-indicator__circle"></span><span class="loading-indicator__circle"></span><span class="loading-indicator__circle"></span><span class="loading-indicator__circle"></span><span class="loading-indicator__circle"></span></span>
+      </span>
+      <span id="static-loading-label" class="loading-overlay__label">旅行プランを読み込んでいます…</span>
+    </div>
+  </div>
 </div>
 </body>
 </html>

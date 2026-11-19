@@ -46,9 +46,18 @@
 
 - HTML・CSSの抽出とGitへの登録: **実施済み**
 - SVG/Imageの同一Blobでの登録: **実施済み**
-- 全HTML・CSS/SVGの静的検証: **確認中**
-- Desktop / Mobileの実ブラウザスクリーンショット: **未撮影・未登録**
-- 元アプリ実画面とのブラウザ視覚比較: **未実施**
-- Nuxt側独立ReviewerとのPR議論: **未実施**
+- 全HTML・CSS/SVGの静的検証: **Reviewerが元DOM/Style/Assetを照合済み、修正分は再検証待ち**
+- Desktop / Mobileの実ブラウザスクリーンショット: **22枚撮影・登録済み（元画面14枚と旧Error/Loading4枚は作業側へ隔離）**
+- 元アプリ実画面とのブラウザ視覚比較: **2026-11-19にIndependent Reviewer実施、P2が4件指摘され修正中**
+- Nuxt側独立ReviewerとのPR議論: **初回Review済み、修正後の再レビュー待ち**
 
 この作業記録は完成を主張しない。ScreenshotとVisual Parityを実際に確認してから、受入チェックを完了にできる。
+
+## Reviewer P2指摘への対応（2026-11-19）
+
+1. Loading静的HTMLの見た目: Backdrop alpha .62、既存のSpinner+Label位置に合わせた構造・CSSへ変更。視覚再撮影は別途必要。
+2. Refresh失敗時のデータ: 再取得Pendingでは旧カード維持、失敗確定後は0件＋Alert/Toast、と文書を訂正。
+3. Error Toast: 右上、503時の文言、非自動消去、閉じる操作、再試行後の残存をbehaviorへ記載し、Error静的HTMLのToast外観を追加。正確なVisual Parityは再レビュー待ち。
+4. Visit→Illustration: 製品向け名称/画像対応表と未割当例、探索ケースをFixtureへ追加。
+
+証拠画像に対する後加工はせず、元画面14枚＋更新前Error/Loading4枚は `coordination/evidence/` へ隔離。正式パッケージには元の技術文言を含む画像が混入しない。

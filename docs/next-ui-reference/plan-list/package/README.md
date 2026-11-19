@@ -7,11 +7,14 @@
 - `styles/shared.css`：共通CSS（Font・Color・Navigation等）
 - `styles/plan-list.css`：一覧・Card・Refresh・LoadingのCSS
 - `assets/*.svg`：実際のSVGを変更せず複製したもの（更新アイコンも含む）
-- `fixtures/sample-plans.json`：外観確認用のサンプル。実データやHTTP DTOではない
+- `fixtures/sample-plans.json`：外観確認用の訪問先・表紙期待結果を含むサンプル。実データやHTTP DTOではない
+- `fixtures/place-illustrations.json`：訪問先名と専用画像・Fallback・探索ケースの対応表
 - `behavior.md`：利用者から見える状態・操作・遷移・画像選択・Accessibility
-- `screenshots/`：ブラウザで描画した静的HTMLの撮影結果。撮影条件を別途記録
+- `screenshots/`：ブラウザで描画した**製品UI参照のみ**の画像。修正後のError / Loadingは再撮影待ちであり、旧画像を完成品として提供しない
 
 通常表示は `index.html` をブラウザで開くか、静的HTTPサーバから参照します。HTMLにあるリンク先やRefreshは**動作するアプリではありません**。挙動は `behavior.md` を基準に実装してください。
+
+技術的な紹介が写った元画面の比較画像は、引き渡し対象ではなく作業側に隔離している。画像の文字だけを後から消す加工は行っていない。
 
 画面のFontはGoogle Fontsを参照するため、外部通信不可の場合はFallbackになります。参照画像が静的HTMLのレンダリングであることと、元アプリのブラウザ実測済みであることは区別してください。
 

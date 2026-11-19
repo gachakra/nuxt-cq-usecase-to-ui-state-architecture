@@ -1,5 +1,5 @@
 {
-  "note": "表示検証用の投影。内部Entity/API DTOではない。表紙は割当ケース確認用の例で、元データの保存状態ではない。",
+  "note": "表示検証専用の投影。内部EntityやHTTP DTOではない。visitNamesで表示上の表紙画像選択規則を検証し、expectedCoverAssetは期待結果を示す。実データの保存状態ではない。",
   "plans": [
     {
       "referenceId": "sample-naoshima",
@@ -10,7 +10,10 @@
       "regions": [
         "四国"
       ],
-      "coverAsset": "chichu-art-museum.svg"
+      "visitNames": [
+        "地中美術館"
+      ],
+      "expectedCoverAsset": "chichu-art-museum.svg"
     },
     {
       "referenceId": "sample-kyoto",
@@ -21,7 +24,10 @@
       "regions": [
         "関西"
       ],
-      "coverAsset": "kiyomizu-dera.svg"
+      "visitNames": [
+        "清水寺"
+      ],
+      "expectedCoverAsset": "kiyomizu-dera.svg"
     },
     {
       "referenceId": "sample-hokkaido",
@@ -32,7 +38,11 @@
       "regions": [
         "北海道"
       ],
-      "coverAsset": "sapporo-odori-park.svg"
+      "visitNames": [
+        "小樽運河",
+        "大通公園"
+      ],
+      "expectedCoverAsset": "sapporo-odori-park.svg"
     },
     {
       "referenceId": "sample-kanazawa",
@@ -43,7 +53,10 @@
       "regions": [
         "中部"
       ],
-      "coverAsset": "kenrokuen.svg"
+      "visitNames": [
+        "兼六園"
+      ],
+      "expectedCoverAsset": "kenrokuen.svg"
     },
     {
       "referenceId": "sample-okinawa",
@@ -54,7 +67,8 @@
       "regions": [
         "沖縄"
       ],
-      "coverAsset": "journey-landscape.svg"
+      "visitNames": [],
+      "expectedCoverAsset": "journey-landscape.svg"
     }
   ]
 }

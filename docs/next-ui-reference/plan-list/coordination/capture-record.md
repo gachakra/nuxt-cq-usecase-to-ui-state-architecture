@@ -61,3 +61,9 @@ Font・画像の読込と2回の描画フレームを待ち、ポインタを画
 Loading外観、失敗後のカード・Toast仕様、訪問先とAssetの対応表についてはPRの独立Reviewで指摘する。撮影の完了はPackageの受入完了を意味しない。静的ページは操作実装ではなく、Modalの抑止を静的HTMLで実装済みとは扱わない。Chrome以外、Touch実機、スクリーンリーダー、すべての遷移先のE2Eは未検証。
 
 `original-*` は比較用に元の説明ラベル・Footerを残す。製品UIだけを引き渡す際は除外する。今回の画像・記録追加後も、HTML/CSS/behaviorの修正と再確認は別の作業として残る。
+
+## P2対応後の保存場所（追加記録）
+
+撮影時点のPNG22枚のうち、技術紹介文言を含む元画面の14枚と、修正前の静的Error/Loading計4枚は `coordination/evidence/screenshots/` に同一Git Blobのまま保存する。元のCapture Manifest全件も `coordination/evidence/capture-manifest-review.json` に移管した。引き渡し用 `package/screenshots/` には有効な通常・Empty各Desktop/Mobileのみを残す。
+
+元画面のスクリーンショットを加工して文字だけ消したわけではない。製品UIのみの独立参照は静的HTMLで表現し、変更後のError/Loadingは新たな実ブラウザ撮影とReviewer照合が必要。
