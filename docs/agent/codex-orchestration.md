@@ -133,7 +133,7 @@ Node.js / VitestのHTTPテストや一時Serverは、`server.listen(0, '127.0.0.
 
 通常のPRレビュー依頼（『PR #80をレビューして』等）は、別途『投稿して』という指示がなくても、対象PRへの`COMMENT` Review投稿までを含む。指摘なしでも結果を残す。『相談だけ』『GitHubへ投稿しない』等が明示されたConsultation-onlyでは投稿しない。対象PR・権限・投稿経路を確認し、投稿できなければ未投稿として理由を報告する。
 
-通常 Review の投稿は `scripts/cdx-review.sh` / `scripts/cdx-review-comment.sh` から `gachakra-cdx-review[bot]` に委ねる。これは **Review / Comment の投稿**であって、Code Publication や汎用 GitHub API 書き込みではない。Consultation-only はこの投稿自体を行わない。
+通常 Review の投稿は `scripts/cdx-review.sh` / `scripts/cdx-review-comment.sh` から `gachakra-cdx-review[bot]` に委ねる。 Review作成時は `scripts/cdx-review.sh <PR> --reviewed-sha <40桁の検証済みSHA> "<本文>"` で実際に検証したCommitを指定する。投稿時に別担当がDoc・画像などをPushしてHEADが進んでいても、レビュー済みSHAがPR履歴に残れば、そのSHAへのCOMMENT Reviewを継続する。Workflowは現HEADとの差を記録し、後続変更までレビュー済みとは主張しない。履歴から外れたSHAや対象不明の場合は投稿せず報告する。これは **Review / Comment の投稿**であって、Code Publication や汎用 GitHub API 書き込みではない。Consultation-only はこの投稿自体を行わない。
 
 Git Blob Transport の実 E2E（Blob Upload → Dispatch → Bot Commit / Push）は通常 Reviewer の役割外。対象 PR / Branch / Operation に明示的なユーザー許可を得た Developer / Designer が専用 Test Branch で実施し、Reviewer は remote SHA、author / committer、Blob 復元、Tree 一致等の証跡を独立検証する。例外的に Reviewer 自身の Remote Write が必要なら別途ユーザーの明示承認が必要であり、常設の `Contents: write` 権限や別 Bot Identity を与える理由にはしない。
 
