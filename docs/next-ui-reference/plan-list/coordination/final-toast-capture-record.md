@@ -18,7 +18,7 @@ macOS、Headless Google Chrome 157.0.8103.79、Desktop 1440×1000 / Mobile 390×
 
 | 対象 | Desktop | Mobile |
 | --- | --- | --- |
-| 製品向けStatic Error | [画像](../package/screenshots/static-error-desktop.png) | [画像](../package/screenshots/static-error-mobile.png) |
+| 当時のStatic Error（行高修正前） | [画像](evidence/screenshots/before-normal-line-height-static-error-desktop.png) | [画像](evidence/screenshots/before-normal-line-height-static-error-mobile.png) |
 | 今回の元画面 | [画像](evidence/screenshots/toast-final-original-desktop.png) | [画像](evidence/screenshots/toast-final-original-mobile.png) |
 
 製品向けManifestは今回のStatic Error 2枚を追加し、計8枚とした。旧Error画像と元画面の比較証拠は作業側に保持する。元画面の説明用ラベル・Footerを製品向け画像へ混入させていない。
@@ -62,6 +62,10 @@ README 2ファイルの内部作業文言は整理済み。今回Error 2枚を�
 `npm ci --offline` とproduction buildに成功。Full suite / Typecheckや、変更されていない既存UIテストの再実行は行っていない。Chrome以外、Touch実機、スクリーンリーダーは未検証。React版LibraryをこのPRへ追加・評価していない。
 
 PRはDraft・未Mergeを維持。元画面との完全な画素一致・Handoff受入完了は主張しない。
+
+## 後続の修正・受入記録
+
+上記は行高修正前の結果。旧Static Error 2枚はByteを変えず作業側へ保管し、リンクもその保存先を示す。`7fe7a4194141f565e06b2a49b63e8a1eeae20f25` で行高指定が削除され、最新ファイルの再撮影・受入結果は [handoff-acceptance-record.md](handoff-acceptance-record.md) に記録した。
 
 ## 今回の元画面PNGのSHA-256
 

@@ -6,7 +6,7 @@
 
 | 項目 | 条件 |
 | --- | --- |
-| 撮影日 | 2026-11-19 |
+| 撮影日 | 通常・0件・Loadingは2026-11-19、Errorは2026-11-20 |
 | ブラウザ | macOS、Headless Google Chrome 157.0.8103.79 |
 | Desktop | Viewport 1440 × 1000 CSS px |
 | Mobile | Viewport 390 × 844 CSS px。実機ではなく狭幅での描画確認 |
@@ -29,8 +29,12 @@
 
 Loadingは背景の透明度とSpinner・Labelの寸法・座標が元画面と一致することをDesktop/Mobileで確認しています。
 
-Errorは2026-11-19 23:57 JSTに再撮影しました。Toastの位置・寸法はDesktopで x=1108 / y=20 / 312×100px、Mobileで x=0 / y=0 / 390×76pxとなり、比較対象と一致します。文字の折返し、Error / CloseのSVG形状、Closeの44×44px操作領域とFocus表示も照合済みです。
+Errorは2026-11-20 05:03 JSTに、行高修正後のHTML/CSSを変更せず再撮影しました。画像の加工や、ブラウザ内でStyleを上書きした実験画像への置換は行っていません。
 
-**収録済みError画像2枚には、本文が比較対象より1px上に表示される差が残っています。** これは固定行高指定を持つ旧CSSで撮影した画像です。現在のCSSでは固定`line-height: 24px`を削除し、元画面と同じ`normal`へ戻していますが、**その修正後の画像はまだ再撮影されていません**。したがって、この2枚は撮影時点の忠実な記録であり、最新CSSの描画結果や完全な画素一致を示すものではありません。
+Toastの位置・寸法はDesktopで x=1108 / y=20 / 312×100px、Mobileで x=0 / y=0 / 390×76pxとなり、比較対象と一致します。文字の折返し、Error / CloseのSVG形状、Closeの44×44px操作領域とFocus表示も照合済みです。
+
+本文各行の上端はDesktop 38 / 62 / 86px、Mobile 18 / 42pxで比較対象と一致し、本文領域のPNG画素差は両Viewportとも0です。本文が1px上に描かれる差は解消しました。
+
+Toast矩形全体ではDesktop 31200 pixels中28 pixels、Mobile 29640 pixels中24 pixelsに差があり、いずれも最大1階調です。主にSVG外縁の微小なRaster差で、SVG Path・寸法・色・配置は一致しています。この差は形状不一致として扱わない範囲で許容し、全画素の完全一致とは区別します。Close SVGの領域は両Viewportとも画素差0です。
 
 このPackageのHTMLは見た目の参照であり、Notificationの閉じる操作・Navigation・再取得・Modal抑止などの実動作を実装したものではありません。詳しくは `behavior.md` を参照します。

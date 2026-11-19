@@ -9,18 +9,18 @@
 | 通常表示 | [画像](static-normal-desktop.png) | [画像](static-normal-mobile.png) |
 | Empty（0件） | [画像](static-empty-desktop.png) | [画像](static-empty-mobile.png) |
 | Loading | [画像](static-loading-desktop.png) | [画像](static-loading-mobile.png) |
-| Error（再撮影前の参照画像） | [画像](static-error-desktop.png) | [画像](static-error-mobile.png) |
+| Error | [画像](static-error-desktop.png) | [画像](static-error-mobile.png) |
 
-**現在の収録数は8枚です。** 通常・Empty・Loadingの6枚は現行のHTML/CSSに対応しています。ErrorのDesktop/Mobile 2枚も実ブラウザで撮影済みですが、本文の行高を最終修正する前の画像です。**画像中のToast本文には元画面に対する1pxの描画差が残り、現行CSSでの再撮影・最終比較が必要です。** Loadingは背景・Spinner・Labelの位置が照合済みです。
+**現在の収録数は8枚です。** すべて現行のHTML/CSSに対応します。ErrorのDesktop/Mobile 2枚は行高修正後に再撮影し、本文の各行位置と文字領域の画素差0を確認しました。通知の位置・寸法・SVG・Focus、Loadingの背景・Spinner・Labelの位置も照合済みです。エッジの最大1階調の微小なRaster差を許容し、すべてのPNG画素が同一であるとは主張しません。
 
 ## 撮影条件と検証範囲
 
-- 撮影日：2026-11-19
+- 撮影日：通常・Empty・Loadingは2026-11-19、Errorは2026-11-20
 - ブラウザ：macOS上のHeadless Chrome 157.0.8103.79
 - Desktop：1440 × 1000 CSS px
 - Mobile：390 × 844 CSS px（実機・Touch操作の検証ではありません）
 - DPR 1、Zoom 100%、Light、ja-JP、Asia/Tokyo。Google Fontsは読み込み済み
-- 通常・Emptyはページ全体、LoadingはViewport全体を保存
+- 通常・Empty・Errorはページ全体、LoadingはViewport全体を保存
 
 個別の撮影時刻・画像寸法・SHA-256は [capture-manifest.json](capture-manifest.json) を参照してください。詳細な撮影条件と未検証事項は [capture-notes.md](capture-notes.md) にまとめています。
 

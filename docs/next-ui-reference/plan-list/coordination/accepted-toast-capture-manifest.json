@@ -1,0 +1,66 @@
+{
+  "implementationSha": "7fe7a4194141f565e06b2a49b63e8a1eeae20f25",
+  "originalImplementationSha": "eb66e7d7633b07992219306c168cfc0b762b61fc",
+  "browser": "Google Chrome 157.0.8103.79",
+  "devicePixelRatio": 1,
+  "locale": "ja-JP",
+  "timezone": "Asia/Tokyo",
+  "captures": [
+    {
+      "file": "package/screenshots/static-error-desktop.png",
+      "source": "static",
+      "capturedAt": "2026-11-19T20:03:32.782Z",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "imagePixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "sha256": "25227caf3a69d6203ccfb31e5b4a75e651f460df2aafa6d1ab676a5aeab2c3e9"
+    },
+    {
+      "file": "coordination/evidence/screenshots/accepted-toast-original-desktop.png",
+      "source": "original",
+      "capturedAt": "2026-11-19T20:03:35.210Z",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "imagePixels": {
+        "width": 1440,
+        "height": 1000
+      },
+      "sha256": "6e97b55da9776298d34035caf9ecaab661b2e1755d8f657ee5451dc68db5dd35"
+    },
+    {
+      "file": "package/screenshots/static-error-mobile.png",
+      "source": "static",
+      "capturedAt": "2026-11-19T20:03:37.089Z",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "imagePixels": {
+        "width": 390,
+        "height": 844
+      },
+      "sha256": "3522eae95fb3ca2222fb80f2cf34d7e0a81dc785d4446cbae3bce681a02a8346"
+    },
+    {
+      "file": "coordination/evidence/screenshots/accepted-toast-original-mobile.png",
+      "source": "original",
+      "capturedAt": "2026-11-19T20:03:39.456Z",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "imagePixels": {
+        "width": 390,
+        "height": 844
+      },
+      "sha256": "84e7e6f1358ed8d4f0d3a86e620fdcce661fe4923ac9a29c46007d3f72a56b4a"
+    }
+  ]
+}

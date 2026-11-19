@@ -23,7 +23,7 @@
 
 ## スクリーンショットの収録状況
 
-現在、**通常・Empty・Loading・ErrorのDesktop / Mobile計8枚**を実ブラウザ撮影済みです。Loadingは背景と位置を比較確認済みで、Errorも通知の位置・寸法・形状・Responsiveを照合しています。ただし、収録済みのError画像2枚は本文が元画面より1px上に描画される旧CSSで撮影されています。現在のCSSでは元の行高へ修正済みですが、**修正後のError 2枚の再撮影と最終Visual確認は未完了**です。画像を最新CSSの撮影結果と誤認しないでください。
+現在、**通常・Empty・Loading・ErrorのDesktop / Mobile計8枚**を実ブラウザ撮影済みです。Error 2枚は行高修正後のHTML/CSSで再撮影し、本文の各行位置と文字領域の画素一致を確認しました。Loadingの背景・位置、Errorの通知位置・寸法・形状・Responsive・Focus表示も照合済みです。エッジに残る最大1階調の微小なRaster差は、形状不一致として扱わない範囲で許容しています。
 
 画像の一覧は [screenshots/README.md](screenshots/README.md)、撮影条件は [screenshots/capture-notes.md](screenshots/capture-notes.md)、個別画像のメタデータとSHA-256は [screenshots/capture-manifest.json](screenshots/capture-manifest.json) を参照してください。
 

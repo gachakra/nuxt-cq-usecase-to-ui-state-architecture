@@ -1,5 +1,4 @@
 {
-  "capturedOn": "2026-11-19",
   "browser": "Google Chrome 157.0.8103.79",
   "platform": "macOS",
   "mode": "headless",
@@ -110,7 +109,7 @@
       "file": "static-error-desktop.png",
       "source": "static",
       "scenario": "error",
-      "capturedAt": "2026-11-19T14:57:02.860Z",
+      "capturedAt": "2026-11-19T20:03:32.782Z",
       "viewport": {
         "width": 1440,
         "height": 1000
@@ -120,13 +119,13 @@
         "width": 1440,
         "height": 1000
       },
-      "sha256": "d6544dc32cb99dd54a1667b029a7aaee0121034aa65cedc83c00bf104182a654"
+      "sha256": "25227caf3a69d6203ccfb31e5b4a75e651f460df2aafa6d1ab676a5aeab2c3e9"
     },
     {
       "file": "static-error-mobile.png",
       "source": "static",
       "scenario": "error",
-      "capturedAt": "2026-11-19T14:57:06.814Z",
+      "capturedAt": "2026-11-19T20:03:37.089Z",
       "viewport": {
         "width": 390,
         "height": 844
@@ -136,9 +135,13 @@
         "width": 390,
         "height": 844
       },
-      "sha256": "be43cca026bdcc6305ad0acae95172ec843898eeb8b7fbd08deb9fef5a257221"
+      "sha256": "3522eae95fb3ca2222fb80f2cf34d7e0a81dc785d4446cbae3bce681a02a8346"
     }
   ],
-  "note": "通常・Empty・Loading・Errorの実ブラウザ撮影計8枚。Error2枚はToastの行高変更前の画像であり、比較対象に対する本文の1px差を含む。現行のCSSはline-height指定を削除済みのため、Error2枚を最新CSSで再撮影し最終比較する必要がある。",
-  "captureNotes": "capture-notes.md"
+  "note": "通常・Empty・Loading・Errorの計8枚は現行HTML/CSSに対応。修正後Error本文の各行位置と文字領域は比較対象と一致。エッジに残る最大1階調の微小なRaster差を許容し、すべてのPNG画素の完全一致とは区別する。",
+  "captureNotes": "capture-notes.md",
+  "captureDates": [
+    "2026-11-19",
+    "2026-11-20"
+  ]
 }
