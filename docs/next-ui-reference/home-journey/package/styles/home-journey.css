@@ -35,7 +35,7 @@
   .home-workspace { padding-top: 18px; }
 }
 
-/* 共通Cardは受入済みPlan List参照の同等規則を引き継ぐ。 */
+/* 旅行プランのカード表示に共通するStyle。 */
 .plan-card {
   align-items: center;
   background: var(--cream);
