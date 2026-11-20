@@ -5,7 +5,7 @@
 - Nuxt Repository: `gachakra/nuxt-cq-usecase-to-ui-state-architecture`
 - 参照元 `main` Commit: `6e38007419f992b5f192ee13cdbe6db3e72048cb`（2026-11-20確認）
 - 作業Branch: `next/ui-reference/home-journey`
-- 参照パッケージ: **未作成**。この時点のCommitは抽出指示とReview基準のみであり、引き渡し可能なPackageではない。
+- 参照パッケージ: [静的Package初版Commit `67516bddd3ab`](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/commit/67516bddd3abc9af3a8a39cc6f0efea6900d880c) で作成。**元画面との実Browser一致検証・独立Reviewerの受入は未実施**。
 - 開始時の参照元SHAを以後暗黙に変更しない。
 
 ## 調査する所有ファイル
@@ -31,12 +31,30 @@
 - Preview Card: `TravelPlanListCard`（見出しは `h3`）。全一覧リンク: `すべてのプランを見る`。
 - 現行HomeはHeroと「新しい旅をはじめる」と開発向けArchitecture説明を同時表示している。**今回の引き渡しは「旅のつづき」だけ**。Heroの扱い・周辺余白・削除によるレイアウト差は実ブラウザとProduct Scopeに基づいて記録する。
 
-## Package制作時の差分・検証記録
+## Package制作時の差分・検証記録（2026-11-20）
 
-- Pure HTMLへ変換した時のDOM/Selector差分: **未記録**
-- Asset/ライセンス/共通Styleのコピー: **未着手**
-- 状態別Fixtureと固定日付: **未作成**
-- Desktop/Mobileの元画面/静的HTML撮影と一致比較: **未実施**
-- Reviewerの固定SHA独立確認・Handoff受入: **未実施**
+**静的Package初版**: [`67516bddd3abc9af3a8a39cc6f0efea6900d880c`](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/commit/67516bddd3abc9af3a8a39cc6f0efea6900d880c)。
 
-参照元の状態に関する仮説でなく、Browserで確認した結果とスクリーンショットのViewport/日付/条件/保存先を後続作業で追記する。内部の検証資料を`package/`へ複製しない。
+- `package/index.html`: Normalの3 Card。 `states/{loading,empty,no-eligible,error}.html`: 4つの状態別静的HTML。
+- `styles/shared.css`: PR #103で受入済みの同じGit Blobを複製。 `styles/home-journey.css`: 元Homeのセクション用Style、受入済みPlan ListのCard Style、静的Error Toast Styleを抽出。
+- `assets/*.svg`: PR #103に同梱されているIllustration 11点を同じGit Blobのまま複製。ライセンス `vue3-toastify-MIT.txt` も原本のGit Blobと同一。
+- `fixtures/sample-plans.json`・`place-illustrations.json`: 受入済み表示サンプルを同一Git Blobで複製。 `fixtures/scenarios.json`: 固定日付・期待3件・状態別条件を新設。
+- `behavior.md`・`README.md`: UIの表示・操作契約と静的資料の利用方法を記載。
+- 静的コードの検証ではHTML5の各状態におけるStyle相対参照、Home現在地のNav、対象外文字列の混入、Normalの3 Card、Card/Toast CSS存在、Fixtureの固定日付で計算した表示対象ID一致を確認。Normalは日本時間 `2026-10-12`、`sample-naoshima` → `sample-kyoto` → `sample-hokkaido`。**実ブラウザでの表示確認ではない。**
+
+### 意図的な製品Scope差分
+
+- 現行Home全体に含まれるHero・「新しい旅をはじめる」・Architecture紹介領域を参照Packageから除外。製品向けコピーを創作しない。
+- 単独で開くHTMLとして共通Headerと「旅のつづき」のみを構成。元のHomeで先行セクションが作る位置関係を失うため、Static HTMLの周辺余白やSection上端は**未照合**。元画面との比較はセクションの内容・寸法・状態・操作を中心に行う。
+- 元HomeのHero `h1` を省くため、静的参照には視覚的に隠したHome用 `h1` を置いた。元のDOMと完全一致とは主張しない。
+- `index.html` の3件表示は既存5件の表示サンプルと固定日付 `2026-10-12` による参照結果。現在のProduction Seedや2026-11-20の実プラン一覧ではない。
+- Cardは共通表示用CSSを抽出・コピーしたが、実際のNuxt HomeでのScoped Styleと異なるSelectorやStyleの差はReviewerがBrowserで確認する。
+
+### 未完了
+
+- Desktop/Mobileの実Browserキャプチャ（元画面・静的HTML）。 `package/screenshots/` のファイルは**未作成**。
+- 取得失敗からの再試行、ToastのClose/Focus、Loadingの発火タイミング、SSR/Hydrationを元画面で実観測してからの再確認。
+- Scoped CSS由来のStyleと各Viewportでの矩形・Text Layout・Error ToastのParity検証。
+- 固定SHAでの独立ReviewerによるHandoff受入判定。
+
+Browserで確認した結果・スクリーンショットのViewport/日時/Fixture/対象固定SHAを記録する。未検証を検証済みとせず、内部の検証資料を`package/`へ複製しない。
