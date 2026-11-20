@@ -1,6 +1,6 @@
 # [Nuxt to Next] Home「旅のつづき」UI Reference — 抽出・検証Task
 
-> Status: Draft / Reference未作成・独立Reviewer受入前。初期作業指示のみ。
+> Status: Draft / 静的Reference Package作成済み・独立Reviewer受入前。実Browser撮影と比較は未実施。
 >
 > **参照元は固定 `6e38007419f992b5f192ee13cdbe6db3e72048cb`（Nuxt main, 2026-11-20）。** 途中で別SHAへ更新しない。変更が必要なら理由をNuxt側PRで明示する。
 
