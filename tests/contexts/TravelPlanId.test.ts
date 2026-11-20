@@ -7,14 +7,14 @@ import { TravelPlanIdSchema } from '../../server/contexts/TravelPlanner/http/sch
 
 const id = TravelPlanDemoIds.Naoshima
 const response = {
-    id,
-    title:       '旅',
-    destination: '京都',
-    start_date:  '2026-11-01',
-    end_date:    '2026-11-02',
-    highlights:  [],
-    visits:      [],
-    status:      'draft'
+  id,
+  title:       '旅',
+  destination_region_ids: ['kansai' as const],
+  start_date:  '2026-11-01',
+  end_date:    '2026-11-02',
+  highlights:  [],
+  visits:      [],
+  status:      'draft'
 }
 
 describe('TravelPlanId の Client / Server contract', () => {

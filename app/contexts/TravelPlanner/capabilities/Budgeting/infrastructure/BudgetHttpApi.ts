@@ -28,8 +28,8 @@ export class BudgetHttpApi implements BudgetSettingRepository, BudgetQuery {
   public async find(planId: TravelPlanId): Promise<BudgetSetting> {
     try {
       const response = await this.client.request(`/api/travel-plans/${encodeURIComponent(planId)}/budget/limit`, {
-          method:         HttpMethod.Get,
-          responseSchema: BudgetSettingResponseSchema,
+        method:         HttpMethod.Get,
+        responseSchema: BudgetSettingResponseSchema,
       })
       const setting = BudgetMapper.toSetting(response)
       if (setting.planId !== planId) {
@@ -44,10 +44,10 @@ export class BudgetHttpApi implements BudgetSettingRepository, BudgetQuery {
   public async setLimit(planId: TravelPlanId, limit: Money | undefined): Promise<BudgetSetting> {
     try {
       const response = await this.client.request(`/api/travel-plans/${encodeURIComponent(planId)}/budget/limit`, {
-          method:         HttpMethod.Put,
-          body:           { limit: limit === undefined ? null : { value: limit.amount, currency: limit.currency } },
-          requestSchema:  BudgetLimitRequestSchema,
-          responseSchema: BudgetSettingResponseSchema,
+        method:         HttpMethod.Put,
+        body:           { limit: limit === undefined ? null : { value: limit.amount, currency: limit.currency } },
+        requestSchema:  BudgetLimitRequestSchema,
+        responseSchema: BudgetSettingResponseSchema,
       })
       const setting = BudgetMapper.toSetting(response)
       if (setting.planId !== planId) {
@@ -62,8 +62,8 @@ export class BudgetHttpApi implements BudgetSettingRepository, BudgetQuery {
   public async findOverview(planId: TravelPlanId): Promise<BudgetOverview> {
     try {
       const response = await this.client.request(`/api/travel-plans/${encodeURIComponent(planId)}/budget`, {
-          method:         HttpMethod.Get,
-          responseSchema: BudgetOverviewResponseSchema,
+        method:         HttpMethod.Get,
+        responseSchema: BudgetOverviewResponseSchema,
       })
       const overview = BudgetMapper.toOverview(response)
       if (overview.plan.id !== planId) {

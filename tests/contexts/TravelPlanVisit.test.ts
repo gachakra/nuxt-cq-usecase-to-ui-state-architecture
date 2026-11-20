@@ -18,6 +18,7 @@ import { PlaceStore } from '../../server/contexts/TravelPlanner/persistence/Plac
 import { TravelPlanStore } from '../../server/contexts/TravelPlanner/persistence/TravelPlanStore'
 import { TravelPlanVisitStore } from '../../server/contexts/TravelPlanner/persistence/TravelPlanVisitStore'
 import { PlaceId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/PlaceId'
+import { RegionId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/RegionId'
 import { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
 import { TravelPlanVisitHttpApi } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/repositories/TravelPlanVisitHttpApi'
 import { TravelPlanVisitRepositoryError, TravelPlanVisitRepositoryErrorCode } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/errors/TravelPlanVisitRepositoryError'
@@ -34,13 +35,13 @@ import { HttpApiClient } from '~/support/Http/HttpApiClient'
 import { Loggers } from '~/support/Logging/Loggers'
 
 const content = {
-    plan_title:         'Visit test',
-    destination:        '京都',
-    start_date:         '2027-05-01',
-    end_date:           '2027-05-03',
-    description:        null,
-    highlights:         [],
-    place_ids_to_visit: []
+  plan_title:         'Visit test',
+  destination_region_ids: ['kansai' as const],
+  start_date:         '2027-05-01',
+  end_date:           '2027-05-03',
+  description:        null,
+  highlights:         [],
+  place_ids_to_visit: []
 }
 const unknown = '01a16700-0000-7000-8000-000000000099'
 const placeId = PlaceId.parse(PlaceStore.list()[0]!.id)
@@ -85,6 +86,20 @@ function pathFor(id: string) {
 }
 
 describe('Visit の実 HTTP / 保存契約', () => {
+  it('同じ Region のコードでも Visit には指定できず、行き先の外にある Spot を追加できる', async () => {
+    const plan = newPlan()
+    const path = pathFor(plan.id)
+    const outsideSpot = PlaceStore.list().find(spot => spot.region_id === RegionId.Shikoku)!
+    await expect($fetch(path, { baseURL, method: 'POST', body: { place_id: RegionId.Kansai } }))
+        .rejects.toMatchObject({ statusCode: 422 })
+    expect(TravelPlanStore.findById(plan.id)).toEqual(plan)
+
+    const response = await $fetch.raw(path, { baseURL, method: 'POST', body: { place_id: outsideSpot.id } })
+    expect(response.status).toBe(201)
+    expect(TravelPlanVisitStore.list(plan.id)).toEqual([outsideSpot.id])
+    expect(TravelPlanStore.findById(plan.id)?.destination_region_ids).toEqual(plan.destination_region_ids)
+  })
+
   it('DELETE は対象の関係だけを204で削除し、再削除・再追加できる', async () => {
     const first = newPlan()
     const second = newPlan()
@@ -157,11 +172,11 @@ describe('Visit の実 HTTP / 保存契約', () => {
   it('同一組の同時 POST は一件だけ201、残り409で部分保存を残さない', async () => {
     const plan = newPlan()
     const results = await Promise.all(Array.from({ length: 8 }, () => $fetch.raw(pathFor(plan.id), {
-        baseURL,
-        method:              'POST',
-        body:                { place_id: placeId },
-        retry:               0,
-        ignoreResponseError: true,
+      baseURL,
+      method:              'POST',
+      body:                { place_id: placeId },
+      retry:               0,
+      ignoreResponseError: true,
     })))
     expect(results.filter(result => result.status === 201)).toHaveLength(1)
     expect(results.filter(result => result.status === 409)).toHaveLength(7)
@@ -202,10 +217,10 @@ describe('Visit の実 HTTP / 保存契約', () => {
   it.each(['demo', '01A16700-0000-7000-8000-000000000099', '01a16700-0000-4000-8000-000000000099'])('不正 URL ID %s は GET / POST とも400', async (id) => {
     await expect($fetch(pathFor(id), { baseURL, retry: 0 })).rejects.toMatchObject({ statusCode: 400 })
     await expect($fetch(pathFor(id), {
-        baseURL,
-        method: 'POST',
-        body:   { place_id: placeId },
-        retry:  0
+      baseURL,
+      method: 'POST',
+      body:   { place_id: placeId },
+      retry:  0
     })).rejects.toMatchObject({ statusCode: 400 })
   })
 
@@ -214,11 +229,11 @@ describe('Visit の実 HTTP / 保存契約', () => {
     for (const path of [pathFor(plan.id + suffix), pathFor(plan.id) + suffix]) {
       for (const method of ['GET', 'POST'] as const) {
         const response = await $fetch.raw(path, {
-            baseURL,
-            method,
-            body:                method === 'POST' ? { place_id: placeId } : undefined,
-            retry:               0,
-            ignoreResponseError: true,
+          baseURL,
+          method,
+          body:                method === 'POST' ? { place_id: placeId } : undefined,
+          retry:               0,
+          ignoreResponseError: true,
         })
         // Router が handler へ到達させた不正 raw path は400、route 自体がなければ404。
         expect([400, 404]).toContain(response.status)
@@ -232,13 +247,13 @@ describe('Visit の実 HTTP / 保存契約', () => {
     const plan = newPlan()
     await $fetch(pathFor(plan.id), { baseURL, method: 'POST', body: { place_id: placeId } })
     await $fetch(`/api/travel-plans/${plan.id}`, {
-        baseURL,
-        method: 'PUT',
-        body:   { ...(({ place_ids_to_visit, ...rest }) => rest)(content), destination: '直島', plan_title: 'PUT 後', visits: TravelPlanStore.findById(plan.id)!.visits }
+      baseURL,
+      method: 'PUT',
+      body:   { ...(({ place_ids_to_visit, ...rest }) => rest)(content), destination_region_ids: ['shikoku'], plan_title: 'PUT 後', visits: TravelPlanStore.findById(plan.id)!.visits }
     })
     await $fetch(`/api/travel-plans/${plan.id}`, { baseURL, method: 'PATCH', body: { plan_title: 'Rename 後' } })
     const saved = TravelPlanStore.findById(plan.id)!
-    expect(saved).toMatchObject({ id: plan.id, status: plan.status, destination: '直島', title: 'Rename 後' })
+    expect(saved).toMatchObject({ id: plan.id, status: plan.status, destination_region_ids: ['shikoku'], title: 'Rename 後' })
     expect(await $fetch(pathFor(plan.id), { baseURL })).toEqual(TravelPlanStore.findById(plan.id)!.visits)
   })
 })
@@ -249,9 +264,9 @@ describe('Visit Infrastructure / CQ UseCases', () => {
     TravelPlanVisitStore.add(planId, placeId)
     const visitId = TravelPlanVisitId.parse(TravelPlanStore.findById(planId)!.visits[0]!.id)
     const repository = new TravelPlanVisitHttpApi(new HttpApiClient((url, options) => $fetch(url, {
-        baseURL,
-        method: options.method,
-        retry:  0,
+      baseURL,
+      method: options.method,
+      retry:  0,
     })))
     const { remove } = await resolveUseCases(repository)
     const scope = effectScope()
@@ -290,8 +305,8 @@ describe('Visit Infrastructure / CQ UseCases', () => {
         .execute(planId, `${placeId}?other` as TravelPlanVisitId)
         .catch(error => error)
     expect(transport).toHaveBeenCalledExactlyOnceWith(`${pathFor(planId)}/${placeId}%3Fother`, {
-        method: 'DELETE',
-        body:   undefined,
+      method: 'DELETE',
+      body:   undefined,
     })
     expect(error.code).toBe(TravelPlanVisitRemoveUseCaseErrorCode.Unavailable)
     expect(error.cause.cause.cause).toBe(original)
@@ -301,11 +316,11 @@ describe('Visit Infrastructure / CQ UseCases', () => {
   it('実 HTTP の DTO を Domain に戻し、各 Command invocation の成功・重複失敗を通知する', async () => {
     const planId = TravelPlanId.parse(newPlan().id)
     const repository = new TravelPlanVisitHttpApi(new HttpApiClient((url, options) => $fetch(url, {
-        baseURL,
-        method:  options.method,
-        body:    JSON.stringify(options.body),
-        headers: { 'content-type': 'application/json' },
-        retry:   0,
+      baseURL,
+      method:  options.method,
+      body:    JSON.stringify(options.body),
+      headers: { 'content-type': 'application/json' },
+      retry:   0,
     })))
     const useCases = await resolveUseCases(repository)
     expect(useCases.add).not.toBe(useCases.secondAdd)
@@ -330,13 +345,22 @@ describe('Visit Infrastructure / CQ UseCases', () => {
     scope.stop()
   })
 
+  it('型を迂回した Region ID は Visit 追加用 Repository を呼ぶ前に拒否する', async () => {
+    const transport = vi.fn()
+    const repository = new TravelPlanVisitHttpApi(new HttpApiClient(transport))
+    const { add } = await resolveUseCases(repository)
+    await expect(add.execute(TravelPlanId.parse(newPlan().id), RegionId.Kansai as unknown as PlaceId))
+        .rejects.toMatchObject({ code: TravelPlanVisitAddUseCaseErrorCode.InvalidInput })
+    expect(transport).not.toHaveBeenCalled()
+  })
+
   it('未知 Plan / Place を Application Error に変換し、空一覧や成功へ変えない', async () => {
     const repository = new TravelPlanVisitHttpApi(new HttpApiClient((url, options) => $fetch(url, {
-        baseURL,
-        method:  options.method,
-        body:    JSON.stringify(options.body),
-        headers: { 'content-type': 'application/json' },
-        retry:   0,
+      baseURL,
+      method:  options.method,
+      body:    JSON.stringify(options.body),
+      headers: { 'content-type': 'application/json' },
+      retry:   0,
     })))
     const { list, add } = await resolveUseCases(repository)
     await expect(list.execute(TravelPlanId.parse(unknown))).rejects.toMatchObject({ code: TravelPlanVisitListUseCaseErrorCode.NotFound })
@@ -367,8 +391,8 @@ describe('Visit Infrastructure / CQ UseCases', () => {
 
   it('取得不可の trace / cause を保ち、private message を UI へ公開しない', async () => {
     const original = Object.assign(new Error('private upstream failure'), {
-        statusCode: 503,
-        data:       { data: { traceId: 'trace-visit-unavailable' } },
+      statusCode: 503,
+      data:       { data: { traceId: 'trace-visit-unavailable' } },
     })
     const repository = new TravelPlanVisitHttpApi(new HttpApiClient(async () => {
       throw original
@@ -386,22 +410,22 @@ describe('Visit Infrastructure / CQ UseCases', () => {
 async function resolveUseCases(repository: TravelPlanVisitHttpApi) {
 
   let result!: {
-      remove:    ReturnType<typeof useTravelPlanVisitRemoveUseCase>,
-      add:       ReturnType<typeof useTravelPlanVisitAddUseCase>,
-      secondAdd: ReturnType<typeof useTravelPlanVisitAddUseCase>,
-      list:      ReturnType<typeof useTravelPlanVisitListUseCase>
+    remove:    ReturnType<typeof useTravelPlanVisitRemoveUseCase>,
+    add:       ReturnType<typeof useTravelPlanVisitAddUseCase>,
+    secondAdd: ReturnType<typeof useTravelPlanVisitAddUseCase>,
+    list:      ReturnType<typeof useTravelPlanVisitListUseCase>
   }
   const app = createSSRApp(defineComponent({
-      setup() {
+    setup() {
 
-        result = {
-            remove:    useTravelPlanVisitRemoveUseCase(),
-            add:       useTravelPlanVisitAddUseCase(),
-            secondAdd: useTravelPlanVisitAddUseCase(),
-            list:      useTravelPlanVisitListUseCase()
-        }
-        return () => null
-      },
+      result = {
+        remove:    useTravelPlanVisitRemoveUseCase(),
+        add:       useTravelPlanVisitAddUseCase(),
+        secondAdd: useTravelPlanVisitAddUseCase(),
+        list:      useTravelPlanVisitListUseCase()
+      }
+      return () => null
+    },
   }))
   registerTravelPlanVisitRepository(
       app,

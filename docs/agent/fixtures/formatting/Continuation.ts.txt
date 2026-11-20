@@ -24,8 +24,8 @@ function example() {
     second,
   ]
   const content = {
-      title: 'Plan',
-      values,
+    title: 'Plan',
+    values,
   }
   return { query, visits, available, content }
 }
@@ -43,8 +43,8 @@ class Api {
 }
 
 const feedback = {
-    success() {},
-    error() {},
+  success() {},
+  error() {},
 }
 
 watch(query.data,
@@ -55,10 +55,10 @@ watch(query.data,
 )
 
 const schema = z.object({
-    title:       z.string().min(1),
-    description: z.string()
-        .nullable()
-        .optional(),
+  title:       z.string().min(1),
+  description: z.string()
+      .nullable()
+      .optional(),
 })
     .strict()
 
@@ -77,15 +77,15 @@ else if (failed) {
 
 
 const props = defineProps<{
-    form: TravelPlanRenameForm
-    isSaving: boolean
-    canEditTitle: boolean
-    canSaveTitle: boolean
-    plan: TravelPlan
+  form: TravelPlanRenameForm
+  isSaving: boolean
+  canEditTitle: boolean
+  canSaveTitle: boolean
+  plan: TravelPlan
 }>()
 
 type Plan = TravelPlanContent & {
-    readonly id: TravelPlanId
-    readonly status: TravelPlanStatus
-    readonly visits: readonly TravelPlanVisit[]
+  readonly id: TravelPlanId
+  readonly status: TravelPlanStatus
+  readonly visits: readonly TravelPlanVisit[]
 }

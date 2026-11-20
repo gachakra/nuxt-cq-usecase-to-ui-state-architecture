@@ -12,11 +12,11 @@ import { TravelPlanInvariantError, TravelPlanInvariantErrorCode } from '~/contex
  * 共通定義から選ぶ、作成操作が公開する browser-safe な failure category。
  */
 export const TravelPlanCreateUseCaseErrorCode = {
-    InvalidInformation: TravelPlanUseCaseErrorDefinitions.InvalidInformation.code,
-    InvalidTitle:       TravelPlanUseCaseErrorDefinitions.InvalidTitle.code,
-    PlaceNotFound:      TravelPlanUseCaseErrorDefinitions.PlaceNotFound.code,
-    Unavailable:        TravelPlanUseCaseErrorDefinitions.CreateUnavailable.code,
-    Unexpected:         TravelPlanUseCaseErrorDefinitions.CreateUnexpected.code,
+  InvalidInformation: TravelPlanUseCaseErrorDefinitions.InvalidInformation.code,
+  InvalidTitle:       TravelPlanUseCaseErrorDefinitions.InvalidTitle.code,
+  PlaceNotFound:      TravelPlanUseCaseErrorDefinitions.PlaceNotFound.code,
+  Unavailable:        TravelPlanUseCaseErrorDefinitions.CreateUnavailable.code,
+  Unexpected:         TravelPlanUseCaseErrorDefinitions.CreateUnexpected.code,
 } as const
 
 /**
@@ -47,24 +47,35 @@ export class TravelPlanCreateUseCaseError extends UseCaseError<TravelPlanCreateU
 
     if (error instanceof TravelPlanInvariantError && error.code === TravelPlanInvariantErrorCode.DuplicateVisit) {
       return new TravelPlanCreateUseCaseError({
-          ...TravelPlanUseCaseErrorDefinitions.DuplicateVisitInput,
-          cause: error,
-          traceId,
+        ...TravelPlanUseCaseErrorDefinitions.DuplicateVisitInput,
+        cause: error,
+        traceId,
+      })
+    }
+    if (
+        error instanceof TravelPlanInvariantError
+        && (error.code === TravelPlanInvariantErrorCode.InvalidDestinationRegions
+            || error.code === TravelPlanInvariantErrorCode.InvalidVisitPlace)
+    ) {
+      return new TravelPlanCreateUseCaseError({
+        ...TravelPlanUseCaseErrorDefinitions.InvalidInformation,
+        cause: error,
+        traceId,
       })
     }
     if (error instanceof TravelPlanRepositoryError && error.code === TravelPlanRepositoryErrorCode.PlaceNotFound) {
       return new TravelPlanCreateUseCaseError({
-          ...TravelPlanUseCaseErrorDefinitions.PlaceNotFound,
-          cause: error,
-          traceId,
+        ...TravelPlanUseCaseErrorDefinitions.PlaceNotFound,
+        cause: error,
+        traceId,
       })
     }
 
     if (error instanceof RangeError) {
       return new TravelPlanCreateUseCaseError({
-          ...TravelPlanUseCaseErrorDefinitions.InvalidTitle,
-          cause: error,
-          traceId,
+        ...TravelPlanUseCaseErrorDefinitions.InvalidTitle,
+        cause: error,
+        traceId,
       })
     }
     if (
@@ -73,23 +84,23 @@ export class TravelPlanCreateUseCaseError extends UseCaseError<TravelPlanCreateU
             && error.code === TravelPlanRepositoryErrorCode.InvalidRequest)
     ) {
       return new TravelPlanCreateUseCaseError({
-          ...TravelPlanUseCaseErrorDefinitions.InvalidInformation,
-          cause: error,
-          traceId,
+        ...TravelPlanUseCaseErrorDefinitions.InvalidInformation,
+        cause: error,
+        traceId,
       })
     }
 
     if (error instanceof TravelPlanRepositoryError && error.code === TravelPlanRepositoryErrorCode.Unavailable) {
       return new TravelPlanCreateUseCaseError({
-          ...TravelPlanUseCaseErrorDefinitions.CreateUnavailable,
-          cause: error,
-          traceId,
+        ...TravelPlanUseCaseErrorDefinitions.CreateUnavailable,
+        cause: error,
+        traceId,
       })
     }
     return new TravelPlanCreateUseCaseError({
-        ...TravelPlanUseCaseErrorDefinitions.CreateUnexpected,
-        cause: error,
-        traceId,
+      ...TravelPlanUseCaseErrorDefinitions.CreateUnexpected,
+      cause: error,
+      traceId,
     })
   }
 }

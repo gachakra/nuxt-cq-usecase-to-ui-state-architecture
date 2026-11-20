@@ -93,6 +93,10 @@ TravelPlan の Create / Edit は共通 Form を使い、選択に既存 Visit ID
 
 Budget Page は見積 Form と上限 Form を Page instance ごとに所有する。Query は表示用 snapshot、Form は未保存入力であり、別操作の成功後 refresh で編集中の入力を暗黙破棄しない。削除済み Visit の関連を保つ編集では関連 field を省略し、明示解除は Form companion から Application changes に変換する。表示用の関連文言・金額表記は Presentation が所有する。
 
+見積 Form は、一覧上部の追加、編集中の行、一覧の復旧欄のいずれか一箇所に表示する。PageModel は未保存入力と編集対象 ID を持ち、保存可否を Query と Form から導出する。
+取得成功で編集対象が一覧にない場合は保存を止める。取得失敗でも入力を保持し、一覧の復旧欄から取り消せる。
+Update が成功したら既存の必須再取得を行う。Page は結果の ID を編集操作の Focus 復帰に使い、操作ロックの解除後に同じ行、一覧見出し、または Query の復旧案内へ移す。
+
 上限 Form は、初回取得・未編集時の取得成功・自身の保存成功で値を採用する。PageModel は最後に Form へ実際に適用した raw 文字列を基準として保持し、現入力が基準と同じなら再取得した最新設定へ追従する。空欄（未設定）と `0` は区別し、基準と異なる入力は無効値や別表記も含めて保持する。dirty 中に受信しただけの Query 値では基準を進めず、元の基準値へ戻した後の次回取得成功で最新設定を採用する。取得失敗では入力・基準とも変更しない。
 
 ## Concept-owned Presentation conversion（プレゼンテーション概念が所有する変換）
@@ -289,12 +293,27 @@ Feedback ref 自体は禁止せず、今回不要になった ref と `onDataUpd
 Page の handler guard と Command 成功後の必須同期は区別し、後者を pending guard で捨てない。
 Create / Edit と Detail の Visits 領域に平常時の常設更新 UI は持たず、Visit Input の refresh props / emit も追加しない。Create / Edit の
 未知 Place の選択を暗黙に消去せず、利用者による明示削除後に保存を許す。
+
+Create / Edit と Detail の候補 Retry は、キーボード操作後に消える起点の Focus を継続する。
+候補が復旧したら実候補を選べる Select、候補0件なら訪問予定の見出し、再失敗なら描画された同じ意味の Retry へ移す。
+Edit の Plan が復旧したらプラン名の入力へ移す。Edit で候補だけ復旧して Plan が失敗中なら Plan Retry を案内する。
+移動先は各 Page / Component が決め、全 Pending と Overlay の操作解除、DOM 更新を待つ。
+ポインター操作や別の操作先へ移った場合は追加の Focus 移動を行わない。
+
 Query 再取得の通常入口は対象の `QueryExecution.refresh()`。`refreshNuxtData` / `app:data:refresh`
 の未使用経路への防御を各 Page に追加しない。例外が必要になれば key・発火元・Form 上書き方針を明示する。
 Nuxt の keyed state / dedupe、Command の invocation semantics は変更しない。
 
 read-only `errorMessage` API と将来の比較案は
 [Query 再取得と Error Feedback](planned/query-refresh-and-error-feedback.md) に Planned として残す。
+
+### Region の選択と Plan Card の画像
+
+TOP の「プランを作成」で固定9 Region を検索・複数選択する。URL には選択した Region ID を順番に `region` query で保存して Create へ渡す。TOP の履歴を置換することで戻る操作でも選択を復元する。Create は初期化時の URL を読み、以後は Page ローカルの Form が編集値を所有する。検索の入力文字列や編集中のタイトルは URL に保存しない。直接開いた Create でも地域を選択できる。
+
+選択順の地域名を「・」で連結し、「〜への旅」を初期タイトルとして設定する。ユーザーが編集したタイトルを地域変更で上書きしない。Edit は保存済み Destination を初期化に使用し、Visit は Destination の Region にかかわらず Spot から選択する。
+
+Plan Card は取得済み Plan の Visit を登録順に確認し、割当済み Illustration を持つ最初の Spot を使う。割当がなければ `journey-landscape.svg` を表示する。割当は UI の `PlaceIllustration` が Place ID ごとに所有し、同じ画像を複数 Spot で共有できる。画像決定のための API 呼び出しは発生しない。
 
 ## UI feedback（Loading / Toast）
 
@@ -319,6 +338,12 @@ Full-screen は browser の native modal dialog で pointer / keyboard / focus �
 `role="status"` と label を提供し、Tab / Escape を抑止、document scroll を CSS で lock する。
 inactive / unmount で UI blocking を解除する。Operation の cancel / ordering / 多重実行は所有せず、
 既存の handler guard / `canSave` / Button `busy` を維持する。
+
+default slot と明示公開した Component instance の `interactionReleased` は同じ DOM の操作解除を示す。
+初期 SSR では `active` に従い、
+開いた Full-screen modal は native `close` 通知と従来の Focus 復帰を経て解放済みになる。
+Scope 切替や再 open の間は実際の解放を待つ。Part は解除時機を伝え、継続する操作と移動先は caller が決める。
+`ownsReleasedModalFocus()` は判定時の active element を照合し、この Part 自身の解放済み dialog に Focus が残る場合を伝える。
 
 操作可否は Page / Widget が `canSave` / `canRefreshPlaces` 等として一度定義し、
 template の disabled と handler の guard で同じ判定を利用する。DOM 更新前の再呼び出しも

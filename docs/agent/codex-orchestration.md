@@ -10,13 +10,13 @@
 
 ## 作業開始・再開時のCheckout確認と開示（Preflight）
 
-通常の実装・修正・検証を始めるCoordinator / Developer / 実装を行うDesignerは、作業開始時と中断後の再開時に、**実際に使用するCheckout**の状態を確認し、ユーザーへの最初の作業報告に次を簡潔に示す。
+通常の実装・修正・検証を始めるCoordinator / Developer / 実装を行うDesignerは、作業開始時と中断後の再開時に、**それぞれが実際に使用するCheckout**の状態を確認する。**ユーザーへの開始・再開時の定型報告はCoordinatorが担当**し、次の実測結果を簡潔に開示する。Coordinatorを介さず独立セッションで実装するDeveloper / Designerは、自身がユーザー向けの報告を担当する。
 
 - Worktreeの絶対パス（`git rev-parse --show-toplevel`）、現在のBranch（detached HEADならその旨）、HEAD SHA。
 - Working Treeの未コミット変更の有無。未追跡ファイルも確認し、他人・他Agentの作業を勝手に破棄しない。
 - 対象のPR / Remote Headとの同期状態、最新`main`を含むか、または意図的に別の基準Revisionを使用する理由。Remoteが更新されていない場合は取得時点を明示する。
 
-**開始・再開時の状態開示は次の見出し・項目名・順序で行う。** Checkoutを内部で確認しただけではPreflight完了とせず、実際の状態とチャットタイトルの対応を最初のユーザー向け作業報告で示す。以下は**会話内の報告フォーマット**であり、値は実測結果に置き換える。
+**Coordinatorによる開始・再開時の状態開示は次の見出し・項目名・順序で行う。** Checkoutを内部で確認しただけではユーザー向けPreflight報告は完了とせず、実際の作業先とチャットタイトルの対応を最初のユーザー向け作業報告で示す。以下は**会話内の報告フォーマット**であり、値は実測結果に置き換える。Coordinatorがいない独立実装セッションでは実装者がこのフォーマットを用いる。
 
 ```text
 実装開始時の状態は以下のとおりです。
@@ -28,7 +28,7 @@
 - タイトル対応: <設定済みのタイトル／変更不可時の推奨タイトル／ユーザー設定を維持>
 ```
 
-中断後の再開では見出しを「実装再開時の状態は以下のとおりです。」に置き換える。**実装に着手する直前の状態**を確認して報告し、後から生じた実装差分を開始時の状態と混同しない。同期操作が未完了なら「未同期／未確認」と原因を明記し、許可された同期後に更新結果を報告する。確認不能な項目も省略せず「未確認」と理由を示す。Clientでチャットタイトルを変更できない場合は、既存タイトル規則による推奨タイトルを報告する。ユーザーが設定したタイトルは勝手に上書きしない。Coordinator配下でもDeveloper / 実装Designer**本人が自身のCheckoutを実測して指定フォーマットの報告内容を作成する**。Clientによって委譲先Threadをユーザーが直接閲覧できない場合、Coordinatorが受領した内容を**実測したAgent・対象Checkout / Branch / HEAD・未確認事項**とともに最初のユーザー向け作業報告へ転送・集約してよい。本人による実測・報告をCoordinatorの推測で代替しない。Coordinatorはユーザーへの開示が実際に行われたことまで確認し、欠けていれば補完する。これを別の追加承認待ちにはしない。
+中断後の再開では見出しを「実装再開時の状態は以下のとおりです。」に置き換える。**実装に着手する直前の状態**を確認して報告し、後から生じた実装差分を開始時の状態と混同しない。同期操作が未完了なら「未同期／未確認」と原因を明記し、許可された同期後に更新結果を報告する。確認不能な項目も省略せず「未確認」と理由を示す。Clientでチャットタイトルを変更できない場合は、既存タイトル規則による推奨タイトルを報告する。ユーザーが設定したタイトルは勝手に上書きしない。Coordinator配下のDeveloper / 実装Designerは**本人が自身のCheckoutを実測**し、Branch / HEAD、未コミット変更、同期状態・未確認事項、別Worktreeであれば実際の編集先をCoordinatorへ必要な範囲で共有する。**サブエージェントごとに指定フォーマットの報告書を作成したり、ユーザーへ直接定型報告したりする義務はない。** Coordinatorは推測で実測を代替せず、必要な情報を集約して自らの定型報告を行う。サブエージェントが別Worktreeで作業する場合、Coordinatorはその場所を把握し、ユーザーが求めた場合や作業結果を特定するために必要な場合に案内する。固定SHAで独立検証するReviewerは対象SHA・検証環境・未確認事項をCoordinatorへ共有するが、Worktree絶対パスの定型報告は不要とする。ユーザーへの開始・再開時の報告漏れはCoordinatorが補完し、追加承認待ちにはしない。
 
 **情報開示の宛先を区別する。** 上記のWorktree絶対パスはユーザーとの実行Session内で確認するための情報であり、GitHubへ保存するPR本文・Review・Report・Commit等へ転載する指示ではない。公開する作業記録には相対パスや匿名のClone識別子を使い、全Role共通の送信前検査は[GitHub Operations](github-operations.md)の情報保護規則に従う。
 
@@ -133,7 +133,7 @@ Node.js / VitestのHTTPテストや一時Serverは、`server.listen(0, '127.0.0.
 
 通常のPRレビュー依頼（『PR #80をレビューして』等）は、別途『投稿して』という指示がなくても、対象PRへの`COMMENT` Review投稿までを含む。指摘なしでも結果を残す。『相談だけ』『GitHubへ投稿しない』等が明示されたConsultation-onlyでは投稿しない。対象PR・権限・投稿経路を確認し、投稿できなければ未投稿として理由を報告する。
 
-通常 Review の投稿は `scripts/cdx-review.sh` / `scripts/cdx-review-comment.sh` から `gachakra-cdx-review[bot]` に委ねる。これは **Review / Comment の投稿**であって、Code Publication や汎用 GitHub API 書き込みではない。Consultation-only はこの投稿自体を行わない。
+通常 Review の投稿は `scripts/cdx-review.sh` / `scripts/cdx-review-comment.sh` から `gachakra-cdx-review[bot]` に委ねる。 Review作成時は `scripts/cdx-review.sh <PR> --reviewed-sha <40桁の検証済みSHA> "<本文>"` で実際に検証したCommitを指定する。投稿時に別担当がDoc・画像などをPushしてHEADが進んでいても、レビュー済みSHAがPR履歴に残れば、そのSHAへのCOMMENT Reviewを継続する。Workflowは現HEADとの差を記録し、後続変更までレビュー済みとは主張しない。履歴から外れたSHAや対象不明の場合は投稿せず報告する。これは **Review / Comment の投稿**であって、Code Publication や汎用 GitHub API 書き込みではない。Consultation-only はこの投稿自体を行わない。
 
 Git Blob Transport の実 E2E（Blob Upload → Dispatch → Bot Commit / Push）は通常 Reviewer の役割外。対象 PR / Branch / Operation に明示的なユーザー許可を得た Developer / Designer が専用 Test Branch で実施し、Reviewer は remote SHA、author / committer、Blob 復元、Tree 一致等の証跡を独立検証する。例外的に Reviewer 自身の Remote Write が必要なら別途ユーザーの明示承認が必要であり、常設の `Contents: write` 権限や別 Bot Identity を与える理由にはしない。
 
@@ -227,7 +227,7 @@ Coordinator / Developer / Reviewer / Designer は、Tool の結果をモデル�
 **この節は Coordinator による Reviewer Subagent 委譲の途中経過・最終報告確認を定める。** 単独Reviewerも通常のPRレビュー依頼では上記の投稿デフォルトに従い、明示されたConsultation-onlyだけを除外する。
 
 1. Reviewer が独立した Review Scope の評価を行い、途中の指摘・反論・Developer / Designer による修正・再レビューを、原則 Agent Thread 内でやり取りする。往復ごとの GitHub Review / Comment 投稿は要求しない。
-2. Scope の検証・修正往復が一区切りついたら、Reviewer が対象 PR に専用 `gachakra-cdx-review[bot]` の **`COMMENT` Review を原則1回**投稿する。指摘なしの場合も報告する。Coordinator や Developer は独立レビューの評価を代筆しない。
+2. Scope の検証・修正往復が一区切りついたら、Reviewer は **投稿直前にPRの最新HEADを原則1回確認**し、レビュー済みSHAから進んでいれば、その間のDiff・変更の意味・依存影響を確認する。軽微かつ必要な検証を追加実施できる変更なら、新HEADを新たな検証済みSHAとして明示したうえで投稿してよい。影響が大きい、検証できない、または追加更新が続いている場合は、既に検証した旧SHAへのCOMMENT Reviewを投稿し、後続の変更は未検証と明記する。**最新HEADへの無制限な追従・無限再レビューは行わない。** Reviewer は共有Checkoutや元のReview Targetを変更せず、追加検証は独立環境で行う。投稿自体は専用 `gachakra-cdx-review[bot]` の **`COMMENT` Review を原則1回**とし、指摘なしでも報告する。Coordinator や Developer は独立レビューの評価を代筆しない。
 3. 対象 PR / HEAD SHA、担当 Scope、実施した検証、発見した問題と解消経緯、残留リスク・未検証事項、最終判断を記録する。対象外の Scope（例: Blob Transport のレビューに対する Dependency Refresh）の検証・マージ許可を暗示しない。
 4. 未解決 Blocker、レビュー不能、ユーザーの裁定待ちのまま作業を終了・中断する場合は、根拠と未完了事項を **保留報告**として記録する。重大な問題は投稿時刻を待たず Coordinator に通知し、ユーザー指示や設計上の重要な議論が必要なら途中 GitHub 投稿を例外的に認める。
 5. 最終報告後に対象 Scope に関わる HEAD が実質的に更新された場合は必要な範囲を再レビューし、対象 revision を区別して結果を残す。既存 Bot Review の訂正には許可された `--review-id` を使えるが、過去の確認結果を新 HEAD にそのまま移さない。

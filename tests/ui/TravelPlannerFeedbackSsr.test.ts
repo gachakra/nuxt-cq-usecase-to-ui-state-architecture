@@ -1,7 +1,10 @@
 import { renderToString } from '@vue/server-renderer'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createSSRApp } from 'vue'
+import { createSSRApp, defineComponent, h } from 'vue'
 
+import { RegionId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/RegionId'
+import type { Place } from '~/contexts/TravelPlanner/kernel/Place/domain/entities/Place'
+import { PlaceId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/PlaceId'
 import { registerPlaceRepository } from '~/contexts/TravelPlanner/kernel/Place/providers/placeRepository'
 import { TravelPlan } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlan'
 import { TravelPlanStatus } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/enums/TravelPlanStatus'
@@ -9,6 +12,7 @@ import { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/
 import { TravelPlanTitle } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/value-objects/TravelPlanTitle'
 import { registerTravelPlanRepository } from '~/contexts/TravelPlanner/kernel/TravelPlan/providers/travelPlanRepository'
 import { registerTravelPlanVisitRepository } from '~/contexts/TravelPlanner/kernel/TravelPlan/providers/travelPlanVisitRepository'
+import LoadingOverlay from '~/ui/parts/LoadingOverlay.vue'
 import { Toast } from '~/ui/support/feedback/Toast'
 import HomePage from '~/ui/pages/index.vue'
 import ListPage from '~/ui/pages/travel-plans/index.vue'
@@ -17,49 +21,53 @@ import DetailPage from '~/ui/pages/travel-plans/[id]/index.vue'
 import EditPage from '~/ui/pages/travel-plans/[id]/edit.vue'
 import CreatePage from '~/ui/pages/travel-plans/new.vue'
 
-const { readSsrPlans, recordSsrState } = vi.hoisted(() => ({
-    readSsrPlans:   vi.fn<() => readonly TravelPlan[] | undefined>(),
-    recordSsrState: vi.fn<(key: string, value: string) => void>(),
+const { readSsrData, readSsrStatus, recordSsrState, routeRegion } = vi.hoisted(() => ({
+  readSsrData:    vi.fn<() => readonly TravelPlan[] | readonly Place[] | undefined>(),
+  readSsrStatus:  vi.fn<() => 'pending' | 'success' | 'error' | undefined>(),
+  recordSsrState: vi.fn<(key: string, value: string) => void>(),
+  routeRegion:     vi.fn<() => readonly string[] | undefined>(),
 }))
 
 vi.mock('#imports', async () => {
   const { shallowRef } = await import('vue')
   return {
-      $fetch:         vi.fn(),
-      definePageMeta: vi.fn(),
-      useHead:        vi.fn(),
-      useRoute:       () => ({ params: { id: '01a162e1-5b04-708d-b034-8f69ae651789' } }),
-      navigateTo:     vi.fn(),
-      useState:       (key: string, init: () => string) => {
-        const value = init()
-        recordSsrState(key, value)
-        return shallowRef(value)
-      },
-      // Nuxt が SSR rendering 時に公開する取得済み data / error の snapshot fixture。
-      // asyncData の取得・dedupe は Page integration / 実ブラウザで別に検証する。
-      useAsyncData: () => {
-        const plans = readSsrPlans()
-        return {
-            data:    shallowRef(plans),
-            error:   shallowRef(plans ? undefined : new Error('private SSR failure')),
-            status:  shallowRef(plans ? 'success' : 'error'),
-            pending: shallowRef(false),
-            clear:   vi.fn(),
-            execute: vi.fn(),
-            refresh: vi.fn(),
-        }
-      },
+    $fetch:         vi.fn(),
+    definePageMeta: vi.fn(),
+    useHead:        vi.fn(),
+    useRoute:       () => ({ params: { id: '01a162e1-5b04-708d-b034-8f69ae651789' }, query: { region: routeRegion() } }),
+    useRouter:      () => ({ replace: vi.fn() }),
+    navigateTo:     vi.fn(),
+    useState:       (key: string, init: () => string) => {
+      const value = init()
+      recordSsrState(key, value)
+      return shallowRef(value)
+    },
+    // Nuxt が SSR rendering 時に公開する取得済み data / error の snapshot fixture。
+    // asyncData の取得・dedupe は Page integration / 実ブラウザで別に検証する。
+    useAsyncData: () => {
+      const data = readSsrData()
+      const status = readSsrStatus() ?? (data ? 'success' : 'error')
+      return {
+        data:    shallowRef(data),
+        error:   shallowRef(status === 'error' ? new Error('private SSR failure') : undefined),
+        status:  shallowRef(status),
+        pending: shallowRef(status === 'pending'),
+        clear:   vi.fn(),
+        execute: vi.fn(),
+        refresh: vi.fn(),
+      }
+    },
   }
 })
 
 vi.mock('vue-router', async () => {
   const { defineComponent, h } = await import('vue')
   return {
-      RouterLink: defineComponent({
-          setup(_props, { slots }) {
-            return () => h('a', slots.default?.())
-          },
-      }),
+    RouterLink: defineComponent({
+      setup(_props, { slots }) {
+        return () => h('a', slots.default?.())
+      },
+    }),
   }
 })
 
@@ -75,7 +83,7 @@ describe('TravelPlanner の Query failure SSR', () => {
         app,
         {},
         {
-            list: vi.fn(), create: vi.fn(), find: vi.fn(), rename: vi.fn(), update: vi.fn(),
+          list: vi.fn(), create: vi.fn(), find: vi.fn(), rename: vi.fn(), update: vi.fn(),
         }
     )
     registerPlaceRepository(
@@ -97,6 +105,22 @@ describe('TravelPlanner の Query failure SSR', () => {
   })
 })
 
+it('Create の SSR は URL 選択順に地域とタイトルの初期値を描画する', async () => {
+  routeRegion.mockReturnValueOnce(['chugoku', 'invalid-region', 'kansai', 'chugoku'])
+  readSsrData.mockReturnValueOnce([])
+  const app = createSSRApp(CreatePage)
+  registerTravelPlanRepository(app, {}, {
+    list: vi.fn(), create: vi.fn(), find: vi.fn(), rename: vi.fn(), update: vi.fn(),
+  })
+  registerPlaceRepository(app, {}, { list: vi.fn() })
+
+  const html = await renderToString(app)
+  expect(html).toContain('value="中国・関西への旅"')
+  expect(html).toContain('aria-label="中国を行き先から削除"')
+  expect(html).toContain('aria-label="関西を行き先から削除"')
+  expect(html).not.toContain('invalid-region')
+})
+
 describe('Home の Query success SSR', () => {
   afterEach(() => {
     vi.useRealTimers()
@@ -116,20 +140,20 @@ describe('Home の Query success SSR', () => {
       ['11月4日のプラン', '2026-11-04', '2026-11-04'],
     ] as const
     const plans = records.map(([title, startDate, endDate], index) => TravelPlan.create({
-        id:          TravelPlanId.parse(`01a162e1-5b04-708d-b034-8f69ae65178${index}`),
-        title:       TravelPlanTitle.parse(title),
-        destination: '京都',
-        startDate,
-        endDate,
-        status:      TravelPlanStatus.Ready,
-        highlights:  [],
-        visits:      [],
+      id:          TravelPlanId.parse(`01a162e1-5b04-708d-b034-8f69ae65178${index}`),
+      title:       TravelPlanTitle.parse(title),
+      destinationRegionIds: [RegionId.Kansai],
+      startDate,
+      endDate,
+      status:      TravelPlanStatus.Ready,
+      highlights:  [],
+      visits:      [],
     }))
-    readSsrPlans.mockReturnValueOnce(plans)
+    readSsrData.mockReturnValueOnce(plans)
 
     const app = createSSRApp(HomePage)
     registerTravelPlanRepository(app, {}, {
-        list: vi.fn(), create: vi.fn(), find: vi.fn(), rename: vi.fn(), update: vi.fn(),
+      list: vi.fn(), create: vi.fn(), find: vi.fn(), rename: vi.fn(), update: vi.fn(),
     })
 
     const html = await renderToString(app)
@@ -141,5 +165,59 @@ describe('Home の Query success SSR', () => {
     expect(html.indexOf(first)).toBeLessThan(html.indexOf(ongoing))
     expect(html.indexOf(ongoing)).toBeLessThan(html.indexOf(third))
     expect(html).not.toContain('旅行プランを読み込み中')
+  })
+})
+
+describe('Place 一覧の Empty / Pending / Error SSR', () => {
+  const places: readonly Place[] = [
+    { id: PlaceId.parse('01a16700-0000-7000-8000-000000000001'), name: '清水寺', locality: '京都市東山区', regionId: RegionId.Kansai },
+    { id: PlaceId.parse('01a16700-0000-7000-8000-000000000002'), name: '伏見稲荷大社', locality: '京都市伏見区', regionId: RegionId.Kansai },
+  ]
+
+  it.each([
+    { status: 'success', data: [], empty: true },
+    { status: 'success', data: places, empty: false },
+    { status: 'pending', data: undefined, empty: false },
+    { status: 'error', data: undefined, empty: false },
+  ] as const)('$status / $empty の snapshot から成功0件だけを Empty として描画する', async ({ status, data, empty }) => {
+    readSsrData.mockReturnValueOnce(data)
+    readSsrStatus.mockReturnValueOnce(status)
+    const toast: Toast = { success: vi.fn(), error: vi.fn() }
+    const app = createSSRApp(PlacePage)
+    Toast.register(app, toast)
+    registerPlaceRepository(app, {}, { list: vi.fn() })
+
+    const html = await renderToString(app)
+    expect(html.includes('表示できる場所はありません')).toBe(empty)
+    expect(html.includes('右上の更新ボタンで一覧を再確認できます。')).toBe(empty)
+    expect(html.includes('ヘッダーの「旅行プラン一覧」から旅行の計画を続けられます。')).toBe(empty)
+    expect(html).not.toMatch(/<a\b/)
+    expect(html).toContain('aria-label="場所の一覧を更新"')
+    expect(html.includes('role="alert"')).toBe(status === 'error')
+    expect(html).not.toContain('private SSR failure')
+    for (const place of places) {
+      expect(html.includes(place.name)).toBe(data === places)
+    }
+    expect(toast.error).not.toHaveBeenCalled()
+    expect(toast.success).not.toHaveBeenCalled()
+  })
+})
+
+
+describe('LoadingOverlay の初期 SSR', () => {
+  it.each([true, false])('active=%s の初期HTMLと操作解除slotが一致する', async (active) => {
+    const app = createSSRApp(defineComponent({
+      setup: () => () => h(LoadingOverlay, { active, fullScreen: true }, {
+        default: (slot: { readonly interactionReleased: boolean, readonly ownsReleasedModalFocus: () => boolean }) =>
+              h('button', {
+                'data-released':        String(slot.interactionReleased),
+                'data-own-modal-focus': String(slot.ownsReleasedModalFocus()),
+              }, '対象ボタン'),
+      }),
+    }))
+    const html = await renderToString(app)
+    expect(html).toContain(`data-released="${String(!active)}"`)
+    expect(html.includes(' inert')).toBe(active)
+    expect(html).toContain('data-own-modal-focus="false"')
   })
 })

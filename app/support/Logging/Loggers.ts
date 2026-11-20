@@ -25,43 +25,43 @@ const maxCauseDepth = 64
  */
 export const Loggers = {
 
-    /**
-     * native wrapper を含む実際の cause chain を、一つの文字列・一回の sink call で出力する。
-     *
-     * 循環と過大な深さでは打ち切りを明記する。non-Error cause と stack 不在も扱い、
-     * Error instance を変更しない。direct UseCase caller も同じ format を再利用できる。
-     */
-    error(error: Error, context?: LogContext): void {
-      try {
-        if (!isEnabled()) {
-          return
-        }
-
-        const output = [formatHeader(context), formatCauseChain(error)].join('\n\n')
-        console.error(output)
+  /**
+   * native wrapper を含む実際の cause chain を、一つの文字列・一回の sink call で出力する。
+   *
+   * 循環と過大な深さでは打ち切りを明記する。non-Error cause と stack 不在も扱い、
+   * Error instance を変更しない。direct UseCase caller も同じ format を再利用できる。
+   */
+  error(error: Error, context?: LogContext): void {
+    try {
+      if (!isEnabled()) {
+        return
       }
-      catch {
+
+      const output = [formatHeader(context), formatCauseChain(error)].join('\n\n')
+      console.error(output)
+    }
+    catch {
       // log の失敗を再度 log すると再帰し得るため、元の処理へ伝播させず終了する。
-      }
-    },
+    }
+  },
 
-    /**
-     * caller が選んだ event と scalar metadata のみを出力する。
-     *
-     * Error trace や operation の入出力を暗黙に付加しない。
-     */
-    debug(context: LogContext): void {
-      try {
-        if (!isEnabled()) {
-          return
-        }
-
-        console.debug(formatHeader(context))
+  /**
+   * caller が選んだ event と scalar metadata のみを出力する。
+   *
+   * Error trace や operation の入出力を暗黙に付加しない。
+   */
+  debug(context: LogContext): void {
+    try {
+      if (!isEnabled()) {
+        return
       }
-      catch {
+
+      console.debug(formatHeader(context))
+    }
+    catch {
       // debug 出力の失敗によって caller の reaction を中断しない。
-      }
-    },
+    }
+  },
 } as const
 
 /**

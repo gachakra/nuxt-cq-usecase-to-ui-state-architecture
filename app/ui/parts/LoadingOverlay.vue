@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 
 import LoadingIndicator from '~/ui/parts/LoadingIndicator.vue'
 import { LoadingLabel } from '~/ui/support/feedback/LoadingLabel'
@@ -11,17 +11,36 @@ import { LoadingLabel } from '~/ui/support/feedback/LoadingLabel'
  * Execution、cancellation、多重実行制御は所有しない。
  */
 const props = withDefaults(defineProps<{
-    active: boolean
-    fullScreen?: boolean
-    label?: string
+  active: boolean
+  fullScreen?: boolean
+  label?: string
 }>(), {
-    fullScreen: false,
-    label:      LoadingLabel.Default,
+  fullScreen: false,
+  label:      LoadingLabel.Default,
 })
+
+/**
+ * interactionReleased は DOM の操作解除だけを通知する。
+ * Full-screen は native close と従来の Focus 復帰後に true となり、移動先は caller が決める。
+ */
+defineSlots<{
+  default?: (props: {
+    readonly interactionReleased: boolean
+    readonly ownsReleasedModalFocus: () => boolean
+  }) => unknown
+}>()
 
 const labelId = useId()
 const dialog = ref<HTMLDialogElement>()
 const localStatus = ref<HTMLElement>()
+// closeイベントは別タスクで届く。再openしても先の通知で最新のModalを解放しない。
+const unreleasedModalCount = ref(0)
+const interactionReleased = computed(() => (
+    !props.active
+    && unreleasedModalCount.value === 0
+    && !dialog.value?.open
+))
+
 let previousFocus: HTMLElement | undefined
 let shouldRestoreFocus = false
 let mounted = false
@@ -35,6 +54,7 @@ function synchronizeInteraction(): void {
   if (props.active && props.fullScreen) {
     if (dialog.value && !dialog.value.open) {
       dialog.value.showModal()
+      unreleasedModalCount.value++
     }
   }
   else {
@@ -53,6 +73,26 @@ function synchronizeInteraction(): void {
     }
     previousFocus = undefined
     shouldRestoreFocus = false
+  }
+}
+
+/**
+ * native close後にも残り得る、このOverlay自身のDialogへのFocusを現在のDOMから判定する。
+ * 通知時のsnapshotを保持せず、callerが継続を決める時点の別Controlへの移動を尊重する。
+ */
+function ownsReleasedModalFocus(): boolean {
+
+  const ownedDialog = dialog.value
+  return interactionReleased.value
+      && ownedDialog !== undefined
+      && document.activeElement === ownedDialog
+}
+
+defineExpose({ interactionReleased, ownsReleasedModalFocus })
+
+function onDialogClose(): void {
+  if (mounted && unreleasedModalCount.value > 0) {
+    unreleasedModalCount.value--
   }
 }
 
@@ -85,6 +125,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  mounted = false
   // Page の破棄は operation の cancel ではない。dialog の UI lifecycle だけを終了する。
   dialog.value?.close()
 })
@@ -93,7 +134,10 @@ onBeforeUnmount(() => {
 <template>
   <div class="loading-overlay" :aria-busy="active">
     <div class="loading-overlay__content" :inert="active">
-      <slot/>
+      <slot
+          :interactionReleased="interactionReleased"
+          :ownsReleasedModalFocus="ownsReleasedModalFocus"
+      />
     </div>
 
     <div v-if="active && !fullScreen"
@@ -115,6 +159,7 @@ onBeforeUnmount(() => {
         :aria-labelledby="labelId"
         aria-modal="true"
         tabindex="-1"
+        @close="onDialogClose"
         @cancel.prevent
         @keydown.tab.prevent
     >

@@ -1,28 +1,31 @@
 <script setup lang="ts">
-import { useHead } from '#imports'
-import { computed } from 'vue'
+import { useHead, useRoute, useRouter } from '#imports'
+import { computed, shallowRef } from 'vue'
 import { RouterLink } from 'vue-router'
 
+import type { RegionId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/RegionId'
 import { useTravelPlanListUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanListUseCase'
 import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
+import DestinationRegionPicker from '~/ui/components/DestinationRegionPicker.vue'
 import TravelPlanListCard from '~/ui/components/TravelPlanListCard.vue'
 import Button from '~/ui/parts/Button.vue'
 import { ButtonVariant } from '~/ui/parts/ButtonVariant'
 import { Toast } from '~/ui/support/feedback/Toast'
 import { useTodayYmd } from '~/ui/support/date/useTodayYmd'
+import { readDestinationRegionQuery } from '~/ui/support/navigation/readDestinationRegionQuery'
 import { RouteName } from '~/ui/support/navigation/RouteName'
 
 
 /* ===== Meta ===== */
 
 useHead({
-    title: 'Michi — Travel plan prototype',
-    meta:  [
-      {
-          name:    'description',
-          content: 'Nuxt 4 CQ-separated travel planner architecture prototype.',
-      },
-    ],
+  title: 'Michi — Travel plan prototype',
+  meta:  [
+    {
+      name:    'description',
+      content: 'Nuxt 4 CQ-separated travel planner architecture prototype.',
+    },
+  ],
 })
 
 
@@ -35,12 +38,14 @@ const HOME_PREVIEW_PLAN_LIMIT = 3
 /* ===== Dependencies ===== */
 
 const toast = Toast.use()
+const router = useRouter()
 
 
 /* ===== Inputs ===== */
 
 // 初回表示は SSR と hydration で同じ暦日を使う。SPA で再訪したときは取り直す。
 const today = useTodayYmd()
+const route = useRoute()
 
 
 /* ===== Query Execution ===== */
@@ -52,6 +57,23 @@ const previewQuery = createQueryExecution(
     () => undefined,
     { initial: 'server', lazy: true },
 )
+
+
+/* ===== Destination Selection ===== */
+
+// Route は戻る際の復元元。進行中の replace だけは最後に選んだ値を即座に表示する。
+const pendingSelection = shallowRef<{
+  readonly ids: RegionId[]
+  readonly completion: Promise<unknown>
+}>()
+const destinationRegionIds = computed(() => (
+    pendingSelection.value?.ids ?? readDestinationRegionQuery(route.query.region)
+))
+const createRoute = computed(() => (
+    destinationRegionIds.value.length > 0
+        ? { name: RouteName.TravelPlanCreate, query: { region: destinationRegionIds.value } }
+        : { name: RouteName.TravelPlanCreate }
+))
 
 
 /* ===== View / Derived State ===== */
@@ -88,15 +110,65 @@ const canRetryPlans = computed(() => hasPlanLoadError.value && !isLoadingPlans.v
 /* ===== Synchronization / Reactions ===== */
 
 previewQuery.watch({
-    onFailure(error) {
-      if (import.meta.client) {
-        toast.error(error)
-      }
-    },
+  onFailure(error) {
+    if (import.meta.client) {
+      toast.error(error)
+    }
+  },
 })
 
 
 /* ===== Actions ===== */
+
+/**
+ * 履歴を増やさず選択だけを URL に記録し、Create から戻った際に復元できるようにする。
+ * 連続操作で古い replace が終了しても、新しい選択の反映待ちは維持する。
+ */
+async function changeDestinationRegions(ids: RegionId[]): Promise<void> {
+
+  const completion = router.replace({
+    name:  RouteName.Home,
+    query: {
+      ...route.query,
+      region: ids.length > 0 ? ids : undefined,
+    },
+  })
+
+  const selection = { ids, completion }
+  pendingSelection.value = selection
+  try {
+    await completion
+  }
+  finally {
+    if (pendingSelection.value === selection) {
+      pendingSelection.value = undefined
+    }
+  }
+}
+
+async function continueToCreate(event: MouseEvent): Promise<void> {
+
+  if (pendingSelection.value === undefined
+      || event.defaultPrevented
+      || event.button !== 0
+      || event.metaKey
+      || event.altKey
+      || event.ctrlKey
+      || event.shiftKey) {
+    return
+  }
+
+  // 同じタブで続ける操作が replace と重なった場合も、履歴の記録を待ってから進む。
+  // 修飾キーによる別タブなどの Link 操作はブラウザに委ねる。
+  event.preventDefault()
+  const target = createRoute.value
+  while (pendingSelection.value !== undefined) {
+    await pendingSelection.value.completion
+  }
+  if (router.currentRoute.value.name === RouteName.Home) {
+    await router.push(target)
+  }
+}
 
 async function retryPlans(): Promise<void> {
   if (!canRetryPlans.value) {
@@ -130,11 +202,18 @@ async function retryPlans(): Promise<void> {
         <header class="section-heading">
           <h2 id="new-journey-title">新しい旅をはじめる</h2>
         </header>
+        <DestinationRegionPicker
+            id="home-destination"
+            class="home-destination"
+            :model-value="destinationRegionIds"
+            @update:model-value="changeDestinationRegions"
+        />
         <RouterLink
             class="ui-nav-link home-create-link"
-            :to="{ name: RouteName.TravelPlanCreate }"
+            :to="createRoute"
             aria-labelledby="create-journey-link"
             aria-describedby="create-journey-description"
+            @click.capture="continueToCreate"
         >
           <span class="home-create-link__badge" aria-hidden="true">+</span>
           <span class="home-create-link__copy">
@@ -163,7 +242,8 @@ async function retryPlans(): Promise<void> {
         <RouterLink
             v-if="isPlanListEmpty"
             class="ui-nav-link"
-            :to="{ name: RouteName.TravelPlanCreate }"
+            :to="createRoute"
+            @click.capture="continueToCreate"
         >
           <span class="ui-nav-link__icon" aria-hidden="true">+</span>
           最初のプランを作成
@@ -295,6 +375,8 @@ async function retryPlans(): Promise<void> {
 }
 
 .home-workspace h2 { font-size: clamp(1.5rem, 3.7vw, 2.5rem); }
+
+.home-destination { margin-bottom: 18px; }
 
 .home-create-link {
   display: grid;

@@ -6,9 +6,9 @@ import { HttpApiError } from '~/support/Http/errors/HttpApiError'
  * read-only Place Repository の取得失敗。HTTP detail はここで閉じ込める。
  */
 export const PlaceRepositoryErrorCode = {
-    InvalidResponse: 'INVALID_PLACE_RESPONSE',
-    Unavailable:     'PLACE_UNAVAILABLE',
-    Unexpected:      'PLACE_REPOSITORY_UNEXPECTED',
+  InvalidResponse: 'INVALID_PLACE_RESPONSE',
+  Unavailable:     'PLACE_UNAVAILABLE',
+  Unexpected:      'PLACE_REPOSITORY_UNEXPECTED',
 } as const
 
 export type PlaceRepositoryErrorCode = typeof PlaceRepositoryErrorCode[keyof typeof PlaceRepositoryErrorCode]

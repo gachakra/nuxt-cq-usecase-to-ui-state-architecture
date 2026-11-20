@@ -2,12 +2,12 @@ import type { TravelPlanInput } from '../../app/contexts/TravelPlanner/kernel/Tr
 
 // 全 Content 保存は省略 / 明示 undefined のどちらも説明なしとして受理する。
 const basicInformation = {
-    destination:     '直島',
-    endDate:         '2026-10-14',
-    highlights:      [],
-    placeIdsToVisit: [],
-    startDate:       '2026-10-11',
-    title:           '秋の旅',
+  destinationRegionIds: ['shikoku'],
+  endDate:         '2026-10-14',
+  highlights:      [],
+  placeIdsToVisit: [],
+  startDate:       '2026-10-11',
+  title:           '秋の旅',
 } as const
 
 const absent: TravelPlanInput = basicInformation
@@ -39,3 +39,9 @@ const oldReplacement: TravelPlanUpdateInput = basicInformation
 // @ts-expect-error VisitとPlaceのidentityは同じ文字列表現でも区別する。
 const wrongVisit: TravelPlanVisitId = placeId
 void [replacement, oldReplacement, wrongVisit]
+
+// @ts-expect-error Spot の PlaceId は行き先 Region へ指定できない。
+const spotDestination: TravelPlanInput = { ...basicInformation, destinationRegionIds: [placeId] }
+// @ts-expect-error Region ID は訪問予定の Spot に指定できない。
+const regionVisit: TravelPlanUpdateInput = { ...withoutPlaces, visits: [{ placeId: 'kansai' }] }
+void [spotDestination, regionVisit]

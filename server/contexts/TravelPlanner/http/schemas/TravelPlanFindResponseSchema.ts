@@ -9,5 +9,5 @@ import { TravelPlanVisitResponseSchema } from './TravelPlanVisitResponseSchema'
  * Client の Zod / Domain とは独立した Server boundary の契約。
  */
 export const TravelPlanFindResponseSchema = TravelPlanResponseSchema.extend({
-    visits: z.array(TravelPlanVisitResponseSchema.extend({ place: PlaceResponseSchema })),
+  visits: z.array(TravelPlanVisitResponseSchema.extend({ place: PlaceResponseSchema })),
 })

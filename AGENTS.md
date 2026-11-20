@@ -15,11 +15,13 @@
 
 関連領域を変更する場合は、実装前に該当文書を確認すること。
 
+**README.md の事前承認（全 Role）:** README の追記・削除・文言修正・構成・図・リンク等の変更は、理由と具体的な差分案を提示し、ユーザーから対象変更への明示的な承認を得てから行う。通常の PR Review、Commit / Push 許可、Architecture 文書の更新は README 編集の承認を兼ねない。ユーザーが README の具体的な変更を直接指示した場合は、その指定範囲の承認として扱い、重ねて確認を求めない。未承認なら README には手を加えず修正案を提示する。詳細は `docs/agent/documentation-rules.md` を参照する。
+
 **Analyst は原則ユーザー起動の独立Sessionとし、Coordinatorはユーザーの明示的な起動・委譲指示がない限りAnalystをspawnしない。** `.codex/agents/analyst.toml` の存在は起動許可ではない。実験対象のToken / WindowとAnalyst自身の推論・収集コストは分離し、Account-wide QuotaをRole間に按分しない。詳細は `docs/agent/analyst.md`。
 
 **Coordinator は、Agent への委譲・Review / Validation 計画・GitHub 操作の前に `docs/agent/codex-orchestration.md` を明示的に読むこと。** GitHub への書き込みや PR lifecycle / comment / review 操作の前には、この `AGENTS.md` 後半の `GitHub development operations`、`GitHub pull request conversation comments`、`GitHub development task pull request lifecycle`、`GitHub review operations` もファイルから直接確認する。長い初期指示に後半が含まれていると仮定しない。
 
-**通常の実装・修正の開始／中断後の再開前は、Coordinator / Developer / 実装を行うDesignerも `docs/agent/codex-orchestration.md` のCheckout Preflightを確認・適用する。** 実際に作業するCheckoutごとに確認し、**実装開始・再開時の最初のユーザー向け報告では指定フォーマットとタイトル対応状況を開示して初めてPreflight完了**とする。委譲先がユーザーへ直接表示できないClientでは、本人が実測・報告内容を作成し、Coordinatorが実測者・対象Checkout/HEAD・未確認事項を明示してユーザーへ転送・集約してよい。固定SHAの独立Review等の例外と既存Role別のGitHub操作権限を維持する。
+**通常の実装・修正の開始／中断後の再開前は、Coordinator / Developer / 実装を行うDesignerが各自の実際のCheckoutで `docs/agent/codex-orchestration.md` のCheckout Preflightを確認・適用する。** **実装開始・再開時の指定フォーマットとタイトル対応状況のユーザー向け報告はCoordinatorが担当**する。配下のDeveloper / 実装Designerは自身のCheckoutを実測し、Branch / HEAD・未コミット変更・同期状態・別Worktreeの作業先等をCoordinatorへ必要な範囲で共有するが、**サブエージェントごとのユーザー向け定型報告は不要**とする。Coordinatorを介さない独立実装セッションは本人が報告する。固定SHAの独立Review等の例外と既存Role別のGitHub操作権限を維持する。
 
 **チャットタイトル（全Role共通）:** `[Coord]` / `[Dev]` / `[Rev]` / `[Des]` / `[Ana]` / `[Arch]` と対象PR番号・短いTask名を基本とする。複数PRは番号を追記する。利用Clientにタイトル変更機能がある場合のみ適用し、ユーザーが設定したタイトルを勝手に上書きしない。詳細・例外は `docs/agent/codex-orchestration.md`。
 
@@ -264,6 +266,7 @@ Architecture-specific な concept を `support/` に generic utility として�
 ## Context / Kernel / Capability
 
 `TravelPlanner` の Kernel は `TravelPlan` / `Place` / `CostEstimate` とし、予算管理は `capabilities/Budgeting/` が所有する。
+Place Kernel は固定9エリアの `Region` と訪問可能な Spot（`Place`）を所有する。TravelPlan の Destination は選択順の重複しない `RegionId`、Visit は既存の `PlaceId` で参照し、Destination 外の Visit も登録できる。
 `Analytics` の `Tracking` Kernel は UI 操作の目的別計測を所有する。Page 等の UI Composition がその公開 API を利用する。現行契約は [Cross-Context Integration](docs/architecture/08-cross-context-integration.md) を参照する。
 TravelPlanner の Client 側 Kernel は `app/contexts/TravelPlanner/kernel/{TravelPlan,Place,CostEstimate}/` が所有する。小さな prototype Server は
 `server/contexts/TravelPlanner/{persistence,seeds,http}/` とし、Client の Layer / Kernel tree を
@@ -624,7 +627,7 @@ Pull Request の本文は、**変更の目的・設計意図・対象範囲・�
 実装やレビューのたびに古くなる **進行状態・暫定情報は本文に固定しない**。
 GitHub の Draft / Ready / Merged は Pull Request の状態で表現する。
 
-- 実装内容・PR の目的や範囲が変わったときは、必要な箇所だけ本文を改訂する。
+- **進捗報告・追加 Commit / Push・CI の完了・レビュー依頼／指摘／再レビュー／修正完了のたびに PR 本文を更新しない。** 本文更新は目的・設計意図・対象 Scope・受け入れ条件・長期的な制約など、本文に保持すべき内容が実質的に変わった場合に限る。定型的な進捗報告のために本文を編集する必要はない。
 - 実装途中の重要な進捗、commit SHA、特定の head に対する test / typecheck / build / Browser の結果、
   Ready 判断、確定したレビュー結果や外部判断を必要とする議論は **PR conversation / review コメントで時系列に記録**する。
   ただし **Coordinator が委譲した Reviewer と Developer の途中の指摘・修正・再レビューの往復**は、
@@ -675,8 +678,8 @@ Pull request review を GitHub へ投稿・編集する場合は、Repository �
 
 - Coding Agent / Codex は `CDX_REVIEW_PRIVATE_KEY` を直接扱わない。
 - GitHub App private key を prompt、comment、log、artifact、repository file に出力しない。
-- Review 作成時に渡すのは対象 Pull Request number と review body のみとする。
-- Review workflow の作成 dispatch には `bash scripts/cdx-review.sh <PR_NUMBER> "<REVIEW_BODY>"` を使用する。
+- Review 作成時には対象 Pull Request number、Reviewerが実際に検証した40桁のCommit SHA、review bodyを渡す。HEADが投稿までに進んでも、検証済みSHAが現在のHEADの祖先であれば旧SHAへのCOMMENT Reviewを許可する。
+- Review workflow の作成 dispatch には `bash scripts/cdx-review.sh <PR_NUMBER> --reviewed-sha <REVIEWED_COMMIT_SHA> "<REVIEW_BODY>"` を使用する。`REVIEWED_COMMIT_SHA` はReviewer自身が実際に検証した40桁のCommit SHAとし、現在のPR HEADを暗黙に代用しない。後続のDoc・画像・実装CommitによってHEADが進んでいても、Review対象CommitがPR履歴に残る限り、そのSHAへCOMMENT Reviewを投稿できる。Workflowは投稿時に観測したHEADが異なる場合、後続変更は未レビューであると本文に明記する。対象CommitがPR履歴に存在しない場合は投稿しない。
 - 既存 review を編集する場合は `bash scripts/cdx-review.sh <PR_NUMBER> --review-id <REVIEW_ID> "<REVIEW_BODY>"` を使用する。
 - 複数行の review body は stdin から helper へ渡してよい。
 - Review 編集は `gachakra-cdx-review[bot]` が所有する review に限る。workflow は更新前に owner を検証し、他 identity の review は編集しない。

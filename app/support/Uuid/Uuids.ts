@@ -8,11 +8,11 @@ import { validate, version } from 'uuid'
  */
 export const Uuids = {
 
-    isCanonicalV7(value: unknown): value is string {
-      return typeof value === 'string'
+  isCanonicalV7(value: unknown): value is string {
+    return typeof value === 'string'
           && value.length === 36
           && value === value.toLowerCase()
           && validate(value)
           && version(value) === 7
-    },
+  },
 } as const

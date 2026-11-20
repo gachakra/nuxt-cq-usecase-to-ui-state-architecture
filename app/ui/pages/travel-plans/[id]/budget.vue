@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { definePageMeta, useHead, useRoute } from '#imports'
-import { nextTick, ref, watch } from 'vue'
+import { nextTick, ref, shallowRef, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import type { CostEstimateId } from '~/contexts/TravelPlanner/kernel/CostEstimate/domain/ids/CostEstimateId'
 import { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
+import BudgetEstimateForm from '~/ui/components/BudgetEstimateForm.vue'
 import { useTravelPlanBudgetPageModel } from '~/ui/pages/travel-plans/[id]/useTravelPlanBudgetPageModel'
 import Button from '~/ui/parts/Button.vue'
 import { ButtonVariant } from '~/ui/parts/ButtonVariant'
@@ -12,27 +13,35 @@ import LoadingOverlay from '~/ui/parts/LoadingOverlay.vue'
 import RefreshButton from '~/ui/parts/RefreshButton.vue'
 import { RouteName } from '~/ui/support/navigation/RouteName'
 
+
+/* ===== Meta ===== */
+
 /**
  * Plan を切り替えると別 Page instance / Query / Form を構築する。
  * Route name と Query key は、それぞれ navigation と取得 lifecycle の別契約。
  */
 definePageMeta({
-    name:     'travel-plan-budget',
-    key:      route => `travel-plan:budget:${String(route.params.id)}`,
-    validate: route => TravelPlanId.isValid(route.params.id),
+  name:     'travel-plan-budget',
+  key:      route => `travel-plan:budget:${String(route.params.id)}`,
+  validate: route => TravelPlanId.isValid(route.params.id),
 })
 
 useHead({ title: '見積・予算を管理 — Michi' })
 
+
+/* ===== Page Model ===== */
+
 const planId = TravelPlanId.parse(useRoute().params.id as string)
 const {
   budgetOverviewQuery,
+  estimateUpdateCommand,
   estimateRemoveCommand,
   overview,
   estimateItems,
   visits,
   estimateForm,
   editingEstimateId,
+  editingEstimateOutsideList,
   editingEstimateMissing,
   hasHistoricalSelection,
   hasEstimateInput,
@@ -57,27 +66,91 @@ const {
   saveLimit,
 } = useTravelPlanBudgetPageModel(planId)
 
-const nameInput = ref<HTMLInputElement>()
+
+/* ===== Editing Focus ===== */
+
+interface EditFocusIntent {
+
+  readonly id: CostEstimateId
+
+  readonly origin: HTMLElement
+}
+
+const loadingOverlay = ref<InstanceType<typeof LoadingOverlay>>()
+const estimateList = ref<HTMLElement>()
 const estimateListHeading = ref<HTMLElement>()
 const queryFailure = ref<HTMLElement>()
+
+// 起点と、編集が終わった後に戻す行だけを一時的に記録する。
+let submittedEdit: EditFocusIntent | undefined
+const editReturnFocus = shallowRef<EditFocusIntent>()
+
+estimateUpdateCommand.watch({
+  onSuccess(estimate) {
+    const submitted = submittedEdit
+    submittedEdit = undefined
+    if (submitted?.id === estimate.id) {
+      editReturnFocus.value = submitted
+    }
+  },
+  onFailure() {
+    submittedEdit = undefined
+  },
+})
+
+watch(
+    [isBudgetPending, () => loadingOverlay.value?.interactionReleased, editReturnFocus],
+    async ([busy, released, intent]) => {
+      if (busy || !released || !intent) {
+        return
+      }
+
+      await nextTick()
+      const overlay = loadingOverlay.value
+      if (editReturnFocus.value !== intent || isBudgetPending.value || !overlay?.interactionReleased) {
+        return
+      }
+
+      editReturnFocus.value = undefined
+      const active = document.activeElement
+      if (!intent.origin.contains(active)
+          && active !== document.body
+          && !overlay.ownsReleasedModalFocus()) {
+        return
+      }
+
+      // 更新後の一覧を優先し、対象行が無い場合は一覧か再取得の案内へ送る。
+      const edit = estimateList.value?.querySelector<HTMLButtonElement>(
+          `button[data-estimate-edit-id="${intent.id}"]:not([disabled])`,
+      )
+      const destination = edit ?? estimateListHeading.value ?? queryFailure.value
+      if (destination?.isConnected && !destination.closest('[inert]')) {
+        destination.focus()
+      }
+    },
+    { flush: 'post' },
+)
+
+
+/* ===== Removal Focus ===== */
+
 const removalFocus = ref<'list' | 'confirmation'>()
 let removeTrigger: HTMLElement | undefined
 let removeConfirmation: HTMLElement | undefined
-const yenFormatter = new Intl.NumberFormat('ja-JP', { style: 'currency', currency: 'JPY' })
 
 // 成功で消える行と、失敗で残る確認操作の focus 先を区別する。
 // Command completion 自体は抑止せず、Model が開始する必須 refresh / modal の解除を待つ。
 estimateRemoveCommand.watch({
-    onSuccess() {
-      if (import.meta.client) {
-        removalFocus.value = 'list'
-      }
-    },
-    onFailure() {
-      if (import.meta.client) {
-        removalFocus.value = 'confirmation'
-      }
-    },
+  onSuccess() {
+    if (import.meta.client) {
+      removalFocus.value = 'list'
+    }
+  },
+  onFailure() {
+    if (import.meta.client) {
+      removalFocus.value = 'confirmation'
+    }
+  },
 })
 
 watch(
@@ -103,17 +176,51 @@ watch(
     { flush: 'post' }
 )
 
+/* ===== Actions ===== */
+
+const yenFormatter = new Intl.NumberFormat('ja-JP', { style: 'currency', currency: 'JPY' })
+
 function formatYen(amount: number): string {
   return yenFormatter.format(amount)
 }
 
 async function editEstimate(id: CostEstimateId): Promise<void> {
+
   if (!canStartEdit(id)) {
     return
   }
+
   startEdit(id)
   await nextTick()
-  nameInput.value?.focus()
+  if (editingEstimateId.value === id && !isBudgetPending.value) {
+    estimateList.value?.querySelector<HTMLInputElement>('#estimate-name')?.focus()
+  }
+}
+
+async function submitEstimate(event: SubmitEvent, id: CostEstimateId | undefined): Promise<void> {
+
+  if (!canSaveEstimate.value || id !== editingEstimateId.value) {
+    return
+  }
+
+  const origin = event.target
+  if (import.meta.client && id !== undefined && origin instanceof HTMLFormElement) {
+    submittedEdit = { id, origin }
+  }
+  await saveEstimate()
+}
+
+function cancelEditingEstimate(event: MouseEvent, id: CostEstimateId | undefined): void {
+
+  if (id === undefined || !canCancelEstimate.value || id !== editingEstimateId.value) {
+    return
+  }
+
+  const origin = event.currentTarget
+  cancelEstimate()
+  if (import.meta.client && origin instanceof HTMLElement) {
+    editReturnFocus.value = { id, origin }
+  }
 }
 
 function requestRemoval(id: CostEstimateId, event: Event): void {
@@ -146,14 +253,8 @@ async function confirmRemoval(id: CostEstimateId, event: Event): Promise<void> {
 
 <template>
   <div class="page budget-page">
-    <RouterLink
-        class="ui-nav-link"
-        :to="{ name: RouteName.TravelPlanDetail, params: { id: planId } }"
-    >
-      旅行プラン詳細へ戻る
-    </RouterLink>
-
     <LoadingOverlay
+        ref="loadingOverlay"
         class="budget-page__content"
         :active="isBudgetPending"
         full-screen
@@ -161,17 +262,23 @@ async function confirmRemoval(id: CostEstimateId, event: Event): Promise<void> {
     >
       <section aria-labelledby="budget-page-title">
         <header class="budget-page__heading">
-          <div>
+          <div class="budget-page__title">
             <p class="kicker">PLAN YOUR BUDGET</p>
             <h1 id="budget-page-title">見積・予算を管理</h1>
             <p v-if="overview" class="budget-page__plan-name">{{ overview.plan.title }}</p>
           </div>
-          <RefreshButton
-              label="見積・予算を更新"
-              :disabled="!canRefresh"
-              :busy="budgetOverviewQuery.isPending.value"
-              @click="refreshOverview"
-          />
+          <div class="budget-page__heading-actions">
+            <RouterLink
+                class="ui-nav-link"
+                :to="{ name: RouteName.TravelPlanDetail, params: { id: planId } }"
+            >プラン詳細</RouterLink>
+            <RefreshButton
+                label="見積・予算を更新"
+                :disabled="!canRefresh"
+                :busy="budgetOverviewQuery.isPending.value"
+                @click="refreshOverview"
+            />
+          </div>
         </header>
 
         <div v-if="budgetOverviewQuery.isError.value"
@@ -230,114 +337,113 @@ async function confirmRemoval(id: CostEstimateId, event: Event): Promise<void> {
           </section>
         </template>
 
-        <!-- Form は取得失敗時も mount を保つ。再試行後も未保存入力を保持する。 -->
         <section class="budget-page__section" aria-labelledby="estimate-form-heading">
-          <h2 id="estimate-form-heading">{{ editingEstimateId === undefined ? '見積を追加' : '見積を編集' }}</h2>
-          <p id="estimate-form-help" class="budget-page__help">
-            実際の支出ではなく予定する費用です。旅行全体、または特定の訪問予定に関連付けられます。
+          <h2 id="estimate-form-heading">見積を追加</h2>
+          <p v-if="editingEstimateId !== undefined" class="budget-page__help">
+            編集中の見積を保存するか取り消すと、新しい見積を追加できます。
           </p>
-          <p v-if="editingEstimateMissing"
-             class="message message--error"
-             role="alert">
-            編集中の見積は最新の一覧にありません。入力を取り消して一覧を確認してください。
-          </p>
-          <form class="budget-page__estimate-form"
-                aria-describedby="estimate-form-help"
-                @submit.prevent="saveEstimate">
-            <label class="budget-page__field budget-page__field--wide" for="estimate-name">
-              見積名（必須）
-              <input id="estimate-name"
-                     ref="nameInput"
-                     v-model="estimateForm.name"
-                     type="text"
-                     maxlength="120"
-                     required
-                     placeholder="例：往復の交通費"
-                     :disabled="!canEdit"
-              >
-            </label>
-            <label class="budget-page__field" for="estimate-amount">
-              金額（円・必須）
-              <input id="estimate-amount"
-                     v-model="estimateForm.amount"
-                     type="text"
-                     inputmode="numeric"
-                     pattern="[0-9]+"
-                     required
-                     aria-describedby="estimate-amount-help"
-                     :disabled="!canEdit"
-              >
-              <span id="estimate-amount-help" class="budget-page__help">0以上の整数で入力</span>
-            </label>
-            <label class="budget-page__field" for="estimate-visit">
-              関連する訪問予定
-              <select
-                  id="estimate-visit"
-                  v-model="estimateForm.visitId"
-                  :disabled="!canEdit">
-                <option value="">旅行全体</option>
-                <option
-                    v-if="hasHistoricalSelection"
-                    :value="estimateForm.originalVisitId">
-                  現在の関連を保持（訪問予定は削除済み）
-                </option>
-                <option
-                    v-for="visit in visits"
-                    :key="visit.id"
-                    :value="visit.id">
-                  {{ visit.place.name }}への訪問予定
-                </option>
-              </select>
-            </label>
-            <div class="budget-page__form-actions budget-page__field--wide">
-              <Button type="submit" :disabled="!canSaveEstimate">
-                {{ editingEstimateId === undefined ? '見積を追加' : '変更を保存' }}
-              </Button>
-              <Button v-if="hasEstimateInput"
-                      :disabled="!canCancelEstimate"
-                      :variant="ButtonVariant.Secondary"
-                      @click="cancelEstimate"
-              >
-                入力を取り消す
-              </Button>
-            </div>
-          </form>
+          <template v-else>
+            <p id="estimate-form-help" class="budget-page__help">
+              実際の支出ではなく予定する費用です。旅行全体、または特定の訪問予定に関連付けられます。
+            </p>
+            <BudgetEstimateForm
+                v-model="estimateForm"
+                heading-id="estimate-form-heading"
+                description-id="estimate-form-help"
+                :visits="visits"
+                :has-visit-snapshot="overview !== undefined"
+                :has-historical-selection="hasHistoricalSelection"
+                :can-edit="canEdit"
+                :can-save="canSaveEstimate"
+                :has-input="hasEstimateInput"
+                :can-cancel="canCancelEstimate"
+                @submit="submitEstimate($event, undefined)"
+                @cancel="cancelEstimate"
+            />
+          </template>
         </section>
 
         <section
-            v-if="overview"
+            v-if="overview || editingEstimateId !== undefined"
+            ref="estimateList"
             class="budget-page__section"
             aria-labelledby="estimate-list-heading">
           <h2 id="estimate-list-heading"
               ref="estimateListHeading"
-              tabindex="-1">見積一覧 <span class="budget-page__count">{{ estimateItems.length }}件</span></h2>
-          <p v-if="estimateItems.length === 0" class="budget-page__empty">見積はまだありません。交通費や宿泊費など、予定する費用を追加しましょう。</p>
-          <p v-if="hasEstimateInput" class="budget-page__help">別の見積を編集するには、現在の入力を保存するか取り消してください。</p>
+              tabindex="-1">見積一覧 <span v-if="overview" class="budget-page__count">{{ estimateItems.length }}件</span></h2>
+          <p v-if="overview && estimateItems.length === 0" class="budget-page__empty">見積はまだありません。交通費や宿泊費など、予定する費用を追加しましょう。</p>
+          <p v-if="editingEstimateId === undefined && hasEstimateInput && overview"
+             class="budget-page__help">別の見積を編集するには、現在の入力を保存するか取り消してください。</p>
+          <div v-if="editingEstimateOutsideList"
+               class="budget-page__edit-recovery">
+            <h3 id="estimate-edit-heading">見積を編集</h3>
+            <p v-if="editingEstimateMissing" id="estimate-edit-help" class="message message--error" role="alert">
+              編集中の見積は最新の一覧にありません。入力を取り消して一覧を確認してください。
+            </p>
+            <p v-else id="estimate-edit-help" class="budget-page__help">
+              見積の一覧を確認できません。再取得するか、編集を取り消してください。
+            </p>
+            <BudgetEstimateForm
+                v-model="estimateForm"
+                heading-id="estimate-edit-heading"
+                description-id="estimate-edit-help"
+                editing
+                :visits="visits"
+                :has-visit-snapshot="overview !== undefined"
+                :has-historical-selection="hasHistoricalSelection"
+                :can-edit="false"
+                :can-save="false"
+                :has-input="true"
+                :can-cancel="canCancelEstimate"
+                @submit="submitEstimate($event, editingEstimateId)"
+                @cancel="cancelEditingEstimate($event, editingEstimateId)"
+            />
+          </div>
           <ul v-if="estimateItems.length > 0"
               class="budget-page__estimates"
               aria-label="登録した見積">
             <li v-for="item in estimateItems"
                 :key="item.id"
                 class="budget-page__estimate">
-              <div class="budget-page__estimate-description">
-                <h3>{{ item.name }}</h3>
-                <p>{{ item.association }}</p>
+              <div v-if="editingEstimateId === item.id" class="budget-page__inline-edit">
+                <h3 id="estimate-edit-heading">見積を編集</h3>
+                <BudgetEstimateForm
+                    v-model="estimateForm"
+                    heading-id="estimate-edit-heading"
+                    editing
+                    :visits="visits"
+                    :has-visit-snapshot="true"
+                    :has-historical-selection="hasHistoricalSelection"
+                    :can-edit="canEdit"
+                    :can-save="canSaveEstimate"
+                    :has-input="true"
+                    :can-cancel="canCancelEstimate"
+                    @submit="submitEstimate($event, item.id)"
+                    @cancel="cancelEditingEstimate($event, item.id)"
+                />
               </div>
-              <strong class="budget-page__amount">{{ formatYen(item.amount) }}</strong>
-              <div class="budget-page__item-actions">
-                <Button
-                    :disabled="!canStartEdit(item.id)"
-                    :variant="ButtonVariant.Secondary"
-                    @click="editEstimate(item.id)">
-                  <span class="budget-page__sr-only">{{ item.name }}を</span>編集
-                </Button>
-                <Button
-                    :disabled="!canRemove(item.id)"
-                    :variant="ButtonVariant.Secondary"
-                    @click="requestRemoval(item.id, $event)">
-                  <span class="budget-page__sr-only">{{ item.name }}を</span>削除
-                </Button>
-              </div>
+              <template v-else>
+                <div class="budget-page__estimate-description">
+                  <h3>{{ item.name }}</h3>
+                  <p>{{ item.association }}</p>
+                </div>
+                <strong class="budget-page__amount">{{ formatYen(item.amount) }}</strong>
+                <div class="budget-page__item-actions">
+                  <Button
+                      :disabled="!canStartEdit(item.id)"
+                      :variant="ButtonVariant.Secondary"
+                      :data-estimate-edit-id="item.id"
+                      @click="editEstimate(item.id)">
+                    <span class="budget-page__sr-only">{{ item.name }}を</span>編集
+                  </Button>
+                  <Button
+                      :disabled="!canRemove(item.id)"
+                      :variant="ButtonVariant.Secondary"
+                      @click="requestRemoval(item.id, $event)">
+                    <span class="budget-page__sr-only">{{ item.name }}を</span>削除
+                  </Button>
+                </div>
+              </template>
               <div v-if="removeTargetId === item.id"
                    class="budget-page__remove-confirm"
                    role="group"
@@ -366,34 +472,52 @@ async function confirmRemoval(id: CostEstimateId, event: Event): Promise<void> {
   padding: 32px 0 80px;
 }
 
-.budget-page > a { margin-bottom: 24px; }
-
 .budget-page__content {
   background: var(--paper);
   border: 1px solid var(--line);
   border-radius: 20px;
-  padding: clamp(20px, 5vw, 48px);
+  padding: clamp(24px, 5vw, 48px);
 }
 
 .budget-page__heading {
   align-items: flex-start;
   display: flex;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 24px;
   justify-content: space-between;
-  margin-bottom: 32px;
+  margin-bottom: 24px;
+}
+
+.budget-page__title {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.budget-page__heading-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: flex-end;
+  margin-left: auto;
+  max-width: 100%;
 }
 
 .budget-page__heading .kicker { margin-bottom: 8px; }
 
 .budget-page h1 {
   font-family: 'Noto Serif JP', serif;
-  font-size: clamp(1.7rem, 4vw, 2.5rem);
+  font-size: clamp(1.5rem, 3vw, 2.25rem);
   font-weight: 500;
+  line-height: 1.3;
   margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .budget-page__plan-name {
   color: var(--ink-soft);
+  line-height: 1.8;
+  margin: 16px 0 0;
   overflow-wrap: anywhere;
 }
 
@@ -413,7 +537,7 @@ async function confirmRemoval(id: CostEstimateId, event: Event): Promise<void> {
 }
 
 .budget-page__summary dt,
-.budget-page__help {
+.budget-page :deep(.budget-page__help) {
   color: var(--ink-soft);
   font-size: 0.82rem;
   line-height: 1.8;
@@ -451,7 +575,7 @@ async function confirmRemoval(id: CostEstimateId, event: Event): Promise<void> {
 }
 
 .budget-page__limit-form,
-.budget-page__form-actions,
+.budget-page :deep(.budget-page__form-actions),
 .budget-page__item-actions,
 .budget-page__remove-confirm {
   align-items: center;
@@ -462,13 +586,13 @@ async function confirmRemoval(id: CostEstimateId, event: Event): Promise<void> {
 
 .budget-page__limit-form { align-items: flex-end; }
 
-.budget-page__estimate-form {
+.budget-page :deep(.budget-page__estimate-form) {
   display: grid;
   gap: 20px;
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-.budget-page__field {
+.budget-page :deep(.budget-page__field) {
   display: flex;
   flex-direction: column;
   font-size: 0.85rem;
@@ -476,10 +600,10 @@ async function confirmRemoval(id: CostEstimateId, event: Event): Promise<void> {
   min-width: 0;
 }
 
-.budget-page__field--wide { grid-column: 1 / -1; }
+.budget-page :deep(.budget-page__field--wide) { grid-column: 1 / -1; }
 
-.budget-page input,
-.budget-page select {
+.budget-page :deep(input),
+.budget-page :deep(select) {
   background: var(--cream);
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -491,14 +615,14 @@ async function confirmRemoval(id: CostEstimateId, event: Event): Promise<void> {
   width: 100%;
 }
 
-.budget-page input:focus-visible,
-.budget-page select:focus-visible {
+.budget-page :deep(input:focus-visible),
+.budget-page :deep(select:focus-visible) {
   outline: 3px solid var(--moss);
   outline-offset: 3px;
 }
 
-.budget-page input:disabled,
-.budget-page select:disabled { opacity: 0.6; }
+.budget-page :deep(input:disabled),
+.budget-page :deep(select:disabled) { opacity: 0.6; }
 
 .budget-page__count { color: var(--ink-soft); font-size: 0.8rem; }
 .budget-page__empty { color: var(--ink-soft); line-height: 1.9; }
@@ -527,6 +651,20 @@ async function confirmRemoval(id: CostEstimateId, event: Event): Promise<void> {
   overflow-wrap: anywhere;
 }
 
+.budget-page__inline-edit,
+.budget-page__edit-recovery {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  grid-column: 1 / -1;
+  min-width: 0;
+  padding: clamp(12px, 3vw, 20px);
+}
+
+.budget-page__edit-recovery h3 {
+  font-size: 1rem;
+  margin: 0 0 8px;
+}
+
 .budget-page__amount { overflow-wrap: anywhere; }
 .budget-page__item-actions { grid-column: 1 / -1; justify-content: flex-end; }
 
@@ -552,9 +690,12 @@ async function confirmRemoval(id: CostEstimateId, event: Event): Promise<void> {
 @media (max-width: 640px) {
   .budget-page__summary { grid-template-columns: 1fr; }
   .budget-page__summary > div { padding: 16px; }
-  .budget-page__estimate-form { grid-template-columns: 1fr; }
+  .budget-page :deep(.budget-page__estimate-form) { grid-template-columns: 1fr; }
   .budget-page__estimate { grid-template-columns: 1fr; }
   .budget-page__item-actions { justify-content: flex-start; }
-  .budget-page__heading { margin-bottom: 24px; }
+}
+
+@media (max-width: 560px) {
+  .budget-page__content { padding: 18px; }
 }
 </style>

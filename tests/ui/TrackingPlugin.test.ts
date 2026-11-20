@@ -3,19 +3,20 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from 'vue'
 import type { App } from 'vue'
 
+import { HeaderNavigationDestination } from '~/contexts/Analytics/kernel/Tracking/HeaderNavigationDestination'
 import { useTracking } from '~/contexts/Analytics/kernel/Tracking/useTracking'
 import trackingPlugin from '~/plugins/tracking.client'
 
 const { runtime } = vi.hoisted(() => ({
-    runtime: {
-        trackingAdapter:        'in-memory',
-        trackingGtmDemoConsent: false,
-    },
+  runtime: {
+    trackingAdapter:        'in-memory',
+    trackingGtmDemoConsent: false,
+  },
 }))
 
 vi.mock('#imports', () => ({
-    defineNuxtPlugin: (plugin: unknown) => plugin,
-    useRuntimeConfig:  () => ({ public: runtime }),
+  defineNuxtPlugin: (plugin: unknown) => plugin,
+  useRuntimeConfig:  () => ({ public: runtime }),
 }))
 
 const browser = window as Window & { dataLayer?: Array<{ event: string }> }
@@ -44,12 +45,12 @@ describe('Tracking Client plugin', () => {
     const app = createApp({})
 
     install({ vueApp: app })
-    app.runWithContext(useTracking).placeListLinkClicked()
+    app.runWithContext(useTracking).headerNavigationClicked(HeaderNavigationDestination.PlaceList)
 
     expect(browser.dataLayer).toBe(originalLayer)
     expect(originalLayer).toEqual([
       { event: 'existing_event' },
-      { event: 'place_list_link_clicked' },
+      { event: 'header_place_list_clicked' },
     ])
   })
 
@@ -57,7 +58,7 @@ describe('Tracking Client plugin', () => {
     runtime.trackingAdapter = 'gtm'
     const app = createApp({})
     install({ vueApp: app })
-    app.runWithContext(useTracking).planCreateRequested()
+    app.runWithContext(useTracking).headerNavigationClicked(HeaderNavigationDestination.Home)
 
     expect(browser.dataLayer).toBeUndefined()
   })
@@ -78,8 +79,8 @@ describe('Tracking Client plugin', () => {
     runtime.trackingAdapter = 'gtm'
     const getter = vi.fn(() => { throw new Error('dataLayer getter unavailable') })
     Object.defineProperty(browser, 'dataLayer', {
-        configurable: true,
-        get: getter,
+      configurable: true,
+      get: getter,
     })
 
     try {
@@ -98,8 +99,8 @@ describe('Tracking Client plugin', () => {
     runtime.trackingGtmDemoConsent = true
     const getter = vi.fn(() => { throw new Error('dataLayer getter unavailable') })
     Object.defineProperty(browser, 'dataLayer', {
-        configurable: true,
-        get: getter,
+      configurable: true,
+      get: getter,
     })
 
     try {
@@ -118,9 +119,9 @@ describe('Tracking Client plugin', () => {
     runtime.trackingAdapter = 'gtm'
     runtime.trackingGtmDemoConsent = true
     Object.defineProperty(browser, 'dataLayer', {
-        configurable: true,
-        value: undefined,
-        writable: false,
+      configurable: true,
+      value: undefined,
+      writable: false,
     })
 
     try {
@@ -138,9 +139,9 @@ describe('Tracking Client plugin', () => {
     runtime.trackingGtmDemoConsent = true
     const setter = vi.fn(() => { throw new Error('dataLayer setter unavailable') })
     Object.defineProperty(browser, 'dataLayer', {
-        configurable: true,
-        get() { return undefined },
-        set: setter,
+      configurable: true,
+      get() { return undefined },
+      set: setter,
     })
 
     try {

@@ -36,39 +36,39 @@ vi.mock('#imports', async () => {
   const { computed, shallowRef } = await import('vue')
 
   return {
-      $fetch: vi.fn(),
-      useAsyncData(_key: string, handler: () => Promise<unknown>) {
+    $fetch: vi.fn(),
+    useAsyncData(_key: string, handler: () => Promise<unknown>) {
 
-        const data = shallowRef<unknown>()
-        const error = shallowRef<Error>()
-        const status = shallowRef('idle')
-        const execute = async () => {
-          status.value = 'pending'
+      const data = shallowRef<unknown>()
+      const error = shallowRef<Error>()
+      const status = shallowRef('idle')
+      const execute = async () => {
+        status.value = 'pending'
 
-          try {
-            data.value = await handler()
-            error.value = undefined
-            status.value = 'success'
-          }
-          catch (thrown) {
-            error.value = thrown as Error
-            data.value = undefined
-            status.value = 'error'
-          }
+        try {
+          data.value = await handler()
+          error.value = undefined
+          status.value = 'success'
         }
-
-        return {
-            clear:   () => {
-              data.value = undefined
-            },
-            data,
-            error,
-            execute,
-            pending: computed(() => status.value === 'pending'),
-            refresh: execute,
-            status,
+        catch (thrown) {
+          error.value = thrown as Error
+          data.value = undefined
+          status.value = 'error'
         }
-      },
+      }
+
+      return {
+        clear:   () => {
+          data.value = undefined
+        },
+        data,
+        error,
+        execute,
+        pending: computed(() => status.value === 'pending'),
+        refresh: execute,
+        status,
+      }
+    },
   }
 })
 
@@ -78,9 +78,9 @@ let baseURL: string
 const requests: { method: string; body: unknown; json: string | undefined }[] = []
 let repository: TravelPlanHttpApi
 let useCases: {
-    find:   ReturnType<typeof useTravelPlanFindUseCase>
-    rename: ReturnType<typeof useTravelPlanRenameUseCase>
-    update: ReturnType<typeof useTravelPlanUpdateUseCase>
+  find:   ReturnType<typeof useTravelPlanFindUseCase>
+  rename: ReturnType<typeof useTravelPlanRenameUseCase>
+  update: ReturnType<typeof useTravelPlanUpdateUseCase>
 }
 
 beforeAll(async () => {
@@ -106,23 +106,23 @@ beforeAll(async () => {
     requests.push({ method: options.method ?? 'GET', body: options.body, json })
 
     return $fetch(path, {
-        baseURL,
-        body:    json,
-        headers: json === undefined ? undefined : { 'content-type': 'application/json' },
-        method:  options.method,
+      baseURL,
+      body:    json,
+      headers: json === undefined ? undefined : { 'content-type': 'application/json' },
+      method:  options.method,
     })
   }))
 
   const consumer = createSSRApp(defineComponent({
-      setup() {
+    setup() {
 
-        useCases = {
-            find:   useTravelPlanFindUseCase(),
-            rename: useTravelPlanRenameUseCase(),
-            update: useTravelPlanUpdateUseCase(),
-        }
-        return () => null
-      },
+      useCases = {
+        find:   useTravelPlanFindUseCase(),
+        rename: useTravelPlanRenameUseCase(),
+        update: useTravelPlanUpdateUseCase(),
+      }
+      return () => null
+    },
   }))
   registerTravelPlanRepository(
       consumer,
@@ -146,13 +146,13 @@ describe('TravelPlanContentForm の blank 生成', () => {
     const second = TravelPlanContentForm.new()
 
     expect(first).toEqual({
-        description: '',
-        destination: '',
-        endDate:     '',
-        highlights:  [],
-        visits:      [],
-        startDate:   '',
-        title:       '',
+      description: '',
+      destinationRegionIds: [],
+      endDate:     '',
+      highlights:  [],
+      visits:      [],
+      startDate:   '',
+      title:       '',
     })
     expect(second).not.toBe(first)
     expect(second.highlights).not.toBe(first.highlights)
@@ -213,15 +213,15 @@ describe('TravelPlan 基本情報編集の HTTP Vertical Slice', () => {
       let refreshed: Promise<void> | undefined
 
       watchQueryExecution(query, {
-          onDataUpdated(data) {
-            form.value = TravelPlanContentForm.fromPlan(data)
-          },
+        onDataUpdated(data) {
+          form.value = TravelPlanContentForm.fromPlan(data)
+        },
       })
 
       watchCommandExecution(command, {
-          onSuccess() {
-            refreshed = query.refresh()
-          },
+        onSuccess() {
+          refreshed = query.refresh()
+        },
       })
 
       return { query, command, form, afterRefresh: () => refreshed }
@@ -270,7 +270,7 @@ describe('TravelPlan 基本情報編集の HTTP Vertical Slice', () => {
       flow.form.value.description = ''
       flow.form.value.highlights = []
       flow.form.value.title = '基本情報を保存した旅'
-      flow.form.value.destination = '  新しい行き先  '
+      flow.form.value.destinationRegionIds = ['chugoku', 'shikoku']
       flow.form.value.startDate = '2026-11-01'
       flow.form.value.endDate = '2026-11-03'
       const noValueInput = TravelPlanContentForm.toUpdateInput(flow.form.value)
@@ -283,7 +283,7 @@ describe('TravelPlan 基本情報編集の HTTP Vertical Slice', () => {
       expect(Object.hasOwn(flow.query.data.value!, 'description')).toBe(true)
       expect(flow.query.data.value!.description).toBeUndefined()
       expect(flow.query.data.value!.highlights).toEqual([])
-      expect(flow.query.data.value!.destination).toBe('  新しい行き先  ')
+      expect(flow.query.data.value!.destinationRegionIds).toEqual(['chugoku', 'shikoku'])
       expect(flow.query.data.value!.startDate).toBe('2026-11-01')
       expect(flow.query.data.value!.endDate).toBe('2026-11-03')
       expect(flow.query.data.value!.id).toBe(initial.id)
@@ -295,8 +295,8 @@ describe('TravelPlan 基本情報編集の HTTP Vertical Slice', () => {
           .mockRejectedValueOnce(new Error('一時的な取得失敗'))
       const formBeforeFailedRefresh = flow.form.value
       await flow.command.execute(planId, {
-          ...TravelPlanContentForm.toUpdateInput(flow.form.value),
-          destination: '再取得で反映される行き先',
+        ...TravelPlanContentForm.toUpdateInput(flow.form.value),
+        destinationRegionIds: ['kyushu'],
       })
       await flow.afterRefresh()
       failedFind.mockRestore()
@@ -308,7 +308,7 @@ describe('TravelPlan 基本情報編集の HTTP Vertical Slice', () => {
 
       await flow.query.refresh()
       expect(flow.query.isSuccess.value).toBe(true)
-      expect(flow.form.value.destination).toBe('再取得で反映される行き先')
+      expect(flow.form.value.destinationRegionIds).toEqual(['kyushu'])
       expect(flow.form.value).not.toBe(formBeforeFailedRefresh)
 
       const stored = await $fetch<Record<string, unknown>>('/api/travel-plans/01a162e1-5b04-708d-b034-8f69ae651789', { baseURL })
@@ -333,33 +333,33 @@ describe('TravelPlan 基本情報編集の HTTP Vertical Slice', () => {
     const transport = vi.fn()
     const client = new HttpApiClient(transport)
     const invalidBody = {
-        destination: before.destination,
-        end_date:    before.endDate,
-        highlights:  null,
-        plan_title:  before.title,
-        start_date:  before.startDate,
+      destination_region_ids: before.destinationRegionIds,
+      end_date:    before.endDate,
+      highlights:  null,
+      plan_title:  before.title,
+      start_date:  before.startDate,
     }
 
     await expect(client.request('/api/travel-plans/01a162e1-5b04-708d-b034-8f69ae651789', {
-        body:          invalidBody as unknown as TravelPlanUpdateRequest,
-        method:        HttpMethod.Put,
-        requestSchema: TravelPlanUpdateRequestSchema,
+      body:          invalidBody as unknown as TravelPlanUpdateRequest,
+      method:        HttpMethod.Put,
+      requestSchema: TravelPlanUpdateRequestSchema,
     })).rejects.toBeInstanceOf(ApiRequestSchemaContractError)
     expect(transport).not.toHaveBeenCalled()
 
     await expect($fetch('/api/travel-plans/01a162e1-5b04-708d-b034-8f69ae651789', {
-        baseURL,
-        body:   { plan_title: before.title, highlights: null },
-        method: 'PATCH',
+      baseURL,
+      body:   { plan_title: before.title, highlights: null },
+      method: 'PATCH',
     })).rejects.toMatchObject({
-        statusCode: 422,
-        data:       { data: { code: 'INVALID_TRAVEL_PLAN_PATCH_REQUEST' } },
+      statusCode: 422,
+      data:       { data: { code: 'INVALID_TRAVEL_PLAN_PATCH_REQUEST' } },
     })
     expect(await repository.find(planId)).toEqual(before)
   })
 
   it.each([
-    { destination: '' },
+    { destination_region_ids: [] },
     { end_date: 'not-a-date' },
     { description: 123 },
     { plan_title: '' },
@@ -367,12 +367,12 @@ describe('TravelPlan 基本情報編集の HTTP Vertical Slice', () => {
     const before = await repository.find(planId)
 
     await expect($fetch('/api/travel-plans/01a162e1-5b04-708d-b034-8f69ae651789', {
-        baseURL,
-        body:   { plan_title: before.title, ...invalidFields },
-        method: 'PATCH',
+      baseURL,
+      body:   { plan_title: before.title, ...invalidFields },
+      method: 'PATCH',
     })).rejects.toMatchObject({
-        statusCode: 422,
-        data:       { data: { code: 'INVALID_TRAVEL_PLAN_PATCH_REQUEST' } },
+      statusCode: 422,
+      data:       { data: { code: 'INVALID_TRAVEL_PLAN_PATCH_REQUEST' } },
     })
     expect(await repository.find(planId)).toEqual(before)
   })
@@ -384,8 +384,8 @@ describe('TravelPlan 基本情報編集の HTTP Vertical Slice', () => {
 
     const failure = await useCases.update
         .execute(planId, {
-            ...input,
-            startDate: 'not-a-date',
+          ...input,
+          startDate: 'not-a-date',
         })
         .catch(error => error)
     expect(failure.code).toBe(TravelPlanUpdateUseCaseErrorCode.InvalidInformation)

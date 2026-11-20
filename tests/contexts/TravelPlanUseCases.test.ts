@@ -31,14 +31,14 @@ import { AppError } from '~/framework/error/AppError'
 import { HttpApiError } from '~/support/Http/errors/HttpApiError'
 
 const plan = TravelPlan.createWithPlaces({
-    destination: '直島',
-    endDate:     '2026-10-14',
-    highlights:  ['美術館'],
-    visits:      [],
-    id:          TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651789'),
-    startDate:   '2026-10-11',
-    status:      TravelPlanStatus.Draft,
-    title:       TravelPlanTitle.parse('秋の旅'),
+  destinationRegionIds: ['shikoku'],
+  endDate:     '2026-10-14',
+  highlights:  ['美術館'],
+  visits:      [],
+  id:          TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651789'),
+  startDate:   '2026-10-11',
+  status:      TravelPlanStatus.Draft,
+  title:       TravelPlanTitle.parse('秋の旅'),
 })
 
 describe('TravelPlan UseCases', () => {
@@ -53,16 +53,16 @@ describe('TravelPlan UseCases', () => {
 
   it('keeps the repository failure as the cause of a query failure', async () => {
     const transportError = Object.assign(new Error('offline'), {
-        data:       {
-            data:       { traceId: 'trace-123' },
-            statusCode: 503,
-        },
+      data:       {
+        data:       { traceId: 'trace-123' },
         statusCode: 503,
+      },
+      statusCode: 503,
     })
     const repository = repositoryStub({
-        find: async () => {
-          throw TravelPlanRepositoryError.from(new HttpApiError(transportError, 503))
-        },
+      find: async () => {
+        throw TravelPlanRepositoryError.from(new HttpApiError(transportError, 503))
+      },
     })
     const { findUseCase } = await resolveUseCases(repository)
 
@@ -118,17 +118,17 @@ async function resolveUseCases(
   let resolved: ResolvedUseCases | undefined
 
   const Consumer = defineComponent({
-      setup() {
+    setup() {
 
-        resolved = {
-            findUseCase:         useTravelPlanFindUseCase(),
-            renameUseCase:       useTravelPlanRenameUseCase(),
-            secondFindUseCase:   useTravelPlanFindUseCase(),
-            secondRenameUseCase: useTravelPlanRenameUseCase(),
-        }
+      resolved = {
+        findUseCase:         useTravelPlanFindUseCase(),
+        renameUseCase:       useTravelPlanRenameUseCase(),
+        secondFindUseCase:   useTravelPlanFindUseCase(),
+        secondRenameUseCase: useTravelPlanRenameUseCase(),
+      }
 
-        return () => null
-      },
+      return () => null
+    },
   })
 
   const app = createSSRApp(Consumer)
@@ -152,20 +152,20 @@ function repositoryStub(
     overrides: Partial<TravelPlanRepository> = {},
 ): TravelPlanRepository {
   return {
-      list:   async () => [plan],
-      create: async information => TravelPlan.create({ ...plan, ...information }),
-      find:   async () => plan,
-      rename: async (_id, title) => TravelPlan.create({ ...plan, title }),
-      update: async (
+    list:   async () => [plan],
+    create: async information => TravelPlan.create({ ...plan, ...information }),
+    find:   async () => plan,
+    rename: async (_id, title) => TravelPlan.create({ ...plan, title }),
+    update: async (
           _id,
           content,
           placeIds
       ) => TravelPlan.create({
-          ...content,
-          id:     plan.id,
-          status: plan.status,
-          visits: placeIds.map(visit => ({ id: visit.id ?? TravelPlanVisitId.parse(visit.placeId), travelPlanId: plan.id, placeId: visit.placeId }))
+        ...content,
+        id:     plan.id,
+        status: plan.status,
+        visits: placeIds.map(visit => ({ id: visit.id ?? TravelPlanVisitId.parse(visit.placeId), travelPlanId: plan.id, placeId: visit.placeId }))
       }),
-      ...overrides,
+    ...overrides,
   }
 }

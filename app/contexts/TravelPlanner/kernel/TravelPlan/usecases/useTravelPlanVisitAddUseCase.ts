@@ -1,3 +1,4 @@
+import { TravelPlan } from '../domain/entities/TravelPlan'
 import type { TravelPlanVisit } from '../domain/TravelPlanVisit'
 import type { TravelPlanId } from '../domain/ids/TravelPlanId'
 import type { TravelPlanVisitRepository } from '../domain/repositories/TravelPlanVisitRepository'
@@ -17,6 +18,7 @@ class TravelPlanVisitAddUseCase implements CommandUseCase<
 
   public async execute(planId: TravelPlanId, placeId: TravelPlanVisit['placeId']): Promise<TravelPlanVisit> {
     try {
+      TravelPlan.assertValidVisitPlaces([placeId])
       return await this.repository.add(planId, placeId)
     }
     catch (error) {

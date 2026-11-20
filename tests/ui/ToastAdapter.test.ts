@@ -28,27 +28,27 @@ function mountFeedbackApp() {
 
   let notifications!: Toast
   const router = createRouter({
-      history: createWebHistory(),
-      routes:  [
-        { path: '/', component: { template: '<p>Overview</p>' } },
-        { path: '/travel-plan/edit', component: { template: '<p>Edit</p>' } },
-      ],
+    history: createWebHistory(),
+    routes:  [
+      { path: '/', component: { template: '<p>Overview</p>' } },
+      { path: '/travel-plan/edit', component: { template: '<p>Edit</p>' } },
+    ],
   })
   const wrapper = mount(defineComponent({
-      components: { RouterView },
-      setup() {
-        notifications = Toast.use()
-      },
-      template: '<RouterView />',
+    components: { RouterView },
+    setup() {
+      notifications = Toast.use()
+    },
+    template: '<RouterView />',
   }), {
-      attachTo: document.body,
-      global:   {
-          plugins: [router, {
-              install(app) {
-                Toast.register(app, createToastAdapter(app))
-              },
-          }],
-      },
+    attachTo: document.body,
+    global:   {
+      plugins: [router, {
+        install(app) {
+          Toast.register(app, createToastAdapter(app))
+        },
+      }],
+    },
   })
   apps.push(wrapper)
   return { wrapper, notifications, router }
@@ -227,9 +227,9 @@ describe('Toast / vue3-toastify 実 library', () => {
     const execute = vi.fn(async () => undefined)
     const command = createCommandExecution({ execute })
     const stop = watchCommandExecution(command, {
-        onSuccess() {
-          notifications.success('保存しました。')
-        },
+      onSuccess() {
+        notifications.success('保存しました。')
+      },
     })
 
     try {

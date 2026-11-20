@@ -56,27 +56,27 @@ export function summarizePullRequest({ pr, reviews, comments, commits, runs, cut
   const relatedRuns = runs.filter((run) => (run.pull_requests ?? [])
       .some((candidate) => candidate.number === pr.number));
   return {
-      number:                     pr.number,
-      url:                        pr.html_url,
-      title:                      pr.title,
-      created_at:                 pr.created_at,
-      merged_at:                  pr.merged_at,
-      phase:                      cutover ? (pr.created_at?.slice(0, 10) < cutover ? 'baseline' : 'pilot') : 'unclassified',
-      merged:                     Boolean(pr.merged_at),
-      elapsed_to_merge_hours:     pr.merged_at ? hours(pr.created_at, pr.merged_at) : null,
-      commits:                    commits.length,
-      review_submissions:         reviews.filter((r) => r.state !== 'PENDING').length,
-      unique_reviewers:           new Set(reviews
-          .filter((r) => r.state !== 'PENDING')
-          .map((r) => r.user?.login)
-          .filter(Boolean)).size,
-      commits_after_first_review: reviewTime ?
+    number:                     pr.number,
+    url:                        pr.html_url,
+    title:                      pr.title,
+    created_at:                 pr.created_at,
+    merged_at:                  pr.merged_at,
+    phase:                      cutover ? (pr.created_at?.slice(0, 10) < cutover ? 'baseline' : 'pilot') : 'unclassified',
+    merged:                     Boolean(pr.merged_at),
+    elapsed_to_merge_hours:     pr.merged_at ? hours(pr.created_at, pr.merged_at) : null,
+    commits:                    commits.length,
+    review_submissions:         reviews.filter((r) => r.state !== 'PENDING').length,
+    unique_reviewers:           new Set(reviews
+        .filter((r) => r.state !== 'PENDING')
+        .map((r) => r.user?.login)
+        .filter(Boolean)).size,
+    commits_after_first_review: reviewTime ?
                                     commits.filter((c) => toDate(c.commit?.committer?.date) > toDate(reviewTime)).length : 0,
-      human_comments:             comments.filter((c) => !isBot(c.user)).length,
-      bot_comments:               comments.filter((c) => isBot(c.user)).length,
-      bot_activity:               actors,
-      ci_failed_runs:             relatedRuns.filter((r) => ['failure', 'timed_out'].includes(r.conclusion)).length,
-      ci_completed_runs:          relatedRuns.filter((r) => r.status === 'completed').length,
+    human_comments:             comments.filter((c) => !isBot(c.user)).length,
+    bot_comments:               comments.filter((c) => isBot(c.user)).length,
+    bot_activity:               actors,
+    ci_failed_runs:             relatedRuns.filter((r) => ['failure', 'timed_out'].includes(r.conclusion)).length,
+    ci_completed_runs:          relatedRuns.filter((r) => r.status === 'completed').length,
   };
 }
 
@@ -87,15 +87,15 @@ export function summarizePullRequest({ pr, reviews, comments, commits, runs, cut
  */
 export function summarizeIncompletePullRequest(pr, cutover) {
   return {
-      number:                     pr.number, url: pr.html_url, title: pr.title,
-      created_at:                 pr.created_at, merged_at: pr.merged_at,
-      phase:                      cutover ? (pr.created_at?.slice(0, 10) < cutover ? 'baseline' : 'pilot') : 'unclassified',
-      incomplete:                 true, merged: Boolean(pr.merged_at),
-      elapsed_to_merge_hours:     pr.merged_at ? hours(pr.created_at, pr.merged_at) : null,
-      commits:                    null, review_submissions: null, unique_reviewers: null,
-      commits_after_first_review: null,
-      human_comments:             null, bot_comments: null, bot_activity: null,
-      ci_failed_runs:             null, ci_completed_runs: null,
+    number:                     pr.number, url: pr.html_url, title: pr.title,
+    created_at:                 pr.created_at, merged_at: pr.merged_at,
+    phase:                      cutover ? (pr.created_at?.slice(0, 10) < cutover ? 'baseline' : 'pilot') : 'unclassified',
+    incomplete:                 true, merged: Boolean(pr.merged_at),
+    elapsed_to_merge_hours:     pr.merged_at ? hours(pr.created_at, pr.merged_at) : null,
+    commits:                    null, review_submissions: null, unique_reviewers: null,
+    commits_after_first_review: null,
+    human_comments:             null, bot_comments: null, bot_activity: null,
+    ci_failed_runs:             null, ci_completed_runs: null,
   };
 }
 
@@ -110,18 +110,18 @@ export function summarizePhases(prs) {
         .map((r) => r.elapsed_to_merge_hours)
         .sort((a, b) => a - b);
     output[phase] = {
-        prs:                           rows.length,
-        merged_prs:                    merged.length,
-        elapsed_to_merge_sample_count: elapsedSamples.length,
-        median_elapsed_to_merge_hours: ordered.length
+      prs:                           rows.length,
+      merged_prs:                    merged.length,
+      elapsed_to_merge_sample_count: elapsedSamples.length,
+      median_elapsed_to_merge_hours: ordered.length
                                          ? (ordered[Math.floor((ordered.length - 1) / 2)] + ordered[Math.floor(ordered.length / 2)]) / 2
                                          : null,
-        review_submissions:            rows.some((r) => r.review_submissions == null) ? null : rows.reduce((n, r) => n + r.review_submissions, 0),
-        commits_after_first_review:    rows.some((r) => r.commits_after_first_review == null) ? null : rows.reduce((n, r) => n + r.commits_after_first_review, 0),
-        human_comments:                rows.some((r) => r.human_comments == null) ? null : rows.reduce((n, r) => n + r.human_comments, 0),
-        // A missing CI history is not evidence of zero failures. Keep phase metrics unknown
-        // even when only some PRs have unavailable Actions access.
-        failed_ci_runs: rows.some((r) => r.ci_failed_runs == null)
+      review_submissions:            rows.some((r) => r.review_submissions == null) ? null : rows.reduce((n, r) => n + r.review_submissions, 0),
+      commits_after_first_review:    rows.some((r) => r.commits_after_first_review == null) ? null : rows.reduce((n, r) => n + r.commits_after_first_review, 0),
+      human_comments:                rows.some((r) => r.human_comments == null) ? null : rows.reduce((n, r) => n + r.human_comments, 0),
+      // A missing CI history is not evidence of zero failures. Keep phase metrics unknown
+      // even when only some PRs have unavailable Actions access.
+      failed_ci_runs: rows.some((r) => r.ci_failed_runs == null)
                           ? null
                           : rows.reduce((n, r) => n + r.ci_failed_runs, 0),
     };
@@ -132,15 +132,15 @@ export function summarizePhases(prs) {
 export function parseArgs(argv) {
 
   const options = {
-      repo:            DEFAULT_REPO,
-      repoDirectories: [resolve(process.cwd())],
-      codexHome:       resolve(process.env.CODEX_HOME ?? join(homedir(), '.codex')),
-      since:           new Date(Date.now() - 90 * 86_400_000)
-          .toISOString()
-          .slice(0, 10),
-      cutover:         process.env.CODEX_METRICS_CUTOVER || null,
-      cutoverAt:       null, timezone: 'UTC',
-      limit:           40, output: null, json: false, localOnly: false,
+    repo:            DEFAULT_REPO,
+    repoDirectories: [resolve(process.cwd())],
+    codexHome:       resolve(process.env.CODEX_HOME ?? join(homedir(), '.codex')),
+    since:           new Date(Date.now() - 90 * 86_400_000)
+        .toISOString()
+        .slice(0, 10),
+    cutover:         process.env.CODEX_METRICS_CUTOVER || null,
+    cutoverAt:       null, timezone: 'UTC',
+    limit:           40, output: null, json: false, localOnly: false,
   };
   for (let i = 0; i < argv.length; i += 1) {
     const flag = argv[i];
@@ -204,10 +204,10 @@ async function main() {
     'No AI model inference is invoked by this collector.',
   ];
   const report = {
-      generated_at:  new Date().toISOString(), repository: opts.repo, since: opts.since,
-      cutover:       opts.cutover, cutover_at: opts.cutoverAt, timezone: opts.timezone,
-      codex, github: { prs: [], phases: {}, ci_available: false, failed_prs: [] },
-      limitations,
+    generated_at:  new Date().toISOString(), repository: opts.repo, since: opts.since,
+    cutover:       opts.cutover, cutover_at: opts.cutoverAt, timezone: opts.timezone,
+    codex, github: { prs: [], phases: {}, ci_available: false, failed_prs: [] },
+    limitations,
   };
   if (!opts.localOnly) {
     const prefix = 'repos/' + opts.repo;

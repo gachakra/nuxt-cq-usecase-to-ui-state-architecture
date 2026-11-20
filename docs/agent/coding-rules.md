@@ -404,18 +404,18 @@ export interface QueryExecution<Data> {
 ```ts
 export const Money = {
 
-    create(amount: number): Money {
-      return { amount, currency: CurrencyCode.JPY }
-    },
+  create(amount: number): Money {
+    return { amount, currency: CurrencyCode.JPY }
+  },
 
-    sum(values: readonly Money[]): Money {
-      // ...
-    },
+  sum(values: readonly Money[]): Money {
+    // ...
+  },
 } as const
 
 export const HttpMethod = {
-    Get: 'GET',
-    Put: 'PUT',
+  Get: 'GET',
+  Put: 'PUT',
 } as const
 ```
 
@@ -691,7 +691,7 @@ Whitespace を最大化することが目的ではない。
 
 Object literal、object type、control-flow block 等へこの Rule を一般化しない。
 
-通常運用で使用するFormatterと継続的に衝突するFormatting Ruleを作らない。object literal / 型リテラルの4-space indentは、必要なときだけStylisticで補正できる記述規約とする。IntelliJの一括整形を使う場合は、最後にStylisticを実行する。
+通常運用で使う Formatter と整形規則を揃える。object literal / 型リテラルの内側は通常のブロックと同じく2スペースとする。
 
 ## 10. Return object readability
 
@@ -719,13 +719,13 @@ const refresh = async (): Promise<void> => {
 }
 
 return {
-    clear,
-    data,
-    error,
-    execute,
-    isPending,
-    refresh,
-    status,
+  clear,
+  data,
+  error,
+  execute,
+  isPending,
+  refresh,
+  status,
 }
 ```
 
@@ -847,9 +847,9 @@ Named Constant Set は原則として次を使用する。
 
 ```ts
 export const TravelPlanStatus = {
-    Draft: 'draft',
-    Confirmed: 'confirmed',
-    Cancelled: 'cancelled',
+  Draft: 'draft',
+  Confirmed: 'confirmed',
+  Cancelled: 'cancelled',
 } as const
 
 export type TravelPlanStatus =
@@ -938,13 +938,13 @@ Domain / Application API を hypothetical bundle concern だけで redesign し�
 
 ### Indent / continuation / line width
 
-以下は2026-10-29時点の暫定運用とする。現時点の新規作成・編集には適用し、比較・使用感に応じて見直す。
+2026-10-29から試行していた object literal / 型リテラル内の4スペースは、現在は2スペースに統一する。
 
 JS / TS / Vue Template / HTML は通常の階層を2 spaces、引数・式等の continuation を
 元の行の開始位置から追加4 spacesとする。callback の `{ ... }` 内は通常の Block として
 2 spacesずつ深くする。すべての「2行目以降」を continuation とみなさない。
 配列、class / interface、destructuring は通常の2-space indent とする。
-**複数行のobject literalと型リテラルは、内側のmemberを追加4 spacesで記述する。**
+**複数行の object literal と型リテラルのメンバーは内側へ2スペース下げる。** 入れ子も階層ごとに2スペースずつ下げる。
 値側のproperty / shorthand / spread / methodに加え、型側のproperty / method signature / index signatureも含む。
 `defineProps<{ ... }>()` の型引数、`TravelPlanContent & { ... }` の交差型、型の中にnestedした `{ ... }` にも適用する。
 そのobject内にあるfunction / if等のBlockは、引き続き2 spacesずつ深くする。
@@ -952,21 +952,19 @@ JS / TS / Vue Template / HTML は通常の階層を2 spaces、引数・式等の
 template literal等の文字列内容やVue Template / CSSへこの規則を適用しない。
 この規則は今後の新規作成・編集でも適用する。
 Objects の `Align on value` を現在の試用設定とし、複数行のobjectでは値の開始位置を揃える。
-これはpropertyの4-space indentとは別に、キーの長さに応じてコロンの後ろへ空白を加える整列である。
+値の列は、メンバーを2スペース下げたうえで、キーの長さに応じてコロンの後ろに空白を加えて揃える。
 
-長い `super({ ... })` や `return { ... }`、Conditional Spread の内側でも、**複数行 object literal の member は囲む `{` から追加4 spaces** を保つ。`if` / callback 等の通常の Block（追加2 spaces）と混同しない。複雑な nested object / conditional ternary は外側と内側の境界が読めるように改行するが、短い一行の object literal は維持してよい。
+長い `super({ ... })` や `return { ... }`、Conditional Spread の内側でも、複数行の object literal のメンバーは、その object の階層から2スペース下げる。複雑な nested object / conditional ternary は外側と内側の境界が読めるように改行する。短い一行の object literal は維持してよい。
 
 通常のindent / spacing等は共有の.editorconfigを参照する。
-object literal / 型リテラルの4-space indentは、新規作成・編集でも記述・レビューで維持する。
 Repository全体を明示的に整形する場合は `npm run format:indent` を任意で実行してよい。少数の変更対象を補正する場合は、対象ファイルを指定したESLintを優先する。
 `npm run format:indent:check` は変更せずに確認する。ファイルを限定する場合は
 `npx eslint app/path/to/file.ts --fix` のように指定できる。
 毎回の実行、保存時の自動修正、Git hook、CIへの組み込みは要求しない。
-IntelliJ CLIは必要なら1ファイルから使ってよい。使用の要否はファイル数ではなく、実行後のStylisticや個別調整も含む作業コストと品質で判断する。実行した場合は、最後にStylisticで内側4を復元する。
+IntelliJ CLIは必要なら1ファイルから使ってよい。使用の要否は、実行後のStylisticや個別調整も含む作業コストと品質で判断する。
 
 `eslint.config.mjs` では `@stylistic/indent` 一つだけを有効にする。
-基本幅2に対して `ObjectExpression: 2`（倍率）を指定するため、内側は4 spacesになる。
-この設定はruntimeのobject literalと型リテラルに適用される。
+基本幅は2スペースとし、`ObjectExpression` の既定値を使う。runtime の object literal と型リテラルの内側は、基本幅と同じ2スペースになる。
 引数・チェーンの継続4を保つ補助指定を加え、destructuring、indexed access type、
 式body等の既存alignmentは除外指定でIntelliJ / 記述規約に委ねる。
 Align on valueのコロン後の空白、改行位置、importの一行表記を変更する規則は追加しない。
@@ -1004,7 +1002,7 @@ Agentによる大量の機械的な手動書換えを当然の第一手段にせ
   実際のインストール先・使用できるClientは確認する。CLIの`-allowDefaults`と、
   必要に応じて`IDEA_PROPERTIES`でconfig / system / plugins / logを隔離した実行例は
   [Formatting検証記録](reports/formatting-intellij-2026-10-29.md)を参照する。
-- IntelliJ CLIで整形した後は**対象範囲へStylisticを適用**し、object literal / 型リテラルの内側4-spaceを復元する。
+- IntelliJ CLIで整形した後は対象範囲を Stylistic で確認し、必要に応じて補正する。
   少数・個別ファイルでは`npx eslint <file> --fix`のように対象を限定する。`npm run format:indent`は`eslint . --fix`でRepository全体を変更し得るため、全体が明示的な整形対象である場合に限る。
   `npm run format:indent:check`は非変更の検証であり、自動整形の代替ではない。
 - `format.sh`もStylisticも、Vue Templateの属性選択・本文Whitespaceや、全てのAlign on value・

@@ -23,7 +23,7 @@ describe('support utilities', () => {
   it('native Error と transport error shape から message を抽出する', () => {
     expect(Errors.extractMessage(new Error('native failure'))).toBe('native failure')
     expect(Errors.extractMessage({
-        data: { message: 'transport failure' },
+      data: { message: 'transport failure' },
     })).toBe('transport failure')
   })
 
@@ -45,20 +45,20 @@ describe('support utilities', () => {
 
   it('ofetch の FetchError に入った H3 response data から traceId を復元する', async () => {
     const responseBody = {
-        data:          {
-            code:    'TRAVEL_PLAN_NOT_FOUND',
-            message: 'The requested travel plan was not found.',
-            traceId: 'trace-404',
-        },
-        statusCode:    404,
-        statusMessage: 'Travel plan not found',
+      data:          {
+        code:    'TRAVEL_PLAN_NOT_FOUND',
+        message: 'The requested travel plan was not found.',
+        traceId: 'trace-404',
+      },
+      statusCode:    404,
+      statusMessage: 'Travel plan not found',
     }
     const fetch = createFetch({
-        fetch: async () => new Response(JSON.stringify(responseBody), {
-            headers:    { 'content-type': 'application/json' },
-            status:     404,
-            statusText: 'Not Found',
-        }),
+      fetch: async () => new Response(JSON.stringify(responseBody), {
+        headers:    { 'content-type': 'application/json' },
+        status:     404,
+        statusText: 'Not Found',
+      }),
     })
 
     const failure = await fetch('/api/travel-plans/missing', { retry: 0 })

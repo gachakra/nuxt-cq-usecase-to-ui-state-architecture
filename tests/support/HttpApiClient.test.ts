@@ -17,14 +17,14 @@ describe('HttpApiClient', () => {
         .transform(value => ({ title: value.trim() }))
 
     await client.request('/plans', {
-        body:   '  title  ',
-        method: HttpMethod.Patch,
-        requestSchema,
+      body:   '  title  ',
+      method: HttpMethod.Patch,
+      requestSchema,
     })
 
     expect(transport).toHaveBeenCalledExactlyOnceWith('/plans', {
-        body:   { title: 'title' },
-        method: HttpMethod.Patch,
+      body:   { title: 'title' },
+      method: HttpMethod.Patch,
     })
   })
 
@@ -34,8 +34,8 @@ describe('HttpApiClient', () => {
 
     const failure = await client
         .request('/plans', {
-            body:          'invalid' as unknown as number,
-            requestSchema: z.number(),
+          body:          'invalid' as unknown as number,
+          requestSchema: z.number(),
         })
         .catch(error => error)
 
@@ -58,7 +58,7 @@ describe('HttpApiClient', () => {
 
     const failure = await client
         .request('/plans', {
-            responseSchema: z.object({ count: z.number() }),
+          responseSchema: z.object({ count: z.number() }),
         })
         .catch(error => error)
 

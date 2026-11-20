@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { PlaceId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/PlaceId'
+import { RegionId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/RegionId'
 import { TravelPlanResponseSchema } from './TravelPlanResponseSchema'
 import { TravelPlanVisitResponseSchema } from './TravelPlanVisitResponseSchema'
 
@@ -10,14 +11,15 @@ import { TravelPlanVisitResponseSchema } from './TravelPlanVisitResponseSchema'
  * ID 間の意味的な一致は Mapper / Domain が検証し、Invariant Error の cause を保持する。
  */
 export const TravelPlanFindResponseSchema = TravelPlanResponseSchema.extend({
-    visits: z.array(TravelPlanVisitResponseSchema.extend({
-        place: z.object({
-            id:       z.string().refine(PlaceId.isValid, 'Expected a lowercase canonical UUID v7.'),
-            name:     z.string().min(1),
-            locality: z.string().min(1),
-        })
-            .strict(),
-    })),
+  visits: z.array(TravelPlanVisitResponseSchema.extend({
+    place: z.object({
+      id:        z.string().refine(PlaceId.isValid, 'Expected a lowercase canonical UUID v7.'),
+      name:      z.string().min(1),
+      locality:  z.string().min(1),
+      region_id: z.custom<RegionId>(RegionId.isValid, 'Expected a known region ID.'),
+    })
+        .strict(),
+  })),
 })
 
 /**

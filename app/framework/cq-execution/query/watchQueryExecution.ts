@@ -95,8 +95,8 @@ export function watchQueryExecution<Data>(
               onDataUpdated(data)
             },
             {
-                flush:     'sync',
-                immediate: true,
+              flush:     'sync',
+              immediate: true,
             },
         ),
     )
@@ -117,8 +117,8 @@ export function watchQueryExecution<Data>(
               onFailure(uiError)
             },
             {
-                flush:     'sync',
-                immediate: true,
+              flush:     'sync',
+              immediate: true,
             },
         ),
     )

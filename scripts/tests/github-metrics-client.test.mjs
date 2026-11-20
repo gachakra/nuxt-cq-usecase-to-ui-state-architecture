@@ -25,9 +25,9 @@ test('transient GitHub HTTP 502/503 retries with bounded backoff', async () => {
             : response(0, '[[{"id":1}],[{"id":2}]]');
   };
   const rows = await githubGet('repos/example/pr/reviews', {
-      paginate: true, invoke, wait: async (delay) => {
-        waits.push(delay);
-      },
+    paginate: true, invoke, wait: async (delay) => {
+      waits.push(delay);
+    },
   });
   assert.deepEqual(rows, [{ id: 1 }, { id: 2 }]);
   assert.equal(calls.length, 3);
@@ -39,17 +39,17 @@ test('HTTP 403, 429 and permanent 404 are not blindly retried', async () => {
   for (const status of [403, 429, 404]) {
     let calls = 0;
     await assert.rejects(() => githubGet('repos/example', {
-        invoke: async () => {
-          calls++;
-          return response(
-              1,
-              '',
+      invoke: async () => {
+        calls++;
+        return response(
+            1,
+            '',
             'HTTP ' + status
-          );
-        },
-        wait:   async () => {
-          throw Error('must not wait');
-        },
+        );
+      },
+      wait:   async () => {
+        throw Error('must not wait');
+      },
     }), (error) => {
       assert.match(error.message, /GitHub read failed/);
       assert.equal(error.httpStatus, status);
@@ -62,15 +62,15 @@ test('HTTP 403, 429 and permanent 404 are not blindly retried', async () => {
 test('retries are bounded and success preserves the ordinary response shape', async () => {
   let attempts = 0;
   await assert.rejects(() => githubGet('a', {
-      invoke: () => {
-        attempts++;
-        return response(
-            1,
-            '',
-            'HTTP 504'
-        );
-      },
-      wait:   async () => {},
+    invoke: () => {
+      attempts++;
+      return response(
+          1,
+          '',
+          'HTTP 504'
+      );
+    },
+    wait:   async () => {},
   }), /attempt 3\/3/);
   assert.equal(attempts, 3);
   assert.deepEqual(await githubGet('b', { invoke: () => response(0, '{"ok":true}') }), { ok: true });

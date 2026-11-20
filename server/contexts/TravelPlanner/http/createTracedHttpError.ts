@@ -42,13 +42,13 @@ export function createTracedHttpError(
   Loggers.error(logError)
 
   return createError({
-      cause:         options.error,
-      data:          {
-          code:    options.code,
-          message: options.publicMessage,
-          traceId,
-      },
-      statusCode:    options.statusCode,
-      statusMessage: options.statusMessage,
+    cause:         options.error,
+    data:          {
+      code:    options.code,
+      message: options.publicMessage,
+      traceId,
+    },
+    statusCode:    options.statusCode,
+    statusMessage: options.statusMessage,
   })
 }

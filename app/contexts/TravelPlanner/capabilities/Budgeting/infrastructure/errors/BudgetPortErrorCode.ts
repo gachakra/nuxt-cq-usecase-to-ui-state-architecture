@@ -5,11 +5,11 @@
  * Port の Error class は別々に維持し、original cause / traceId を保つ。
  */
 export const BudgetPortErrorCode = {
-    NotFound:        'BUDGET_NOT_FOUND',
-    InvalidInput:    'INVALID_BUDGET_REQUEST',
-    InvalidResponse: 'INVALID_BUDGET_RESPONSE',
-    Unavailable:     'BUDGET_UNAVAILABLE',
-    Unexpected:      'BUDGET_PORT_UNEXPECTED',
+  NotFound:        'BUDGET_NOT_FOUND',
+  InvalidInput:    'INVALID_BUDGET_REQUEST',
+  InvalidResponse: 'INVALID_BUDGET_RESPONSE',
+  Unavailable:     'BUDGET_UNAVAILABLE',
+  Unexpected:      'BUDGET_PORT_UNEXPECTED',
 } as const
 
 export type BudgetPortErrorCode =

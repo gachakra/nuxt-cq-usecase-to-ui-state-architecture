@@ -5,10 +5,10 @@
  * Budget Port の Error Code との解釈はそれぞれの from() が行う。
  */
 export const BudgetUseCaseErrorCode = {
-    InvalidInput: 'INVALID_BUDGET_INPUT',
-    NotFound:     'BUDGET_NOT_FOUND',
-    Unavailable:  'BUDGET_UNAVAILABLE',
-    Unexpected:   'BUDGET_UNEXPECTED',
+  InvalidInput: 'INVALID_BUDGET_INPUT',
+  NotFound:     'BUDGET_NOT_FOUND',
+  Unavailable:  'BUDGET_UNAVAILABLE',
+  Unexpected:   'BUDGET_UNEXPECTED',
 } as const
 
 export type BudgetUseCaseErrorCode =

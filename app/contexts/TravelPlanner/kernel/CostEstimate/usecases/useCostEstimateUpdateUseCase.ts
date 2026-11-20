@@ -30,15 +30,15 @@ class CostEstimateUpdateUseCase implements CommandUseCase<[
       }
 
       const validated: CostEstimateChanges = {
-          ...(Object.hasOwn(changes, 'name')
+        ...(Object.hasOwn(changes, 'name')
             ? { name: CostEstimateValue.parseName(changes.name ?? '') }
             : {}),
-          ...(Object.hasOwn(changes, 'amount')
+        ...(Object.hasOwn(changes, 'amount')
             ? { amount: Money.create(changes.amount?.amount ?? NaN, changes.amount?.currency) }
             : {}),
-          ...(Object.hasOwn(changes, 'visitId')
+        ...(Object.hasOwn(changes, 'visitId')
             ? {
-                visitId: changes.visitId === undefined
+              visitId: changes.visitId === undefined
                            ? undefined
                            : TravelPlanVisitId.parse(changes.visitId),
             }

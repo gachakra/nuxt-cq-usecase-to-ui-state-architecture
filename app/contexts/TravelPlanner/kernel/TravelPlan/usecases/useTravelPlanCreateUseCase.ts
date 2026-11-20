@@ -24,10 +24,10 @@ class TravelPlanCreateUseCase implements CommandUseCase<[input: TravelPlanInput]
       const { placeIdsToVisit, ...content } = input
 
       const title = TravelPlanTitle.parse(input.title)
-      TravelPlan.assertUniquePlaces(placeIdsToVisit)
+      TravelPlan.assertValidDestinationRegions(content.destinationRegionIds)
+      TravelPlan.assertValidVisitPlaces(placeIdsToVisit)
 
-      if (input.destination.length === 0
-          || !DateTimes.isValidYmd(input.startDate)
+      if (!DateTimes.isValidYmd(input.startDate)
           || !DateTimes.isValidYmd(input.endDate)
           || input.startDate > input.endDate
           || input.highlights.some(value => value.length === 0)) {

@@ -1,3 +1,4 @@
+import { HeaderNavigationDestination } from './HeaderNavigationDestination'
 import { TrackingEvent } from './TrackingEvent'
 
 /**
@@ -15,8 +16,8 @@ export interface Tracking {
   /** 作成フォームで訪問予定を追加した操作（保存確定ではない）。 */
   planCreateVisitAdded(): void
 
-  /** 旅行プラン一覧から場所一覧へ移動するリンクのクリック。 */
-  placeListLinkClicked(): void
+  /** 共通Headerメニューのクリックを行き先別に記録する。遷移完了や画面閲覧は含まない。 */
+  headerNavigationClicked(destination: HeaderNavigationDestination): void
 
   /**
    * Clientで利用可能な場所一覧Query dataを観測した。
@@ -24,6 +25,12 @@ export interface Tracking {
    */
   placeListDataObserved(): void
 }
+
+const headerNavigationEvents = {
+  [HeaderNavigationDestination.Home]:           TrackingEvent.HeaderHomeClicked,
+  [HeaderNavigationDestination.TravelPlanList]: TrackingEvent.HeaderTravelPlanListClicked,
+  [HeaderNavigationDestination.PlaceList]:      TrackingEvent.HeaderPlaceListClicked,
+} as const satisfies Record<HeaderNavigationDestination, TrackingEvent>
 
 /** Tracking が記録先に委ねる契約。非同期記録の失敗は返却する Promise で通知する。 */
 export interface TrackingAdapter {
@@ -47,10 +54,10 @@ export function createTracking(adapter: TrackingAdapter): Tracking {
   }
 
   return {
-      planCreateRequested:  () => record(TrackingEvent.PlanCreateRequested),
-      planCreateSucceeded:  () => record(TrackingEvent.PlanCreateSucceeded),
-      planCreateVisitAdded: () => record(TrackingEvent.PlanCreateVisitAdded),
-      placeListLinkClicked:  () => record(TrackingEvent.PlaceListLinkClicked),
-      placeListDataObserved: () => record(TrackingEvent.PlaceListDataObserved),
+    planCreateRequested:     () => record(TrackingEvent.PlanCreateRequested),
+    planCreateSucceeded:     () => record(TrackingEvent.PlanCreateSucceeded),
+    planCreateVisitAdded:    () => record(TrackingEvent.PlanCreateVisitAdded),
+    headerNavigationClicked: destination => record(headerNavigationEvents[destination]),
+    placeListDataObserved:   () => record(TrackingEvent.PlaceListDataObserved),
   }
 }

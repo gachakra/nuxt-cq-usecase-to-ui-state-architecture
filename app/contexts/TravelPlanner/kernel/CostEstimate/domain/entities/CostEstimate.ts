@@ -28,29 +28,29 @@ export interface CostEstimate {
  */
 export const CostEstimate = {
 
-    parseName(name: string): string {
+  parseName(name: string): string {
 
-      if (!Strings.hasTrimmedLengthBetween(name, 1, 120)) {
+    if (!Strings.hasTrimmedLengthBetween(name, 1, 120)) {
 
-        throw new DomainInvariantError('invalid-cost-estimate-name', 'Cost estimate name must contain 1 to 120 characters.')
-      }
-      return name.trim()
-    },
+      throw new DomainInvariantError('invalid-cost-estimate-name', 'Cost estimate name must contain 1 to 120 characters.')
+    }
+    return name.trim()
+  },
 
-    create(values: CostEstimate): CostEstimate {
-      return {
-          id:     CostEstimateId.parse(values.id),
-          planId: TravelPlanId.parse(values.planId),
-          name:   CostEstimate.parseName(values.name),
-          amount: Money.create(values.amount.amount, values.amount.currency),
-          ...(values.visit === undefined
+  create(values: CostEstimate): CostEstimate {
+    return {
+      id:     CostEstimateId.parse(values.id),
+      planId: TravelPlanId.parse(values.planId),
+      name:   CostEstimate.parseName(values.name),
+      amount: Money.create(values.amount.amount, values.amount.currency),
+      ...(values.visit === undefined
               ? {}
               : {
-                  visit: {
-                      id:      TravelPlanVisitId.parse(values.visit.id),
-                      placeId: PlaceId.parse(values.visit.placeId),
-                  },
+                visit: {
+                  id:      TravelPlanVisitId.parse(values.visit.id),
+                  placeId: PlaceId.parse(values.visit.placeId),
+                },
               }),
-      }
-    },
+    }
+  },
 } as const

@@ -50,12 +50,12 @@ const log = vi.spyOn(Loggers, 'error').mockImplementation(() => {})
 const placeId = PlaceStore.list()[0]!.id
 const money = (value: number) => ({ value, currency: 'JPY' as const })
 const createPlan = () => TravelPlanStore.create({
-    plan_title:         'HTTP budget',
-    destination:        '京都',
-    start_date:         '2027-01-01',
-    end_date:           '2027-01-03',
-    highlights:         [],
-    place_ids_to_visit: [placeId],
+  plan_title:         'HTTP budget',
+  destination_region_ids: ['kansai' as const],
+  start_date:         '2027-01-01',
+  end_date:           '2027-01-03',
+  highlights:         [],
+  place_ids_to_visit: [placeId],
 })
 const budgetPath = (id: string) => `/api/travel-plans/${id}/budget`
 const estimatePath = (id: string) => `/api/travel-plans/${id}/cost-estimates`
@@ -107,12 +107,12 @@ function resolveUseCases() {
       budgetHttpApi
   )
   return app.runWithContext(() => ({
-      create:     useCostEstimateCreateUseCase(),
-      update:     useCostEstimateUpdateUseCase(),
-      remove:     useCostEstimateRemoveUseCase(),
-      limit:      useBudgetLimitSetUseCase(),
-      find:       useBudgetOverviewFindUseCase(),
-      secondFind: useBudgetOverviewFindUseCase(),
+    create:     useCostEstimateCreateUseCase(),
+    update:     useCostEstimateUpdateUseCase(),
+    remove:     useCostEstimateRemoveUseCase(),
+    limit:      useBudgetLimitSetUseCase(),
+    find:       useBudgetOverviewFindUseCase(),
+    secondFind: useBudgetOverviewFindUseCase(),
   }))
 }
 
@@ -135,9 +135,13 @@ describe('Budgeting / CostEstimate real HTTP vertical slice', () => {
     expect(overview.estimatedTotal).toEqual(Money.create(6200))
     expect(overview.remaining).toEqual({ amount: -200, currency: 'JPY' })
     expect(overview.isOverBudget).toBe(true)
+    expect(overview.plan.destinationRegionIds).toEqual(plan.destination_region_ids)
     expect(overview.plan.visits[0]!.place.name).toBe(PlaceStore.findById(placeId)!.name)
+    expect(overview.plan.visits[0]!.place.regionId).toBe(PlaceStore.findById(placeId)!.region_id)
     expect(JSON.parse(JSON.stringify(overview))).toEqual(overview)
     TravelPlanVisitStore.remove(plan.id, plan.visits[0]!.id)
+    const historicalPlace = (await useCases.find.execute(planId)).historicalPlaces.find(place => place.id === placeId)
+    expect(historicalPlace?.regionId).toBe(PlaceStore.findById(placeId)!.region_id)
     const updated = await useCases.update.execute(related.id, { amount: Money.create(1500) })
     expect(updated.visit?.id).toBe(plan.visits[0]!.id)
     const detached = await useCases.update.execute(related.id, { visitId: undefined })

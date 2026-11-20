@@ -11,18 +11,18 @@ const settings = new Map<string, z.infer<typeof BudgetSettingResponseSchema>>()
  * 設定が存在しない既存 Plan には limit:null のデフォルトを返す。
  */
 export const BudgetSettingStore = {
-    find(planId: string): z.infer<typeof BudgetSettingResponseSchema> {
-      assertPlan(planId)
-      return structuredClone(settings.get(planId) ?? { plan_id: planId, limit: null })
-    },
-    setLimit(planId: string, limit: z.infer<typeof MoneySchema> | null): z.infer<typeof BudgetSettingResponseSchema> {
-      assertPlan(planId)
-      const candidate = BudgetSettingResponseSchema.parse({ plan_id: planId, limit })
-      const stored = structuredClone(candidate)
-      const result = structuredClone(stored)
-      settings.set(planId, stored)
-      return result
-    },
+  find(planId: string): z.infer<typeof BudgetSettingResponseSchema> {
+    assertPlan(planId)
+    return structuredClone(settings.get(planId) ?? { plan_id: planId, limit: null })
+  },
+  setLimit(planId: string, limit: z.infer<typeof MoneySchema> | null): z.infer<typeof BudgetSettingResponseSchema> {
+    assertPlan(planId)
+    const candidate = BudgetSettingResponseSchema.parse({ plan_id: planId, limit })
+    const stored = structuredClone(candidate)
+    const result = structuredClone(stored)
+    settings.set(planId, stored)
+    return result
+  },
 } as const
 
 function assertPlan(planId: string): void {

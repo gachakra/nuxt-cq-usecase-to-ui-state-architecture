@@ -17,11 +17,11 @@ export class BudgetLimitSetUseCaseError extends UseCaseError {
       cause: unknown
   ) {
     super({
-        code,
-        userMessage,
-        message: 'BudgetLimitSet failed: ' + code,
-        cause,
-        traceId: Errors.extractTraceId(cause)
+      code,
+      userMessage,
+      message: 'BudgetLimitSet failed: ' + code,
+      cause,
+      traceId: Errors.extractTraceId(cause)
     })
   }
 

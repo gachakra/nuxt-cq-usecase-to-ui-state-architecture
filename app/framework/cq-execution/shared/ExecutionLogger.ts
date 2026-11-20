@@ -10,84 +10,84 @@ import { Loggers } from '~/support/Logging/Loggers'
  */
 export const ExecutionLogger = {
 
-    /**
-     * createExecutionError() が生成した wrapper を、そのまま terminal failure として観測する。
-     */
-    queryFailed(
-        error: Error,
-        useCase: object,
-        key: string,
-    ): void {
-      try {
-        Loggers.error(error, {
-            title:    'Query execution failed',
-            metadata: {
-                boundary: 'QueryExecution',
-                useCase:  useCaseName(useCase),
-                key,
-            },
-        })
-      }
-      catch {
+  /**
+   * createExecutionError() が生成した wrapper を、そのまま terminal failure として観測する。
+   */
+  queryFailed(
+      error: Error,
+      useCase: object,
+      key: string,
+  ): void {
+    try {
+      Loggers.error(error, {
+        title:    'Query execution failed',
+        metadata: {
+          boundary: 'QueryExecution',
+          useCase:  useCaseName(useCase),
+          key,
+        },
+      })
+    }
+    catch {
       // Logging failure によって AsyncData へ渡す Error を置き換えない。
-      }
-    },
+    }
+  },
 
-    /**
-     * 一つの invocation の failure を観測する。ID は各 Execution 内だけの連番であり、
-     * result ordering / invalidation / public completion の識別には使用しない。
-     */
-    commandFailed(
-        error: Error,
-        useCase: object,
-        invocationId: number,
-    ): void {
-      try {
-        Loggers.error(error, {
-            title:    'Command execution failed',
-            metadata: {
-                boundary: 'CommandExecution',
-                useCase:  useCaseName(useCase),
-                invocationId,
-            },
-        })
-      }
-      catch {
+  /**
+   * 一つの invocation の failure を観測する。ID は各 Execution 内だけの連番であり、
+   * result ordering / invalidation / public completion の識別には使用しない。
+   */
+  commandFailed(
+      error: Error,
+      useCase: object,
+      invocationId: number,
+  ): void {
+    try {
+      Loggers.error(error, {
+        title:    'Command execution failed',
+        metadata: {
+          boundary: 'CommandExecution',
+          useCase:  useCaseName(useCase),
+          invocationId,
+        },
+      })
+    }
+    catch {
       // sink の成否と無関係に、この invocation は通常どおり settle する。
-      }
-    },
+    }
+  },
 
-    /**
-     * current runtime で Query callback を呼び出す直前の dispatch を記録する。
-     * hydration の初期同期も含み、callback の成功や Query の再通信を意味しない。
-     */
-    queryReaction(key: string, reaction: 'dataUpdated' | 'failure'): void {
-      try {
-        Loggers.debug({
-            title:    `query.watch.${reaction}`,
-            metadata: { boundary: 'QueryExecution', key },
-        })
-      }
-      catch {
+  /**
+   * current runtime で Query callback を呼び出す直前の dispatch を記録する。
+   * hydration の初期同期も含み、callback の成功や Query の再通信を意味しない。
+   */
+  queryReaction(key: string, reaction: 'dataUpdated' | 'failure'): void {
+    try {
+      Loggers.debug({
+        title:    `query.watch.${reaction}`,
+        metadata: { boundary: 'QueryExecution', key },
+      })
+    }
+    catch {
       // reaction logging が UI callback の実行を妨げない。
-      }
-    },
+    }
+  },
 
-    /**
-     * Command callback dispatch を記録する。初回は individual invocation と厳密に相関させず、
-     * public completion を logging のために拡張しない。Error trace は再出力しない。
-     */
-    commandReaction(reaction: 'success' | 'failure'): void {
-      try {
-        Loggers.debug({
-            title:    `command.watch.${reaction}`,
-            metadata: { boundary: 'CommandExecution' },
-        })
-      }
-      catch {
+  /**
+   * Command callback dispatch を記録する。初回は individual invocation と厳密に相関させず、
+   * public completion を logging のために拡張しない。Error trace は再出力しない。
+   */
+  commandReaction(reaction: 'success' | 'failure'): void {
+    try {
+      Loggers.debug({
+        title:    `command.watch.${reaction}`,
+        metadata: { boundary: 'CommandExecution' },
+      })
+    }
+    catch {
       // reaction logging が UI callback の実行を妨げない。
-      }
-    },
+    }
+  },
 } as const
 
 /**

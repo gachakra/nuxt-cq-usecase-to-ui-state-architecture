@@ -25,12 +25,12 @@ const kindOf = (session) => session.kind === 'root' || session.kind === 'subagen
 
 function createBucket(startMs) {
   return {
-      startMs, total: emptyUsage(),
-      byKind:         { root: emptyUsage(), subagent: emptyUsage(), other: emptyUsage() },
-      sessions:       new Set(),
-      sessionsByKind: { root: new Set(), subagent: new Set(), other: new Set() },
-      // Root IDs can be resolved only after the complete parent graph is read.
-      sessionUsage: new Map(),
+    startMs, total: emptyUsage(),
+    byKind:         { root: emptyUsage(), subagent: emptyUsage(), other: emptyUsage() },
+    sessions:       new Set(),
+    sessionsByKind: { root: new Set(), subagent: new Set(), other: new Set() },
+    // Root IDs can be resolved only after the complete parent graph is read.
+    sessionUsage: new Map(),
   };
 }
 
@@ -53,22 +53,22 @@ function byRoot(bucket) {
   for (const [session, usage] of bucket.sessionUsage) {
     const rootId = session.root_session_id ?? null;
     if (!groups.has(rootId)) groups.set(rootId, {
-        root_session_id:   rootId,
-        total:             emptyUsage(),
-        by_kind:           { root: emptyUsage(), subagent: emptyUsage(), other: emptyUsage() },
-        observed_sessions: 0,
-        sessions:          [],
+      root_session_id:   rootId,
+      total:             emptyUsage(),
+      by_kind:           { root: emptyUsage(), subagent: emptyUsage(), other: emptyUsage() },
+      observed_sessions: 0,
+      sessions:          [],
     });
     const group = groups.get(rootId);
     addUsage(group.total, usage);
     addUsage(group.by_kind[kindOf(session)], usage);
     group.observed_sessions += 1;
     group.sessions.push({
-        id:       session.id ?? null,
-        kind:     session.kind ?? 'unknown',
-        role:     session.role ?? null,
-        nickname: session.nickname ?? null,
-        total:    usage,
+      id:       session.id ?? null,
+      kind:     session.kind ?? 'unknown',
+      role:     session.role ?? null,
+      nickname: session.nickname ?? null,
+      total:    usage,
     });
   }
   for (const group of groups.values()) {
@@ -82,15 +82,15 @@ function byRoot(bucket) {
 
 function present(bucket, formatLocal) {
   return {
-      start_at:                   new Date(bucket.startMs).toISOString(),
-      local_start:                formatLocal(bucket.startMs),
-      total:                      bucket.total,
-      by_kind:                    bucket.byKind,
-      observed_sessions:          bucket.sessions.size,
-      observed_root_sessions:     bucket.sessionsByKind.root.size,
-      observed_subagent_sessions: bucket.sessionsByKind.subagent.size,
-      observed_other_sessions:    bucket.sessionsByKind.other.size,
-      by_root:                    byRoot(bucket),
+    start_at:                   new Date(bucket.startMs).toISOString(),
+    local_start:                formatLocal(bucket.startMs),
+    total:                      bucket.total,
+    by_kind:                    bucket.byKind,
+    observed_sessions:          bucket.sessions.size,
+    observed_root_sessions:     bucket.sessionsByKind.root.size,
+    observed_subagent_sessions: bucket.sessionsByKind.subagent.size,
+    observed_other_sessions:    bucket.sessionsByKind.other.size,
+    by_root:                    byRoot(bucket),
   };
 }
 
@@ -106,8 +106,8 @@ function present(bucket, formatLocal) {
  */
 export function createActivityMetrics(timezone = 'UTC') {
   const formatter = new Intl.DateTimeFormat('en-GB', {
-      timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit',
-      hour:     '2-digit', minute: '2-digit', hourCycle: 'h23',
+    timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit',
+    hour:     '2-digit', minute: '2-digit', hourCycle: 'h23',
   });
   const formatLocal = (ms) => {
     const parts = Object.fromEntries(formatter.formatToParts(new Date(ms))
@@ -122,46 +122,46 @@ export function createActivityMetrics(timezone = 'UTC') {
   let lastMs = null;
 
   return {
-      add(timestamp, session, delta) {
-        if (!positiveUsage(delta)) return;
-        const ms = Date.parse(timestamp);
-        if (!Number.isFinite(ms)) return;
-        const kind = kindOf(session);
-        const bucketStart = Math.floor(ms / BUCKET_MS) * BUCKET_MS;
-        const hourStart = Math.floor(ms / HOUR_MS) * HOUR_MS;
-        if (!buckets.has(bucketStart)) buckets.set(bucketStart, createBucket(bucketStart));
-        if (!hours.has(hourStart)) hours.set(hourStart, createBucket(hourStart));
-        record(buckets.get(bucketStart), session, kind, delta);
-        record(hours.get(hourStart), session, kind, delta);
-        addUsage(total, delta);
-        firstMs = firstMs === null ? ms : Math.min(ms, firstMs);
-        lastMs = lastMs === null ? ms : Math.max(ms, lastMs);
-      },
-      finish() {
-        const byBucket = [...buckets.values()].sort((a, b) => a.startMs - b.startMs)
-            .map((bucket) => present(bucket, formatLocal));
-        const byHour = [...hours.values()].sort((a, b) => a.startMs - b.startMs)
-            .map((hour) => present(hour, formatLocal));
-        const activeMinutes = byBucket.length * BUCKET_MINUTES;
-        const perHour = activeMinutes ? {
-            input_tokens:            Math.round(total.input_tokens * 60 / activeMinutes),
-            cached_input_tokens:     Math.round(total.cached_input_tokens * 60 / activeMinutes),
-            uncached_input_tokens:   Math.round((total.input_tokens - total.cached_input_tokens) * 60 / activeMinutes),
-            output_tokens:           Math.round(total.output_tokens * 60 / activeMinutes),
-            reasoning_output_tokens: Math.round(total.reasoning_output_tokens * 60 / activeMinutes),
-        } : null;
-        return {
-            timezone, bucket_minutes:                  BUCKET_MINUTES, total,
-            first_activity_at:                         firstMs === null ? null : new Date(firstMs).toISOString(),
-            last_activity_at:                          lastMs === null ? null : new Date(lastMs).toISOString(),
-            observed_active_bucket_count:              byBucket.length,
-            observed_active_minutes:                   activeMinutes,
-            peak_observed_sessions_in_bucket:          byBucket.reduce((max, b) => Math.max(max, b.observed_sessions), 0),
-            peak_observed_subagent_sessions_in_bucket: byBucket.reduce((max, b) => Math.max(max, b.observed_subagent_sessions), 0),
-            tokens_per_observed_active_hour:           perHour,
-            by_hour:                                   byHour,
-            by_5minute_bucket:                         byBucket,
-        };
-      },
+    add(timestamp, session, delta) {
+      if (!positiveUsage(delta)) return;
+      const ms = Date.parse(timestamp);
+      if (!Number.isFinite(ms)) return;
+      const kind = kindOf(session);
+      const bucketStart = Math.floor(ms / BUCKET_MS) * BUCKET_MS;
+      const hourStart = Math.floor(ms / HOUR_MS) * HOUR_MS;
+      if (!buckets.has(bucketStart)) buckets.set(bucketStart, createBucket(bucketStart));
+      if (!hours.has(hourStart)) hours.set(hourStart, createBucket(hourStart));
+      record(buckets.get(bucketStart), session, kind, delta);
+      record(hours.get(hourStart), session, kind, delta);
+      addUsage(total, delta);
+      firstMs = firstMs === null ? ms : Math.min(ms, firstMs);
+      lastMs = lastMs === null ? ms : Math.max(ms, lastMs);
+    },
+    finish() {
+      const byBucket = [...buckets.values()].sort((a, b) => a.startMs - b.startMs)
+          .map((bucket) => present(bucket, formatLocal));
+      const byHour = [...hours.values()].sort((a, b) => a.startMs - b.startMs)
+          .map((hour) => present(hour, formatLocal));
+      const activeMinutes = byBucket.length * BUCKET_MINUTES;
+      const perHour = activeMinutes ? {
+        input_tokens:            Math.round(total.input_tokens * 60 / activeMinutes),
+        cached_input_tokens:     Math.round(total.cached_input_tokens * 60 / activeMinutes),
+        uncached_input_tokens:   Math.round((total.input_tokens - total.cached_input_tokens) * 60 / activeMinutes),
+        output_tokens:           Math.round(total.output_tokens * 60 / activeMinutes),
+        reasoning_output_tokens: Math.round(total.reasoning_output_tokens * 60 / activeMinutes),
+      } : null;
+      return {
+        timezone, bucket_minutes:                  BUCKET_MINUTES, total,
+        first_activity_at:                         firstMs === null ? null : new Date(firstMs).toISOString(),
+        last_activity_at:                          lastMs === null ? null : new Date(lastMs).toISOString(),
+        observed_active_bucket_count:              byBucket.length,
+        observed_active_minutes:                   activeMinutes,
+        peak_observed_sessions_in_bucket:          byBucket.reduce((max, b) => Math.max(max, b.observed_sessions), 0),
+        peak_observed_subagent_sessions_in_bucket: byBucket.reduce((max, b) => Math.max(max, b.observed_subagent_sessions), 0),
+        tokens_per_observed_active_hour:           perHour,
+        by_hour:                                   byHour,
+        by_5minute_bucket:                         byBucket,
+      };
+    },
   };
 }

@@ -10,7 +10,9 @@ import listHandler from '../../server/api/places/index.get'
 import { PlaceSeeds } from '../../server/contexts/TravelPlanner/seeds/PlaceSeeds'
 import { PlaceStore } from '../../server/contexts/TravelPlanner/persistence/PlaceStore'
 import traceMiddleware from '../../server/middleware/TraceId'
+import { Region } from '~/contexts/TravelPlanner/kernel/Place/domain/entities/Region'
 import { PlaceId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/PlaceId'
+import { RegionId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/RegionId'
 import type { PlaceRepository } from '~/contexts/TravelPlanner/kernel/Place/domain/repositories/PlaceRepository'
 import { PlaceHttpApi } from '~/contexts/TravelPlanner/kernel/Place/infrastructure/repositories/PlaceHttpApi'
 import { PlaceRepositoryError, PlaceRepositoryErrorCode } from '~/contexts/TravelPlanner/kernel/Place/infrastructure/errors/PlaceRepositoryError'
@@ -55,6 +57,20 @@ describe('Place ID / persistence / HTTP boundary', () => {
     expect(() => PlaceId.parse(value)).toThrow(RangeError)
   })
 
+  it('固定9 Region と既存3 Spot の ID を保ち、すべての Region に Spot がある', () => {
+    expect(Region.all.map(region => region.name)).toEqual(['北海道', '東北', '関東', '中部', '関西', '中国', '四国', '九州', '沖縄'])
+    const spots = PlaceStore.list()
+    expect(spots.slice(0, 3).map(place => [place.id, place.name, place.region_id])).toEqual([
+      ['01a16700-0000-7000-8000-000000000001', '清水寺', 'kansai'],
+      ['01a16700-0000-7000-8000-000000000002', '伏見稲荷大社', 'kansai'],
+      ['01a16700-0000-7000-8000-000000000003', '地中美術館', 'shikoku'],
+    ])
+    expect(new Set(spots.map(spot => spot.region_id))).toEqual(new Set(RegionId.all))
+    expect(new Set(spots.map(spot => spot.id)).size).toBe(spots.length)
+    expect(spots.every(spot => PlaceId.isValid(spot.id) && !RegionId.isValid(spot.id))).toBe(true)
+    expect(RegionId.all.every(regionId => !PlaceId.isValid(regionId) && PlaceStore.findById(regionId) === undefined)).toBe(true)
+  })
+
   it('形式だけを検証し、正形式の未知 ID を受理する', () => {
     const unknown = '01a16700-0000-7000-8000-000000000099'
     expect(PlaceId.parse(id)).toBe(id)
@@ -76,11 +92,11 @@ describe('Place ID / persistence / HTTP boundary', () => {
 
   it('実 HTTP の Zod boundary から Domain object へ mapping できる', async () => {
     const repository = new PlaceHttpApi(new HttpApiClient((url, options) => $fetch(url, {
-        baseURL,
-        method: options.method
+      baseURL,
+      method: options.method
     })))
     const places = await repository.list()
-    expect(places).toEqual(PlaceSeeds)
+    expect(places).toEqual(PlaceSeeds.map(({ region_id, ...spot }) => ({ ...spot, regionId: region_id })))
     expect(places[0]!.id).toBe(PlaceId.parse(id))
     expect(await $fetch('/api/places?sort=ignored', { baseURL })).toEqual(PlaceSeeds)
   })
@@ -94,9 +110,11 @@ describe('Place ID / persistence / HTTP boundary', () => {
   })
 
   it.each([
-    [{ id, name: '', locality: '京都' }],
-    [{ id: 'provider-id', name: '清水寺', locality: '京都' }],
-    [{ id, name: '清水寺', locality: '京都', plan_id: id }],
+    [{ id, name: '', locality: '京都', region_id: 'kansai' }],
+    [{ id: 'provider-id', name: '清水寺', locality: '京都', region_id: 'kansai' }],
+    [{ id, name: '清水寺', locality: '京都', region_id: 'kansai', plan_id: id }],
+    [{ id, name: '清水寺', locality: '京都' }],
+    [{ id, name: '清水寺', locality: '京都', region_id: 'unknown-region' }],
     { places: [] },
   ])('不正 response を Domain として公開せず cause を保持する', async (response) => {
     const repository = new PlaceHttpApi(new HttpApiClient(async () => response))
@@ -113,7 +131,8 @@ describe('Place Query composition', () => {
   it('app ごとに Repository を隔離し、取得時だけ DI を使って stateless UseCase を compose する', async () => {
     const firstRepository = { list: vi.fn(async () => []) }
     const first = await resolveUseCases(firstRepository)
-    const secondRepository = { list: vi.fn(async () => [{ ...PlaceSeeds[0]!, id: PlaceId.parse(id) }]) }
+    const { name, locality, region_id } = PlaceSeeds[0]!
+    const secondRepository = { list: vi.fn(async () => [{ id: PlaceId.parse(id), name, locality, regionId: region_id }]) }
     const second = await resolveUseCases(secondRepository)
     expect(first[0]).not.toBe(first[1])
     await expect(first[0].execute()).resolves.toEqual([])
@@ -126,9 +145,9 @@ describe('Place Query composition', () => {
     const transport = Object.assign(new Error('private details'), { data: { data: { traceId: 'trace-place' } } })
     const repositoryError = PlaceRepositoryError.from(new HttpApiError(transport, 503))
     const [useCase] = await resolveUseCases({
-        list: async () => {
-          throw repositoryError
-        }
+      list: async () => {
+        throw repositoryError
+      }
     })
     const error = await useCase
         .execute()
@@ -146,10 +165,10 @@ async function resolveUseCases(repository: PlaceRepository) {
 
   let result!: [ReturnType<typeof usePlaceListUseCase>, ReturnType<typeof usePlaceListUseCase>]
   const app = createSSRApp(defineComponent({
-      setup() {
-        result = [usePlaceListUseCase(), usePlaceListUseCase()]
-        return () => null
-      },
+    setup() {
+      result = [usePlaceListUseCase(), usePlaceListUseCase()]
+      return () => null
+    },
   }))
   registerPlaceRepository(
       app,

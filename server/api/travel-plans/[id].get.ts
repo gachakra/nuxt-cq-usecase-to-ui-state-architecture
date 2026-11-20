@@ -13,11 +13,11 @@ export default defineEventHandler((event) => {
 
   if (plan === undefined) {
     throw createTracedHttpError(event, {
-        code:          TravelPlanHttpErrorCode.NotFound,
-        error:         new Error(`Travel plan ${JSON.stringify(id)} was not found.`),
-        publicMessage: 'The requested travel plan was not found.',
-        statusCode:    404,
-        statusMessage: 'Travel plan not found',
+      code:          TravelPlanHttpErrorCode.NotFound,
+      error:         new Error(`Travel plan ${JSON.stringify(id)} was not found.`),
+      publicMessage: 'The requested travel plan was not found.',
+      statusCode:    404,
+      statusMessage: 'Travel plan not found',
     })
   }
 
@@ -27,11 +27,11 @@ export default defineEventHandler((event) => {
     const place = PlaceStore.findById(visit.place_id)
     if (place === undefined) {
       throw createTracedHttpError(event, {
-          code:          TravelPlanHttpErrorCode.VisitPlaceMissing,
-          error:         new Error(`Travel plan ${JSON.stringify(id)} references missing place ${JSON.stringify(visit.place_id)}.`),
-          publicMessage: 'The travel plan details could not be loaded.',
-          statusCode:    500,
-          statusMessage: 'Travel plan details unavailable',
+        code:          TravelPlanHttpErrorCode.VisitPlaceMissing,
+        error:         new Error(`Travel plan ${JSON.stringify(id)} references missing place ${JSON.stringify(visit.place_id)}.`),
+        publicMessage: 'The travel plan details could not be loaded.',
+        statusCode:    500,
+        statusMessage: 'Travel plan details unavailable',
       })
     }
     return { ...visit, place }

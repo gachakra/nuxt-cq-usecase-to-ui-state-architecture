@@ -115,16 +115,30 @@ Create / Detail / Edit / List等のPageは、**目的 → 主要操作 → 関�
 
 Design Systemの導入を理由に、巨大なToken Set / Component Libraryや全画面の一括リデザインを先行させません。既存の良い表現は残し、複数画面で意味的に同じと確認できたものから小さく統一します。継続的な改善・検証は§11〜12に従います。
 
-#### TravelPlanner で適用した操作表現（PR #77）
+#### TravelPlanner で適用した操作表現（PR #77 / #88）
 
-Home / List / Detail / Create / Edit / Budget / Place の内部遷移には、
-控えめな枠付きの `ui-nav-link` を使用する。通常の内部 Navigation はラベルで行き先を示す。
+アプリ全体の「ホーム／旅行プラン一覧／場所の一覧」は共通 Header に集約する。
+Detail 本文には同じ旅行プランの編集と見積・予算への Link を置く。
+Budget はカードの見出し付近に「プラン詳細」を置き、現在の Plan ID で同じプランの詳細へ切り替える。
+関連画面の Link は、見積・保存・更新などの実行操作と視覚的に区別する。
+通常の内部 Navigation ではラベルで行き先を示し、主要・補助操作の Link には必要に応じて
+控えめな枠付きの `ui-nav-link` を使う。
 新規プラン作成への Link にだけ装飾の「＋」を添える。Home の広い Create Link は既存の「＋」を一つ使う。
 見た目を Button に近づけても、HTML / Router semantics は Link を維持する。
 
+Create は「作成をやめる」、Edit は「編集をやめる」を、見出し付近と Form の終了地点に置く。
+終了地点では中止 Link の隣に Primary の作成・保存を置く。
+Create は一覧へ、Edit は同じ Plan ID の詳細へ移動する。未保存入力は送信せず Page からの離脱で破棄される。
+Pending 中は既存の LoadingOverlay が操作を止める。
+
+Budget の見積は一覧の対象行で編集する。最初の入力に Focus を移し、保存・取り消し後は同じ行の編集操作へ戻す。
+新規見積は一覧の上から追加する。編集中は追加の入力欄を閉じ、編集を一件ずつ進める。
+再取得で編集中の行を表示できない場合は、一覧に復旧案内と取り消しを残す。
+
 旅行プラン Card の「プランを開く ›」は既存のカード内リンク表現を維持し、
 一律の枠付きボタン化の対象にしない。プラン作成・保存の主要 Command は Primary Button とし、
-ハイライトや訪問予定の項目追加は Supporting Action として Secondary Button に揃える。
+Detail の「訪問予定に追加」はその場で保存する主要操作として Primary Button にする。
+Create / Edit のハイライト追加と訪問予定の追加は保存前の入力を編集するため、Supporting Action として Secondary Button にする。
 項目の取り除きは共通 Part `RemoveItemButton` で表し、薄い丸枠の「×」、44px の操作領域、
 Focus 表示、disabled 表示を揃える。accessible label は対象を含めて呼び出し側が与える。
 Visit の即時保存と Form の未保存入力は異なる Application Operation であり、
@@ -237,27 +251,23 @@ flowchart TD
     C["Create"]
     D["Detail"]
     E["Edit"]
-    P["Place List"]
     B["Budget"]
 
-    H -->|"新しいプランを作成"| C
+    H -->|"地域を検索して選択"| C
     H -->|"すべてのプランを見る"| L
     H -->|"プレビューのプランを開く"| D
     L -->|"新規作成"| C
     L -->|"プラン選択"| D
     C -->|"作成成功"| D
-    C -->|"戻る"| L
+    C -->|"作成をやめる"| L
     D -->|"編集"| E
     D -->|"予算・見積"| B
-    B -->|"戻る"| D
+    B -->|"プラン詳細"| D
     E -->|"保存成功"| D
-    E -->|"戻る"| D
-    D -->|"一覧へ"| L
-    L -->|"場所一覧"| P
-    P -->|"戻る"| L
+    E -->|"編集をやめる"| D
 ```
 
-**図の範囲:** 矢印はPage NavigationとCommand成功時のNavigationを示し、QueryのRetry、Detail内のVisit追加・削除、Error時の滞留、Form離脱確認は省略しています。`Create → Detail` と `Edit → Detail` はCommand成功後のNavigationです。**「戻る」は既存Linkの意味を記述したもので、未保存入力を破棄するCancel仕様を確定したものではありません。**
+TOP の作成区画で地域を複数選択し、Create の行き先と初期プラン名へ引き継ぎます。選択済みの地域は検索結果とは別に表示し、個別に解除できます。矢印は本文の Navigation と Command 成功時の遷移を示します。共通 Header、Retry、Detail 内の Visit 操作は省略しています。作成・保存成功時は Detail へ遷移します。作成・編集をやめる Link は未保存 Form を送信せず、Budget の「プラン詳細」は同じ Plan ID の Detail を開きます。
 
 この導線を起点に、Navigation / Page Header / Action Priority / Back・Cancel・Save / Responsive / Focus等を実画面で監査します。将来の改善でFlowを変更した場合は、対応する図・本文・[UI Audit Plan](docs/plans/travel-planner-design-system-ui-audit.md)の判断を同期します。
 

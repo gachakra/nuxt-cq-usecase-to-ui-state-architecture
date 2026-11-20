@@ -14,51 +14,51 @@ import type { CostEstimateResponseSchema } from '../schemas/CostEstimateSchemas'
  */
 export const CostEstimateMapper = {
 
-    toDomain(response: z.infer<typeof CostEstimateResponseSchema>): CostEstimate {
-      return CostEstimate.create({
-          id:     CostEstimateId.parse(response.id),
-          planId: TravelPlanId.parse(response.plan_id),
-          name:   response.name,
-          amount: Money.create(response.amount.value, response.amount.currency),
-          ...(response.visit === null
+  toDomain(response: z.infer<typeof CostEstimateResponseSchema>): CostEstimate {
+    return CostEstimate.create({
+      id:     CostEstimateId.parse(response.id),
+      planId: TravelPlanId.parse(response.plan_id),
+      name:   response.name,
+      amount: Money.create(response.amount.value, response.amount.currency),
+      ...(response.visit === null
               ? {}
               : {
-                  visit: {
-                      id:      TravelPlanVisitId.parse(response.visit.id),
-                      placeId: PlaceId.parse(response.visit.place_id),
-                  },
+                visit: {
+                  id:      TravelPlanVisitId.parse(response.visit.id),
+                  placeId: PlaceId.parse(response.visit.place_id),
+                },
               }),
-      })
-    },
+    })
+  },
 
-    toCreateRequest(input: CostEstimateInput) {
-      return {
-          name:     input.name,
-          amount:   {
-              value:    input.amount.amount,
-              currency: input.amount.currency,
-          },
-          visit_id: input.visitId ?? null,
-      }
-    },
-    toUpdateRequest(changes: CostEstimateChanges) {
-      return {
-          ...(Object.hasOwn(changes, 'name')
+  toCreateRequest(input: CostEstimateInput) {
+    return {
+      name:     input.name,
+      amount:   {
+        value:    input.amount.amount,
+        currency: input.amount.currency,
+      },
+      visit_id: input.visitId ?? null,
+    }
+  },
+  toUpdateRequest(changes: CostEstimateChanges) {
+    return {
+      ...(Object.hasOwn(changes, 'name')
               ? { name: changes.name }
               : {}),
-          ...(Object.hasOwn(changes, 'amount')
+      ...(Object.hasOwn(changes, 'amount')
               ? {
-                  amount: changes.amount === undefined
+                amount: changes.amount === undefined
                       ? undefined
                       : {
-                          value:    changes.amount.amount,
-                          currency: changes.amount.currency,
+                        value:    changes.amount.amount,
+                        currency: changes.amount.currency,
                       },
               }
               : {}),
-          ...(Object.hasOwn(changes, 'visitId')
+      ...(Object.hasOwn(changes, 'visitId')
               ? { visit_id: changes.visitId ?? null }
               : {}),
-      }
-    },
+    }
+  },
 } as const

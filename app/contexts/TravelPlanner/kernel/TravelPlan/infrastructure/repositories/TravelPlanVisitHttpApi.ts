@@ -18,8 +18,8 @@ export class TravelPlanVisitHttpApi implements TravelPlanVisitRepository {
   public async list(planId: TravelPlanId): Promise<readonly TravelPlanVisit[]> {
     try {
       const response = await this.httpClient.request(this.pathFor(planId), {
-          method:         HttpMethod.Get,
-          responseSchema: TravelPlanVisitResponseSchema.array(),
+        method:         HttpMethod.Get,
+        responseSchema: TravelPlanVisitResponseSchema.array(),
       })
       return response.map(visit => TravelPlanVisitMapper.toDomain(planId, visit))
     }
@@ -31,10 +31,10 @@ export class TravelPlanVisitHttpApi implements TravelPlanVisitRepository {
   public async add(planId: TravelPlanId, placeId: TravelPlanVisit['placeId']): Promise<TravelPlanVisit> {
     try {
       const response = await this.httpClient.request(this.pathFor(planId), {
-          method:         HttpMethod.Post,
-          body:           { place_id: placeId },
-          requestSchema:  TravelPlanVisitAddRequestSchema,
-          responseSchema: TravelPlanVisitResponseSchema,
+        method:         HttpMethod.Post,
+        body:           { place_id: placeId },
+        requestSchema:  TravelPlanVisitAddRequestSchema,
+        responseSchema: TravelPlanVisitResponseSchema,
       })
       if (response.place_id !== placeId) {
         throw new RangeError('Visit response refers to a different place.')
@@ -52,7 +52,7 @@ export class TravelPlanVisitHttpApi implements TravelPlanVisitRepository {
   public async remove(planId: TravelPlanId, visitId: TravelPlanVisit['id']): Promise<void> {
     try {
       await this.httpClient.request(`${this.pathFor(planId)}/${encodeURIComponent(visitId)}`, {
-          method: HttpMethod.Delete,
+        method: HttpMethod.Delete,
       })
     }
     catch (error) {

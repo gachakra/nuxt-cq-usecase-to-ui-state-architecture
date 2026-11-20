@@ -7,10 +7,10 @@ import { Errors } from '~/support/Error/Errors'
  * 関係削除の Application failure。body を返さない成功と取得失敗を混同しない。
  */
 export const TravelPlanVisitRemoveUseCaseErrorCode = {
-    NotFound:     'TRAVEL_PLAN_VISIT_TARGET_NOT_FOUND',
-    InvalidInput: 'INVALID_TRAVEL_PLAN_VISIT_INPUT',
-    Unavailable:  'TRAVEL_PLAN_VISIT_UNAVAILABLE',
-    Unexpected:   'TRAVEL_PLAN_VISIT_REMOVE_UNEXPECTED',
+  NotFound:     'TRAVEL_PLAN_VISIT_TARGET_NOT_FOUND',
+  InvalidInput: 'INVALID_TRAVEL_PLAN_VISIT_INPUT',
+  Unavailable:  'TRAVEL_PLAN_VISIT_UNAVAILABLE',
+  Unexpected:   'TRAVEL_PLAN_VISIT_REMOVE_UNEXPECTED',
 } as const
 
 export type TravelPlanVisitRemoveUseCaseErrorCode = typeof TravelPlanVisitRemoveUseCaseErrorCode[keyof typeof TravelPlanVisitRemoveUseCaseErrorCode]
@@ -49,11 +49,11 @@ export class TravelPlanVisitRemoveUseCaseError extends UseCaseError<TravelPlanVi
     }
 
     return new TravelPlanVisitRemoveUseCaseError({
-        code,
-        userMessage,
-        cause:   error,
-        message: 'Failed to remove a travel plan visit.',
-        traceId: Errors.extractTraceId(error),
+      code,
+      userMessage,
+      cause:   error,
+      message: 'Failed to remove a travel plan visit.',
+      traceId: Errors.extractTraceId(error),
     })
   }
 }

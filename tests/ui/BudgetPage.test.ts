@@ -4,7 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { VueWrapper } from '@vue/test-utils'
 import type { App } from 'vue'
 
+import { RegionId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/RegionId'
 import type { BudgetOverview } from '~/contexts/TravelPlanner/capabilities/Budgeting/usecases/outputs/BudgetOverview'
+import type { CostEstimate } from '~/contexts/TravelPlanner/kernel/CostEstimate/domain/entities/CostEstimate'
 import { CostEstimateForm } from '~/contexts/TravelPlanner/kernel/CostEstimate/presentation/view-models/CostEstimateForm'
 import { CostEstimateId } from '~/contexts/TravelPlanner/kernel/CostEstimate/domain/ids/CostEstimateId'
 import { PlaceId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/PlaceId'
@@ -18,15 +20,15 @@ import BudgetPage from '~/ui/pages/travel-plans/[id]/budget.vue'
 import { Toast } from '~/ui/support/feedback/Toast'
 
 const { route, queryStates, operations } = vi.hoisted(() => ({
-    route:       { params: { id: '01a162e1-5b04-708d-b034-8f69ae651789' } },
-    queryStates: new Map(),
-    operations:  {
-        find:   vi.fn(),
-        create: vi.fn(),
-        update: vi.fn(),
-        remove: vi.fn(),
-        limit:  vi.fn(),
-    },
+  route:       { params: { id: '01a162e1-5b04-708d-b034-8f69ae651789' } },
+  queryStates: new Map(),
+  operations:  {
+    find:   vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
+    remove: vi.fn(),
+    limit:  vi.fn(),
+  },
 }))
 
 // Page の同期・入力保持を実際の Execution / watcher で検証する。
@@ -35,76 +37,77 @@ vi.mock('#imports', async () => {
   const { computed, shallowRef } = await import('vue')
 
   return {
-      useRoute:       () => route,
-      definePageMeta: vi.fn(),
-      useHead:        vi.fn(),
-      useAsyncData:   vi.fn((
-          key: string,
-          handler: () => Promise<unknown>,
-          options: { immediate: boolean }
-      ) => {
-        const data = shallowRef<unknown>()
-        const error = shallowRef<Error>()
-        const status = shallowRef('idle')
-        let revision = 0
-        const execute = async () => {
-          const request = ++revision
-          status.value = 'pending'
-          try {
-            const result = await handler()
-            if (request !== revision) return
-            data.value = result
-            error.value = undefined
-            status.value = 'success'
-          }
-          catch (thrown) {
-            if (request !== revision) return
-            data.value = undefined
-            error.value = thrown as Error
-            status.value = 'error'
-          }
+    useRoute:       () => route,
+    definePageMeta: vi.fn(),
+    useHead:        vi.fn(),
+    useAsyncData:   vi.fn((
+        key: string,
+        handler: () => Promise<unknown>,
+        options: { immediate: boolean }
+    ) => {
+      const data = shallowRef<unknown>()
+      const error = shallowRef<Error>()
+      const status = shallowRef('idle')
+      let revision = 0
+      const execute = async () => {
+        const request = ++revision
+        status.value = 'pending'
+        try {
+          const result = await handler()
+          if (request !== revision) return
+          data.value = result
+          error.value = undefined
+          status.value = 'success'
         }
-        const state = {
-            data,
-            error,
-            status,
-            pending: computed(() => status.value === 'pending'),
-            execute,
-            refresh: execute,
-            clear() {
-              revision++
-              data.value = undefined
-              error.value = undefined
-              status.value = 'idle'
-            },
+        catch (thrown) {
+          if (request !== revision) return
+          data.value = undefined
+          error.value = thrown as Error
+          status.value = 'error'
         }
-        queryStates.set(key, state)
-        if (options.immediate) queueMicrotask(() => { void execute() })
-        return state
-      }),
+      }
+      const state = {
+        data,
+        error,
+        status,
+        pending: computed(() => status.value === 'pending'),
+        execute,
+        refresh: execute,
+        clear() {
+          revision++
+          data.value = undefined
+          error.value = undefined
+          status.value = 'idle'
+        },
+      }
+      queryStates.set(key, state)
+      if (options.immediate) queueMicrotask(() => { void execute() })
+      return state
+    }),
   }
 })
 vi.mock('~/contexts/TravelPlanner/capabilities/Budgeting/usecases/useBudgetOverviewFindUseCase', () => ({
-    useBudgetOverviewFindUseCase: () => ({ execute: operations.find }),
+  useBudgetOverviewFindUseCase: () => ({ execute: operations.find }),
 }))
 vi.mock('~/contexts/TravelPlanner/capabilities/Budgeting/usecases/useBudgetLimitSetUseCase', () => ({
-    useBudgetLimitSetUseCase: () => ({ execute: operations.limit }),
+  useBudgetLimitSetUseCase: () => ({ execute: operations.limit }),
 }))
 vi.mock('~/contexts/TravelPlanner/kernel/CostEstimate/usecases/useCostEstimateCreateUseCase', () => ({
-    useCostEstimateCreateUseCase: () => ({ execute: operations.create }),
+  useCostEstimateCreateUseCase: () => ({ execute: operations.create }),
 }))
 vi.mock('~/contexts/TravelPlanner/kernel/CostEstimate/usecases/useCostEstimateUpdateUseCase', () => ({
-    useCostEstimateUpdateUseCase: () => ({ execute: operations.update }),
+  useCostEstimateUpdateUseCase: () => ({ execute: operations.update }),
 }))
 vi.mock('~/contexts/TravelPlanner/kernel/CostEstimate/usecases/useCostEstimateRemoveUseCase', () => ({
-    useCostEstimateRemoveUseCase: () => ({ execute: operations.remove }),
+  useCostEstimateRemoveUseCase: () => ({ execute: operations.remove }),
 }))
 
 const planId = TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651789')
 const placeId = PlaceId.parse('01a16700-0000-7000-8000-000000000001')
 const visitId = TravelPlanVisitId.parse('01a16700-0000-7000-8000-000000000002')
 const estimateId = CostEstimateId.parse('01a16700-0000-7000-8000-000000000003')
-const place = { id: placeId, name: '清水寺', locality: '京都市' }
+const secondEstimateId = CostEstimateId.parse('01a16700-0000-7000-8000-000000000005')
+const place = { id: placeId, name: '清水寺', locality: '京都市', regionId: RegionId.Kansai }
 const notifications: Toast = { success: vi.fn(), error: vi.fn() }
 const pages: VueWrapper[] = []
 let snapshot: BudgetOverview
@@ -116,20 +119,20 @@ beforeEach(() => {
   vi.spyOn(Loggers, 'debug').mockImplementation(() => undefined)
   vi.spyOn(Loggers, 'error').mockImplementation(() => undefined)
   snapshot = {
-      plan:             {
-          id:          planId,
-          title:       TravelPlanTitle.parse('京都の旅'),
-          destination: '京都',
-          startDate:   '2026-11-01',
-          endDate:     '2026-11-03',
-          status:      TravelPlanStatus.Draft,
-          highlights:  [],
-          visits:      [{ id: visitId, travelPlanId: planId, placeId, place }],
-      },
-      setting:          { planId },
-      estimates:        [],
-      estimatedTotal:   Money.create(0),
-      historicalPlaces: [place],
+    plan:             {
+      id:          planId,
+      title:       TravelPlanTitle.parse('京都の旅'),
+      destinationRegionIds: [RegionId.Kansai],
+      startDate:   '2026-11-01',
+      endDate:     '2026-11-03',
+      status:      TravelPlanStatus.Draft,
+      highlights:  [],
+      visits:      [{ id: visitId, travelPlanId: planId, placeId, place }],
+    },
+    setting:          { planId },
+    estimates:        [],
+    estimatedTotal:   Money.create(0),
+    historicalPlaces: [place],
   }
   operations.find.mockImplementation(async () => snapshot)
   operations.create.mockImplementation(async input => ({ id: estimateId, ...input }))
@@ -146,14 +149,14 @@ afterEach(() => {
 
 async function mountPage(useRealOverlay = false): Promise<VueWrapper> {
   const page = mount(BudgetPage, {
-      attachTo: document.body,
-      global:   {
-          plugins: [{ install(app: App) { Toast.register(app, notifications) } }],
-          stubs:   {
-              RouterLink:     RouterLinkStub,
-              LoadingOverlay: useRealOverlay ? false : { template: '<div><slot /></div>' },
-          },
+    attachTo: document.body,
+    global:   {
+      plugins: [{ install(app: App) { Toast.register(app, notifications) } }],
+      stubs:   {
+        RouterLink:     RouterLinkStub,
+        LoadingOverlay: useRealOverlay ? false : { template: '<div><slot /></div>' },
       },
+    },
   })
   pages.push(page)
   await flushPromises()
@@ -174,23 +177,47 @@ function button(page: VueWrapper, text: string) {
 }
 
 describe('Budget Page', () => {
-  it('詳細へ戻る Navigation は枠付き Link と named route を保つ', async () => {
-    const page = await mountPage()
-    const link = page.getComponent(RouterLinkStub)
+  it('カード見出しのプラン詳細 Link は同じ ID を使い、再取得中は Overlay で操作を止める', async () => {
+    const page = await mountPage(true)
+    const heading = page.get('section[aria-labelledby="budget-page-title"] header')
+    const link = heading.getComponent(RouterLinkStub)
 
-    expect(link.classes()).toContain('ui-nav-link')
+    expect(page.findAllComponents(RouterLinkStub)).toHaveLength(1)
+    expect(link.element.tagName).toBe('A')
     expect(link.props('to')).toEqual({ name: 'travel-plan-detail', params: { id: planId } })
-    expect(link.text()).not.toMatch(/[←→↗+]/)
-    expect(link.find('button').exists()).toBe(false)
+    expect(link.text()).toBe('プラン詳細')
+    expect(link.element.closest('[inert]')).toBeNull()
+
+    const refresh = Promise.withResolvers<BudgetOverview>()
+    operations.find.mockReturnValueOnce(refresh.promise)
+    await page.get('button[aria-label="見積・予算を更新"]').trigger('click')
+    await flushPromises()
+    expect(page.get<HTMLDialogElement>('dialog').element.open).toBe(true)
+    expect(link.element.closest('[inert]')).not.toBeNull()
+
+    refresh.resolve(snapshot)
+    await flushPromises()
+    expect(page.get<HTMLDialogElement>('dialog').element.open).toBe(false)
+    expect(link.element.closest('[inert]')).toBeNull()
   })
 
-  it('separates the Query lifecycle of different Plans', async () => {
-    await mountPage()
+  it('starts a fresh Budget Query and estimate form for another Plan', async () => {
+    snapshot = { ...snapshot, estimates: [{ id: estimateId, planId, name: '交通費', amount: Money.create(500) }] }
+    const first = await mountPage()
+    await button(first, '交通費を編集').trigger('click')
+    await first.get('#estimate-name').setValue('最初のプランの未保存値')
+    first.unmount()
+    pages.splice(pages.indexOf(first), 1)
+
     const secondId = TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651790')
     route.params.id = secondId
-    await mountPage()
+    snapshot = { ...snapshot, plan: { ...snapshot.plan, id: secondId }, setting: { planId: secondId }, estimates: [] }
+    const second = await mountPage()
     expect([...queryStates.keys()]).toEqual([`travel-plan:budget:${planId}`, `travel-plan:budget:${secondId}`])
     expect(operations.find).toHaveBeenLastCalledWith(secondId)
+    expect(second.find('li form').exists()).toBe(false)
+    expect(second.get<HTMLInputElement>('#estimate-name').element.value).toBe('')
+    expect(operations.update).not.toHaveBeenCalled()
   })
 
   it('uses a page-specific Plan key and creates a Plan-wide estimate without a limit', async () => {
@@ -336,11 +363,211 @@ describe('Budget Page', () => {
     expect((page.get('#budget-limit').element as HTMLInputElement).value).toBe('2000')
   })
 
+  it('edits only the selected row and cancels without writing', async () => {
+    snapshot = { ...snapshot, estimates: [
+      { id: estimateId, planId, name: '交通費の見積', amount: Money.create(500) },
+      { id: secondEstimateId, planId, name: '宿泊費', amount: Money.create(2400), visit: { id: visitId, placeId } },
+    ] }
+    const page = await mountPage(true)
+    const addSection = page.get('section[aria-labelledby="estimate-form-heading"]')
+    const rows = page.get('ul[aria-label="登録した見積"]').findAll('li')
+    const row = rows[1]!
+    await button(page, '交通費の見積を削除').trigger('click')
+    expect(page.find('[role="group"][aria-label="交通費の見積の削除確認"]').exists()).toBe(true)
+
+    await button(page, '宿泊費を編集').trigger('click')
+    expect(page.find('[role="group"][aria-label="交通費の見積の削除確認"]').exists()).toBe(false)
+    expect(addSection.find('form').exists()).toBe(false)
+    expect(addSection.text()).toContain('保存するか取り消す')
+    expect(rows[0]!.get('h3').text()).toBe('交通費の見積')
+    expect(button(page, '交通費の見積を編集').element.disabled).toBe(true)
+
+    const form = row.get<HTMLFormElement>('form')
+    const name = row.get<HTMLInputElement>('#estimate-name')
+    expect(form.attributes('aria-labelledby')).toBe(row.get('h3').attributes('id'))
+    expect(name.element.value).toBe('宿泊費')
+    expect(document.activeElement).toBe(name.element)
+    for (const id of ['estimate-name', 'estimate-amount', 'estimate-visit']) {
+      expect(page.findAll(`#${id}`)).toHaveLength(1)
+      expect(form.get<HTMLLabelElement>(`label[for="${id}"]`).element.control).toBe(form.get(`#${id}`).element)
+    }
+    expect(form.get('#estimate-amount').attributes('aria-describedby')).toBe('estimate-amount-help')
+    expect(form.get<HTMLSelectElement>('#estimate-visit').element.value).toBe(visitId)
+    await name.setValue('保存しない変更')
+    await button(page, '交通費の見積を編集').trigger('click')
+    expect(name.element.value).toBe('保存しない変更')
+
+    const cancel = form.get<HTMLButtonElement>('button[type="button"]')
+    expect(cancel.text()).toBe('取り消す')
+    cancel.element.focus()
+    await cancel.trigger('click')
+    await flushPromises()
+    expect(row.find('form').exists()).toBe(false)
+    expect(row.get('h3').text()).toBe('宿泊費')
+    expect(document.activeElement).toBe(button(page, '宿泊費を編集').element)
+    expect(addSection.get<HTMLInputElement>('#estimate-name').element.value).toBe('')
+    expect(operations.create).not.toHaveBeenCalled()
+    expect(operations.update).not.toHaveBeenCalled()
+    expect(operations.remove).not.toHaveBeenCalled()
+  })
+
+  it('keeps the row editor and native submit guard when the update fails', async () => {
+    snapshot = { ...snapshot, estimates: [{ id: estimateId, planId, name: '交通費', amount: Money.create(500) }] }
+    const update = Promise.withResolvers<CostEstimate>()
+    operations.update.mockReturnValueOnce(update.promise)
+    const page = await mountPage(true)
+    await button(page, '交通費を編集').trigger('click')
+    await enterEstimate(page, '変更した交通費', '650')
+    await page.get('#estimate-visit').setValue(visitId)
+
+    const form = page.get<HTMLFormElement>('li form')
+    const submit = form.get<HTMLButtonElement>('button[type="submit"]')
+    const nativeSubmit = vi.fn()
+    form.element.addEventListener('submit', nativeSubmit)
+    expect(submit.element.form).toBe(form.element)
+    submit.element.focus()
+    submit.element.click()
+    // DOM の disabled 更新前でも、同じ Form から二度目の更新を開始しない。
+    form.element.requestSubmit(submit.element)
+    await flushPromises()
+
+    expect(nativeSubmit).toHaveBeenCalledTimes(2)
+    expect(operations.update).toHaveBeenCalledExactlyOnceWith(estimateId, {
+      name: '変更した交通費', amount: Money.create(650), visitId,
+    })
+    expect(page.get<HTMLDialogElement>('dialog').element.open).toBe(true)
+    expect(form.element.closest('[inert]')).not.toBeNull()
+    expect(submit.element.disabled).toBe(true)
+
+    update.reject(new Error('update failure'))
+    await flushPromises()
+    expect(page.get<HTMLDialogElement>('dialog').element.open).toBe(false)
+    expect(page.get('li form').element).toBe(form.element)
+    expect(form.get<HTMLInputElement>('#estimate-name').element.value).toBe('変更した交通費')
+    expect(form.get<HTMLInputElement>('#estimate-amount').element.value).toBe('650')
+    expect(form.get<HTMLSelectElement>('#estimate-visit').element.value).toBe(visitId)
+    expect(submit.element.disabled).toBe(false)
+    expect(notifications.error).toHaveBeenCalledOnce()
+    expect(notifications.success).not.toHaveBeenCalled()
+    expect(operations.find).toHaveBeenCalledOnce()
+  })
+
+  it.each(['own dialog', 'other control'] as const)('waits for the mandatory refresh and native close before handling focus on %s', async (focusOwner) => {
+    const estimate = { id: estimateId, planId, name: '交通費', amount: Money.create(500) }
+    snapshot = { ...snapshot, estimates: [estimate] }
+    const page = await mountPage(true)
+    const update = Promise.withResolvers<CostEstimate>()
+    const refresh = Promise.withResolvers<BudgetOverview>()
+    operations.update.mockReturnValueOnce(update.promise)
+    operations.find.mockReturnValueOnce(refresh.promise)
+    await button(page, '交通費を編集').trigger('click')
+    await enterEstimate(page, '更新済み', '650')
+    const dialog = page.get<HTMLDialogElement>('dialog').element
+    vi.spyOn(dialog, 'close').mockImplementation(() => { dialog.open = false })
+    const save = button(page, '変更を保存')
+    save.element.focus()
+    save.element.click()
+    await flushPromises()
+    expect(dialog.open).toBe(true)
+    dialog.focus()
+
+    const updated = { ...estimate, name: '更新済み', amount: Money.create(650) }
+    update.resolve(updated)
+    await flushPromises()
+    expect(operations.find).toHaveBeenCalledTimes(2)
+    expect(dialog.open).toBe(true)
+    expect(button(page, '交通費を編集').element.disabled).toBe(true)
+
+    refresh.resolve({ ...snapshot, estimates: [updated] })
+    await flushPromises()
+    expect(dialog.open).toBe(false)
+    expect(document.activeElement).toBe(dialog)
+    const restored = button(page, '更新済みを編集').element
+
+    dialog.dispatchEvent(new Event('close'))
+    const outside = page.get<HTMLButtonElement>('button[aria-label="見積・予算を更新"]').element
+    if (focusOwner === 'other control') {
+      outside.focus()
+    }
+    await flushPromises()
+    expect(document.activeElement).toBe(focusOwner === 'own dialog' ? restored : outside)
+    expect(page.get('li h3').text()).toBe('更新済み')
+    expect(notifications.success).toHaveBeenCalledExactlyOnceWith('見積を更新しました。')
+  })
+
+  it.each(['row missing', 'query failure'] as const)('uses the recovery focus if the mandatory refresh finishes with %s', async (result) => {
+    const estimate = { id: estimateId, planId, name: '交通費', amount: Money.create(500) }
+    snapshot = { ...snapshot, estimates: [estimate] }
+    const page = await mountPage(true)
+    await button(page, '交通費を編集').trigger('click')
+    if (result === 'row missing') {
+      operations.find.mockResolvedValueOnce({ ...snapshot, estimates: [] })
+    }
+    else {
+      operations.find.mockRejectedValueOnce(new Error('refresh failure'))
+    }
+    const save = button(page, '変更を保存')
+    save.element.focus()
+    save.element.click()
+    await flushPromises()
+
+    const target = result === 'row missing'
+        ? page.get('#estimate-list-heading')
+        : page.get('[role="alert"]')
+    expect(document.activeElement).toBe(target.element)
+    expect(page.find('li form').exists()).toBe(false)
+    expect(operations.update).toHaveBeenCalledOnce()
+    expect(operations.find).toHaveBeenCalledTimes(2)
+  })
+
+  it.each(['row missing', 'query failure'] as const)('retains editing values and a usable cancel when a manual refresh yields %s', async (result) => {
+    const estimate = { id: estimateId, planId, name: '交通費', amount: Money.create(500) }
+    snapshot = { ...snapshot, estimates: [estimate] }
+    const page = await mountPage(true)
+    await button(page, '交通費を編集').trigger('click')
+    await enterEstimate(page, '未保存の交通費', '650')
+    await page.get('#estimate-visit').setValue(visitId)
+
+    if (result === 'row missing') {
+      operations.find.mockResolvedValueOnce({ ...snapshot, estimates: [] })
+    }
+    else {
+      operations.find.mockRejectedValueOnce(new Error('refresh failure'))
+    }
+    await page.get('button[aria-label="見積・予算を更新"]').trigger('click')
+    await flushPromises()
+
+    const recovery = page.get('section[aria-labelledby="estimate-list-heading"] form')
+    expect(page.find('li form').exists()).toBe(false)
+    expect(page.findAll('form.budget-page__estimate-form')).toHaveLength(1)
+    expect(recovery.get<HTMLInputElement>('#estimate-name').element.value).toBe('未保存の交通費')
+    expect(recovery.get<HTMLInputElement>('#estimate-amount').element.value).toBe('650')
+    expect(recovery.get<HTMLSelectElement>('#estimate-visit').element.value).toBe(visitId)
+    expect(recovery.get<HTMLButtonElement>('button[type="submit"]').element.disabled).toBe(true)
+    expect(page.text().includes('編集中の見積は最新の一覧にありません。')).toBe(result === 'row missing')
+    await recovery.trigger('submit')
+    expect(operations.update).not.toHaveBeenCalled()
+
+    const cancel = recovery.get<HTMLButtonElement>('button[type="button"]')
+    expect(cancel.element.disabled).toBe(false)
+    cancel.element.focus()
+    await cancel.trigger('click')
+    await flushPromises()
+
+    const target = result === 'row missing'
+        ? page.get('#estimate-list-heading')
+        : page.get('[role="alert"]')
+    expect(document.activeElement).toBe(target.element)
+    expect(page.get<HTMLInputElement>('#estimate-name').element.value).toBe('')
+    expect(operations.create).not.toHaveBeenCalled()
+    expect(operations.update).not.toHaveBeenCalled()
+  })
+
   it('retains a removed Visit association while editing amount, then permits explicit unlink', async () => {
     const oldVisit = TravelPlanVisitId.parse('01a16700-0000-7000-8000-000000000004')
     snapshot = {
-        ...snapshot,
-        estimates: [{ id: estimateId, planId, name: '拝観料', amount: Money.create(500), visit: { id: oldVisit, placeId } }],
+      ...snapshot,
+      estimates: [{ id: estimateId, planId, name: '拝観料', amount: Money.create(500), visit: { id: oldVisit, placeId } }],
     }
     const page = await mountPage()
     expect(page.text()).toContain('清水寺（関連する訪問予定は削除済み）')
@@ -365,16 +592,16 @@ describe('Budget Page', () => {
 
   it('does not infer Place deletion from unavailable historical Place data', async () => {
     snapshot = {
-        ...snapshot,
-        historicalPlaces: [],
-        estimates:        [{ id: estimateId,
-            planId,
-            name:   '歴史的見積',
-            amount: Money.create(100),
-            visit:  {
-                id: TravelPlanVisitId.parse('01a16700-0000-7000-8000-000000000004'),
-                placeId,
-            } }],
+      ...snapshot,
+      historicalPlaces: [],
+      estimates:        [{ id: estimateId,
+        planId,
+        name:   '歴史的見積',
+        amount: Money.create(100),
+        visit:  {
+          id: TravelPlanVisitId.parse('01a16700-0000-7000-8000-000000000004'),
+          placeId,
+        } }],
     }
     const page = await mountPage()
     expect(page.text()).toContain('場所の情報を取得できません')
@@ -402,12 +629,12 @@ describe('Budget Page', () => {
 
   it('displays over-budget state and requires an explicit row confirmation before removing', async () => {
     snapshot = {
-        ...snapshot,
-        setting:        { planId, limit: Money.create(100) },
-        estimates:      [{ id: estimateId, planId, name: '宿泊費', amount: Money.create(500) }],
-        estimatedTotal: Money.create(500),
-        remaining:      { amount: -400, currency: 'JPY' },
-        isOverBudget:   true,
+      ...snapshot,
+      setting:        { planId, limit: Money.create(100) },
+      estimates:      [{ id: estimateId, planId, name: '宿泊費', amount: Money.create(500) }],
+      estimatedTotal: Money.create(500),
+      remaining:      { amount: -400, currency: 'JPY' },
+      isOverBudget:   true,
     }
     const page = await mountPage()
     expect(page.text()).toContain('上限超過額')

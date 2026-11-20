@@ -73,10 +73,10 @@ export function useTravelPlanDetailPageModel(planId: TravelPlanId) {
 
   // 操作可否とは独立した表示用 projection。先に一致する Operation の文言を使う。
   const loadingLabel = useLoadingLabel({
-      TravelPlanVisitAdd:    [visitAddCommand.isPending],
-      TravelPlanVisitRemove: [visitRemoveCommand.isPending],
-      TravelPlanFetch:       [planQuery.isPending],
-      PlaceFetch:            [placeQuery.isPending],
+    TravelPlanVisitAdd:    [visitAddCommand.isPending],
+    TravelPlanVisitRemove: [visitRemoveCommand.isPending],
+    TravelPlanFetch:       [planQuery.isPending],
+    PlaceFetch:            [placeQuery.isPending],
   })
 
 
@@ -107,46 +107,46 @@ export function useTravelPlanDetailPageModel(planId: TravelPlanId) {
   /* ===== Synchronization / Reactions ===== */
 
   planQuery.watch({
-      onFailure(error) {
-        if (import.meta.client) {
-          toast.error(error)
-        }
-      },
+    onFailure(error) {
+      if (import.meta.client) {
+        toast.error(error)
+      }
+    },
   })
   placeQuery.watch({
-      onFailure(error) {
-        if (import.meta.client) {
-          toast.error(error)
-        }
-      },
+    onFailure(error) {
+      if (import.meta.client) {
+        toast.error(error)
+      }
+    },
   })
 
   visitAddCommand.watch({
-      onSuccess() {
-        if (import.meta.client) {
-          toast.success('訪問予定に追加しました。')
-        }
-        // 各 completion の必須同期。手動 refresh の pending guard で捨てない。
-        void planQuery.refresh()
-      },
-      onFailure(error) {
-        if (import.meta.client) {
-          toast.error(error)
-        }
-      },
+    onSuccess() {
+      if (import.meta.client) {
+        toast.success('訪問予定に追加しました。')
+      }
+      // 各 completion の必須同期。手動 refresh の pending guard で捨てない。
+      void planQuery.refresh()
+    },
+    onFailure(error) {
+      if (import.meta.client) {
+        toast.error(error)
+      }
+    },
   })
   visitRemoveCommand.watch({
-      onSuccess() {
-        if (import.meta.client) {
-          toast.success('訪問予定から削除しました。')
-        }
-        void planQuery.refresh()
-      },
-      onFailure(error) {
-        if (import.meta.client) {
-          toast.error(error)
-        }
-      },
+    onSuccess() {
+      if (import.meta.client) {
+        toast.success('訪問予定から削除しました。')
+      }
+      void planQuery.refresh()
+    },
+    onFailure(error) {
+      if (import.meta.client) {
+        toast.error(error)
+      }
+    },
   })
 
 
@@ -192,22 +192,22 @@ export function useTravelPlanDetailPageModel(planId: TravelPlanId) {
   }
 
   return {
-      planQuery,
-      placeQuery,
+    planQuery,
+    placeQuery,
 
-      availablePlacesToAdd,
+    availablePlacesToAdd,
 
-      isTravelPlanDetailPending,
-      loadingLabel,
+    isTravelPlanDetailPending,
+    loadingLabel,
 
-      canAddVisits,
-      canRetryPlaces,
-      canAddVisit,
-      canRemoveVisit,
+    canAddVisits,
+    canRetryPlaces,
+    canAddVisit,
+    canRemoveVisit,
 
-      refreshPlan,
-      retryPlaces,
-      addVisit,
-      removeVisit,
+    refreshPlan,
+    retryPlaces,
+    addVisit,
+    removeVisit,
   }
 }

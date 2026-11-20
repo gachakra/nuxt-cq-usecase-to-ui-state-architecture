@@ -10,11 +10,11 @@ import { HttpRequestFailureStatus } from '~/contexts/TravelPlanner/shared/infras
  * CostEstimateRepositoryError が公開する Port 固有の失敗分類。HTTP detail は Application へ流さない。
  */
 export const CostEstimateRepositoryErrorCode = {
-    NotFound:        'COST_ESTIMATE_NOT_FOUND',
-    InvalidInput:    'INVALID_COST_ESTIMATE_REQUEST',
-    InvalidResponse: 'INVALID_COST_ESTIMATE_RESPONSE',
-    Unavailable:     'COST_ESTIMATE_UNAVAILABLE',
-    Unexpected:      'COST_ESTIMATE_REPOSITORY_UNEXPECTED',
+  NotFound:        'COST_ESTIMATE_NOT_FOUND',
+  InvalidInput:    'INVALID_COST_ESTIMATE_REQUEST',
+  InvalidResponse: 'INVALID_COST_ESTIMATE_RESPONSE',
+  Unavailable:     'COST_ESTIMATE_UNAVAILABLE',
+  Unexpected:      'COST_ESTIMATE_REPOSITORY_UNEXPECTED',
 } as const
 
 export type CostEstimateRepositoryErrorCode =

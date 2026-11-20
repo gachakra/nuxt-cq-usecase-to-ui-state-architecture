@@ -17,11 +17,13 @@ export interface GtmDataLayer {
  * dataLayerへのpushだけではGA4へ送信されない。
  */
 const gtmEventNames = {
-    [TrackingEvent.PlanCreateRequested]:  'plan_create_requested',
-    [TrackingEvent.PlanCreateSucceeded]:  'plan_create_succeeded',
-    [TrackingEvent.PlanCreateVisitAdded]: 'plan_create_visit_added',
-    [TrackingEvent.PlaceListLinkClicked]:  'place_list_link_clicked',
-    [TrackingEvent.PlaceListDataObserved]: 'place_list_data_observed',
+  [TrackingEvent.PlanCreateRequested]:         'plan_create_requested',
+  [TrackingEvent.PlanCreateSucceeded]:         'plan_create_succeeded',
+  [TrackingEvent.PlanCreateVisitAdded]:        'plan_create_visit_added',
+  [TrackingEvent.HeaderHomeClicked]:           'header_home_clicked',
+  [TrackingEvent.HeaderTravelPlanListClicked]: 'header_travel_plan_list_clicked',
+  [TrackingEvent.HeaderPlaceListClicked]:      'header_place_list_clicked',
+  [TrackingEvent.PlaceListDataObserved]:       'place_list_data_observed',
 } as const satisfies Record<TrackingEvent, string>
 
 /**

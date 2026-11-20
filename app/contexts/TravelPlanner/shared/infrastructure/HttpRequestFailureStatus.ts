@@ -8,9 +8,9 @@ import { HttpStatus } from '~/support/Http/HttpStatus'
  */
 export const HttpRequestFailureStatus = {
 
-    isInvalidInput(status: number | undefined): boolean {
-      return status === HttpStatus.BadRequest
+  isInvalidInput(status: number | undefined): boolean {
+    return status === HttpStatus.BadRequest
           || status === HttpStatus.Conflict
           || status === HttpStatus.UnprocessableEntity
-    },
+  },
 } as const

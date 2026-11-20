@@ -15,6 +15,7 @@ import patchHandler from '../../server/api/travel-plans/[id].patch'
 import traceMiddleware from '../../server/middleware/TraceId'
 import { TravelPlanStore } from '../../server/contexts/TravelPlanner/persistence/TravelPlanStore'
 import { TravelPlanCreateRequestSchema } from '../../server/contexts/TravelPlanner/http/schemas/TravelPlanCreateRequestSchema'
+import { RegionId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/RegionId'
 import { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
 import { TravelPlanHttpApi } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/repositories/TravelPlanHttpApi'
 import { registerTravelPlanRepository } from '~/contexts/TravelPlanner/kernel/TravelPlan/providers/travelPlanRepository'
@@ -25,21 +26,21 @@ import { HttpApiClient } from '~/support/Http/HttpApiClient'
 import { Loggers } from '~/support/Logging/Loggers'
 
 const body = {
-    plan_title:         '新しい旅行',
-    destination:        '東京',
-    start_date:         '2027-04-01',
-    end_date:           '2027-04-02',
-    highlights:         [],
-    place_ids_to_visit: []
+  plan_title:         '新しい旅行',
+  destination_region_ids: [RegionId.Kanto, RegionId.Chubu],
+  start_date:         '2027-04-01',
+  end_date:           '2027-04-02',
+  highlights:         [],
+  place_ids_to_visit: []
 }
 const input: TravelPlanInput = {
-    description:     undefined,
-    title:           body.plan_title,
-    destination:     body.destination,
-    startDate:       body.start_date,
-    endDate:         body.end_date,
-    highlights:      [],
-    placeIdsToVisit: []
+  description:     undefined,
+  title:           body.plan_title,
+  destinationRegionIds: body.destination_region_ids,
+  startDate:       body.start_date,
+  endDate:         body.end_date,
+  highlights:      [],
+  placeIdsToVisit: []
 }
 let server: Server
 let baseURL: string
@@ -64,18 +65,18 @@ beforeAll(async () => {
   if (address === null || typeof address === 'string') throw new Error('Missing HTTP test address')
   baseURL = `http://127.0.0.1:${address.port}`
   repository = new TravelPlanHttpApi(new HttpApiClient((path, options) => $fetch(path, {
-      baseURL,
-      retry:   0,
-      method:  options.method,
-      body:    options.body === undefined ? undefined : JSON.stringify(options.body),
-      headers: { 'content-type': 'application/json' },
+    baseURL,
+    retry:   0,
+    method:  options.method,
+    body:    options.body === undefined ? undefined : JSON.stringify(options.body),
+    headers: { 'content-type': 'application/json' },
   })))
   const appWithDependencies = createSSRApp(defineComponent({
-      setup() {
-        createUseCase = useTravelPlanCreateUseCase()
-        listUseCase = useTravelPlanListUseCase()
-        return () => null
-      },
+    setup() {
+      createUseCase = useTravelPlanCreateUseCase()
+      listUseCase = useTravelPlanListUseCase()
+      return () => null
+    },
   }))
   registerTravelPlanRepository(
       appWithDependencies,
@@ -107,6 +108,14 @@ describe('UUID v7 Create / List の実 HTTP Vertical Slice', () => {
     expect(plans).toHaveLength(5)
     expect(new Set(plans.map(plan => plan.id))).toEqual(new Set(Object.values(TravelPlanDemoIds)))
     expect(plans.every(plan => TravelPlanId.isValid(plan.id))).toBe(true)
+    expect(Object.fromEntries(plans.map(plan => [plan.id, plan.destinationRegionIds]))).toEqual({
+      [TravelPlanDemoIds.Naoshima]: [RegionId.Shikoku],
+      [TravelPlanDemoIds.Kyoto]:    [RegionId.Kansai],
+      [TravelPlanDemoIds.Hokkaido]: [RegionId.Hokkaido],
+      [TravelPlanDemoIds.Kanazawa]: [RegionId.Chubu],
+      [TravelPlanDemoIds.Okinawa]:  [RegionId.Okinawa],
+    })
+    expect(plans.every(plan => plan.visits.length === 0)).toBe(true)
     const actualOrder = plans.map(plan => `${plan.startDate}:${plan.id}`)
     expect(actualOrder).toEqual([...actualOrder].sort())
     expect(plans.some(plan => !Object.hasOwn(plan, 'description'))).toBe(true)
@@ -127,19 +136,21 @@ describe('UUID v7 Create / List の実 HTTP Vertical Slice', () => {
     expect(TravelPlanId.isValid(created.id)).toBe(true)
     expect(Object.values(TravelPlanDemoIds)).not.toContain(created.id)
     expect(created.status).toBe('draft')
+    expect(created.destinationRegionIds).toEqual(body.destination_region_ids)
     expect(Object.hasOwn(created, 'description')).toBe(Object.hasOwn(description, 'description'))
     expect(created.description).toBe(values.description)
     expect(created.highlights).toEqual([])
     expect(await repository.find(created.id)).toEqual(created)
     expect((await repository.list()).length).toBe(count + 1)
     const updated = await repository.rename(created.id, (await repository.find(TravelPlanId.parse(TravelPlanDemoIds.Naoshima))).title)
-    expect((await repository.list()).find(plan => plan.id === created.id)?.title).toBe(updated.title)
+    expect(updated.destinationRegionIds).toEqual(body.destination_region_ids)
+    expect((await repository.list()).find(plan => plan.id === created.id)).toEqual(updated)
   })
 
   it('同時の POST でも、作成ごとに異なる ID を201で返し保存する', async () => {
     const before = TravelPlanStore.list().length
     const responses = await Promise.all(Array.from({ length: 10 }, () => $fetch.raw<{
-        id: string
+      id: string
     }>('/api/travel-plans', { baseURL, method: 'POST', body })))
     expect(responses.every(response => response.status === 201)).toBe(true)
     const ids = responses.map(response => response._data!.id)
@@ -153,7 +164,7 @@ describe('UUID v7 Create / List の実 HTTP Vertical Slice', () => {
 
   it.each([
     {}, { ...body, plan_title: '' }, { ...body, plan_title: ' ' }, { ...body, plan_title: '旅'.repeat(81) },
-    { ...body, destination: '' }, { ...body, start_date: '2027-02-30' },
+    { ...body, destination_region_ids: [] }, { ...body, start_date: '2027-02-30' },
     { ...body, end_date: '2026-01-01' }, { ...body, highlights: null }, { ...body, highlights: [''] },
     { ...body, description: 1 }, { ...body, id: TravelPlanDemoIds.Naoshima }, { ...body, status: 'ready' },
   ])('不正 POST %j は422で拒否し、ID を発行・保存しない', async (invalidBody) => {
@@ -166,13 +177,13 @@ describe('UUID v7 Create / List の実 HTTP Vertical Slice', () => {
   it.each(['demo', TravelPlanDemoIds.Naoshima.toUpperCase(), TravelPlanDemoIds.Naoshima.replace('-708d-', '-408d-')])('API は不正 ID %s を400、有効な未知 ID を404に分ける', async (id) => {
     await expect($fetch(`/api/travel-plans/${id}`, { baseURL, retry: 0 })).rejects.toMatchObject({ statusCode: 400 })
     await expect($fetch('/api/travel-plans/00000000-0000-7000-8000-000000000099', {
-        baseURL,
-        retry: 0
+      baseURL,
+      retry: 0
     })).rejects.toMatchObject({ statusCode: 404 })
   })
 
   it.each([
-    { ...input, title: ' ' }, { ...input, destination: '' },
+    { ...input, title: ' ' }, { ...input, destinationRegionIds: [] },
     { ...input, endDate: '2026-01-01' }, { ...input, highlights: [''] },
   ])('Application 入力 %j の不正は保存せず UseCaseError へ変換する', async (invalidInput) => {
     const count = TravelPlanStore.list().length

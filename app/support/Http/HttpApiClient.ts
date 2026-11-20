@@ -16,8 +16,8 @@ import { HttpApiError } from '~/support/Http/errors/HttpApiError'
 export type HttpApiTransport = (
     request: string,
     options: {
-        readonly body?: unknown
-        readonly method?: HttpMethod
+      readonly body?: unknown
+      readonly method?: HttpMethod
     },
 ) => Promise<unknown>
 
@@ -76,8 +76,8 @@ export class HttpApiClient {
 
     try {
       response = await this.transport(request, {
-          body,
-          method: options.method,
+        body,
+        method: options.method,
       })
     }
     catch (error) {

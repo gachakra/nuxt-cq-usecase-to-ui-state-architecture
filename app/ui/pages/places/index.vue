@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { definePageMeta, useHead } from '#imports'
 import { computed } from 'vue'
-import { RouterLink } from 'vue-router'
 
 import { useTracking } from '~/contexts/Analytics/kernel/Tracking/useTracking'
+import { Region } from '~/contexts/TravelPlanner/kernel/Place/domain/entities/Region'
 import { usePlaceListUseCase } from '~/contexts/TravelPlanner/kernel/Place/usecases/usePlaceListUseCase'
 import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
 import { PlaceIllustration } from '~/ui/assets/illustrations/PlaceIllustration'
@@ -11,7 +11,6 @@ import LoadingOverlay from '~/ui/parts/LoadingOverlay.vue'
 import RefreshButton from '~/ui/parts/RefreshButton.vue'
 import { LoadingLabel } from '~/ui/support/feedback/LoadingLabel'
 import { Toast } from '~/ui/support/feedback/Toast'
-import { RouteName } from '~/ui/support/navigation/RouteName'
 
 
 /* ===== Meta ===== */
@@ -51,17 +50,17 @@ const canRefreshPlaces = computed(() => !isPending.value)
 /* ===== Synchronization / Reactions ===== */
 
 listQuery.watch({
-    onDataUpdated() {
-      // 初回のSSR payloadをhydrateして観測した場合も含む。Queryの成功完了ではない。
-      if (import.meta.client) {
-        tracking.placeListDataObserved()
-      }
-    },
-    onFailure(error) {
-      if (import.meta.client) {
-        toast.error(error)
-      }
-    },
+  onDataUpdated() {
+    // 初回のSSR payloadをhydrateして観測した場合も含む。Queryの成功完了ではない。
+    if (import.meta.client) {
+      tracking.placeListDataObserved()
+    }
+  },
+  onFailure(error) {
+    if (import.meta.client) {
+      toast.error(error)
+    }
+  },
 })
 
 
@@ -78,7 +77,6 @@ async function refreshPlaces(): Promise<void> {
 <template>
   <div class="page place-page">
     <LoadingOverlay :active="isPending" full-screen :label="LoadingLabel.PlaceFetch"/>
-    <RouterLink class="ui-nav-link" :to="{ name: RouteName.TravelPlanList }">旅行プラン一覧へ</RouterLink>
     <section
         class="workspace"
         aria-labelledby="place-list-title"
@@ -88,7 +86,7 @@ async function refreshPlaces(): Promise<void> {
         <div>
           <p class="kicker">PLACES TO VISIT</p>
           <h1 id="place-list-title">場所の一覧</h1>
-          <p>気になる場所を見つけたら、旅行プランの詳細画面で訪問予定に追加できます。</p>
+          <p class="place-heading__description">気になる場所を見つけたら、旅行プランの詳細画面で訪問予定に追加できます。</p>
         </div>
         <RefreshButton
             label="場所の一覧を更新"
@@ -103,7 +101,10 @@ async function refreshPlaces(): Promise<void> {
       >
         <span>場所の一覧を読み込めませんでした。右上の更新ボタンから再試行できます。</span>
       </div>
-      <p v-if="isEmpty">登録された場所はまだありません。</p>
+      <div v-if="isEmpty" class="place-empty">
+        <h2>表示できる場所はありません</h2>
+        <p>右上の更新ボタンで一覧を再確認できます。ヘッダーの「旅行プラン一覧」から旅行の計画を続けられます。</p>
+      </div>
       <ul v-if="places?.length"
           class="place-list"
           aria-label="登録された場所"
@@ -118,7 +119,7 @@ async function refreshPlaces(): Promise<void> {
           />
           <div>
             <h2>{{ place.name }}</h2>
-            <p>{{ place.locality }}</p>
+            <p>{{ Region.nameOf(place.regionId) }}・{{ place.locality }}</p>
           </div>
         </li>
       </ul>
@@ -132,24 +133,65 @@ async function refreshPlaces(): Promise<void> {
   padding: 32px 0 80px;
 }
 
-.workspace { margin-top: 28px; }
+.workspace { padding: clamp(24px, 5vw, 48px); }
 
 .place-heading {
   align-items: flex-start;
   display: flex;
-  gap: 20px;
+  flex-wrap: wrap;
+  gap: 24px;
   justify-content: space-between;
+  margin-bottom: 24px;
 }
 
-.place-heading > div { min-width: 0; }
+.place-heading > div {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.place-heading > .refresh-button { margin-left: auto; }
 
 h1 {
   font-family: 'Noto Serif JP', serif;
-  font-size: clamp(1.9rem, 4vw, 2.8rem);
+  font-size: clamp(1.5rem, 3vw, 2.25rem);
   font-weight: 500;
+  line-height: 1.3;
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 
-.kicker { color: var(--ink-soft); }
+.kicker {
+  color: var(--ink-soft);
+  margin-bottom: 8px;
+}
+
+.place-heading__description {
+  color: var(--ink-soft);
+  line-height: 1.8;
+  margin: 16px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.place-empty {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: clamp(20px, 4vw, 32px);
+}
+
+.place-empty h2 {
+  font-family: 'Noto Serif JP', serif;
+  font-size: 1.15rem;
+  font-weight: 500;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.place-empty p {
+  color: var(--ink-soft);
+  line-height: 1.8;
+  margin: 12px 0 0;
+  overflow-wrap: anywhere;
+}
 
 .place-list {
   list-style: none;
@@ -189,5 +231,9 @@ h1 {
   color: var(--ink-soft);
   font-size: 0.9rem;
   margin: 6px 0 0;
+}
+
+@media (max-width: 560px) {
+  .workspace { padding: 18px; }
 }
 </style>

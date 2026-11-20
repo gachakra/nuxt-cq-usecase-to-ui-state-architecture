@@ -26,8 +26,8 @@ describe('Loggers', () => {
     root.stack = 'Error: transport detail\n    at transport.ts:3:4'
 
     Loggers.error(error, {
-        title:    'UseCase execution failed',
-        metadata: { boundary: 'DirectCaller', useCase: 'FindUseCase', omitted: undefined },
+      title:    'UseCase execution failed',
+      metadata: { boundary: 'DirectCaller', useCase: 'FindUseCase', omitted: undefined },
     })
 
     expect(console.error).toHaveBeenCalledExactlyOnceWith(
@@ -127,9 +127,9 @@ describe('Loggers', () => {
         error,
         'constructor',
         {
-            get: () => {
-              throw new Error('getter failed')
-            }
+          get: () => {
+            throw new Error('getter failed')
+          }
         }
     )
     Object.defineProperty(
@@ -141,9 +141,9 @@ describe('Loggers', () => {
         error,
         'message',
         {
-            get: () => {
-              throw new Error('getter failed')
-            }
+          get: () => {
+            throw new Error('getter failed')
+          }
         }
     )
 
@@ -180,9 +180,9 @@ describe('Loggers', () => {
         { get: inspect }
     )
     const context = {
-        title: 'private title', get metadata() {
-          return inspect()
-        }
+      title: 'private title', get metadata() {
+        return inspect()
+      }
     }
 
     Loggers.error(error, context)

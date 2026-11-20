@@ -142,7 +142,7 @@ export const TravelPlanRenameForm = {
 ```
 
 上記は title 一項目の Rename Form の生成例である。`TravelPlanContentForm` は別の Form で、
-title / destination / startDate / endDate / description / highlights の6基本項目と
+title / destinationRegionIds / startDate / endDate / description / highlights の6基本項目と
 `visits` を持ち、Plan の ID / status を含めない。選択の既存 Visit ID は更新時の identity として保持し、新規選択には付けない。Create は `TravelPlanInput.placeIdsToVisit`、Edit は `TravelPlanUpdateInput.visits` に変換する。基本情報と訪問予定は一回の保存まで未確定入力として保持する。
 `TravelPlanRenameForm.copy(source, title)` は元 Form を変更せず新しい Form を返す。
 title は必須の raw string として受け取り、空文字を保持し、trim / validation は行わない。

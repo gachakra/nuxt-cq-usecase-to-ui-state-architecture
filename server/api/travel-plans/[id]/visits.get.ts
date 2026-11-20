@@ -14,12 +14,12 @@ export default defineEventHandler((event) => {
   const visits = TravelPlanVisitStore.listVisits(planId)
   if (visits === undefined) {
     throw createTracedHttpError(event, {
-        subject:       'TravelPlanVisit',
-        code:          TravelPlanVisitHttpErrorCode.PlanNotFound,
-        error:         new Error(`Travel plan ${JSON.stringify(planId)} was not found.`),
-        publicMessage: 'The requested travel plan was not found.',
-        statusCode:    404,
-        statusMessage: 'Travel plan not found',
+      subject:       'TravelPlanVisit',
+      code:          TravelPlanVisitHttpErrorCode.PlanNotFound,
+      error:         new Error(`Travel plan ${JSON.stringify(planId)} was not found.`),
+      publicMessage: 'The requested travel plan was not found.',
+      statusCode:    404,
+      statusMessage: 'Travel plan not found',
     })
   }
   return TravelPlanVisitResponseSchema

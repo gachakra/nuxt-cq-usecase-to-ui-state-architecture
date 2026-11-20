@@ -52,10 +52,12 @@ export function useTravelPlanBudgetPageModel(planId: TravelPlanId) {
       estimateForm.value.originalVisitId !== undefined
       && !visits.value.some(visit => visit.id === estimateForm.value.originalVisitId)
   ))
-  const editingEstimateMissing = computed(() => (
+  const editingEstimateOutsideList = computed(() => (
       editingEstimateId.value !== undefined
-      && budgetOverviewQuery.isSuccess.value
-      && !overview.value?.estimates.some(estimate => estimate.id === editingEstimateId.value)
+      && !estimateItems.value.some(estimate => estimate.id === editingEstimateId.value)
+  ))
+  const editingEstimateMissing = computed(() => (
+      budgetOverviewQuery.isSuccess.value && editingEstimateOutsideList.value
   ))
 
   const isBudgetPending = computed(() => (
@@ -121,74 +123,74 @@ export function useTravelPlanBudgetPageModel(planId: TravelPlanId) {
   }
 
   budgetOverviewQuery.watch({
-      onDataUpdated(data) {
-        // SSR / hydration も同じ同期。採用値へ戻した入力は未編集とみなし、次の取得成功で追従する。
-        if (limitForm.value === undefined || limitForm.value.amount === appliedLimitAmount) {
-          applyLimitForm(BudgetLimitForm.fromSetting(data.setting))
-        }
-      },
-      onFailure(error) {
-        if (import.meta.client) {
-          toast.error(error)
-        }
-      },
+    onDataUpdated(data) {
+      // SSR / hydration も同じ同期。採用値へ戻した入力は未編集とみなし、次の取得成功で追従する。
+      if (limitForm.value === undefined || limitForm.value.amount === appliedLimitAmount) {
+        applyLimitForm(BudgetLimitForm.fromSetting(data.setting))
+      }
+    },
+    onFailure(error) {
+      if (import.meta.client) {
+        toast.error(error)
+      }
+    },
   })
   estimateCreateCommand.watch({
-      onSuccess() {
-        resetEstimate()
-        if (import.meta.client) {
-          toast.success('見積を追加しました。')
-        }
-        // 各 invocation の必須同期。手動 refresh の pending guard を通さない。
-        void budgetOverviewQuery.refresh()
-      },
-      onFailure(error) {
-        if (import.meta.client) {
-          toast.error(error)
-        }
-      },
+    onSuccess() {
+      resetEstimate()
+      if (import.meta.client) {
+        toast.success('見積を追加しました。')
+      }
+      // 各 invocation の必須同期。手動 refresh の pending guard を通さない。
+      void budgetOverviewQuery.refresh()
+    },
+    onFailure(error) {
+      if (import.meta.client) {
+        toast.error(error)
+      }
+    },
   })
   estimateUpdateCommand.watch({
-      onSuccess() {
-        resetEstimate()
-        if (import.meta.client) {
-          toast.success('見積を更新しました。')
-        }
-        void budgetOverviewQuery.refresh()
-      },
-      onFailure(error) {
-        if (import.meta.client) {
-          toast.error(error)
-        }
-      },
+    onSuccess() {
+      resetEstimate()
+      if (import.meta.client) {
+        toast.success('見積を更新しました。')
+      }
+      void budgetOverviewQuery.refresh()
+    },
+    onFailure(error) {
+      if (import.meta.client) {
+        toast.error(error)
+      }
+    },
   })
   estimateRemoveCommand.watch({
-      onSuccess() {
-        removeTargetId.value = undefined
-        if (import.meta.client) {
-          toast.success('見積を削除しました。')
-        }
-        void budgetOverviewQuery.refresh()
-      },
-      onFailure(error) {
-        if (import.meta.client) {
-          toast.error(error)
-        }
-      },
+    onSuccess() {
+      removeTargetId.value = undefined
+      if (import.meta.client) {
+        toast.success('見積を削除しました。')
+      }
+      void budgetOverviewQuery.refresh()
+    },
+    onFailure(error) {
+      if (import.meta.client) {
+        toast.error(error)
+      }
+    },
   })
   budgetLimitSetCommand.watch({
-      onSuccess(setting) {
-        applyLimitForm(BudgetLimitForm.fromSetting(setting))
-        if (import.meta.client) {
-          toast.success(setting.limit === undefined ? '予算上限を解除しました。' : '予算上限を保存しました。')
-        }
-        void budgetOverviewQuery.refresh()
-      },
-      onFailure(error) {
-        if (import.meta.client) {
-          toast.error(error)
-        }
-      },
+    onSuccess(setting) {
+      applyLimitForm(BudgetLimitForm.fromSetting(setting))
+      if (import.meta.client) {
+        toast.success(setting.limit === undefined ? '予算上限を解除しました。' : '予算上限を保存しました。')
+      }
+      void budgetOverviewQuery.refresh()
+    },
+    onFailure(error) {
+      if (import.meta.client) {
+        toast.error(error)
+      }
+    },
   })
 
   async function refreshOverview(): Promise<void> {
@@ -256,35 +258,37 @@ export function useTravelPlanBudgetPageModel(planId: TravelPlanId) {
   }
 
   return {
-      budgetOverviewQuery,
-      // DOM を所有する Page が、削除 completion に対する focus reaction を登録する。
-      estimateRemoveCommand,
-      overview,
-      estimateItems,
-      visits,
-      estimateForm,
-      editingEstimateId,
-      editingEstimateMissing,
-      hasHistoricalSelection,
-      hasEstimateInput,
-      removeTargetId,
-      limitForm,
-      isBudgetPending,
-      budgetLoadingLabel,
-      canRefresh,
-      canEdit,
-      canSaveEstimate,
-      canCancelEstimate,
-      canSaveLimit,
-      canStartEdit,
-      canRemove,
-      refreshOverview,
-      startEdit,
-      cancelEstimate,
-      saveEstimate,
-      requestRemove,
-      cancelRemove,
-      removeEstimate,
-      saveLimit,
+    budgetOverviewQuery,
+    // DOM を所有する Page が、更新・削除 completion に対する focus reaction を登録する。
+    estimateUpdateCommand,
+    estimateRemoveCommand,
+    overview,
+    estimateItems,
+    visits,
+    estimateForm,
+    editingEstimateId,
+    editingEstimateOutsideList,
+    editingEstimateMissing,
+    hasHistoricalSelection,
+    hasEstimateInput,
+    removeTargetId,
+    limitForm,
+    isBudgetPending,
+    budgetLoadingLabel,
+    canRefresh,
+    canEdit,
+    canSaveEstimate,
+    canCancelEstimate,
+    canSaveLimit,
+    canStartEdit,
+    canRemove,
+    refreshOverview,
+    startEdit,
+    cancelEstimate,
+    saveEstimate,
+    requestRemove,
+    cancelRemove,
+    removeEstimate,
+    saveLimit,
   }
 }

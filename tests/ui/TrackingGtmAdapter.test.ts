@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import { HeaderNavigationDestination } from '~/contexts/Analytics/kernel/Tracking/HeaderNavigationDestination'
 import { createTracking } from '~/contexts/Analytics/kernel/Tracking/Tracking'
 import { TrackingGtmAdapter } from '~/contexts/Analytics/kernel/Tracking/infrastructure/TrackingGtmAdapter'
 
@@ -13,14 +14,18 @@ describe('TrackingGtmAdapter (unwired example)', () => {
     tracking.planCreateRequested()
     tracking.planCreateSucceeded()
     tracking.planCreateVisitAdded()
-    tracking.placeListLinkClicked()
+    tracking.headerNavigationClicked(HeaderNavigationDestination.Home)
+    tracking.headerNavigationClicked(HeaderNavigationDestination.TravelPlanList)
+    tracking.headerNavigationClicked(HeaderNavigationDestination.PlaceList)
     tracking.placeListDataObserved()
 
     expect(dummyDataLayer).toEqual([
       { event: 'plan_create_requested' },
       { event: 'plan_create_succeeded' },
       { event: 'plan_create_visit_added' },
-      { event: 'place_list_link_clicked' },
+      { event: 'header_home_clicked' },
+      { event: 'header_travel_plan_list_clicked' },
+      { event: 'header_place_list_clicked' },
       { event: 'place_list_data_observed' },
     ])
     expect(Object.keys(dummyDataLayer[0]!)).toEqual(['event'])
@@ -37,6 +42,9 @@ describe('TrackingGtmAdapter (unwired example)', () => {
     )
 
     tracking.planCreateVisitAdded()
+    tracking.headerNavigationClicked(HeaderNavigationDestination.Home)
+    tracking.headerNavigationClicked(HeaderNavigationDestination.TravelPlanList)
+    tracking.headerNavigationClicked(HeaderNavigationDestination.PlaceList)
     expect(dummyDataLayer).toEqual([])
     console.info('[GTM example] tracking disabled (consent=false):', dummyDataLayer)
 
@@ -48,12 +56,12 @@ describe('TrackingGtmAdapter (unwired example)', () => {
   it('dataLayerの同期例外をTrackingのNo-throw契約が隔離する', () => {
     const tracking = createTracking(
         new TrackingGtmAdapter({
-            push() {
-              throw new Error('GTM unavailable')
-            },
+          push() {
+            throw new Error('GTM unavailable')
+          },
         }, () => true),
     )
 
-    expect(() => tracking.placeListLinkClicked()).not.toThrow()
+    expect(() => tracking.headerNavigationClicked(HeaderNavigationDestination.PlaceList)).not.toThrow()
   })
 })

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import { RegionId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/RegionId'
 import { TravelPlan } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlan'
 import { TravelPlanStatus } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/enums/TravelPlanStatus'
 import { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
@@ -8,14 +9,14 @@ import { TravelPlanContentForm } from '~/contexts/TravelPlanner/kernel/TravelPla
 import { TravelPlanRenameForm } from '~/contexts/TravelPlanner/kernel/TravelPlan/presentation/view-models/TravelPlanRenameForm'
 
 const travelPlan = TravelPlan.create({
-    destination: '直島',
-    endDate:     '2026-10-14',
-    highlights:  ['美術館'],
-    visits:      [],
-    id:          TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651789'),
-    startDate:   '2026-10-11',
-    status:      TravelPlanStatus.Draft,
-    title:       TravelPlanTitle.parse('秋の旅'),
+  destinationRegionIds: [RegionId.Shikoku],
+  endDate:     '2026-10-14',
+  highlights:  ['美術館'],
+  visits:      [],
+  id:          TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651789'),
+  startDate:   '2026-10-11',
+  status:      TravelPlanStatus.Draft,
+  title:       TravelPlanTitle.parse('秋の旅'),
 })
 
 describe('TravelPlanContentForm の content validity', () => {
@@ -23,6 +24,9 @@ describe('TravelPlanContentForm の content validity', () => {
     const createForm = TravelPlanContentForm.new()
     const editForm = TravelPlanContentForm.fromPlan(travelPlan)
     const input = TravelPlanContentForm.toInput(editForm)
+    editForm.destinationRegionIds.push(RegionId.Chugoku)
+    expect(input.destinationRegionIds).toEqual([RegionId.Shikoku])
+    expect(travelPlan.destinationRegionIds).toEqual([RegionId.Shikoku])
     editForm.highlights.push('未保存のハイライト')
     expect(createForm.highlights).toEqual([])
     expect(input.highlights).toEqual(['美術館'])
@@ -43,13 +47,27 @@ describe('TravelPlanContentForm の content validity', () => {
   })
 
   it.each([
-    { destination: '', valid: false },
-    { destination: '京都', valid: true },
-    { destination: ' \t ', valid: true },
-  ])('destination %j の長さを判定し、whitespace も保持する', ({ destination, valid }) => {
-    const form = { ...TravelPlanContentForm.fromPlan(travelPlan), destination }
+    { ids: [], valid: false },
+    { ids: [RegionId.Kansai], valid: true },
+    { ids: [RegionId.Chugoku, RegionId.Kansai], valid: true },
+    { ids: [RegionId.Kansai, RegionId.Kansai], valid: false },
+    { ids: ['01a16700-0000-7000-8000-000000000001' as RegionId], valid: false },
+  ])('行き先 IDs %j から既知の重複しない選択だけを受け付ける', ({ ids, valid }) => {
+    const form = { ...TravelPlanContentForm.fromPlan(travelPlan), destinationRegionIds: ids }
     expect(TravelPlanContentForm.isValid(form)).toBe(valid)
-    expect(TravelPlanContentForm.toInput(form).destination).toBe(destination)
+    expect(TravelPlanContentForm.toInput(form).destinationRegionIds).toEqual(ids)
+    expect(TravelPlanContentForm.toInput(form).destinationRegionIds).not.toBe(ids)
+  })
+
+  it('選択した地域順で Create 名を生成し、入出力配列を共有しない', () => {
+    const selected = [RegionId.Kansai, RegionId.Chugoku, RegionId.Shikoku]
+    const form = TravelPlanContentForm.new(selected)
+    const updateInput = TravelPlanContentForm.toUpdateInput(form)
+    expect(form.title).toBe('関西・中国・四国への旅')
+    form.destinationRegionIds.shift()
+    expect(selected).toHaveLength(3)
+    expect(updateInput.destinationRegionIds).toEqual(selected)
+    expect(TravelPlanContentForm.initialTitle(RegionId.all).length).toBeLessThanOrEqual(80)
   })
 
   it.each([
@@ -64,25 +82,25 @@ describe('TravelPlanContentForm の content validity', () => {
 
   it('実在する日付の同日指定を許可する', () => {
     const form = {
-        ...TravelPlanContentForm.fromPlan(travelPlan),
-        startDate: '2026-10-11',
-        endDate:   '2026-10-11',
+      ...TravelPlanContentForm.fromPlan(travelPlan),
+      startDate: '2026-10-11',
+      endDate:   '2026-10-11',
     }
     expect(TravelPlanContentForm.isValid(form)).toBe(true)
   })
 
   it('開始日 <= 終了日を保存条件とし、判定で逆転した日付を交換しない', () => {
     const form = Object.freeze({
-        ...TravelPlanContentForm.fromPlan(travelPlan),
-        startDate: '2026-10-14',
-        endDate:   '2026-10-11',
+      ...TravelPlanContentForm.fromPlan(travelPlan),
+      startDate: '2026-10-14',
+      endDate:   '2026-10-11',
     })
     expect(TravelPlanContentForm.isValid(form)).toBe(false)
     expect(form.startDate).toBe('2026-10-14')
     expect(form.endDate).toBe('2026-10-11')
     expect(TravelPlanContentForm.toInput(form)).toMatchObject({
-        startDate: '2026-10-14',
-        endDate:   '2026-10-11',
+      startDate: '2026-10-14',
+      endDate:   '2026-10-11',
     })
   })
 
@@ -111,13 +129,13 @@ describe('TravelPlanContentForm の content validity', () => {
 describe('TravelPlanContentForm の明示的な日付調整', () => {
   it('他項目が invalid でも有効な逆順日付を交換し、元 Form と他 field を変更しない', () => {
     const form = {
-        ...TravelPlanContentForm.fromPlan(travelPlan),
-        startDate:   '2026-10-14',
-        endDate:     '2026-10-11',
-        title:       '',
-        destination: '',
-        description: '  補足  ',
-        highlights:  [''],
+      ...TravelPlanContentForm.fromPlan(travelPlan),
+      startDate:   '2026-10-14',
+      endDate:     '2026-10-11',
+      title:       '',
+      destinationRegionIds: [],
+      description: '  補足  ',
+      highlights:  [''],
     }
     Object.freeze(form.highlights)
     Object.freeze(form)

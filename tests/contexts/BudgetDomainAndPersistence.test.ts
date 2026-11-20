@@ -19,12 +19,12 @@ import { CostEstimateCreateRequestSchema, CostEstimateUpdateRequestSchema } from
 const placeId = PlaceStore.list()[0]!.id
 const money = (value: number) => ({ value, currency: 'JPY' as const })
 const createPlan = () => TravelPlanStore.create({
-    plan_title:         'Budget test',
-    destination:        '京都',
-    start_date:         '2027-01-01',
-    end_date:           '2027-01-03',
-    highlights:         [],
-    place_ids_to_visit: [placeId],
+  plan_title:         'Budget test',
+  destination_region_ids: ['kansai' as const],
+  start_date:         '2027-01-01',
+  end_date:           '2027-01-03',
+  highlights:         [],
+  place_ids_to_visit: [placeId],
 })
 
 describe('Money / CostEstimate の canonical Domain meaning', () => {
@@ -40,11 +40,11 @@ describe('Money / CostEstimate の canonical Domain meaning', () => {
   })
   it('ID / name / money を検証し association snapshot をdefensive copyする', () => {
     const input = {
-        id:     CostEstimateId.parse(v7()),
-        planId: TravelPlanId.parse(v7()),
-        name:   '  交通費  ',
-        amount: Money.create(1500),
-        visit:  { id: TravelPlanVisitId.parse(v7()), placeId: PlaceId.parse(placeId) },
+      id:     CostEstimateId.parse(v7()),
+      planId: TravelPlanId.parse(v7()),
+      name:   '  交通費  ',
+      amount: Money.create(1500),
+      visit:  { id: TravelPlanVisitId.parse(v7()), placeId: PlaceId.parse(placeId) },
     }
     const estimate = CostEstimate.create(input)
     expect(estimate.name).toBe('交通費')
@@ -100,13 +100,13 @@ describe('CostEstimate persistence / Budgeting snapshot', () => {
     const plan = createPlan()
     const estimate = CostEstimateStore.create(plan.id, { name: '予約', amount: money(500), visit_id: plan.visits[0]!.id })
     TravelPlanStore.replacePlan(plan.id, {
-        plan_title:  plan.title,
-        destination: plan.destination,
-        start_date:  plan.start_date,
-        end_date:    plan.end_date,
-        description: null,
-        highlights:  [],
-        visits:      [],
+      plan_title:  plan.title,
+      destination_region_ids: plan.destination_region_ids,
+      start_date:  plan.start_date,
+      end_date:    plan.end_date,
+      description: null,
+      highlights:  [],
+      visits:      [],
     })
     expect(BudgetOverviewProjection.find(plan.id).estimates).toEqual([estimate])
   })

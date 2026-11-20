@@ -6,5 +6,5 @@ import type { TravelPlanVisit } from '~/contexts/TravelPlanner/kernel/TravelPlan
  * Place Kernel の公開 Domain のみを参照し、取得方法・Transport・候補一覧は所有しない。
  */
 export type TravelPlanVisitWithPlace = TravelPlanVisit & {
-    readonly place: Place
+  readonly place: Place
 }

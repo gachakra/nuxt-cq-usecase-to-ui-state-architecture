@@ -1,3 +1,4 @@
+import { TravelPlanInvariantError, TravelPlanInvariantErrorCode } from '../../domain/errors/TravelPlanInvariantError'
 import { TravelPlanVisitRepositoryError, TravelPlanVisitRepositoryErrorCode } from '../../infrastructure/errors/TravelPlanVisitRepositoryError'
 import { UseCaseError } from '~/framework/error/UseCaseError'
 import type { UseCaseErrorOptions } from '~/framework/error/UseCaseErrorOptions'
@@ -7,12 +8,12 @@ import { Errors } from '~/support/Error/Errors'
  * 訪問予定追加の Application failure。重複は成功扱いにせず、各 invocation に失敗を通知する。
  */
 export const TravelPlanVisitAddUseCaseErrorCode = {
-    Duplicate:    'TRAVEL_PLAN_VISIT_DUPLICATE',
-    NotFound:     'TRAVEL_PLAN_VISIT_TARGET_NOT_FOUND',
-    InvalidData:  'INVALID_TRAVEL_PLAN_VISIT_DATA',
-    InvalidInput: 'INVALID_TRAVEL_PLAN_VISIT_INPUT',
-    Unavailable:  'TRAVEL_PLAN_VISIT_UNAVAILABLE',
-    Unexpected:   'TRAVEL_PLAN_VISIT_ADD_UNEXPECTED',
+  Duplicate:    'TRAVEL_PLAN_VISIT_DUPLICATE',
+  NotFound:     'TRAVEL_PLAN_VISIT_TARGET_NOT_FOUND',
+  InvalidData:  'INVALID_TRAVEL_PLAN_VISIT_DATA',
+  InvalidInput: 'INVALID_TRAVEL_PLAN_VISIT_INPUT',
+  Unavailable:  'TRAVEL_PLAN_VISIT_UNAVAILABLE',
+  Unexpected:   'TRAVEL_PLAN_VISIT_ADD_UNEXPECTED',
 } as const
 
 export type TravelPlanVisitAddUseCaseErrorCode = typeof TravelPlanVisitAddUseCaseErrorCode[keyof typeof TravelPlanVisitAddUseCaseErrorCode]
@@ -33,7 +34,11 @@ export class TravelPlanVisitAddUseCaseError extends UseCaseError<TravelPlanVisit
 
     let code: TravelPlanVisitAddUseCaseErrorCode = TravelPlanVisitAddUseCaseErrorCode.Unexpected
     let userMessage = '訪問予定の追加に失敗しました。'
-    if (error instanceof TravelPlanVisitRepositoryError) {
+    if (error instanceof TravelPlanInvariantError && error.code === TravelPlanInvariantErrorCode.InvalidVisitPlace) {
+      code = TravelPlanVisitAddUseCaseErrorCode.InvalidInput
+      userMessage = '追加する場所の指定が正しくありません。'
+    }
+    else if (error instanceof TravelPlanVisitRepositoryError) {
       switch (error.code) {
         case TravelPlanVisitRepositoryErrorCode.Duplicate:
           code = TravelPlanVisitAddUseCaseErrorCode.Duplicate
@@ -59,11 +64,11 @@ export class TravelPlanVisitAddUseCaseError extends UseCaseError<TravelPlanVisit
     }
 
     return new TravelPlanVisitAddUseCaseError({
-        code,
-        userMessage,
-        cause:   error,
-        message: 'Failed to add a travel plan visit.',
-        traceId: Errors.extractTraceId(error),
+      code,
+      userMessage,
+      cause:   error,
+      message: 'Failed to add a travel plan visit.',
+      traceId: Errors.extractTraceId(error),
     })
   }
 }
