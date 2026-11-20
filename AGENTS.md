@@ -21,7 +21,7 @@
 
 **Coordinator は、Agent への委譲・Review / Validation 計画・GitHub 操作の前に `docs/agent/codex-orchestration.md` を明示的に読むこと。** GitHub への書き込みや PR lifecycle / comment / review 操作の前には、この `AGENTS.md` 後半の `GitHub development operations`、`GitHub pull request conversation comments`、`GitHub development task pull request lifecycle`、`GitHub review operations` もファイルから直接確認する。長い初期指示に後半が含まれていると仮定しない。
 
-**通常の実装・修正の開始／中断後の再開前は、Coordinator / Developer / 実装を行うDesignerも `docs/agent/codex-orchestration.md` のCheckout Preflightを確認・適用する。** 実際に作業するCheckoutごとに確認し、**実装開始・再開時の最初のユーザー向け報告では指定フォーマットとタイトル対応状況を開示して初めてPreflight完了**とする。委譲先がユーザーへ直接表示できないClientでは、本人が実測・報告内容を作成し、Coordinatorが実測者・対象Checkout/HEAD・未確認事項を明示してユーザーへ転送・集約してよい。固定SHAの独立Review等の例外と既存Role別のGitHub操作権限を維持する。
+**通常の実装・修正の開始／中断後の再開前は、Coordinator / Developer / 実装を行うDesignerが各自の実際のCheckoutで `docs/agent/codex-orchestration.md` のCheckout Preflightを確認・適用する。** **実装開始・再開時の指定フォーマットとタイトル対応状況のユーザー向け報告はCoordinatorが担当**する。配下のDeveloper / 実装Designerは自身のCheckoutを実測し、Branch / HEAD・未コミット変更・同期状態・別Worktreeの作業先等をCoordinatorへ必要な範囲で共有するが、**サブエージェントごとのユーザー向け定型報告は不要**とする。Coordinatorを介さない独立実装セッションは本人が報告する。固定SHAの独立Review等の例外と既存Role別のGitHub操作権限を維持する。
 
 **チャットタイトル（全Role共通）:** `[Coord]` / `[Dev]` / `[Rev]` / `[Des]` / `[Ana]` / `[Arch]` と対象PR番号・短いTask名を基本とする。複数PRは番号を追記する。利用Clientにタイトル変更機能がある場合のみ適用し、ユーザーが設定したタイトルを勝手に上書きしない。詳細・例外は `docs/agent/codex-orchestration.md`。
 
