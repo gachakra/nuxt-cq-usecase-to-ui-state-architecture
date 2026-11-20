@@ -1,0 +1,212 @@
+{
+  "previousPackageSha": "612899bc338327d3d13547ee735964c0a664a3e3",
+  "validatedPackageSha": "9e4fdde01a012e2393041e0195d3ac5660d00169",
+  "fixedOriginalSha": "6e38007419f992b5f192ee13cdbe6db3e72048cb",
+  "changedFiles": [
+    "docs/next-ui-reference/home-journey/coordination/review-checklist.md",
+    "docs/next-ui-reference/home-journey/coordination/task.md",
+    "docs/next-ui-reference/home-journey/package/states/error.html",
+    "docs/next-ui-reference/home-journey/package/styles/home-journey.css"
+  ],
+  "renderingCssEqualAfterRemovingComments": true,
+  "originalSourceUnchanged": true,
+  "inputs": [
+    {
+      "file": "docs/next-ui-reference/home-journey/package/assets/chichu-art-museum.svg",
+      "previousBlob": "362fb8ada0c1b3b00551f102eca5d18b6583ea4f",
+      "currentBlob": "362fb8ada0c1b3b00551f102eca5d18b6583ea4f",
+      "equal": true
+    },
+    {
+      "file": "docs/next-ui-reference/home-journey/package/assets/dazaifu-tenmangu.svg",
+      "previousBlob": "f071adcee84beebc6b886af7850f67a1cdd9f801",
+      "currentBlob": "f071adcee84beebc6b886af7850f67a1cdd9f801",
+      "equal": true
+    },
+    {
+      "file": "docs/next-ui-reference/home-journey/package/assets/fuji-lake.svg",
+      "previousBlob": "74c3f5f4edc8ca3b8a757bc038e61b52829886a6",
+      "currentBlob": "74c3f5f4edc8ca3b8a757bc038e61b52829886a6",
+      "equal": true
+    },
+    {
+      "file": "docs/next-ui-reference/home-journey/package/assets/fushimi-inari.svg",
+      "previousBlob": "560f2df2cb1752f37bdcc987c076bfbdd4b8f8ab",
+      "currentBlob": "560f2df2cb1752f37bdcc987c076bfbdd4b8f8ab",
+      "equal": true
+    },
+    {
+      "file": "docs/next-ui-reference/home-journey/package/assets/island-sea.svg",
+      "previousBlob": "c467c969165df723c9a93362f639a6addda295d4",
+      "currentBlob": "c467c969165df723c9a93362f639a6addda295d4",
+      "equal": true
+    },
+    {
+      "file": "docs/next-ui-reference/home-journey/package/assets/itsukushima-shrine.svg",
+      "previousBlob": "cb76617339c22f9bda973985612d5c2ae4782918",
+      "currentBlob": "cb76617339c22f9bda973985612d5c2ae4782918",
+      "equal": true
+    },
+    {
+      "file": "docs/next-ui-reference/home-journey/package/assets/journey-landscape.svg",
+      "previousBlob": "dcb030bc545b41b8cf3f75ba512fcdaa3216cfc1",
+      "currentBlob": "dcb030bc545b41b8cf3f75ba512fcdaa3216cfc1",
+      "equal": true
+    },
+    {
+      "file": "docs/next-ui-reference/home-journey/package/assets/kenrokuen.svg",
+      "previousBlob": "cb717e4b11648ece33d28c1e8615cdc272016b26",
+      "currentBlob": "cb717e4b11648ece33d28c1e8615cdc272016b26",
+      "equal": true
+    },
+    {
+      "file": "docs/next-ui-reference/home-journey/package/assets/kiyomizu-dera.svg",
+      "previousBlob": "2fb2788b2f8dcc6d5f855a7dd3bc826356a4dd14",
+      "currentBlob": "2fb2788b2f8dcc6d5f855a7dd3bc826356a4dd14",
+      "equal": true
+    },
+    {
+      "file": "docs/next-ui-reference/home-journey/package/assets/sapporo-odori-park.svg",
+      "previousBlob": "d9a596fe20e798d3f0f95e64336c12b9d31fc8f8",
+      "currentBlob": "d9a596fe20e798d3f0f95e64336c12b9d31fc8f8",
+      "equal": true
+    },
+    {
+      "file": "docs/next-ui-reference/home-journey/package/assets/shuri-castle.svg",
+      "previousBlob": "e8b10c94dc0131632536d16cec249b385892b91c",
+      "currentBlob": "e8b10c94dc0131632536d16cec249b385892b91c",
+      "equal": true
+    },
+    {
+      "file": "docs/next-ui-reference/home-journey/package/behavior.md",
+      "previousBlob": "1e6206956308d4ddc3f40140f1e6e506c6fa93e9",
+      "currentBlob": "1e6206956308d4ddc3f40140f1e6e506c6fa93e9",
+      "equal": true
+    },
+    {
+      "file": "docs/next-ui-reference/home-journey/package/fixtures/place-illustrations.json",
+      "previousBlob": "3d77dc5ab8d8acc0ac93c373b9f9c3cc6fc6c6b4",
+      "currentBlob": "3d77dc5ab8d8acc0ac93c373b9f9c3cc6fc6c6b4",
+      "equal": true
+    },
+    {
+      "file": "docs/next-ui-reference/home-journey/package/fixtures/sample-plans.json",
+      "previousBlob": "fdce8a6601c9260370df4539ba606c9a58f80cfa",
+      "currentBlob": "fdce8a6601c9260370df4539ba606c9a58f80cfa",
+      "equal": true
+    },
+    {
+      "file": "docs/next-ui-reference/home-journey/package/fixtures/scenarios.json",
+      "previousBlob": "1fd37b0be36a593df02ac6e8319ad0872a3848b8",
+      "currentBlob": "1fd37b0be36a593df02ac6e8319ad0872a3848b8",
+      "equal": true
+    },
+    {
+      "file": "docs/next-ui-reference/home-journey/package/index.html",
+      "previousBlob": "ed064cb321379c28aee0e3dee2b796a84eb676aa",
+      "currentBlob": "ed064cb321379c28aee0e3dee2b796a84eb676aa",
+      "equal": true
+    },
+    {
+      "file": "docs/next-ui-reference/home-journey/package/licenses/vue3-toastify-MIT.txt",
+      "previousBlob": "28a6c0ea42b2260cec0e04b4959d2a1f1a4d3dfd",
+      "currentBlob": "28a6c0ea42b2260cec0e04b4959d2a1f1a4d3dfd",
+      "equal": true
+    },
+    {
+      "file": "docs/next-ui-reference/home-journey/package/states/empty.html",
+      "previousBlob": "9c91da76837c166ed3f43d2cc0500132bcd4c0e9",
+      "currentBlob": "9c91da76837c166ed3f43d2cc0500132bcd4c0e9",
+      "equal": true
+    },
+    {
+      "file": "docs/next-ui-reference/home-journey/package/states/error.html",
+      "previousBlob": "e0fa70e223913d7d593af3fde7918aa02772340f",
+      "currentBlob": "973a996b737c71870666c2146188b22fdaf09621",
+      "equal": false
+    },
+    {
+      "file": "docs/next-ui-reference/home-journey/package/states/loading.html",
+      "previousBlob": "a585f9880413b25e225b61c9420a784ea6727550",
+      "currentBlob": "a585f9880413b25e225b61c9420a784ea6727550",
+      "equal": true
+    },
+    {
+      "file": "docs/next-ui-reference/home-journey/package/states/no-eligible.html",
+      "previousBlob": "a25ea06ca82c657594ffe8a7cf191d8e2e0beb51",
+      "currentBlob": "a25ea06ca82c657594ffe8a7cf191d8e2e0beb51",
+      "equal": true
+    },
+    {
+      "file": "docs/next-ui-reference/home-journey/package/styles/home-journey.css",
+      "previousBlob": "dee6e87e957e9b7e23e1c91b56d5f55109a70b49",
+      "currentBlob": "9fe68fc112ea3ea6be397cd66619d7771cb8cb25",
+      "equal": false
+    },
+    {
+      "file": "docs/next-ui-reference/home-journey/package/styles/shared.css",
+      "previousBlob": "d67474594e63e80b063c629624477a931f5ad3ef",
+      "currentBlob": "d67474594e63e80b063c629624477a931f5ad3ef",
+      "equal": true
+    }
+  ],
+  "svg": [
+    {
+      "file": "docs/next-ui-reference/home-journey/package/assets/chichu-art-museum.svg",
+      "sha256": "e5675fce33a4f3cf1863b30bac3c811f0299720c0360c0c157765c033a1c0df3",
+      "equal": true
+    },
+    {
+      "file": "docs/next-ui-reference/home-journey/package/assets/dazaifu-tenmangu.svg",
+      "sha256": "c29c350d14a8ae77ea57c08eec4995b28476107092a33df3213bfb17bf223c61",
+      "equal": true
+    },
+    {
+      "file": "docs/next-ui-reference/home-journey/package/assets/fuji-lake.svg",
+      "sha256": "a361be33c78eb3753dcb3b39796307d347ce330414f75fe51adf0a7f39027391",
+      "equal": true
+    },
+    {
+      "file": "docs/next-ui-reference/home-journey/package/assets/fushimi-inari.svg",
+      "sha256": "8df52dbbf605c896afe7b4f86820227699af9707ae257d84c7ace98b45ad08c9",
+      "equal": true
+    },
+    {
+      "file": "docs/next-ui-reference/home-journey/package/assets/island-sea.svg",
+      "sha256": "6459b80da5b2b52c0cbe59a244c7a6f123553c5539f333e8e5e08509b6f380c2",
+      "equal": true
+    },
+    {
+      "file": "docs/next-ui-reference/home-journey/package/assets/itsukushima-shrine.svg",
+      "sha256": "7eccb925df337ea49460247f0c145cc88bfb3e19364a4ad5e57da02ea859ac97",
+      "equal": true
+    },
+    {
+      "file": "docs/next-ui-reference/home-journey/package/assets/journey-landscape.svg",
+      "sha256": "b0ae5bd7447faf35d25ebc026b587b9c19c2425f5e5735b6c530f2f4117c342f",
+      "equal": true
+    },
+    {
+      "file": "docs/next-ui-reference/home-journey/package/assets/kenrokuen.svg",
+      "sha256": "0bcb261881105c79af971edca1f703dcee3d2234b97f9d14731beae239e97076",
+      "equal": true
+    },
+    {
+      "file": "docs/next-ui-reference/home-journey/package/assets/kiyomizu-dera.svg",
+      "sha256": "c67cce76e114ea45925029553928eca577b5f3cd93185e54b62814de1c39c39f",
+      "equal": true
+    },
+    {
+      "file": "docs/next-ui-reference/home-journey/package/assets/sapporo-odori-park.svg",
+      "sha256": "29bd120a6e2d51352fad6e7bcc098db96aa74b42ce441940231cb3c344525862",
+      "equal": true
+    },
+    {
+      "file": "docs/next-ui-reference/home-journey/package/assets/shuri-castle.svg",
+      "sha256": "e0d3ee2946cfbad38545efbe679afd5aa557e57d616f9647f3edfe47ab644148",
+      "equal": true
+    }
+  ],
+  "licenseEqual": true,
+  "reuseDecision": "Replace all 8 Error captures. Reuse 36 other captures after dependency equality checks. Previous behavior checks are reused only where source and behavior contracts are unchanged."
+}

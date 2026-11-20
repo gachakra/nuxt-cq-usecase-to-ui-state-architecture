@@ -1,0 +1,80 @@
+{
+  "svg": [
+    {
+      "file": "docs/next-ui-reference/home-journey/package/assets/chichu-art-museum.svg",
+      "source": "app/ui/assets/illustrations/chichu-art-museum.svg",
+      "equal": true,
+      "sha256": "e5675fce33a4f3cf1863b30bac3c811f0299720c0360c0c157765c033a1c0df3"
+    },
+    {
+      "file": "docs/next-ui-reference/home-journey/package/assets/dazaifu-tenmangu.svg",
+      "source": "app/ui/assets/illustrations/dazaifu-tenmangu.svg",
+      "equal": true,
+      "sha256": "c29c350d14a8ae77ea57c08eec4995b28476107092a33df3213bfb17bf223c61"
+    },
+    {
+      "file": "docs/next-ui-reference/home-journey/package/assets/fuji-lake.svg",
+      "source": "app/ui/assets/illustrations/fuji-lake.svg",
+      "equal": true,
+      "sha256": "a361be33c78eb3753dcb3b39796307d347ce330414f75fe51adf0a7f39027391"
+    },
+    {
+      "file": "docs/next-ui-reference/home-journey/package/assets/fushimi-inari.svg",
+      "source": "app/ui/assets/illustrations/fushimi-inari.svg",
+      "equal": true,
+      "sha256": "8df52dbbf605c896afe7b4f86820227699af9707ae257d84c7ace98b45ad08c9"
+    },
+    {
+      "file": "docs/next-ui-reference/home-journey/package/assets/island-sea.svg",
+      "source": "app/ui/assets/illustrations/island-sea.svg",
+      "equal": true,
+      "sha256": "6459b80da5b2b52c0cbe59a244c7a6f123553c5539f333e8e5e08509b6f380c2"
+    },
+    {
+      "file": "docs/next-ui-reference/home-journey/package/assets/itsukushima-shrine.svg",
+      "source": "app/ui/assets/illustrations/itsukushima-shrine.svg",
+      "equal": true,
+      "sha256": "7eccb925df337ea49460247f0c145cc88bfb3e19364a4ad5e57da02ea859ac97"
+    },
+    {
+      "file": "docs/next-ui-reference/home-journey/package/assets/journey-landscape.svg",
+      "source": "app/ui/assets/illustrations/journey-landscape.svg",
+      "equal": true,
+      "sha256": "b0ae5bd7447faf35d25ebc026b587b9c19c2425f5e5735b6c530f2f4117c342f"
+    },
+    {
+      "file": "docs/next-ui-reference/home-journey/package/assets/kenrokuen.svg",
+      "source": "app/ui/assets/illustrations/kenrokuen.svg",
+      "equal": true,
+      "sha256": "0bcb261881105c79af971edca1f703dcee3d2234b97f9d14731beae239e97076"
+    },
+    {
+      "file": "docs/next-ui-reference/home-journey/package/assets/kiyomizu-dera.svg",
+      "source": "app/ui/assets/illustrations/kiyomizu-dera.svg",
+      "equal": true,
+      "sha256": "c67cce76e114ea45925029553928eca577b5f3cd93185e54b62814de1c39c39f"
+    },
+    {
+      "file": "docs/next-ui-reference/home-journey/package/assets/sapporo-odori-park.svg",
+      "source": "app/ui/assets/illustrations/sapporo-odori-park.svg",
+      "equal": true,
+      "sha256": "29bd120a6e2d51352fad6e7bcc098db96aa74b42ce441940231cb3c344525862"
+    },
+    {
+      "file": "docs/next-ui-reference/home-journey/package/assets/shuri-castle.svg",
+      "source": "app/ui/assets/illustrations/shuri-castle.svg",
+      "equal": true,
+      "sha256": "e0d3ee2946cfbad38545efbe679afd5aa557e57d616f9647f3edfe47ab644148"
+    }
+  ],
+  "licenses": [
+    {
+      "file": "docs/next-ui-reference/home-journey/package/licenses/vue3-toastify-MIT.txt",
+      "matchingInstalledLicense": [
+        "node_modules/vue3-toastify/LICENSE"
+      ],
+      "sha256": "7cb8f8e3aa2fab9a271b2609051dd214231f4e727dfe949f59444e7dd9e164a1"
+    }
+  ],
+  "sourceChangedSinceFixedBase": []
+}

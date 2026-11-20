@@ -1,0 +1,1699 @@
+{
+  "reviewedSha": "9e4fdde01a012e2393041e0195d3ac5660d00169",
+  "originalSha": "6e38007419f992b5f192ee13cdbe6db3e72048cb",
+  "startedAt": "2026-11-20T13:45:36.896Z",
+  "browser": "157.0.8103.79",
+  "playwright": "1.65.1",
+  "captures": [
+    {
+      "file": "package/screenshots/static-error-desktop-1440.png",
+      "kind": "static",
+      "state": "error",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "mode": "full page",
+      "capturedAt": "2026-11-20T13:45:41.717Z",
+      "width": 1440,
+      "height": 1000,
+      "sha256": "b0bf3908efdf68497cfbae5eef8619dddc626056801ea34a13d8e1f82f48fcaa",
+      "scenarioDate": "2026-10-12",
+      "capturedPackageSha": "9e4fdde01a012e2393041e0195d3ac5660d00169"
+    },
+    {
+      "file": "coordination/evidence/original-error-desktop-1440.png",
+      "kind": "original",
+      "state": "error",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "mode": "full page",
+      "capturedAt": "2026-11-20T13:45:41.837Z",
+      "width": 1440,
+      "height": 1799,
+      "sha256": "373ede3ef17631697c7cb924a9c19441d4daf339a62e8499187c826def4518dc",
+      "scenarioDate": "2026-10-12",
+      "capturedPackageSha": "9e4fdde01a012e2393041e0195d3ac5660d00169"
+    },
+    {
+      "file": "package/screenshots/static-error-desktop-1440-section.png",
+      "kind": "static",
+      "state": "error",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "mode": "element: .home-journey",
+      "capturedAt": "2026-11-20T13:45:41.929Z",
+      "width": 1112,
+      "height": 289,
+      "sha256": "75f919bc5ee590627644a3f1fae4d25d92e58ae06574f285f609fe99c1f5b6da",
+      "scenarioDate": "2026-10-12",
+      "capturedPackageSha": "9e4fdde01a012e2393041e0195d3ac5660d00169"
+    },
+    {
+      "file": "coordination/evidence/original-error-desktop-1440-section.png",
+      "kind": "original",
+      "state": "error",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "mode": "element: .home-journey",
+      "capturedAt": "2026-11-20T13:45:42.036Z",
+      "width": 1112,
+      "height": 290,
+      "sha256": "3ff8d7438a8e1974b48e01dd65100a528847ca699a7e1d2f917c9743fa6660b5",
+      "scenarioDate": "2026-10-12",
+      "capturedPackageSha": "9e4fdde01a012e2393041e0195d3ac5660d00169"
+    },
+    {
+      "file": "package/screenshots/static-error-mobile-390.png",
+      "kind": "static",
+      "state": "error",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "mode": "full page",
+      "capturedAt": "2026-11-20T13:45:49.887Z",
+      "width": 390,
+      "height": 844,
+      "sha256": "a44ca2970795e77e28b8d28842c74de7fac159910a44d07d4714c2555894d049",
+      "scenarioDate": "2026-10-12",
+      "capturedPackageSha": "9e4fdde01a012e2393041e0195d3ac5660d00169"
+    },
+    {
+      "file": "coordination/evidence/original-error-mobile-390.png",
+      "kind": "original",
+      "state": "error",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "mode": "full page",
+      "capturedAt": "2026-11-20T13:45:49.985Z",
+      "width": 390,
+      "height": 1991,
+      "sha256": "6981128d663ed6f8d0915d2bddec40709761966bc149b5c0d6abc35f02dd262e",
+      "scenarioDate": "2026-10-12",
+      "capturedPackageSha": "9e4fdde01a012e2393041e0195d3ac5660d00169"
+    },
+    {
+      "file": "package/screenshots/static-error-mobile-390-section.png",
+      "kind": "static",
+      "state": "error",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "mode": "element: .home-journey",
+      "capturedAt": "2026-11-20T13:45:50.084Z",
+      "width": 326,
+      "height": 245,
+      "sha256": "2cc912ad20a7c42ecda092899412b5af97bd80e442cb16ae42a849937a35273e",
+      "scenarioDate": "2026-10-12",
+      "capturedPackageSha": "9e4fdde01a012e2393041e0195d3ac5660d00169"
+    },
+    {
+      "file": "coordination/evidence/original-error-mobile-390-section.png",
+      "kind": "original",
+      "state": "error",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "mode": "element: .home-journey",
+      "capturedAt": "2026-11-20T13:45:50.165Z",
+      "width": 326,
+      "height": 246,
+      "sha256": "f1d4efa130041bf427d96094180abde45ad00d79233851b38d654f272b65813a",
+      "scenarioDate": "2026-10-12",
+      "capturedPackageSha": "9e4fdde01a012e2393041e0195d3ac5660d00169"
+    }
+  ],
+  "viewports": [
+    {
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "static": {
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "scrollX": 0,
+        "scrollY": 0,
+        "scrollWidth": 1440,
+        "elements": {
+          "section": {
+            "rect": {
+              "x": 164,
+              "y": 241,
+              "width": 1112,
+              "height": 288.5
+            },
+            "text": "旅のつづき\n        \n        \n          旅行プランの読み込みに失敗しました。\n          再試行\n        \n        \n          すべてのプランを見る",
+            "tag": "SECTION",
+            "ariaLabel": null,
+            "role": null,
+            "style": {
+              "fontFamily": "\"DM Sans\", \"Hiragino Kaku Gothic ProN\", sans-serif",
+              "fontSize": "16px",
+              "fontWeight": "400",
+              "lineHeight": "normal",
+              "color": "rgb(33, 49, 43)",
+              "backgroundColor": "rgba(0, 0, 0, 0)",
+              "borderColor": "rgba(33, 49, 43, 0.16) rgb(33, 49, 43) rgb(33, 49, 43)",
+              "borderWidth": "1px 0px 0px",
+              "borderRadius": "0px",
+              "display": "block",
+              "padding": "48px 0px 0px",
+              "gap": "normal",
+              "opacity": "1",
+              "outline": "rgb(33, 49, 43) none 3px",
+              "outlineOffset": "0px"
+            },
+            "paths": []
+          },
+          "heading": {
+            "rect": {
+              "x": 181,
+              "y": 290,
+              "width": 200,
+              "height": 57
+            },
+            "text": "旅のつづき",
+            "tag": "H2",
+            "ariaLabel": null,
+            "role": null,
+            "style": {
+              "fontFamily": "\"Noto Serif JP\", serif",
+              "fontSize": "40px",
+              "fontWeight": "500",
+              "lineHeight": "normal",
+              "color": "rgb(33, 49, 43)",
+              "backgroundColor": "rgba(0, 0, 0, 0)",
+              "borderColor": "rgb(33, 49, 43)",
+              "borderWidth": "0px",
+              "borderRadius": "0px",
+              "display": "block",
+              "padding": "0px",
+              "gap": "normal",
+              "opacity": "1",
+              "outline": "rgb(33, 49, 43) none 3px",
+              "outlineOffset": "0px"
+            },
+            "paths": []
+          },
+          "alert": {
+            "rect": {
+              "x": 164,
+              "y": 365,
+              "width": 1112,
+              "height": 102.5
+            },
+            "text": "旅行プランの読み込みに失敗しました。\n          再試行",
+            "tag": "DIV",
+            "ariaLabel": null,
+            "role": null,
+            "style": {
+              "fontFamily": "\"DM Sans\", \"Hiragino Kaku Gothic ProN\", sans-serif",
+              "fontSize": "13.44px",
+              "fontWeight": "400",
+              "lineHeight": "21.504px",
+              "color": "rgb(141, 63, 43)",
+              "backgroundColor": "rgba(216, 115, 86, 0.1)",
+              "borderColor": "rgb(141, 63, 43)",
+              "borderWidth": "0px",
+              "borderRadius": "10px",
+              "display": "flex",
+              "padding": "12px 14px",
+              "gap": "8px",
+              "opacity": "1",
+              "outline": "rgb(141, 63, 43) none 3px",
+              "outlineOffset": "0px"
+            },
+            "paths": []
+          },
+          "retry": {
+            "rect": {
+              "x": 178,
+              "y": 406.5,
+              "width": 77.375,
+              "height": 49
+            },
+            "text": "再試行",
+            "tag": "BUTTON",
+            "ariaLabel": null,
+            "role": null,
+            "style": {
+              "fontFamily": "\"DM Sans\", \"Hiragino Kaku Gothic ProN\", sans-serif",
+              "fontSize": "13.12px",
+              "fontWeight": "600",
+              "lineHeight": "20.992px",
+              "color": "rgb(95, 107, 101)",
+              "backgroundColor": "rgb(251, 249, 243)",
+              "borderColor": "rgba(33, 49, 43, 0.16)",
+              "borderWidth": "1px",
+              "borderRadius": "10px",
+              "display": "flex",
+              "padding": "13px 18px",
+              "gap": "8px",
+              "opacity": "1",
+              "outline": "rgb(95, 107, 101) none 3px",
+              "outlineOffset": "0px"
+            },
+            "paths": []
+          },
+          "allLink": {
+            "rect": {
+              "x": 637.265625,
+              "y": 485.5,
+              "width": 165.46875,
+              "height": 44
+            },
+            "text": "すべてのプランを見る",
+            "tag": "A",
+            "ariaLabel": null,
+            "role": null,
+            "style": {
+              "fontFamily": "\"DM Sans\", \"Hiragino Kaku Gothic ProN\", sans-serif",
+              "fontSize": "13.44px",
+              "fontWeight": "600",
+              "lineHeight": "18.144px",
+              "color": "rgb(95, 107, 101)",
+              "backgroundColor": "rgb(251, 249, 243)",
+              "borderColor": "rgba(33, 49, 43, 0.16)",
+              "borderWidth": "1px",
+              "borderRadius": "10px",
+              "display": "flex",
+              "padding": "10px 15px",
+              "gap": "10px",
+              "opacity": "1",
+              "outline": "rgb(95, 107, 101) none 3px",
+              "outlineOffset": "0px"
+            },
+            "paths": []
+          },
+          "toast": {
+            "rect": {
+              "x": 1108,
+              "y": 20,
+              "width": 312,
+              "height": 100
+            },
+            "text": "現在、一覧を読み込めません。少し時間をおいてお試しください。",
+            "tag": "DIV",
+            "ariaLabel": null,
+            "role": "alert",
+            "style": {
+              "fontFamily": "sans-serif",
+              "fontSize": "16px",
+              "fontWeight": "400",
+              "lineHeight": "normal",
+              "color": "rgb(117, 117, 117)",
+              "backgroundColor": "rgb(255, 255, 255)",
+              "borderColor": "rgb(117, 117, 117)",
+              "borderWidth": "0px",
+              "borderRadius": "4px",
+              "display": "flex",
+              "padding": "8px",
+              "gap": "normal",
+              "opacity": "1",
+              "outline": "rgb(117, 117, 117) none 3px",
+              "outlineOffset": "0px"
+            },
+            "paths": [
+              "M11.983 0a12.206 12.206 0 00-8.51 3.653A11.8 11.8 0 000 12.207 11.779 11.779 0 0011.8 24h.214A12.111 12.111 0 0024 11.791 11.766 11.766 0 0011.983 0zM10.5 16.542a1.476 1.476 0 011.449-1.53h.027a1.527 1.527 0 011.523 1.47 1.475 1.475 0 01-1.449 1.53h-.027a1.529 1.529 0 01-1.523-1.47zM11 12.5v-6a1 1 0 012 0v6a1 1 0 11-2 0z",
+              "M7.71 8.23l3.75 3.75-1.48 1.48-3.75-3.75-3.75 3.75L1 11.98l3.75-3.75L1 4.48 2.48 3l3.75 3.75L9.98 3l1.48 1.48-3.75 3.75z"
+            ]
+          },
+          "body": {
+            "rect": {
+              "x": 1116,
+              "y": 28,
+              "width": 252,
+              "height": 84
+            },
+            "text": "現在、一覧を読み込めません。少し時間をおいてお試しください。",
+            "tag": "DIV",
+            "ariaLabel": null,
+            "role": null,
+            "style": {
+              "fontFamily": "sans-serif",
+              "fontSize": "16px",
+              "fontWeight": "400",
+              "lineHeight": "normal",
+              "color": "rgb(117, 117, 117)",
+              "backgroundColor": "rgba(0, 0, 0, 0)",
+              "borderColor": "rgb(117, 117, 117)",
+              "borderWidth": "0px",
+              "borderRadius": "0px",
+              "display": "flex",
+              "padding": "6px",
+              "gap": "normal",
+              "opacity": "1",
+              "outline": "rgb(117, 117, 117) none 3px",
+              "outlineOffset": "0px"
+            },
+            "paths": [
+              "M11.983 0a12.206 12.206 0 00-8.51 3.653A11.8 11.8 0 000 12.207 11.779 11.779 0 0011.8 24h.214A12.111 12.111 0 0024 11.791 11.766 11.766 0 0011.983 0zM10.5 16.542a1.476 1.476 0 011.449-1.53h.027a1.527 1.527 0 011.523 1.47 1.475 1.475 0 01-1.449 1.53h-.027a1.529 1.529 0 01-1.523-1.47zM11 12.5v-6a1 1 0 012 0v6a1 1 0 11-2 0z"
+            ]
+          },
+          "message": {
+            "rect": {
+              "x": 1152,
+              "y": 34,
+              "width": 210,
+              "height": 72
+            },
+            "text": "現在、一覧を読み込めません。少し時間をおいてお試しください。",
+            "tag": "DIV",
+            "ariaLabel": null,
+            "role": null,
+            "style": {
+              "fontFamily": "sans-serif",
+              "fontSize": "16px",
+              "fontWeight": "400",
+              "lineHeight": "normal",
+              "color": "rgb(117, 117, 117)",
+              "backgroundColor": "rgba(0, 0, 0, 0)",
+              "borderColor": "rgb(117, 117, 117)",
+              "borderWidth": "0px",
+              "borderRadius": "0px",
+              "display": "block",
+              "padding": "0px",
+              "gap": "normal",
+              "opacity": "1",
+              "outline": "rgb(117, 117, 117) none 3px",
+              "outlineOffset": "0px"
+            },
+            "paths": []
+          },
+          "close": {
+            "rect": {
+              "x": 1368,
+              "y": 28,
+              "width": 44,
+              "height": 44
+            },
+            "text": "",
+            "tag": "BUTTON",
+            "ariaLabel": "通知を閉じる",
+            "role": null,
+            "style": {
+              "fontFamily": "sans-serif",
+              "fontSize": "16px",
+              "fontWeight": "400",
+              "lineHeight": "normal",
+              "color": "rgb(0, 0, 0)",
+              "backgroundColor": "rgba(0, 0, 0, 0)",
+              "borderColor": "rgb(0, 0, 0)",
+              "borderWidth": "0px",
+              "borderRadius": "8px",
+              "display": "grid",
+              "padding": "0px",
+              "gap": "normal",
+              "opacity": "0.3",
+              "outline": "rgb(0, 0, 0) none 3px",
+              "outlineOffset": "0px"
+            },
+            "paths": [
+              "M7.71 8.23l3.75 3.75-1.48 1.48-3.75-3.75-3.75 3.75L1 11.98l3.75-3.75L1 4.48 2.48 3l3.75 3.75L9.98 3l1.48 1.48-3.75 3.75z"
+            ]
+          },
+          "closeSvg": {
+            "rect": {
+              "x": 1383,
+              "y": 42,
+              "width": 14,
+              "height": 16
+            },
+            "text": "",
+            "tag": "svg",
+            "ariaLabel": null,
+            "role": null,
+            "style": {
+              "fontFamily": "sans-serif",
+              "fontSize": "16px",
+              "fontWeight": "400",
+              "lineHeight": "normal",
+              "color": "rgb(0, 0, 0)",
+              "backgroundColor": "rgba(0, 0, 0, 0)",
+              "borderColor": "rgb(0, 0, 0)",
+              "borderWidth": "0px",
+              "borderRadius": "0px",
+              "display": "block",
+              "padding": "0px",
+              "gap": "normal",
+              "opacity": "1",
+              "outline": "rgb(0, 0, 0) none 3px",
+              "outlineOffset": "0px"
+            },
+            "paths": [
+              "M7.71 8.23l3.75 3.75-1.48 1.48-3.75-3.75-3.75 3.75L1 11.98l3.75-3.75L1 4.48 2.48 3l3.75 3.75L9.98 3l1.48 1.48-3.75 3.75z"
+            ]
+          },
+          "icon": {
+            "rect": {
+              "x": 1122,
+              "y": 60,
+              "width": 20,
+              "height": 20
+            },
+            "text": "",
+            "tag": "SPAN",
+            "ariaLabel": null,
+            "role": null,
+            "style": {
+              "fontFamily": "sans-serif",
+              "fontSize": "16px",
+              "fontWeight": "400",
+              "lineHeight": "normal",
+              "color": "rgb(117, 117, 117)",
+              "backgroundColor": "rgba(0, 0, 0, 0)",
+              "borderColor": "rgb(117, 117, 117)",
+              "borderWidth": "0px",
+              "borderRadius": "0px",
+              "display": "flex",
+              "padding": "0px",
+              "gap": "normal",
+              "opacity": "1",
+              "outline": "rgb(117, 117, 117) none 3px",
+              "outlineOffset": "0px"
+            },
+            "paths": [
+              "M11.983 0a12.206 12.206 0 00-8.51 3.653A11.8 11.8 0 000 12.207 11.779 11.779 0 0011.8 24h.214A12.111 12.111 0 0024 11.791 11.766 11.766 0 0011.983 0zM10.5 16.542a1.476 1.476 0 011.449-1.53h.027a1.527 1.527 0 011.523 1.47 1.475 1.475 0 01-1.449 1.53h-.027a1.529 1.529 0 01-1.523-1.47zM11 12.5v-6a1 1 0 012 0v6a1 1 0 11-2 0z"
+            ]
+          }
+        }
+      },
+      "original": {
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "scrollX": 0,
+        "scrollY": 0,
+        "scrollWidth": 1440,
+        "elements": {
+          "section": {
+            "rect": {
+              "x": 164,
+              "y": 1107.796875,
+              "width": 1112,
+              "height": 288.5
+            },
+            "text": "旅のつづき旅行プランの読み込みに失敗しました。 再試行  すべてのプランを見る",
+            "tag": "SECTION",
+            "ariaLabel": null,
+            "role": null,
+            "style": {
+              "fontFamily": "\"DM Sans\", \"Hiragino Kaku Gothic ProN\", sans-serif",
+              "fontSize": "16px",
+              "fontWeight": "400",
+              "lineHeight": "normal",
+              "color": "rgb(33, 49, 43)",
+              "backgroundColor": "rgba(0, 0, 0, 0)",
+              "borderColor": "rgba(33, 49, 43, 0.16) rgb(33, 49, 43) rgb(33, 49, 43)",
+              "borderWidth": "1px 0px 0px",
+              "borderRadius": "0px",
+              "display": "block",
+              "padding": "48px 0px 0px",
+              "gap": "normal",
+              "opacity": "1",
+              "outline": "rgb(33, 49, 43) none 3px",
+              "outlineOffset": "0px"
+            },
+            "paths": []
+          },
+          "heading": {
+            "rect": {
+              "x": 181,
+              "y": 1156.796875,
+              "width": 200,
+              "height": 57
+            },
+            "text": "旅のつづき",
+            "tag": "H2",
+            "ariaLabel": null,
+            "role": null,
+            "style": {
+              "fontFamily": "\"Noto Serif JP\", serif",
+              "fontSize": "40px",
+              "fontWeight": "500",
+              "lineHeight": "normal",
+              "color": "rgb(33, 49, 43)",
+              "backgroundColor": "rgba(0, 0, 0, 0)",
+              "borderColor": "rgb(33, 49, 43)",
+              "borderWidth": "0px",
+              "borderRadius": "0px",
+              "display": "block",
+              "padding": "0px",
+              "gap": "normal",
+              "opacity": "1",
+              "outline": "rgb(33, 49, 43) none 3px",
+              "outlineOffset": "0px"
+            },
+            "paths": []
+          },
+          "alert": {
+            "rect": {
+              "x": 164,
+              "y": 1231.796875,
+              "width": 1112,
+              "height": 102.5
+            },
+            "text": "旅行プランの読み込みに失敗しました。 再試行",
+            "tag": "DIV",
+            "ariaLabel": null,
+            "role": null,
+            "style": {
+              "fontFamily": "\"DM Sans\", \"Hiragino Kaku Gothic ProN\", sans-serif",
+              "fontSize": "13.44px",
+              "fontWeight": "400",
+              "lineHeight": "21.504px",
+              "color": "rgb(141, 63, 43)",
+              "backgroundColor": "rgba(216, 115, 86, 0.1)",
+              "borderColor": "rgb(141, 63, 43)",
+              "borderWidth": "0px",
+              "borderRadius": "10px",
+              "display": "flex",
+              "padding": "12px 14px",
+              "gap": "8px",
+              "opacity": "1",
+              "outline": "rgb(141, 63, 43) none 3px",
+              "outlineOffset": "0px"
+            },
+            "paths": []
+          },
+          "retry": {
+            "rect": {
+              "x": 178,
+              "y": 1273.296875,
+              "width": 77.375,
+              "height": 49
+            },
+            "text": "再試行",
+            "tag": "BUTTON",
+            "ariaLabel": null,
+            "role": null,
+            "style": {
+              "fontFamily": "\"DM Sans\", \"Hiragino Kaku Gothic ProN\", sans-serif",
+              "fontSize": "13.12px",
+              "fontWeight": "600",
+              "lineHeight": "20.992px",
+              "color": "rgb(95, 107, 101)",
+              "backgroundColor": "rgb(251, 249, 243)",
+              "borderColor": "rgba(33, 49, 43, 0.16)",
+              "borderWidth": "1px",
+              "borderRadius": "10px",
+              "display": "flex",
+              "padding": "13px 18px",
+              "gap": "8px",
+              "opacity": "1",
+              "outline": "rgb(95, 107, 101) none 3px",
+              "outlineOffset": "0px"
+            },
+            "paths": []
+          },
+          "allLink": {
+            "rect": {
+              "x": 637.265625,
+              "y": 1352.296875,
+              "width": 165.46875,
+              "height": 44
+            },
+            "text": "すべてのプランを見る",
+            "tag": "A",
+            "ariaLabel": null,
+            "role": null,
+            "style": {
+              "fontFamily": "\"DM Sans\", \"Hiragino Kaku Gothic ProN\", sans-serif",
+              "fontSize": "13.44px",
+              "fontWeight": "600",
+              "lineHeight": "18.144px",
+              "color": "rgb(95, 107, 101)",
+              "backgroundColor": "rgb(251, 249, 243)",
+              "borderColor": "rgba(33, 49, 43, 0.16)",
+              "borderWidth": "1px",
+              "borderRadius": "10px",
+              "display": "flex",
+              "padding": "10px 15px",
+              "gap": "10px",
+              "opacity": "1",
+              "outline": "rgb(95, 107, 101) none 3px",
+              "outlineOffset": "0px"
+            },
+            "paths": []
+          },
+          "toast": {
+            "rect": {
+              "x": 1108,
+              "y": 20,
+              "width": 312,
+              "height": 100
+            },
+            "text": "現在、一覧を読み込めません。少し時間をおいてお試しください。",
+            "tag": "DIV",
+            "ariaLabel": null,
+            "role": null,
+            "style": {
+              "fontFamily": "sans-serif",
+              "fontSize": "16px",
+              "fontWeight": "400",
+              "lineHeight": "normal",
+              "color": "rgb(117, 117, 117)",
+              "backgroundColor": "rgb(255, 255, 255)",
+              "borderColor": "rgb(117, 117, 117)",
+              "borderWidth": "0px",
+              "borderRadius": "4px",
+              "display": "flex",
+              "padding": "8px",
+              "gap": "normal",
+              "opacity": "1",
+              "outline": "rgb(117, 117, 117) none 3px",
+              "outlineOffset": "0px"
+            },
+            "paths": [
+              "M11.983 0a12.206 12.206 0 00-8.51 3.653A11.8 11.8 0 000 12.207 11.779 11.779 0 0011.8 24h.214A12.111 12.111 0 0024 11.791 11.766 11.766 0 0011.983 0zM10.5 16.542a1.476 1.476 0 011.449-1.53h.027a1.527 1.527 0 011.523 1.47 1.475 1.475 0 01-1.449 1.53h-.027a1.529 1.529 0 01-1.523-1.47zM11 12.5v-6a1 1 0 012 0v6a1 1 0 11-2 0z",
+              "M7.71 8.23l3.75 3.75-1.48 1.48-3.75-3.75-3.75 3.75L1 11.98l3.75-3.75L1 4.48 2.48 3l3.75 3.75L9.98 3l1.48 1.48-3.75 3.75z"
+            ]
+          },
+          "body": {
+            "rect": {
+              "x": 1116,
+              "y": 28,
+              "width": 252,
+              "height": 84
+            },
+            "text": "現在、一覧を読み込めません。少し時間をおいてお試しください。",
+            "tag": "DIV",
+            "ariaLabel": null,
+            "role": "alert",
+            "style": {
+              "fontFamily": "sans-serif",
+              "fontSize": "16px",
+              "fontWeight": "400",
+              "lineHeight": "normal",
+              "color": "rgb(117, 117, 117)",
+              "backgroundColor": "rgba(0, 0, 0, 0)",
+              "borderColor": "rgb(117, 117, 117)",
+              "borderWidth": "0px",
+              "borderRadius": "0px",
+              "display": "flex",
+              "padding": "6px",
+              "gap": "normal",
+              "opacity": "1",
+              "outline": "rgb(117, 117, 117) none 3px",
+              "outlineOffset": "0px"
+            },
+            "paths": [
+              "M11.983 0a12.206 12.206 0 00-8.51 3.653A11.8 11.8 0 000 12.207 11.779 11.779 0 0011.8 24h.214A12.111 12.111 0 0024 11.791 11.766 11.766 0 0011.983 0zM10.5 16.542a1.476 1.476 0 011.449-1.53h.027a1.527 1.527 0 011.523 1.47 1.475 1.475 0 01-1.449 1.53h-.027a1.529 1.529 0 01-1.523-1.47zM11 12.5v-6a1 1 0 012 0v6a1 1 0 11-2 0z"
+            ]
+          },
+          "message": {
+            "rect": {
+              "x": 1152,
+              "y": 34,
+              "width": 210,
+              "height": 72
+            },
+            "text": "現在、一覧を読み込めません。少し時間をおいてお試しください。",
+            "tag": "DIV",
+            "ariaLabel": null,
+            "role": null,
+            "style": {
+              "fontFamily": "sans-serif",
+              "fontSize": "16px",
+              "fontWeight": "400",
+              "lineHeight": "normal",
+              "color": "rgb(117, 117, 117)",
+              "backgroundColor": "rgba(0, 0, 0, 0)",
+              "borderColor": "rgb(117, 117, 117)",
+              "borderWidth": "0px",
+              "borderRadius": "0px",
+              "display": "block",
+              "padding": "0px",
+              "gap": "normal",
+              "opacity": "1",
+              "outline": "rgb(117, 117, 117) none 3px",
+              "outlineOffset": "0px"
+            },
+            "paths": []
+          },
+          "close": {
+            "rect": {
+              "x": 1368,
+              "y": 28,
+              "width": 44,
+              "height": 44
+            },
+            "text": "",
+            "tag": "BUTTON",
+            "ariaLabel": "close",
+            "role": null,
+            "style": {
+              "fontFamily": "sans-serif",
+              "fontSize": "16px",
+              "fontWeight": "400",
+              "lineHeight": "normal",
+              "color": "rgb(0, 0, 0)",
+              "backgroundColor": "rgba(0, 0, 0, 0)",
+              "borderColor": "rgb(0, 0, 0)",
+              "borderWidth": "0px",
+              "borderRadius": "8px",
+              "display": "grid",
+              "padding": "0px",
+              "gap": "normal",
+              "opacity": "0.3",
+              "outline": "rgb(0, 0, 0) none 3px",
+              "outlineOffset": "0px"
+            },
+            "paths": [
+              "M7.71 8.23l3.75 3.75-1.48 1.48-3.75-3.75-3.75 3.75L1 11.98l3.75-3.75L1 4.48 2.48 3l3.75 3.75L9.98 3l1.48 1.48-3.75 3.75z"
+            ]
+          },
+          "closeSvg": {
+            "rect": {
+              "x": 1383,
+              "y": 42,
+              "width": 14,
+              "height": 16
+            },
+            "text": "",
+            "tag": "svg",
+            "ariaLabel": null,
+            "role": null,
+            "style": {
+              "fontFamily": "sans-serif",
+              "fontSize": "16px",
+              "fontWeight": "400",
+              "lineHeight": "normal",
+              "color": "rgb(0, 0, 0)",
+              "backgroundColor": "rgba(0, 0, 0, 0)",
+              "borderColor": "rgb(0, 0, 0)",
+              "borderWidth": "0px",
+              "borderRadius": "0px",
+              "display": "block",
+              "padding": "0px",
+              "gap": "normal",
+              "opacity": "1",
+              "outline": "rgb(0, 0, 0) none 3px",
+              "outlineOffset": "0px"
+            },
+            "paths": [
+              "M7.71 8.23l3.75 3.75-1.48 1.48-3.75-3.75-3.75 3.75L1 11.98l3.75-3.75L1 4.48 2.48 3l3.75 3.75L9.98 3l1.48 1.48-3.75 3.75z"
+            ]
+          },
+          "icon": {
+            "rect": {
+              "x": 1122,
+              "y": 60,
+              "width": 20,
+              "height": 20
+            },
+            "text": "",
+            "tag": "DIV",
+            "ariaLabel": null,
+            "role": null,
+            "style": {
+              "fontFamily": "sans-serif",
+              "fontSize": "16px",
+              "fontWeight": "400",
+              "lineHeight": "normal",
+              "color": "rgb(117, 117, 117)",
+              "backgroundColor": "rgba(0, 0, 0, 0)",
+              "borderColor": "rgb(117, 117, 117)",
+              "borderWidth": "0px",
+              "borderRadius": "0px",
+              "display": "flex",
+              "padding": "0px",
+              "gap": "normal",
+              "opacity": "1",
+              "outline": "rgb(117, 117, 117) none 3px",
+              "outlineOffset": "0px"
+            },
+            "paths": [
+              "M11.983 0a12.206 12.206 0 00-8.51 3.653A11.8 11.8 0 000 12.207 11.779 11.779 0 0011.8 24h.214A12.111 12.111 0 0024 11.791 11.766 11.766 0 0011.983 0zM10.5 16.542a1.476 1.476 0 011.449-1.53h.027a1.527 1.527 0 011.523 1.47 1.475 1.475 0 01-1.449 1.53h-.027a1.529 1.529 0 01-1.523-1.47zM11 12.5v-6a1 1 0 012 0v6a1 1 0 11-2 0z"
+            ]
+          }
+        }
+      },
+      "rawToast": {
+        "rectangle": {
+          "x": 1108,
+          "y": 20,
+          "width": 312,
+          "height": 100
+        },
+        "differentPixels": 33,
+        "totalPixels": 31200,
+        "maxChannelDelta": 1,
+        "aboveOneChannelPixels": 0
+      },
+      "rawClose": {
+        "rectangle": {
+          "x": 1368,
+          "y": 28,
+          "width": 44,
+          "height": 44
+        },
+        "differentPixels": 0,
+        "totalPixels": 1936,
+        "maxChannelDelta": 0,
+        "aboveOneChannelPixels": 0
+      },
+      "focus": {
+        "static": {
+          "close": {
+            "width": 44,
+            "height": 44,
+            "outline": "rgb(82, 109, 92) solid 2px",
+            "offset": "2px",
+            "opacity": "1",
+            "focusVisible": true
+          },
+          "retry": {
+            "width": 77.375,
+            "height": 49,
+            "outline": "rgb(51, 75, 62) solid 2px",
+            "offset": "3px",
+            "opacity": "1",
+            "focusVisible": true
+          }
+        },
+        "original": {
+          "close": {
+            "width": 44,
+            "height": 44,
+            "outline": "rgb(82, 109, 92) solid 2px",
+            "offset": "2px",
+            "opacity": "1",
+            "focusVisible": true
+          },
+          "retry": {
+            "width": 77.375,
+            "height": 49,
+            "outline": "rgb(51, 75, 62) solid 2px",
+            "offset": "3px",
+            "opacity": "1",
+            "focusVisible": true
+          }
+        }
+      },
+      "retry": {
+        "networkCallsIncludingAutomatic503Retry": 3,
+        "noDuplicateManualGet": true,
+        "pendingBusy": true,
+        "recovered": "empty",
+        "toastStayedUntilKeyboardClose": true
+      }
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "static": {
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "scrollX": 0,
+        "scrollY": 0,
+        "scrollWidth": 390,
+        "elements": {
+          "section": {
+            "rect": {
+              "x": 32,
+              "y": 206,
+              "width": 326,
+              "height": 244.5
+            },
+            "text": "旅のつづき\n        \n        \n          旅行プランの読み込みに失敗しました。\n          再試行\n        \n        \n          すべてのプランを見る",
+            "tag": "SECTION",
+            "ariaLabel": null,
+            "role": null,
+            "style": {
+              "fontFamily": "\"DM Sans\", \"Hiragino Kaku Gothic ProN\", sans-serif",
+              "fontSize": "16px",
+              "fontWeight": "400",
+              "lineHeight": "normal",
+              "color": "rgb(33, 49, 43)",
+              "backgroundColor": "rgba(0, 0, 0, 0)",
+              "borderColor": "rgba(33, 49, 43, 0.16) rgb(33, 49, 43) rgb(33, 49, 43)",
+              "borderWidth": "1px 0px 0px",
+              "borderRadius": "0px",
+              "display": "block",
+              "padding": "26px 0px 0px",
+              "gap": "normal",
+              "opacity": "1",
+              "outline": "rgb(33, 49, 43) none 3px",
+              "outlineOffset": "0px"
+            },
+            "paths": []
+          },
+          "heading": {
+            "rect": {
+              "x": 49,
+              "y": 233,
+              "width": 120,
+              "height": 35
+            },
+            "text": "旅のつづき",
+            "tag": "H2",
+            "ariaLabel": null,
+            "role": null,
+            "style": {
+              "fontFamily": "\"Noto Serif JP\", serif",
+              "fontSize": "24px",
+              "fontWeight": "500",
+              "lineHeight": "normal",
+              "color": "rgb(33, 49, 43)",
+              "backgroundColor": "rgba(0, 0, 0, 0)",
+              "borderColor": "rgb(33, 49, 43)",
+              "borderWidth": "0px",
+              "borderRadius": "0px",
+              "display": "block",
+              "padding": "0px",
+              "gap": "normal",
+              "opacity": "1",
+              "outline": "rgb(33, 49, 43) none 3px",
+              "outlineOffset": "0px"
+            },
+            "paths": []
+          },
+          "alert": {
+            "rect": {
+              "x": 32,
+              "y": 286,
+              "width": 326,
+              "height": 102.5
+            },
+            "text": "旅行プランの読み込みに失敗しました。\n          再試行",
+            "tag": "DIV",
+            "ariaLabel": null,
+            "role": null,
+            "style": {
+              "fontFamily": "\"DM Sans\", \"Hiragino Kaku Gothic ProN\", sans-serif",
+              "fontSize": "13.44px",
+              "fontWeight": "400",
+              "lineHeight": "21.504px",
+              "color": "rgb(141, 63, 43)",
+              "backgroundColor": "rgba(216, 115, 86, 0.1)",
+              "borderColor": "rgb(141, 63, 43)",
+              "borderWidth": "0px",
+              "borderRadius": "10px",
+              "display": "flex",
+              "padding": "12px 14px",
+              "gap": "8px",
+              "opacity": "1",
+              "outline": "rgb(141, 63, 43) none 3px",
+              "outlineOffset": "0px"
+            },
+            "paths": []
+          },
+          "retry": {
+            "rect": {
+              "x": 46,
+              "y": 327.5,
+              "width": 77.375,
+              "height": 49
+            },
+            "text": "再試行",
+            "tag": "BUTTON",
+            "ariaLabel": null,
+            "role": null,
+            "style": {
+              "fontFamily": "\"DM Sans\", \"Hiragino Kaku Gothic ProN\", sans-serif",
+              "fontSize": "13.12px",
+              "fontWeight": "600",
+              "lineHeight": "20.992px",
+              "color": "rgb(95, 107, 101)",
+              "backgroundColor": "rgb(251, 249, 243)",
+              "borderColor": "rgba(33, 49, 43, 0.16)",
+              "borderWidth": "1px",
+              "borderRadius": "10px",
+              "display": "flex",
+              "padding": "13px 18px",
+              "gap": "8px",
+              "opacity": "1",
+              "outline": "rgb(95, 107, 101) none 3px",
+              "outlineOffset": "0px"
+            },
+            "paths": []
+          },
+          "allLink": {
+            "rect": {
+              "x": 112.265625,
+              "y": 406.5,
+              "width": 165.46875,
+              "height": 44
+            },
+            "text": "すべてのプランを見る",
+            "tag": "A",
+            "ariaLabel": null,
+            "role": null,
+            "style": {
+              "fontFamily": "\"DM Sans\", \"Hiragino Kaku Gothic ProN\", sans-serif",
+              "fontSize": "13.44px",
+              "fontWeight": "600",
+              "lineHeight": "18.144px",
+              "color": "rgb(95, 107, 101)",
+              "backgroundColor": "rgb(251, 249, 243)",
+              "borderColor": "rgba(33, 49, 43, 0.16)",
+              "borderWidth": "1px",
+              "borderRadius": "10px",
+              "display": "flex",
+              "padding": "10px 15px",
+              "gap": "10px",
+              "opacity": "1",
+              "outline": "rgb(95, 107, 101) none 3px",
+              "outlineOffset": "0px"
+            },
+            "paths": []
+          },
+          "toast": {
+            "rect": {
+              "x": 0,
+              "y": 0,
+              "width": 390,
+              "height": 76
+            },
+            "text": "現在、一覧を読み込めません。少し時間をおいてお試しください。",
+            "tag": "DIV",
+            "ariaLabel": null,
+            "role": "alert",
+            "style": {
+              "fontFamily": "sans-serif",
+              "fontSize": "16px",
+              "fontWeight": "400",
+              "lineHeight": "normal",
+              "color": "rgb(117, 117, 117)",
+              "backgroundColor": "rgb(255, 255, 255)",
+              "borderColor": "rgb(117, 117, 117)",
+              "borderWidth": "0px",
+              "borderRadius": "0px",
+              "display": "flex",
+              "padding": "8px",
+              "gap": "normal",
+              "opacity": "1",
+              "outline": "rgb(117, 117, 117) none 3px",
+              "outlineOffset": "0px"
+            },
+            "paths": [
+              "M11.983 0a12.206 12.206 0 00-8.51 3.653A11.8 11.8 0 000 12.207 11.779 11.779 0 0011.8 24h.214A12.111 12.111 0 0024 11.791 11.766 11.766 0 0011.983 0zM10.5 16.542a1.476 1.476 0 011.449-1.53h.027a1.527 1.527 0 011.523 1.47 1.475 1.475 0 01-1.449 1.53h-.027a1.529 1.529 0 01-1.523-1.47zM11 12.5v-6a1 1 0 012 0v6a1 1 0 11-2 0z",
+              "M7.71 8.23l3.75 3.75-1.48 1.48-3.75-3.75-3.75 3.75L1 11.98l3.75-3.75L1 4.48 2.48 3l3.75 3.75L9.98 3l1.48 1.48-3.75 3.75z"
+            ]
+          },
+          "body": {
+            "rect": {
+              "x": 8,
+              "y": 8,
+              "width": 330,
+              "height": 60
+            },
+            "text": "現在、一覧を読み込めません。少し時間をおいてお試しください。",
+            "tag": "DIV",
+            "ariaLabel": null,
+            "role": null,
+            "style": {
+              "fontFamily": "sans-serif",
+              "fontSize": "16px",
+              "fontWeight": "400",
+              "lineHeight": "normal",
+              "color": "rgb(117, 117, 117)",
+              "backgroundColor": "rgba(0, 0, 0, 0)",
+              "borderColor": "rgb(117, 117, 117)",
+              "borderWidth": "0px",
+              "borderRadius": "0px",
+              "display": "flex",
+              "padding": "6px",
+              "gap": "normal",
+              "opacity": "1",
+              "outline": "rgb(117, 117, 117) none 3px",
+              "outlineOffset": "0px"
+            },
+            "paths": [
+              "M11.983 0a12.206 12.206 0 00-8.51 3.653A11.8 11.8 0 000 12.207 11.779 11.779 0 0011.8 24h.214A12.111 12.111 0 0024 11.791 11.766 11.766 0 0011.983 0zM10.5 16.542a1.476 1.476 0 011.449-1.53h.027a1.527 1.527 0 011.523 1.47 1.475 1.475 0 01-1.449 1.53h-.027a1.529 1.529 0 01-1.523-1.47zM11 12.5v-6a1 1 0 012 0v6a1 1 0 11-2 0z"
+            ]
+          },
+          "message": {
+            "rect": {
+              "x": 44,
+              "y": 14,
+              "width": 288,
+              "height": 48
+            },
+            "text": "現在、一覧を読み込めません。少し時間をおいてお試しください。",
+            "tag": "DIV",
+            "ariaLabel": null,
+            "role": null,
+            "style": {
+              "fontFamily": "sans-serif",
+              "fontSize": "16px",
+              "fontWeight": "400",
+              "lineHeight": "normal",
+              "color": "rgb(117, 117, 117)",
+              "backgroundColor": "rgba(0, 0, 0, 0)",
+              "borderColor": "rgb(117, 117, 117)",
+              "borderWidth": "0px",
+              "borderRadius": "0px",
+              "display": "block",
+              "padding": "0px",
+              "gap": "normal",
+              "opacity": "1",
+              "outline": "rgb(117, 117, 117) none 3px",
+              "outlineOffset": "0px"
+            },
+            "paths": []
+          },
+          "close": {
+            "rect": {
+              "x": 338,
+              "y": 8,
+              "width": 44,
+              "height": 44
+            },
+            "text": "",
+            "tag": "BUTTON",
+            "ariaLabel": "通知を閉じる",
+            "role": null,
+            "style": {
+              "fontFamily": "sans-serif",
+              "fontSize": "16px",
+              "fontWeight": "400",
+              "lineHeight": "normal",
+              "color": "rgb(0, 0, 0)",
+              "backgroundColor": "rgba(0, 0, 0, 0)",
+              "borderColor": "rgb(0, 0, 0)",
+              "borderWidth": "0px",
+              "borderRadius": "8px",
+              "display": "grid",
+              "padding": "0px",
+              "gap": "normal",
+              "opacity": "0.3",
+              "outline": "rgb(0, 0, 0) none 3px",
+              "outlineOffset": "0px"
+            },
+            "paths": [
+              "M7.71 8.23l3.75 3.75-1.48 1.48-3.75-3.75-3.75 3.75L1 11.98l3.75-3.75L1 4.48 2.48 3l3.75 3.75L9.98 3l1.48 1.48-3.75 3.75z"
+            ]
+          },
+          "closeSvg": {
+            "rect": {
+              "x": 353,
+              "y": 22,
+              "width": 14,
+              "height": 16
+            },
+            "text": "",
+            "tag": "svg",
+            "ariaLabel": null,
+            "role": null,
+            "style": {
+              "fontFamily": "sans-serif",
+              "fontSize": "16px",
+              "fontWeight": "400",
+              "lineHeight": "normal",
+              "color": "rgb(0, 0, 0)",
+              "backgroundColor": "rgba(0, 0, 0, 0)",
+              "borderColor": "rgb(0, 0, 0)",
+              "borderWidth": "0px",
+              "borderRadius": "0px",
+              "display": "block",
+              "padding": "0px",
+              "gap": "normal",
+              "opacity": "1",
+              "outline": "rgb(0, 0, 0) none 3px",
+              "outlineOffset": "0px"
+            },
+            "paths": [
+              "M7.71 8.23l3.75 3.75-1.48 1.48-3.75-3.75-3.75 3.75L1 11.98l3.75-3.75L1 4.48 2.48 3l3.75 3.75L9.98 3l1.48 1.48-3.75 3.75z"
+            ]
+          },
+          "icon": {
+            "rect": {
+              "x": 14,
+              "y": 28,
+              "width": 20,
+              "height": 20
+            },
+            "text": "",
+            "tag": "SPAN",
+            "ariaLabel": null,
+            "role": null,
+            "style": {
+              "fontFamily": "sans-serif",
+              "fontSize": "16px",
+              "fontWeight": "400",
+              "lineHeight": "normal",
+              "color": "rgb(117, 117, 117)",
+              "backgroundColor": "rgba(0, 0, 0, 0)",
+              "borderColor": "rgb(117, 117, 117)",
+              "borderWidth": "0px",
+              "borderRadius": "0px",
+              "display": "flex",
+              "padding": "0px",
+              "gap": "normal",
+              "opacity": "1",
+              "outline": "rgb(117, 117, 117) none 3px",
+              "outlineOffset": "0px"
+            },
+            "paths": [
+              "M11.983 0a12.206 12.206 0 00-8.51 3.653A11.8 11.8 0 000 12.207 11.779 11.779 0 0011.8 24h.214A12.111 12.111 0 0024 11.791 11.766 11.766 0 0011.983 0zM10.5 16.542a1.476 1.476 0 011.449-1.53h.027a1.527 1.527 0 011.523 1.47 1.475 1.475 0 01-1.449 1.53h-.027a1.529 1.529 0 01-1.523-1.47zM11 12.5v-6a1 1 0 012 0v6a1 1 0 11-2 0z"
+            ]
+          }
+        }
+      },
+      "original": {
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "scrollX": 0,
+        "scrollY": 0,
+        "scrollWidth": 390,
+        "elements": {
+          "section": {
+            "rect": {
+              "x": 32,
+              "y": 1188.75,
+              "width": 326,
+              "height": 244.5
+            },
+            "text": "旅のつづき旅行プランの読み込みに失敗しました。 再試行  すべてのプランを見る",
+            "tag": "SECTION",
+            "ariaLabel": null,
+            "role": null,
+            "style": {
+              "fontFamily": "\"DM Sans\", \"Hiragino Kaku Gothic ProN\", sans-serif",
+              "fontSize": "16px",
+              "fontWeight": "400",
+              "lineHeight": "normal",
+              "color": "rgb(33, 49, 43)",
+              "backgroundColor": "rgba(0, 0, 0, 0)",
+              "borderColor": "rgba(33, 49, 43, 0.16) rgb(33, 49, 43) rgb(33, 49, 43)",
+              "borderWidth": "1px 0px 0px",
+              "borderRadius": "0px",
+              "display": "block",
+              "padding": "26px 0px 0px",
+              "gap": "normal",
+              "opacity": "1",
+              "outline": "rgb(33, 49, 43) none 3px",
+              "outlineOffset": "0px"
+            },
+            "paths": []
+          },
+          "heading": {
+            "rect": {
+              "x": 49,
+              "y": 1215.75,
+              "width": 120,
+              "height": 35
+            },
+            "text": "旅のつづき",
+            "tag": "H2",
+            "ariaLabel": null,
+            "role": null,
+            "style": {
+              "fontFamily": "\"Noto Serif JP\", serif",
+              "fontSize": "24px",
+              "fontWeight": "500",
+              "lineHeight": "normal",
+              "color": "rgb(33, 49, 43)",
+              "backgroundColor": "rgba(0, 0, 0, 0)",
+              "borderColor": "rgb(33, 49, 43)",
+              "borderWidth": "0px",
+              "borderRadius": "0px",
+              "display": "block",
+              "padding": "0px",
+              "gap": "normal",
+              "opacity": "1",
+              "outline": "rgb(33, 49, 43) none 3px",
+              "outlineOffset": "0px"
+            },
+            "paths": []
+          },
+          "alert": {
+            "rect": {
+              "x": 32,
+              "y": 1268.75,
+              "width": 326,
+              "height": 102.5
+            },
+            "text": "旅行プランの読み込みに失敗しました。 再試行",
+            "tag": "DIV",
+            "ariaLabel": null,
+            "role": null,
+            "style": {
+              "fontFamily": "\"DM Sans\", \"Hiragino Kaku Gothic ProN\", sans-serif",
+              "fontSize": "13.44px",
+              "fontWeight": "400",
+              "lineHeight": "21.504px",
+              "color": "rgb(141, 63, 43)",
+              "backgroundColor": "rgba(216, 115, 86, 0.1)",
+              "borderColor": "rgb(141, 63, 43)",
+              "borderWidth": "0px",
+              "borderRadius": "10px",
+              "display": "flex",
+              "padding": "12px 14px",
+              "gap": "8px",
+              "opacity": "1",
+              "outline": "rgb(141, 63, 43) none 3px",
+              "outlineOffset": "0px"
+            },
+            "paths": []
+          },
+          "retry": {
+            "rect": {
+              "x": 46,
+              "y": 1310.25,
+              "width": 77.375,
+              "height": 49
+            },
+            "text": "再試行",
+            "tag": "BUTTON",
+            "ariaLabel": null,
+            "role": null,
+            "style": {
+              "fontFamily": "\"DM Sans\", \"Hiragino Kaku Gothic ProN\", sans-serif",
+              "fontSize": "13.12px",
+              "fontWeight": "600",
+              "lineHeight": "20.992px",
+              "color": "rgb(95, 107, 101)",
+              "backgroundColor": "rgb(251, 249, 243)",
+              "borderColor": "rgba(33, 49, 43, 0.16)",
+              "borderWidth": "1px",
+              "borderRadius": "10px",
+              "display": "flex",
+              "padding": "13px 18px",
+              "gap": "8px",
+              "opacity": "1",
+              "outline": "rgb(95, 107, 101) none 3px",
+              "outlineOffset": "0px"
+            },
+            "paths": []
+          },
+          "allLink": {
+            "rect": {
+              "x": 112.265625,
+              "y": 1389.25,
+              "width": 165.46875,
+              "height": 44
+            },
+            "text": "すべてのプランを見る",
+            "tag": "A",
+            "ariaLabel": null,
+            "role": null,
+            "style": {
+              "fontFamily": "\"DM Sans\", \"Hiragino Kaku Gothic ProN\", sans-serif",
+              "fontSize": "13.44px",
+              "fontWeight": "600",
+              "lineHeight": "18.144px",
+              "color": "rgb(95, 107, 101)",
+              "backgroundColor": "rgb(251, 249, 243)",
+              "borderColor": "rgba(33, 49, 43, 0.16)",
+              "borderWidth": "1px",
+              "borderRadius": "10px",
+              "display": "flex",
+              "padding": "10px 15px",
+              "gap": "10px",
+              "opacity": "1",
+              "outline": "rgb(95, 107, 101) none 3px",
+              "outlineOffset": "0px"
+            },
+            "paths": []
+          },
+          "toast": {
+            "rect": {
+              "x": 0,
+              "y": 0,
+              "width": 390,
+              "height": 76
+            },
+            "text": "現在、一覧を読み込めません。少し時間をおいてお試しください。",
+            "tag": "DIV",
+            "ariaLabel": null,
+            "role": null,
+            "style": {
+              "fontFamily": "sans-serif",
+              "fontSize": "16px",
+              "fontWeight": "400",
+              "lineHeight": "normal",
+              "color": "rgb(117, 117, 117)",
+              "backgroundColor": "rgb(255, 255, 255)",
+              "borderColor": "rgb(117, 117, 117)",
+              "borderWidth": "0px",
+              "borderRadius": "0px",
+              "display": "flex",
+              "padding": "8px",
+              "gap": "normal",
+              "opacity": "1",
+              "outline": "rgb(117, 117, 117) none 3px",
+              "outlineOffset": "0px"
+            },
+            "paths": [
+              "M11.983 0a12.206 12.206 0 00-8.51 3.653A11.8 11.8 0 000 12.207 11.779 11.779 0 0011.8 24h.214A12.111 12.111 0 0024 11.791 11.766 11.766 0 0011.983 0zM10.5 16.542a1.476 1.476 0 011.449-1.53h.027a1.527 1.527 0 011.523 1.47 1.475 1.475 0 01-1.449 1.53h-.027a1.529 1.529 0 01-1.523-1.47zM11 12.5v-6a1 1 0 012 0v6a1 1 0 11-2 0z",
+              "M7.71 8.23l3.75 3.75-1.48 1.48-3.75-3.75-3.75 3.75L1 11.98l3.75-3.75L1 4.48 2.48 3l3.75 3.75L9.98 3l1.48 1.48-3.75 3.75z"
+            ]
+          },
+          "body": {
+            "rect": {
+              "x": 8,
+              "y": 8,
+              "width": 330,
+              "height": 60
+            },
+            "text": "現在、一覧を読み込めません。少し時間をおいてお試しください。",
+            "tag": "DIV",
+            "ariaLabel": null,
+            "role": "alert",
+            "style": {
+              "fontFamily": "sans-serif",
+              "fontSize": "16px",
+              "fontWeight": "400",
+              "lineHeight": "normal",
+              "color": "rgb(117, 117, 117)",
+              "backgroundColor": "rgba(0, 0, 0, 0)",
+              "borderColor": "rgb(117, 117, 117)",
+              "borderWidth": "0px",
+              "borderRadius": "0px",
+              "display": "flex",
+              "padding": "6px",
+              "gap": "normal",
+              "opacity": "1",
+              "outline": "rgb(117, 117, 117) none 3px",
+              "outlineOffset": "0px"
+            },
+            "paths": [
+              "M11.983 0a12.206 12.206 0 00-8.51 3.653A11.8 11.8 0 000 12.207 11.779 11.779 0 0011.8 24h.214A12.111 12.111 0 0024 11.791 11.766 11.766 0 0011.983 0zM10.5 16.542a1.476 1.476 0 011.449-1.53h.027a1.527 1.527 0 011.523 1.47 1.475 1.475 0 01-1.449 1.53h-.027a1.529 1.529 0 01-1.523-1.47zM11 12.5v-6a1 1 0 012 0v6a1 1 0 11-2 0z"
+            ]
+          },
+          "message": {
+            "rect": {
+              "x": 44,
+              "y": 14,
+              "width": 288,
+              "height": 48
+            },
+            "text": "現在、一覧を読み込めません。少し時間をおいてお試しください。",
+            "tag": "DIV",
+            "ariaLabel": null,
+            "role": null,
+            "style": {
+              "fontFamily": "sans-serif",
+              "fontSize": "16px",
+              "fontWeight": "400",
+              "lineHeight": "normal",
+              "color": "rgb(117, 117, 117)",
+              "backgroundColor": "rgba(0, 0, 0, 0)",
+              "borderColor": "rgb(117, 117, 117)",
+              "borderWidth": "0px",
+              "borderRadius": "0px",
+              "display": "block",
+              "padding": "0px",
+              "gap": "normal",
+              "opacity": "1",
+              "outline": "rgb(117, 117, 117) none 3px",
+              "outlineOffset": "0px"
+            },
+            "paths": []
+          },
+          "close": {
+            "rect": {
+              "x": 338,
+              "y": 8,
+              "width": 44,
+              "height": 44
+            },
+            "text": "",
+            "tag": "BUTTON",
+            "ariaLabel": "close",
+            "role": null,
+            "style": {
+              "fontFamily": "sans-serif",
+              "fontSize": "16px",
+              "fontWeight": "400",
+              "lineHeight": "normal",
+              "color": "rgb(0, 0, 0)",
+              "backgroundColor": "rgba(0, 0, 0, 0)",
+              "borderColor": "rgb(0, 0, 0)",
+              "borderWidth": "0px",
+              "borderRadius": "8px",
+              "display": "grid",
+              "padding": "0px",
+              "gap": "normal",
+              "opacity": "0.3",
+              "outline": "rgb(0, 0, 0) none 3px",
+              "outlineOffset": "0px"
+            },
+            "paths": [
+              "M7.71 8.23l3.75 3.75-1.48 1.48-3.75-3.75-3.75 3.75L1 11.98l3.75-3.75L1 4.48 2.48 3l3.75 3.75L9.98 3l1.48 1.48-3.75 3.75z"
+            ]
+          },
+          "closeSvg": {
+            "rect": {
+              "x": 353,
+              "y": 22,
+              "width": 14,
+              "height": 16
+            },
+            "text": "",
+            "tag": "svg",
+            "ariaLabel": null,
+            "role": null,
+            "style": {
+              "fontFamily": "sans-serif",
+              "fontSize": "16px",
+              "fontWeight": "400",
+              "lineHeight": "normal",
+              "color": "rgb(0, 0, 0)",
+              "backgroundColor": "rgba(0, 0, 0, 0)",
+              "borderColor": "rgb(0, 0, 0)",
+              "borderWidth": "0px",
+              "borderRadius": "0px",
+              "display": "block",
+              "padding": "0px",
+              "gap": "normal",
+              "opacity": "1",
+              "outline": "rgb(0, 0, 0) none 3px",
+              "outlineOffset": "0px"
+            },
+            "paths": [
+              "M7.71 8.23l3.75 3.75-1.48 1.48-3.75-3.75-3.75 3.75L1 11.98l3.75-3.75L1 4.48 2.48 3l3.75 3.75L9.98 3l1.48 1.48-3.75 3.75z"
+            ]
+          },
+          "icon": {
+            "rect": {
+              "x": 14,
+              "y": 28,
+              "width": 20,
+              "height": 20
+            },
+            "text": "",
+            "tag": "DIV",
+            "ariaLabel": null,
+            "role": null,
+            "style": {
+              "fontFamily": "sans-serif",
+              "fontSize": "16px",
+              "fontWeight": "400",
+              "lineHeight": "normal",
+              "color": "rgb(117, 117, 117)",
+              "backgroundColor": "rgba(0, 0, 0, 0)",
+              "borderColor": "rgb(117, 117, 117)",
+              "borderWidth": "0px",
+              "borderRadius": "0px",
+              "display": "flex",
+              "padding": "0px",
+              "gap": "normal",
+              "opacity": "1",
+              "outline": "rgb(117, 117, 117) none 3px",
+              "outlineOffset": "0px"
+            },
+            "paths": [
+              "M11.983 0a12.206 12.206 0 00-8.51 3.653A11.8 11.8 0 000 12.207 11.779 11.779 0 0011.8 24h.214A12.111 12.111 0 0024 11.791 11.766 11.766 0 0011.983 0zM10.5 16.542a1.476 1.476 0 011.449-1.53h.027a1.527 1.527 0 011.523 1.47 1.475 1.475 0 01-1.449 1.53h-.027a1.529 1.529 0 01-1.523-1.47zM11 12.5v-6a1 1 0 012 0v6a1 1 0 11-2 0z"
+            ]
+          }
+        }
+      },
+      "rawToast": {
+        "rectangle": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 76
+        },
+        "differentPixels": 24,
+        "totalPixels": 29640,
+        "maxChannelDelta": 1,
+        "aboveOneChannelPixels": 0
+      },
+      "rawClose": {
+        "rectangle": {
+          "x": 338,
+          "y": 8,
+          "width": 44,
+          "height": 44
+        },
+        "differentPixels": 0,
+        "totalPixels": 1936,
+        "maxChannelDelta": 0,
+        "aboveOneChannelPixels": 0
+      },
+      "focus": {
+        "static": {
+          "close": {
+            "width": 44,
+            "height": 44,
+            "outline": "rgb(82, 109, 92) solid 2px",
+            "offset": "2px",
+            "opacity": "1",
+            "focusVisible": true
+          },
+          "retry": {
+            "width": 77.375,
+            "height": 49,
+            "outline": "rgb(51, 75, 62) solid 2px",
+            "offset": "3px",
+            "opacity": "1",
+            "focusVisible": true
+          }
+        },
+        "original": {
+          "close": {
+            "width": 44,
+            "height": 44,
+            "outline": "rgb(82, 109, 92) solid 2px",
+            "offset": "2px",
+            "opacity": "1",
+            "focusVisible": true
+          },
+          "retry": {
+            "width": 77.375,
+            "height": 49,
+            "outline": "rgb(51, 75, 62) solid 2px",
+            "offset": "3px",
+            "opacity": "1",
+            "focusVisible": true
+          }
+        }
+      },
+      "retry": {
+        "networkCallsIncludingAutomatic503Retry": 3,
+        "noDuplicateManualGet": true,
+        "pendingBusy": true,
+        "recovered": "empty",
+        "toastStayedUntilKeyboardClose": true
+      }
+    }
+  ],
+  "errors": [],
+  "finishedAt": "2026-11-20T13:45:53.916Z"
+}

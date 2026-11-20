@@ -24,6 +24,6 @@ Homeの「旅のつづき」を別実装で再現するための、**Framework�
 
 通常表示の比較基準日は**2026-10-12（日本時間）**で、3件が表示されます。この日付はFixture検証用であり、実利用時の現在日ではありません。
 
-**静的HTMLは状態遷移・HTTP取得・Focus復帰・Retry・Toastの自動消去防止を実装しません。** 状態ごとにHTMLを開いて外観を確認し、Behaviorを参照してください。元画面とのDesktop/Mobileの実ブラウザ比較とScreenshotsはまだ受入確認前です。未検証を完了と扱わないでください。
+**静的HTMLは状態遷移・HTTP取得・Focus復帰・Retry・Toastの自動消去防止を実装しません。** 状態ごとにHTMLを開いて外観を確認し、Behaviorを参照してください。撮影画像と条件は [screenshots/capture-notes.md](screenshots/capture-notes.md) を参照してください。実装時は behavior.md に沿って状態遷移・操作・Focusを検証してください。
 
 製品上の「旅のつづき」だけを対象としているため、Homeの他領域はこのPackageに含みません。必要な共通HeaderとCardの表現は含みます。Google Fontsが取得できない環境ではFallback Fontとなり、見た目が異なる可能性があります。
