@@ -97,6 +97,107 @@ interface QueryUseCase<Query, Output> {
 
 Signal の入口、UseCase / Repository の Option の所有先、HTTP Client の伝播、非 HTTP Repository、Abort と通常 Failure の区別、SSR / Client、Query Key 変更、Abort 後の Data / Error / Status、`onFailure`、Dev latency での連続 Search。導入のためだけの不自然な UI / Generic Cancel Registry を作らない。
 
+### 追加候補：Optional Signal と Factory Option（2026-11-22）
+
+> **Status: Proposal / 未採用・未実装。** 上記の AbortSignal 伝播案を拡張する検討記録。以下の型名・オプション名・既定値・実装例は確定契約ではない。
+
+#### 問題・狙い
+
+全 QueryUseCase の `execute` に AbortSignal を必須とすると、非 HTTP Query や Cancellation 非対応の UseCase にまで不要な契約を課す。UseCase 固有の Query Input と、実行ごとに付随する任意の Cancellation 情報を区別したい。
+
+さらに UI 側で Signal を個別に構築・指定するのでなく、**`createQueryExecution` の生成時に、Nuxt AsyncData の Signal を UseCase へ転送するか選ぶ**方式も候補とする。これは HTTP Abort を保証する設定ではなく、Signal **forwarding policy** を指定するもの。
+
+#### 構想 API と使用例（実装済みコードではない）
+
+```ts
+// Named Constant Set はあくまで命名・型の候補。
+export const QueryExecutionSignal = {
+  None: 'none',
+  Forward: 'forward',
+} as const
+export type QueryExecutionSignal =
+  typeof QueryExecutionSignal[keyof typeof QueryExecutionSignal]
+
+export interface QueryInvocationOptions {
+  readonly signal?: AbortSignal
+}
+
+// 案 A: 既存 QueryUseCase に任意の第2引数を追加する。
+// 案 B: Signal 対応 UseCase のみが別の Contract を実装する。
+// いずれも未決定。現行契約は execute(query) のみ。
+export interface QueryUseCase<Query, Output> {
+  execute(query: Query, options?: QueryInvocationOptions): Promise<Output>
+}
+
+// 現行 QueryExecutionOptions への追加候補（他の option は省略）。
+export interface QueryExecutionOptions {
+  readonly signal?: QueryExecutionSignal
+}
+
+// Signal を UseCase へ渡す候補。
+const travelPlanFindQuery = createQueryExecution(
+  key,
+  travelPlanFindUseCase,
+  () => travelPlanId.value,
+  { signal: QueryExecutionSignal.Forward },
+)
+
+// 既定値を None として後方互換を保つ候補。
+const otherQuery = createQueryExecution(
+  otherKey,
+  otherUseCase,
+  () => otherQueryInput.value,
+)
+```
+
+#### Factory の内部接続イメージ（擬似実装）
+
+```ts
+// Nuxt の対象 Version で Handler の signal が取得できることを
+// 型定義と実測で確認してから採用する。Error normalization 等は省略。
+const asyncData = useAsyncData(
+  key,
+  async (_nuxtApp, { signal }) => {
+    const query = queryBuilder()
+    if (options.signal === QueryExecutionSignal.Forward) {
+      return queryUseCase.execute(query, { signal })
+    }
+    return queryUseCase.execute(query)
+  },
+)
+```
+
+Signal に対応する UseCase / Repository の構想例（以下も未実装）：
+
+```ts
+class TravelPlanFindUseCase {
+  constructor(private readonly repository: TravelPlanRepository) {}
+
+  async execute(id: TravelPlanId, options?: QueryInvocationOptions) {
+    // Repository 側で signal を受け取れるようにする変更が別途必要。
+    return this.repository.find(id, options)
+  }
+}
+```
+
+**注記：**上記 `repository.find(id, options)` は新しい Repository Contract の一例であり、現行の `TravelPlanRepository.find` がこのシグネチャを持つという意味ではない。
+
+#### 比較・未決事項
+
+| 候補 | 意味 | 検討事項 |
+| --- | --- | --- |
+| `signal?: QueryExecutionSignal` | Named Concept として `None` / `Forward` を定義 | `signal` が実際の Signal 値と誤読されないか |
+| `abortSignal?: QueryExecutionSignal` | Option が Cancellation Forwarding と伝わりやすい | 具体名はまだ未確定 |
+| `forwardAbortSignal?: boolean` | 二者択一なら最小限 | 将来 Mode が増えると変更が必要 |
+
+- `None` と Option 省略を既定とする案は **既存互換の候補**。正式な既定値は未採用。
+- `QueryUseCase` の Optional 第2引数を全UseCaseに公開するか、Signal 対応UseCaseだけに適用するかは未決。Optional 引数だけでは、実装が Signal を実際に処理することを TypeScript は保証しない。
+- 現行 `QueryUseCase<Query, Output>.execute(query)` を維持する案も比較対象。`signal?: AbortSignal` をすべての UseCase の最後の必須/任意位置引数へ機械的に追加しない。
+- Signal 転送と stale result suppression / `dedupe:'cancel'` は別概念。UseCase / HTTP が Signal を無視すれば、通信の実停止は保証されない。Server-side 処理の取消も保証しない。
+- Cancel を通常 Failure / Toast として扱わない Error Semantics、`UseCaseError` cause、`onFailure`、SSR / Hydration、`refresh()`、Query Key と共有 State、Strict Mode / Abort 競合を確認する。
+- `useAsyncData` Handler が実際に渡す `signal` の型・対応 Version、Repository / HttpApiClient / `$fetch` への伝播を小さな Vertical Slice で検証する。既存 `execute` / `refresh` の Return Semantics と同期 Factory は変えない。
+
+---
 ## 5. Existing Policy Review — `await` / Suspense / SSR
 
 **ここは新機構の Proposal ではない。** 現行の同期 Factory は Pending 中も Query State と Watcher を構築できる。`await createQueryExecution(...)` は Query 完了を待たず、明示的な `await query.execute()` / `await query.refresh()` は対応する Operation 完了を待つ。
