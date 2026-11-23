@@ -80,6 +80,14 @@ afterEach(() => {
   readSsrError.mockReset()
 })
 
+/** SSR HTMLのうち実際にrole=alertを持つInline領域だけを検査する。 */
+function inlineAlerts(html: string): readonly string[] {
+  return Array.from(
+      html.matchAll(/<[^>]+\brole="alert"[^>]*>([\s\S]*?)<\/(?:div|p|span)>/gu),
+      match => match[1] ?? '',
+  )
+}
+
 describe('TravelPlanner の Query failure SSR', () => {
   it.each([
     ['Home', HomePage], ['List', ListPage], ['Place', PlacePage],
@@ -106,9 +114,11 @@ describe('TravelPlanner の Query failure SSR', () => {
         { list: vi.fn(), add: vi.fn(), remove: vi.fn() }
     )
     const html = await renderToString(app)
-    expect(html).toContain('role="alert"')
+    const alerts = inlineAlerts(html)
+    expect(alerts.length).toBeGreaterThan(0)
     // SSRの素のErrorは旧来の固定文言ではなく、安全なGeneric UI Errorに投影する。
-    expect(html).toContain('予期しないエラーが発生しました。')
+    expect(alerts.join(' ')).toContain('予期しないエラーが発生しました。')
+    expect(alerts.join(' ')).not.toContain('private SSR failure')
     expect(html).not.toContain('private SSR failure')
     expect(toast.error).not.toHaveBeenCalled()
     expect(toast.success).not.toHaveBeenCalled()
@@ -134,9 +144,11 @@ describe('TravelPlanner の Query failure SSR', () => {
         })
 
         const html = await renderToString(app)
-        expect(html).toContain('role="alert"')
-        expect(html).toContain(useCaseError.userMessage)
-        expect(html).not.toContain('予期しないエラーが発生しました。')
+        const alerts = inlineAlerts(html)
+        expect(alerts.length).toBeGreaterThan(0)
+        expect(alerts.join(' ')).toContain(useCaseError.userMessage)
+        expect(alerts.join(' ')).not.toContain('予期しないエラーが発生しました。')
+        expect(alerts.join(' ')).not.toContain('private repository diagnostic')
         expect(html).not.toContain('private repository diagnostic')
         expect(html).not.toContain('private normalized Error')
         expect(toast.error).not.toHaveBeenCalled()
