@@ -309,13 +309,15 @@ read-only `errorMessage` API と将来の比較案は
 
 ### Region の選択と Plan Card の画像
 
-TOP の「プランを作成」で固定9 Region を検索・複数選択する。URL には選択した Region ID を順番に `region` query で保存して Create へ渡す。TOP の履歴を置換することで戻る操作でも選択を復元する。Create は初期化時の URL を読み、以後は Page ローカルの Form が編集値を所有する。検索の入力文字列や編集中のタイトルは URL に保存しない。直接開いた Create でも地域を選択できる。
+Home の「次の旅はどこへ？」では固定9 Region から旅先を検索する。候補を1件確定すると、選んだ Region ID を単一の `region` query として Create へ渡し、SPA 遷移する。自由入力だけでは確定しない。戻る操作では Home の検索入力と Popup が初期状態に戻る。
 
-選択順の地域名を「・」で連結し、「〜への旅」を初期タイトルとして設定する。ユーザーが編集したタイトルを地域変更で上書きしない。Edit は保存済み Destination を初期化に使用し、Visit は Destination の Region にかかわらず Spot から選択する。
+Create は初期化時の `region` query を検証し、選択順の地域名を「・」で連結した「〜への旅」を初期タイトルとして設定する。以後は Page ローカルの Form が編集値を所有し、直接開いた Create でも複数の地域を選択できる。検索の入力文字列や編集中のタイトルは URL に保存せず、ユーザーが編集したタイトルを地域変更で上書きしない。Edit は保存済み Destination を初期化に使用し、Visit は Destination の Region にかかわらず Spot から選択する。
 
-`DestinationRegionPicker` は Home / Create / Edit で共有する検索付き複数選択 Component。初期状態では Region 候補を常設表示せず、検索 Input の Focus・Click・入力で直下の Suggestion Popup を開く。入力が空なら未選択の9 RegionをDomain順に列挙し、検索中は既存 `RegionOption.matching()` の漢字・かな・カタカナ・Region ID の一致契約を維持する。Popupは別の Form / Chip を押し下げず、最大高さを制限して内部をスクロールさせる。選択後は検索文字列を消してPopupを閉じ、選択済みChip/Listおよび削除・Focus復旧は維持する。候補0件と全件選択済みは異なるメッセージにする。
+Home と Create / Edit の検索 Input は初期状態では空で、Focus・Click・入力で直下の Suggestion Popup を開く。入力が空なら選択可能な Region を Domain 順に列挙し、検索中は `RegionOption.matching()` で漢字・ひらがな・カタカナ・Region ID を照合する。Popup は最大高さで内部をスクロールし、周囲のコンテンツを押し下げない。候補が0件なら説明を表示する。
 
-Inputは `combobox`、候補は `listbox` / `option` とし、`aria-expanded` / `aria-controls` / `aria-activedescendant` をPopupの状態・Keyboard Active Optionに一致させる。ArrowUp/Downで移動、Enterで選択、Escape・Tab・外側Pointerで閉じる（Tabの通常Focus移動は妨げない）。IME変換中のEnterを選択確定へ流用せず、通常Enterによる親Formの暗黙送信も抑止する。Popupの開閉・検索入力・Keyboard Active OptionはComponent-local Stateであり、確定したRegion IDのみを `update:modelValue` で親へ通知する。Pointerでは押下時に選択を確定せず、通常のClick/Tap完了時に限って確定する（右クリックやTouchのScroll/Cancelは選択しない）。ArrowUp/Downで選んだ候補はDOM更新後に可視範囲へスクロールし、InputのFocusは維持する。SSR/Hydrationの初期Popupは閉じた状態に統一する。
+`DestinationRegionPicker` は Create / Edit の検索付き複数選択を担当する。選択済みの Region を候補から除き、選択順の ID を `update:modelValue` で親へ通知する。確定後は検索文字列を消して Popup を閉じる。選択済み Chip の削除と Focus 復旧を提供し、全件選択済みの場合は検索結果0件とは別の説明を表示する。
+
+Input は `combobox`、候補は `listbox` / `option` とし、`aria-expanded` / `aria-controls` / `aria-activedescendant` を Popup の状態と Keyboard Active Option に同期する。ArrowUp/Down で移動した候補は DOM 更新後に可視範囲へスクロールし、Input の Focus を維持する。Enter で Active Option を確定し、通常の Enter による親 Form の暗黙送信を抑止する。IME 変換中の Enter は確定に使わない。Pointer は通常の Click / Tap 完了時に限って確定し、押下・右クリック・長押し・ドラッグ・スクロール・キャンセルでは確定しない。Escape・Tab・外側 Pointer で閉じ、Tab の通常の Focus 移動は妨げない。Popup の開閉・検索入力・Keyboard Active Option は Component-local State とし、SSR / Hydration の初期 Popup は閉じた状態に統一する。
 
 Plan Card は取得済み Plan の Visit を登録順に確認し、割当済み Illustration を持つ最初の Spot を使う。割当がなければ `journey-landscape.svg` を表示する。割当は UI の `PlaceIllustration` が Place ID ごとに所有し、同じ画像を複数 Spot で共有できる。画像決定のための API 呼び出しは発生しない。
 
