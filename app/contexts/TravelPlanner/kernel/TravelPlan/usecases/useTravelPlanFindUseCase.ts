@@ -21,9 +21,11 @@ class TravelPlanFindUseCase implements QueryUseCase<TravelPlanId, TravelPlanWith
    *
    * @throws TravelPlanFindUseCaseError TravelPlan を取得できない場合。
    */
-  @MapUseCaseError(TravelPlanFindUseCaseError.from)
-  public async execute(id: TravelPlanId): Promise<TravelPlanWithPlaces> {
-    return this.repository.find(id)
+  public execute(id: TravelPlanId): Promise<TravelPlanWithPlaces> {
+    return MapUseCaseError.run(
+        TravelPlanFindUseCaseError.from,
+        () => this.repository.find(id),
+    )
   }
 }
 

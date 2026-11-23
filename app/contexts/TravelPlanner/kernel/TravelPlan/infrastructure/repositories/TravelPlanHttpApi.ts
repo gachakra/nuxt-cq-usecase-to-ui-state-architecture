@@ -67,15 +67,16 @@ export class TravelPlanHttpApi implements TravelPlanRepository {
   /**
    * 検証済み response を Domain value に復元する。
    */
-  @MapRepositoryError(TravelPlanRepositoryError.from)
-  public async find(id: TravelPlanId): Promise<TravelPlanWithPlaces> {
-    const response = await this.httpClient.request(
-        this.pathFor(id), {
-          method:         HttpMethod.Get,
-          responseSchema: TravelPlanFindResponseSchema,
-        })
+  public find(id: TravelPlanId): Promise<TravelPlanWithPlaces> {
+    return MapRepositoryError.run(TravelPlanRepositoryError.from, async () => {
+      const response = await this.httpClient.request(
+          this.pathFor(id), {
+            method:         HttpMethod.Get,
+            responseSchema: TravelPlanFindResponseSchema,
+          })
 
-    return TravelPlanMapper.toWithPlaces(response)
+      return TravelPlanMapper.toWithPlaces(response)
+    })
   }
 
   /**
