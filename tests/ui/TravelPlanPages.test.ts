@@ -620,7 +620,7 @@ describe('Home', () => {
     await flushPromises()
 
     const alert = page.get('[role="alert"]')
-    expect(alert.text()).toContain('旅行プランの読み込みに失敗しました。')
+    expect(alert.text()).toContain('旅行プランの一覧取得に失敗しました。')
     expect(alert.text()).not.toContain('private Home failure')
     expect(notifications.error).toHaveBeenCalledTimes(1)
     expect(page.findAllComponents(RouterLinkStub).map(link => link.props('to'))).toEqual([
