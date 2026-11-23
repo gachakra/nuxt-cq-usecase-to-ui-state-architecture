@@ -9,6 +9,7 @@ import type { QueryExecutionWatcher } from '~/framework/cq-execution/query/watch
 import { ExecutionStatus } from '~/framework/cq-execution/shared/ExecutionStatus'
 import { ExecutionLogger } from '~/framework/cq-execution/shared/ExecutionLogger'
 import type { QueryUseCase } from '~/framework/cq-execution/usecases/QueryUseCase'
+import { UiError } from '~/framework/error/UiError'
 import { UseCaseError } from '~/framework/error/UseCaseError'
 import { UseCaseErrorPayload } from '~/framework/error/UseCaseErrorPayload'
 
@@ -142,6 +143,17 @@ export function createQueryExecution<Query, Output>(
 
   const isIdle = computed(() => status.value === ExecutionStatus.Idle)
 
+  // 表示用Errorは現在のError lifecycleからだけ導出する。AsyncDataの
+  // error更新とstatus更新の順序や、元のError/causeは変更しない。
+  const uiError = computed(() => {
+    if (!isError.value) {
+      return undefined
+    }
+    const failure = error.value
+    return failure === undefined ? undefined : UiError.from(failure)
+  })
+  const uiErrorMessage = computed(() => uiError.value?.userMessage)
+
   const execute = async (): Promise<void> => {
     await asyncData.execute()
   }
@@ -162,6 +174,8 @@ export function createQueryExecution<Query, Output>(
     clear,
     data,
     error,
+    uiError,
+    uiErrorMessage,
     execute,
     key,
     hasData,

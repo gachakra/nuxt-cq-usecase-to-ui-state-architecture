@@ -1,6 +1,6 @@
 import { useAsyncData } from '#imports'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createSSRApp, defineComponent, effectScope, h, onServerPrefetch, ref } from 'vue'
+import { createSSRApp, defineComponent, effectScope, h, isReadonly, onServerPrefetch, ref } from 'vue'
 import type { WatchStopHandle } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import { createError } from 'h3'
@@ -81,6 +81,78 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks()
+})
+
+describe('createQueryExecution の UI Error Projection', () => {
+  it('idle / failure / retained errorでの再取得 / recovery / clearへ追従し、元Errorを保持する', async () => {
+    const nextResult = Promise.withResolvers<string>()
+    const rawFailure = new Error('technical internal details')
+    const useCase = {
+      execute: vi.fn()
+          .mockRejectedValueOnce(rawFailure)
+          .mockImplementationOnce(() => nextResult.promise),
+    }
+    const query = createQueryExecution(
+        'projection',
+        useCase,
+        () => undefined,
+        { initial: 'manual' },
+    )
+
+    expect(isReadonly(query.uiError)).toBe(true)
+    expect(isReadonly(query.uiErrorMessage)).toBe(true)
+    expect(query.uiError.value).toBeUndefined()
+    expect(query.uiErrorMessage.value).toBeUndefined()
+
+    await query.execute()
+    const normalizedError = query.error.value
+    expect(query.isError.value).toBe(true)
+    expect(query.uiError.value).toBeInstanceOf(UiError)
+    expect(query.uiError.value?.cause).toBe(normalizedError)
+    expect(query.uiErrorMessage.value).toBe('予期しないエラーが発生しました。')
+    expect(query.uiError.value?.userMessage).not.toContain('technical internal details')
+
+    const running = query.refresh()
+    expect(query.isPending.value).toBe(true)
+    expect(query.error.value).toBe(normalizedError)
+    expect(query.uiError.value).toBeUndefined()
+    expect(query.uiErrorMessage.value).toBeUndefined()
+
+    nextResult.resolve('recovered')
+    await running
+    expect(query.isSuccess.value).toBe(true)
+    expect(query.uiError.value).toBeUndefined()
+    expect(query.uiErrorMessage.value).toBeUndefined()
+
+    query.clear()
+    expect(query.isIdle.value).toBe(true)
+    expect(query.uiError.value).toBeUndefined()
+  })
+
+  it('hydrated UseCaseError payloadをUI安全な情報へ投影し、通信を再実行しない', () => {
+    hydratedErrors.set('hydrated-projection', createError({
+      data: {
+        type: 'use-case-error',
+        code: 'QUERY_FAILED',
+        userMessage: '表示できません。',
+        traceId: 'trace-from-server',
+      },
+      message: 'internal SSR message',
+    }))
+    const useCase = { execute: vi.fn(async () => 'unused') }
+    const query = createQueryExecution(
+        'hydrated-projection',
+        useCase,
+        () => undefined,
+    )
+    expect(query.isError.value).toBe(true)
+    expect(query.uiError.value).toBeInstanceOf(UiError)
+    expect(query.uiError.value?.cause).toBe(query.error.value)
+    expect(query.uiError.value?.code).toBe('QUERY_FAILED')
+    expect(query.uiError.value?.traceId).toBe('trace-from-server')
+    expect(query.uiErrorMessage.value).toBe('表示できません。')
+    expect(useCase.execute).not.toHaveBeenCalled()
+  })
 })
 
 describe('createQueryExecution の hasData', () => {

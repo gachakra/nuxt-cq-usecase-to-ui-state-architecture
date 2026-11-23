@@ -2,6 +2,7 @@ import type { ComputedRef, Ref, WatchStopHandle } from 'vue'
 
 import type { QueryExecutionWatcher } from '~/framework/cq-execution/query/watchQueryExecution'
 import type { ExecutionStatus } from '~/framework/cq-execution/shared/ExecutionStatus'
+import type { UiError } from '~/framework/error/UiError'
 
 /**
  * QueryUseCase の imperative な実行結果を、Vue / Nuxt UI が参照できる Reactive State として表す。
@@ -50,6 +51,19 @@ export interface QueryExecution<Data> {
    * Errorが発生していない状態、成功後、clear後は`undefined`となる。
    */
   readonly error: Ref<Error | undefined>
+
+  /**
+   * 最新のQuery lifecycleがErrorの場合だけ公開する、UI表示に安全なError。
+   *
+   * errorから導出するread-only projection。再取得中に過去のerrorが残っていても
+   * isErrorがfalseならundefinedとし、Nuxt/H3 normalizationやcauseを変更しない。
+   */
+  readonly uiError: ComputedRef<UiError | undefined>
+
+  /**
+   * uiError.userMessageを表示用に投影する。独立したError履歴やfeedback寿命は持たない。
+   */
+  readonly uiErrorMessage: ComputedRef<string | undefined>
 
   /**
    * Queryを明示的に実行する。
