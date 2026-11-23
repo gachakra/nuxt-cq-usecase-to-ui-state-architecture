@@ -111,7 +111,9 @@ function handleKeydown(event: KeyboardEvent): void {
 
     const step = event.key === 'ArrowDown' ? 1 : -1
     const count = candidates.value.length
-    activeIndex.value = (activeIndex.value + step + count) % count
+    activeIndex.value = activeIndex.value < 0
+        ? (step === 1 ? 0 : count - 1)
+        : (activeIndex.value + step + count) % count
     // Option にfocusを移さず、Inputがaria-activedescendantを所有する。
     searchInput.value?.ownerDocument.getElementById(activeOptionId.value ?? '')?.scrollIntoView?.({ block: 'nearest' })
     return
@@ -164,15 +166,15 @@ function selectRegion(id: RegionId): void {
     return
   }
 
-  search.value = ''
-  closePopup()
-  emit('update:modelValue', [...props.modelValue, id])
-
-  // PointerDown preventDefaultにより通常はfocusが保持される。
-  // Clickだけを送る環境やATからの選択でもInputを再利用できるようにする。
+  // 先にFocusを戻し、そのfocus handlerでPopupが開いても最後に閉じる。
+  // pointerdown.preventでは既にInputにFocusがあるため移動は発生しない。
   if (import.meta.client) {
     searchInput.value?.focus({ preventScroll: true })
   }
+
+  search.value = ''
+  closePopup()
+  emit('update:modelValue', [...props.modelValue, id])
 }
 
 function removeRegion(id: RegionId, event: MouseEvent): void {
@@ -211,7 +213,7 @@ function removeRegion(id: RegionId, event: MouseEvent): void {
           aria-autocomplete="list"
           aria-haspopup="listbox"
           :aria-expanded="isOpen"
-          :aria-controls="`${id}-suggestions`"
+          :aria-controls="isOpen ? `${id}-suggestions` : undefined"
           :aria-activedescendant="activeOptionId"
           :disabled="disabled"
           autocomplete="off"
@@ -222,7 +224,6 @@ function removeRegion(id: RegionId, event: MouseEvent): void {
       >
       <div v-if="isOpen" class="region-picker__popup">
         <ul
-            v-if="candidates.length > 0"
             :id="`${id}-suggestions`"
             class="region-picker__suggestions"
             role="listbox"
@@ -243,7 +244,7 @@ function removeRegion(id: RegionId, event: MouseEvent): void {
             {{ option.label }}
           </li>
         </ul>
-        <p v-else class="region-picker__empty" role="status">{{ emptyMessage }}</p>
+        <p v-if="candidates.length === 0" class="region-picker__empty" role="status">{{ emptyMessage }}</p>
       </div>
     </div>
 
