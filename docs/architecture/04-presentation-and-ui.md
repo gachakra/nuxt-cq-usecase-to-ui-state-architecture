@@ -313,6 +313,10 @@ TOP の「プランを作成」で固定9 Region を検索・複数選択する�
 
 選択順の地域名を「・」で連結し、「〜への旅」を初期タイトルとして設定する。ユーザーが編集したタイトルを地域変更で上書きしない。Edit は保存済み Destination を初期化に使用し、Visit は Destination の Region にかかわらず Spot から選択する。
 
+`DestinationRegionPicker` は Home / Create / Edit で共有する検索付き複数選択 Component。初期状態では Region 候補を常設表示せず、検索 Input の Focus・Click・入力で直下の Suggestion Popup を開く。入力が空なら未選択の9 RegionをDomain順に列挙し、検索中は既存 `RegionOption.matching()` の漢字・かな・カタカナ・Region ID の一致契約を維持する。Popupは別の Form / Chip を押し下げず、最大高さを制限して内部をスクロールさせる。選択後は検索文字列を消してPopupを閉じ、選択済みChip/Listおよび削除・Focus復旧は維持する。候補0件と全件選択済みは異なるメッセージにする。
+
+Inputは `combobox`、候補は `listbox` / `option` とし、`aria-expanded` / `aria-controls` / `aria-activedescendant` をPopupの状態・Keyboard Active Optionに一致させる。ArrowUp/Downで移動、Enterで選択、Escape・Tab・外側Pointerで閉じる（Tabの通常Focus移動は妨げない）。IME変換中のEnterを選択確定へ流用せず、通常Enterによる親Formの暗黙送信も抑止する。Popupの開閉・検索入力・Keyboard Active OptionはComponent-local Stateであり、確定したRegion IDのみを `update:modelValue` で親へ通知する。SSR/Hydrationの初期Popupは閉じた状態に統一する。
+
 Plan Card は取得済み Plan の Visit を登録順に確認し、割当済み Illustration を持つ最初の Spot を使う。割当がなければ `journey-landscape.svg` を表示する。割当は UI の `PlaceIllustration` が Place ID ごとに所有し、同じ画像を複数 Spot で共有できる。画像決定のための API 呼び出しは発生しない。
 
 ## UI feedback（Loading / Toast）
