@@ -302,6 +302,15 @@ function findButton(page: VueWrapper, label: string) {
   return button!
 }
 
+/** Popupを開き、Inputが所有するlistboxのoptionから確定する。 */
+async function chooseRegion(page: VueWrapper, label: string): Promise<void> {
+  const picker = page.getComponent(DestinationRegionPicker)
+  await picker.get('input[role="combobox"]').trigger('focus')
+  const option = picker.findAll('[role="option"]').find(candidate => candidate.text() === label)
+  expect(option, `Region option: ${label}`).toBeDefined()
+  await option!.trigger('click')
+}
+
 function lastErrorMessage(): string {
   const error = vi.mocked(notifications.error).mock.lastCall?.[0]
   expect(error).toBeDefined()
@@ -664,12 +673,12 @@ describe('TOP から Create への地域選択', () => {
       await flushPromises()
 
       await page.get('#home-destination').setValue('カンサイ')
-      expect(page.get('[aria-labelledby="home-destination-candidate-label"]').text()).toBe('関西')
-      await findButton(page, '関西').trigger('click')
+      expect(page.get('[role="listbox"]').text()).toBe('関西')
+      await chooseRegion(page, '関西')
       await flushPromises()
-      await findButton(page, '北海道').trigger('click')
+      await chooseRegion(page, '北海道')
       await flushPromises()
-      await findButton(page, '中国').trigger('click')
+      await chooseRegion(page, '中国')
       await flushPromises()
       const pendingReplace = Promise.withResolvers<void>()
       const stopHolding = router.beforeEach(async (to) => {
@@ -695,7 +704,7 @@ describe('TOP から Create への地域選択', () => {
       expect(repository.create).not.toHaveBeenCalled()
 
       await page.get('#create-plan-title').setValue('手入力した旅')
-      await findButton(page, '四国').trigger('click')
+      await chooseRegion(page, '四国')
       expect(page.get<HTMLInputElement>('#create-plan-title').element.value).toBe('手入力した旅')
 
       router.back()
@@ -708,6 +717,139 @@ describe('TOP から Create への地域選択', () => {
       vi.mocked(useRoute).mockRestore()
       vi.mocked(useRouter).mockRestore()
     }
+  })
+
+  it('keeps suggestions closed initially, exposes up to nine options on focus and filters selected regions', async () => {
+    const page = mountFocusPage(CreatePage)
+    await flushPromises()
+    const input = page.get<HTMLInputElement>('#create-destination').element
+    expect(page.find('[role="listbox"]').exists()).toBe(false)
+    expect(input.getAttribute('role')).toBe('combobox')
+    expect(input.getAttribute('aria-expanded')).toBe('false')
+
+    input.focus()
+    await flushPromises()
+    expect(input.getAttribute('aria-expanded')).toBe('true')
+    expect(page.get('[role="listbox"]').findAll('[role="option"]')).toHaveLength(9)
+    await chooseRegion(page, '関西')
+    await flushPromises()
+    expect(page.find('[role="listbox"]').exists()).toBe(false)
+    expect(input.getAttribute('aria-expanded')).toBe('false')
+    expect(document.activeElement).toBe(input)
+
+    await page.get('#create-destination').trigger('click')
+    expect(page.get('[role="listbox"]').findAll('[role="option"]')).toHaveLength(8)
+    expect(page.get('[role="listbox"]').text()).not.toContain('関西')
+  })
+
+  it('matches kanji, hiragana, katakana and region IDs with the existing RegionOption contract', async () => {
+    const page = mountPage(CreatePage)
+    await flushPromises()
+    const input = page.get('#create-destination')
+    for (const [term, expected] of [
+      ['関西', '関西'],
+      ['かんさい', '関西'],
+      ['カンサイ', '関西'],
+      ['kansai', '関西'],
+    ]) {
+      await input.setValue(term)
+      expect(page.get('[role="listbox"]').findAll('[role="option"]').map(option => option.text())).toEqual([expected])
+    }
+    await input.setValue('地域不明')
+    expect(page.get('[role="listbox"]').findAll('[role="option"]')).toHaveLength(0)
+    expect(page.get('[role="status"]').text()).toContain('一致する選択可能な地域がありません')
+  })
+
+  it('supports ArrowUp/Down and Enter without sending the surrounding Create form', async () => {
+    const page = mountFocusPage(CreatePage)
+    await flushPromises()
+    const input = page.get<HTMLInputElement>('#create-destination').element
+    input.focus()
+    await flushPromises()
+    const options = () => page.get('[role="listbox"]').findAll('[role="option"]')
+    const firstId = options()[0]!.attributes('id')
+    expect(input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }))).toBe(false)
+    await flushPromises()
+    expect(input.getAttribute('aria-activedescendant')).toBe(firstId)
+
+    expect(input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))).toBe(false)
+    await flushPromises()
+    expect(page.getComponent(DestinationRegionPicker).props('modelValue')).toHaveLength(1)
+    expect(repository.create).not.toHaveBeenCalled()
+    expect(input.getAttribute('aria-expanded')).toBe('false')
+
+    await page.get('#create-destination').trigger('click')
+    const lastId = options()[options().length - 1]!.attributes('id')
+    expect(input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }))).toBe(false)
+    await flushPromises()
+    expect(input.getAttribute('aria-activedescendant')).toBe(lastId)
+  })
+
+  it('closes with Escape, Tab and outside pointer, retaining the selection and natural Tab navigation', async () => {
+    const page = mountFocusPage(CreatePage)
+    await flushPromises()
+    const input = page.get<HTMLInputElement>('#create-destination').element
+    input.focus()
+    await flushPromises()
+    expect(input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))).toBe(false)
+    await flushPromises()
+    expect(page.find('[role="listbox"]').exists()).toBe(false)
+
+    await page.get('#create-destination').trigger('click')
+    expect(input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }))).toBe(true)
+    await flushPromises()
+    expect(page.find('[role="listbox"]').exists()).toBe(false)
+
+    await page.get('#create-destination').trigger('click')
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+    await flushPromises()
+    expect(page.find('[role="listbox"]').exists()).toBe(false)
+    expect(page.getComponent(DestinationRegionPicker).props('modelValue')).toEqual([])
+  })
+
+  it('selects by pointerdown without blurring input and separates all-selected from no match', async () => {
+    const page = mountFocusPage(CreatePage)
+    await flushPromises()
+    const input = page.get<HTMLInputElement>('#create-destination').element
+    input.focus()
+    await flushPromises()
+    const first = page.get('[role="option"]').element
+    expect(first.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }))).toBe(false)
+    await flushPromises()
+    expect(document.activeElement).toBe(input)
+    expect(page.find('[role="listbox"]').exists()).toBe(false)
+
+    const labels = ['北海道', '東北', '関東', '中部', '関西', '中国', '四国', '九州', '沖縄']
+    for (const label of labels) {
+      const existing = page.getComponent(DestinationRegionPicker).props('modelValue') as readonly RegionId[]
+      if (!existing.includes(RegionId.Hokkaido) || label !== '北海道') {
+        const option = page.getComponent(DestinationRegionPicker)
+            .findAll('[role="option"]').find(candidate => candidate.text() === label)
+        if (option === undefined) {
+          await page.get('#create-destination').trigger('click')
+        }
+        const target = page.getComponent(DestinationRegionPicker)
+            .findAll('[role="option"]').find(candidate => candidate.text() === label)
+        if (target !== undefined) {
+          await target.trigger('click')
+          await flushPromises()
+        }
+      }
+    }
+    expect(page.getComponent(DestinationRegionPicker).props('modelValue')).toHaveLength(9)
+    await page.get('#create-destination').trigger('click')
+    expect(page.get('[role="status"]').text()).toContain('すべての地域を選択しました')
+    expect(page.get('[role="listbox"]').findAll('[role="option"]')).toHaveLength(0)
+  })
+
+  it('never opens suggestions when disabled', async () => {
+    const page = mountPage(CreatePage)
+    await flushPromises()
+    const picker = page.getComponent(DestinationRegionPicker)
+    await picker.setProps({ disabled: true })
+    await picker.get('#create-destination').trigger('focus')
+    expect(picker.find('[role="listbox"]').exists()).toBe(false)
+    expect(picker.get('#create-destination').attributes('aria-expanded')).toBe('false')
   })
 
   it('URL の不明値や重複を取り除き、選択順のタイトルで初期化する', async () => {
@@ -723,12 +865,12 @@ describe('TOP から Create への地域選択', () => {
     await flushPromises()
     const title = page.get<HTMLInputElement>('#create-plan-title')
     expect(title.element.value).toBe('')
-    await findButton(page, '関西').trigger('click')
+    await chooseRegion(page, '関西')
     expect(title.element.value).toBe('関西への旅')
 
     await title.setValue('')
     await findButton(page, '関西を行き先から削除').trigger('click')
-    await findButton(page, '中国').trigger('click')
+    await chooseRegion(page, '中国')
     expect(title.element.value).toBe('')
   })
 
@@ -737,7 +879,7 @@ describe('TOP から Create への地域選択', () => {
     await flushPromises()
     const title = page.get<HTMLInputElement>('#create-plan-title')
     await title.setValue('自分で付けたプラン名')
-    await findButton(page, '関西').trigger('click')
+    await chooseRegion(page, '関西')
     expect(title.element.value).toBe('自分で付けたプラン名')
   })
 
@@ -752,7 +894,7 @@ describe('TOP から Create への地域選択', () => {
     input.value = 'ちゅうごく'
     input.dispatchEvent(new InputEvent('input', { bubbles: true, isComposing: true }))
     await flushPromises()
-    const candidates = () => page.get('[aria-labelledby="create-destination-candidate-label"]').findAll('button')
+    const candidates = () => page.get('[role="listbox"]').findAll('[role="option"]')
     expect(candidates()).toHaveLength(8)
     expect(input.dispatchEvent(new KeyboardEvent('keydown', {
       key: 'Enter', bubbles: true, cancelable: true, isComposing: true,
@@ -766,7 +908,7 @@ describe('TOP から Create への地域選択', () => {
     }))).toBe(false)
     expect(repository.create).not.toHaveBeenCalled()
 
-    focusAndKeyboardClick(findButton(page, '中国').element)
+    await chooseRegion(page, '中国')
     await flushPromises()
     expect(document.activeElement).toBe(input)
     const removeChina = findButton(page, '中国を行き先から削除').element
@@ -783,8 +925,8 @@ describe('TOP から Create への地域選択', () => {
     const page = mountPage(EditPage)
     await flushPromises()
     await findButton(page, '関西を行き先から削除').trigger('click')
-    await findButton(page, '中国').trigger('click')
-    await findButton(page, '四国').trigger('click')
+    await chooseRegion(page, '中国')
+    await chooseRegion(page, '四国')
     expect(page.get('#visit-place').text()).toContain('清水寺（関西・京都市東山区）')
     await page.get('#visit-place').setValue(places[0]!.id)
     await findButton(page, '訪問予定に追加').trigger('click')
