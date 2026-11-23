@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import { Region } from '~/contexts/TravelPlanner/kernel/Place/domain/entities/Region'
 import type { RegionId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/RegionId'
@@ -29,6 +29,10 @@ const activeIndex = ref(-1)
 const pickerRoot = ref<HTMLElement>()
 const searchInput = ref<HTMLInputElement>()
 const selectedList = ref<HTMLElement>()
+
+// TouchのpointerdownでInputがblurしてもclick確定までは候補DOMを保持する。
+// これは表示Stateではなく、Pointer Event列の一時的なガード。
+let optionPointerPending = false
 
 const candidates = computed(() => RegionOption.matching(search.value)
     .filter(option => !props.modelValue.includes(option.value)))
@@ -114,8 +118,15 @@ function handleKeydown(event: KeyboardEvent): void {
     activeIndex.value = activeIndex.value < 0
         ? (step === 1 ? 0 : count - 1)
         : (activeIndex.value + step + count) % count
-    // Option にfocusを移さず、Inputがaria-activedescendantを所有する。
-    searchInput.value?.ownerDocument.getElementById(activeOptionId.value ?? '')?.scrollIntoView?.({ block: 'nearest' })
+    // OptionにはFocusを移さない。Vueがlistboxを描画した後で、
+    // Inputのaria-activedescendantが指す候補を可視範囲へ入れる。
+    const optionId = activeOptionId.value
+    void nextTick(() => {
+      if (!isOpen.value || activeOptionId.value !== optionId || optionId === undefined) {
+        return
+      }
+      searchInput.value?.ownerDocument.getElementById(optionId)?.scrollIntoView?.({ block: 'nearest' })
+    })
     return
   }
 
@@ -131,7 +142,31 @@ function handleKeydown(event: KeyboardEvent): void {
   }
 }
 
+/**
+ * Selectionはclickでのみ確定する。
+ * Mouseの主ボタンだけは押下時のFocus移動を抑え、Touch/Penでは
+ * scrollingやpointercancelを妨げない。
+ */
+function handleOptionPointerDown(event: PointerEvent): void {
+  if (!event.isPrimary || event.button !== 0) {
+    return
+  }
+  optionPointerPending = true
+  if (event.pointerType === 'mouse') {
+    event.preventDefault()
+  }
+}
+
+function handleOptionClick(id: RegionId): void {
+  optionPointerPending = false
+  selectRegion(id)
+}
+
 function handleFocusOut(event: FocusEvent): void {
+  // Touchの押下でInputがblurしても、clickを待たずPopupを消さない。
+  if (optionPointerPending) {
+    return
+  }
   const next = event.relatedTarget
   if (!(next instanceof Node) || !pickerRoot.value?.contains(next)) {
     closePopup()
@@ -141,15 +176,36 @@ function handleFocusOut(event: FocusEvent): void {
 function handleOutsidePointer(event: PointerEvent): void {
   const target = event.target
   if (target instanceof Node && !pickerRoot.value?.contains(target)) {
+    optionPointerPending = false
     closePopup()
+  }
+}
+
+function handlePointerCancel(): void {
+  if (!optionPointerPending) {
+    return
+  }
+  optionPointerPending = false
+  if (document.activeElement !== searchInput.value) {
+    closePopup()
+  }
+}
+
+function handlePointerUp(event: PointerEvent): void {
+  if (optionPointerPending && event.target instanceof Node && !pickerRoot.value?.contains(event.target)) {
+    optionPointerPending = false
   }
 }
 
 onMounted(() => {
   document.addEventListener('pointerdown', handleOutsidePointer)
+  document.addEventListener('pointercancel', handlePointerCancel)
+  document.addEventListener('pointerup', handlePointerUp)
 })
 onBeforeUnmount(() => {
   document.removeEventListener('pointerdown', handleOutsidePointer)
+  document.removeEventListener('pointercancel', handlePointerCancel)
+  document.removeEventListener('pointerup', handlePointerUp)
 })
 
 
@@ -167,7 +223,7 @@ function selectRegion(id: RegionId): void {
   }
 
   // 先にFocusを戻し、そのfocus handlerでPopupが開いても最後に閉じる。
-  // pointerdown.preventでは既にInputにFocusがあるため移動は発生しない。
+  // 主ボタンMouseではpointerdownのFocus移動を防ぎ、TouchではclickまでPopupを保持する。
   if (import.meta.client) {
     searchInput.value?.focus({ preventScroll: true })
   }
@@ -237,8 +293,8 @@ function removeRegion(id: RegionId, event: MouseEvent): void {
               :class="{ 'region-picker__option--active': index === activeIndex }"
               role="option"
               :aria-selected="false"
-              @pointerdown.prevent="selectRegion(option.value)"
-              @click="selectRegion(option.value)"
+              @pointerdown="handleOptionPointerDown"
+              @click="handleOptionClick(option.value)"
               @mousemove="activeIndex = index"
           >
             {{ option.label }}
