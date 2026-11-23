@@ -109,8 +109,14 @@ BrandはRuntimeフィールドを生成せず、既存の`instanceof` / cause / 
 **標準TypeScript Method Decoratorは現行Nuxt/Vite/Vitestパイプラインでは採用しない。**
 TypeScript 6の型チェックとNuxt Build自体が通っても、Nuxt 4.6.2 / Vite 8.3.5から
 生成されたServer JavaScriptにDecorator構文が残り、Node 24.22.3で構文エラーと
-HTTP 500を生じたためである。設定や変換依存の追加より、同じ意味契約を維持する
-明示的Wrapperを選択した。Test/Client/Serverで構文変換の一致に依存しない。
+HTTP 500を生じた。Vite 8はJavaScript/TypeScript変換をOxcへ切り替えており、
+公式Migration GuideではOxcによるnative decoratorのlowering非対応が明記されている。
+Babel/SWCによるtransformationは候補だが、Nuxt Server・Client・Vitestそれぞれへの
+設定と追加依存の維持が必要となるため、今回の小さなVertical Sliceには過剰と判断した。
+同じ意味契約を維持する明示的Wrapperなら、実行環境ごとのDecorator変換に依存しない。
+
+参考: [Vite 8 Migration - JavaScript Transforms by Oxc](https://vite.dev/guide/migration.html#javascript-transforms-by-oxc)。
+実際のNuxt HTTP Runtimeと全Test Suiteの再検証が完了するまでは、実行互換性を証明済みとみなさない。
 
 現在の代表的な適用範囲は`TravelPlanFindUseCase.execute()`と
 `TravelPlanHttpApi.find()`の各1メソッド。他UseCase/Repositoryへ一括適用しない。
