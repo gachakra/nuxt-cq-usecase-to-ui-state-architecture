@@ -56,6 +56,7 @@
 | Event 発火と反応 | Server 保存確定など独立 Consumer が必要なとき、発行元 Context が所有する Application / Domain Event、Publisher、Subscription、Delivery / retry / idempotency を検証。#83 の UI Tracking には EventBus を導入しない | [Analytics Tracking](analytics-tracking-context.md#8-application-event-は必要になったら後続-slice)、[Cross-Context Integration](../08-cross-context-integration.md) |
 | Server-side 競合制御 | 全 Content PUT が古い状態で別操作を上書きする問題。Version / ETag / If-Match、Idempotency、結果不明時の再照会 | #41 では未実装。[HTTP contract](../05-transport-and-api-boundary.md) と [PR #27](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/27) |
 | CQ Execution の追加観測要件 | invocation correlation、duration、structured logging、production telemetry の必要性を実 usage から判断 | [Implementation Notes](../../implementation-notes.md#execution-logging--error-trace-design) |
+| UseCase / Repository Error変換のMethod Decorator | Concrete UseCaseErrorの`static from(...)`が意味解釈を所有したまま、`@MapUseCaseError(ConcreteError.from)`等で`try/catch`の機械的部分を置き換える小規模実験。同期Validation/非同期Error、`this`と引数/戻り値型、cause/traceId、既存CQ Execution/UI Error契約、Nuxtの標準TS DecoratorのCompile/Build互換、IDE検索性を比較。HTTP Repository側への展開は試験後に判断 | **Planned / 未実装・未採用**。[具体的な検証案](usecase-error-conversion-decorator.md)。次回のCQ関連実装修正と**同時に試験する候補**だが、CQ改修の必須前提にはせず、同一PRなら独立Commit/Testsで責務を分離。関連 [CQ Proposal #96](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/96) |
 
 **部分更新の2つの論点は分ける。** Repository/Server の PATCH は永続化状態を変える Application Operation、Query Data Mutation は client-side Query State の同期・表示調整であり、片方を実装すればもう片方が自動的に必要になるわけではない。
 
