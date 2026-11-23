@@ -819,22 +819,10 @@ describe('TOP から Create への地域選択', () => {
     expect(document.activeElement).toBe(input)
     expect(page.find('[role="listbox"]').exists()).toBe(false)
 
-    const labels = ['北海道', '東北', '関東', '中部', '関西', '中国', '四国', '九州', '沖縄']
+    const labels = ['東北', '関東', '中部', '関西', '中国', '四国', '九州', '沖縄']
     for (const label of labels) {
-      const existing = page.getComponent(DestinationRegionPicker).props('modelValue') as readonly RegionId[]
-      if (!existing.includes(RegionId.Hokkaido) || label !== '北海道') {
-        const option = page.getComponent(DestinationRegionPicker)
-            .findAll('[role="option"]').find(candidate => candidate.text() === label)
-        if (option === undefined) {
-          await page.get('#create-destination').trigger('click')
-        }
-        const target = page.getComponent(DestinationRegionPicker)
-            .findAll('[role="option"]').find(candidate => candidate.text() === label)
-        if (target !== undefined) {
-          await target.trigger('click')
-          await flushPromises()
-        }
-      }
+      await chooseRegion(page, label)
+      await flushPromises()
     }
     expect(page.getComponent(DestinationRegionPicker).props('modelValue')).toHaveLength(9)
     await page.get('#create-destination').trigger('click')
@@ -843,13 +831,17 @@ describe('TOP から Create への地域選択', () => {
   })
 
   it('never opens suggestions when disabled', async () => {
-    const page = mountPage(CreatePage)
-    await flushPromises()
-    const picker = page.getComponent(DestinationRegionPicker)
-    await picker.setProps({ disabled: true })
-    await picker.get('#create-destination').trigger('focus')
+    const picker = mount(DestinationRegionPicker, {
+      props: {
+        id:         'disabled-destination',
+        modelValue: [],
+        disabled:   true,
+      },
+    })
+    await picker.get('#disabled-destination').trigger('focus')
     expect(picker.find('[role="listbox"]').exists()).toBe(false)
-    expect(picker.get('#create-destination').attributes('aria-expanded')).toBe('false')
+    expect(picker.get('#disabled-destination').attributes('aria-expanded')).toBe('false')
+    picker.unmount()
   })
 
   it('URL の不明値や重複を取り除き、選択順のタイトルで初期化する', async () => {
