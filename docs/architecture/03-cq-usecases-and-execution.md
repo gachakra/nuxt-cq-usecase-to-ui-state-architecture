@@ -473,7 +473,7 @@ CommandExecution A
 
 具体的な UI 要件 がない限り 公開 completion / watcher / execute return へ露出させない。
 
-### UI-facing Error Projection（Query / Command共通）
+## UI-facing Error Projection（Query / Command共通）
 
 両 Execution は、既存の `error` と `isError` から **read-only `ComputedRef`** として
 `uiError: ComputedRef<UiError | undefined>` /
