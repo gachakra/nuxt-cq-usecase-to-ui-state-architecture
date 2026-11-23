@@ -209,14 +209,16 @@ Architecture-wide Error Boundary / Translation vocabulary を所有する。`App
 UseCaseError の `code` / `userMessage` / `traceId` は browser-safe Application Error metadata であることを UseCaseError contract の invariant とし、native `message` / `cause` / `metadata` は internal / diagnostics として browser-safe を前提にしない。`UseCaseErrorPayload` は Nuxt SSR / hydration 等で original Error identity を保持できない boundary を越えるため、この safe subset だけを serializable representation として持つ。`UiError.from()` は direct UseCaseError と、この payload を持つ Nuxt/H3-normalized Error の両方を吸収し、未知の Error / unknown は generic safe message へ normalization する。Context-specific code semantics を framework 側の generic converter へ集約しない。
 
 `UseCaseError` と `RepositoryError` は異なるprivate declare nominal brandを持ち、
-Runtime fieldを追加せず、Decoratorの変換関数を誤指定した場合に型エラーにする。
-`MapUseCaseError` / `MapRepositoryError` は標準Method Decoratorであり、
-converterのreturn型をそれぞれ `UseCaseError` / `RepositoryError` に制限する。
-共通の `internal/MapError` は戻り値を `AppError` に制限し、同期throwとnative Promise
-rejectionをConcrete `from(error)` へ委譲する。Application / HTTP meaningの分類、
-cause/traceの組立て、Logging、Query/Command Executionの制御を担わない。
-Methodが本当にUseCase/RepositoryかどうかはDecorator型だけでは保証できない。
-`static from` の存在・戻り値はDecorator利用箇所で検証し、全Error classへの一律実装は要求しない。
+Runtime fieldを追加せず、Error wrapperに渡すConverterの取り違えを型エラーにする。
+`MapUseCaseError.run(from, operation)` / `MapRepositoryError.run(from, operation)` は
+変換関数のreturn型をそれぞれ `UseCaseError` / `RepositoryError` に制限する
+**明示的なOperation Wrapper**。共通の `internal/MapError.run` は戻り値を
+`AppError` に制限し、同期throwとnative Promise rejectionをConcrete `from(error)` へ委譲する。
+Application / HTTP meaningの分類、cause/traceの組立て、Logging、Query/Command Execution
+の制御を担わない。Wrapper呼出箇所のLayer所属は型だけでは保証できない。
+標準Method DecoratorはNuxt 4.6.2 / Vite 8.3.5 / Vitest 5.0.5でTransformが揃わず
+Server生成物に構文が残る不具合が確認されたため、このSliceでは採用しない。
+`static from` の存在・戻り値は各利用箇所で検証し、全Error classへの一律実装は要求しない。
 `TraceId` はError専用ではないため `support/Tracing/` に維持する。
 
 Concrete Error は Context 側へ置く。

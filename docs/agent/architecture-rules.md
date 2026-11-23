@@ -702,11 +702,11 @@ Error
 
 Concrete Domain / Infrastructure / UseCase Error は意味を所有する Context 側に置く。
 
-UseCase は lower-level Error を catch して Boundary を越える。具体的な `from(error)`を指定した `@MapUseCaseError(...)` に機械的なcatchを委譲してもよい。HTTP Repository adapterも `@MapRepositoryError(...)` を利用できる。両Decoratorは標準TypeScript Method Decoratorであり、同期throw・通常のasync Promise rejectionの変換だけを担う。特別なLayer規則を持たない一般的なInterceptorではない。
+UseCase は lower-level Error を catch して Boundary を越える。具体的な `from(error)` を指定した `MapUseCaseError.run(from, operation)` に機械的なcatchを委譲してもよい。HTTP Repository adapterも `MapRepositoryError.run(from, operation)` を利用できる。両者は明示的なOperation Wrapperであり、同期throw・通常のnative Promise rejectionの変換だけを担う。Nuxt/Vite/Vitestの標準Decorator変換に依存するInterceptorは採用しない。
 
 Generic な `toUseCaseError(error)` に Application semantics を集約しない。
 
-Concrete UseCaseError が lower-level Error を解釈し、必要に応じて `static from(...)` を持つ。基底の `UseCaseError` と `RepositoryError` はそれぞれprivate declareのnominal brandを持ち、`@MapUseCaseError` / `@MapRepositoryError` に渡すConverterの型を区別する。共通の内部 `MapError` は戻り値を `AppError` に制限し、具体的なError Meaningやcause chainを組み立てない。Concrete Errorは従来のContext所有を維持する。
+Concrete UseCaseError が lower-level Error を解釈し、必要に応じて `static from(...)` を持つ。基底の `UseCaseError` と `RepositoryError` はそれぞれprivate declareのnominal brandを持ち、`MapUseCaseError.run` / `MapRepositoryError.run` に渡すConverterの型を区別する。共通の内部 `MapError.run` は戻り値を `AppError` に制限し、具体的なError Meaningやcause chainを組み立てない。Concrete Errorは従来のContext所有を維持する。
 
 UseCase Error は原則として `usecases/errors/` に置く。
 
