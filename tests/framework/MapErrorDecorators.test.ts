@@ -15,11 +15,9 @@ class TestRepository {
       private readonly request: (id: string) => Promise<string>,
   ) {}
 
-  public find(id: string): Promise<string> {
-    return MapRepositoryError.run(
-        TravelPlanRepositoryError.from,
-        () => this.request(id),
-    )
+  @MapRepositoryError(TravelPlanRepositoryError.from)
+  public async find(id: string): Promise<string> {
+    return this.request(id)
   }
 }
 
@@ -29,18 +27,17 @@ class TestFindUseCase {
       private readonly prefix: string,
   ) {}
 
-  public execute(id: string, suffix: string): Promise<string> {
-    return MapUseCaseError.run(TravelPlanFindUseCaseError.from,
-        async () => this.prefix + await this.repository.find(id) + suffix)
+  @MapUseCaseError(TravelPlanFindUseCaseError.from)
+  public async execute(id: string, suffix: string): Promise<string> {
+    return this.prefix + await this.repository.find(id) + suffix
   }
 
+  @MapUseCaseError(TravelPlanFindUseCaseError.from)
   public executeSync(input: string): string {
-    return MapUseCaseError.run(TravelPlanFindUseCaseError.from, () => {
-      if (input === '') {
-        throw new RangeError('bad synchronous input')
-      }
-      return this.prefix + input
-    })
+    if (input === '') {
+      throw new RangeError('bad synchronous input')
+    }
+    return this.prefix + input
   }
 }
 
@@ -50,17 +47,16 @@ class TestRenameCommand {
       private readonly update: (id: string, title: string) => Promise<string>,
   ) {}
 
-  public execute(id: string, title: string): Promise<string> {
-    return MapUseCaseError.run(TravelPlanRenameUseCaseError.from, async () => {
-      if (title.trim() === '') {
-        throw new RangeError('private invalid title')
-      }
-      return this.update(id, title)
-    })
+  @MapUseCaseError(TravelPlanRenameUseCaseError.from)
+  public async execute(id: string, title: string): Promise<string> {
+    if (title.trim() === '') {
+      throw new RangeError('private invalid title')
+    }
+    return this.update(id, title)
   }
 }
 
-describe('MapUseCaseError / MapRepositoryError typed operation wrappers', () => {
+describe('MapUseCaseError / MapRepositoryError standard method decorators', () => {
   it('this binding、複数引数、正常時の戻り値を保持する', async () => {
     const useCase = new TestFindUseCase(
         new TestRepository(async id => id.toUpperCase()),

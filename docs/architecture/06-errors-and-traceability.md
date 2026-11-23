@@ -53,7 +53,7 @@ FetchError
 
 Repository / Context Infrastructure は 技術的な仕組みに固有の failure を Context / Repository 上の意味 へ変換する。
 
-UseCase は 下位の Error を必ず catch し、Application Operation として意味のある具体的な UseCaseError へ変換する。`MapUseCaseError.run(ConcreteUseCaseError.from, operation)`で機械的なcatchを明示的に委譲してもよいが、Errorの意味分類は引き続きConcrete Errorが所有する。
+UseCase は 下位の Error を必ず catch し、Application Operation として意味のある 具体的な UseCaseError へ変換する。`@MapUseCaseError(ConcreteUseCaseError.from)`でその機械的なcatchを実装してもよいが、Errorの意味分類は引き続きConcrete Errorが所有する。
 
 汎用的な `toUseCaseError(error)` 一箇所に Application 上の意味規則 を集約しない。
 
@@ -74,56 +74,46 @@ Create / Update / Rename の不正 Response は `Unexpected` に分類する。�
 cause に保持する。`Unexpected` は Server で変更が未適用であることや、再送の安全性を保証しない。
 Find / List の不正 Response は取得データの不正を表す既存の `InvalidData` 分類を維持する。
 
-## Error変換の明示的Operation Wrapper（Framework / 代表Sliceでの採用）
+## Error変換のMethod Decorator（Framework / 代表Sliceでの採用）
 
 `app/framework/error/` に `MapUseCaseError` と `MapRepositoryError` を置き、
-それぞれ `run(from, operation)` の変換関数の戻り値を
-`UseCaseError` / `RepositoryError` に制限する。
-共通の `internal/MapError.run` は変換元`unknown`・変換先`AppError`の範囲で、
-同期throwとnative Promise rejectionを捕捉し、指定された`from(error)`を呼ぶ。
-HTTP/Domain/Applicationの分類・cause/trace構築をFrameworkへ移さない。
+それぞれ変換関数の戻り値を `UseCaseError` / `RepositoryError` に制限する。
+共通の `internal/MapError` は変換元`unknown`・変換先`AppError` の範囲で、
+同期throwと通常のasync methodのPromise rejectionを捕捉し、指定された`from(error)`を呼ぶのみ。
+HTTP/Domain/Applicationの分類・cause/trace構築を行う汎用Converterではない。
 
 ```ts
-// UseCase: plain TypeScriptで依存に対する操作を明示的に包む。
-public execute(id: TravelPlanId): Promise<TravelPlanWithPlaces> {
-  return MapUseCaseError.run(
-      TravelPlanFindUseCaseError.from,
-      () => this.repository.find(id),
-  )
+@MapUseCaseError(TravelPlanFindUseCaseError.from)
+public async execute(id: TravelPlanId): Promise<TravelPlanWithPlaces> {
+  return this.repository.find(id)
 }
 
-// HTTP Repository: HTTP/Schema変換全体を一つのOperationとして包む。
-public find(id: TravelPlanId): Promise<TravelPlanWithPlaces> {
-  return MapRepositoryError.run(TravelPlanRepositoryError.from, async () => {
-    const response = await this.httpClient.request(/* ... */)
-    return TravelPlanMapper.toWithPlaces(response)
-  })
+@MapRepositoryError(TravelPlanRepositoryError.from)
+public async find(id: TravelPlanId): Promise<TravelPlanWithPlaces> {
+  // validated HTTP Request とDomainへの変換
 }
 ```
 
 `UseCaseError` と `RepositoryError` のbase classは**別々のprivate declare brand**を持つ。
-これによってConverterの型取り違えをコンパイル時に検出できる。
-BrandはRuntimeフィールドを生成せず、既存の`instanceof` / cause / traceIdを変更しない。
-ただしWrapper呼出箇所のArchitecture Layer所属は型では証明できない。
+これによって、Decoratorに指定するfrom関数の型取り違えをコンパイル時に検出できる。
+brandはRuntimeフィールドを生成せず、既存の`instanceof`/cause/traceIdの意味を変えない。
+ただしDecoratorを付けたmethodが正しいArchitecture Layerに置かれているかは型では保証できない。
 
-**標準TypeScript Method Decoratorは現行Nuxt/Vite/Vitestパイプラインでは採用しない。**
-TypeScript 6の型チェックとNuxt Build自体が通っても、Nuxt 4.6.2 / Vite 8.3.5から
-生成されたServer JavaScriptにDecorator構文が残り、Node 24.22.3で構文エラーと
-HTTP 500を生じた。Vite 8はJavaScript/TypeScript変換をOxcへ切り替えており、
-公式Migration GuideではOxcによるnative decoratorのlowering非対応が明記されている。
-Babel/SWCによるtransformationは候補だが、Nuxt Server・Client・Vitestそれぞれへの
-設定と追加依存の維持が必要となるため、今回の小さなVertical Sliceには過剰と判断した。
-同じ意味契約を維持する明示的Wrapperなら、実行環境ごとのDecorator変換に依存しない。
-
-参考: [Vite 8 Migration - JavaScript Transforms by Oxc](https://vite.dev/guide/migration.html#javascript-transforms-by-oxc)。
-実際のNuxt HTTP Runtimeと全Test Suiteの再検証が完了するまでは、実行互換性を証明済みとみなさない。
-
-現在の代表的な適用範囲は`TravelPlanFindUseCase.execute()`と
-`TravelPlanHttpApi.find()`の各1メソッド。他UseCase/Repositoryへ一括適用しない。
-同期Validationのcatch範囲、IDE追跡可能性、Typecheck/Build、HTTP Runtime、
-native Promiseに対する失敗変換をVertical Sliceで検証する。
-独自Thenable等へ適用する汎用Interceptorは提供しない。
-元のErrorのidentityや二重wrapを抑止するかはConcrete `from(error)` のPolicyに従う。
+このMechanismは標準TypeScript Method Decorator（legacy experimentalDecoratorsではない）を使う。
+Nuxt 4.6.2 は `experimental.decorators: true` で Vite Client / SSR と Nitro 向け
+Decorator Lowering を有効化する。Nuxt 公式が指定する Babel Plugin
+`@babel/plugin-proposal-decorators` と `@babel/plugin-syntax-jsx` を開発依存に追加する。
+独立した `vitest.config.ts` は Nuxt 設定を継承しないため、
+Vite 8 が推奨する `@rolldown/plugin-babel` を明示して
+TC39 Stage 3 の `version: '2023-11'` を同じく適用する。
+Vite 8 の Oxc 単独では native Decorator の Lowering が未対応のため、
+型チェックとBuild成功だけを Runtime 検証の代わりにしない。
+Test / Server / Client / Nitro が実行可能なJSを生成すること、HTTP結果を検証する。
+通常の`async` methodが返すnative Promiseを対象とし、独自Thenable等へ適用する汎用Interceptorではない。
+現在の代表的な適用範囲は`TravelPlanFindUseCase.execute()`と`TravelPlanHttpApi.find()`の各1メソッド。
+他のUseCase/Repositoryを一括して移行せず、同期Validationのcatch範囲、IDEの追跡可能性、
+Typecheck/Buildへの影響をVertical Sliceで検証する。
+元のErrorの変換・二重wrapを抑止するかどうかも、各Concrete `from(error)` の既存Policyに従う。
 
 ## Cause preservation（原因の保持）
 

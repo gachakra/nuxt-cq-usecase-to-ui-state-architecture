@@ -2,16 +2,14 @@ import type { UseCaseError } from '~/framework/error/UseCaseError'
 import { MapError } from '~/framework/error/internal/MapError'
 
 /**
- * UseCaseのOperationを包み、lower-level failureをConcrete UseCaseErrorへ変換する。
+ * UseCase methodで捕捉したlower-level failureを、指定されたConcrete UseCaseErrorへ変換する。
  *
- * Converterの戻り値はUseCaseError subtypeで、RepositoryErrorはnominally別型。
- * Application Meaningの分類とoriginal cause / traceIdはConcrete from(error)が
- * 所有し、FrameworkはUI・Vue/Nuxt・CQ Execution semanticsへ関与しない。
+ * Decorator自身はApplication Meaningを解釈しない。渡すfrom(error)が分類を所有する。
+ * 変換結果をUseCaseErrorに制約し、RepositoryError用のfrom関数の取り違えを型エラーにする。
+ * 他方、decorated methodそのものがUseCaseであることはTypeScriptでは証明できない。
  *
- * 標準Method Decoratorのtransform互換性に依存しない明示的Operation wrapper。
+ * 標準Method Decoratorを使用する。UseCaseからVue/Nuxt Reactive APIへの依存を増やさない。
  */
-export const MapUseCaseError = {
-  run<Output>(convert: (error: unknown) => UseCaseError, operation: () => Output): Output {
-    return MapError.run(convert, operation)
-  },
-} as const
+export function MapUseCaseError(convert: (error: unknown) => UseCaseError) {
+  return MapError(convert)
+}
