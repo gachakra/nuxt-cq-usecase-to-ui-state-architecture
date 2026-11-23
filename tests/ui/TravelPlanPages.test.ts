@@ -279,9 +279,9 @@ function mountPage(page: Component, router?: Router): VueWrapper {
   return wrapper
 }
 
-function mountFocusPage(component: Component): VueWrapper {
+function mountFocusPage(component: Component, router?: Router): VueWrapper {
 
-  const page = mountPage(component)
+  const page = mountPage(component, router)
   const host = document.createElement('div')
   document.body.append(host)
   host.append(page.element)
@@ -575,7 +575,6 @@ describe('Home', () => {
     expect(revisited.findComponent(TravelPlanListCard).exists()).toBe(false)
     expect(revisited.get('.home-journey [role="status"]').text()).toBe('旅行中またはこれから出発する旅行プランはありません。')
     expect(revisited.findAllComponents(RouterLinkStub).map(link => link.props('to'))).toEqual([
-      { name: RouteName.TravelPlanCreate },
       { name: RouteName.TravelPlanList },
     ])
   })
@@ -597,7 +596,7 @@ describe('Home', () => {
     expect(home.get('.home-journey [role="status"]').text()).toBe('')
   })
 
-  it('未取得・取得中も新規作成と一覧へのリンクがあり、空結果では Create への導線を追加する', async () => {
+  it('プレビューの取得中と空結果で旅先検索と一覧への導線を維持する', async () => {
     const request = Promise.withResolvers<readonly TravelPlan[]>()
     vi.mocked(repository.list).mockReturnValueOnce(request.promise)
     const page = mountPage(HomePage)
@@ -606,9 +605,9 @@ describe('Home', () => {
     await flushPromises()
     const routes = () => page.findAllComponents(RouterLinkStub).map(link => link.props('to'))
     expect(routes()).toEqual([
-      { name: RouteName.TravelPlanCreate },
       { name: RouteName.TravelPlanList },
     ])
+    expect(page.get('#home-destination').attributes('aria-expanded')).toBe('false')
     expect(page.get('.home-journey [role="status"]').text()).toContain('旅行プランを読み込み中')
     expect(page.find('dialog').exists()).toBe(false)
     expect(page.text()).not.toContain('旅行プランはまだありません')
@@ -617,8 +616,6 @@ describe('Home', () => {
     await flushPromises()
     expect(page.get('.home-journey [role="status"]').text()).toBe('旅行プランはまだありません。')
     expect(routes()).toEqual([
-      { name: RouteName.TravelPlanCreate },
-      { name: RouteName.TravelPlanCreate },
       { name: RouteName.TravelPlanList },
     ])
   })
@@ -633,7 +630,6 @@ describe('Home', () => {
     expect(alert.text()).not.toContain('private Home failure')
     expect(notifications.error).toHaveBeenCalledTimes(1)
     expect(page.findAllComponents(RouterLinkStub).map(link => link.props('to'))).toEqual([
-      { name: RouteName.TravelPlanCreate },
       { name: RouteName.TravelPlanList },
     ])
 
@@ -654,8 +650,10 @@ describe('Home', () => {
 })
 
 describe('TOP から Create への地域選択', () => {
-  it('確定した地域だけを順に渡し、SPA の戻る操作で地域選択を復元する', async () => {
-    const router = createRouter({
+  let router: Router
+
+  beforeEach(async () => {
+    router = createRouter({
       history: createMemoryHistory(),
       routes:  [
         { path: '/', name: RouteName.Home, component: HomePage },
@@ -664,61 +662,126 @@ describe('TOP から Create への地域選択', () => {
         { path: '/travel-plans/:id', name: RouteName.TravelPlanDetail, component: DetailPage },
       ],
     })
-    await router.push({ name: RouteName.Home })
+    // 旧 Home URL に region が残っていても、検索や選択済みの状態へ復元しない。
+    await router.push({ name: RouteName.Home, query: { region: 'hokkaido' } })
     vi.mocked(useRoute).mockImplementation(useVueRoute)
     vi.mocked(useRouter).mockImplementation(useVueRouter)
-
-    try {
-      const page = mountPage(RouterView, router)
-      await flushPromises()
-
-      await page.get('#home-destination').setValue('カンサイ')
-      expect(page.get('[role="listbox"]').text()).toBe('関西')
-      await chooseRegion(page, '関西')
-      await flushPromises()
-      await chooseRegion(page, '北海道')
-      await flushPromises()
-      await chooseRegion(page, '中国')
-      await flushPromises()
-      const pendingReplace = Promise.withResolvers<void>()
-      const stopHolding = router.beforeEach(async (to) => {
-        if (to.name === RouteName.Home) {
-          await pendingReplace.promise
-        }
-      })
-      await findButton(page, '北海道を行き先から削除').trigger('click')
-      await page.get('#home-destination').setValue('未知の地域')
-      expect(page.text()).toContain('一致する選択可能な地域がありません')
-
-      // 直前の選択変更が履歴に確定する前に押しても、一度の操作で Create に進む。
-      await page.get('.home-create-link').trigger('click')
-      expect(router.currentRoute.value.query).toEqual({ region: ['kansai', 'hokkaido', 'chugoku'] })
-      pendingReplace.resolve()
-      stopHolding()
-      await flushPromises()
-
-      expect(router.currentRoute.value.name).toBe(RouteName.TravelPlanCreate)
-      expect(router.currentRoute.value.query).toEqual({ region: ['kansai', 'chugoku'] })
-      expect(page.get<HTMLInputElement>('#create-plan-title').element.value).toBe('関西・中国への旅')
-      expect(page.getComponent(DestinationRegionPicker).props('modelValue')).toEqual([RegionId.Kansai, RegionId.Chugoku])
-      expect(repository.create).not.toHaveBeenCalled()
-
-      await page.get('#create-plan-title').setValue('手入力した旅')
-      await chooseRegion(page, '四国')
-      expect(page.get<HTMLInputElement>('#create-plan-title').element.value).toBe('手入力した旅')
-
-      router.back()
-      await vi.waitFor(() => expect(router.currentRoute.value.name).toBe(RouteName.Home))
-      await flushPromises()
-      expect(page.getComponent(DestinationRegionPicker).props('modelValue')).toEqual([RegionId.Kansai, RegionId.Chugoku])
-      expect(page.get<HTMLInputElement>('#home-destination').element.value).toBe('')
-    }
-    finally {
-      vi.mocked(useRoute).mockRestore()
-      vi.mocked(useRouter).mockRestore()
-    }
   })
 
+  afterEach(() => {
+    vi.mocked(useRoute).mockRestore()
+    vi.mocked(useRouter).mockRestore()
+  })
+
+  it('空の検索から候補を開き、自由入力や IME 変換中の Enter では遷移しない', async () => {
+    const page = mountFocusPage(RouterView, router)
+    await flushPromises()
+    const input = page.get<HTMLInputElement>('#home-destination')
+    const push = vi.spyOn(router, 'push')
+
+    expect(page.get('h1').text()).toBe('次の旅はどこへ？')
+    expect(input.element.labels?.[0]?.textContent?.trim()).toBe('次の旅先を検索')
+    expect(input.element.value).toBe('')
+    expect(input.attributes('aria-expanded')).toBe('false')
+    expect(page.find('[role="listbox"]').exists()).toBe(false)
+    expect(page.find('a[href="/travel-plans/new"]').exists()).toBe(false)
+    expect(page.find('button[aria-label$="を行き先から削除"]').exists()).toBe(false)
+
+    input.element.focus()
+    await flushPromises()
+    expect(page.findAll('[role="option"]')).toHaveLength(9)
+    for (const term of ['関西', 'かんさい', 'カンサイ', 'kansai']) {
+      await input.setValue(term)
+      expect(page.get('[role="option"]').text()).toBe('関西')
+    }
+    await input.trigger('keydown', { key: 'Enter' })
+    await input.trigger('keydown', { key: 'ArrowDown' })
+    expect(input.attributes('aria-activedescendant')).toBe(page.get('[role="option"]').attributes('id'))
+    await input.trigger('keydown', { key: 'Enter', isComposing: true })
+    await input.setValue('未知の旅先')
+    expect(page.find('[role="option"]').exists()).toBe(false)
+    expect(page.findAll('[role="status"]').some(status => /一致|見つかりません/.test(status.text()))).toBe(true)
+    await input.trigger('keydown', { key: 'Enter' })
+    expect(push).not.toHaveBeenCalled()
+  })
+
+  it.each(['mouse', 'touch', 'keyboard'] as const)('%s の確定で地域を1件だけ引き継ぎ、戻ると空の検索を表示する', async (method) => {
+    const page = mountFocusPage(RouterView, router)
+    await flushPromises()
+    const input = page.get<HTMLInputElement>('#home-destination')
+    const push = vi.spyOn(router, 'push')
+    input.element.focus()
+    await input.setValue('カンサイ')
+    const option = page.get('[role="option"]')
+    expect(option.text()).toBe('関西')
+
+    if (method === 'keyboard') {
+      await input.trigger('keydown', { key: 'ArrowDown' })
+      const enter = input.trigger('keydown', { key: 'Enter' })
+      await input.trigger('keydown', { key: 'Enter' })
+      await enter
+    }
+    else {
+      const pointer = { pointerType: method, pointerId: 1, isPrimary: true, button: 0 }
+      await option.trigger('pointerdown', pointer)
+      if (method === 'touch') {
+        input.element.blur()
+      }
+      await option.trigger('pointerup', pointer)
+      expect(push).not.toHaveBeenCalled()
+      const click = option.trigger('click')
+      await option.trigger('click')
+      await click
+    }
+    await flushPromises()
+
+    expect(push).toHaveBeenCalledTimes(1)
+    expect(router.currentRoute.value.name).toBe(RouteName.TravelPlanCreate)
+    expect(router.currentRoute.value.query).toEqual({ region: 'kansai' })
+    expect(page.get<HTMLInputElement>('#create-plan-title').element.value).toBe('関西への旅')
+    expect(page.getComponent(DestinationRegionPicker).props('modelValue')).toEqual([RegionId.Kansai])
+    expect(repository.create).not.toHaveBeenCalled()
+
+    await page.get('#create-plan-title').setValue('手入力した旅')
+    await chooseRegion(page, '四国')
+    expect(page.get<HTMLInputElement>('#create-plan-title').element.value).toBe('手入力した旅')
+
+    router.back()
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe(RouteName.Home))
+    await flushPromises()
+    expect(page.get<HTMLInputElement>('#home-destination').element.value).toBe('')
+    expect(page.find('[role="listbox"]').exists()).toBe(false)
+    expect(page.find('button[aria-label$="を行き先から削除"]').exists()).toBe(false)
+  })
+
+  it('右クリック・ドラッグ・タッチキャンセルに続く Click では遷移しない', async () => {
+    const page = mountFocusPage(RouterView, router)
+    await flushPromises()
+    const push = vi.spyOn(router, 'push')
+    await page.get('#home-destination').trigger('focus')
+    const option = page.get('[role="option"]')
+    const mouse = { pointerType: 'mouse', pointerId: 1, isPrimary: true }
+
+    await option.trigger('pointerdown', { ...mouse, button: 2 })
+    await option.trigger('pointerup', { ...mouse, button: 2 })
+    await option.trigger('click', { detail: 1, button: 2 })
+
+    await option.trigger('pointerdown', { ...mouse, button: 0, clientX: 20 })
+    await option.trigger('pointermove', { ...mouse, clientX: 50 })
+    await option.trigger('pointerup', { ...mouse, button: 0, clientX: 20 })
+    await option.trigger('click', { detail: 1, button: 0 })
+
+    const touch = { pointerType: 'touch', pointerId: 2, isPrimary: true }
+    await option.trigger('pointerdown', { ...touch, button: 0 })
+    await option.trigger('pointercancel', touch)
+    await option.trigger('click', { detail: 1, button: 0 })
+
+    expect(push).not.toHaveBeenCalled()
+    expect(router.currentRoute.value.name).toBe(RouteName.Home)
+  })
+})
+
+describe('Create / Edit の複数地域選択', () => {
   it('keeps suggestions closed initially, exposes up to nine options on focus and filters selected regions', async () => {
     const page = mountFocusPage(CreatePage)
     await flushPromises()
