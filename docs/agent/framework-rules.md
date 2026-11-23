@@ -89,6 +89,14 @@ QueryExecution の `key`、query input generation、initial execution runtime、
 ではない。`isIdle` は未完了がない状態の clear 後にも true となる。Query の `hasData` は
 current data snapshot の存在判定として維持し、`hasError` は追加しない。
 
+両 Execution は `uiError: ComputedRef<UiError | undefined>` /
+`uiErrorMessage: ComputedRef<string | undefined>` を公開する。
+`isError && error !== undefined` の場合だけ `UiError.from(error)` へ投影し、
+メッセージは `uiError?.userMessage` から導出する。独立したError履歴・Mutable Ref・
+独自のreset/retry policyは持たない。QueryはAsyncDataのError/status更新順とSSRの
+browser-safe payloadを維持し、Commandはaggregate pending中のsnapshotをUI Errorとして
+投影しない。個別failure reactionは既存のWatcherに残す。
+
 Query の `isPending` は AsyncData.pending をそのまま公開し、Nuxt の複数 Ref の更新順を
 変更しない。Command の `isPending` は aggregate status から導出する。
 
