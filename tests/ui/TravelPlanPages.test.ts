@@ -758,6 +758,10 @@ describe('TOP から Create への地域選択', () => {
     await input.setValue('地域不明')
     expect(page.get('[role="listbox"]').findAll('[role="option"]')).toHaveLength(0)
     expect(page.get('[role="status"]').text()).toContain('一致する選択可能な地域がありません')
+    expect(input.element.dispatchEvent(new KeyboardEvent('keydown', {
+      key: 'Enter', bubbles: true, cancelable: true,
+    }))).toBe(false)
+    expect(repository.create).not.toHaveBeenCalled()
   })
 
   it('supports ArrowUp/Down and Enter without sending the surrounding Create form', async () => {
