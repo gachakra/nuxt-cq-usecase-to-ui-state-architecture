@@ -206,7 +206,7 @@ describe('Budget Page', () => {
       ...snapshot,
       setting:        { planId, limit: Money.create(100) },
       estimatedTotal: Money.create(500),
-      remaining:      Money.create(-400),
+      remaining:      { amount: -400, currency: 'JPY' },
       isOverBudget:   true,
     }
     const overBudget = await mountPage()
