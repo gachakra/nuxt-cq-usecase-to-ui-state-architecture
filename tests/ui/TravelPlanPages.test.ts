@@ -811,17 +811,27 @@ describe('TOP から Create への地域選択', () => {
     expect(page.getComponent(DestinationRegionPicker).props('modelValue')).toEqual([])
   })
 
-  it('selects by pointerdown without blurring input and separates all-selected from no match', async () => {
+  it('waits for click to select, retains mouse focus and separates all-selected from no match', async () => {
     const page = mountFocusPage(CreatePage)
     await flushPromises()
     const input = page.get<HTMLInputElement>('#create-destination').element
     input.focus()
     await flushPromises()
     const first = page.get('[role="option"]').element
-    expect(first.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }))).toBe(false)
+    // Primary mouse press is allowed to prevent focus loss, but MUST NOT commit a Region.
+    expect(first.dispatchEvent(new PointerEvent('pointerdown', {
+      bubbles: true, cancelable: true, isPrimary: true, pointerType: 'mouse', button: 0,
+    }))).toBe(false)
     await flushPromises()
+    expect(page.getComponent(DestinationRegionPicker).props('modelValue')).toEqual([])
+    expect(page.find('[role="listbox"]').exists()).toBe(true)
     expect(document.activeElement).toBe(input)
+
+    await page.get('[role="option"]').trigger('click')
+    await flushPromises()
+    expect(page.getComponent(DestinationRegionPicker).props('modelValue')).toEqual([RegionId.Hokkaido])
     expect(page.find('[role="listbox"]').exists()).toBe(false)
+    expect(document.activeElement).toBe(input)
 
     const labels = ['東北', '関東', '中部', '関西', '中国', '四国', '九州', '沖縄']
     for (const label of labels) {
@@ -832,6 +842,90 @@ describe('TOP から Create への地域選択', () => {
     await page.get('#create-destination').trigger('click')
     expect(page.get('[role="status"]').text()).toContain('すべての地域を選択しました')
     expect(page.get('[role="listbox"]').findAll('[role="option"]')).toHaveLength(0)
+  })
+
+  it('does not select on secondary mouse press, touch scroll or cancelled touch', async () => {
+    const page = mountFocusPage(CreatePage)
+    await flushPromises()
+    const input = page.get<HTMLInputElement>('#create-destination').element
+    input.focus()
+    await flushPromises()
+
+    const option = page.get('[role="option"]').element
+    expect(option.dispatchEvent(new PointerEvent('pointerdown', {
+      bubbles: true, cancelable: true, pointerType: 'mouse', button: 2, isPrimary: true,
+    }))).toBe(true)
+    expect(page.getComponent(DestinationRegionPicker).props('modelValue')).toEqual([])
+    expect(page.get('[role="listbox"]').exists()).toBe(true)
+
+    // Touchでは preventDefault せず、スクロール／pointercancel の余地を残す。
+    expect(option.dispatchEvent(new PointerEvent('pointerdown', {
+      bubbles: true, cancelable: true, pointerType: 'touch', button: 0, isPrimary: true,
+    }))).toBe(true)
+    input.blur()
+    await flushPromises()
+    expect(page.find('[role="listbox"]').exists()).toBe(true)
+    option.dispatchEvent(new PointerEvent('pointercancel', {
+      bubbles: true, pointerType: 'touch', button: 0, isPrimary: true,
+    }))
+    await flushPromises()
+    expect(page.getComponent(DestinationRegionPicker).props('modelValue')).toEqual([])
+    expect(page.find('[role="listbox"]').exists()).toBe(false)
+  })
+
+  it('commits a touch only after click and returns Focus to the search input', async () => {
+    const page = mountFocusPage(CreatePage)
+    await flushPromises()
+    const input = page.get<HTMLInputElement>('#create-destination').element
+    input.focus()
+    await flushPromises()
+
+    const option = page.get('[role="option"]').element
+    option.dispatchEvent(new PointerEvent('pointerdown', {
+      bubbles: true, cancelable: true, pointerType: 'touch', button: 0, isPrimary: true,
+    }))
+    input.blur()
+    await flushPromises()
+    expect(page.get('[role="listbox"]').exists()).toBe(true)
+    expect(page.getComponent(DestinationRegionPicker).props('modelValue')).toEqual([])
+    option.dispatchEvent(new PointerEvent('pointerup', {
+      bubbles: true, pointerType: 'touch', button: 0, isPrimary: true,
+    }))
+    await page.get('[role="option"]').trigger('click')
+    await flushPromises()
+
+    expect(page.getComponent(DestinationRegionPicker).props('modelValue')).toEqual([RegionId.Hokkaido])
+    expect(page.find('[role="listbox"]').exists()).toBe(false)
+    expect(document.activeElement).toBe(input)
+  })
+
+  it('scrolls the last active option into view after reopening with ArrowUp', async () => {
+    const page = mountFocusPage(CreatePage)
+    await flushPromises()
+    const input = page.get<HTMLInputElement>('#create-destination').element
+    input.focus()
+    await flushPromises()
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    await flushPromises()
+    expect(page.find('[role="listbox"]').exists()).toBe(false)
+
+    const oldScrollIntoView = Element.prototype.scrollIntoView
+    const scrollIntoView = vi.fn()
+    Element.prototype.scrollIntoView = scrollIntoView
+    try {
+      expect(input.dispatchEvent(new KeyboardEvent('keydown', {
+        key: 'ArrowUp', bubbles: true, cancelable: true,
+      }))).toBe(false)
+      await flushPromises()
+      const options = page.get('[role="listbox"]').findAll('[role="option"]')
+      const last = options[options.length - 1]!
+      expect(last.text()).toBe('沖縄')
+      expect(input.getAttribute('aria-activedescendant')).toBe(last.attributes('id'))
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' })
+    }
+    finally {
+      Element.prototype.scrollIntoView = oldScrollIntoView
+    }
   })
 
   it('never opens suggestions when disabled', async () => {
@@ -1163,7 +1257,7 @@ describe('TravelPlan List / Create Page', () => {
 
 async function fillCreate(page: VueWrapper): Promise<void> {
   await page.get('#create-plan-title').setValue('新しい旅')
-  await findButton(page, '関西').trigger('click')
+  await chooseRegion(page, '関西')
   await page.get('#create-start-date').setValue('2027-05-01')
   await page.get('#create-end-date').setValue('2027-05-03')
 }
