@@ -115,7 +115,7 @@ describe('TravelPlanner の Query failure SSR', () => {
   })
 
   it.each(['direct', 'normalized'] as const)(
-      'SSRに% sなUseCaseErrorを渡すとbrowser-safe文言だけを表示する'.replace('% s', '%s'),
+      'SSRに%sなUseCaseErrorを渡すとbrowser-safe文言だけを表示する',
       async (kind) => {
         const original = new Error('private repository diagnostic')
         const useCaseError = TravelPlanListUseCaseError.from(original)
