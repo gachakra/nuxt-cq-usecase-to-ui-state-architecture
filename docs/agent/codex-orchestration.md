@@ -8,6 +8,19 @@
 
 アプリケーション側の確定仕様は [Architecture Specification](../architecture/README.md)、Repository の Agent 共通規則は [AGENTS.md](../../AGENTS.md) が優先します。Multi-Agent 導入を理由に Context / Kernel / Capability、CQ UseCase、Execution State、Presentation の責務を変更しません。
 
+## Agentチャットのタイトル命名・更新条件（UI運用）
+
+チャットタイトルは、Role・対象PR・Taskを後で検索・識別するためのもの。原則として `[Role] #PR番号 短いTask名` とし、Roleには `[Coord]` / `[Dev]` / `[Rev]` / `[Des]` / `[Ana]` / `[Arch]` を使う。複数PRを担当する場合は `[Coord] #13, #14 Travel Plan List・Loading` のように番号を列挙する。Task名は全PRの実際の内容を説明するものとし、PRごとに内容が大きく異なるなら、既存のTask名を機械的に残さず短い共通テーマへ更新する。長すぎて共通テーマが不正確になる場合は代表的なTask名に整理し、詳細を会話内で説明する。
+
+**タイトルの設定・更新を行う契機を限定する。**
+
+- 新規チャットでTaskが判明したときに初回設定する。PR未定なら `[Role] Task名` とし、担当PRが決まったときに番号を加える。
+- **同じチャットの担当PRが追加・変更されたとき**は、番号と必要なTask名を更新する。PRの内容が異なる場合はTask名も実際の担当範囲に合わせ直す。
+- 担当するPR番号が変わらなくても、**Taskの主題が実質的に変わる**場合のみ必要に応じて変更する。小さな進捗、追加Commit、修正、Review、再開のたびには変更しない。
+- **既存の適切なタイトルは維持し、同じ推奨タイトルを毎回提示しない。** Checkout Preflightを開始・再開ごとに報告しても、タイトルの提案を繰り返す契機にはならない。タイトル対応欄がある報告では、更新不要なら「既存タイトル維持／更新なし」と記す。
+- Clientが当該Sessionからタイトル変更機能を使えるときだけAgent自身が設定・更新する。機能がない場合は、**初回または上記の実質的な更新契機に限り**ユーザーへ推奨タイトルを1回示す。設定できたと偽らず、タイトルのための新しいTool / Hook / Workflowを要求しない。
+- **ユーザー自身が指定・編集したタイトルは勝手に上書きしない。** この命名規則はGitHubのPRタイトル・Commit Messageとは別である。
+
 ## 体制と責務
 
 ```text
