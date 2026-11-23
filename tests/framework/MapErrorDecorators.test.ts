@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { TravelPlanRepositoryError } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/errors/TravelPlanRepositoryError'
 import { TravelPlanFindUseCaseError } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/errors/TravelPlanFindUseCaseError'
+import { TravelPlanRenameUseCaseError, TravelPlanRenameUseCaseErrorCode } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/errors/TravelPlanRenameUseCaseError'
 import { MapRepositoryError } from '~/framework/error/MapRepositoryError'
 import { MapUseCaseError } from '~/framework/error/MapUseCaseError'
 import { AppError } from '~/framework/error/AppError'
@@ -37,6 +38,21 @@ class TestFindUseCase {
       throw new RangeError('bad synchronous input')
     }
     return this.prefix + input
+  }
+}
+
+/** Command UseCaseと同じ複数引数・入力Validation・Repository failureの組合せを検証する。 */
+class TestRenameCommand {
+  public constructor(
+      private readonly update: (id: string, title: string) => Promise<string>,
+  ) {}
+
+  @MapUseCaseError(TravelPlanRenameUseCaseError.from)
+  public async execute(id: string, title: string): Promise<string> {
+    if (title.trim() === '') {
+      throw new RangeError('private invalid title')
+    }
+    return this.update(id, title)
   }
 }
 
@@ -82,6 +98,21 @@ describe('MapUseCaseError / MapRepositoryError standard method decorators', () =
     const failure = await repository.find('x').catch(error => error)
     expect(failure).toBeInstanceOf(TravelPlanRepositoryError)
     expect(failure.cause).toBe(thrown)
+  })
+
+  it('Command-like methodのvalidationと非同期failureも同じError意味変換境界で扱う', async () => {
+    const command = new TestRenameCommand(async (id, title) => id + ':' + title)
+    await expect(command.execute('id', '新しいタイトル')).resolves.toBe('id:新しいタイトル')
+    const invalid = await command.execute('id', '').catch(error => error)
+    expect(invalid).toBeInstanceOf(TravelPlanRenameUseCaseError)
+    expect(invalid.code).toBe(TravelPlanRenameUseCaseErrorCode.InvalidTitle)
+    expect(invalid.cause).toBeInstanceOf(RangeError)
+
+    const technical = new Error('transport rejected')
+    const failedCommand = new TestRenameCommand(async () => { throw technical })
+    const failure = await failedCommand.execute('id', '有効').catch(error => error)
+    expect(failure).toBeInstanceOf(TravelPlanRenameUseCaseError)
+    expect(failure.cause).toBe(technical)
   })
 
   it('すでにRepositoryErrorの場合は具体Converterのidentity policyを尊重する', async () => {

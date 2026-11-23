@@ -7,7 +7,7 @@ import type { AppError } from '~/framework/error/AppError'
  * - この内部DecoratorはErrorの分類・message・traceId・cause chainを解釈しない。
  * - 標準TypeScript Method Decorator契約（value / context）を使用する。
  * - 同期throwと、通常のasync methodが返すnative Promiseのrejectionを変換する。
- * - 引数・this・正常時の戻り値を変更せず、UseCase / Repository のI/O契約を維持する。
+ * - 引数・this・正常完了値と同期戻り値を維持する。Promiseはcatchを接続した新しいPromiseを返す。
  *
  * RuntimeではmethodがPromise以外のthenableを返す設計は対象外とする。
  * 現在のUseCase/Repositoryの非同期契約はPromiseであり、汎用Interceptorを先取りしない。
