@@ -77,7 +77,7 @@ function selectRegion(id: RegionId): void {
     return
   }
 
-  // Form 側の Focus 復帰によって再度開いても、最後に検索を終了する。
+  // 呼び出し側の Focus 復帰によって再度開いても、最後に検索を終了する。
   emit('select', id)
   search.value = ''
   closePopup()
@@ -250,14 +250,15 @@ function handleOptionClick(id: RegionId, event: MouseEvent): void {
 
 function handleFocusOut(event: FocusEvent): void {
 
-  if (event.relatedTarget === null && optionPress !== undefined && !optionPress.cancelled) {
+  if (event.target !== searchInput.value) {
     return
   }
 
-  const next = event.relatedTarget
-  if (!(next instanceof Node) || !searchRoot.value?.contains(next)) {
-    closePopup()
+  // Touch の選択中は Click まで待つ。Chip や Action へ Focus が移ったときは候補を閉じる。
+  if (event.relatedTarget === null && optionPress !== undefined && !optionPress.cancelled) {
+    return
   }
+  closePopup()
 }
 
 function handleOutsidePointer(event: PointerEvent): void {
@@ -292,24 +293,30 @@ onBeforeUnmount(() => {
 <template>
   <div ref="searchRoot" class="region-picker__search" @focusout="handleFocusOut">
     <label :for="id">{{ label }}</label>
-    <input
-        :id="id"
-        ref="searchInput"
-        v-model="search"
-        type="search"
-        role="combobox"
-        aria-autocomplete="list"
-        aria-haspopup="listbox"
-        :aria-expanded="isOpen"
-        :aria-controls="isOpen ? `${id}-suggestions` : undefined"
-        :aria-activedescendant="activeOptionId"
-        :disabled="disabled"
-        autocomplete="off"
-        @focus="openPopup"
-        @click="openPopup"
-        @input="openPopup"
-        @keydown="handleKeydown"
-    >
+    <div class="region-picker__control" :class="{ 'region-picker__control--composite': $slots.action }">
+      <div class="region-picker__entry">
+        <slot name="selected"/>
+        <input
+            :id="id"
+            ref="searchInput"
+            v-model="search"
+            type="search"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-haspopup="listbox"
+            :aria-expanded="isOpen"
+            :aria-controls="isOpen ? `${id}-suggestions` : undefined"
+            :aria-activedescendant="activeOptionId"
+            :disabled="disabled"
+            autocomplete="off"
+            @focus="openPopup"
+            @click="openPopup"
+            @input="openPopup"
+            @keydown="handleKeydown"
+        >
+      </div>
+      <slot name="action"/>
+    </div>
     <div v-if="isOpen" class="region-picker__popup">
       <ul
           :id="`${id}-suggestions`"
@@ -364,6 +371,40 @@ onBeforeUnmount(() => {
   outline: 2px solid var(--moss);
   outline-offset: 2px;
 }
+
+.region-picker__control,
+.region-picker__entry { display: contents; }
+
+.region-picker__control--composite {
+  align-items: flex-start;
+  background: var(--cream);
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1px var(--line);
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+  padding: 0 4px;
+}
+
+.region-picker__control--composite .region-picker__entry {
+  align-items: center;
+  display: flex;
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+}
+
+.region-picker__control--composite input {
+  background: transparent;
+  border: 0;
+  flex: 1 1 8ch;
+  min-width: min(100%, 5rem);
+  padding: 8px;
+  width: auto;
+}
+
+.region-picker__control--composite input:focus-visible { outline-offset: -2px; }
 
 .region-picker__popup {
   background: var(--paper);

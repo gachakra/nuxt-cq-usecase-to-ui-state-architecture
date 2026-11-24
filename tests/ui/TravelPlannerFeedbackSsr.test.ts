@@ -161,7 +161,11 @@ describe('Home の Query success SSR', () => {
     const destinationInput = html.match(/<input\b[^>]*\bid="home-destination"[^>]*>/)?.[0]
     expect(destinationInput).toContain('value=""')
     expect(destinationInput).toContain('aria-expanded="false"')
-    expect(html).toMatch(/<label\b[^>]*for="home-destination"[^>]*>次の旅先を検索<\/label>/)
+    expect(html).toMatch(/<label\b[^>]*for="home-destination"[^>]*>次の旅はどこへ？<\/label>/)
+    expect(html).toContain('旅の輪郭を、')
+    expect(html).toContain('ゆっくり描く。')
+    expect(html).toContain('新しい旅をはじめる')
+    expect(html.match(/<button\b[^>]*disabled[^>]*>[\s\S]*?<\/button>/g)?.some(button => button.includes('計画を始める'))).toBe(true)
     expect(html).not.toContain('role="listbox"')
     expect(html).not.toContain('を行き先から削除')
     expect(html).not.toContain('プランを作成')

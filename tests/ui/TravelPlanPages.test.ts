@@ -662,8 +662,7 @@ describe('TOP から Create への地域選択', () => {
         { path: '/travel-plans/:id', name: RouteName.TravelPlanDetail, component: DetailPage },
       ],
     })
-    // 旧 Home URL に region が残っていても、検索や選択済みの状態へ復元しない。
-    await router.push({ name: RouteName.Home, query: { region: 'hokkaido' } })
+    await router.push({ name: RouteName.Home, query: { source: 'test' } })
     vi.mocked(useRoute).mockImplementation(useVueRoute)
     vi.mocked(useRouter).mockImplementation(useVueRouter)
   })
@@ -673,19 +672,27 @@ describe('TOP から Create への地域選択', () => {
     vi.mocked(useRouter).mockRestore()
   })
 
-  it('空の検索から候補を開き、自由入力や IME 変換中の Enter では遷移しない', async () => {
+  function homeChoices(page: VueWrapper): string[] {
+    return page.findAll('button[aria-label$="を行き先から削除"]')
+        .map(button => button.attributes('aria-label').replace('を行き先から削除', ''))
+  }
+
+  it('元の Hero とカードを表示し、自由入力や IME 変換中の Enter では確定しない', async () => {
     const page = mountFocusPage(RouterView, router)
     await flushPromises()
     const input = page.get<HTMLInputElement>('#home-destination')
     const push = vi.spyOn(router, 'push')
 
-    expect(page.get('h1').text()).toBe('次の旅はどこへ？')
-    expect(input.element.labels?.[0]?.textContent?.trim()).toBe('次の旅先を検索')
+    expect(page.get('h1').text()).toBe('旅の輪郭を、ゆっくり描く。')
+    expect(page.get('#new-journey-title').text()).toBe('新しい旅をはじめる')
+    expect(input.element.labels?.[0]?.textContent?.trim()).toBe('次の旅はどこへ？')
+    expect(page.get<HTMLButtonElement>('#home-destination-start').element.disabled).toBe(true)
     expect(input.element.value).toBe('')
     expect(input.attributes('aria-expanded')).toBe('false')
     expect(page.find('[role="listbox"]').exists()).toBe(false)
     expect(page.find('a[href="/travel-plans/new"]').exists()).toBe(false)
-    expect(page.find('button[aria-label$="を行き先から削除"]').exists()).toBe(false)
+    expect(homeChoices(page)).toEqual([])
+    expect(page.text()).not.toContain('選択した地域')
 
     input.element.focus()
     await flushPromises()
@@ -702,10 +709,12 @@ describe('TOP から Create への地域選択', () => {
     expect(page.find('[role="option"]').exists()).toBe(false)
     expect(page.findAll('[role="status"]').some(status => /一致|見つかりません/.test(status.text()))).toBe(true)
     await input.trigger('keydown', { key: 'Enter' })
+    expect(homeChoices(page)).toEqual([])
+    expect(page.get<HTMLButtonElement>('#home-destination-start').element.disabled).toBe(true)
     expect(push).not.toHaveBeenCalled()
   })
 
-  it.each(['mouse', 'touch', 'keyboard'] as const)('%s の確定で地域を1件だけ引き継ぎ、戻ると空の検索を表示する', async (method) => {
+  it.each(['mouse', 'touch', 'keyboard'] as const)('%s で候補を確定しても Home に留まり、検索に Focus を戻す', async (method) => {
     const page = mountFocusPage(RouterView, router)
     await flushPromises()
     const input = page.get<HTMLInputElement>('#home-destination')
@@ -717,41 +726,110 @@ describe('TOP から Create への地域選択', () => {
 
     if (method === 'keyboard') {
       await input.trigger('keydown', { key: 'ArrowDown' })
-      const enter = input.trigger('keydown', { key: 'Enter' })
       await input.trigger('keydown', { key: 'Enter' })
-      await enter
     }
     else {
       const pointer = { pointerType: method, pointerId: 1, isPrimary: true, button: 0 }
       await option.trigger('pointerdown', pointer)
+      expect(homeChoices(page)).toEqual([])
       if (method === 'touch') {
         input.element.blur()
       }
       await option.trigger('pointerup', pointer)
+      expect(homeChoices(page)).toEqual([])
+      await option.trigger('click', { detail: 1, button: 0 })
+    }
+    await flushPromises()
+
+    expect(push).not.toHaveBeenCalled()
+    expect(router.currentRoute.value.query).toEqual({ source: 'test', region: ['kansai'] })
+    expect(homeChoices(page)).toEqual(['関西'])
+    const control = page.get('.home-destination .region-picker__control').element
+    expect(control.contains(input.element)).toBe(true)
+    expect(control.contains(findButton(page, '関西を行き先から削除').element)).toBe(true)
+    expect(control.contains(page.get('#home-destination-start').element)).toBe(true)
+    expect(page.get<HTMLButtonElement>('#home-destination-start').element.disabled).toBe(false)
+    expect(input.element.value).toBe('')
+    expect(page.find('[role="listbox"]').exists()).toBe(false)
+    expect(document.activeElement).toBe(input.element)
+  })
+
+  it('CTA が最新の選択順を一度だけ引き継ぎ、Back は Home の Chip を復元する', async () => {
+    const page = mountFocusPage(RouterView, router)
+    await flushPromises()
+    const input = page.get<HTMLInputElement>('#home-destination')
+    const push = vi.spyOn(router, 'push')
+    input.element.focus()
+    await input.setValue('中国')
+    await page.get('[role="option"]').trigger('click')
+    await flushPromises()
+
+    const latestReplace = Promise.withResolvers<void>()
+    const stopHolding = router.beforeEach(async (to) => {
+      if (to.name === RouteName.Home) {
+        await latestReplace.promise
+      }
+    })
+    await input.setValue('関西')
+    await page.get('[role="option"]').trigger('click')
+    expect(homeChoices(page)).toEqual(['中国', '関西'])
+    const cta = page.get<HTMLButtonElement>('#home-destination-start').element
+    expect(cta.disabled).toBe(false)
+    try {
+      cta.click()
+      cta.click()
       expect(push).not.toHaveBeenCalled()
-      const click = option.trigger('click')
-      await option.trigger('click')
-      await click
+    }
+    finally {
+      latestReplace.resolve()
+      stopHolding()
     }
     await flushPromises()
 
     expect(push).toHaveBeenCalledTimes(1)
     expect(router.currentRoute.value.name).toBe(RouteName.TravelPlanCreate)
-    expect(router.currentRoute.value.query).toEqual({ region: 'kansai' })
-    expect(page.get<HTMLInputElement>('#create-plan-title').element.value).toBe('関西への旅')
-    expect(page.getComponent(DestinationRegionPicker).props('modelValue')).toEqual([RegionId.Kansai])
+    expect(router.currentRoute.value.query).toEqual({ region: ['chugoku', 'kansai'] })
+    expect(page.get<HTMLInputElement>('#create-plan-title').element.value).toBe('中国・関西への旅')
+    expect(page.getComponent(DestinationRegionPicker).props('modelValue')).toEqual([RegionId.Chugoku, RegionId.Kansai])
     expect(repository.create).not.toHaveBeenCalled()
-
-    await page.get('#create-plan-title').setValue('手入力した旅')
-    await chooseRegion(page, '四国')
-    expect(page.get<HTMLInputElement>('#create-plan-title').element.value).toBe('手入力した旅')
 
     router.back()
     await vi.waitFor(() => expect(router.currentRoute.value.name).toBe(RouteName.Home))
     await flushPromises()
+    expect(router.currentRoute.value.query).toEqual({ source: 'test', region: ['chugoku', 'kansai'] })
+    expect(homeChoices(page)).toEqual(['中国', '関西'])
     expect(page.get<HTMLInputElement>('#home-destination').element.value).toBe('')
     expect(page.find('[role="listbox"]').exists()).toBe(false)
-    expect(page.find('button[aria-label$="を行き先から削除"]').exists()).toBe(false)
+  })
+
+  it('全件選択と検索0件を区別し、Chip の削除で候補と Focus を復旧する', async () => {
+    await router.replace({
+      name:  RouteName.Home,
+      query: { region: [...RegionId.all] },
+    })
+    const page = mountFocusPage(RouterView, router)
+    await flushPromises()
+    const input = page.get<HTMLInputElement>('#home-destination')
+    input.element.focus()
+    await flushPromises()
+    expect(homeChoices(page)).toHaveLength(9)
+    expect(page.find('[role="option"]').exists()).toBe(false)
+    expect(page.findAll('[role="status"]').some(status => status.text().includes('すべての地域を選択しました'))).toBe(true)
+
+    focusAndKeyboardClick(findButton(page, '北海道を行き先から削除').element)
+    await flushPromises()
+    expect(document.activeElement).toBe(findButton(page, '東北を行き先から削除').element)
+    await input.trigger('click')
+    expect(page.findAll('[role="option"]').map(option => option.text())).toEqual(['北海道'])
+
+    for (const label of homeChoices(page)) {
+      focusAndKeyboardClick(findButton(page, label + 'を行き先から削除').element)
+      await flushPromises()
+    }
+    expect(homeChoices(page)).toEqual([])
+    expect(router.currentRoute.value.query.region).toBeUndefined()
+    expect(document.activeElement).toBe(input.element)
+    expect(page.get<HTMLButtonElement>('#home-destination-start').element.disabled).toBe(true)
   })
 
   it('右クリック・ドラッグ・タッチキャンセルに続く Click では遷移しない', async () => {
@@ -777,6 +855,7 @@ describe('TOP から Create への地域選択', () => {
     await option.trigger('click', { detail: 1, button: 0 })
 
     expect(push).not.toHaveBeenCalled()
+    expect(homeChoices(page)).toEqual([])
     expect(router.currentRoute.value.name).toBe(RouteName.Home)
   })
 })
