@@ -309,11 +309,13 @@ read-only `errorMessage` API と将来の比較案は
 
 ### Region の選択と Plan Card の画像
 
-Home の「次の旅はどこへ？」では固定9 Region から旅先を検索する。候補を1件確定すると、選んだ Region ID を単一の `region` query として Create へ渡し、SPA 遷移する。自由入力だけでは確定しない。戻る操作では Home の検索入力と Popup が初期状態に戻る。
+Home の「新しい旅をはじめる」カードでは、「次の旅はどこへ？」とラベルを付けた検索から固定9 Region を複数選択する。検索 Input、選択順の Chip、右端の「計画を始める」は一つの枠に収め、Chip と Input は幅に応じて折り返す。選択後は検索文字列を消して Input の Focus を維持し、Chip を削除した Region は候補に戻る。キーボードで削除した場合は残る隣接 Chip の削除ボタンへ、最後の Chip なら Input へ Focus を移す。
+
+「計画を始める」は選択が空のときに無効となる。押下した時点の選択順で Region ID を `region` query に渡し、Create へ SPA 遷移する。Home の履歴にも選択を記録するため、ブラウザの戻る操作では Chip を選択順で復元する。検索文字列と Popup は初期状態に戻る。
 
 Create は初期化時の `region` query を検証し、選択順の地域名を「・」で連結した「〜への旅」を初期タイトルとして設定する。以後は Page ローカルの Form が編集値を所有し、直接開いた Create でも複数の地域を選択できる。検索の入力文字列や編集中のタイトルは URL に保存せず、ユーザーが編集したタイトルを地域変更で上書きしない。Edit は保存済み Destination を初期化に使用し、Visit は Destination の Region にかかわらず Spot から選択する。
 
-Home と Create / Edit の検索 Input は初期状態では空で、Focus・Click・入力で直下の Suggestion Popup を開く。入力が空なら選択可能な Region を Domain 順に列挙し、検索中は `RegionOption.matching()` で漢字・ひらがな・カタカナ・Region ID を照合する。Popup は最大高さで内部をスクロールし、周囲のコンテンツを押し下げない。候補が0件なら説明を表示する。
+Home と Create / Edit の検索 Input は初期状態では空で、Focus・Click・入力で直下の Suggestion Popup を開く。入力が空なら選択可能な Region を Domain 順に列挙し、検索中は `RegionOption.matching()` で漢字・ひらがな・カタカナ・Region ID を照合する。Popup は最大高さで内部をスクロールし、周囲のコンテンツを押し下げない。候補が0件の場合と全件選択済みの場合は、それぞれの説明を表示する。
 
 `DestinationRegionPicker` は Create / Edit の検索付き複数選択を担当する。選択済みの Region を候補から除き、選択順の ID を `update:modelValue` で親へ通知する。確定後は検索文字列を消して Popup を閉じる。選択済み Chip の削除と Focus 復旧を提供し、全件選択済みの場合は検索結果0件とは別の説明を表示する。
 
