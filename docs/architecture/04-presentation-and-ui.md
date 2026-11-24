@@ -317,9 +317,9 @@ Create は初期化時の `region` query を検証し、選択順の地域名を
 
 Home と Create / Edit の検索 Input は初期状態では空で、Focus・Click・入力で直下の Suggestion Popup を開く。入力が空なら選択可能な Region を Domain 順に列挙し、検索中は `RegionOption.matching()` で漢字・ひらがな・カタカナ・Region ID を照合する。Popup は最大高さで内部をスクロールし、周囲のコンテンツを押し下げない。候補が0件の場合と全件選択済みの場合は、それぞれの説明を表示する。
 
-`DestinationRegionPicker` は Create / Edit の検索付き複数選択を担当する。選択済みの Region を候補から除き、選択順の ID を `update:modelValue` で親へ通知する。確定後は検索文字列を消して Popup を閉じる。選択済み Chip の削除と Focus 復旧を提供し、全件選択済みの場合は検索結果0件とは別の説明を表示する。
+Home / Create / Edit は [Controlled Widget の `DestinationRegionPicker`](10-ui-composition-units.md#destinationregionpickerpr-110) を使う。各 Page が確定済み Region ID の配列を所有し、Widget は追加・削除後の選択順を `update:modelValue` で通知する。Home は Inline layout と action slot に配置する CTA を使い、Create / Edit は Stacked layout で検索 Input の下に選択済み一覧を表示する。候補確定後の検索 Input への Focus 復帰は `RegionSearch`、Chip 削除後の Focus 復旧は Widget が所有する。
 
-Input は `combobox`、候補は `listbox` / `option` とし、`aria-expanded` / `aria-controls` / `aria-activedescendant` を Popup の状態と Keyboard Active Option に同期する。ArrowUp/Down で移動した候補は DOM 更新後に可視範囲へスクロールし、Input の Focus を維持する。Enter で Active Option を確定し、通常の Enter による親 Form の暗黙送信を抑止する。IME 変換中の Enter は確定に使わない。Pointer は通常の Click / Tap 完了時に限って確定し、押下・右クリック・長押し・ドラッグ・スクロール・キャンセルでは確定しない。Escape・Tab・外側 Pointer で閉じ、Tab の通常の Focus 移動は妨げない。Popup の開閉・検索入力・Keyboard Active Option は Component-local State とし、SSR / Hydration の初期 Popup は閉じた状態に統一する。
+Input は `combobox`、候補は `listbox` / `option` とし、`aria-expanded` / `aria-controls` / `aria-activedescendant` を Popup の状態と Keyboard Active Option に同期する。ArrowUp/Down で移動した候補は DOM 更新後に可視範囲へスクロールし、Input の Focus を維持する。Enter で Active Option を確定し、通常の Enter による親 Form の暗黙送信を抑止する。IME 変換中の Enter は確定に使わない。Pointer は通常の Click / Tap 完了時に限って確定し、押下・右クリック・長押し・ドラッグ・スクロール・キャンセルでは確定しない。Escape・Tab・外側 Pointer で閉じ、Tab の通常の Focus 移動は妨げない。Popup の開閉・検索入力・Keyboard Active Option は `RegionSearch` の局所状態とし、SSR / Hydration の初期 Popup は閉じた状態に統一する。Pointer の記録と Click 成立判定は `OptionPointerSelection` が担当する。
 
 Plan Card は取得済み Plan の Visit を登録順に確認し、割当済み Illustration を持つ最初の Spot を使う。割当がなければ `journey-landscape.svg` を表示する。割当は UI の `PlaceIllustration` が Place ID ごとに所有し、同じ画像を複数 Spot で共有できる。画像決定のための API 呼び出しは発生しない。
 
