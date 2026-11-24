@@ -123,7 +123,7 @@ Budget はカードの見出し付近に「プラン詳細」を置き、現在�
 関連画面の Link は、見積・保存・更新などの実行操作と視覚的に区別する。
 通常の内部 Navigation ではラベルで行き先を示し、主要・補助操作の Link には必要に応じて
 控えめな枠付きの `ui-nav-link` を使う。
-新規プラン作成への Link にだけ装飾の「＋」を添える。Home の広い Create Link は既存の「＋」を一つ使う。
+新規プラン作成への Link にだけ装飾の「＋」を添える。Home の作成導線は地域選択枠の右端にある「計画を始める →」の CTA とし、従来の広い Create Link は置かない。
 見た目を Button に近づけても、HTML / Router semantics は Link を維持する。
 
 Create は「作成をやめる」、Edit は「編集をやめる」を、見出し付近と Form の終了地点に置く。
@@ -267,7 +267,7 @@ flowchart TD
     E -->|"編集をやめる"| D
 ```
 
-Home は従来の Hero と白い「新しい旅をはじめる」カードを維持します。カード内の検索ラベルは「次の旅はどこへ？」です。選んだ地域の Chip と検索 Input は同じ枠で折り返し、右端の「計画を始める」は幅を保ちます。地域を1件以上選ぶと操作でき、押すと選択順の行き先と初期プラン名を引き継いで Create に進みます。ブラウザで戻ると Home の選択を復元します。Create / Edit は従来の複数地域を選択・解除するフォームを使います。矢印は本文の Navigation と Command 成功時の遷移を示します。共通 Header、Retry、Detail 内の Visit 操作は省略しています。作成・保存成功時は Detail へ遷移します。作成・編集をやめる Link は未保存 Form を送信せず、Budget の「プラン詳細」は同じ Plan ID の Detail を開きます。
+Home は従来の Hero と白い「新しい旅をはじめる」カードを維持します。カード内の検索ラベルは「次の旅はどこへ？」です。選んだ地域の Chip と検索 Input は同じ枠で折り返し、右端の「計画を始める」は幅を保ちます。地域を1件以上選ぶと操作でき、押すと選択順の行き先と初期プラン名を引き継いで Create に進みます。SPA で Home に戻ると選択を復元します。リロードや作成成功後は初期化し、作成の中止・失敗では選択を保持します。Home の URL は変更しません。Create / Edit は従来の複数地域を選択・解除するフォームを使います。矢印は本文の Navigation と Command 成功時の遷移を示します。共通 Header、Retry、Detail 内の Visit 操作は省略しています。作成・保存成功時は Detail へ遷移します。作成・編集をやめる Link は未保存 Form を送信せず、Budget の「プラン詳細」は同じ Plan ID の Detail を開きます。
 
 この導線を起点に、Navigation / Page Header / Action Priority / Back・Cancel・Save / Responsive / Focus等を実画面で監査します。将来の改善でFlowを変更した場合は、対応する図・本文・[UI Audit Plan](docs/plans/travel-planner-design-system-ui-audit.md)の判断を同期します。
 

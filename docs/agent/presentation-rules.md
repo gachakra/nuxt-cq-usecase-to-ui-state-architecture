@@ -348,6 +348,8 @@ named Presentation State が別途必要かどうかは、その menu data と�
 
 `useAsXxxForm` を置くために `states/` を使わない。Form が reactive かどうかは Presenter / ViewModel ownership を変えない。
 
+具体例は TravelPlan の `TravelPlanStartForm`（ViewModel）と `useTravelPlanStartFormState`（Context Presentation State）。Home / Create が共有する State identity と作成成功時の reset が成立するため、後者を `presentation/states/` に置く。Nuxt の `useState` は共有 mechanism であり、意味上の App-wide Store ではない。保持・初期化・URL の役割は [Presentation State の実装契約](../architecture/04-presentation-and-ui.md#travelplanstartform-と共有-statepr-110) に従う。
+
 `states/` へ置かないもの:
 
 ```text

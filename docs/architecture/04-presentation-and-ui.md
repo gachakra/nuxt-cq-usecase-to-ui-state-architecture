@@ -178,6 +178,38 @@ Repository / HTTP
 UseCase orchestration
 ```
 
+### TravelPlanStartForm と共有 State（PR #110）
+
+TravelPlan の `presentation/view-models/TravelPlanStartForm.ts` は Home で作成を始めるための未確定入力を表す。pure な companion の `new()` で空の地域配列を生成する。保持方法や Navigation を ViewModel に組み込まない。
+
+`presentation/states/useTravelPlanStartFormState.ts` は、同じ Nuxt App instance 内の Home / Create が共有する、この Form 固有の State identity を提供する。通常の Form adapter を `states/` へ移す例ではない。Home の Page instance を離れても選択を保持し、Create の作成成功を reset の契機とする独立した lifecycle があるため、この directory を使用する。
+
+- SSR request ごとに隔離し、初回 Hydration は SSR の値を引き継ぐ。同一 App 内の SPA 再訪では保持し、ブラウザのリロードでは空に初期化する。
+- Home は入力を編集する。Create は遷移時の URL を検証して別の Page-local Form を初期化し、以後の編集を Start Form に書き戻さない。
+- 作成の中止・失敗では Start Form を保持し、作成成功時に Create Page が `TravelPlanStartForm.new()` で reset する。永続 Storage や Home の URL との同期は行わない。
+- 実装には Nuxt の `useState` を使うが、App-wide Store ではない。共有 mechanism と意味上の State scope を区別する。Widget は Controlled Widget として caller の入力を扱い、共有 State の取得・reset や Route を知らない。
+
+| State の分類 | TravelPlanner での具体例 | Owner / lifetime |
+| --- | --- | --- |
+| ViewModel | TravelPlanStartForm | 入力の構造・初期値。保持方法を知らない |
+| Context Presentation State | useTravelPlanStartFormState | TravelPlan / current Nuxt App。作成成功時 reset |
+| Page-local Form State | TravelPlanContentForm の編集値 | Create / Edit の各 Page instance |
+| Page-local Navigation State | isMovingToCreatePage | Home から Create への遷移中だけ |
+| Component-local State | RegionSearch の検索文字列・Popup・Active Option | RegionSearch instance |
+| URL State | Create の region query | 初期入力を運ぶ Route 契約 |
+| Execution State | Home の preview Query、Create の作成 Command | 対応する Execution |
+| App-wide Store | AppShell 等（将来候補） | application 全体の共有 UI。今回未導入 |
+
+#### 設計の変遷と採用理由
+
+初期実装では Home の選択順を URL query に毎回反映し、履歴から Back 時に復元した。連続選択と CTA の競合に対応するため、非同期の `router.replace()`、一時的な `pendingSelection`、`changeDestinationRegions()`、`startPlan()` による完了待機・選択順の再照合が必要になった。Widget 統合により地域選択の重複は解消したが、Home に残る同期処理を改めて検討した。
+
+Home の選択値は画面を識別する URL State ではなく、Create へ進む前の入力 Form である。リロードで未確定入力を復元する要求はなく、むしろ初期化する。Page-local `ref` にすれば単純になるが、Create から Back した場合の復元を失う。CTA 時にだけ Home の履歴へ書く案でも URL が入力の保存先になる。KeepAlive は Form 以外の Page / Query lifecycle まで保持し、History State や sessionStorage は履歴・リロード時の意味が異なる。Pinia や新規 Store framework もこの規模では必要ない。
+
+そこで、ViewModel とその共有 lifetime を分離し、Context Presentation State として `useState` を選択した。URL は Create への初期値引き継ぎ時だけに使う。Home の URL 同期・一時 State・完了待機・再照合を削除でき、`moveToCreatePage()` は画面遷移に集中する。`isStartingPlan` は作成 Command と紛らわしいため、Page-local な `isMovingToCreatePage` とした。
+
+この経緯は実際の Vertical Slice から State concept が必要になった例であり、すべての Form に共有 State を追加したり、URL State を避けたりする一般規則ではない。
+
 ## Selectable options（選択肢表現）
 
 選択 UI 表現 自体は ViewModel。
@@ -311,13 +343,13 @@ read-only `errorMessage` API と将来の比較案は
 
 Home の「新しい旅をはじめる」カードでは、「次の旅はどこへ？」とラベルを付けた検索から固定9 Region を複数選択する。検索 Input、選択順の Chip、右端の「計画を始める」は一つの枠に収め、Chip と Input は幅に応じて折り返す。選択後は検索文字列を消して Input の Focus を維持し、Chip を削除した Region は候補に戻る。キーボードで削除した場合は残る隣接 Chip の削除ボタンへ、最後の Chip なら Input へ Focus を移す。
 
-「計画を始める」は選択が空のときに無効となる。押下した時点の選択順で Region ID を `region` query に渡し、Create へ SPA 遷移する。Home の履歴にも選択を記録するため、ブラウザの戻る操作では Chip を選択順で復元する。検索文字列と Popup は初期状態に戻る。
+「計画を始める」は選択が空のときに無効となる。押下した時点の選択順で Region ID を `region` query に渡し、Create へ SPA 遷移する。Home の URL は変更しない。[TravelPlanStartForm の共有 State](#travelplanstartform-と共有-statepr-110) により SPA で Home に戻ると Chip を選択順で復元する。リロードまたは作成成功で選択を初期化し、中止・失敗では保持する。検索文字列と Popup は再訪時に初期状態に戻る。遷移中は CTA と選択操作を無効にし、同じ可否判定で再実行を抑止する。
 
 Create は初期化時の `region` query を検証し、選択順の地域名を「・」で連結した「〜への旅」を初期タイトルとして設定する。以後は Page ローカルの Form が編集値を所有し、直接開いた Create でも複数の地域を選択できる。検索の入力文字列や編集中のタイトルは URL に保存せず、ユーザーが編集したタイトルを地域変更で上書きしない。Edit は保存済み Destination を初期化に使用し、Visit は Destination の Region にかかわらず Spot から選択する。
 
 Home と Create / Edit の検索 Input は初期状態では空で、Focus・Click・入力で直下の Suggestion Popup を開く。入力が空なら選択可能な Region を Domain 順に列挙し、検索中は `RegionOption.matching()` で漢字・ひらがな・カタカナ・Region ID を照合する。Popup は最大高さで内部をスクロールし、周囲のコンテンツを押し下げない。候補が0件の場合と全件選択済みの場合は、それぞれの説明を表示する。
 
-Home / Create / Edit は [Controlled Widget の `DestinationRegionPicker`](10-ui-composition-units.md#destinationregionpickerpr-110) を使う。各 Page が確定済み Region ID の配列を所有し、Widget は追加・削除後の選択順を `update:modelValue` で通知する。Home は Inline layout と action slot に配置する CTA を使い、Create / Edit は Stacked layout で検索 Input の下に選択済み一覧を表示する。候補確定後の検索 Input への Focus 復帰は `RegionSearch`、Chip 削除後の Focus 復旧は Widget が所有する。
+Home / Create / Edit は [Controlled Widget の `DestinationRegionPicker`](10-ui-composition-units.md#destinationregionpickerpr-110) を使う。Home は Context Presentation State、Create / Edit は Page-local Form を入力の owner とし、Widget は追加・削除後の選択順を `update:modelValue` で通知する。Home は Inline layout と action slot に配置する CTA を使い、Create / Edit は Stacked layout で検索 Input の下に選択済み一覧を表示する。候補確定後の検索 Input への Focus 復帰は `RegionSearch`、Chip 削除後の Focus 復旧は Widget が所有する。
 
 Input は `combobox`、候補は `listbox` / `option` とし、`aria-expanded` / `aria-controls` / `aria-activedescendant` を Popup の状態と Keyboard Active Option に同期する。ArrowUp/Down で移動した候補は DOM 更新後に可視範囲へスクロールし、Input の Focus を維持する。Enter で Active Option を確定し、通常の Enter による親 Form の暗黙送信を抑止する。IME 変換中の Enter は確定に使わない。Pointer は通常の Click / Tap 完了時に限って確定し、押下・右クリック・長押し・ドラッグ・スクロール・キャンセルでは確定しない。Escape・Tab・外側 Pointer で閉じ、Tab の通常の Focus 移動は妨げない。Popup の開閉・検索入力・Keyboard Active Option は `RegionSearch` の局所状態とし、SSR / Hydration の初期 Popup は閉じた状態に統一する。Pointer の記録と Click 成立判定は `OptionPointerSelection` が担当する。
 

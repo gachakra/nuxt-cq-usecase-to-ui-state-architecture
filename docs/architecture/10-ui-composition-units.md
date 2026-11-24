@@ -111,7 +111,7 @@ Controlled Widget も成立する。独立した機能の UI / Interaction を W
 
 ### DestinationRegionPicker（PR #110）
 
-地域の検索・複数選択・解除・選択順・Focus Policy を一つの機能として構成する `DestinationRegionPicker` を Widget とする。Home の URL 同期・Create への遷移、Create / Edit の Form と保存はそれぞれ caller が所有する。Widget は Region ID の ordered collection を受け取り、変更後の collection を通知する。検索文字列・Popup・Keyboard Active Option は Widget 内部の局所状態とする。Home / Create / Edit の確定済み UX は維持し、配置差は明示した layout（Inline / Stacked）と必要な action slot で表現する。Home 固有の CTA や Navigation は Widget に埋め込まない。
+地域の検索・複数選択・解除・選択順・Focus Policy を一つの機能として構成する `DestinationRegionPicker` を Widget とする。Home は Context Presentation State を編集し、Create への遷移時だけ URL query に変換する。Create / Edit の Form と保存もそれぞれ caller が所有する。Widget は Region ID の ordered collection を受け取り、変更後の collection を通知する。検索文字列・Popup・Keyboard Active Option は Widget 内部の局所状態とする。Home / Create / Edit の確定済み UX は維持し、配置差は明示した layout（Inline / Stacked）と必要な action slot で表現する。Home 固有の CTA や Navigation は Widget に埋め込まない。
 
 実装の配置
 
@@ -131,7 +131,7 @@ app/ui/
       └─ OptionPointerSelection.ts
 ```
 
-RegionSearch は候補検索・Popup・候補確定の局所 UI を担当し、RegionChip は選択済み地域の表現と削除操作の通知を担当する。複数選択の更新・Chip 削除後の Focus Policy は Widget が一元化し、全件選択済みの説明と候補確定後の Input Focus は RegionSearch が所有する。Layout による表示構造の違いは許容するが、同じ機能の判定・選択処理を別実装へ分岐させない。Home は共通 Widget に検索ラベルと CTA を渡し、選択の URL 同期と遷移を Page で扱う。
+RegionSearch は候補検索・Popup・候補確定の局所 UI を担当し、RegionChip は選択済み地域の表現と削除操作の通知を担当する。複数選択の更新・Chip 削除後の Focus Policy は Widget が一元化し、全件選択済みの説明と候補確定後の Input Focus は RegionSearch が所有する。Layout による表示構造の違いは許容するが、同じ機能の判定・選択処理を別実装へ分岐させない。Home は共通 Widget に検索ラベルと CTA を渡し、TravelPlanStartForm の共有 State を編集する。Create への遷移と URL query への変換は Page が扱う。Widget は State の共有 mechanism を知らない。State の scope / lifecycle と採用経緯は [Presentation State](04-presentation-and-ui.md#travelplanstartform-と共有-statepr-110) を参照する。
 
 ## 5. Page：Route 単位の Composition / Orchestration
 
@@ -232,5 +232,8 @@ Component / Widget は strict type hierarchy ではないため、境界例は�
 
 7. **表示／全項目編集の切り替えと命名**\
    `TravelPlanDetails` と `TravelPlanVisits` は `Section` suffix を揃える必要がないと整理した。表示内容の整形には `TravelPlanDetailOverview` を導入し、共通の見た目は `TravelPlanDetailContainer` で担う方向とした。詳細と編集は URL を分ける一方、一覧の局所的な inline editing は別の UX と捉える。編集開始時の Query 再取得、Form の初期化、Server 側の競合検出はこの分類の確定とは独立して設計する。
+
+8. **地域選択の Widget 統合と State Ownership（PR #110）**\
+   Home と Create / Edit の Chip・選択・Focus 処理を個別 Component から Controlled Widget へ統合した。Widget を複雑化するためではなく、独立した地域選択機能として責務を構成するためである。その後、Home の URL 同期の複雑さを見直し、未確定入力の ViewModel と Context Presentation State に分離した。caller が確定済み選択値を所有することと、Widget が独立した UI 機能を成立させることは矛盾しない。
 
 設計の要点は、**「Component は分割の結果」「Widget は集合の結果」という傾向を持ちつつ、絶対的な構造制約とはせず、責務・契約・実際の利用目的を優先すること**である。
