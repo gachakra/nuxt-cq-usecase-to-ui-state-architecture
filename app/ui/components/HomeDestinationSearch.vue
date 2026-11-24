@@ -115,9 +115,11 @@ function removeRegion(id: RegionId, event: MouseEvent): void {
   font-size: 0.875rem;
   font-weight: 600;
   gap: 4px;
+  justify-content: center;
   min-height: 44px;
   padding: 0 8px;
   white-space: nowrap;
+  width: clamp(124px, 48%, 248px);
 }
 
 .home-destination__start:disabled {

@@ -381,9 +381,9 @@ onBeforeUnmount(() => {
   border-radius: 8px;
   box-shadow: inset 0 0 0 1px var(--line);
   display: flex;
-  gap: 4px;
+  gap: 8px;
   min-width: 0;
-  padding: 0 4px;
+  padding: 4px;
 }
 
 .region-picker__control--composite .region-picker__entry {
@@ -391,7 +391,7 @@ onBeforeUnmount(() => {
   display: flex;
   flex: 1 1 0;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 8px;
   min-width: 0;
 }
 
@@ -400,7 +400,7 @@ onBeforeUnmount(() => {
   border: 0;
   flex: 1 1 8ch;
   min-width: min(100%, 5rem);
-  padding: 8px;
+  padding: 12px;
   width: auto;
 }
 
