@@ -1,22 +1,23 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
+import { Region } from '~/contexts/TravelPlanner/kernel/Place/domain/entities/Region'
 import type { RegionId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/RegionId'
 import { RegionOption } from '~/contexts/TravelPlanner/kernel/Place/presentation/view-models/RegionOption'
+import { OptionPointerSelection } from '~/ui/support/interaction/OptionPointerSelection'
+
+import { RegionPickerLayout } from '../RegionPickerLayout'
 
 
 /* ===== Inputs ===== */
 
-const props = withDefaults(defineProps<{
+const props = defineProps<{
   id: string
   label: string
-  emptyMessage: string
-  excludedRegionIds?: readonly RegionId[]
-  disabled?: boolean
-}>(), {
-  excludedRegionIds: () => [],
-  disabled:          false,
-})
+  layout: RegionPickerLayout
+  excludedRegionIds: readonly RegionId[]
+  disabled: boolean
+}>()
 
 const emit = defineEmits<{ select: [RegionId] }>()
 
@@ -29,9 +30,23 @@ const isOpen = ref(false)
 const activeIndex = ref(-1)
 const searchRoot = ref<HTMLElement>()
 const searchInput = ref<HTMLInputElement>()
+const pointerSelection = new OptionPointerSelection<Element>()
+
+const isInline = computed(() => props.layout === RegionPickerLayout.Inline)
+const hasInlineChips = computed(() => isInline.value && props.excludedRegionIds.length > 0)
+
+const inlineListRole = computed(() => {
+  if (isInline.value) {
+    return hasInlineChips.value ? 'list' : 'presentation'
+  }
+})
 
 const candidates = computed(() => RegionOption.matching(search.value)
     .filter(option => !props.excludedRegionIds.includes(option.value)))
+
+const emptyMessage = computed(() => props.excludedRegionIds.length === Region.all.length
+    ? 'すべての地域を選択しました。'
+    : '一致する選択可能な地域がありません。')
 
 const activeOption = computed(() => isOpen.value ? candidates.value[activeIndex.value] : undefined)
 
@@ -68,7 +83,7 @@ function openPopup(): void {
 function closePopup(): void {
   isOpen.value = false
   activeIndex.value = -1
-  optionPress = undefined
+  pointerSelection.reset()
 }
 
 function selectRegion(id: RegionId): void {
@@ -77,10 +92,11 @@ function selectRegion(id: RegionId): void {
     return
   }
 
-  // 呼び出し側の Focus 復帰によって再度開いても、最後に検索を終了する。
-  emit('select', id)
+  // Touch で離れた Focus を戻してから閉じる。Focus による再表示が残らないようにする。
+  focusInput()
   search.value = ''
   closePopup()
+  emit('select', id)
 }
 
 function handleKeydown(event: KeyboardEvent): void {
@@ -138,68 +154,21 @@ function handleKeydown(event: KeyboardEvent): void {
 
 /* ===== Pointer / Focus ===== */
 
-// 押下中に Input が blur する端末でも、同じ候補で Click が完了するまで Popup を保持する。
-// 移動量と押下時間は、ブラウザが指の移動や長押しの後にも Click を発火する場合のガード。
-const MAX_CLICK_MOVEMENT = 8
-const MAX_TAP_DURATION = 500
-
-type OptionPress = {
-  pointerId: number
-  target: Element
-  startX: number
-  startY: number
-  startedAt: number
-  isMouse: boolean
-  cancelled: boolean
-  released: boolean
-}
-
-let optionPress: OptionPress | undefined
-
 function handleOptionPointerDown(event: PointerEvent): void {
 
-  if (!event.isPrimary || event.button !== 0 || !(event.currentTarget instanceof Element)) {
+  const option = event.currentTarget
+  if (!(option instanceof Element) || !pointerSelection.begin(option, event)) {
     return
   }
 
-  const isMouse = event.pointerType === 'mouse'
-  optionPress = {
-    pointerId: event.pointerId,
-    target:    event.currentTarget,
-    startX:    event.clientX,
-    startY:    event.clientY,
-    startedAt: event.timeStamp,
-    isMouse,
-    cancelled: false,
-    released:  false,
-  }
-
   // Mouse の主ボタンは Input の Focus を維持する。Touch / Pen のスクロールはブラウザに委ねる。
-  if (isMouse) {
+  if (event.pointerType === 'mouse') {
     event.preventDefault()
   }
 }
 
-function hasMoved(press: OptionPress, event: PointerEvent): boolean {
-
-  const deltaX = event.clientX - press.startX
-  const deltaY = event.clientY - press.startY
-
-  return Math.hypot(deltaX, deltaY) > MAX_CLICK_MOVEMENT
-}
-
 function handlePointerMove(event: PointerEvent): void {
-  if (optionPress?.pointerId === event.pointerId && !optionPress.released && hasMoved(optionPress, event)) {
-    optionPress.cancelled = true
-  }
-}
-
-function cancelOptionPress(): void {
-
-  if (optionPress !== undefined) {
-    optionPress.cancelled = true
-    closeIfInputLostFocus()
-  }
+  pointerSelection.move(event)
 }
 
 function closeIfInputLostFocus(): void {
@@ -208,39 +177,31 @@ function closeIfInputLostFocus(): void {
   }
 }
 
+function handleContextMenu(): void {
+  if (pointerSelection.cancel()) {
+    closeIfInputLostFocus()
+  }
+}
+
 function handlePointerCancel(event: PointerEvent): void {
-  if (optionPress?.pointerId === event.pointerId) {
-    cancelOptionPress()
+  if (pointerSelection.cancel(event.pointerId)) {
+    closeIfInputLostFocus()
   }
 }
 
 function handlePointerUp(event: PointerEvent): void {
 
-  const press = optionPress
-  if (press === undefined || press.pointerId !== event.pointerId || event.button !== 0) {
-    return
-  }
-
-  press.released = true
-  if (press.cancelled
-      || !(event.target instanceof Node)
-      || !press.target.contains(event.target)
-      || hasMoved(press, event)
-      || (!press.isMouse && event.timeStamp - press.startedAt >= MAX_TAP_DURATION)) {
-    cancelOptionPress()
+  const pressed = pointerSelection.pressedOption
+  const option = event.target instanceof Node && pressed?.contains(event.target) ? pressed : undefined
+  if (pointerSelection.release(option, event)) {
+    closeIfInputLostFocus()
   }
 }
 
 function handleOptionClick(id: RegionId, event: MouseEvent): void {
 
-  const press = optionPress
-  optionPress = undefined
-
-  // detail が 0 の支援技術による Click には Pointer Event 列がない場合がある。
-  if (event.button !== 0
-      || press?.cancelled
-      || (press !== undefined && press.target !== event.currentTarget)
-      || (event.detail > 0 && !press?.released)) {
+  const option = event.currentTarget
+  if (!(option instanceof Element) || !pointerSelection.acceptClick(option, event)) {
     closeIfInputLostFocus()
     return
   }
@@ -255,7 +216,7 @@ function handleFocusOut(event: FocusEvent): void {
   }
 
   // Touch の選択中は Click まで待つ。Chip や Action へ Focus が移ったときは候補を閉じる。
-  if (event.relatedTarget === null && optionPress !== undefined && !optionPress.cancelled) {
+  if (event.relatedTarget === null && pointerSelection.isAwaitingClick) {
     return
   }
   closePopup()
@@ -271,8 +232,8 @@ function handleOutsidePointer(event: PointerEvent): void {
   if (!searchRoot.value?.contains(target)) {
     closePopup()
   }
-  else if (!optionPress?.target.contains(target)) {
-    optionPress = undefined
+  else if (!pointerSelection.pressedOption?.contains(target)) {
+    pointerSelection.reset()
   }
 }
 
@@ -283,6 +244,7 @@ onMounted(() => {
   document.addEventListener('pointerup', handlePointerUp)
 })
 onBeforeUnmount(() => {
+  pointerSelection.reset()
   document.removeEventListener('pointerdown', handleOutsidePointer)
   document.removeEventListener('pointermove', handlePointerMove)
   document.removeEventListener('pointercancel', handlePointerCancel)
@@ -293,28 +255,40 @@ onBeforeUnmount(() => {
 <template>
   <div ref="searchRoot" class="region-picker__search" @focusout="handleFocusOut">
     <label :for="id">{{ label }}</label>
-    <div class="region-picker__control" :class="{ 'region-picker__control--composite': $slots.action }">
-      <div class="region-picker__entry">
+    <div class="region-picker__control" :class="{ 'region-picker__control--composite': isInline }">
+      <component
+          :is="isInline ? 'ul' : 'div'"
+          class="region-picker__entry"
+          :role="inlineListRole"
+          :aria-label="hasInlineChips ? '選択した地域' : undefined"
+      >
         <slot name="selected"/>
-        <input
-            :id="id"
-            ref="searchInput"
-            v-model="search"
-            type="search"
-            role="combobox"
-            aria-autocomplete="list"
-            aria-haspopup="listbox"
-            :aria-expanded="isOpen"
-            :aria-controls="isOpen ? `${id}-suggestions` : undefined"
-            :aria-activedescendant="activeOptionId"
-            :disabled="disabled"
-            autocomplete="off"
-            @focus="openPopup"
-            @click="openPopup"
-            @input="openPopup"
-            @keydown="handleKeydown"
+        <!-- Input 用の li は折り返しに参加する。選択済み Region の件数には含めない。 -->
+        <component
+            :is="isInline ? 'li' : 'div'"
+            class="region-picker__input"
+            :role="isInline ? 'presentation' : undefined"
         >
-      </div>
+          <input
+              :id="id"
+              ref="searchInput"
+              v-model="search"
+              type="search"
+              role="combobox"
+              aria-autocomplete="list"
+              aria-haspopup="listbox"
+              :aria-expanded="isOpen"
+              :aria-controls="isOpen ? `${id}-suggestions` : undefined"
+              :aria-activedescendant="activeOptionId"
+              :disabled="disabled"
+              autocomplete="off"
+              @focus="openPopup"
+              @click="openPopup"
+              @input="openPopup"
+              @keydown="handleKeydown"
+          >
+        </component>
+      </component>
       <slot name="action"/>
     </div>
     <div v-if="isOpen" class="region-picker__popup">
@@ -334,7 +308,7 @@ onBeforeUnmount(() => {
             :aria-selected="false"
             @pointerdown="handleOptionPointerDown"
             @click="handleOptionClick(option.value, $event)"
-            @contextmenu="cancelOptionPress"
+            @contextmenu="handleContextMenu"
             @mousemove="activeIndex = index"
         >
           {{ option.label }}
@@ -373,7 +347,8 @@ onBeforeUnmount(() => {
 }
 
 .region-picker__control,
-.region-picker__entry { display: contents; }
+.region-picker__entry,
+.region-picker__input { display: contents; }
 
 .region-picker__control--composite {
   align-items: flex-start;
@@ -392,7 +367,10 @@ onBeforeUnmount(() => {
   flex: 1 1 0;
   flex-wrap: wrap;
   gap: 8px;
+  list-style: none;
+  margin: 0;
   min-width: 0;
+  padding: 0;
 }
 
 .region-picker__control--composite input {

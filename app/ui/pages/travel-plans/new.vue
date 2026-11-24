@@ -10,7 +10,6 @@ import { TravelPlanContentForm } from '~/contexts/TravelPlanner/kernel/TravelPla
 import { useTravelPlanCreateUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanCreateUseCase'
 import { createCommandExecution } from '~/framework/cq-execution/command/createCommandExecution'
 import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
-import DestinationRegionPicker from '~/ui/components/DestinationRegionPicker.vue'
 import TravelPlanVisitInput from '~/ui/components/TravelPlanVisitInput.vue'
 import Button from '~/ui/parts/Button.vue'
 import { ButtonVariant } from '~/ui/parts/ButtonVariant'
@@ -22,6 +21,8 @@ import { isKeyboardClick } from '~/ui/support/interaction/isKeyboardClick'
 import { useKeyboardRetryFocus } from '~/ui/support/interaction/useKeyboardRetryFocus'
 import { readDestinationRegionQuery } from '~/ui/support/navigation/readDestinationRegionQuery'
 import { RouteName } from '~/ui/support/navigation/RouteName'
+import DestinationRegionPicker from '~/ui/widgets/DestinationRegionPicker/DestinationRegionPicker.vue'
+import { RegionPickerLayout } from '~/ui/widgets/DestinationRegionPicker/RegionPickerLayout'
 
 
 /* ===== Meta ===== */
@@ -262,6 +263,7 @@ async function removeHighlight(index: number, event: MouseEvent): Promise<void> 
             </div>
             <DestinationRegionPicker
                 id="create-destination"
+                :layout="RegionPickerLayout.Stacked"
                 :model-value="form.destinationRegionIds"
                 :disabled="!canEdit"
                 @update:model-value="changeDestinationRegions"

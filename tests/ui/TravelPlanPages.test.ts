@@ -33,7 +33,8 @@ import chichuArtMuseum from '~/ui/assets/illustrations/chichu-art-museum.svg'
 import fushimiInari from '~/ui/assets/illustrations/fushimi-inari.svg'
 import journeyLandscape from '~/ui/assets/illustrations/journey-landscape.svg'
 import kiyomizuDera from '~/ui/assets/illustrations/kiyomizu-dera.svg'
-import DestinationRegionPicker from '~/ui/components/DestinationRegionPicker.vue'
+import DestinationRegionPicker from '~/ui/widgets/DestinationRegionPicker/DestinationRegionPicker.vue'
+import { RegionPickerLayout } from '~/ui/widgets/DestinationRegionPicker/RegionPickerLayout'
 import TravelPlanListCard from '~/ui/components/TravelPlanListCard.vue'
 import TravelPlanVisitInput from '~/ui/components/TravelPlanVisitInput.vue'
 import TravelPlanVisits from '~/ui/components/TravelPlanVisits.vue'
@@ -746,7 +747,9 @@ describe('TOP から Create への地域選択', () => {
     expect(homeChoices(page)).toEqual(['関西'])
     const control = page.get('.home-destination .region-picker__control').element
     expect(control.contains(input.element)).toBe(true)
-    expect(control.contains(findButton(page, '関西を行き先から削除').element)).toBe(true)
+    const chip = findButton(page, '関西を行き先から削除').element.closest('li')
+    expect(chip?.parentElement?.tagName).toBe('UL')
+    expect(control.contains(chip)).toBe(true)
     expect(control.contains(page.get('#home-destination-start').element)).toBe(true)
     expect(page.get<HTMLButtonElement>('#home-destination-start').element.disabled).toBe(false)
     expect(input.element.value).toBe('')
@@ -830,6 +833,22 @@ describe('TOP から Create への地域選択', () => {
     expect(router.currentRoute.value.query.region).toBeUndefined()
     expect(document.activeElement).toBe(input.element)
     expect(page.get<HTMLButtonElement>('#home-destination-start').element.disabled).toBe(true)
+  })
+
+  it('DOM 更新前の連続削除でも選択順と URL が最新の選択に一致する', async () => {
+    await router.replace({
+      name:  RouteName.Home,
+      query: { source: 'test', region: [RegionId.Chugoku, RegionId.Kansai, RegionId.Shikoku] },
+    })
+    const page = mountFocusPage(RouterView, router)
+    await flushPromises()
+
+    findButton(page, '中国を行き先から削除').element.click()
+    findButton(page, '関西を行き先から削除').element.click()
+    await flushPromises()
+
+    expect(homeChoices(page)).toEqual(['四国'])
+    expect(router.currentRoute.value.query).toEqual({ source: 'test', region: ['shikoku'] })
   })
 
   it('右クリック・ドラッグ・タッチキャンセルに続く Click では遷移しない', async () => {
@@ -969,7 +988,10 @@ describe('Create / Edit の複数地域選択', () => {
     expect(page.find('[role="listbox"]').exists()).toBe(true)
     expect(document.activeElement).toBe(input)
 
-    await page.get('[role="option"]').trigger('click')
+    first.dispatchEvent(new PointerEvent('pointerup', {
+      bubbles: true, pointerType: 'mouse', button: 0, isPrimary: true,
+    }))
+    await page.get('[role="option"]').trigger('click', { detail: 1, button: 0 })
     await flushPromises()
     expect(page.getComponent(DestinationRegionPicker).props('modelValue')).toEqual([RegionId.Hokkaido])
     expect(page.find('[role="listbox"]').exists()).toBe(false)
@@ -1033,7 +1055,7 @@ describe('Create / Edit の複数地域選択', () => {
     option.dispatchEvent(new PointerEvent('pointerup', {
       bubbles: true, pointerType: 'touch', button: 0, isPrimary: true,
     }))
-    await page.get('[role="option"]').trigger('click')
+    await page.get('[role="option"]').trigger('click', { detail: 1, button: 0 })
     await flushPromises()
 
     expect(page.getComponent(DestinationRegionPicker).props('modelValue')).toEqual([RegionId.Hokkaido])
@@ -1073,6 +1095,7 @@ describe('Create / Edit の複数地域選択', () => {
   it('never opens suggestions when disabled', async () => {
     const picker = mount(DestinationRegionPicker, {
       props: {
+        layout:     RegionPickerLayout.Stacked,
         id:         'disabled-destination',
         modelValue: [],
         disabled:   true,

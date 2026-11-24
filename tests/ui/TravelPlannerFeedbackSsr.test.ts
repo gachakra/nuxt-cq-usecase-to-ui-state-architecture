@@ -159,7 +159,7 @@ describe('Home の Query success SSR', () => {
     const html = await renderToString(app)
     expect(recordSsrState).toHaveBeenLastCalledWith('ui:today:tokyo', today)
     const destinationInput = html.match(/<input\b[^>]*\bid="home-destination"[^>]*>/)?.[0]
-    expect(destinationInput).toContain('value=""')
+    expect(destinationInput).toMatch(/\svalue(?:="")?(?=\s|>)/)
     expect(destinationInput).toContain('aria-expanded="false"')
     expect(html).toMatch(/<label\b[^>]*for="home-destination"[^>]*>次の旅はどこへ？<\/label>/)
     expect(html).toContain('旅の輪郭を、')

@@ -6,7 +6,6 @@ import { RouterLink } from 'vue-router'
 import type { RegionId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/RegionId'
 import { useTravelPlanListUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanListUseCase'
 import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
-import HomeDestinationSearch from '~/ui/components/HomeDestinationSearch.vue'
 import TravelPlanListCard from '~/ui/components/TravelPlanListCard.vue'
 import Button from '~/ui/parts/Button.vue'
 import { ButtonVariant } from '~/ui/parts/ButtonVariant'
@@ -14,6 +13,8 @@ import { Toast } from '~/ui/support/feedback/Toast'
 import { useTodayYmd } from '~/ui/support/date/useTodayYmd'
 import { readDestinationRegionQuery } from '~/ui/support/navigation/readDestinationRegionQuery'
 import { RouteName } from '~/ui/support/navigation/RouteName'
+import DestinationRegionPicker from '~/ui/widgets/DestinationRegionPicker/DestinationRegionPicker.vue'
+import { RegionPickerLayout } from '~/ui/widgets/DestinationRegionPicker/RegionPickerLayout'
 
 
 /* ===== Meta ===== */
@@ -121,22 +122,6 @@ previewQuery.watch({
 
 /* ===== Actions ===== */
 
-async function addDestinationRegion(id: RegionId): Promise<void> {
-
-  const ids = destinationRegionIds.value
-  if (!ids.includes(id)) {
-    await changeDestinationRegions([...ids, id])
-  }
-}
-
-async function removeDestinationRegion(id: RegionId): Promise<void> {
-
-  const ids = destinationRegionIds.value
-  if (ids.includes(id)) {
-    await changeDestinationRegions(ids.filter(regionId => regionId !== id))
-  }
-}
-
 /**
  * Home の履歴を増やさず選択を更新する。連続操作時は最新の replace だけが一時表示を終了できる。
  */
@@ -230,15 +215,26 @@ async function retryPlans(): Promise<void> {
         <header class="section-heading">
           <h2 id="new-journey-title">新しい旅をはじめる</h2>
         </header>
-        <HomeDestinationSearch
+        <DestinationRegionPicker
+            id="home-destination"
             class="home-destination"
-            :region-ids="destinationRegionIds"
+            label="次の旅はどこへ？"
+            :layout="RegionPickerLayout.Inline"
+            :model-value="destinationRegionIds"
             :disabled="isStartingPlan"
-            :can-start-plan="canStartPlan"
-            @select-region="addDestinationRegion"
-            @remove-region="removeDestinationRegion"
-            @start-plan="startPlan"
-        />
+            @update:model-value="changeDestinationRegions"
+        >
+          <template #action>
+            <button id="home-destination-start"
+                    class="home-destination__start"
+                    type="button"
+                    :disabled="!canStartPlan"
+                    @click="startPlan"
+            >
+              計画を始める <span aria-hidden="true">→</span>
+            </button>
+          </template>
+        </DestinationRegionPicker>
       </section>
 
       <section class="home-journey" aria-labelledby="continue-journey-title">
@@ -385,6 +381,37 @@ async function retryPlans(): Promise<void> {
 .home-workspace h2 { font-size: clamp(1.5rem, 3.7vw, 2.5rem); }
 
 .home-destination { margin-bottom: 18px; }
+
+.home-destination__start {
+  align-items: center;
+  background: #171a18;
+  background-clip: padding-box;
+  border: 3px solid transparent;
+  border-radius: 10px;
+  color: var(--cream);
+  cursor: pointer;
+  display: inline-flex;
+  flex: 0 0 auto;
+  font-size: 0.875rem;
+  font-weight: 600;
+  gap: 4px;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 8px;
+  white-space: nowrap;
+  width: clamp(124px, 48%, 248px);
+}
+
+.home-destination__start:disabled {
+  background-color: #dddfdb;
+  color: #535952;
+  cursor: not-allowed;
+}
+
+.home-destination__start:focus-visible {
+  outline: 2px solid var(--moss);
+  outline-offset: -2px;
+}
 
 .home-journey {
   border-top: 1px solid var(--line);
