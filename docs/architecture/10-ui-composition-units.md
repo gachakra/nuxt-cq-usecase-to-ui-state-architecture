@@ -103,6 +103,36 @@ FavoritePlanCard.vue             [Component]
 
 この場合、Card は Model の表現を担当し、お気に入り切替は独立機能を提供する。必要なら両者をまとめた `FavoritePlanCardWidget.vue` を後から作ることもできるが、先回りで作らない。
 
+### Widget の配置と内部構成
+
+Widget の主要 Vue Component とその機能固有の補助 module は `app/ui/widgets/{WidgetName}/` にまとめる。主要 Component の filename は Widget の機能名と一致させ、`Widget` suffix を一律には要求しない。主要 Component が構成に使用する Widget 専用の描画 Component は、各 Widget の `components/` に置く（全 Widget 共通の `widgets/components/` ではない）。独立した利用目的のある Component は既存の `app/ui/components/`、汎用 Part は `app/ui/parts/` を利用する。WidgetModel は必要になった場合にのみ Widget の近傍へ置く。
+
+Controlled Widget も成立する。独立した機能の UI / Interaction を Widget が構成し、確定済みの値は caller が所有して props / events で接続できる。Widget 内で確定値を別の reactive state に複製する必要はない。Query / Command を所有しないこと、また親が値を所有することだけを理由に Component に分類しない。
+
+### DestinationRegionPicker の採用方針（PR #110）
+
+地域の検索・複数選択・解除・選択順・Focus Policy を一つの機能として構成する `DestinationRegionPicker` を Widget とする。Home の URL 同期・Create への遷移、Create / Edit の Form と保存はそれぞれ caller が所有する。Widget は Region ID の ordered collection を受け取り、変更後の collection を通知する。検索文字列・Popup・Keyboard Active Option は Widget 内部の局所状態とする。Home / Create / Edit の確定済み UX は維持し、配置差は明示した layout（Inline / Stacked）と必要な action slot で表現する。Home 固有の CTA や Navigation は Widget に埋め込まない。
+
+採用する配置（PR #110 の後続実装対象。現時点の実装完了を示すものではない）:
+
+```text
+app/ui/
+├─ widgets/
+│  └─ DestinationRegionPicker/
+│     ├─ DestinationRegionPicker.vue
+│     ├─ RegionPickerLayout.ts
+│     └─ components/
+│        ├─ RegionSearch.vue
+│        └─ RegionChip.vue
+├─ parts/
+│  └─ RemoveItemButton.vue
+└─ support/
+   └─ interaction/
+      └─ OptionPointerSelection.ts
+```
+
+RegionSearch は候補検索・Popup・候補確定の局所 UI を担当し、RegionChip は選択済み地域の表現と削除操作の通知を担当する。複数選択の更新・Chip 削除後の Focus Policy は Widget が一元化し、全件選択済みの説明と候補確定後の Input Focus は RegionSearch が所有する。Layout による表示構造の違いは許容するが、同じ機能の判定・選択処理を別実装へ分岐させない。既存の Home 専用 Component は独立した責務がなくなるなら廃止する。
+
 ## 5. Page：Route 単位の Composition / Orchestration
 
 - Page は Route と URL parameters 等から必要な入力を得て、Query / Command Execution、UI 配置、画面固有の更新同期、Navigation、Toast 等を調整する。
@@ -167,6 +197,8 @@ Detail は次の Ownership とする。
 `useKeyboardRetryFocus` は Create / Edit と Detail Visits の局所 Retry で、起点と再取得後の Focus 意図を呼出元ごとに保持し、Overlay の操作解除と DOM 更新を待つ。
 操作可否・再取得する Query・成否に対応する移動先は Page / Component に残し、Execution State の複製や global な入力状態を持たない。
 Create / Edit の `TravelPlanVisitInput` は実候補の選択と見出しへの Focus だけを公開し、候補取得の Action は Page が持つ。
+
+Pointer の押下開始・移動・解放・キャンセルと Click の成立判定は、特定の描画や Domain Concept から独立する場合、`ui/support/interaction/` の非描画 mechanism として分離できる。PR #110 では `OptionPointerSelection.ts` に instance-local な Pointer 操作の記録・判定を分離する。Vue Reactive API や global state は必要とせず、Popup の開閉・候補の確定・Focus の移動先・DOM listener の登録解除は caller が所有する。既存の Pointer cancellation / Keyboard / 支援技術による Click の契約を維持する。利用箇所の数ではなく責務の独立性で判断し、汎用 Autocomplete Framework は導入しない。
 
 PageModel は Page の近傍、Parts / Components はそれぞれの UI directory に保ち、TypeScript file という理由だけで support へ移さない。Toast の injection / client-only 初期化・SSR fallback、Formatter の UTC 表示、named route の意味は移動前から維持する。
 
