@@ -4,7 +4,7 @@ import { navigateTo, useAsyncData, useRoute, useRouter, useState } from '#import
 import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { App, Component, ComputedRef, ShallowRef } from 'vue'
+import type { App, Component, ComputedRef, Ref, ShallowRef } from 'vue'
 import { createMemoryHistory, createRouter, RouterView, useRoute as useVueRoute, useRouter as useVueRouter } from 'vue-router'
 import type { LocationQuery, Router } from 'vue-router'
 
@@ -26,6 +26,7 @@ import { TravelPlanStatus } from '~/contexts/TravelPlanner/kernel/TravelPlan/dom
 import { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
 import type { TravelPlanRepository } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/repositories/TravelPlanRepository'
 import { TravelPlanTitle } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/value-objects/TravelPlanTitle'
+import { useTravelPlanStartFormState } from '~/contexts/TravelPlanner/kernel/TravelPlan/presentation/states/useTravelPlanStartFormState'
 import { TravelPlanContentForm } from '~/contexts/TravelPlanner/kernel/TravelPlan/presentation/view-models/TravelPlanContentForm'
 import { registerTravelPlanRepository } from '~/contexts/TravelPlanner/kernel/TravelPlan/providers/travelPlanRepository'
 import { Loggers } from '~/support/Logging/Loggers'
@@ -71,7 +72,7 @@ interface TestAsyncDataState {
 const { nuxtApp, queries, readHydratedState, route } = vi.hoisted(() => ({
   nuxtApp:           { isHydrating: false },
   queries:           new Map<string, TestAsyncDataState>(),
-  readHydratedState: vi.fn<(key: string) => string | undefined>(),
+  readHydratedState: vi.fn<(key: string) => unknown>(),
   route:             { params: { id: '01a162e1-5b04-708d-b034-8f69ae651789' }, query: {} as LocationQuery },
 }))
 
@@ -80,7 +81,7 @@ const { nuxtApp, queries, readHydratedState, route } = vi.hoisted(() => ({
 // HTTP abort / payload hydration / scope 破棄時の cache purge は再現しない。
 // SPA 再訪・SSR / hydration の freshness は production build の実ブラウザで別途検証する。
 vi.mock('#imports', async () => {
-  const { computed, shallowRef } = await import('vue')
+  const { computed, ref, shallowRef } = await import('vue')
 
   return {
     $fetch:         vi.fn(),
@@ -90,12 +91,12 @@ vi.mock('#imports', async () => {
     useRoute:       vi.fn(() => route),
     useRouter:      vi.fn(() => ({ replace: vi.fn() })),
     useNuxtApp:     () => nuxtApp,
-    useState:       vi.fn((key: string, init: () => string) => {
+    useState:       vi.fn((key: string, init: () => unknown) => {
       const state = sharedState.get(key)
       if (state) {
         return state
       }
-      const created = shallowRef(readHydratedState(key) ?? init())
+      const created = ref(readHydratedState(key) ?? init())
       sharedState.set(key, created)
       return created
     }),
@@ -170,7 +171,8 @@ const places: readonly Place[] = [
 ]
 const pages: VueWrapper[] = []
 const focusHosts: HTMLElement[] = []
-const sharedState = new Map<string, ShallowRef<string>>()
+// 1つの Nuxt App の key identity を模擬する。実際の SSR / Hydration は別途検証する。
+const sharedState = new Map<string, Ref<unknown>>()
 const notifications: Toast = { success: vi.fn(), error: vi.fn() }
 const recordTracking = vi.fn<() => void | Promise<void>>()
 
@@ -565,14 +567,14 @@ describe('Home', () => {
 
     const hydrated = mountPage(HomePage)
     await flushPromises()
-    expect(readHydratedState).toHaveBeenCalledExactlyOnceWith('ui:today:tokyo')
+    expect(readHydratedState.mock.calls).toEqual([['ui:today:tokyo'], ['travel-plan:start-form']])
     expect(hydrated.getComponent(TravelPlanListCard).props('plan')).toEqual(lastDay)
 
     nuxtApp.isHydrating = false
     const revisited = mountPage(HomePage)
     await flushPromises()
-    expect(useState).toHaveBeenCalledTimes(1)
-    expect(readHydratedState).toHaveBeenCalledTimes(1)
+    expect(useState).toHaveBeenCalledTimes(3)
+    expect(readHydratedState).toHaveBeenCalledTimes(2)
     expect(revisited.findComponent(TravelPlanListCard).exists()).toBe(false)
     expect(revisited.get('.home-journey [role="status"]').text()).toBe('旅行中またはこれから出発する旅行プランはありません。')
     expect(revisited.findAllComponents(RouterLinkStub).map(link => link.props('to'))).toEqual([
@@ -743,7 +745,7 @@ describe('TOP から Create への地域選択', () => {
     await flushPromises()
 
     expect(push).not.toHaveBeenCalled()
-    expect(router.currentRoute.value.query).toEqual({ source: 'test', region: ['kansai'] })
+    expect(router.currentRoute.value.query).toEqual({ source: 'test' })
     expect(homeChoices(page)).toEqual(['関西'])
     const control = page.get('.home-destination .region-picker__control').element
     expect(control.contains(input.element)).toBe(true)
@@ -767,10 +769,11 @@ describe('TOP から Create への地域選択', () => {
     await page.get('[role="option"]').trigger('click')
     await flushPromises()
 
-    const latestReplace = Promise.withResolvers<void>()
+    const replace = vi.spyOn(router, 'replace')
+    const navigation = Promise.withResolvers<void>()
     const stopHolding = router.beforeEach(async (to) => {
-      if (to.name === RouteName.Home) {
-        await latestReplace.promise
+      if (to.name === RouteName.TravelPlanCreate) {
+        await navigation.promise
       }
     })
     await input.setValue('関西')
@@ -781,35 +784,41 @@ describe('TOP から Create への地域選択', () => {
     try {
       cta.click()
       cta.click()
-      expect(push).not.toHaveBeenCalled()
+      expect(push).toHaveBeenCalledTimes(1)
+      await flushPromises()
+      expect(cta.disabled).toBe(true)
+      expect(page.get<HTMLInputElement>('#home-destination').element.disabled).toBe(true)
     }
     finally {
-      latestReplace.resolve()
+      navigation.resolve()
       stopHolding()
     }
     await flushPromises()
 
     expect(push).toHaveBeenCalledTimes(1)
+    expect(replace).not.toHaveBeenCalled()
     expect(router.currentRoute.value.name).toBe(RouteName.TravelPlanCreate)
     expect(router.currentRoute.value.query).toEqual({ region: ['chugoku', 'kansai'] })
     expect(page.get<HTMLInputElement>('#create-plan-title').element.value).toBe('中国・関西への旅')
     expect(page.getComponent(DestinationRegionPicker).props('modelValue')).toEqual([RegionId.Chugoku, RegionId.Kansai])
     expect(repository.create).not.toHaveBeenCalled()
 
+    // Create 内の編集値は Home の開始入力に反映されない。
+    await chooseRegion(page, '四国')
+    await flushPromises()
+    expect(page.getComponent(DestinationRegionPicker).props('modelValue')).toEqual([RegionId.Chugoku, RegionId.Kansai, RegionId.Shikoku])
+
     router.back()
     await vi.waitFor(() => expect(router.currentRoute.value.name).toBe(RouteName.Home))
     await flushPromises()
-    expect(router.currentRoute.value.query).toEqual({ source: 'test', region: ['chugoku', 'kansai'] })
+    expect(router.currentRoute.value.query).toEqual({ source: 'test' })
     expect(homeChoices(page)).toEqual(['中国', '関西'])
     expect(page.get<HTMLInputElement>('#home-destination').element.value).toBe('')
     expect(page.find('[role="listbox"]').exists()).toBe(false)
   })
 
   it('全件選択と検索0件を区別し、Chip の削除で候補と Focus を復旧する', async () => {
-    await router.replace({
-      name:  RouteName.Home,
-      query: { region: [...RegionId.all] },
-    })
+    useTravelPlanStartFormState().value.destinationRegionIds = [...RegionId.all]
     const page = mountFocusPage(RouterView, router)
     await flushPromises()
     const input = page.get<HTMLInputElement>('#home-destination')
@@ -835,11 +844,8 @@ describe('TOP から Create への地域選択', () => {
     expect(page.get<HTMLButtonElement>('#home-destination-start').element.disabled).toBe(true)
   })
 
-  it('DOM 更新前の連続削除でも選択順と URL が最新の選択に一致する', async () => {
-    await router.replace({
-      name:  RouteName.Home,
-      query: { source: 'test', region: [RegionId.Chugoku, RegionId.Kansai, RegionId.Shikoku] },
-    })
+  it('DOM 更新前の連続削除でも開始 Form に最新の選択順を反映し、URL を変更しない', async () => {
+    useTravelPlanStartFormState().value.destinationRegionIds = [RegionId.Chugoku, RegionId.Kansai, RegionId.Shikoku]
     const page = mountFocusPage(RouterView, router)
     await flushPromises()
 
@@ -848,7 +854,42 @@ describe('TOP から Create への地域選択', () => {
     await flushPromises()
 
     expect(homeChoices(page)).toEqual(['四国'])
-    expect(router.currentRoute.value.query).toEqual({ source: 'test', region: ['shikoku'] })
+    expect(router.currentRoute.value.query).toEqual({ source: 'test' })
+    expect(useTravelPlanStartFormState().value.destinationRegionIds).toEqual([RegionId.Shikoku])
+  })
+
+  it('Home の再訪で開始 Form を保持し、新しい Nuxt App では URL に関係なく初期化する', async () => {
+    const first = mountFocusPage(RouterView, router)
+    await flushPromises()
+    await chooseRegion(first, '関西')
+    await router.push({ name: RouteName.TravelPlanList })
+    await router.push({ name: RouteName.Home, query: { source: 'test', region: ['hokkaido'] } })
+    await flushPromises()
+    expect(homeChoices(first)).toEqual(['関西'])
+
+    first.unmount()
+    // リロード相当の新しい App identity。Nuxt の実際の request / payload はここでは模擬しない。
+    sharedState.clear()
+    const reloaded = mountFocusPage(RouterView, router)
+    await flushPromises()
+    expect(homeChoices(reloaded)).toEqual([])
+    expect(reloaded.get<HTMLButtonElement>('#home-destination-start').element.disabled).toBe(true)
+  })
+
+  it('遷移が中断された場合は操作を再開でき、開始 Form を失わない', async () => {
+    const page = mountFocusPage(RouterView, router)
+    await flushPromises()
+    await chooseRegion(page, '関西')
+    const stop = router.beforeEach(to => to.name === RouteName.TravelPlanCreate ? false : undefined)
+    await page.get('#home-destination-start').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.name).toBe(RouteName.Home)
+    expect(homeChoices(page)).toEqual(['関西'])
+    expect(page.get<HTMLButtonElement>('#home-destination-start').element.disabled).toBe(false)
+    stop()
+    await page.get('#home-destination-start').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.name).toBe(RouteName.TravelPlanCreate)
   })
 
   it('右クリック・ドラッグ・タッチキャンセルに続く Click では遷移しない', async () => {
@@ -1384,6 +1425,8 @@ describe('TravelPlan List / Create Page', () => {
 
   it('Create 失敗後も入力を保持し、再送成功した結果だけで Detail へ移動する', async () => {
     vi.mocked(repository.create).mockRejectedValueOnce(new Error('private create failure'))
+    const startForm = useTravelPlanStartFormState()
+    startForm.value.destinationRegionIds = [RegionId.Chugoku]
     const page = mountPage(CreatePage)
     await fillCreate(page)
     await page.get('form.create-form').trigger('submit')
@@ -1394,8 +1437,10 @@ describe('TravelPlan List / Create Page', () => {
     expect(page.get<HTMLInputElement>('#create-plan-title').element.value).toBe('新しい旅')
     expect(page.getComponent(DestinationRegionPicker).props('modelValue')).toEqual([RegionId.Kansai])
     expect(navigateTo).not.toHaveBeenCalled()
+    expect(startForm.value.destinationRegionIds).toEqual([RegionId.Chugoku])
     await page.get('form.create-form').trigger('submit')
     await flushPromises()
+    expect(startForm.value.destinationRegionIds).toEqual([])
     expect(navigateTo).toHaveBeenCalledExactlyOnceWith({ name: 'travel-plan-detail', params: { id: stored.id } })
     expect(repository.create).toHaveBeenCalledTimes(2)
     expect(recordTracking.mock.calls).toEqual([['planCreateRequested'], ['planCreateRequested'], ['planCreateSucceeded']])

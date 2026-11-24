@@ -24,7 +24,7 @@ import CreatePage from '~/ui/pages/travel-plans/new.vue'
 const { readSsrData, readSsrStatus, recordSsrState, routeRegion } = vi.hoisted(() => ({
   readSsrData:    vi.fn<() => readonly TravelPlan[] | readonly Place[] | undefined>(),
   readSsrStatus:  vi.fn<() => 'pending' | 'success' | 'error' | undefined>(),
-  recordSsrState: vi.fn<(key: string, value: string) => void>(),
+  recordSsrState: vi.fn<(key: string, value: unknown) => void>(),
   routeRegion:     vi.fn<() => readonly string[] | undefined>(),
 }))
 
@@ -37,7 +37,7 @@ vi.mock('#imports', async () => {
     useRoute:       () => ({ params: { id: '01a162e1-5b04-708d-b034-8f69ae651789' }, query: { region: routeRegion() } }),
     useRouter:      () => ({ replace: vi.fn() }),
     navigateTo:     vi.fn(),
-    useState:       (key: string, init: () => string) => {
+    useState:       (key: string, init: () => unknown) => {
       const value = init()
       recordSsrState(key, value)
       return shallowRef(value)
@@ -157,7 +157,8 @@ describe('Home の Query success SSR', () => {
     })
 
     const html = await renderToString(app)
-    expect(recordSsrState).toHaveBeenLastCalledWith('ui:today:tokyo', today)
+    expect(recordSsrState).toHaveBeenCalledWith('ui:today:tokyo', today)
+    expect(recordSsrState).toHaveBeenCalledWith('travel-plan:start-form', { destinationRegionIds: [] })
     const destinationInput = html.match(/<input\b[^>]*\bid="home-destination"[^>]*>/)?.[0]
     expect(destinationInput).toMatch(/\svalue(?:="")?(?=\s|>)/)
     expect(destinationInput).toContain('aria-expanded="false"')

@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { useHead, useRoute, useRouter } from '#imports'
-import { computed, ref, shallowRef } from 'vue'
+import { useHead, useRouter } from '#imports'
+import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
-import type { RegionId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/RegionId'
+import { useTravelPlanStartFormState } from '~/contexts/TravelPlanner/kernel/TravelPlan/presentation/states/useTravelPlanStartFormState'
 import { useTravelPlanListUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanListUseCase'
 import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
 import TravelPlanListCard from '~/ui/components/TravelPlanListCard.vue'
@@ -11,7 +11,6 @@ import Button from '~/ui/parts/Button.vue'
 import { ButtonVariant } from '~/ui/parts/ButtonVariant'
 import { Toast } from '~/ui/support/feedback/Toast'
 import { useTodayYmd } from '~/ui/support/date/useTodayYmd'
-import { readDestinationRegionQuery } from '~/ui/support/navigation/readDestinationRegionQuery'
 import { RouteName } from '~/ui/support/navigation/RouteName'
 import DestinationRegionPicker from '~/ui/widgets/DestinationRegionPicker/DestinationRegionPicker.vue'
 import { RegionPickerLayout } from '~/ui/widgets/DestinationRegionPicker/RegionPickerLayout'
@@ -46,7 +45,6 @@ const router = useRouter()
 
 // 初回表示は SSR と hydration で同じ暦日を使う。SPA で再訪したときは取り直す。
 const today = useTodayYmd()
-const route = useRoute()
 
 
 /* ===== Query Execution ===== */
@@ -62,20 +60,13 @@ const previewQuery = createQueryExecution(
 
 /* ===== Destination Selection ===== */
 
-// URL を復元元とし、replace が確定するまでだけ最新の選択を手元に持つ。
-const pendingSelection = shallowRef<{
-  readonly ids: readonly RegionId[]
-  readonly completion: ReturnType<typeof router.replace>
-}>()
+const travelPlanStartForm = useTravelPlanStartFormState()
 
-const destinationRegionIds = computed(() => (
-    pendingSelection.value?.ids ?? readDestinationRegionQuery(route.query.region)
-))
+// Form の入力値とは独立した Page-local Navigation State。作成 Command の進行状態ではない。
+const isMovingToCreatePage = ref(false)
 
-// Create への遷移が URL 同期と重なっても、二重実行や待機中の選択変更を許さない。
-const isStartingPlan = ref(false)
-
-const canStartPlan = computed(() => destinationRegionIds.value.length > 0 && !isStartingPlan.value)
+const canStartPlan = computed(() =>
+    travelPlanStartForm.value.destinationRegionIds.length > 0 && !isMovingToCreatePage.value)
 
 
 /* ===== View / Derived State ===== */
@@ -123,63 +114,24 @@ previewQuery.watch({
 /* ===== Actions ===== */
 
 /**
- * Home の履歴を増やさず選択を更新する。連続操作時は最新の replace だけが一時表示を終了できる。
+ * 作成開始 Form の選択を Create の初期条件として渡す。
+ * Home の URL は更新せず、遷移中の再操作だけを抑止する。
  */
-async function changeDestinationRegions(ids: RegionId[]): Promise<void> {
-
-  const current = router.currentRoute.value
-  if (isStartingPlan.value || current.name !== RouteName.Home) {
-    return
-  }
-
-  const completion = router.replace({
-    name:  RouteName.Home,
-    query: {
-      ...current.query,
-      region: ids.length > 0 ? ids : undefined,
-    },
-    hash:  current.hash,
-  })
-  const selection = { ids, completion }
-  pendingSelection.value = selection
-
-  try {
-    await completion
-  }
-  finally {
-    if (pendingSelection.value === selection) {
-      pendingSelection.value = undefined
-    }
-  }
-}
-
-async function startPlan(): Promise<void> {
+async function moveToCreatePage(): Promise<void> {
 
   if (!canStartPlan.value || router.currentRoute.value.name !== RouteName.Home) {
     return
   }
 
-  const ids = destinationRegionIds.value
-  isStartingPlan.value = true
+  isMovingToCreatePage.value = true
   try {
-    await pendingSelection.value?.completion
-
-    // Back で同じ選択を復元できるよう、最新の順序で Home の履歴に確定したことを確認して進む。
-    const current = router.currentRoute.value
-    const savedIds = readDestinationRegionQuery(current.query.region)
-    if (current.name !== RouteName.Home
-        || savedIds.length !== ids.length
-        || savedIds.some((id, index) => id !== ids[index])) {
-      return
-    }
-
     await router.push({
       name:  RouteName.TravelPlanCreate,
-      query: { region: [...ids] },
+      query: { region: [...travelPlanStartForm.value.destinationRegionIds] },
     })
   }
   finally {
-    isStartingPlan.value = false
+    isMovingToCreatePage.value = false
   }
 }
 
@@ -220,16 +172,15 @@ async function retryPlans(): Promise<void> {
             class="home-destination"
             label="次の旅はどこへ？"
             :layout="RegionPickerLayout.Inline"
-            :model-value="destinationRegionIds"
-            :disabled="isStartingPlan"
-            @update:model-value="changeDestinationRegions"
+            v-model="travelPlanStartForm.destinationRegionIds"
+            :disabled="isMovingToCreatePage"
         >
           <template #action>
             <button id="home-destination-start"
                     class="home-destination__start"
                     type="button"
                     :disabled="!canStartPlan"
-                    @click="startPlan"
+                    @click="moveToCreatePage"
             >
               計画を始める <span aria-hidden="true">→</span>
             </button>
