@@ -24,7 +24,7 @@ import CreatePage from '~/ui/pages/travel-plans/new.vue'
 const { readSsrData, readSsrStatus, recordSsrState, routeRegion } = vi.hoisted(() => ({
   readSsrData:    vi.fn<() => readonly TravelPlan[] | readonly Place[] | undefined>(),
   readSsrStatus:  vi.fn<() => 'pending' | 'success' | 'error' | undefined>(),
-  recordSsrState: vi.fn<(key: string, value: string) => void>(),
+  recordSsrState: vi.fn<(key: string, value: unknown) => void>(),
   routeRegion:     vi.fn<() => readonly string[] | undefined>(),
 }))
 
@@ -37,7 +37,7 @@ vi.mock('#imports', async () => {
     useRoute:       () => ({ params: { id: '01a162e1-5b04-708d-b034-8f69ae651789' }, query: { region: routeRegion() } }),
     useRouter:      () => ({ replace: vi.fn() }),
     navigateTo:     vi.fn(),
-    useState:       (key: string, init: () => string) => {
+    useState:       (key: string, init: () => unknown) => {
       const value = init()
       recordSsrState(key, value)
       return shallowRef(value)
@@ -157,7 +157,19 @@ describe('Home の Query success SSR', () => {
     })
 
     const html = await renderToString(app)
-    expect(recordSsrState).toHaveBeenLastCalledWith('ui:today:tokyo', today)
+    expect(recordSsrState).toHaveBeenCalledWith('ui:today:tokyo', today)
+    expect(recordSsrState).toHaveBeenCalledWith('travel-plan:start-form', { destinationRegionIds: [] })
+    const destinationInput = html.match(/<input\b[^>]*\bid="home-destination"[^>]*>/)?.[0]
+    expect(destinationInput).toMatch(/\svalue(?:="")?(?=\s|>)/)
+    expect(destinationInput).toContain('aria-expanded="false"')
+    expect(html).toMatch(/<label\b[^>]*for="home-destination"[^>]*>次の旅はどこへ？<\/label>/)
+    expect(html).toContain('旅の輪郭を、')
+    expect(html).toContain('ゆっくり描く。')
+    expect(html).toContain('新しい旅をはじめる')
+    expect(html.match(/<button\b[^>]*disabled[^>]*>[\s\S]*?<\/button>/g)?.some(button => button.includes('計画を始める'))).toBe(true)
+    expect(html).not.toContain('role="listbox"')
+    expect(html).not.toContain('を行き先から削除')
+    expect(html).not.toContain('プランを作成')
     const shown = [first, ongoing, third]
     for (const [title] of records) {
       expect(html.includes(title)).toBe(shown.includes(title))

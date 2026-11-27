@@ -3,6 +3,12 @@ import { defineNuxtConfig } from 'nuxt/config'
 export default defineNuxtConfig({
   compatibilityDate: '2026-09-06',
 
+  // TypeScript 5+ standard decorators (TC39 Stage 3).
+  // Nuxt lowers decorated methods for Client/SSR/Nitro through its Babel pipeline.
+  experimental: {
+    decorators: true,
+  },
+
   imports: {
     autoImport: false,
   },

@@ -5,7 +5,7 @@ import { TravelPlanInvariantError, TravelPlanInvariantErrorCode } from '~/contex
 import { TravelPlanRepositoryError } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/errors/TravelPlanRepositoryError'
 import { TravelPlanVisitRepositoryError } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/errors/TravelPlanVisitRepositoryError'
 import { DomainInvariantError } from '~/contexts/TravelPlanner/shared/errors/DomainInvariantError'
-import { RepositoryError } from '~/contexts/TravelPlanner/shared/errors/RepositoryError'
+import { RepositoryError } from '~/framework/error/RepositoryError'
 import { AppError } from '~/framework/error/AppError'
 import { HttpApiError } from '~/support/Http/errors/HttpApiError'
 
@@ -24,7 +24,7 @@ describe('TravelPlanner Error の階層と Boundary', () => {
     ['Plan', TravelPlanRepositoryError],
     ['Visit', TravelPlanVisitRepositoryError],
     ['Place', PlaceRepositoryError],
-  ])('%s Repository Error は original cause / trace を失わず、Context shared の契約を満たす', (_name, ErrorType) => {
+  ])('%s Repository Error は original cause / trace を失わず、FrameworkのRepository Error契約を満たす', (_name, ErrorType) => {
     const original = Object.assign(new Error('private transport failure'), { traceId: 'trace-repository' })
     const transport = new HttpApiError(original, 503)
     const error = ErrorType.from(transport)

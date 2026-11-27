@@ -196,6 +196,10 @@ UseCase boundary で Query / Command が分かれているため、将来的に 
 app/framework/error/
 ├─ AppError.ts
 ├─ UseCaseError.ts
+├─ RepositoryError.ts
+├─ MapUseCaseError.ts
+├─ MapRepositoryError.ts
+├─ internal/MapError.ts
 ├─ UseCaseErrorPayload.ts
 └─ UiError.ts
 ```
@@ -203,6 +207,22 @@ app/framework/error/
 Architecture-wide Error Boundary / Translation vocabulary を所有する。`AppError` は native `Error` を直接継承する abstract class であり、Application-defined Error を `instanceof AppError` で識別可能にする。native `message` / `cause` と optional な `code` / `traceId` を共通構造として持つが、AppError 全体を browser-safe とは定義せず、`userMessage` も持たせない。
 
 UseCaseError の `code` / `userMessage` / `traceId` は browser-safe Application Error metadata であることを UseCaseError contract の invariant とし、native `message` / `cause` / `metadata` は internal / diagnostics として browser-safe を前提にしない。`UseCaseErrorPayload` は Nuxt SSR / hydration 等で original Error identity を保持できない boundary を越えるため、この safe subset だけを serializable representation として持つ。`UiError.from()` は direct UseCaseError と、この payload を持つ Nuxt/H3-normalized Error の両方を吸収し、未知の Error / unknown は generic safe message へ normalization する。Context-specific code semantics を framework 側の generic converter へ集約しない。
+
+`UseCaseError` と `RepositoryError` は異なるprivate declare nominal brandを持ち、
+Runtime fieldを追加せず、Decoratorの変換関数を誤指定した場合に型エラーにする。
+`MapUseCaseError` / `MapRepositoryError` は標準Method Decoratorであり、
+converterのreturn型をそれぞれ `UseCaseError` / `RepositoryError` に制限する。
+Build/Runtimeでは Nuxt の `experimental.decorators: true` を有効にし、
+Client・SSR・NitroのBabel Loweringを使う。Vitestは独立Vite設定のため
+`@rolldown/plugin-babel` で同じTC39 Stage 3 Decorator変換を指定する。
+Vite 8 / Oxcの既定TransformだけではDecorator構文が残るため、
+Node Server JSのSyntax、実際のHTTP応答、全Test Suiteを確認する。
+共通の `internal/MapError` は戻り値を `AppError` に制限し、同期throwとnative Promise
+rejectionをConcrete `from(error)` へ委譲する。Application / HTTP meaningの分類、
+cause/traceの組立て、Logging、Query/Command Executionの制御を担わない。
+Methodが本当にUseCase/RepositoryかどうかはDecorator型だけでは保証できない。
+`static from` の存在・戻り値はDecorator利用箇所で検証し、全Error classへの一律実装は要求しない。
+`TraceId` はError専用ではないため `support/Tracing/` に維持する。
 
 Concrete Error は Context 側へ置く。
 

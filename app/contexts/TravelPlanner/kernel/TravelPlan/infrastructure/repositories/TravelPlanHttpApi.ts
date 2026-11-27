@@ -10,6 +10,7 @@ import { TravelPlanMapper } from '~/contexts/TravelPlanner/kernel/TravelPlan/inf
 import { TravelPlanRenameRequestSchema } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/schemas/TravelPlanRenameRequestSchema'
 import { TravelPlanResponseSchema } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/schemas/TravelPlanResponseSchema'
 import { TravelPlanUpdateRequestSchema } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/schemas/TravelPlanUpdateRequestSchema'
+import { MapRepositoryError } from '~/framework/error/MapRepositoryError'
 import { HttpApiClient } from '~/support/Http/HttpApiClient'
 import { HttpMethod } from '~/support/Http/HttpMethod'
 import { TravelPlanCreateRequestSchema } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/schemas/TravelPlanCreateRequestSchema'
@@ -66,19 +67,15 @@ export class TravelPlanHttpApi implements TravelPlanRepository {
   /**
    * 検証済み response を Domain value に復元する。
    */
+  @MapRepositoryError(TravelPlanRepositoryError.from)
   public async find(id: TravelPlanId): Promise<TravelPlanWithPlaces> {
-    try {
-      const response = await this.httpClient.request(
-          this.pathFor(id), {
-            method:         HttpMethod.Get,
-            responseSchema: TravelPlanFindResponseSchema,
-          })
+    const response = await this.httpClient.request(
+        this.pathFor(id), {
+          method:         HttpMethod.Get,
+          responseSchema: TravelPlanFindResponseSchema,
+        })
 
-      return TravelPlanMapper.toWithPlaces(response)
-    }
-    catch (error) {
-      throw TravelPlanRepositoryError.from(error)
-    }
+    return TravelPlanMapper.toWithPlaces(response)
   }
 
   /**
