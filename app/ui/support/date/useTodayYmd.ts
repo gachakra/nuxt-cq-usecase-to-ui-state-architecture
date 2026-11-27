@@ -1,7 +1,7 @@
 import { useNuxtApp, useState } from '#imports'
 
 import { DateTimes } from '~/support/DateTime/DateTimes'
-import { TokyoYmdFormatter } from '~/ui/support/formatters/TokyoYmdFormatter'
+import { TokyoYmdFormatter } from '~/ui/support/date/formatters/TokyoYmdFormatter'
 
 /**
  * 東京の現在日を YYYY-MM-DD として取得する。
