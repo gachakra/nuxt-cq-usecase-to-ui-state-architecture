@@ -22,6 +22,7 @@
 | --- | --- | --- |
 | Page / Route Name の集約 | Navigation 用の named route と `definePageMeta` の静的 name literal の一致を維持する | **実装済み**。`RouteName` と [Presentation and UI](../04-presentation-and-ui.md) を参照。Query Key は別責務 |
 | Query Key の命名整理 | Page Role / ID ごとの Query identity を明示し、cross-page error / data / status の共有範囲を維持する。Route Name と一対一に対応させない | **PR #66 の BudgetOverview で具体化**。Plan / purpose ごとの key を使用し Detail / Edit から lifecycle を分離。特定 SHA の検証は PR Conversation を参照。RouteName と統合せず、汎用 Key DSL は導入しない |
+| Module の文脈と Concept 命名（親 Concept 名の省略） | 完全名 / 部分省略 / Module の文脈に依存した短名を横断比較する。Import、IDE 検索、Module 外契約、Shared VO の ownership を検討 | [Module の文脈と Concept の命名](module-context-and-concept-naming.md) — **Proposal / Under Review**。#115 は TravelPlanStatus 等の完全名を維持。Repository 全体の rename は未実施 |
 | Legacy `/travel-plan/edit` | 旧固定デモ ID redirect の廃止 | **削除済み**。旧 URL は新 Edit へ自動転送しない。現在の Edit は `/travel-plans/[id]/edit` |
 | TypeScript `exactOptionalPropertyTypes` | 採用する価値と影響範囲。Domain optional、Form/Input、`Partial`、explicit `undefined` と property absence の意味を型と runtime contract でどう扱うか | 現在の optional / PUT replacement の契約を先に確認。設定変更・一括修正は未決 |
 | Repository ライセンス・再利用方針 | Reference Implementation のライセンス、コード再利用の範囲、Framework/Support の別リポジトリ切り出しをどう扱うか | [PR #23 — reuse policy](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/23) が Open。LICENSE の付与は未決 |

@@ -80,6 +80,7 @@ TravelPlan は予定・計画。TravelJourney は実際に行った旅を表す�
 
 ## 7. Nested Status と Concept-owned Operations
 
+- 親 Concept 名の省略（PlanStatus / Status 等）は Repository 全体の [命名検討 Proposal](module-context-and-concept-naming.md) へ分離し、今回は TravelPlanStatus 等の完全名を維持する。
 - #115 で方法 C を試す。TravelPlanTemporalStatus / TravelPlanArchiveStatus の独立 file と同名 Literal Union Type を維持し、TravelPlanStatus Object が集約する。`TravelPlanStatus.Temporal.Upcoming` / `TravelPlanStatus.Archive.Archived` のような利用を可能にする。TypeScript namespace 構文や大きな一体 Object（方法 A）を採用しない。
 - `TravelPlanStatus.Temporal.from(plan, today)` は独立した Temporal Concept の pure operation。基準日を明示する。Archive の実データが導入されたら `TravelPlanStatus.Archive.from(plan)` と `TravelPlanStatus.from(plan, today)`（複数軸の snapshot）を検討する。前者の状態判定・後者の集約は意味責務が違う。未実装の状態を返すために仮値を導入しない。
 - Constant Set と同名 Literal Union Type は method の追加で function を union に混ぜない。個々の Concept の独立性、明示 import、IDE discoverability、型絞り込みを実コードで検証。共通 API だけのために全 Concept を巨大 file にまとめない。

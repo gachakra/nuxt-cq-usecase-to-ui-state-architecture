@@ -50,6 +50,7 @@ C. 表示文言: 帰着日欄は任意であることを明示し、取得済み
 
 ### E. Nested Status の試験導入・Archive 定義（追加ユーザー判断）
 
+- 今回は親 Concept 名の短縮を行わず、TravelPlanStatus / TravelPlanTemporalStatus / TravelPlanArchiveStatus を維持する。Module の文脈を利用した命名の横断的な再検討は [Planned Proposal](../architecture/planned/module-context-and-concept-naming.md) へ分離する。既存の命名・Shared VO の Owner は変更しない。
 - 方法 C を採用する。独立した Named Concept をそれぞれの file に置き、上位の `TravelPlanStatus` はそれらを集約する。配置は `domain/statuses/{TravelPlanStatus,TravelPlanTemporalStatus,TravelPlanArchiveStatus}.ts` を第一案とし、現行 filesystem rules と照合する。旧 Draft / Ready の status 値・型・永続化契約は廃止するが、名称 TravelPlanStatus は新しい集約 Object として再利用する。
 - `TravelPlanStatus.Temporal.Upcoming / Ongoing / Past` と `TravelPlanStatus.Temporal.from(plan, today)` を実利用する。Temporal の判定責務は独立した TravelPlanTemporalStatus が所有する。基準日は明示入力し、内部で現在時刻や Vue/Nuxt reactive API を暗黙取得しない。UI で既存期間判定を置き換え、集約 Object に判定を再実装しない。
 - `TravelPlanStatus.Archive.Unarchived / Archived` を第一候補とする（Active と Ongoing の混同を避ける名称。異論があれば理由と代替案を提示）。Archive は今回、独立した Constant Set / Literal Union Type と集約 Object への組込み・型検証のみ。アプリの Archive 状態表示・保存・Filter・Command / Restore・API・Store field は実装しない。小規模な先行定義を許容するのは複数の意味軸による Nested 構成を実証するためであり、汎用 status framework を先行実装する許可ではない。
