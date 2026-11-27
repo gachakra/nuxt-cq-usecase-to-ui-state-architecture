@@ -256,6 +256,35 @@ Action の `if (isPlanPending.value) return` が直接対応する形でもよ�
 `canRefreshPlan` 等の named predicate を設け、違いをコメントで説明する。
 単純 Alias のための `computed(() => execution.isPending.value)` を機械的に増やさず、必要なら元の Ref を参照する。
 
+### Dependency reference naming
+
+依存先を受け取る constructor parameter / parameter property / field / local variable は、**依存関係における位置ではなく、依存先が果たす意味・責務**で命名する。具体的な Repository を `dependency` / `dep` と呼ばない。
+
+単一の Repository が対象で、その責務が scope から明確なら `repository` を使用する。複数 Repository を同じ scope で扱う場合は `budgetSettingRepository` / `travelPlanRepository` 等、Subject または用途を明示して区別する。API / Mapper / Client 等も同じ原則で、`api` / `mapper` / `apiClient` 等の実際の role を名前にする。
+
+型名の全要素を変数名へ機械的に反映しない。例えば単一の `HttpApiClient` には `httpApiClient` より `apiClient` を優先し、HTTP であることを区別する必要がある scope でのみ `httpApiClient` 等を用いる。短さ自体ではなく、文脈における意味の明確さを判断基準とする。
+
+```ts
+// Avoid
+constructor(private readonly dependency: BudgetSettingRepository) {}
+
+// Prefer
+constructor(private readonly repository: BudgetSettingRepository) {}
+
+// Multiple repositories
+constructor(
+    private readonly budgetSettingRepository: BudgetSettingRepository,
+    private readonly travelPlanRepository: TravelPlanRepository,
+) {}
+
+// Prefer a role name when the scope is unambiguous
+constructor(private readonly apiClient: HttpApiClient) {}
+```
+
+汎用 DI mechanism 等で依存そのものを抽象的に扱う場合や、複数依存を表す構成 Object の `dependencies` は、実際の意味が一致するなら許容する。Provider / UseCase / Query / Command の既存 Domain-first naming を変更する規則ではない。公開 Named Concept / Filename の親 Concept 名省略とも別の判断とする。
+
+新規・変更対象から適用し、既存の具体的依存参照の rename は独立した整理 Task または関連実装時に行う。名前の変更だけを理由に DI contract / dependency direction / behavior を変更しない。
+
 ### UseCase naming
 
 UseCase は `Subject + Operation + UseCase`。
