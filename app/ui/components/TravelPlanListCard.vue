@@ -3,8 +3,9 @@ import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import type { TravelPlan } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlan'
-import { TravelPlanStatus } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/enums/TravelPlanStatus'
+import { TravelPlanStatus } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/statuses/TravelPlanStatus'
 import { formatDestinationRegions } from '~/contexts/TravelPlanner/kernel/TravelPlan/presentation/converters/formatDestinationRegions'
+import { formatTravelPlanTemporalStatus } from '~/contexts/TravelPlanner/kernel/TravelPlan/presentation/converters/formatTravelPlanTemporalStatus'
 import { PlaceIllustration } from '~/ui/assets/illustrations/PlaceIllustration'
 import { RouteName } from '~/ui/support/navigation/RouteName'
 
@@ -14,8 +15,13 @@ import { RouteName } from '~/ui/support/navigation/RouteName'
  */
 const props = withDefaults(defineProps<{
   plan: TravelPlan
+  today: string
   headingLevel?: 'h2' | 'h3'
 }>(), { headingLevel: 'h2' })
+
+const statusLabel = computed(() => formatTravelPlanTemporalStatus(
+    TravelPlanStatus.Temporal.from(props.plan, props.today),
+))
 
 const coverImage = computed(() => {
 
@@ -47,12 +53,13 @@ const coverImage = computed(() => {
               :to="{ name: RouteName.TravelPlanDetail, params: { id: plan.id } }"
           >{{ plan.title }}</RouterLink>
         </component>
-        <span class="status-pill">{{ plan.status === TravelPlanStatus.Ready ? '準備完了' : '下書き' }}</span>
+        <span class="status-pill">{{ statusLabel }}</span>
       </div>
       <p class="plan-card__dates">
         <time :datetime="plan.startDate">{{ plan.startDate }}</time>
         <span> — </span>
-        <time :datetime="plan.endDate">{{ plan.endDate }}</time>
+        <time v-if="plan.endDate !== undefined" :datetime="plan.endDate">{{ plan.endDate }}</time>
+        <span v-else>未定</span>
       </p>
       <p class="plan-card__destination">{{ formatDestinationRegions(plan.destinationRegionIds) }}</p>
     </div>

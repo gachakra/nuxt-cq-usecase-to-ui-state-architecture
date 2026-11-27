@@ -2,11 +2,12 @@ import { z } from 'zod'
 
 import { PlaceIdSchema } from './PlaceIdSchema'
 import { DestinationRegionIdsSchema } from './DestinationRegionIdsSchema'
+import { TravelPlanDateSchema } from './TravelPlanDateSchema'
 
 /**
  * 新規作成専用の Server ingress contract。PATCH の省略可能な基本情報は流用しない。
  * description は省略なら absence、null は明示的な値なし。空 highlights は許可する。
- * id / status を含む余分な field は拒否し、ID 発行前に日付順序まで検証する。
+ * id 等の余分な field は拒否する。帰着日はキーを必須にし、指定時だけ日付順序を検証する。
  */
 export const TravelPlanCreateRequestSchema = z.object({
   plan_title:             z.string()
@@ -14,8 +15,8 @@ export const TravelPlanCreateRequestSchema = z.object({
       .min(1)
       .max(80),
   destination_region_ids: DestinationRegionIdsSchema,
-  start_date:             z.iso.date(),
-  end_date:               z.iso.date(),
+  start_date:             TravelPlanDateSchema,
+  end_date:               TravelPlanDateSchema.nullable(),
   description:            z.string()
       .nullable()
       .optional(),
@@ -24,12 +25,12 @@ export const TravelPlanCreateRequestSchema = z.object({
       .refine(ids => new Set(ids).size === ids.length, 'Duplicate places are not allowed.'),
 })
     .strict()
-    .refine(value => value.start_date <= value.end_date, {
+    .refine(value => value.end_date === null || value.start_date <= value.end_date, {
       message: 'End date must not precede start date.',
       path:    ['end_date'],
     })
 
 /**
- * 作成の検証済み JSON 入力。生成 ID と初期 status は Server が付与する。
+ * 作成の検証済み JSON 入力。ID は Server が発行する。
  */
 export type TravelPlanCreateRequest = z.infer<typeof TravelPlanCreateRequestSchema>

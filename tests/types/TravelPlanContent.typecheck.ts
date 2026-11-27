@@ -7,11 +7,11 @@ declare const content: TravelPlanContent
 declare const plan: TravelPlan
 declare const repository: TravelPlanRepository
 
-// @ts-expect-error Content だけでは成立済み Plan の必須 ID / status を満たさない。
+// @ts-expect-error Content だけでは成立済み Plan の必須 ID と visits を満たさない。
 const missingIdentity: TravelPlan = content
 
-// @ts-expect-error 成立済み Plan は identity / status だけでなく visits も必須。
-const missingVisits: TravelPlan = { ...content, id: plan.id, status: plan.status }
+// @ts-expect-error 成立済み Plan は identity と visits が必須。
+const missingVisits: TravelPlan = { ...content, id: plan.id }
 
 // @ts-expect-error Domain Content は raw title を受理する Form / Application Input ではない。
 const rawTitle: TravelPlanContent = { ...content, title: 'raw' }
@@ -32,5 +32,7 @@ repository.update(
 const changeIdentity: TravelPlanChanges = { id: plan.id }
 
 const noDescription: TravelPlanChanges = { description: undefined }
-const changedStatus: TravelPlanChanges = { status: plan.status }
-void [missingIdentity, missingVisits, rawTitle, changeIdentity, noDescription, changedStatus]
+const noReturnDate: TravelPlanChanges = { endDate: undefined }
+// @ts-expect-error 予定期間の分類を Plan の編集対象として公開しない。
+const changedStatus: TravelPlanChanges = { status: 'past' }
+void [missingIdentity, missingVisits, rawTitle, changeIdentity, noDescription, noReturnDate, changedStatus]

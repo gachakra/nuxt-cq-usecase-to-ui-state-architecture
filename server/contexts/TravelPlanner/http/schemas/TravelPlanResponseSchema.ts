@@ -1,23 +1,22 @@
 import { z } from 'zod'
 import { TravelPlanVisitResponseSchema } from './TravelPlanVisitResponseSchema'
 
-import { StoredTravelPlanStatus } from '../../persistence/StoredTravelPlanStatus'
 import { TravelPlanIdSchema } from './TravelPlanIdSchema'
 import { DestinationRegionIdsSchema } from './DestinationRegionIdsSchema'
+import { TravelPlanDateSchema } from './TravelPlanDateSchema'
 
 /**
  * TravelPlan API の Server egress contract。Client Context の schema は参照しない。
- * description の presence を保持し、Store の値を JSON response として検証する。
+ * description の presence を保持し、帰着日の未定は end_date の null として Store と同じ値を返す。
  */
 export const TravelPlanResponseSchema = z.object({
   id:                     TravelPlanIdSchema,
-  status:                 z.enum([StoredTravelPlanStatus.Draft, StoredTravelPlanStatus.Ready]),
   title:                  z.string()
       .min(1)
       .max(80),
   destination_region_ids: DestinationRegionIdsSchema,
-  start_date:             z.iso.date(),
-  end_date:               z.iso.date(),
+  start_date:             TravelPlanDateSchema,
+  end_date:               TravelPlanDateSchema.nullable(),
   description:            z.string()
       .nullable()
       .optional(),

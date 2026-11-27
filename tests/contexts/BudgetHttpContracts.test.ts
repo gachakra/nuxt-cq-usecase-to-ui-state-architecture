@@ -49,11 +49,11 @@ let baseURL: string
 const log = vi.spyOn(Loggers, 'error').mockImplementation(() => {})
 const placeId = PlaceStore.list()[0]!.id
 const money = (value: number) => ({ value, currency: 'JPY' as const })
-const createPlan = () => TravelPlanStore.create({
+const createPlan = (endDate: string | null = '2027-01-03') => TravelPlanStore.create({
   plan_title:         'HTTP budget',
   destination_region_ids: ['kansai' as const],
   start_date:         '2027-01-01',
-  end_date:           '2027-01-03',
+  end_date:           endDate,
   highlights:         [],
   place_ids_to_visit: [placeId],
 })
@@ -121,6 +121,16 @@ async function requestFailure(path: string, options: { method?: 'GET' | 'POST' |
 }
 
 describe('Budgeting / CostEstimate real HTTP vertical slice', () => {
+  it('予算概要の nested Plan でも帰着日未定を保持し、期間の分類は応答に含めない', async () => {
+    const plan = createPlan(null)
+    const response = await $fetch<{ plan: unknown }>(budgetPath(plan.id), { baseURL })
+    expect(response.plan).toHaveProperty('end_date', null)
+    expect(response.plan).not.toHaveProperty('status')
+    const overview = await resolveUseCases().find.execute(TravelPlanId.parse(plan.id))
+    expect(overview.plan).toHaveProperty('endDate', undefined)
+    expect(overview.plan).not.toHaveProperty('status')
+  })
+
   it('全UseCaseと両PortのHTTP adapterを通して作成・更新・解除・削除と複合取得を実行する', async () => {
     const plan = createPlan()
     const planId = TravelPlanId.parse(plan.id)
