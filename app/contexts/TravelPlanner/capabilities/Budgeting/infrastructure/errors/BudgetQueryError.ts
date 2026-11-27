@@ -1,4 +1,4 @@
-import { AppError } from '~/framework/error/AppError'
+import { ReadPortError } from '~/framework/error/ReadPortError'
 import { Errors } from '~/support/Error/Errors'
 import { ApiResponseSchemaContractError } from '~/support/Http/errors/ApiResponseSchemaContractError'
 import { ApiRequestSchemaContractError } from '~/support/Http/errors/ApiRequestSchemaContractError'
@@ -16,7 +16,7 @@ export type BudgetQueryErrorCode = BudgetPortErrorCode
 /**
  * 複合取得 Port 固有の失敗。Repository の保存エラーとは区別し、下位 cause / trace を保つ。
  */
-export class BudgetQueryError extends AppError {
+export class BudgetQueryError extends ReadPortError {
 
   public readonly code: BudgetQueryErrorCode
 

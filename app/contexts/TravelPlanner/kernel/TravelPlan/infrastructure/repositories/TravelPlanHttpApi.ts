@@ -33,35 +33,27 @@ export class TravelPlanHttpApi implements TravelPlanRepository {
   /**
    * 一覧を transport boundary で全要素検証し、Domain の複数値へ変換する。
    */
+  @MapRepositoryError(TravelPlanRepositoryError.from)
   public async list(): Promise<readonly TravelPlan[]> {
-    try {
-      const response = await this.httpClient.request('/api/travel-plans', {
-        method:         HttpMethod.Get,
-        responseSchema: TravelPlanListResponseSchema,
-      })
-      return response.map(TravelPlanMapper.toDomain)
-    }
-    catch (error) {
-      throw TravelPlanRepositoryError.from(error)
-    }
+    const response = await this.httpClient.request('/api/travel-plans', {
+      method:         HttpMethod.Get,
+      responseSchema: TravelPlanListResponseSchema,
+    })
+    return response.map(TravelPlanMapper.toDomain)
   }
 
   /**
    * ID を指定せず作成する。Server が発行した ID を含む response を Domain として返す。
    */
+  @MapRepositoryError(TravelPlanRepositoryError.from)
   public async create(content: TravelPlanContent, placeIdsToVisit: readonly PlaceId[]): Promise<TravelPlan> {
-    try {
-      const response = await this.httpClient.request('/api/travel-plans', {
-        body:           TravelPlanMapper.toCreateRequest(content, placeIdsToVisit),
-        method:         HttpMethod.Post,
-        requestSchema:  TravelPlanCreateRequestSchema,
-        responseSchema: TravelPlanResponseSchema,
-      })
-      return TravelPlanMapper.toDomain(response)
-    }
-    catch (error) {
-      throw TravelPlanRepositoryError.from(error)
-    }
+    const response = await this.httpClient.request('/api/travel-plans', {
+      body:           TravelPlanMapper.toCreateRequest(content, placeIdsToVisit),
+      method:         HttpMethod.Post,
+      requestSchema:  TravelPlanCreateRequestSchema,
+      responseSchema: TravelPlanResponseSchema,
+    })
+    return TravelPlanMapper.toDomain(response)
   }
 
   /**
@@ -81,23 +73,19 @@ export class TravelPlanHttpApi implements TravelPlanRepository {
   /**
    * Domain title を request DTO 候補に写し、通信直前の schema parse を Client に委ねる。
    */
+  @MapRepositoryError(TravelPlanRepositoryError.from)
   public async rename(id: TravelPlanId, title: TravelPlanTitle): Promise<TravelPlan> {
-    try {
-      const request = TravelPlanMapper.toRenameRequest(title)
+    const request = TravelPlanMapper.toRenameRequest(title)
 
-      const response = await this.httpClient.request(
-          this.pathFor(id), {
-            body:           request,
-            method:         HttpMethod.Patch,
-            requestSchema:  TravelPlanRenameRequestSchema,
-            responseSchema: TravelPlanResponseSchema,
-          })
+    const response = await this.httpClient.request(
+        this.pathFor(id), {
+          body:           request,
+          method:         HttpMethod.Patch,
+          requestSchema:  TravelPlanRenameRequestSchema,
+          responseSchema: TravelPlanResponseSchema,
+        })
 
-      return TravelPlanMapper.toDomain(response)
-    }
-    catch (error) {
-      throw TravelPlanRepositoryError.from(error)
-    }
+    return TravelPlanMapper.toDomain(response)
   }
 
   /**
@@ -105,27 +93,23 @@ export class TravelPlanHttpApi implements TravelPlanRepository {
    * description の省略 / undefined も Mapper が明示 null にし、既存の説明を消去する。
    * parse timing は HttpApiClient が所有する。
    */
+  @MapRepositoryError(TravelPlanRepositoryError.from)
   public async update(
       id: TravelPlanId,
       content: TravelPlanContent,
       visits: readonly TravelPlanVisitInput[],
   ): Promise<TravelPlan> {
-    try {
-      const request = TravelPlanMapper.toUpdateRequest(content, visits)
+    const request = TravelPlanMapper.toUpdateRequest(content, visits)
 
-      const response = await this.httpClient.request(
-          this.pathFor(id), {
-            body:           request,
-            method:         HttpMethod.Put,
-            requestSchema:  TravelPlanUpdateRequestSchema,
-            responseSchema: TravelPlanResponseSchema,
-          })
+    const response = await this.httpClient.request(
+        this.pathFor(id), {
+          body:           request,
+          method:         HttpMethod.Put,
+          requestSchema:  TravelPlanUpdateRequestSchema,
+          responseSchema: TravelPlanResponseSchema,
+        })
 
-      return TravelPlanMapper.toDomain(response)
-    }
-    catch (error) {
-      throw TravelPlanRepositoryError.from(error)
-    }
+    return TravelPlanMapper.toDomain(response)
   }
 
   /**
