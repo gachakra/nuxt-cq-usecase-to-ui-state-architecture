@@ -41,11 +41,17 @@ B. TOP Preview（ユーザー確定方針）: 帰着日未定は終了済みを�
 
 C. 表示文言: 帰着日欄は任意であることを明示し、取得済み未定の表示は「未定」等、既存日本語 UI との一貫性を検討する。既存の日付あり表示は維持。文言・表示規則を具体化して受け入れ条件に反映する。
 
+### D. TravelPlanTemporalStatus への移行（ユーザー確定方針）
+
+- 現行の Draft / Ready は正式登録済み Plan の状態として廃止し、`TravelPlanTemporalStatus`（Upcoming / Ongoing / Past）を導入する。TemporalStatus は startDate / optional endDate / 基準日から導出する。B の TOP 判定と同じ意味にする。日付単位の境界は inclusive、現行 Tokyo 暦日を維持する。実際の旅行の進行とは別概念。
+- DB / Server Store に TemporalStatus を保存しない。旧 `status` / `StoredTravelPlanStatus` / DTO / seed / mapper / nested Budget response / tests の参照を全て調査し、不要な Draft / Ready の契約を除去する。status の代わりに仮の値を永続化しない。HTTP contract に派生値を含める必要性、導出関数の配置、基準日の受け渡し、SSR/hydration と日付変更時の更新契約を提案し、実装と正式仕様を整合させる。
+- 現行の一覧 Card / Detail の status label を期間分類へ置き換え、既存の表示枠・TOP構成・最大3件を維持する。TOP と各表示で分類を重複実装しない。具体的文言（期間中 / 今後 / 過去 等）は C と整合する。
+- 独立した CreationDraft、PreparationStatus / ProgressStatus、TravelJourney / Recording、期間別一覧そのものは先行実装しない。
+
 ### 後続課題（今回の実装対象外）
 
 - 日程の重複を禁止しない。同時期に地域別の Plan を作成する利用を許容する。将来は期間が重複する Plan があることを非阻害的な注釈で知らせ、該当 Plan の一覧・リンクを表示する案を検討する。重複判定の boundary、帰着日未定の場合の不確実性、表示タイミングは未決。現段階で警告・重複制約を実装しない。
-- 将来の一覧は期間中・未来・過去の分類を検討する。日付から導出する期間分類と既存 TravelPlanStatus（準備状態）は別概念。帰着日未定を過去と断定せず、実際の旅行中を保証する状態として扱わない。新しい persisted status は先取りしない。
-- 後続課題は既存 planned inventory の関連項目を確認して記録し、重複した計画を増やさない。今回は実装しない。
+- 期間別一覧・独立 CreationDraft・準備状態と進行状態・TravelJourney（予定と実績）・移動記録については [Planned: TravelPlan の期間分類・CreationDraft・TravelJourney](../architecture/planned/travel-plan-lifecycle-and-journey.md) と inventory に記録済み。今回は実装しない。
 
 ## 3. Impact / implementation
 
@@ -53,6 +59,7 @@ C. 表示文言: 帰着日欄は任意であることを明示し、取得済み
 - TravelPlanContent / TravelPlan / TravelPlanInput / TravelPlanUpdateInput / UseCase validation と既存 Decorator、Form companion / validation / DetailOverview。
 - Client と Server の Create / Update / Response / Find / List schema、TravelPlanMapper、StoredTravelPlan / TravelPlanStore / server handlers、seed / fixtures、Visit / BudgetOverview の nested Plan response と BudgetMapper / BudgetSchemas。全 `endDate` / `end_date` 利用を検索し、参照・比較・ソート・変換・SSR を確認する。
 - Home preview、TravelPlanListCard、Create/Edit/Detail/List/Budget の date 表示・保存可否・日付 input、UI Support と tests。現在の Execution data / status / pending に基づく宣言的 UI、watcher の命令的反応、Form state ownership を維持する。
+- 旧 TravelPlanStatus / StoredTravelPlanStatus と全 status 参照、Domain / DTO / Server / seed / fixtures / nested response、既存 Card / Detail の label を確認し、D の TemporalStatus へ移行する。Execution status や別 Domain の status には変更を加えない。
 - 現行 #114 の typed Error Decorator を維持し、変換責務を増やさない。#108 の UI Error Projection が main に取り込まれた場合はその契約も維持する。旧コードを戻さない。
 - Formatter の移動、Currency Facade、日付の domain/transport contract、UI integration、正式文書を意味のある Commit 単位で分ける。別 PR に分離する必要が生じた場合は理由を相談する。
 - 正式仕様 / Agent Rules の該当 owner（04-presentation-and-ui、05-transport-and-api-boundary、関連 Domain / UI Composition / coding / presentation rules 等）を実装に同期する。必要な箇所だけ更新し、README の事前承認ルールを遵守。実装方針の確定と正式 owner への反映後はこの一時 handoff を整理する。
@@ -62,9 +69,10 @@ C. 表示文言: 帰着日欄は任意であることを明示し、取得済み
 - 既存の日付あり create / update / list / detail / budget / title-only PATCH に回帰なし。
 - 開始日だけの create、日付あり→未定→日付あり edit/save/reload、同日、うるう日、無効日、未定で出発日なし、逆順、全置換の omission/null/empty の各 contract、既存 DTO / seed と nested response を検証。
 - Home preview は帰着日未定の Plan を出発日が today の前・当日・後の全ケースで対象に含める。日付指定済みの過去 Plan は対象外。混在時の順序、最大3件、空状態、List / Detail から未定 Plan が失われないことを検証する。重複日程を新たに拒否しない。
+- TemporalStatus の出発日前・当日・期間中・帰着日当日・翌日・帰着日未定（過去出発を含む）を基準日固定で検証する。既存 Card / Detail / TOP が同じ分類を用いること、旧 Draft / Ready の表示・永続化が残らないこと、基準日・SSR/hydration の整合を検証する。
 - SSR/hydration と browser で空欄 date input、保存成功・失敗、Form retention、GET 後の表示、日付 swap、keyboard 操作を確認。Budget の JPY 正負数・0 と日付 Formatter の timezone/既存表示の回帰、古い import がないことを検証する。
 - `git diff --check`、clean install、repo 指定の format / typecheck / 全 test / build、生成 server/client JS と実 HTTP/SSR・browser 代表経路。実行した SHA、環境、成功/失敗、未検証範囲を明記。最終候補に対する独立 Review を行い、正式な COMMENT Review を対象 SHA に記録。未実行を成功としない。
 
 ## 5. Coordination
 
-Coordinator は AGENTS.md と docs/agent/codex-orchestration.md の Checkout Preflight、Role / publication / Review / PR lifecycle を適用する。A/C と B の混在時の並び順・tie-break の設計案・影響範囲をまとめ、裁定が必要な点をユーザーへ提示する。B の表示対象は確定済みであり、過去出発の帰着日未定 Plan を除外する旧案は撤回する。確定要求の範囲内で Developer へ委譲し、検証・公開・Ready・独立 Review は既存ルールに従う。作業権限・許可はユーザーのチャット指示に従い、Merge は別承認とする。
+Coordinator は AGENTS.md と docs/agent/codex-orchestration.md の Checkout Preflight、Role / publication / Review / PR lifecycle を適用する。A/C と B の混在時の並び順・tie-break、D の導出責務・HTTP contract・基準日の設計案・影響範囲をまとめ、裁定が必要な点をユーザーへ提示する。B の表示対象は確定済みであり、過去出発の帰着日未定 Plan を除外する旧案は撤回する。確定要求の範囲内で Developer へ委譲し、検証・公開・Ready・独立 Review は既存ルールに従う。作業権限・許可はユーザーのチャット指示に従い、Merge は別承認とする。
