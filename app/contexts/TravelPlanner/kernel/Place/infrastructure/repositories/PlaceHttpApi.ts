@@ -17,10 +17,12 @@ export class PlaceHttpApi implements PlaceRepository {
 
   @MapRepositoryError(PlaceRepositoryError.from)
   public async list(): Promise<readonly Place[]> {
-    const response = await this.httpClient.request('/api/places', {
-      method:         HttpMethod.Get,
-      responseSchema: PlaceResponseSchema.array(),
-    })
+
+    const response = await this.httpClient.request(
+        '/api/places', {
+          method:         HttpMethod.Get,
+          responseSchema: PlaceResponseSchema.array(),
+        })
     return response.map(PlaceMapper.toDomain)
   }
 }

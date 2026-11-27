@@ -21,11 +21,13 @@ export class CostEstimateHttpApi implements CostEstimateRepository {
 
   @MapRepositoryError(CostEstimateRepositoryError.from)
   public async list(planId: TravelPlanId): Promise<readonly CostEstimate[]> {
+
     const response = await this.client.request(`/api/travel-plans/${encodeURIComponent(planId)}/cost-estimates`, {
       method:         HttpMethod.Get,
       responseSchema: CostEstimateResponseSchema.array(),
     })
     const estimates = response.map(CostEstimateMapper.toDomain)
+
     if (estimates.some(estimate => estimate.planId !== planId)) {
       throw new DomainInvariantError('inconsistent-estimate-response', 'Response belongs to a different plan.')
     }
@@ -34,12 +36,14 @@ export class CostEstimateHttpApi implements CostEstimateRepository {
 
   @MapRepositoryError(CostEstimateRepositoryError.from)
   public async create(input: CostEstimateInput): Promise<CostEstimate> {
-    const response = await this.client.request(`/api/travel-plans/${encodeURIComponent(input.planId)}/cost-estimates`, {
-      method:         HttpMethod.Post,
-      body:           CostEstimateMapper.toCreateRequest(input),
-      requestSchema:  CostEstimateCreateRequestSchema,
-      responseSchema: CostEstimateResponseSchema,
-    })
+
+    const response = await this.client.request(
+        `/api/travel-plans/${encodeURIComponent(input.planId)}/cost-estimates`, {
+          method:         HttpMethod.Post,
+          body:           CostEstimateMapper.toCreateRequest(input),
+          requestSchema:  CostEstimateCreateRequestSchema,
+          responseSchema: CostEstimateResponseSchema,
+        })
 
     const estimate = CostEstimateMapper.toDomain(response)
 
@@ -51,12 +55,15 @@ export class CostEstimateHttpApi implements CostEstimateRepository {
 
   @MapRepositoryError(CostEstimateRepositoryError.from)
   public async update(id: CostEstimateId, changes: CostEstimateChanges): Promise<CostEstimate> {
-    const response = await this.client.request(`/api/cost-estimates/${encodeURIComponent(id)}`, {
-      method:         HttpMethod.Patch,
-      body:           CostEstimateMapper.toUpdateRequest(changes),
-      requestSchema:  CostEstimateUpdateRequestSchema,
-      responseSchema: CostEstimateResponseSchema,
-    })
+
+    const response = await this.client.request(
+        `/api/cost-estimates/${encodeURIComponent(id)}`, {
+          method:         HttpMethod.Patch,
+          body:           CostEstimateMapper.toUpdateRequest(changes),
+          requestSchema:  CostEstimateUpdateRequestSchema,
+          responseSchema: CostEstimateResponseSchema,
+        })
+
     const estimate = CostEstimateMapper.toDomain(response)
 
     if (estimate.id !== id) {
@@ -67,6 +74,7 @@ export class CostEstimateHttpApi implements CostEstimateRepository {
 
   @MapRepositoryError(CostEstimateRepositoryError.from)
   public async remove(id: CostEstimateId): Promise<void> {
+
     await this.client.request(
         `/api/cost-estimates/${encodeURIComponent(id)}`,
         { method: HttpMethod.Delete }

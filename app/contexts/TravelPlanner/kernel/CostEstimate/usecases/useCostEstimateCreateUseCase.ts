@@ -19,6 +19,7 @@ class CostEstimateCreateUseCase implements CommandUseCase<[input: CostEstimateIn
 
   @MapUseCaseError(CostEstimateCreateUseCaseError.from)
   public async execute(input: CostEstimateInput): Promise<CostEstimate> {
+
     const validated = {
       ...input,
       planId: TravelPlanId.parse(input.planId),
@@ -31,6 +32,7 @@ class CostEstimateCreateUseCase implements CommandUseCase<[input: CostEstimateIn
             ? {}
             : { visitId: TravelPlanVisitId.parse(input.visitId) }),
     }
+
     return await this.dependency.create(validated)
   }
 }
