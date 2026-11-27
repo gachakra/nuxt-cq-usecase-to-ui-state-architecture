@@ -679,3 +679,14 @@ Concrete Form / Page requirement
 ```
 
 Form framework や lifecycle abstraction を先に設計して concrete UI semantics を後付けしない。
+
+## 2026-11-27 follow-up: Dirty / Save / Leave Confirmation
+
+> Planned — [Application Shell / Branding / UI Feedback](../../plans/michi-application-shell.md) の実装範囲外。既存の検証済み契約を変更するものではない。Modal / Dialog の関連議論は [PR #27](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/27)。
+
+- Create / Edit の編集 baseline（初期入力・取得値・保存成功後の確定値）と current Form の意味的な差から dirty を導出する。元に戻した場合は dirty を解除する。collection / optional 値 / 順序 / 正規化の比較意味は Form ごとに確認する。
+- **保存時の dirty 判定**：Edit の保存可否・変更なしの保存要求抑止に dirty を含めるかを検討する。Create の成立条件とは区別し、validity / provenance / pending / operation availability を同一視しない。UI と handler guard を整合させる。現行 Save policy は今回変更しない。
+- 保存成功時に何を新しい baseline とするか（Server が確定した値・遷移・必須再取得）、失敗時の入力 / baseline 保持、Query refresh 時の編集中入力の保護と明示的な置換を検証する。
+- dirty の未保存 Form から Header navigation、Cancel、ブラウザ Back 等で離れる際に確認 Modal を出し、継続・破棄を選択できるようにする。reload / tab close の native browser 制約は別途検証する。clean なら不要な確認を出さない。
+- 保存中は既存の全画面 Loading で Header を含む操作を抑止し、確認 Modal を重ねない。送信済み Command の取消しや reload 後の結果保証とは区別する。保存成功後の意図した遷移を dirty guard が誤って阻害しないことも検証する。
+- generic guard / Form framework の先行導入はしない。具体的な Create / Edit の実装と独立 Review から ownership、必要な API、正式契約を決める。
