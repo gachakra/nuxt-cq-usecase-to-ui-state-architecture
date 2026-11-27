@@ -116,6 +116,8 @@ strictNullChecks と併用した場合、`field?: T` は省略可だが明示 un
 
 JSON serialization が `undefined` property を省略することを理由に、内部の意味まで property absence と同一化しない。Transport へ渡す前に Request Mapper が意味を保ったまま変換する。
 
+関連する Support 抽出候補: [Own Property Mapping](map-own-properties.md)。明示的な own property のみを変換し、absence / explicit undefined を維持する。Domain / Application の部分更新の意味は Support 側に移さない。
+
 ## Core value semantics（基本値の意味）
 
 現在の基本候補は次のとおり。
