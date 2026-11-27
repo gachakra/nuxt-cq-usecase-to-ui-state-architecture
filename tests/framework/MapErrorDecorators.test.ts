@@ -1,3 +1,6 @@
+import { BudgetQueryError } from '~/contexts/TravelPlanner/capabilities/Budgeting/infrastructure/errors/BudgetQueryError'
+import { MapReadPortError } from '~/framework/error/MapReadPortError'
+import { ReadPortError } from '~/framework/error/ReadPortError'
 import { describe, expect, it } from 'vitest'
 
 import { TravelPlanRepositoryError } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/errors/TravelPlanRepositoryError'
@@ -56,7 +59,37 @@ class TestRenameCommand {
   }
 }
 
-describe('MapUseCaseError / MapRepositoryError standard method decorators', () => {
+class TestReadPort {
+
+  public constructor(private readonly request: (id: string) => Promise<string>) {}
+
+  @MapReadPortError(BudgetQueryError.from)
+  public async findOverview(id: string): Promise<string> {
+    return this.request(id)
+  }
+}
+
+describe('MapUseCaseError / MapRepositoryError / MapReadPortError standard method decorators', () => {
+  it('Read Port の固有 Error・cause・traceId・正常値を保持し、Repository Error と区別する', async () => {
+    const success = new TestReadPort(async id => id)
+    await expect(success.findOverview('id')).resolves.toBe('id')
+
+    const original = Object.assign(new Error('private read failure'), { traceId: 'trace-read-port' })
+    const port = new TestReadPort(async () => { throw original })
+    const failure = await port.findOverview('id').catch(error => error)
+    expect(failure).toBeInstanceOf(BudgetQueryError)
+    expect(failure).toBeInstanceOf(ReadPortError)
+    expect(failure).toBeInstanceOf(AppError)
+    expect(failure).not.toBeInstanceOf(RepositoryError)
+    expect(failure).not.toBeInstanceOf(UseCaseError)
+    expect(failure.cause).toBe(original)
+    expect(failure.traceId).toBe('trace-read-port')
+
+    const mapped = BudgetQueryError.from(original)
+    const retry = new TestReadPort(async () => { throw mapped })
+    await expect(retry.findOverview('id')).rejects.toBe(mapped)
+  })
+
   it('this binding、複数引数、正常時の戻り値を保持する', async () => {
     const useCase = new TestFindUseCase(
         new TestRepository(async id => id.toUpperCase()),
