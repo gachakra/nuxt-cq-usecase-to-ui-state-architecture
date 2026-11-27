@@ -110,6 +110,10 @@ type PresentButMaybeNoValue = {
 
 `exactOptionalPropertyTypes` を利用する場合、この差をより明示的に型へ反映できる。
 
+strictNullChecks と併用した場合、`field?: T` は省略可だが明示 undefined は不可、`field: T | undefined` はキー必須で値なし可、`field?: T | undefined` は双方可。optional の読み取り型は引き続き undefined を含み得る。これは全 property の宣言を強制する Option ではない。型の区別と runtime の own property / JSON serialization は別の契約である。
+
+#115 の帰着日任意化（必須 endDate: string | undefined、HTTP / Store の必須 end_date: string | null、Form の空文字）を具体例に、採用時は Nuxt 生成 tsconfig を含む app / server / tests の effective options、Zod inferred type、Partial、Mapper、Form、fixtures、CQ framework / external library types への影響を調査する。Compiler Option の有効化は独立した判断とし、型エラーを消すための一律 undefined union 追加・cast・optional 化は避ける。CalendarDate 等の日付型の候補は [Date / Time Value Concepts](date-time-value-concepts.md) に記録する。
+
 JSON serialization が `undefined` property を省略することを理由に、内部の意味まで property absence と同一化しない。Transport へ渡す前に Request Mapper が意味を保ったまま変換する。
 
 ## Core value semantics（基本値の意味）

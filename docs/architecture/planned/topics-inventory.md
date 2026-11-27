@@ -23,7 +23,7 @@
 | Page / Route Name の集約 | Navigation 用の named route と `definePageMeta` の静的 name literal の一致を維持する | **実装済み**。`RouteName` と [Presentation and UI](../04-presentation-and-ui.md) を参照。Query Key は別責務 |
 | Query Key の命名整理 | Page Role / ID ごとの Query identity を明示し、cross-page error / data / status の共有範囲を維持する。Route Name と一対一に対応させない | **PR #66 の BudgetOverview で具体化**。Plan / purpose ごとの key を使用し Detail / Edit から lifecycle を分離。特定 SHA の検証は PR Conversation を参照。RouteName と統合せず、汎用 Key DSL は導入しない |
 | Legacy `/travel-plan/edit` | 旧固定デモ ID redirect の廃止 | **削除済み**。旧 URL は新 Edit へ自動転送しない。現在の Edit は `/travel-plans/[id]/edit` |
-| TypeScript `exactOptionalPropertyTypes` | 採用する価値と影響範囲。Domain optional、Form/Input、`Partial`、explicit `undefined` と property absence の意味を型と runtime contract でどう扱うか | 現在の optional / PUT replacement の契約を先に確認。設定変更・一括修正は未決 |
+| TypeScript `exactOptionalPropertyTypes` | 採用する価値と影響範囲。Domain optional、Form/Input、`Partial`、explicit `undefined` と property absence の意味を型と runtime contract でどう扱うか。#115 の required endDate / nullable end_date を具体例にする | [API Value Semantics](api-value-semantics.md)。Nuxt 生成 tsconfig / app・server・tests の effective compiler options と型エラーを確認してから判断。設定変更・一括修正は未決 |
 | Repository ライセンス・再利用方針 | Reference Implementation のライセンス、コード再利用の範囲、Framework/Support の別リポジトリ切り出しをどう扱うか | [PR #23 — reuse policy](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/23) が Open。LICENSE の付与は未決 |
 | 実装済みの一時 Plan 文書 | `docs/plans/travel-plan-uuidv7-create-list.md` の役割が完了しているか。正式仕様・検証履歴への反映を確認して整理するか | #39 はマージ済み。この文書の削除はまだ決定していない |
 
@@ -88,6 +88,7 @@
 | Dependabot への対応 | 小さな security/bugfix 更新と framework stack の移行を同じ PR にまとめるべきか。依存競合・lockfile・回帰確認と commit の粒度 | [Open Dependabot PRs](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pulls?q=is%3Apr+is%3Aopen+author%3Aapp%2Fdependabot)。**H3 移行と一括対応することは未決** |
 | 「H2 のアップデート」の指す対象 | ユーザーのメモでは `H2` と表記。#41 で検討したのは `H3 2` 系なので、同一テーマの意図か、別 dependency を指すかを次に扱う際に確認する | 未確認の略称を確定仕様へ置き換えない |
 | API Value Semantics | operation ごとの property omission / `undefined` / `null` / empty の意味、PUT whole replacement と PATCH partial update の境界 | [API Value Semantics](api-value-semantics.md)。TravelPlan で実証した例と汎用化を区別 |
+| Date / Time Value Concepts | CalendarDate / Instant の意味、branded string と Temporal.PlainDate の比較、Support ownership、Form / HTTP / Domain / persistence / SSR の型境界を検証 | [Date / Time Value Concepts](date-time-value-concepts.md) — **Proposal / Planned**。#115 の実装は変更しない。型・Temporal・polyfill は未採用 |
 | API Schema DSL | 複数 API で同じ意味規則が繰り返された際に Zod 上の小さな名前付き語彙を導入するか | [API Schema DSL](api-schema-dsl.md)。先行する汎用 Framework は作らない |
 
 ## 6. Planned ディレクトリ内の採用済み記録
