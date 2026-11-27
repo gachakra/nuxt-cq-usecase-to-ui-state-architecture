@@ -6,11 +6,12 @@ import { RouterLink } from 'vue-router'
 import { useTracking } from '~/contexts/Analytics/kernel/Tracking/useTracking'
 import type { RegionId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/RegionId'
 import { usePlaceListUseCase } from '~/contexts/TravelPlanner/kernel/Place/usecases/usePlaceListUseCase'
+import { useTravelPlanStartFormState } from '~/contexts/TravelPlanner/kernel/TravelPlan/presentation/states/useTravelPlanStartFormState'
+import { TravelPlanStartForm } from '~/contexts/TravelPlanner/kernel/TravelPlan/presentation/view-models/TravelPlanStartForm'
 import { TravelPlanContentForm } from '~/contexts/TravelPlanner/kernel/TravelPlan/presentation/view-models/TravelPlanContentForm'
 import { useTravelPlanCreateUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanCreateUseCase'
 import { createCommandExecution } from '~/framework/cq-execution/command/createCommandExecution'
 import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
-import DestinationRegionPicker from '~/ui/components/DestinationRegionPicker.vue'
 import TravelPlanVisitInput from '~/ui/components/TravelPlanVisitInput.vue'
 import Button from '~/ui/parts/Button.vue'
 import { ButtonVariant } from '~/ui/parts/ButtonVariant'
@@ -22,6 +23,8 @@ import { isKeyboardClick } from '~/ui/support/interaction/isKeyboardClick'
 import { useKeyboardRetryFocus } from '~/ui/support/interaction/useKeyboardRetryFocus'
 import { readDestinationRegionQuery } from '~/ui/support/navigation/readDestinationRegionQuery'
 import { RouteName } from '~/ui/support/navigation/RouteName'
+import DestinationRegionPicker from '~/ui/widgets/DestinationRegionPicker/DestinationRegionPicker.vue'
+import { RegionPickerLayout } from '~/ui/widgets/DestinationRegionPicker/RegionPickerLayout'
 
 
 /* ===== Meta ===== */
@@ -56,6 +59,7 @@ const createCommand = createCommandExecution(useTravelPlanCreateUseCase())
 
 /* ===== View Model / Derived State ===== */
 
+const travelPlanStartForm = useTravelPlanStartFormState()
 const form = ref(TravelPlanContentForm.new(initialRegionIds))
 let titleInitializationFinished = initialRegionIds.length > 0
 
@@ -115,6 +119,8 @@ createCommand.watch({
       return
     }
 
+    // 成功した作成だけで Home の開始入力を初期化する。失敗・中止・Create 内の編集は共有しない。
+    travelPlanStartForm.value = TravelPlanStartForm.new()
     tracking.planCreateSucceeded()
     toast.success('旅行プランを作成しました。')
 
@@ -262,6 +268,7 @@ async function removeHighlight(index: number, event: MouseEvent): Promise<void> 
             </div>
             <DestinationRegionPicker
                 id="create-destination"
+                :layout="RegionPickerLayout.Stacked"
                 :model-value="form.destinationRegionIds"
                 :disabled="!canEdit"
                 @update:model-value="changeDestinationRegions"
