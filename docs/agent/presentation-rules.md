@@ -117,7 +117,7 @@ presentation/view-models/
 ├─ UserSummary.ts
 ├─ TravelPlanContentForm.ts
 ├─ TravelPlanListItem.ts
-├─ TravelPlanStatusOption.ts
+├─ RegionOption.ts
 └─ UserSearchResult.ts
 ```
 
@@ -143,7 +143,7 @@ export const TravelPlanRenameForm = {
 
 上記は title 一項目の Rename Form の生成例である。`TravelPlanContentForm` は別の Form で、
 title / destinationRegionIds / startDate / endDate / description / highlights の6基本項目と
-`visits` を持ち、Plan の ID / status を含めない。選択の既存 Visit ID は更新時の identity として保持し、新規選択には付けない。Create は `TravelPlanInput.placeIdsToVisit`、Edit は `TravelPlanUpdateInput.visits` に変換する。基本情報と訪問予定は一回の保存まで未確定入力として保持する。
+`visits` を持ち、Plan の ID は編集対象に含めない。選択の既存 Visit ID は更新時の identity として保持し、新規選択には付けない。Create は `TravelPlanInput.placeIdsToVisit`、Edit は `TravelPlanUpdateInput.visits` に変換する。基本情報と訪問予定は一回の保存まで未確定入力として保持する。帰着日未定は date input 用の空文字で保持し、Application Input の `endDate` を `undefined` に変換する。
 `TravelPlanRenameForm.copy(source, title)` は元 Form を変更せず新しい Form を返す。
 title は必須の raw string として受け取り、空文字を保持し、trim / validation は行わない。
 
@@ -369,19 +369,19 @@ Selectable UI representation 自体は ViewModel。
 例:
 
 ```text
-view-models/TravelPlanStatusOption.ts
+view-models/RegionOption.ts
 ```
 
 単純かつ標準的な option generation は、まず same-name companion object を優先する。
 
 ```ts
-export type TravelPlanStatusOption = {
+export type RegionOption = {
   label: string
-  value: TravelPlanStatus
+  value: RegionId
 }
 
-export const TravelPlanStatusOption = {
-  all(): readonly TravelPlanStatusOption[] {
+export const RegionOption = {
+  matching(input: string): readonly RegionOption[] {
     // ...
   },
 }
@@ -403,8 +403,8 @@ multiple UI surfaces で共通する selectable set
 その場合:
 
 ```text
-view-models/TravelPlanStatusOption.ts
-options/TravelPlanStatusOptions.ts
+view-models/ExampleOption.ts
+options/ExampleOptions.ts
 ```
 
 `options/` を arbitrary array / `const []` の置き場にしない。
@@ -451,7 +451,7 @@ Form → Validation の一方向とし、Validation → Form companion の呼び
 
 - `support/DateTime/DateTimes.isValidYmd`: 固定幅の実在する年月日を検査する汎用 utility。
   default は `YYYY-MM-DD`、対応形式は `YmdFormat` が所有し、Form や日付間の順序を知らない。
-- `TravelPlanContentFormValidation`: 日付の実在性と `startDate <= endDate`、他 field の content validity。
+- `TravelPlanContentFormValidation`: 必須の出発日の実在性と、帰着日を指定した場合の実在性・`startDate <= endDate`、他 field の content validity。
   HTTP Request Schema を参照せず、server-authoritative business rule の代替にしない。
 - `TravelPlanContentForm.orderDates`: 両日付が有効で逆順のときだけ交換した新しい Form を返す。
   元の Form と他 field を変更せず、不要なら元の参照を返す。Form 全体の validity は前提にしない。

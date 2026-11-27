@@ -303,14 +303,25 @@ Code を日本語で逐語的に言い換えるだけの comment は避ける。
 Named Constant Set は原則として `as const` Object + 同名の Literal Union Type。
 
 ```ts
-export const TravelPlanStatus = {
-  Draft: 'draft',
-  Confirmed: 'confirmed',
+/**
+ * 旅行プランの通常利用と保管を表す状態軸。
+ */
+export const TravelPlanArchiveStatus = {
+  /**
+   * 保管へ移されていない状態。予定期間の分類からは決まらない。
+   */
+  Unarchived: 'unarchived',
+  /**
+   * 通常利用から保管へ移した状態。Plan の identity は維持する。
+   */
+  Archived: 'archived',
 } as const
 
-export type TravelPlanStatus =
-  typeof TravelPlanStatus[keyof typeof TravelPlanStatus]
+export type TravelPlanArchiveStatus =
+  typeof TravelPlanArchiveStatus[keyof typeof TravelPlanArchiveStatus]
 ```
+
+Status・Enum・意味のある Named Constant Set は、集合と各値の意味・成立条件・境界を複数行 JSDoc に記述する。operation を同じ Concept で公開する場合も Literal Union Type は値だけから導出する。実装例は [TravelPlan の状態軸](02-contexts-and-domain.md#travelplan-の帰着日と状態軸) を参照する。
 
 `const enum` は 技術的理由 がある場合のみ。
 

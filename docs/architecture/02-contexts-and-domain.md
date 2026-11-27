@@ -155,13 +155,22 @@ Domain Behavior と UseCase orchestration は混同しない。
 意味を持つ constant set は原則として `as const` Object + 同名 Literal Union Type を使用する。
 
 ```ts
-export const TravelPlanStatus = {
-  Draft: 'draft',
-  Confirmed: 'confirmed',
+/**
+ * 通常利用と保管を表す TravelPlan の状態軸。
+ */
+export const TravelPlanArchiveStatus = {
+  /**
+   * 保管へ移されていない状態。予定期間の分類からは決まらない。
+   */
+  Unarchived: 'unarchived',
+  /**
+   * 通常利用から保管へ移した状態。Plan の identity は維持する。
+   */
+  Archived: 'archived',
 } as const
 
-export type TravelPlanStatus =
-  typeof TravelPlanStatus[keyof typeof TravelPlanStatus]
+export type TravelPlanArchiveStatus =
+  typeof TravelPlanArchiveStatus[keyof typeof TravelPlanArchiveStatus]
 ```
 
 Magic String や Anonymous Literal Union を必要以上に散在させない。
@@ -191,7 +200,7 @@ User + UserEditDraft --apply--> updated User
 
 > **2026-10-25 の設計合意を実装:** Domain、HTTP、Server 保存、UI を同じ Plan / Visit 状態へ統合する。再レビューと Ready / merge は別の判断とする。PR #44 の基本契約を起点に、2026-10-27 の **派生 Domain 表現による Find 契約**と、PR #66 の安定 Visit ID / 更新入力を反映した現行契約を示す。
 
-`TravelPlanContent` は title / destinationRegionIds / startDate / endDate / description / highlights の**6基本項目**のまま。成立済み `TravelPlan` が ID / status と訪問予定を持つ。行き先は選択順の `destinationRegionIds: readonly RegionId[]` で、1〜9件の既知 Region を重複なく保持する。
+`TravelPlanContent` は title / destinationRegionIds / startDate / endDate / description / highlights の**6基本項目**。成立済み `TravelPlan` が ID と訪問予定を持つ。行き先は選択順の `destinationRegionIds: readonly RegionId[]` で、1〜9件の既知 Region を重複なく保持する。
 
 ```ts
 export interface TravelPlanVisit {
@@ -202,7 +211,6 @@ export interface TravelPlanVisit {
 
 export type TravelPlan = TravelPlanContent & {
   readonly id: TravelPlanId
-  readonly status: TravelPlanStatus
   readonly visits: readonly TravelPlanVisit[]
 }
 ```
@@ -213,7 +221,23 @@ export type TravelPlan = TravelPlanContent & {
 
 Create の `TravelPlanInput` は基本情報に加えて **`placeIdsToVisit: readonly PlaceId[]`** を持つ。Create 前に Plan / Visit ID は存在しないため Server が発行する。Update は `TravelPlanUpdateInput` に分け、**置換後の全 Visit** を `visits: { id?: TravelPlanVisitId; placeId: PlaceId }[]` として送る。既存 ID は同じ Plan / Place の有効 Visit に限り引き継げ、ID なしは新規発行となる。同じ Place による暗黙の ID 引継ぎ、削除 ID の復活、別 Plan / Place への転用は禁止する。`TravelPlanContent` は6基本情報のままで、Application Input と成立済み Domain の形を同一にする必要はない。
 
-`TravelPlanChanges = Partial<Omit<TravelPlan, 'id'>>` は変更候補値の型であり、許可操作・変換・runtime validation・HTTP PATCH を表さない。description の optional / undefined は Domain / Application と HTTP DTO で別契約とする。Form は Presentation の未保存入力であり、Query data の一般的 mirror ではない。
+`TravelPlanChanges = Partial<Omit<TravelPlan, 'id'>>` は変更候補値の型であり、許可操作・変換・runtime validation・HTTP PATCH を表さない。description と帰着日の値なしは Domain / Application と HTTP DTO で別契約とする。Form は Presentation の未保存入力であり、Query data の一般的 mirror ではない。
+
+### TravelPlan の帰着日と状態軸
+
+出発日 `startDate: string` は必須。帰着日 `endDate: string | undefined` は Domain Content と Create / Update Input の必須キーで、`undefined` が予定未定を表す。日付は実在する `YYYY-MM-DD`（西暦 0001–9999 年）とし、帰着日を指定した場合は出発日以降とする。同日の旅行も、別 Plan と日程が重複する旅行も登録できる。全置換による消去と境界変換は [Transport](05-transport-and-api-boundary.md#travelplan-の-operation-ごとの-http-契約) を参照する。
+
+`TravelPlanStatus.Temporal.from(plan, today)` は予定日と明示された基準日から `TravelPlanTemporalStatus` を導出する。
+
+| 値 | 成立条件 |
+| --- | --- |
+| `Upcoming` | 出発日が基準日より後 |
+| `Ongoing` | 出発日が基準日以前で、帰着日が基準日以降または未定 |
+| `Past` | 確定した帰着日が基準日より前 |
+
+出発日・帰着日当日を期間中に含める。暦日の取得は呼出側が所有し、Domain の判定は純粋に行う。分類は予定期間との関係を表し、実際に出発・旅行・帰着したかは判定しない。旧 Draft / Ready を廃止し、Temporal の値は Entity・保存レコード・HTTP DTO の field に含めない。
+
+`domain/statuses/` では、独立した `TravelPlanTemporalStatus` と `TravelPlanArchiveStatus` の実体を `TravelPlanStatus.Temporal` / `.Archive` が参照する。各軸に同名の Literal Union Type を持たせ、`from` は判定を持つ個別 Concept に属する。Archive の `Unarchived` / `Archived` は定義と集約登録までを試す。Plan ごとの保管状態を取得できる段階で Archive の判定と全軸の snapshot を検討する。
 
 ### Application Operation / Persistence は Domain の包含関係と別軸
 
