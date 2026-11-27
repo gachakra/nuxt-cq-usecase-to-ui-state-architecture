@@ -1,6 +1,8 @@
 # UseCase / Repository Error Conversion Decorator（Planned）
 
-> **Status: Planned / CQ関連改修と併せた小さな実装実験。未実装・未採用の設計候補。**
+> **Status: Historical proposal / #109・#114 により採用・実装済み。**
+>
+> 以下は導入前の議論記録であり、現行契約には #114 で追加した ReadPortError / MapReadPortError 等も含まれる。最新の正式仕様を参照する。後続の命名再検討は [Error Translation Naming](error-translation-naming.md) に分離した。
 >
 > この文書は2026-11-23の議論を記録する。現行の `AGENTS.md` / `docs/agent/`、Architecture Specification、Error契約を変更するものではない。
 
