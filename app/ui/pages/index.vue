@@ -1,19 +1,19 @@
 <script setup lang="ts">
-import { useHead, useRoute, useRouter } from '#imports'
-import { computed, shallowRef } from 'vue'
+import { useHead, useRouter } from '#imports'
+import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
-import type { RegionId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/RegionId'
+import { useTravelPlanStartFormState } from '~/contexts/TravelPlanner/kernel/TravelPlan/presentation/states/useTravelPlanStartFormState'
 import { useTravelPlanListUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanListUseCase'
 import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
-import DestinationRegionPicker from '~/ui/components/DestinationRegionPicker.vue'
 import TravelPlanListCard from '~/ui/components/TravelPlanListCard.vue'
 import Button from '~/ui/parts/Button.vue'
 import { ButtonVariant } from '~/ui/parts/ButtonVariant'
 import { Toast } from '~/ui/support/feedback/Toast'
 import { useTodayYmd } from '~/ui/support/date/useTodayYmd'
-import { readDestinationRegionQuery } from '~/ui/support/navigation/readDestinationRegionQuery'
 import { RouteName } from '~/ui/support/navigation/RouteName'
+import DestinationRegionPicker from '~/ui/widgets/DestinationRegionPicker/DestinationRegionPicker.vue'
+import { RegionPickerLayout } from '~/ui/widgets/DestinationRegionPicker/RegionPickerLayout'
 
 
 /* ===== Meta ===== */
@@ -45,7 +45,6 @@ const router = useRouter()
 
 // 初回表示は SSR と hydration で同じ暦日を使う。SPA で再訪したときは取り直す。
 const today = useTodayYmd()
-const route = useRoute()
 
 
 /* ===== Query Execution ===== */
@@ -61,19 +60,13 @@ const previewQuery = createQueryExecution(
 
 /* ===== Destination Selection ===== */
 
-// Route は戻る際の復元元。進行中の replace だけは最後に選んだ値を即座に表示する。
-const pendingSelection = shallowRef<{
-  readonly ids: RegionId[]
-  readonly completion: Promise<unknown>
-}>()
-const destinationRegionIds = computed(() => (
-    pendingSelection.value?.ids ?? readDestinationRegionQuery(route.query.region)
-))
-const createRoute = computed(() => (
-    destinationRegionIds.value.length > 0
-        ? { name: RouteName.TravelPlanCreate, query: { region: destinationRegionIds.value } }
-        : { name: RouteName.TravelPlanCreate }
-))
+const travelPlanStartForm = useTravelPlanStartFormState()
+
+// Form の入力値とは独立した Page-local Navigation State。作成 Command の進行状態ではない。
+const isMovingToCreatePage = ref(false)
+
+const canStartPlan = computed(() =>
+    travelPlanStartForm.value.destinationRegionIds.length > 0 && !isMovingToCreatePage.value)
 
 
 /* ===== View / Derived State ===== */
@@ -121,52 +114,24 @@ previewQuery.watch({
 /* ===== Actions ===== */
 
 /**
- * 履歴を増やさず選択だけを URL に記録し、Create から戻った際に復元できるようにする。
- * 連続操作で古い replace が終了しても、新しい選択の反映待ちは維持する。
+ * 作成開始 Form の選択を Create の初期条件として渡す。
+ * Home の URL は更新せず、遷移中の再操作だけを抑止する。
  */
-async function changeDestinationRegions(ids: RegionId[]): Promise<void> {
+async function moveToCreatePage(): Promise<void> {
 
-  const completion = router.replace({
-    name:  RouteName.Home,
-    query: {
-      ...route.query,
-      region: ids.length > 0 ? ids : undefined,
-    },
-  })
-
-  const selection = { ids, completion }
-  pendingSelection.value = selection
-  try {
-    await completion
-  }
-  finally {
-    if (pendingSelection.value === selection) {
-      pendingSelection.value = undefined
-    }
-  }
-}
-
-async function continueToCreate(event: MouseEvent): Promise<void> {
-
-  if (pendingSelection.value === undefined
-      || event.defaultPrevented
-      || event.button !== 0
-      || event.metaKey
-      || event.altKey
-      || event.ctrlKey
-      || event.shiftKey) {
+  if (!canStartPlan.value || router.currentRoute.value.name !== RouteName.Home) {
     return
   }
 
-  // 同じタブで続ける操作が replace と重なった場合も、履歴の記録を待ってから進む。
-  // 修飾キーによる別タブなどの Link 操作はブラウザに委ねる。
-  event.preventDefault()
-  const target = createRoute.value
-  while (pendingSelection.value !== undefined) {
-    await pendingSelection.value.completion
+  isMovingToCreatePage.value = true
+  try {
+    await router.push({
+      name:  RouteName.TravelPlanCreate,
+      query: { region: [...travelPlanStartForm.value.destinationRegionIds] },
+    })
   }
-  if (router.currentRoute.value.name === RouteName.Home) {
-    await router.push(target)
+  finally {
+    isMovingToCreatePage.value = false
   }
 }
 
@@ -205,22 +170,22 @@ async function retryPlans(): Promise<void> {
         <DestinationRegionPicker
             id="home-destination"
             class="home-destination"
-            :model-value="destinationRegionIds"
-            @update:model-value="changeDestinationRegions"
-        />
-        <RouterLink
-            class="ui-nav-link home-create-link"
-            :to="createRoute"
-            aria-labelledby="create-journey-link"
-            aria-describedby="create-journey-description"
-            @click.capture="continueToCreate"
+            label="次の旅はどこへ？"
+            :layout="RegionPickerLayout.Inline"
+            v-model="travelPlanStartForm.destinationRegionIds"
+            :disabled="isMovingToCreatePage"
         >
-          <span class="home-create-link__badge" aria-hidden="true">+</span>
-          <span class="home-create-link__copy">
-            <strong id="create-journey-link">新しいプランを作成</strong>
-            <span id="create-journey-description">行き先や日程を決めて、次の旅を計画しましょう。</span>
-          </span>
-        </RouterLink>
+          <template #action>
+            <button id="home-destination-start"
+                    class="home-destination__start"
+                    type="button"
+                    :disabled="!canStartPlan"
+                    @click="moveToCreatePage"
+            >
+              計画を始める <span aria-hidden="true">→</span>
+            </button>
+          </template>
+        </DestinationRegionPicker>
       </section>
 
       <section class="home-journey" aria-labelledby="continue-journey-title">
@@ -239,16 +204,6 @@ async function retryPlans(): Promise<void> {
             再試行
           </Button>
         </div>
-        <RouterLink
-            v-if="isPlanListEmpty"
-            class="ui-nav-link"
-            :to="createRoute"
-            @click.capture="continueToCreate"
-        >
-          <span class="ui-nav-link__icon" aria-hidden="true">+</span>
-          最初のプランを作成
-        </RouterLink>
-
         <div :aria-busy="isLoadingPlans">
           <ul v-if="previewPlans.length"
               class="home-plan-list"
@@ -378,37 +333,36 @@ async function retryPlans(): Promise<void> {
 
 .home-destination { margin-bottom: 18px; }
 
-.home-create-link {
-  display: grid;
-  gap: clamp(10px, 2vw, 20px);
-  grid-template-columns: auto minmax(0, 1fr);
-  min-height: 72px;
-  padding: clamp(12px, 2.2vw, 24px);
-  white-space: normal;
-}
-
-.home-create-link:hover { background: var(--paper-deep); }
-
-.home-create-link__badge {
-  aspect-ratio: 1;
-  background: rgba(82, 109, 92, 0.12);
-  border-radius: 50%;
-  display: grid;
-  font-size: 1.5rem;
-  font-weight: 400;
-  place-items: center;
-  width: clamp(32px, 4.8vw, 50px);
-}
-
-.home-create-link__copy {
-  display: grid;
-  font-weight: 400;
+.home-destination__start {
+  align-items: center;
+  background: #171a18;
+  background-clip: padding-box;
+  border: 3px solid transparent;
+  border-radius: 10px;
+  color: var(--cream);
+  cursor: pointer;
+  display: inline-flex;
+  flex: 0 0 auto;
+  font-size: 0.875rem;
+  font-weight: 600;
   gap: 4px;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 8px;
+  white-space: nowrap;
+  width: clamp(124px, 48%, 248px);
 }
 
-.home-create-link__copy strong { font-size: clamp(1rem, 2.2vw, 1.3rem); }
+.home-destination__start:disabled {
+  background-color: #dddfdb;
+  color: #535952;
+  cursor: not-allowed;
+}
+
+.home-destination__start:focus-visible {
+  outline: 2px solid var(--moss);
+  outline-offset: -2px;
+}
 
 .home-journey {
   border-top: 1px solid var(--line);
@@ -441,7 +395,6 @@ async function retryPlans(): Promise<void> {
   width: fit-content;
 }
 
-.home-create-link:focus-visible,
 .home-journey__error button:focus-visible {
   outline: 2px solid var(--moss-dark);
   outline-offset: 3px;

@@ -4,9 +4,10 @@ import type { TravelPlanRepository } from '~/contexts/TravelPlanner/kernel/Trave
 import { useTravelPlanRepository } from '~/contexts/TravelPlanner/kernel/TravelPlan/providers/travelPlanRepository'
 import { TravelPlanFindUseCaseError } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/errors/TravelPlanFindUseCaseError'
 import type { QueryUseCase } from '~/framework/cq-execution/usecases/QueryUseCase'
+import { MapUseCaseError } from '~/framework/error/MapUseCaseError'
 
 /**
- * TravelPlan の取得を実行する framework-independent Application Operation。
+ * TravelPlan の取得を実行するVue/Nuxt Reactive API非依存のApplication Operation。
  * 検索対象は単一の ID だけなので、入力を包む Query DTO は設けず直接受け取る。
  */
 class TravelPlanFindUseCase implements QueryUseCase<TravelPlanId, TravelPlanWithPlaces> {
@@ -20,13 +21,9 @@ class TravelPlanFindUseCase implements QueryUseCase<TravelPlanId, TravelPlanWith
    *
    * @throws TravelPlanFindUseCaseError TravelPlan を取得できない場合。
    */
+  @MapUseCaseError(TravelPlanFindUseCaseError.from)
   public async execute(id: TravelPlanId): Promise<TravelPlanWithPlaces> {
-    try {
-      return await this.repository.find(id)
-    }
-    catch (error) {
-      throw TravelPlanFindUseCaseError.from(error)
-    }
+    return this.repository.find(id)
   }
 }
 

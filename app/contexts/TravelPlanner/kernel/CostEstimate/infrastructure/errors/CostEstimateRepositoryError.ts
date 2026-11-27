@@ -1,4 +1,4 @@
-import { RepositoryError } from '~/contexts/TravelPlanner/shared/errors/RepositoryError'
+import { RepositoryError } from '~/framework/error/RepositoryError'
 import { ApiResponseSchemaContractError } from '~/support/Http/errors/ApiResponseSchemaContractError'
 import { ApiRequestSchemaContractError } from '~/support/Http/errors/ApiRequestSchemaContractError'
 import { HttpApiError } from '~/support/Http/errors/HttpApiError'

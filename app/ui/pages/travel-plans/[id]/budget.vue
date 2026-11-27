@@ -11,6 +11,7 @@ import Button from '~/ui/parts/Button.vue'
 import { ButtonVariant } from '~/ui/parts/ButtonVariant'
 import LoadingOverlay from '~/ui/parts/LoadingOverlay.vue'
 import RefreshButton from '~/ui/parts/RefreshButton.vue'
+import { JpyCurrencyFormatter } from '~/ui/support/formatters/JpyCurrencyFormatter'
 import { RouteName } from '~/ui/support/navigation/RouteName'
 
 
@@ -178,12 +179,6 @@ watch(
 
 /* ===== Actions ===== */
 
-const yenFormatter = new Intl.NumberFormat('ja-JP', { style: 'currency', currency: 'JPY' })
-
-function formatYen(amount: number): string {
-  return yenFormatter.format(amount)
-}
-
 async function editEstimate(id: CostEstimateId): Promise<void> {
 
   if (!canStartEdit(id)) {
@@ -294,16 +289,16 @@ async function confirmRemoval(id: CostEstimateId, event: Event): Promise<void> {
           <dl class="budget-page__summary">
             <div>
               <dt>見積合計</dt>
-              <dd>{{ formatYen(overview.estimatedTotal.amount) }}</dd>
+              <dd>{{ JpyCurrencyFormatter.format(overview.estimatedTotal.amount) }}</dd>
             </div>
             <div>
               <dt>予算上限</dt>
-              <dd>{{ overview.setting.limit === undefined ? '未設定' : formatYen(overview.setting.limit.amount) }}</dd>
+              <dd>{{ overview.setting.limit === undefined ? '未設定' : JpyCurrencyFormatter.format(overview.setting.limit.amount) }}</dd>
             </div>
             <div :class="{ 'budget-page__over-budget': overview.isOverBudget }">
               <dt>{{ overview.isOverBudget ? '上限超過額' : '残額' }}</dt>
               <dd>
-                {{ overview.remaining === undefined ? '—' : formatYen(Math.abs(overview.remaining.amount)) }}
+                {{ overview.remaining === undefined ? '—' : JpyCurrencyFormatter.format(Math.abs(overview.remaining.amount)) }}
                 <span v-if="overview.isOverBudget" class="budget-page__summary-help">上限を超えています。見積は引き続き登録できます。</span>
                 <span v-else-if="overview.remaining === undefined" class="budget-page__summary-help">上限を設定すると表示します。</span>
               </dd>
@@ -427,7 +422,7 @@ async function confirmRemoval(id: CostEstimateId, event: Event): Promise<void> {
                   <h3>{{ item.name }}</h3>
                   <p>{{ item.association }}</p>
                 </div>
-                <strong class="budget-page__amount">{{ formatYen(item.amount) }}</strong>
+                <strong class="budget-page__amount">{{ JpyCurrencyFormatter.format(item.amount) }}</strong>
                 <div class="budget-page__item-actions">
                   <Button
                       :disabled="!canStartEdit(item.id)"

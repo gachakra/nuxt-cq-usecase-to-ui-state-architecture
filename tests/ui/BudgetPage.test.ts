@@ -177,6 +177,44 @@ function button(page: VueWrapper, text: string) {
 }
 
 describe('Budget Page', () => {
+  it('shows JPY total, limit, remaining and estimate amount without changing input values', async () => {
+    snapshot = {
+      ...snapshot,
+      setting:        { planId, limit: Money.create(10000) },
+      estimates:      [{ id: estimateId, planId, name: '交通費', amount: Money.create(1200) }],
+      estimatedTotal: Money.create(1200),
+      remaining:      Money.create(8800),
+      isOverBudget:   false,
+    }
+
+    const page = await mountPage()
+    const summary = page.get('.budget-page__summary')
+    expect(summary.text()).toContain('￥1,200')
+    expect(summary.text()).toContain('￥10,000')
+    expect(summary.text()).toContain('￥8,800')
+    expect(page.get('.budget-page__amount').text()).toBe('￥1,200')
+    expect(page.get<HTMLInputElement>('#budget-limit').element.value).toBe('10000')
+  })
+
+  it('distinguishes an unset limit from zero and shows the positive over-budget amount', async () => {
+    snapshot = { ...snapshot, setting: { planId, limit: Money.create(0) } }
+    const zeroLimit = await mountPage()
+    expect(zeroLimit.get('.budget-page__summary').text()).toContain('￥0')
+    expect(zeroLimit.get('.budget-page__summary').text()).not.toContain('未設定')
+
+    snapshot = {
+      ...snapshot,
+      setting:        { planId, limit: Money.create(100) },
+      estimatedTotal: Money.create(500),
+      remaining:      { amount: -400, currency: 'JPY' },
+      isOverBudget:   true,
+    }
+    const overBudget = await mountPage()
+    expect(overBudget.get('.budget-page__summary').text()).toContain('上限超過額')
+    expect(overBudget.get('.budget-page__summary').text()).toContain('￥400')
+    expect(overBudget.get('.budget-page__summary').text()).not.toContain('-￥400')
+  })
+
   it('カード見出しのプラン詳細 Link は同じ ID を使い、再取得中は Overlay で操作を止める', async () => {
     const page = await mountPage(true)
     const heading = page.get('section[aria-labelledby="budget-page-title"] header')
