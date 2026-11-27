@@ -1,3 +1,4 @@
+import { MapUseCaseError } from '~/framework/error/MapUseCaseError'
 import type { CostEstimate } from '../domain/entities/CostEstimate'
 import { CostEstimate as CostEstimateValue } from '../domain/entities/CostEstimate'
 import { CostEstimateId } from '../domain/ids/CostEstimateId'
@@ -21,32 +22,30 @@ class CostEstimateUpdateUseCase implements CommandUseCase<[
 
   public constructor(private readonly dependency: CostEstimateRepository) {}
 
+  @MapUseCaseError(CostEstimateUpdateUseCaseError.from)
   public async execute(id: CostEstimateId, changes: CostEstimateChanges): Promise<CostEstimate> {
-    try {
-      CostEstimateId.parse(id)
+    CostEstimateId.parse(id)
 
-      if (Object.keys(changes).length === 0) {
-        throw new RangeError('At least one change is required.')
-      }
-
-      const validated: CostEstimateChanges = {
-        ...(Object.hasOwn(changes, 'name')
-            ? { name: CostEstimateValue.parseName(changes.name ?? '') }
-            : {}),
-        ...(Object.hasOwn(changes, 'amount')
-            ? { amount: Money.create(changes.amount?.amount ?? NaN, changes.amount?.currency) }
-            : {}),
-        ...(Object.hasOwn(changes, 'visitId')
-            ? {
-              visitId: changes.visitId === undefined
-                           ? undefined
-                           : TravelPlanVisitId.parse(changes.visitId),
-            }
-            : {}),
-      }
-      return await this.dependency.update(id, validated)
+    if (Object.keys(changes).length === 0) {
+      throw new RangeError('At least one change is required.')
     }
-    catch (error) { throw CostEstimateUpdateUseCaseError.from(error) }
+
+    const validated: CostEstimateChanges = {
+      ...(Object.hasOwn(changes, 'name')
+          ? { name: CostEstimateValue.parseName(changes.name ?? '') }
+          : {}),
+      ...(Object.hasOwn(changes, 'amount')
+          ? { amount: Money.create(changes.amount?.amount ?? NaN, changes.amount?.currency) }
+          : {}),
+      ...(Object.hasOwn(changes, 'visitId')
+          ? {
+            visitId: changes.visitId === undefined
+                         ? undefined
+                         : TravelPlanVisitId.parse(changes.visitId),
+          }
+          : {}),
+    }
+    return await this.dependency.update(id, validated)
   }
 }
 

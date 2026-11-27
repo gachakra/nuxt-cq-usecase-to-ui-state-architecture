@@ -426,13 +426,13 @@ app/support/...
 ## Errors
 
 - Application-defined Error は Domain / Application / Context Infrastructure 等で Application Meaning を持つ Error を指す。その最上位 abstraction は、native `Error` を直接継承する abstract class `AppError`。
-- `AppError` / `UseCaseError` / `UiError` の architecture-level contract は `app/framework/error/` が所有する。
+- `AppError` / `UseCaseError` / `RepositoryError` / `ReadPortError` / `UiError` の architecture-level contract は `app/framework/error/` が所有する。
 - Application-defined Error は `AppError` を継承し、`instanceof AppError` で識別可能にする。共通の native `message` / `cause` と optional な `code` / `traceId` は `AppError` が保持する。
 - `support/` の domain-agnostic technical Error は Architecture / Domain Meaning を持たず、native `Error` を直接継承してよい。`ApiError` 等は `AppError` hierarchy の対象外とする。
 - technical Error を Context-defined Error へ意味変換する際は、original failure を `cause` に保持し、traceability を失わない。
 - `AppError` の `code` / `traceId` は、それだけでは browser-safe を保証しない。`userMessage` は `AppError` に持たせない。
 - Concrete Domain / Infrastructure / UseCase / Presentation Error は意味を所有する Context 側へ置く。
-- UseCase は lower-level Error を catch し、Application Meaning を持つ Concrete UseCaseError へ変換する。
+- UseCase は lower-level Error を catch し、Application Meaning を持つ Concrete UseCaseError へ変換する。単純な Error 変換は `@MapUseCaseError` / `@MapRepositoryError` / `@MapReadPortError` を各境界で使う。詳細・例外は `docs/agent/architecture-rules.md` と `docs/architecture/06-errors-and-traceability.md` を参照する。
 - semantics を generic な `toUseCaseError()` 一箇所へ集約しない。
 - CommandExecution は UseCase が投げた Error を同じinstanceのまま `error` に保持する。Error以外のthrowだけはnative Errorで包み、元の値をcauseに残す。QueryExecution は Nuxt AsyncData の `createError()` normalization boundary を通るため、original Error identity を public contract にしない。
 - Query boundary では同一 runtime 用の original Error を `cause` に保持し、SSR hydration を越えて必要な browser-safe UseCaseError 情報を serializable `error.data` に格納する。予期しない Error の internal message / stack は `data` へ公開しない。

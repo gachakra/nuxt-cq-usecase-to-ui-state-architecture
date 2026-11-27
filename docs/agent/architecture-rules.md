@@ -702,11 +702,11 @@ Error
 
 Concrete Domain / Infrastructure / UseCase Error は意味を所有する Context 側に置く。
 
-UseCase は lower-level Error を catch して Boundary を越える。具体的な `from(error)`を指定した `@MapUseCaseError(...)` に機械的なcatchを委譲してもよい。HTTP Repository adapterも `@MapRepositoryError(...)` を利用できる。両Decoratorは標準TypeScript Method Decoratorであり、同期throw・通常のasync Promise rejectionの変換だけを担う。特別なLayer規則を持たない一般的なInterceptorではない。
+UseCase は lower-level Error を catch して Boundary を越える。単純な Error 変換のみの catch は、具体的な `from(error)` を指定した `@MapUseCaseError(...)` に原則委譲する。HTTP Repository adapter は `@MapRepositoryError(...)`、独立した Application Read Port adapter は `@MapReadPortError(...)` を利用する。`BudgetHttpApi` の `find` / `setLimit` と `findOverview` のように、同一 adapter class でも実現する Port ごとに区別する。標準 TypeScript Method Decorator は同期 throw・通常の async Promise rejection の変換だけを担い、recovery / cleanup / 部分的な捕捉範囲が必要な場合は明示的 try-catch を維持する。
 
 Generic な `toUseCaseError(error)` に Application semantics を集約しない。
 
-Concrete UseCaseError が lower-level Error を解釈し、必要に応じて `static from(...)` を持つ。基底の `UseCaseError` と `RepositoryError` はそれぞれprivate declareのnominal brandを持ち、`@MapUseCaseError` / `@MapRepositoryError` に渡すConverterの型を区別する。共通の内部 `MapError` は戻り値を `AppError` に制限し、具体的なError Meaningやcause chainを組み立てない。Concrete Errorは従来のContext所有を維持する。
+Concrete UseCaseError が lower-level Error を解釈し、必要に応じて `static from(...)` を持つ。基底の `UseCaseError` / `RepositoryError` / `ReadPortError` はそれぞれ private declare の nominal brand を持ち、`@MapUseCaseError` / `@MapRepositoryError` / `@MapReadPortError` に渡す Converter の型を区別する。共通の内部 `MapError` は戻り値を `AppError` に制限し、具体的なError Meaningやcause chainを組み立てない。Concrete Errorは従来のContext所有を維持する。
 
 UseCase Error は原則として `usecases/errors/` に置く。
 
