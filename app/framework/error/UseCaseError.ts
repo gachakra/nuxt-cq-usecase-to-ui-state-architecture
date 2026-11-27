@@ -17,6 +17,9 @@ import type { UseCaseErrorOptions } from '~/framework/error/UseCaseErrorOptions'
  */
 export abstract class UseCaseError<Code extends string = string> extends AppError {
 
+  /** RepositoryErrorとは異なるApplication boundaryを型で識別する。runtime fieldは生成しない。 */
+  private declare readonly __useCaseErrorBrand: void
+
   public readonly code: Code
 
   public readonly metadata?: Readonly<Record<string, unknown>>

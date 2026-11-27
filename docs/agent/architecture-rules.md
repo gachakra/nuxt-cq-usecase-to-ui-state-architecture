@@ -219,7 +219,7 @@ interface TravelPlanUpdateInput {
 - Create Input は `placeIdsToVisit`、Update Input は `visits` を持つ。Create 時に Plan / Visit ID は不要。Create UI でも Visit を選べる。Create / Edit は **各一 Command・HTTP Request・Server-side 一保存単位**。全体 Update は Visit の置換後全リストを送り、空配列は全削除。既存 Visit は明示 ID で保持し、削除 ID の復活・別 Plan / Place への転用・Place からの暗黙照合は禁止する。title-only PATCH の意味は維持する。
 - Detail の Visit Add / Remove は個別 Command / POST / VisitId を指定する DELETE で即時反映する。個別保存が可能なことは別 Aggregate という意味ではない。Client の Content PUT + Visit API 連続送信を「一括保存」にしない。
 - Server は基本情報・全 Place を確定前に検証して、二つの Store があっても部分保存を起こさない。現行 Visit 重複 POST 409、全体 Create / PUT の重複 input 422、その他404等、raw path guard と Error cause を整合させる。
-- `app/contexts/TravelPlanner/shared/errors/DomainInvariantError.ts` を Context 共有 `AppError` 派生として実験導入し、`kernel/TravelPlan/domain/errors/TravelPlanInvariantError.ts` が固有 code と固定診断 message を所有。`TravelPlan.ts` は違反を判断し、UseCaseError は Concrete Domain Error を分類する。`shared/errors/RepositoryError.ts` は Repository Error に共通の cause / trace 継承だけを担い、各具体 RepositoryError の `from()` を共通化しない。Domain で invariant を判定し、Concrete UseCaseError で意味変換。`AppError / UseCaseError / UiError` は CQ Execution の一貫した Error Handling Framework に留める。
+- `app/contexts/TravelPlanner/shared/errors/DomainInvariantError.ts` を Context 共有 `AppError` 派生として実験導入し、`kernel/TravelPlan/domain/errors/TravelPlanInvariantError.ts` が固有 code と固定診断 message を所有。`TravelPlan.ts` は違反を判断し、UseCaseError は Concrete Domain Error を分類する。`framework/error/RepositoryError.ts` はRepository Errorに共通のcause / trace継承と型契約だけを担い、各具体RepositoryErrorの `from()` を共通化しない。Domain で invariant を判定し、Concrete UseCaseError で意味変換。`AppError / UseCaseError / RepositoryError / UiError` はCQ Executionの一貫したError Handling Frameworkに留める。
 - Query / Execution State を別 Ref へ二重保持せず、Create / Edit の未保存入力は Form として保持。Plan Output に visits を含め、Find / List / 個別 Visit Query の refresh / stale state と Reviewer の遅延 Visit 操作 → Save / navigation 競合を回帰テスト。
 
 Source of Truth: `docs/architecture/02-contexts-and-domain.md` / `05-transport-and-api-boundary.md`。PR #44 の実装履歴は `docs/plans/place-vertical-slice.md` を参照し、VisitId 導入前の入力・削除 identity を現行契約と混同しない。新たな Kernel 間依存や PR #43 Proposal の全面採用を無断で行わない。
@@ -687,6 +687,7 @@ Application-defined Error は Domain / Application / Context Infrastructure 等�
 Error
 └─ AppError
    ├─ UseCaseError
+   ├─ RepositoryError
    ├─ UiError
    └─ Concrete Application-defined Error
 ```
@@ -701,11 +702,11 @@ Error
 
 Concrete Domain / Infrastructure / UseCase Error は意味を所有する Context 側に置く。
 
-UseCase は lower-level Error を catch して Boundary を越える。
+UseCase は lower-level Error を catch して Boundary を越える。具体的な `from(error)`を指定した `@MapUseCaseError(...)` に機械的なcatchを委譲してもよい。HTTP Repository adapterも `@MapRepositoryError(...)` を利用できる。両Decoratorは標準TypeScript Method Decoratorであり、同期throw・通常のasync Promise rejectionの変換だけを担う。特別なLayer規則を持たない一般的なInterceptorではない。
 
 Generic な `toUseCaseError(error)` に Application semantics を集約しない。
 
-Concrete UseCaseError が lower-level Error を解釈し、必要に応じて `static from(...)` を持つ。
+Concrete UseCaseError が lower-level Error を解釈し、必要に応じて `static from(...)` を持つ。基底の `UseCaseError` と `RepositoryError` はそれぞれprivate declareのnominal brandを持ち、`@MapUseCaseError` / `@MapRepositoryError` に渡すConverterの型を区別する。共通の内部 `MapError` は戻り値を `AppError` に制限し、具体的なError Meaningやcause chainを組み立てない。Concrete Errorは従来のContext所有を維持する。
 
 UseCase Error は原則として `usecases/errors/` に置く。
 
