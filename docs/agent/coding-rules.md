@@ -860,6 +860,10 @@ export type TravelPlanStatus =
 
 Runtime Value と Type は同じ名前を使用してよい。
 
+**Status / Enum / Domain や Application 上の意味を持つ Named Constant Set は、集合全体に加え、個々の値にも複数行 JSDoc / TSDoc を付ける。** 値の意味、成立条件、境界・他の意味軸との差、必要に応じて transition / persistence / UI 契約を説明する。名前や文字列を言い換えるだけの説明にしない。技術的な定数の自明な値へ機械的に冗長な説明を追加することは目的としない。新規作成・変更時から適用し、既存コード全体をコメント追加だけのために一括変更する必要はない。
+
+Named Concept が `from(...)` 等の operation を併せて公開する場合、Literal Union Type に function が混入しないよう、値の集合と operation の型を区別する。複数の独立 Concept を上位 Object から参照可能にする場合も、個々の責務・型・明示的な依存を維持する。
+
 `const enum` は禁止しないが default にしない。
 
 Magic String や意味のある Anonymous Literal Union を必要以上にばらまかない。

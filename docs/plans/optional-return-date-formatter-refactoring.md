@@ -48,10 +48,19 @@ C. 表示文言: 帰着日欄は任意であることを明示し、取得済み
 - 現行の一覧 Card / Detail の status label を期間分類へ置き換え、既存の表示枠・TOP構成・最大3件を維持する。TOP と各表示で分類を重複実装しない。具体的文言（期間中 / 今後 / 過去 等）は C と整合する。
 - 独立した CreationDraft、PreparationStatus / ProgressStatus、TravelJourney / Recording、期間別一覧そのものは先行実装しない。
 
+### E. Nested Status の試験導入・Archive 定義（追加ユーザー判断）
+
+- 方法 C を採用する。独立した Named Concept をそれぞれの file に置き、上位の `TravelPlanStatus` はそれらを集約する。配置は `domain/statuses/{TravelPlanStatus,TravelPlanTemporalStatus,TravelPlanArchiveStatus}.ts` を第一案とし、現行 filesystem rules と照合する。旧 Draft / Ready の status 値・型・永続化契約は廃止するが、名称 TravelPlanStatus は新しい集約 Object として再利用する。
+- `TravelPlanStatus.Temporal.Upcoming / Ongoing / Past` と `TravelPlanStatus.Temporal.from(plan, today)` を実利用する。Temporal の判定責務は独立した TravelPlanTemporalStatus が所有する。基準日は明示入力し、内部で現在時刻や Vue/Nuxt reactive API を暗黙取得しない。UI で既存期間判定を置き換え、集約 Object に判定を再実装しない。
+- `TravelPlanStatus.Archive.Unarchived / Archived` を第一候補とする（Active と Ongoing の混同を避ける名称。異論があれば理由と代替案を提示）。Archive は今回、独立した Constant Set / Literal Union Type と集約 Object への組込み・型検証のみ。アプリの Archive 状態表示・保存・Filter・Command / Restore・API・Store field は実装しない。小規模な先行定義を許容するのは複数の意味軸による Nested 構成を実証するためであり、汎用 status framework を先行実装する許可ではない。
+- 実データがない Archive の判定は作らない。全軸を返す `TravelPlanStatus.from(plan, today)` は Archive の実データが揃う後続 Task で検討し、仮の Unarchived を返す等の偽の snapshot を作らない。必要な個別 from は独立 Concept に置く。
+- 個別の Literal Union Type は同名 Named Concept と対応させ、from 等の function が union に混入しない構成を選ぶ（値のみの内部 as const set から型を導出する等）。TypeScript namespace、巨大 barrel、汎用 registry、generic machinery は不要。Runtime の参照同一性、実際の type narrowing、IDE discoverability を確認する。
+- Status / Enum / 意味のある Named Constant Set は Concept 全体と各値に複数行 JSDoc を付ける。意味、適用条件、境界、他軸との違い等を説明し、文字列の読み替えだけにしない。特に Ongoing は帰着日未定時の扱いと実際の旅行中を保証しないこと、Archive は非削除と復元可能性を記述する。正式な規則は [Coding Rules](../agent/coding-rules.md#12-named-constant-sets) に追記済み。既存全体へのコメントのみの一括変更は不要。
+
 ### 後続課題（今回の実装対象外）
 
 - 日程の重複を禁止しない。同時期に地域別の Plan を作成する利用を許容する。将来は期間が重複する Plan があることを非阻害的な注釈で知らせ、該当 Plan の一覧・リンクを表示する案を検討する。重複判定の boundary、帰着日未定の場合の不確実性、表示タイミングは未決。現段階で警告・重複制約を実装しない。
-- 期間別一覧・独立 CreationDraft・準備状態と進行状態・TravelJourney（予定と実績）・移動記録については [Planned: TravelPlan の期間分類・CreationDraft・TravelJourney](../architecture/planned/travel-plan-lifecycle-and-journey.md) と inventory に記録済み。今回は実装しない。
+- 期間別一覧・独立 CreationDraft・準備状態と進行状態・TravelJourney（予定と実績）・移動記録・Archive / Restore の実機能・Visibility と Auth の責務境界については [Planned: TravelPlan の期間分類・CreationDraft・TravelJourney](../architecture/planned/travel-plan-lifecycle-and-journey.md) と inventory に記録済み。今回は実装しない。
 
 ## 3. Impact / implementation
 
@@ -60,6 +69,7 @@ C. 表示文言: 帰着日欄は任意であることを明示し、取得済み
 - Client と Server の Create / Update / Response / Find / List schema、TravelPlanMapper、StoredTravelPlan / TravelPlanStore / server handlers、seed / fixtures、Visit / BudgetOverview の nested Plan response と BudgetMapper / BudgetSchemas。全 `endDate` / `end_date` 利用を検索し、参照・比較・ソート・変換・SSR を確認する。
 - Home preview、TravelPlanListCard、Create/Edit/Detail/List/Budget の date 表示・保存可否・日付 input、UI Support と tests。現在の Execution data / status / pending に基づく宣言的 UI、watcher の命令的反応、Form state ownership を維持する。
 - 旧 TravelPlanStatus / StoredTravelPlanStatus と全 status 参照、Domain / DTO / Server / seed / fixtures / nested response、既存 Card / Detail の label を確認し、D の TemporalStatus へ移行する。Execution status や別 Domain の status には変更を加えない。
+- Nested Status の独立 file / companion / 集約 Object と値ごとの JSDoc を確認する。Archive の定義以外の機能が混入していないことを確認する。
 - 現行 #114 の typed Error Decorator を維持し、変換責務を増やさない。#108 の UI Error Projection が main に取り込まれた場合はその契約も維持する。旧コードを戻さない。
 - Formatter の移動、Currency Facade、日付の domain/transport contract、UI integration、正式文書を意味のある Commit 単位で分ける。別 PR に分離する必要が生じた場合は理由を相談する。
 - 正式仕様 / Agent Rules の該当 owner（04-presentation-and-ui、05-transport-and-api-boundary、関連 Domain / UI Composition / coding / presentation rules 等）を実装に同期する。必要な箇所だけ更新し、README の事前承認ルールを遵守。実装方針の確定と正式 owner への反映後はこの一時 handoff を整理する。
@@ -70,6 +80,7 @@ C. 表示文言: 帰着日欄は任意であることを明示し、取得済み
 - 開始日だけの create、日付あり→未定→日付あり edit/save/reload、同日、うるう日、無効日、未定で出発日なし、逆順、全置換の omission/null/empty の各 contract、既存 DTO / seed と nested response を検証。
 - Home preview は帰着日未定の Plan を出発日が today の前・当日・後の全ケースで対象に含める。日付指定済みの過去 Plan は対象外。混在時の順序、最大3件、空状態、List / Detail から未定 Plan が失われないことを検証する。重複日程を新たに拒否しない。
 - TemporalStatus の出発日前・当日・期間中・帰着日当日・翌日・帰着日未定（過去出発を含む）を基準日固定で検証する。既存 Card / Detail / TOP が同じ分類を用いること、旧 Draft / Ready の表示・永続化が残らないこと、基準日・SSR/hydration の整合を検証する。
+- Nested Status の Temporal / Archive が独立した Literal Union Type を維持し、from が union に入らず、集約参照と直接参照の値が一致することを型・runtime test で検証する。Archive は UI / HTTP / persistence / Command に未接続であることを確認する。
 - SSR/hydration と browser で空欄 date input、保存成功・失敗、Form retention、GET 後の表示、日付 swap、keyboard 操作を確認。Budget の JPY 正負数・0 と日付 Formatter の timezone/既存表示の回帰、古い import がないことを検証する。
 - `git diff --check`、clean install、repo 指定の format / typecheck / 全 test / build、生成 server/client JS と実 HTTP/SSR・browser 代表経路。実行した SHA、環境、成功/失敗、未検証範囲を明記。最終候補に対する独立 Review を行い、正式な COMMENT Review を対象 SHA に記録。未実行を成功としない。
 
