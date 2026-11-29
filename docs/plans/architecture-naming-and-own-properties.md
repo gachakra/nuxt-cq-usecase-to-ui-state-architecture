@@ -1,6 +1,6 @@
 # Architecture Naming / Dependency References / Own Property Mapping
 
-> Status: Planned implementation brief — 2026-11-30. ユーザーは下記3項目を一つの Refactoring PR にまとめることを指定。初回は計画のみ。#116 の実装・検証・Merge 後に最新 main を取り込み、別途着手指示を受けて実装する。
+> Status: Planned implementation brief — 2026-11-30. ユーザーは下記3項目を一つの Refactoring PR にまとめることを指定。ユーザーの追加指示により #116 / #118 と並行して #117 の実装・Commit / Push を行う。#116 Merge 後に最新 main を Merge Commit で取り込み、必要な conflict 解消と統合検証を行う。
 
 ## 目的・前提
 
@@ -63,7 +63,7 @@ const validated: CostEstimateChanges =
 - Error Translation rename、dependency reference cleanup、Objects.mapOwnProperties + 具体利用・専用 tests、必要な文書整合を意味ある単位で記録。一つの Commit に圧縮しない。各変更の関連 tests / 文書は当該 Commit と整合させる。
 - 旧名・import・型契約・関連仕様の残存、実際の差分、Format / Typecheck / 全 Test / Production Build / Decorator lowering と代表 HTTP / SSR・関連 Browser regression を確認。#116 の Shell / Loading と #108 Error Projection を維持する。
 - 最終 HEAD の独立 Reviewer が 3 項目の意味境界・behavior preservation と新 API の型/runtime contract を確認。Blocking / Non-blocking を問わず修正指摘を解消。検証結果・未検証事項を記録。
-- Coordinator / Developer / Reviewer は既存 Agent Rules に従い、重複した探索・不要な Agent 起動を避ける。UI変更がないため Designer は原則不要。実装開始は #116 Merge 後の別途指示。main への Merge は Owner 判断。
+- Coordinator / Developer / Reviewer は既存 Agent Rules に従い、重複した探索・不要な Agent 起動を避ける。UI変更がないため Designer は原則不要。#116 を先に Merge し、#117 は統合後の独立 Review・検証を経て Owner が main への Merge を判断する。
 - #105 の該当 Planned は採用・実装の実態と合わせて後で整合する。#105 全体の Merge を必須前提にしない。README は明示承認なしに変更しない。
 
 ## Scope 外
