@@ -1,0 +1,83 @@
+import { Objects } from '~/support/Object/Objects'
+import type { CostEstimateChanges } from '~/contexts/TravelPlanner/kernel/CostEstimate/domain/CostEstimateChanges'
+import { Money } from '~/contexts/TravelPlanner/shared/domain/Money'
+
+declare const changes: CostEstimateChanges
+
+const result = Objects.mapOwnProperties(changes, {
+  name:   name => name?.length ?? 0,
+  amount: amount => amount?.amount.toString() ?? '',
+  visitId: visitId => visitId === undefined ? undefined : true,
+})
+
+const name: number | undefined = result.name
+const amount: string | undefined = result.amount
+const visitId: boolean | undefined = result.visitId
+void [name, amount, visitId]
+
+// @ts-expect-error mapper の戻り値から number を推論し、string にはできない。
+const wrongName: string | undefined = result.name
+void wrongName
+
+// @ts-expect-error typo は literal でも拒否する。
+Objects.mapOwnProperties(changes, { nam: (name: string) => name })
+
+const invalidMappers = {
+  name: (name: string | undefined) => name,
+  nam:  (name: string) => name,
+}
+// @ts-expect-error 可視の余分な key は変数経由でも拒否する。
+Objects.mapOwnProperties(changes, invalidMappers)
+
+// @ts-expect-error optional source field は undefined も受け取る必要がある。
+Objects.mapOwnProperties(changes, { name: (name: string) => name })
+
+// @ts-expect-error source property と異なる mapper input type を拒否する。
+Objects.mapOwnProperties(changes, { name: (name: number) => name })
+
+const onlyName = Objects.mapOwnProperties(changes, { name: name => name?.length ?? 0 })
+// @ts-expect-error mapper 未指定の key は結果型に含まれない。
+onlyName.amount
+
+const validated: CostEstimateChanges = Objects.mapOwnProperties(changes, {
+  name:    name => name ?? '',
+  amount:  amount => Money.create(amount?.amount ?? NaN, amount?.currency),
+  visitId: visitId => visitId,
+})
+void validated
+
+const requiredSource = { value: 1 }
+const maybeOwn = Objects.mapOwnProperties(requiredSource, { value: value => value.toString() })
+// @ts-expect-error required source key でも own property の存在は型だけでは保証できない。
+const definitelyPresent: string = maybeOwn.value
+void definitelyPresent
+
+declare const union: { kind: 'a', shared: number, a: string }
+    | { kind: 'b', shared: string, b: number }
+const common = Objects.mapOwnProperties(union, { shared: value => String(value) })
+const commonResult: string | undefined = common.shared
+void commonResult
+// @ts-expect-error union は branch 固有 key を使う前に narrow する。
+Objects.mapOwnProperties(union, { a: (value: string) => value })
+
+declare const indexed: Record<string, number>
+const dictionary = Objects.mapOwnProperties(indexed, { x: value => value.toString() })
+const entry: string | undefined = dictionary.x
+void entry
+
+const symbol = Symbol('key')
+const special = Objects.mapOwnProperties({ [symbol]: 3, 1: 'text' }, {
+  [symbol]: value => value.toString(),
+  1:        value => value.length,
+})
+const symbolResult: string | undefined = special[symbol]
+const numberResult: number | undefined = special[1]
+void [symbolResult, numberResult]
+
+// @ts-expect-error non-canonical numeric string は number key の別名ではない。
+Objects.mapOwnProperties({ 1: 'text' }, { '01': (value: string) => value })
+
+const optional: { name?: (name: string | undefined) => number } = {}
+const optionalResult = Objects.mapOwnProperties(changes, optional)
+const optionalName: number | undefined = optionalResult.name
+void optionalName

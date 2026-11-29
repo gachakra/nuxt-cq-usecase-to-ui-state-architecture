@@ -1,3 +1,4 @@
+import { Objects } from '~/support/Object/Objects'
 import { UseCaseErrorTranslation } from '~/framework/error/UseCaseErrorTranslation'
 import type { CostEstimate } from '../domain/entities/CostEstimate'
 import { CostEstimate as CostEstimateValue } from '../domain/entities/CostEstimate'
@@ -31,21 +32,14 @@ class CostEstimateUpdateUseCase implements CommandUseCase<[
       throw new RangeError('At least one change is required.')
     }
 
-    const validated: CostEstimateChanges = {
-      ...(Object.hasOwn(changes, 'name')
-          ? { name: CostEstimateValue.parseName(changes.name ?? '') }
-          : {}),
-      ...(Object.hasOwn(changes, 'amount')
-          ? { amount: Money.create(changes.amount?.amount ?? NaN, changes.amount?.currency) }
-          : {}),
-      ...(Object.hasOwn(changes, 'visitId')
-          ? {
-            visitId: changes.visitId === undefined
-                         ? undefined
-                         : TravelPlanVisitId.parse(changes.visitId),
-          }
-          : {}),
-    }
+    const validated: CostEstimateChanges =
+        Objects.mapOwnProperties(changes, {
+          name:    name => CostEstimateValue.parseName(name ?? ''),
+          amount:  amount => Money.create(amount?.amount ?? NaN, amount?.currency),
+          visitId: visitId => visitId === undefined
+                                 ? undefined
+                                 : TravelPlanVisitId.parse(visitId),
+        })
 
     return await this.repository.update(id, validated)
   }

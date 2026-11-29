@@ -1,0 +1,151 @@
+import { describe, expect, it, vi } from 'vitest'
+
+import { Objects } from '~/support/Object/Objects'
+
+describe('Objects.mapOwnProperties', () => {
+  it('空の source / mapper では新しい空 object を返す', () => {
+    const source = {}
+    const result = Objects.mapOwnProperties(source, {})
+    expect(result).toEqual({})
+    expect(result).not.toBe(source)
+    expect(Objects.mapOwnProperties({ value: 1 }, {})).toEqual({})
+  })
+
+  it('省略と継承を除外し、own undefined と falsy value を保持する', () => {
+    class Changes {
+      readonly absent?: string
+
+      get inherited(): string {
+        throw new Error('inherited getter must not run')
+      }
+
+      present: string | undefined = undefined
+      zero = 0
+      off = false
+      empty = ''
+      unused = 7
+    }
+
+    // optional field が class field emission によって own undefined にならないよう、
+    // この fixture では実際の absence を明示する。
+    const source = new Changes()
+    Reflect.deleteProperty(source, 'absent')
+    const absent = vi.fn((value: string | undefined) => value)
+    const inherited = vi.fn((value: string) => value)
+    const present = vi.fn((value: string | undefined) => value)
+
+    const result = Objects.mapOwnProperties(source, {
+      absent,
+      inherited,
+      present,
+      zero:  value => value,
+      off:   value => value,
+      empty: value => value,
+    })
+
+    expect(absent).not.toHaveBeenCalled()
+    expect(inherited).not.toHaveBeenCalled()
+    expect(present).toHaveBeenCalledExactlyOnceWith(undefined)
+    expect(result).toEqual({
+      present: undefined,
+      zero:    0,
+      off:     false,
+      empty:   '',
+    })
+    expect(Object.hasOwn(result, 'present')).toBe(true)
+    expect(Object.hasOwn(result, 'absent')).toBe(false)
+    expect(Object.hasOwn(result, 'inherited')).toBe(false)
+    expect(Object.hasOwn(result, 'unused')).toBe(false)
+    expect(source.unused).toBe(7)
+    expect(source.present).toBeUndefined()
+    expect(result).not.toBe(source)
+  })
+
+  it('own value を別の型へ変換しても source / mappers を変更しない', () => {
+    const source = Object.freeze({ value: 42 })
+    const mapper = vi.fn((value: number) => value.toString())
+    const mappers = Object.freeze({ value: mapper })
+
+    expect(Objects.mapOwnProperties(source, mappers)).toEqual({ value: '42' })
+    expect(source.value).toBe(42)
+    expect(mappers.value).toBe(mapper)
+  })
+
+  it('mapper が undefined を返しても own property を生成する', () => {
+    const result = Objects.mapOwnProperties({ visitId: 'visit' }, {
+      visitId: () => undefined,
+    })
+    expect(Object.hasOwn(result, 'visitId')).toBe(true)
+    expect(result.visitId).toBeUndefined()
+  })
+
+  it('継承した mapper と未指定の optional mapper は実行しない', () => {
+    class Mappers {
+      value(value: number): number {
+        throw new Error(`inherited mapper called: ${value}`)
+      }
+    }
+    const optional: { value?: (value: number) => number } = {}
+
+    expect(Objects.mapOwnProperties({ value: 1 }, new Mappers())).toEqual({})
+    expect(Objects.mapOwnProperties({ value: 1 }, optional)).toEqual({})
+    const omitted: { value?: ((value: number) => number) | undefined } = { value: undefined }
+    expect(Objects.mapOwnProperties({ value: 1 }, omitted)).toEqual({})
+  })
+
+  it('symbol / number / non-enumerable / getter / __proto__ を安全に処理する', () => {
+    const symbol = Symbol('field')
+    const getter = vi.fn(() => 4)
+    const source = {
+      1:             'text',
+      [symbol]:      2,
+      ['__proto__']: 3,
+      get hidden() { return getter() },
+    }
+    Object.defineProperty(source, 'hidden', { enumerable: false })
+    const mappers = {
+      1:             (value: string) => value.length,
+      [symbol]:      (value: number) => value + 1,
+      ['__proto__']: (value: number) => value * 2,
+      hidden:        (value: number) => value * 2,
+    }
+    Object.defineProperty(mappers, 'hidden', { enumerable: false })
+
+    const result = Objects.mapOwnProperties(source, mappers)
+    expect(result[1]).toBe(4)
+    expect(result[symbol]).toBe(3)
+    expect(result.hidden).toBe(8)
+    expect(result['__proto__']).toBe(6)
+    expect(Object.hasOwn(result, '__proto__')).toBe(true)
+    expect(Object.getPrototypeOf(result)).toBe(Object.prototype)
+    expect(Object.getOwnPropertyDescriptor(result, 'hidden')).toEqual({
+      value:        8,
+      writable:     true,
+      enumerable:   true,
+      configurable: true,
+    })
+    expect(getter).toHaveBeenCalledTimes(1)
+  })
+
+  it('null prototype の source / mapper も処理する', () => {
+    const source = { value: 1 }
+    const mappers = { value: (value: number) => value + 1 }
+    Object.setPrototypeOf(source, null)
+    Object.setPrototypeOf(mappers, null)
+    expect(Objects.mapOwnProperties(source, mappers)).toEqual({ value: 2 })
+  })
+
+  it('mapper の failure identity を保持する', () => {
+    const failure = new Error('mapper failure')
+
+    try {
+      Objects.mapOwnProperties({ value: 1 }, {
+        value: () => { throw failure },
+      })
+      expect.unreachable('mapper failure must propagate')
+    }
+    catch (error) {
+      expect(error).toBe(failure)
+    }
+  })
+})
