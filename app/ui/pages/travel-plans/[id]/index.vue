@@ -134,7 +134,7 @@ function focusPlanRecovery(): void {
         <div v-if="planQuery.isError.value"
              class="message message--error"
              role="alert">
-          <span>旅行プランの読み込みに失敗しました。表示を復旧するには右上の更新ボタンから再試行してください。</span>
+          <span>{{ planQuery.uiErrorMessage.value ?? '旅行プランの読み込みに失敗しました。' }}表示を復旧するには右上の更新ボタンから再試行してください。</span>
         </div>
 
         <TravelPlanDetails :overview="overview"/>

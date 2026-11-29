@@ -45,6 +45,8 @@ flowchart TD
 ```text
 data
 error
+uiError
+uiErrorMessage
 status
 isIdle
 isError

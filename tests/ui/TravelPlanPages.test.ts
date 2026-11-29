@@ -329,13 +329,14 @@ describe('操作可否と handler guard', () => {
   })
 
   it.each([
-    ['Plan 一覧', ListPage, '旅行プラン一覧を更新'],
-    ['Place 一覧', PlacePage, '場所の一覧を更新'],
-    ['Detail', DetailPage, '旅行プランを更新'],
+    ['Plan 一覧', ListPage, '旅行プラン一覧を更新', '旅行プランの一覧取得に失敗しました。'],
+    ['Place 一覧', PlacePage, '場所の一覧を更新', '場所の一覧を読み込めませんでした。少し時間をおいてお試しください。'],
+    ['Detail', DetailPage, '旅行プランを更新', '旅行プランの読み込みに失敗しました。'],
   ] as const)('%s は手動更新を一つ提供し、DOM 更新前の連打でも一度だけ取得する', async (
       _label,
       component,
-      label
+      label,
+      expectedMessage
   ) => {
     const page = mountPage(component)
     await flushPromises()
@@ -358,7 +359,9 @@ describe('操作可否と handler guard', () => {
     refresh.reject(new Error('private manual refresh failure'))
     await flushPromises()
     expect(button.element.disabled).toBe(false)
-    expect(page.find('[role="alert"]').exists()).toBe(true)
+    const alert = page.get('[role="alert"]')
+    expect(alert.text()).toContain(expectedMessage)
+    expect(alert.text()).not.toContain('private manual refresh failure')
     expect(notifications.error).toHaveBeenCalledOnce()
     expect(lastErrorMessage()).not.toContain('private manual refresh failure')
   })
@@ -661,7 +664,7 @@ describe('Home', () => {
     await flushPromises()
 
     const alert = page.get('[role="alert"]')
-    expect(alert.text()).toContain('旅行プランの読み込みに失敗しました。')
+    expect(alert.text()).toContain('旅行プランの一覧取得に失敗しました。')
     expect(alert.text()).not.toContain('private Home failure')
     expect(notifications.error).toHaveBeenCalledTimes(1)
     expect(page.findAllComponents(RouterLinkStub).map(link => link.props('to'))).toEqual([

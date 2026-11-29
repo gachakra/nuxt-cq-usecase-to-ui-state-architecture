@@ -102,7 +102,7 @@ async function refreshPlans(): Promise<void> {
            class="message message--error"
            role="alert"
       >
-        <span>旅行プランの読み込みに失敗しました。右上の更新ボタンから再試行できます。</span>
+        <span>{{ listQuery.uiErrorMessage.value ?? '旅行プランの読み込みに失敗しました。' }}右上の更新ボタンから再試行できます。</span>
       </div>
       <p v-if="isEmpty" class="empty-message">旅行プランはまだありません。最初の旅を作成してください。</p>
       <ul v-if="plans?.length"

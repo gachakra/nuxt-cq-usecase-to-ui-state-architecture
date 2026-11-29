@@ -327,7 +327,7 @@ async function removeHighlight(index: number, event: MouseEvent): Promise<void> 
                ref="placesFailure"
                class="message message--error"
                role="alert">
-            <span>場所の一覧を読み込めませんでした。入力を保持したまま再試行できます。</span>
+            <span>{{ placeQuery.uiErrorMessage.value ?? '場所の一覧を読み込めませんでした。' }}入力を保持したまま再試行できます。</span>
             <Button
                 :disabled="!canRetryPlaces"
                 @click="retryPlaces($event)">場所をもう一度読み込む</Button>

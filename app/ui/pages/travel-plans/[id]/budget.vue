@@ -282,7 +282,7 @@ async function confirmRemoval(id: CostEstimateId, event: Event): Promise<void> {
              role="alert"
              tabindex="-1"
         >
-          見積・予算の読み込みに失敗しました。入力は保持しています。右上の更新ボタンから再試行してください。
+          {{ budgetOverviewQuery.uiErrorMessage.value ?? '見積・予算の読み込みに失敗しました。' }}入力は保持しています。右上の更新ボタンから再試行してください。
         </div>
 
         <template v-if="overview">

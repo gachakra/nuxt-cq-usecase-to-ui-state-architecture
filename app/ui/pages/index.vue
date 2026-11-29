@@ -213,7 +213,7 @@ async function retryPlans(): Promise<void> {
           <p v-else-if="hasNoEligiblePlans" class="home-journey__status">予定期間中または出発前の旅行プランはありません。</p>
         </div>
         <div v-if="hasPlanLoadError" class="message message--error home-journey__error">
-          <p role="alert">旅行プランの読み込みに失敗しました。</p>
+          <p role="alert">{{ previewQuery.uiErrorMessage.value ?? '旅行プランの読み込みに失敗しました。' }}</p>
           <Button :variant="ButtonVariant.Secondary" :disabled="!canRetryPlans" @click="retryPlans">
             再試行
           </Button>
