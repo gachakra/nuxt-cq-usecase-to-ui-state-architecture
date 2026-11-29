@@ -288,7 +288,7 @@ TravelPlanner の Client 側 Kernel は `app/contexts/TravelPlanner/kernel/{Trav
 **2026-10-25 の設計合意と実装契約。実装・検証記録は `docs/implementation-notes.md` を参照し、Ready / merge は独立した再レビュー後に判断する。**
 
 - Kernel は Bounded Context ではない。TravelPlan が他 Kernel の PlaceId に依存し、`visits` を持つのは **Plan 自身の Domain Meaning**。複数 Kernel への Domain 依存だけで Capability に移さない。
-- `TravelPlanContent` は6基本項目、成立済み `TravelPlan` は `id / status / visits: readonly TravelPlanVisit[]` を加える。PR #66 で `TravelPlanVisit` に Server 発行 UUID v7 の `id: TravelPlanVisitId` を導入する。Create の `TravelPlanInput` は `placeIdsToVisit`、全体 Update の `TravelPlanUpdateInput` は `visits: { id?: TravelPlanVisitId; placeId: PlaceId }[]` を持つ。既存 Visit は明示 ID で引き継ぎ、同じ Place から ID を暗黙復元しない。削除した ID の復活・別 Plan / Place への転用は禁止する。
+- `TravelPlanContent` は6基本項目、成立済み `TravelPlan` は `id / visits: readonly TravelPlanVisit[]` を加える。PR #66 で `TravelPlanVisit` に Server 発行 UUID v7 の `id: TravelPlanVisitId` を導入する。Create の `TravelPlanInput` は `placeIdsToVisit`、全体 Update の `TravelPlanUpdateInput` は `visits: { id?: TravelPlanVisitId; placeId: PlaceId }[]` を持つ。既存 Visit は明示 ID で引き継ぎ、同じ Place から ID を暗黙復元しない。削除した ID の復活・別 Plan / Place への転用は禁止する。
 - `TravelPlan.create(values: TravelPlan)` は Visit の親 ID 一致と**現行モデルでの**同一 Place 重複禁止を検査し、配列を defensive copy。将来複数回訪問を扱うなら VisitId 等と共に重複規則を見直す。Title の raw input は UseCase が `TravelPlanTitle.parse(input.title)` で検証してよい。
 - `app/contexts/TravelPlanner/shared/errors/DomainInvariantError.ts` を Context 内の共通 Invariant Error として実験導入。`AppError` を継承し、各 Concrete `UseCaseError.from()` が Application Meaning へ変換。`AppError / UseCaseError / UiError` と CQ Execution は Error Handling を備えたライブラリの Framework 側に維持する。
 - Create / Edit は基本情報と訪問予定を**一 Command / 一 HTTP Request / Server 一確定単位**で保存する。Edit は全 PlaceId を含む置換、Detail は個別 Visit Add / Remove の即時 Command / API を維持。DB Store の分割と Client Request の分割を混同しない。保存先が分かれる場合も一単位で確定する保証をテストし、途中失敗で部分保存しない。現在の prototype は同じ保存レコードへ統合し、一回の Map.set で確定する。
@@ -300,13 +300,15 @@ TravelPlanner の Client 側 Kernel は `app/contexts/TravelPlanner/kernel/{Trav
 
 ## Frontend Domain Object
 
-現在の TravelPlan は `TravelPlanContent & { id; status; visits }` を核とし、Content は Entity として扱わない。
-成立済み Plan の ID / status は必須。Domain の `create(values)` は値構築と defensive copy を所有し、
+現在の TravelPlan は `TravelPlanContent & { id; visits }` を核とし、Content は Entity として扱わない。
+出発日は必須で、帰着日未定の Plan も正式に登録できる。予定期間の分類は `TravelPlanStatus.Temporal.from(plan, today)` で導出する。分類・明示基準日・Archive 定義の範囲は [Contexts and Domain](docs/architecture/02-contexts-and-domain.md#travelplan-の帰着日と状態軸) を参照する。
+Domain の `create(values)` は値構築と defensive copy を所有し、
 Server Create や HTTP PATCH と区別する。Domain の部分更新 operation は具体的な利用場面が生じてから設計する。
 `TravelPlanChanges` は `Partial<Omit<TravelPlan, 'id'>>` として変更候補の値型だけを表し、
 適用 operation、変更権限、省略 / undefined の適用方法や runtime validation を保証しない。
 Repository の `update(id, content, visits)` は基本情報と全訪問予定の置換で、既存 Visit の ID を明示的に保持する。description の省略 / undefined はどちらも説明を消去する。
 Mapper は PUT body の description を必ず null / string で出力し、HTTP PUT の required nullable は維持する。
+帰着日も全置換対象。Domain / Application の `endDate: string | undefined` は HTTP と Store で必須の `end_date: string | null` に変換し、PUT の null で確定済みの帰着日を消去する。
 Create / Edit は `TravelPlanContentForm` を共有し、Application Input は新規作成と既存 Visit を引き継ぐ更新で区別する。
 Form instance / UseCase / Execution / Page lifecycle は各 Page が独立して所有する。
 

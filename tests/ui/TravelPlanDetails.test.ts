@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest'
 
 import { RegionId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/RegionId'
 import { TravelPlan } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlan'
-import { TravelPlanStatus } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/enums/TravelPlanStatus'
 import { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
 import { TravelPlanTitle } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/value-objects/TravelPlanTitle'
 import { TravelPlanDetailOverview } from '~/contexts/TravelPlanner/kernel/TravelPlan/presentation/view-models/TravelPlanDetailOverview'
@@ -16,7 +15,6 @@ const plan = TravelPlan.create({
   destinationRegionIds: [RegionId.Okinawa, RegionId.Kyushu],
   startDate:   '2026-11-03',
   endDate:     '2026-11-07',
-  status:      TravelPlanStatus.Ready,
   description: '初日は海沿いを散歩する。',
   highlights:  ['海岸散歩', '市場散策'],
   visits:      [],
@@ -24,13 +22,13 @@ const plan = TravelPlan.create({
 
 describe('TravelPlanDetails', () => {
   it('displays an adapted Overview without editing controls', () => {
-    const wrapper = mount(TravelPlanDetails, { props: { overview: TravelPlanDetailOverview.from(plan) } })
+    const wrapper = mount(TravelPlanDetails, { props: { overview: TravelPlanDetailOverview.from(plan, '2026-11-07') } })
 
     expect(wrapper
         .get('h2')
         .text()).toBe('海を歩く旅')
     expect(wrapper.text()).toContain('沖縄')
-    expect(wrapper.text()).toContain('準備完了')
+    expect(wrapper.text()).toContain('期間中')
     expect(wrapper.text()).toContain('2026-11-03')
     expect(wrapper.text()).toContain('2026-11-07')
     expect(wrapper.text()).toContain('初日は海沿いを散歩する。')
@@ -50,14 +48,15 @@ describe('TravelPlanDetails', () => {
       props: {
         overview: TravelPlanDetailOverview.from(TravelPlan.create({
           ...plan,
+          endDate:     undefined,
           description: undefined,
           highlights:  [],
-          status:      TravelPlanStatus.Draft,
-        })),
+        }), '2026-11-01'),
       },
     })
 
-    expect(wrapper.text()).toContain('下書き')
+    expect(wrapper.text()).toContain('今後')
+    expect(wrapper.text()).toContain('未定')
     expect(wrapper.text()).toContain('まだ説明はありません。')
     expect(wrapper.text()).toContain('ハイライトはまだありません。')
     expect(wrapper.findAll('li')).toHaveLength(0)
@@ -76,7 +75,7 @@ describe('TravelPlanDetails', () => {
         .text()).toBe('')
     expect(wrapper.findAll('dl > div')).toHaveLength(2)
     expect(wrapper.findAll('.travel-plan-details__section')).toHaveLength(2)
-    expect(wrapper.text()).not.toMatch(/下書き|準備完了|まだ説明はありません|ハイライトはまだありません/)
+    expect(wrapper.text()).not.toMatch(/今後|期間中|過去|未定|まだ説明はありません|ハイライトはまだありません/)
   })
 
 })

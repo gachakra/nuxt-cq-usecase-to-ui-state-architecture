@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 
 import { RegionId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/RegionId'
 import { TravelPlan } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlan'
-import { TravelPlanStatus } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/enums/TravelPlanStatus'
 import { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
 import { TravelPlanTitle } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/value-objects/TravelPlanTitle'
 import { TravelPlanContentForm } from '~/contexts/TravelPlanner/kernel/TravelPlan/presentation/view-models/TravelPlanContentForm'
@@ -15,7 +14,6 @@ const travelPlan = TravelPlan.create({
   visits:      [],
   id:          TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651789'),
   startDate:   '2026-10-11',
-  status:      TravelPlanStatus.Draft,
   title:       TravelPlanTitle.parse('秋の旅'),
 })
 
@@ -71,13 +69,21 @@ describe('TravelPlanContentForm の content validity', () => {
   })
 
   it.each([
-    '',
     '2026-2-03',
     '2026-02-30',
   ])('形式・実在性が不正な日付 %j を開始側・終了側とも拒否する', (date) => {
     const form = TravelPlanContentForm.fromPlan(travelPlan)
     expect(TravelPlanContentForm.isValid({ ...form, startDate: date })).toBe(false)
     expect(TravelPlanContentForm.isValid({ ...form, endDate: date })).toBe(false)
+  })
+
+  it('未定の帰着日を空の入力欄にし、出発日があれば値なしの帰着日を保存できる', () => {
+    const form = TravelPlanContentForm.fromPlan({ ...travelPlan, endDate: undefined })
+    expect(form.endDate).toBe('')
+    expect(TravelPlanContentForm.isValid(form)).toBe(true)
+    expect(TravelPlanContentForm.isValid({ ...form, startDate: '' })).toBe(false)
+    expect(TravelPlanContentForm.toInput(form)).toHaveProperty('endDate', undefined)
+    expect(TravelPlanContentForm.toUpdateInput(form)).toHaveProperty('endDate', undefined)
   })
 
   it('実在する日付の同日指定を許可する', () => {

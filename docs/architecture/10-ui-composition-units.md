@@ -155,7 +155,7 @@ RegionSearch は候補検索・Popup・候補確定の局所 UI を担当し、R
 - **ViewModel と PageModel / WidgetModel は別の責務**。Component が ViewModel を受け取っても ComponentModel を導入したことにはならない。
 - Loading / Error / data は Execution State から宣言的に利用し、同じ意味の reactive `ref` に二重保存しない。編集用 Form や選択状態は独立した UI state として持ってよい。
 - 初回未取得でも空の表示・入力が成立する場合、`v-if="plan"` のようにデータの存在で UI 全体の mount を遅らせる必要はない。表示 Component は optional data または未取得表現を持つ ViewModel を扱い、Loading / 操作可否は Execution lifecycle から導出できる。
-- UI の未取得を埋める目的だけで、成立済み Domain Entity のダミー ID / status を含む `TravelPlan.empty()` を安易に追加しない。`TravelPlanContentForm.new()` は未保存 Form の blank representation として意味が異なる。
+- UI の未取得を埋める目的だけで、成立済み Domain Entity のダミー ID を含む `TravelPlan.empty()` を安易に追加しない。`TravelPlanContentForm.new()` は未保存 Form の blank representation として意味が異なる。
 - `v-if` 自体は禁止しない。表示することに意味がない／表示を隠すことが仕様である場合など、実際の UI semantics で判断する。
 
 ## 7. TravelPlanner への適用
@@ -175,16 +175,22 @@ RegionSearch は候補検索・Popup・候補確定の局所 UI を担当し、R
 | `app/ui/pages/**/*.vue` | Page | Route ごとの Orchestration |
 | `app/ui/layouts/default.vue` | Layout | Nuxt の Layout Convention |
 
-Home と Plan List は同じ一覧 UseCase を使い、各 Page が独立した Query Key と取得・再試行を所有する。Home は日本時間で旅行中のプランを終了日昇順で優先し、続いてこれからのプランを開始日昇順で選び、最大3件を `TravelPlanListCard` に渡す。Plan List は全件を渡す。Home の初回 SSR と hydration は同じ基準日を使う。
+Home と Plan List は同じ一覧 UseCase を使い、各 Page が独立した Query Key と取得・再試行を所有する。Home は `TravelPlanStatus.Temporal.from(plan, today)` で `Past` を除外し、次の順に最大3件を `TravelPlanListCard` に渡す。Plan List は全件を渡す。
+
+1. 帰着日が確定した `Ongoing` を帰着日昇順。同日は取得順。
+2. 帰着日未定の `Ongoing` を取得順。出発日が過去の Plan も対象に含む。
+3. `Upcoming` を取得順。現行の一覧取得は出発日昇順、同日は Plan ID 順。
+
+Home・Plan List・Detail は `useTodayYmd()` から東京暦日を取得する。SSR と初回 hydration は同じ基準日を使い、mount 後はブラウザー側の東京暦日と同期する。表示中に暦日が変われば既存の取得結果から再分類する。時刻の変化だけで Query を再取得しない。
 
 Detail は次の Ownership とする。
 
 1. Page 近傍の `useTravelPlanDetailPageModel` が、Plan Query / Place Query を同じ setup で独立して構築する。既存の Detail 専用 Query Key と SSR / Hydration の lifecycle を維持する。
 2. PageModel が Visit Add / Remove Command、Query failure / Command completion の Toast、成功後の必須 Plan refresh、候補 Place Retry と追加・削除それぞれの操作可否を所有する。Place の回復は Plan の成功を前提にせず、Plan と Place を個別に再試行できる。各 Command completion を UI selection の事情で捨てない。
 3. `TravelPlanVisits` は optional な登録済み `TravelPlanVisitWithPlace[]`、追加候補 / 操作可否 / Action、親が導出した全 Pending と Find failure、Overlay の `interactionReleased` と `ownsReleasedModalFocus()` を受け取る。選択と Keyboard の削除・候補 Retry の Focus 意図を instance-local に保持し、追加成功時は当該 Action の結果から選択を解除する。削除後の Focus は Find / 全 Pending、native modal の操作解除、DOM 同期を待つ。自 Overlay の解放済み dialog に残る Focus は継続対象とし、Find 復旧先は Page へ依頼する。void Command の戻り値で成否を推測せず、Execution State を別 ref に複製しない。候補 Retry の Focus は結果に応じて候補選択・見出し・再試行へ継続する。取得前の Plan を空 Visit 一覧として確定表示しない。
-4. Context Presentation の **`TravelPlanDetailOverview`** が、状態ラベル・日付の表示表現と未取得時の空表現を pure companion で生成する。Page が Query data から computed で導出し、Details に渡す。Loading / Error は ViewModel で複製しない。
+4. Context Presentation の **`TravelPlanDetailOverview`** が、状態ラベル・日付の表示表現と未取得時の空表現を pure companion で生成する。Page が Query data と東京暦日から computed で導出し、Details に渡す。Loading / Error は ViewModel で複製しない。
 5. **`TravelPlanDetails` / `TravelPlanVisits` の名称を維持する。** Page で兄弟領域として構成し、Details の Visits slot は持たない。Detail Container 全体を単一の `LoadingOverlay` で覆い、Plan / Place Query と Visit Add / Remove Command の進行中は同じ領域を `inert` にする。Home / Plan List / Places への全体 Navigation は共通 Layout の Header が所有する。Edit と Budget への Link は Detail の header 内（Overlay の内側）に置き、Visit 専用 LoadingOverlay は設けない。
-6. 初回 Pending から両 Component の UI 構造を mount し、再取得時は既存 Data を表示したまま Overlay を利用する。初回と再取得で Loading 文言を分けず、Find の data / Error によって未取得・失敗と真の Visit 0件を区別する。候補 PlaceList failure でも Find の登録済み Visit の表示・削除を保ち、Select / Add だけを停止する。Loading / Error / Empty State を watcher から別 `ref` に保存しない。空表現のための Domain Entity / ID / status は生成しない。
+6. 初回 Pending から両 Component の UI 構造を mount し、再取得時は既存 Data を表示したまま Overlay を利用する。初回と再取得で Loading 文言を分けず、Find の data / Error によって未取得・失敗と真の Visit 0件を区別する。候補 PlaceList failure でも Find の登録済み Visit の表示・削除を保ち、Select / Add だけを停止する。Loading / Error / Empty State を watcher から別 `ref` に保存しない。空表現のための Domain Entity や ID は生成しない。
 7. **詳細表示 `/travel-plans/:id` と全項目編集 `/travel-plans/:id/edit` は別 URL とし、SPA 遷移する。** 現行の Page ごとの Query / Form lifecycle を維持する。URL 遷移時の再取得を省略する policy や Query / Form の共有は採用していない。後続の判断は [Form Editing Lifecycle](planned/form-editing-lifecycle.md#travelplan-detail--edit-uxとdata-lifecycleの設計方針) に残す。
 
 表示と全項目編集で外観・項目配置を共通化する `TravelPlanDetailContainer` の方向性は保持するが、**今回の実装には導入していない**。Form 切替、inline editing、Dirty / Baseline / 離脱 Modal、Server-side version check / Conflict UI、将来の独立 Visit Widget は別の具体的要求で設計する。UI 分類を理由に CQ Execution / Nuxt Navigation / Server concurrency の契約を変更しない。

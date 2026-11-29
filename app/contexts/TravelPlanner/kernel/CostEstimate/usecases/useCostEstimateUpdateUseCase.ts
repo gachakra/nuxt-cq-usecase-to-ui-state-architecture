@@ -24,6 +24,7 @@ class CostEstimateUpdateUseCase implements CommandUseCase<[
 
   @MapUseCaseError(CostEstimateUpdateUseCaseError.from)
   public async execute(id: CostEstimateId, changes: CostEstimateChanges): Promise<CostEstimate> {
+
     CostEstimateId.parse(id)
 
     if (Object.keys(changes).length === 0) {
@@ -45,6 +46,7 @@ class CostEstimateUpdateUseCase implements CommandUseCase<[
           }
           : {}),
     }
+
     return await this.dependency.update(id, validated)
   }
 }

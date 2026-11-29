@@ -7,7 +7,6 @@ import {
 import { renderToString } from 'vue/server-renderer'
 
 import { TravelPlan } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlan'
-import { TravelPlanStatus } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/enums/TravelPlanStatus'
 import { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
 import type { TravelPlanRepository } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/repositories/TravelPlanRepository'
 import { TravelPlanTitle } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/value-objects/TravelPlanTitle'
@@ -37,7 +36,6 @@ const plan = TravelPlan.createWithPlaces({
   visits:      [],
   id:          TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651789'),
   startDate:   '2026-10-11',
-  status:      TravelPlanStatus.Draft,
   title:       TravelPlanTitle.parse('秋の旅'),
 })
 
@@ -163,7 +161,6 @@ function repositoryStub(
       ) => TravelPlan.create({
         ...content,
         id:     plan.id,
-        status: plan.status,
         visits: placeIds.map(visit => ({ id: visit.id ?? TravelPlanVisitId.parse(visit.placeId), travelPlanId: plan.id, placeId: visit.placeId }))
       }),
     ...overrides,

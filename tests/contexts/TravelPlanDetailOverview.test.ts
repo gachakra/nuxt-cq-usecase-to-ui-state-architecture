@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 
 import { RegionId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/RegionId'
 import { TravelPlan } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlan'
-import { TravelPlanStatus } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/enums/TravelPlanStatus'
 import { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
 import { TravelPlanTitle } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/value-objects/TravelPlanTitle'
 import { TravelPlanDetailOverview } from '~/contexts/TravelPlanner/kernel/TravelPlan/presentation/view-models/TravelPlanDetailOverview'
@@ -13,7 +12,6 @@ const plan = TravelPlan.create({
   destinationRegionIds: [RegionId.Okinawa, RegionId.Kyushu],
   startDate:   '2026-11-03',
   endDate:     '2026-11-07',
-  status:      TravelPlanStatus.Ready,
   description: '海沿いを散歩する。',
   highlights:  ['海岸散歩'],
   visits:      [],
@@ -21,14 +19,14 @@ const plan = TravelPlan.create({
 
 describe('TravelPlanDetailOverview', () => {
   it('Domain と独立した表示文字列を構築し、日付表示と状態ラベルを保持する', () => {
-    const overview = TravelPlanDetailOverview.from(plan)
+    const overview = TravelPlanDetailOverview.from(plan, '2026-11-07')
 
     expect(overview).toMatchObject({
       title:          plan.title,
       destination:    '沖縄・九州',
       startDateLabel: '2026-11-03',
       endDateLabel:   '2026-11-07',
-      statusLabel:    '準備完了',
+      statusLabel:    '期間中',
       description:    plan.description,
     })
     expect(overview.highlights).toEqual(plan.highlights)
@@ -38,21 +36,23 @@ describe('TravelPlanDetailOverview', () => {
   })
 
   it('未取得の空表現を成功した空Contentと区別し、Collection を共有しない', () => {
-    const empty = TravelPlanDetailOverview.from(undefined)
+    const empty = TravelPlanDetailOverview.from(undefined, '2026-11-08')
     const another = TravelPlanDetailOverview.new()
     const acquired = TravelPlanDetailOverview.from(TravelPlan.create({
       ...plan,
-      status:      TravelPlanStatus.Draft,
+      endDate:     undefined,
       description: undefined,
       highlights:  [],
-    }))
+    }), '2026-11-08')
 
     expect(empty).toEqual(another)
     expect(empty.highlights).not.toBe(another.highlights)
     expect(empty.statusLabel).toBe('')
     expect(empty.descriptionPlaceholder).toBe('')
     expect(empty.highlightsPlaceholder).toBe('')
-    expect(acquired.statusLabel).toBe('下書き')
+    expect(empty.endDateLabel).toBe('')
+    expect(acquired.endDateLabel).toBe('未定')
+    expect(acquired.statusLabel).toBe('期間中')
     expect(acquired.description).toBe('')
     expect(acquired.descriptionPlaceholder).toBe('まだ説明はありません。')
     expect(acquired.highlightsPlaceholder).toBe('ハイライトはまだありません。')

@@ -13,6 +13,13 @@ const basicInformation = {
 const absent: TravelPlanInput = basicInformation
 const noValue: TravelPlanInput = { ...basicInformation, description: undefined }
 const concrete: TravelPlanInput = { ...basicInformation, description: '  補足  ' }
+const unknownReturnDate: TravelPlanInput = { ...basicInformation, endDate: undefined }
+
+const { endDate, ...withoutReturnDate } = basicInformation
+// @ts-expect-error 帰着日未定でも、全 Content の項目として endDate は必須。
+const missingReturnDate: TravelPlanInput = withoutReturnDate
+// @ts-expect-error Transport null は endDate の内部表現にも使わない。
+const nullReturnDate: TravelPlanInput = { ...basicInformation, endDate: null }
 
 // @ts-expect-error Transport null を Application Input へ持ち込まない。
 const transportNull: TravelPlanInput = { ...basicInformation, description: null }
@@ -24,7 +31,7 @@ const { placeIdsToVisit, ...withoutPlaces } = basicInformation
 // @ts-expect-error 一括保存は既存 Visit を含む全 Place ID を必須とする。
 const missingPlaces: TravelPlanInput = withoutPlaces
 
-void [absent, noValue, concrete, transportNull, renameOnly, missingPlaces, placeIdsToVisit]
+void [absent, noValue, concrete, unknownReturnDate, missingReturnDate, nullReturnDate, endDate, transportNull, renameOnly, missingPlaces, placeIdsToVisit]
 
 
 import type { TravelPlanUpdateInput } from '../../app/contexts/TravelPlanner/kernel/TravelPlan/usecases/dto/TravelPlanUpdateInput'

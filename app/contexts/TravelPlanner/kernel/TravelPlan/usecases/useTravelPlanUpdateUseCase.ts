@@ -10,7 +10,7 @@ import type { CommandUseCase } from '~/framework/cq-execution/usecases/CommandUs
 
 /**
  * 旅行プランの基本情報と全訪問予定を一括保存する、stateless な Application Operation。
- * identity / status は編集しない。Transport / Vue API は concrete implementation へ持ち込まない。
+ * プランの identity は保持する。Transport / Vue API は concrete implementation へ持ち込まない。
  */
 class TravelPlanUpdateUseCase implements CommandUseCase<
     [planId: TravelPlanId, input: TravelPlanUpdateInput],
@@ -20,7 +20,7 @@ class TravelPlanUpdateUseCase implements CommandUseCase<
   public constructor(private readonly repository: TravelPlanRepository) {}
 
   /**
-   * title / 行き先 Region / Spot を検証して全 Content と Visit を置換する。description の省略 / undefined は既存の説明の消去を意味する。
+   * title / 行き先 Region / Spot を検証して全 Content と Visit を置換する。description の省略 / undefined は既存の説明を消去し、endDate の undefined は帰着日を消去する。
    * その他の field / 日付順序は Repository の送信前 Schema と Server ingress が検証する。Create と型が同じでも
    * Application の runtime validation policy を共通化したことにはしない。
    *

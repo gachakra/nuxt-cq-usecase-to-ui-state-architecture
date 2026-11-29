@@ -22,7 +22,6 @@ import type { TravelPlanVisitRepository } from '~/contexts/TravelPlanner/kernel/
 import { registerTravelPlanVisitRepository } from '~/contexts/TravelPlanner/kernel/TravelPlan/providers/travelPlanVisitRepository'
 import { TravelPlanVisitRepositoryError } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/errors/TravelPlanVisitRepositoryError'
 import { HttpApiError } from '~/support/Http/errors/HttpApiError'
-import { TravelPlanStatus } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/enums/TravelPlanStatus'
 import { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
 import type { TravelPlanRepository } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/repositories/TravelPlanRepository'
 import { TravelPlanTitle } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/value-objects/TravelPlanTitle'
@@ -192,7 +191,6 @@ beforeEach(() => {
     visits:      [],
     id:          TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651789'),
     startDate:   '2026-11-01',
-    status:      TravelPlanStatus.Draft,
     title:       TravelPlanTitle.parse('初期のプラン'),
   })
   repository = {
@@ -218,7 +216,7 @@ beforeEach(() => {
     ) => {
       const visits = inputs.map(input => ({ id: input.id ?? TravelPlanVisitId.parse(input.placeId), travelPlanId: stored.id, placeId: input.placeId }))
       storedVisits.set(stored.id, visits)
-      stored = TravelPlan.create({ ...content, id: stored.id, status: stored.status, visits })
+      stored = TravelPlan.create({ ...content, id: stored.id, visits })
       return TravelPlan.create(stored)
     }),
   }
@@ -467,7 +465,7 @@ describe('Home', () => {
     readHydratedState.mockReset()
   })
 
-  it('旅行中を終了日順・同じ終了日は取得順で優先し、一覧は全件を表示する', async () => {
+  it('期間中を帰着日順・同じ帰着日は取得順で優先し、一覧は全件を表示する', async () => {
     vi.setSystemTime(new Date('2026-11-01T15:00:00Z'))
     const ended = TravelPlan.create({
       ...stored,
@@ -492,7 +490,6 @@ describe('Home', () => {
       title:       TravelPlanTitle.parse('今日で終わるプラン'),
       endDate:     '2026-11-02',
       destinationRegionIds: [RegionId.Kansai, RegionId.Chugoku],
-      status:      TravelPlanStatus.Ready,
     })
     const upcoming = TravelPlan.create({
       ...stored,
@@ -518,7 +515,7 @@ describe('Home', () => {
     expect(firstCard.text()).toContain('関西・中国')
     expect(firstCard.text()).toContain('プランを開く')
     expect(firstCard.text()).toContain('›')
-    expect(firstCard.text()).toContain('準備完了')
+    expect(firstCard.text()).toContain('期間中')
     expect(firstCard.get('img').attributes('src')).toBe(journeyLandscape)
     expect(repository.list).toHaveBeenCalledTimes(2)
     expect(repository.find).not.toHaveBeenCalled()
@@ -530,7 +527,7 @@ describe('Home', () => {
     })
   })
 
-  it('今日からのプランも旅行中に含め、最大3件を開始日・同日の ID の取得順で選ぶ', async () => {
+  it('今日からのプランも期間中に含め、最大3件を開始日・同日の ID の取得順で選ぶ', async () => {
     vi.setSystemTime(new Date('2026-11-01T15:00:00Z'))
     const startingToday = TravelPlan.create({ ...stored, startDate: '2026-11-02' })
     const nextDate = TravelPlan.create({
@@ -558,7 +555,41 @@ describe('Home', () => {
     expect(home.findAllComponents(TravelPlanListCard).map(card => card.props('plan'))).toEqual([startingToday, nextDate, nextDateHigherId])
   })
 
-  it('SSR の暦日を hydration に使い、SPA 再訪では現在の日本時間を使う', async () => {
+  it('帰着日未定は出発日が過去・当日・未来でも対象にし、期間中は確定日を優先する', async () => {
+    vi.setSystemTime(new Date('2026-11-01T15:00:00Z'))
+    const openPastDeparture = TravelPlan.create({ ...stored, endDate: undefined, startDate: '2026-10-01' })
+    const openToday = TravelPlan.create({
+      ...stored,
+      id:        TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651790'),
+      endDate:   undefined,
+      startDate: '2026-11-02',
+    })
+    const openUpcoming = TravelPlan.create({
+      ...openToday,
+      id:        TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651791'),
+      startDate: '2026-11-03',
+    })
+    const confirmed = TravelPlan.create({ ...stored, id: TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651792') })
+    vi.mocked(repository.list).mockResolvedValueOnce([openPastDeparture, openToday, confirmed, openUpcoming])
+
+    const home = mountPage(HomePage)
+    await flushPromises()
+    const cards = home.findAllComponents(TravelPlanListCard)
+    expect(cards.map(card => card.props('plan'))).toEqual([confirmed, openPastDeparture, openToday])
+    const openCard = cards[1]!
+    expect(openCard.get('.status-pill').text()).toBe('期間中')
+    expect(openCard.get('.plan-card__dates').text()).toContain('未定')
+    expect(openCard.findAll('time').map(date => date.attributes('datetime'))).toEqual([openPastDeparture.startDate])
+
+    const plans = queries.get('travel-plan:home-preview')!
+    plans.data.value = [openPastDeparture, openToday, openUpcoming]
+    await flushPromises()
+    const updatedCards = home.findAllComponents(TravelPlanListCard)
+    expect(updatedCards.map(card => card.props('plan'))).toEqual([openPastDeparture, openToday, openUpcoming])
+    expect(updatedCards.map(card => card.get('.status-pill').text())).toEqual(['期間中', '期間中', '今後'])
+  })
+
+  it('SSR の暦日を hydration から受け取り、mount 後と SPA 再訪は現在の日本時間で分類する', async () => {
     vi.setSystemTime(new Date('2026-11-01T15:00:00Z'))
     const lastDay = TravelPlan.create({ ...stored, endDate: '2026-11-01' })
     vi.mocked(repository.list).mockResolvedValueOnce([lastDay])
@@ -568,7 +599,8 @@ describe('Home', () => {
     const hydrated = mountPage(HomePage)
     await flushPromises()
     expect(readHydratedState.mock.calls).toEqual([['ui:today:tokyo'], ['travel-plan:start-form']])
-    expect(hydrated.getComponent(TravelPlanListCard).props('plan')).toEqual(lastDay)
+    expect(hydrated.findComponent(TravelPlanListCard).exists()).toBe(false)
+    expect(hydrated.get('.home-journey [role="status"]').text()).toBe('予定期間中または出発前の旅行プランはありません。')
 
     nuxtApp.isHydrating = false
     const revisited = mountPage(HomePage)
@@ -576,7 +608,7 @@ describe('Home', () => {
     expect(useState).toHaveBeenCalledTimes(3)
     expect(readHydratedState).toHaveBeenCalledTimes(2)
     expect(revisited.findComponent(TravelPlanListCard).exists()).toBe(false)
-    expect(revisited.get('.home-journey [role="status"]').text()).toBe('旅行中またはこれから出発する旅行プランはありません。')
+    expect(revisited.get('.home-journey [role="status"]').text()).toBe('予定期間中または出発前の旅行プランはありません。')
     expect(revisited.findAllComponents(RouterLinkStub).map(link => link.props('to'))).toEqual([
       { name: RouteName.TravelPlanList },
     ])
@@ -1385,6 +1417,23 @@ describe('TravelPlan List / Create Page', () => {
     expect(findButton(page, '作成する').element.disabled).toBe(false)
   })
 
+  it('Create は出発日だけのプランを登録できる', async () => {
+    const page = mountPage(CreatePage)
+    await page.get('#create-plan-title').setValue('帰着日未定の新しい旅')
+    await chooseRegion(page, '関西')
+    await page.get('#create-start-date').setValue('2027-05-01')
+    expect(page.get<HTMLInputElement>('#create-end-date').element.value).toBe('')
+    expect(findButton(page, '作成する').element.disabled).toBe(false)
+
+    await page.get('form.create-form').trigger('submit')
+    await flushPromises()
+    expect(repository.create).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      startDate: '2027-05-01',
+      endDate:   undefined,
+    }), [])
+    expect(navigateTo).toHaveBeenCalledExactlyOnceWith({ name: RouteName.TravelPlanDetail, params: { id: stored.id } })
+  })
+
   it('作成フォームで Secondary の訪問追加を実行したときだけ記録しPlace IDは渡さない', async () => {
     const page = mountPage(CreatePage)
     await flushPromises()
@@ -1497,7 +1546,7 @@ describe('Create / Edit の native Form semantics', () => {
         ['plan-title', 'プラン名', true],
         ['destination', '行き先の地域を検索', false],
         ['start-date', '出発日', true],
-        ['end-date', '帰着日', true],
+        ['end-date', '帰着日（任意）', false],
         ['description', '旅程の補足説明', false],
         ['highlight-0', 'ハイライト 1', true],
       ] as const) {
@@ -2736,14 +2785,14 @@ describe('TravelPlan の実ページにおける取得・編集 lifecycle', () =
       value:     '',
       startDate: '2026-11-01',
       endDate:   '',
-      valid:     false,
+      valid:     true,
     },
     {
       selector:  '#edit-end-date',
       value:     'invalid',
       startDate: '2026-11-01',
       endDate:   '',
-      valid:     false,
+      valid:     true,
     },
   ])('同日・昇順・空欄・不正な入力 $selector = $value を change で交換しない', async (dates) => {
     const page = mountPage(EditPage)
@@ -2757,6 +2806,22 @@ describe('TravelPlan の実ページにおける取得・編集 lifecycle', () =
       await page.get('form.edit-form').trigger('submit')
       expect(repository.update).not.toHaveBeenCalled()
     }
+  })
+
+  it('Edit で帰着日を消去して保存し、詳細を再取得して未定を表示する', async () => {
+    const page = mountPage(EditPage)
+    await flushPromises()
+    expect(page.get<HTMLInputElement>('#edit-end-date').element.value).toBe('2026-11-03')
+    await page.get('#edit-end-date').setValue('')
+    expect(findButton(page, '保存する').element.disabled).toBe(false)
+    await page.get('form.edit-form').trigger('submit')
+    await flushPromises()
+
+    expect(stored).toHaveProperty('endDate', undefined)
+    const detail = mountPage(DetailPage)
+    await flushPromises()
+    const dates = detail.get('.travel-plan-details__dates')
+    expect(dates.findAll('dd').map(date => date.text())).toEqual(['2026-11-01', '未定'])
   })
 })
 
