@@ -16,10 +16,13 @@ class BudgetLimitSetUseCase implements CommandUseCase<[planId: TravelPlanId, lim
 
   @MapUseCaseError(BudgetLimitSetUseCaseError.from)
   public async execute(planId: TravelPlanId, limit: Money | undefined): Promise<BudgetSetting> {
+
     TravelPlanId.parse(planId)
+
     const validated = limit === undefined
         ? undefined
         : Money.create(limit.amount, limit.currency)
+
     return await this.dependency.setLimit(planId, validated)
   }
 }

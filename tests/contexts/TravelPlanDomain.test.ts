@@ -7,13 +7,11 @@ import { PlaceId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/PlaceI
 import { RegionId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/RegionId'
 import { DomainInvariantError } from '~/contexts/TravelPlanner/shared/errors/DomainInvariantError'
 import { AppError } from '~/framework/error/AppError'
-import { TravelPlanStatus } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/enums/TravelPlanStatus'
 import { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
 import { TravelPlanTitle } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/value-objects/TravelPlanTitle'
 
 const values: TravelPlan = {
   id:          TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651789'),
-  status:      TravelPlanStatus.Draft,
   title:       TravelPlanTitle.parse('秋の旅'),
   destinationRegionIds: [RegionId.Shikoku],
   startDate:   '2026-10-11',

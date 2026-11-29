@@ -243,7 +243,7 @@ describe('Visit の実 HTTP / 保存契約', () => {
     expect(TravelPlanStore.findById(plan.id)).toEqual(plan)
   })
 
-  it('Visit 追加後の PUT 全 Content 置換 / title-only PATCH でも関係と ID / status を保つ', async () => {
+  it('Visit 追加後の PUT 全 Content 置換 / title-only PATCH でも関係と ID を保つ', async () => {
     const plan = newPlan()
     await $fetch(pathFor(plan.id), { baseURL, method: 'POST', body: { place_id: placeId } })
     await $fetch(`/api/travel-plans/${plan.id}`, {
@@ -253,7 +253,7 @@ describe('Visit の実 HTTP / 保存契約', () => {
     })
     await $fetch(`/api/travel-plans/${plan.id}`, { baseURL, method: 'PATCH', body: { plan_title: 'Rename 後' } })
     const saved = TravelPlanStore.findById(plan.id)!
-    expect(saved).toMatchObject({ id: plan.id, status: plan.status, destination_region_ids: ['shikoku'], title: 'Rename 後' })
+    expect(saved).toMatchObject({ id: plan.id, destination_region_ids: ['shikoku'], title: 'Rename 後' })
     expect(await $fetch(pathFor(plan.id), { baseURL })).toEqual(TravelPlanStore.findById(plan.id)!.visits)
   })
 })

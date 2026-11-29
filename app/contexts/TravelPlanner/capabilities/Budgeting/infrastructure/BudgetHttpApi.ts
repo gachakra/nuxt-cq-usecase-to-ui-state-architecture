@@ -29,44 +29,65 @@ export class BudgetHttpApi implements BudgetSettingRepository, BudgetQuery {
   /** 上限なしと Plan 不在を区別し、応答を Schema / Mapper / Plan identity の順に検証する。 */
   @MapRepositoryError(BudgetSettingRepositoryError.from)
   public async find(planId: TravelPlanId): Promise<BudgetSetting> {
-    const response = await this.client.request(`/api/travel-plans/${encodeURIComponent(planId)}/budget/limit`, {
-      method:         HttpMethod.Get,
-      responseSchema: BudgetSettingResponseSchema,
-    })
+
+    const response = await this.client.request(
+        `/api/travel-plans/${encodeURIComponent(planId)}/budget/limit`, {
+          method:         HttpMethod.Get,
+          responseSchema: BudgetSettingResponseSchema,
+        })
+
     const setting = BudgetMapper.toSetting(response)
     if (setting.planId !== planId) {
-      throw new DomainInvariantError('inconsistent-budget-setting-response', 'Response belongs to a different plan.')
+      throw new DomainInvariantError(
+          'inconsistent-budget-setting-response',
+          'Response belongs to a different plan.'
+      )
     }
+
     return setting
   }
 
   /** undefined は明示解除。保存応答も取得と同じ boundary で検証する。 */
   @MapRepositoryError(BudgetSettingRepositoryError.from)
   public async setLimit(planId: TravelPlanId, limit: Money | undefined): Promise<BudgetSetting> {
-    const response = await this.client.request(`/api/travel-plans/${encodeURIComponent(planId)}/budget/limit`, {
-      method:         HttpMethod.Put,
-      body:           { limit: limit === undefined ? null : { value: limit.amount, currency: limit.currency } },
-      requestSchema:  BudgetLimitRequestSchema,
-      responseSchema: BudgetSettingResponseSchema,
-    })
+
+    const response = await this.client.request(
+        `/api/travel-plans/${encodeURIComponent(planId)}/budget/limit`, {
+          method:         HttpMethod.Put,
+          body:           { limit: limit === undefined ? null : { value: limit.amount, currency: limit.currency } },
+          requestSchema:  BudgetLimitRequestSchema,
+          responseSchema: BudgetSettingResponseSchema,
+        })
     const setting = BudgetMapper.toSetting(response)
+
     if (setting.planId !== planId) {
-      throw new DomainInvariantError('inconsistent-budget-setting-response', 'Response belongs to a different plan.')
+      throw new DomainInvariantError(
+          'inconsistent-budget-setting-response',
+          'Response belongs to a different plan.'
+      )
     }
+
     return setting
   }
 
   /** 一つの Server snapshot を Application Output へ変換し、複合取得固有の失敗を保持する。 */
   @MapReadPortError(BudgetQueryError.from)
   public async findOverview(planId: TravelPlanId): Promise<BudgetOverview> {
-    const response = await this.client.request(`/api/travel-plans/${encodeURIComponent(planId)}/budget`, {
-      method:         HttpMethod.Get,
-      responseSchema: BudgetOverviewResponseSchema,
-    })
+
+    const response = await this.client.request(
+        `/api/travel-plans/${encodeURIComponent(planId)}/budget`, {
+          method:         HttpMethod.Get,
+          responseSchema: BudgetOverviewResponseSchema,
+        })
+
     const overview = BudgetMapper.toOverview(response)
     if (overview.plan.id !== planId) {
-      throw new DomainInvariantError('inconsistent-budget-response', 'Response belongs to a different plan.')
+      throw new DomainInvariantError(
+          'inconsistent-budget-response',
+          'Response belongs to a different plan.'
+      )
     }
+
     return overview
   }
 }

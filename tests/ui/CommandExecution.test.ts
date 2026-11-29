@@ -24,6 +24,62 @@ class TestCommandUseCaseError extends UseCaseError<'SAVE_FAILED'> {
   }
 }
 
+describe('CommandExecution UI Error Projection', () => {
+  it('aggregate Errorでのみ投影し、並行failure・retained error・clearを区別する', async () => {
+    const first = Promise.withResolvers<string>()
+    const second = Promise.withResolvers<string>()
+    const third = Promise.withResolvers<string>()
+    const fourth = Promise.withResolvers<string>()
+    const results = [first, second, third, fourth]
+    const execution = createCommandExecution({
+      execute: (index: number) => results[index]!.promise,
+    })
+    const failure = new TestCommandUseCaseError()
+
+    expect(isReadonly(execution.uiError)).toBe(true)
+    expect(isReadonly(execution.uiErrorMessage)).toBe(true)
+    expect(execution.uiError.value).toBeUndefined()
+    expect(execution.uiErrorMessage.value).toBeUndefined()
+
+    const firstRun = execution.execute(0)
+    const secondRun = execution.execute(1)
+    first.reject(failure)
+    await firstRun
+    expect(execution.isPending.value).toBe(true)
+    expect(execution.error.value).toBe(failure)
+    expect(execution.uiError.value).toBeUndefined()
+    expect(execution.uiErrorMessage.value).toBeUndefined()
+
+    second.resolve('saved')
+    await secondRun
+    expect(execution.isSuccess.value).toBe(true)
+    expect(execution.uiError.value).toBeUndefined()
+
+    const thirdRun = execution.execute(2)
+    third.reject(failure)
+    await thirdRun
+    expect(execution.isError.value).toBe(true)
+    expect(execution.error.value).toBe(failure)
+    expect(execution.uiError.value).toBeInstanceOf(UiError)
+    expect(execution.uiError.value?.cause).toBe(failure)
+    expect(execution.uiError.value?.traceId).toBe(failure.traceId)
+    expect(execution.uiErrorMessage.value).toBe('保存できませんでした。')
+
+    const fourthRun = execution.execute(3)
+    expect(execution.isPending.value).toBe(true)
+    expect(execution.error.value).toBe(failure)
+    expect(execution.uiError.value).toBeUndefined()
+    expect(execution.uiErrorMessage.value).toBeUndefined()
+
+    fourth.resolve('recovered')
+    await fourthRun
+    expect(execution.uiError.value).toBeUndefined()
+    execution.clear()
+    expect(execution.isIdle.value).toBe(true)
+    expect(execution.uiErrorMessage.value).toBeUndefined()
+  })
+})
+
 describe.each(['standalone', 'method'] as const)('createCommandExecution (%s)', (api) => {
 
   function observe<Data, Inputs extends unknown[]>(

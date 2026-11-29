@@ -21,14 +21,14 @@ import { TravelPlanVisitMapper } from '~/contexts/TravelPlanner/kernel/TravelPla
 export const TravelPlanMapper = {
 
   /**
-   * 基本情報と Place ID から、ID / status を持たない作成候補を transport へ写す。absence は保持し、値なしは null にする。
+   * 基本情報と Place ID から、ID を持たない作成候補を transport へ写す。帰着日未定は常に null を出力し、description の absence は保持する。
    */
   toCreateRequest(content: TravelPlanContent, placeIdsToVisit: readonly PlaceId[]): TravelPlanCreateRequest {
     return {
       plan_title:             content.title,
       destination_region_ids: [...content.destinationRegionIds],
       start_date:             content.startDate,
-      end_date:               content.endDate,
+      end_date:               content.endDate ?? null,
       ...(Object.hasOwn(content, 'description') ? { description: content.description ?? null } : {}),
       highlights:             [...content.highlights],
       place_ids_to_visit:     [...placeIdsToVisit],
@@ -37,18 +37,17 @@ export const TravelPlanMapper = {
 
   /**
    * 検証済み response から TravelPlan を構成する。親 ID は外側の Plan ID から各 Visit へ補う。
-   * description の own property があるときだけ生成し、null は内部の undefined に写す。
+   * 帰着日の null は内部の undefined に写す。description の own property は応答に従う。
    */
   toDomain(response: TravelPlanResponse): TravelPlan {
 
     const id = TravelPlanId.parse(response.id)
     return TravelPlan.create({
       id,
-      status:               response.status,
       title:                TravelPlanTitle.parse(response.title),
       destinationRegionIds: response.destination_region_ids,
       startDate:            response.start_date,
-      endDate:              response.end_date,
+      endDate:              response.end_date ?? undefined,
       ...(Object.hasOwn(response, 'description')
           ? { description: response.description ?? undefined }
           : {}),
@@ -89,14 +88,14 @@ export const TravelPlanMapper = {
 
   /**
    * 既存 Plan の全 Content / Visit 置換 request を作る。description の省略 / undefined は説明なしを意味する。
-   * 必ず description を出力し、値なしは null に写す。JSON serialization で消去対象が落ちるのを防ぐ。
+   * description と end_date は必ず出力し、値なしは null に写す。JSON serialization で消去対象が落ちるのを防ぐ。
    */
   toUpdateRequest(content: TravelPlanContent, visits: readonly TravelPlanVisitInput[]): TravelPlanUpdateRequest {
     return {
       plan_title:             content.title,
       destination_region_ids: [...content.destinationRegionIds],
       start_date:             content.startDate,
-      end_date:               content.endDate,
+      end_date:               content.endDate ?? null,
       description:            content.description ?? null,
       highlights:             [...content.highlights],
       visits:                 visits.map(visit => ({ ...(visit.id === undefined ? {} : { id: visit.id }), place_id: visit.placeId })),

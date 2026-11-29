@@ -14,7 +14,9 @@ class CostEstimateRemoveUseCase implements CommandUseCase<[id: CostEstimateId], 
 
   @MapUseCaseError(CostEstimateRemoveUseCaseError.from)
   public async execute(id: CostEstimateId): Promise<void> {
+
     CostEstimateId.parse(id)
+
     return await this.dependency.remove(id)
   }
 }

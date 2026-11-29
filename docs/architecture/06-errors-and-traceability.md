@@ -227,6 +227,22 @@ UI 表示には `UiError.userMessage` を使用する。
 
 Toast / inline rendering / logging / telemetry を Factory 内で実行しない。
 
+## ExecutionのUI Error Projection（宣言的Error表示）
+
+`QueryExecution` / `CommandExecution` は、現在の`isError`と`error`から
+`uiError: ComputedRef<UiError | undefined>` と
+`uiErrorMessage: ComputedRef<string | undefined>` を導出する。
+`uiError = isError && error !== undefined ? UiError.from(error) : undefined`、
+`uiErrorMessage = uiError?.userMessage`という意味を持つ。
+
+- Queryのre-fetch Pending中は前回のErrorが残っても`isError === false`なら投影しない。Nuxt/H3正規化とSSR/Hydrationのsafe payloadを再利用する。
+- Commandのaggregate Pending中は直近に完了したfailure snapshotが存在しても投影しない。各invocationのfailure completionはWatcherが個別に通知する。
+- `error`の元Instance、`cause`、`traceId`、Executionの`clear()`やCompletionは変更しない。UI Error Projection自身に通知履歴・操作・別途のReset policyを持たせない。
+- Toast / Focus等のimperative reactionはWatcher、inline等のcurrent Error表示はProjectionを利用できる。独立Lifecycleの通知を禁止しない。
+
+`UiError.userMessage`は従来のProperty名を維持する。`Execution.uiErrorMessage`はそのread-only Reactive Projectionであり、
+内部診断用`Error.message`を公開するものではない。
+
 ## `traceId` and `errorId`（トレースIDとエラーID）
 
 `traceId` は Error 専用 ID ではない。

@@ -3,7 +3,6 @@ import { v7 } from 'uuid'
 import { TravelPlanSeeds } from '../seeds/TravelPlanSeeds'
 import type { TravelPlanCreateRequest } from '../http/schemas/TravelPlanCreateRequestSchema'
 import type { StoredTravelPlan } from './StoredTravelPlan'
-import { StoredTravelPlanStatus } from './StoredTravelPlanStatus'
 import type { TravelPlanUpdateRequest } from '../http/schemas/TravelPlanUpdateRequestSchema'
 import { TravelPlanVisitInvalidError } from './TravelPlanVisitInvalidError'
 import { PlaceStore } from './PlaceStore'
@@ -29,8 +28,8 @@ export const TravelPlanStore = {
   },
 
   /**
-   * Server ingress で検証済みの新規入力を保存する。この呼出し時だけ UUID v7 を発行し、
-   * status は Draft に固定する。process 内で保存し、返却値の変更は保存値に影響させない。
+   * Server ingress で検証済みの新規入力に UUID v7 を発行する。
+   * 帰着日未定も新規プランとして保存し、返却値の変更は保存値に影響させない。
    */
   create(request: TravelPlanCreateRequest): StoredTravelPlan {
 
@@ -42,7 +41,6 @@ export const TravelPlanStore = {
 
     const plan: StoredTravelPlan = {
       id,
-      status:                 StoredTravelPlanStatus.Draft,
       title:                  request.plan_title,
       destination_region_ids: [...request.destination_region_ids],
       start_date:             request.start_date,
@@ -77,7 +75,7 @@ export const TravelPlanStore = {
 
   /**
    * 検証済み Content / 訪問予定の全体を一レコードで置換する。未知 ID なら保存しない。
-   * 置換前の Visit を暗黙に残さず、ID / status は既存値を保つ。
+   * ID を維持し、Visit と帰着日を含む Content は受け取った値で置き換える。
    * 同時編集の version 検査はない。Server restart で消える prototype の保存契約に留める。
    */
   replacePlan(id: string, request: TravelPlanUpdateRequest): StoredTravelPlan | undefined {

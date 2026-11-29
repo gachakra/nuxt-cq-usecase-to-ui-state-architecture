@@ -27,7 +27,16 @@ function assertExecutionApi(
     },
   })
   const count: ComputedRef<number> = command.pendingCount
-  void [queryStop, commandStop, count]
+  const queryUiError: ComputedRef<UiError | undefined> = query.uiError
+  const commandUiError: ComputedRef<UiError | undefined> = command.uiError
+  const queryUiErrorMessage: ComputedRef<string | undefined> = query.uiErrorMessage
+  const commandUiErrorMessage: ComputedRef<string | undefined> = command.uiErrorMessage
+  void [queryStop, commandStop, count, queryUiError, commandUiError, queryUiErrorMessage, commandUiErrorMessage]
+
+  // @ts-expect-error UI Errorのcomputed projectionは外部から変更できない。
+  query.uiError.value = undefined
+  // @ts-expect-error UI Error Messageもread-only。
+  command.uiErrorMessage.value = undefined
 
   // @ts-expect-error Queryへ形式的な件数は追加しない。
   void query.pendingCount

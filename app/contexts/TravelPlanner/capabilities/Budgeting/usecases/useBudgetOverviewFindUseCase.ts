@@ -15,7 +15,9 @@ class BudgetOverviewFindUseCase implements QueryUseCase<TravelPlanId, BudgetOver
 
   @MapUseCaseError(BudgetOverviewFindUseCaseError.from)
   public async execute(planId: TravelPlanId): Promise<BudgetOverview> {
+
     TravelPlanId.parse(planId)
+
     return await this.dependency.findOverview(planId)
   }
 }

@@ -581,9 +581,13 @@ Validation は Form を `import type` だけで参照し、runtime cycle を作�
 | --- | --- |
 | title | trim 後の長さが 1〜80。判定で Form の値は変更しない |
 | destination | 長さ 1 以上。whitespace-only を新たに禁止しない |
-| startDate / endDate | 固定幅 `YYYY-MM-DD` の実在する日付、かつ `startDate <= endDate`。同日も許可 |
+| startDate | 必須。固定幅 `YYYY-MM-DD` の実在する日付 |
+| endDate | 空文字（帰着日未定）を許可。指定時は固定幅 `YYYY-MM-DD` の実在する日付、かつ `startDate <= endDate`。同日も許可 |
 | highlights | `[]` を許可。存在する各要素は長さ 1 以上で、共通 trim はしない |
 | description | 空文字・whitespace も許可。空入力の present + undefined への保存変換は既存どおり維持 |
+
+PR #115 の帰着日任意化により、Form の空の帰着日は Application Input の必須キー `endDate: undefined` に変換する。
+全体 PUT では Mapper が必須の `end_date: null` に変換し、保存済みの帰着日を消去する。取得した帰着日が未定なら Form は空文字を表示する。
 
 単体の日付の実在性は domain-agnostic な `DateTimes.isValidYmd` が所有する。
 default の `YmdFormat.Hyphen` は `YYYY-MM-DD`、第2引数では `YmdFormat.Slash`（`YYYY/MM/DD`）と

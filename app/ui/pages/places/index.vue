@@ -99,7 +99,7 @@ async function refreshPlaces(): Promise<void> {
            class="message message--error"
            role="alert"
       >
-        <span>場所の一覧を読み込めませんでした。右上の更新ボタンから再試行できます。</span>
+        <span>{{ listQuery.uiErrorMessage.value ?? '場所の一覧を読み込めませんでした。' }}右上の更新ボタンから再試行できます。</span>
       </div>
       <div v-if="isEmpty" class="place-empty">
         <h2>表示できる場所はありません</h2>

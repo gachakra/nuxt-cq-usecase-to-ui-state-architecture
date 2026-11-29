@@ -334,7 +334,7 @@ describe('TravelPlan 基本情報編集の HTTP Vertical Slice', () => {
     const client = new HttpApiClient(transport)
     const invalidBody = {
       destination_region_ids: before.destinationRegionIds,
-      end_date:    before.endDate,
+      end_date:    before.endDate ?? null,
       highlights:  null,
       plan_title:  before.title,
       start_date:  before.startDate,

@@ -9,6 +9,7 @@ import { TravelPlanDemoIds } from '#shared/demo/TravelPlanDemoIds'
 import findHandler from '../../server/api/travel-plans/[id].get'
 import patchHandler from '../../server/api/travel-plans/[id].patch'
 import putHandler from '../../server/api/travel-plans/[id].put'
+import listHandler from '../../server/api/travel-plans/index.get'
 import postHandler from '../../server/api/travel-plans/index.post'
 import traceMiddleware from '../../server/middleware/TraceId'
 import { TravelPlanStore } from '../../server/contexts/TravelPlanner/persistence/TravelPlanStore'
@@ -40,6 +41,7 @@ beforeAll(async () => {
       .get('/api/travel-plans/:id', findHandler)
       .patch('/api/travel-plans/:id', patchHandler)
       .put('/api/travel-plans/:id', putHandler)
+      .get('/api/travel-plans', listHandler)
       .post('/api/travel-plans', postHandler)
   server = createServer(toNodeListener(createApp()
       .use(traceMiddleware)
@@ -61,7 +63,7 @@ afterAll(async () => {
 })
 
 describe('独立した POST / PUT / PATCH の実 HTTP contract', () => {
-  it.each([{}, { description: null }, { description: '説明' }])('POST は %j と空 highlights を受理し、Server が ID / Draft を決める', async (description) => {
+  it.each([{}, { description: null }, { description: '説明' }])('POST は %j と空 highlights を受理し、Server が ID を発行する', async (description) => {
     const { description: _description, visits: _visits, ...content } = body
     const result = await $fetch.raw('/api/travel-plans', {
       baseURL,
@@ -70,14 +72,46 @@ describe('独立した POST / PUT / PATCH の実 HTTP contract', () => {
     })
     expect(result.status).toBe(201)
     const created = TravelPlanResponseSchema.parse(result._data)
-    expect(created.status).toBe('draft')
+    expect(created).not.toHaveProperty('status')
     expect(created.id).not.toBe(TravelPlanDemoIds.Naoshima)
     expect(Object.hasOwn(created, 'description')).toBe(Object.hasOwn(description, 'description'))
     expect(created.highlights).toEqual([])
     expect(TravelPlanStore.findById(created.id)).toEqual(created)
   })
 
-  it.each([null, '置換後の説明'])('PUT は全 Content と description %j を置換し ID / status を維持する', async (description) => {
+  it('帰着日未定を作成し、全置換で確定と消去を往復して再取得できる', async () => {
+    const repository = new TravelPlanHttpApi(new HttpApiClient((url, options) => $fetch(url, {
+      baseURL,
+      method: options.method,
+      body:   options.body,
+    })))
+    const content: TravelPlanContent = {
+      title:                TravelPlanTitle.parse('帰着日を決めていない旅'),
+      destinationRegionIds: ['kansai'],
+      startDate:            '2028-02-29',
+      endDate:              undefined,
+      highlights:           [],
+    }
+    const created = await repository.create(content, [])
+    const planPath = '/api/travel-plans/' + created.id
+    expect(created).toHaveProperty('endDate', undefined)
+    expect(await $fetch(planPath, { baseURL })).toHaveProperty('end_date', null)
+
+    const dated = await repository.update(created.id, { ...content, endDate: '2028-02-29' }, [])
+    expect(dated.endDate).toBe('2028-02-29')
+    expect((await repository.find(created.id)).endDate).toBe('2028-02-29')
+
+    const cleared = await repository.update(created.id, content, [])
+    expect(cleared).toHaveProperty('endDate', undefined)
+    expect(TravelPlanStore.findById(created.id)).toHaveProperty('end_date', null)
+    const renamed = await repository.rename(created.id, TravelPlanTitle.parse('予定を変更した旅'))
+    expect(renamed).toHaveProperty('endDate', undefined)
+    expect(await $fetch(planPath, { baseURL })).toHaveProperty('end_date', null)
+    expect(await repository.find(created.id)).toEqual(renamed)
+    expect((await repository.list()).find(plan => plan.id === created.id)).toEqual(renamed)
+  })
+
+  it.each([null, '置換後の説明'])('PUT は全 Content と description %j を置換し ID を維持する', async (description) => {
     const before = TravelPlanStore.findById(TravelPlanDemoIds.Naoshima)!
     const count = TravelPlanStore.list().length
     const result = await $fetch(path, { baseURL, method: 'PUT', body: { ...body, description, highlights: [] } })
@@ -89,7 +123,6 @@ describe('独立した POST / PUT / PATCH の実 HTTP contract', () => {
       description,
       highlights: [],
       id:         before.id,
-      status:     before.status,
       visits:     []
     })
     expect(Object.hasOwn(updated, 'description')).toBe(true)
@@ -140,7 +173,6 @@ describe('独立した POST / PUT / PATCH の実 HTTP contract', () => {
       ...content,
       description: content.description,
       id:          before.id,
-      status:      before.status,
       visits:      []
     })
     expect(TravelPlanStore.findById(before.id)!.description).toBe(content.description ?? null)
@@ -149,7 +181,8 @@ describe('独立した POST / PUT / PATCH の実 HTTP contract', () => {
 
   it.each([
     { plan_title: '' }, { plan_title: '旅'.repeat(81) }, { destination_region_ids: [] },
-    { start_date: '2027-02-30' }, { end_date: '2027-04-01' },
+    { start_date: '2027-02-30' }, { end_date: '2027-04-01' }, { end_date: '' },
+    { start_date: '0000-02-29', end_date: null },
     { description: 1 }, { highlights: null }, { highlights: [''] },
     { id: TravelPlanDemoIds.Kyoto }, { status: 'confirmed' }, { extra: true },
   ])('PUT の不正 Content %j は保存せず trace 付き422を返す', async (invalid) => {

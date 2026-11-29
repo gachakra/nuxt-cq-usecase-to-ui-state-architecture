@@ -7,9 +7,10 @@ import type { Place } from '~/contexts/TravelPlanner/kernel/Place/domain/entitie
 import { PlaceId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/PlaceId'
 import { registerPlaceRepository } from '~/contexts/TravelPlanner/kernel/Place/providers/placeRepository'
 import { TravelPlan } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlan'
-import { TravelPlanStatus } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/enums/TravelPlanStatus'
 import { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
 import { TravelPlanTitle } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/value-objects/TravelPlanTitle'
+import { TravelPlanListUseCaseError } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/errors/TravelPlanListUseCaseError'
+import { UseCaseErrorPayload } from '~/framework/error/UseCaseErrorPayload'
 import { registerTravelPlanRepository } from '~/contexts/TravelPlanner/kernel/TravelPlan/providers/travelPlanRepository'
 import { registerTravelPlanVisitRepository } from '~/contexts/TravelPlanner/kernel/TravelPlan/providers/travelPlanVisitRepository'
 import LoadingOverlay from '~/ui/parts/LoadingOverlay.vue'
@@ -21,9 +22,10 @@ import DetailPage from '~/ui/pages/travel-plans/[id]/index.vue'
 import EditPage from '~/ui/pages/travel-plans/[id]/edit.vue'
 import CreatePage from '~/ui/pages/travel-plans/new.vue'
 
-const { readSsrData, readSsrStatus, recordSsrState, routeRegion } = vi.hoisted(() => ({
+const { readSsrData, readSsrStatus, readSsrError, recordSsrState, routeRegion } = vi.hoisted(() => ({
   readSsrData:    vi.fn<() => readonly TravelPlan[] | readonly Place[] | undefined>(),
   readSsrStatus:  vi.fn<() => 'pending' | 'success' | 'error' | undefined>(),
+  readSsrError:   vi.fn<() => Error | undefined>(),
   recordSsrState: vi.fn<(key: string, value: unknown) => void>(),
   routeRegion:     vi.fn<() => readonly string[] | undefined>(),
 }))
@@ -49,7 +51,9 @@ vi.mock('#imports', async () => {
       const status = readSsrStatus() ?? (data ? 'success' : 'error')
       return {
         data:    shallowRef(data),
-        error:   shallowRef(status === 'error' ? new Error('private SSR failure') : undefined),
+        error:   shallowRef(status === 'error'
+            ? readSsrError() ?? new Error('private SSR failure')
+            : undefined),
         status:  shallowRef(status),
         pending: shallowRef(status === 'pending'),
         clear:   vi.fn(),
@@ -70,6 +74,18 @@ vi.mock('vue-router', async () => {
     }),
   }
 })
+
+afterEach(() => {
+  readSsrError.mockReset()
+})
+
+/** SSR HTMLのうち実際にrole=alertを持つInline領域だけを検査する。 */
+function inlineAlerts(html: string): readonly string[] {
+  return Array.from(
+      html.matchAll(/<[^>]+\brole="alert"[^>]*>([\s\S]*?)<\/(?:div|p|span)>/gu),
+      match => match[1] ?? '',
+  )
+}
 
 describe('TravelPlanner の Query failure SSR', () => {
   it.each([
@@ -97,12 +113,47 @@ describe('TravelPlanner の Query failure SSR', () => {
         { list: vi.fn(), add: vi.fn(), remove: vi.fn() }
     )
     const html = await renderToString(app)
-    expect(html).toContain('role="alert"')
-    expect(html).toMatch(/読み込みに失敗|読み込めません/)
+    const alerts = inlineAlerts(html)
+    expect(alerts.length).toBeGreaterThan(0)
+    // SSRの素のErrorは旧来の固定文言ではなく、安全なGeneric UI Errorに投影する。
+    expect(alerts.join(' ')).toContain('予期しないエラーが発生しました。')
+    expect(alerts.join(' ')).not.toContain('private SSR failure')
     expect(html).not.toContain('private SSR failure')
     expect(toast.error).not.toHaveBeenCalled()
     expect(toast.success).not.toHaveBeenCalled()
   })
+
+  it.each(['direct', 'normalized'] as const)(
+      'SSRに%sなUseCaseErrorを渡すとbrowser-safe文言だけを表示する',
+      async (kind) => {
+        const original = new Error('private repository diagnostic')
+        const useCaseError = TravelPlanListUseCaseError.from(original)
+        const error = kind === 'direct'
+            ? useCaseError
+            : Object.assign(new Error('private normalized Error'), {
+              data: UseCaseErrorPayload.from(useCaseError),
+            })
+        readSsrError.mockReturnValue(error)
+
+        const toast: Toast = { success: vi.fn(), error: vi.fn() }
+        const app = createSSRApp(HomePage)
+        Toast.register(app, toast)
+        registerTravelPlanRepository(app, {}, {
+          list: vi.fn(), create: vi.fn(), find: vi.fn(), rename: vi.fn(), update: vi.fn(),
+        })
+
+        const html = await renderToString(app)
+        const alerts = inlineAlerts(html)
+        expect(alerts.length).toBeGreaterThan(0)
+        expect(alerts.join(' ')).toContain(useCaseError.userMessage)
+        expect(alerts.join(' ')).not.toContain('予期しないエラーが発生しました。')
+        expect(alerts.join(' ')).not.toContain('private repository diagnostic')
+        expect(html).not.toContain('private repository diagnostic')
+        expect(html).not.toContain('private normalized Error')
+        expect(toast.error).not.toHaveBeenCalled()
+        expect(toast.success).not.toHaveBeenCalled()
+      },
+  )
 })
 
 it('Create の SSR は URL 選択順に地域とタイトルの初期値を描画する', async () => {
@@ -145,7 +196,6 @@ describe('Home の Query success SSR', () => {
       destinationRegionIds: [RegionId.Kansai],
       startDate,
       endDate,
-      status:      TravelPlanStatus.Ready,
       highlights:  [],
       visits:      [],
     }))
