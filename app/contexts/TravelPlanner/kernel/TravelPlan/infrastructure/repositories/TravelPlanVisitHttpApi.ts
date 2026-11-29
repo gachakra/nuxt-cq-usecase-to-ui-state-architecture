@@ -1,4 +1,4 @@
-import { MapRepositoryError } from '~/framework/error/MapRepositoryError'
+import { RepositoryErrorTranslation } from '~/framework/error/RepositoryErrorTranslation'
 import type { TravelPlanVisit } from '../../domain/TravelPlanVisit'
 import type { TravelPlanId } from '../../domain/ids/TravelPlanId'
 import type { TravelPlanVisitRepository } from '../../domain/repositories/TravelPlanVisitRepository'
@@ -16,7 +16,7 @@ export class TravelPlanVisitHttpApi implements TravelPlanVisitRepository {
 
   public constructor(private readonly httpClient: HttpApiClient) {}
 
-  @MapRepositoryError(TravelPlanVisitRepositoryError.from)
+  @RepositoryErrorTranslation(TravelPlanVisitRepositoryError.from)
   public async list(planId: TravelPlanId): Promise<readonly TravelPlanVisit[]> {
     const response = await this.httpClient.request(this.pathFor(planId), {
       method:         HttpMethod.Get,
@@ -25,7 +25,7 @@ export class TravelPlanVisitHttpApi implements TravelPlanVisitRepository {
     return response.map(visit => TravelPlanVisitMapper.toDomain(planId, visit))
   }
 
-  @MapRepositoryError(TravelPlanVisitRepositoryError.from)
+  @RepositoryErrorTranslation(TravelPlanVisitRepositoryError.from)
   public async add(planId: TravelPlanId, placeId: TravelPlanVisit['placeId']): Promise<TravelPlanVisit> {
     const response = await this.httpClient.request(this.pathFor(planId), {
       method:         HttpMethod.Post,
@@ -42,7 +42,7 @@ export class TravelPlanVisitHttpApi implements TravelPlanVisitRepository {
   /**
    * 関係の削除だけを依頼する。204 は body を持たず、Domain object を生成しない。
    */
-  @MapRepositoryError(TravelPlanVisitRepositoryError.from)
+  @RepositoryErrorTranslation(TravelPlanVisitRepositoryError.from)
   public async remove(planId: TravelPlanId, visitId: TravelPlanVisit['id']): Promise<void> {
     await this.httpClient.request(`${this.pathFor(planId)}/${encodeURIComponent(visitId)}`, {
       method: HttpMethod.Delete,

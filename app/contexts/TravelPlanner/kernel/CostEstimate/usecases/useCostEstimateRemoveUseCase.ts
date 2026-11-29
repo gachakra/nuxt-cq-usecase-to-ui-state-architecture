@@ -1,4 +1,4 @@
-import { MapUseCaseError } from '~/framework/error/MapUseCaseError'
+import { UseCaseErrorTranslation } from '~/framework/error/UseCaseErrorTranslation'
 import { CostEstimateId } from '../domain/ids/CostEstimateId'
 import type { CostEstimateRepository } from '../domain/repositories/CostEstimateRepository'
 import { useCostEstimateRepository } from '../providers/costEstimateRepository'
@@ -12,7 +12,7 @@ class CostEstimateRemoveUseCase implements CommandUseCase<[id: CostEstimateId], 
 
   public constructor(private readonly dependency: CostEstimateRepository) {}
 
-  @MapUseCaseError(CostEstimateRemoveUseCaseError.from)
+  @UseCaseErrorTranslation(CostEstimateRemoveUseCaseError.from)
   public async execute(id: CostEstimateId): Promise<void> {
 
     CostEstimateId.parse(id)

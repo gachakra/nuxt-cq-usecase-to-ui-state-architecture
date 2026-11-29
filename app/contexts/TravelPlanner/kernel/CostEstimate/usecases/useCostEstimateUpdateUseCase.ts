@@ -1,4 +1,4 @@
-import { MapUseCaseError } from '~/framework/error/MapUseCaseError'
+import { UseCaseErrorTranslation } from '~/framework/error/UseCaseErrorTranslation'
 import type { CostEstimate } from '../domain/entities/CostEstimate'
 import { CostEstimate as CostEstimateValue } from '../domain/entities/CostEstimate'
 import { CostEstimateId } from '../domain/ids/CostEstimateId'
@@ -22,7 +22,7 @@ class CostEstimateUpdateUseCase implements CommandUseCase<[
 
   public constructor(private readonly dependency: CostEstimateRepository) {}
 
-  @MapUseCaseError(CostEstimateUpdateUseCaseError.from)
+  @UseCaseErrorTranslation(CostEstimateUpdateUseCaseError.from)
   public async execute(id: CostEstimateId, changes: CostEstimateChanges): Promise<CostEstimate> {
 
     CostEstimateId.parse(id)

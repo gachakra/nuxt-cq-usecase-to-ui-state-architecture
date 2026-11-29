@@ -1,5 +1,5 @@
 import type { UseCaseError } from '~/framework/error/UseCaseError'
-import { MapError } from '~/framework/error/internal/MapError'
+import { ErrorTranslation } from '~/framework/error/internal/ErrorTranslation'
 
 /**
  * UseCase methodで捕捉したlower-level failureを、指定されたConcrete UseCaseErrorへ変換する。
@@ -10,6 +10,6 @@ import { MapError } from '~/framework/error/internal/MapError'
  *
  * 標準Method Decoratorを使用する。UseCaseからVue/Nuxt Reactive APIへの依存を増やさない。
  */
-export function MapUseCaseError(convert: (error: unknown) => UseCaseError) {
-  return MapError(convert)
+export function UseCaseErrorTranslation(convert: (error: unknown) => UseCaseError) {
+  return ErrorTranslation(convert)
 }

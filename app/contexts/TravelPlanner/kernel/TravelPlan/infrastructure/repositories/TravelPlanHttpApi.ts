@@ -10,7 +10,7 @@ import { TravelPlanMapper } from '~/contexts/TravelPlanner/kernel/TravelPlan/inf
 import { TravelPlanRenameRequestSchema } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/schemas/TravelPlanRenameRequestSchema'
 import { TravelPlanResponseSchema } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/schemas/TravelPlanResponseSchema'
 import { TravelPlanUpdateRequestSchema } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/schemas/TravelPlanUpdateRequestSchema'
-import { MapRepositoryError } from '~/framework/error/MapRepositoryError'
+import { RepositoryErrorTranslation } from '~/framework/error/RepositoryErrorTranslation'
 import { HttpApiClient } from '~/support/Http/HttpApiClient'
 import { HttpMethod } from '~/support/Http/HttpMethod'
 import { TravelPlanCreateRequestSchema } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/schemas/TravelPlanCreateRequestSchema'
@@ -33,7 +33,7 @@ export class TravelPlanHttpApi implements TravelPlanRepository {
   /**
    * 一覧を transport boundary で全要素検証し、Domain の複数値へ変換する。
    */
-  @MapRepositoryError(TravelPlanRepositoryError.from)
+  @RepositoryErrorTranslation(TravelPlanRepositoryError.from)
   public async list(): Promise<readonly TravelPlan[]> {
     const response = await this.httpClient.request('/api/travel-plans', {
       method:         HttpMethod.Get,
@@ -45,7 +45,7 @@ export class TravelPlanHttpApi implements TravelPlanRepository {
   /**
    * ID を指定せず作成する。Server が発行した ID を含む response を Domain として返す。
    */
-  @MapRepositoryError(TravelPlanRepositoryError.from)
+  @RepositoryErrorTranslation(TravelPlanRepositoryError.from)
   public async create(content: TravelPlanContent, placeIdsToVisit: readonly PlaceId[]): Promise<TravelPlan> {
     const response = await this.httpClient.request('/api/travel-plans', {
       body:           TravelPlanMapper.toCreateRequest(content, placeIdsToVisit),
@@ -59,7 +59,7 @@ export class TravelPlanHttpApi implements TravelPlanRepository {
   /**
    * 検証済み response を Domain value に復元する。
    */
-  @MapRepositoryError(TravelPlanRepositoryError.from)
+  @RepositoryErrorTranslation(TravelPlanRepositoryError.from)
   public async find(id: TravelPlanId): Promise<TravelPlanWithPlaces> {
     const response = await this.httpClient.request(
         this.pathFor(id), {
@@ -73,7 +73,7 @@ export class TravelPlanHttpApi implements TravelPlanRepository {
   /**
    * Domain title を request DTO 候補に写し、通信直前の schema parse を Client に委ねる。
    */
-  @MapRepositoryError(TravelPlanRepositoryError.from)
+  @RepositoryErrorTranslation(TravelPlanRepositoryError.from)
   public async rename(id: TravelPlanId, title: TravelPlanTitle): Promise<TravelPlan> {
     const request = TravelPlanMapper.toRenameRequest(title)
 
@@ -93,7 +93,7 @@ export class TravelPlanHttpApi implements TravelPlanRepository {
    * description の省略 / undefined も Mapper が明示 null にし、既存の説明を消去する。
    * parse timing は HttpApiClient が所有する。
    */
-  @MapRepositoryError(TravelPlanRepositoryError.from)
+  @RepositoryErrorTranslation(TravelPlanRepositoryError.from)
   public async update(
       id: TravelPlanId,
       content: TravelPlanContent,

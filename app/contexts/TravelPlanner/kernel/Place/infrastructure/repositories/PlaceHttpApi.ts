@@ -1,4 +1,4 @@
-import { MapRepositoryError } from '~/framework/error/MapRepositoryError'
+import { RepositoryErrorTranslation } from '~/framework/error/RepositoryErrorTranslation'
 import type { Place } from '../../domain/entities/Place'
 import type { PlaceRepository } from '../../domain/repositories/PlaceRepository'
 import { PlaceRepositoryError } from '../errors/PlaceRepositoryError'
@@ -15,7 +15,7 @@ export class PlaceHttpApi implements PlaceRepository {
 
   public constructor(private readonly httpClient: HttpApiClient) {}
 
-  @MapRepositoryError(PlaceRepositoryError.from)
+  @RepositoryErrorTranslation(PlaceRepositoryError.from)
   public async list(): Promise<readonly Place[]> {
 
     const response = await this.httpClient.request(

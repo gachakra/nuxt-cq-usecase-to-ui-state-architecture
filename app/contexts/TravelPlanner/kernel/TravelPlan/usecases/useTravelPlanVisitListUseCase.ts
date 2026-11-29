@@ -1,4 +1,4 @@
-import { MapUseCaseError } from '~/framework/error/MapUseCaseError'
+import { UseCaseErrorTranslation } from '~/framework/error/UseCaseErrorTranslation'
 import type { TravelPlanVisit } from '../domain/TravelPlanVisit'
 import type { TravelPlanId } from '../domain/ids/TravelPlanId'
 import type { TravelPlanVisitRepository } from '../domain/repositories/TravelPlanVisitRepository'
@@ -15,7 +15,7 @@ class TravelPlanVisitListUseCase implements QueryUseCase<TravelPlanId, readonly 
 
   public constructor(private readonly repository: TravelPlanVisitRepository) {}
 
-  @MapUseCaseError(TravelPlanVisitListUseCaseError.from)
+  @UseCaseErrorTranslation(TravelPlanVisitListUseCaseError.from)
   public async execute(planId: TravelPlanId): Promise<readonly TravelPlanVisit[]> {
     return await this.repository.list(planId)
   }

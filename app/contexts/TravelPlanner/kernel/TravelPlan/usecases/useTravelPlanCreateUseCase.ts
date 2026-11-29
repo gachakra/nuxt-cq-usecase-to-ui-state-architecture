@@ -1,4 +1,4 @@
-import { MapUseCaseError } from '~/framework/error/MapUseCaseError'
+import { UseCaseErrorTranslation } from '~/framework/error/UseCaseErrorTranslation'
 import { TravelPlan } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlan'
 import type { TravelPlanRepository } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/repositories/TravelPlanRepository'
 import { TravelPlanTitle } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/value-objects/TravelPlanTitle'
@@ -20,7 +20,7 @@ class TravelPlanCreateUseCase implements CommandUseCase<[input: TravelPlanInput]
    * Form を迂回する caller にも Application 入力契約を適用し、原因を保った Error に変換する。
    * Server の authoritative 検証を代替せず、Vue / Transport Schema には依存しない。
    */
-  @MapUseCaseError(TravelPlanCreateUseCaseError.from)
+  @UseCaseErrorTranslation(TravelPlanCreateUseCaseError.from)
   public async execute(input: TravelPlanInput): Promise<TravelPlan> {
     const { placeIdsToVisit, ...content } = input
 

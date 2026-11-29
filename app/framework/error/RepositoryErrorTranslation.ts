@@ -1,5 +1,5 @@
 import type { RepositoryError } from '~/framework/error/RepositoryError'
-import { MapError } from '~/framework/error/internal/MapError'
+import { ErrorTranslation } from '~/framework/error/internal/ErrorTranslation'
 
 /**
  * Repository adapter methodで捕捉したtechnical failureを、Concrete RepositoryErrorへ変換する。
@@ -10,6 +10,6 @@ import { MapError } from '~/framework/error/internal/MapError'
  *
  * 標準Method Decoratorを使用し、下位のoriginal cause・traceIdはConcrete Errorへ委譲する。
  */
-export function MapRepositoryError(convert: (error: unknown) => RepositoryError) {
-  return MapError(convert)
+export function RepositoryErrorTranslation(convert: (error: unknown) => RepositoryError) {
+  return ErrorTranslation(convert)
 }

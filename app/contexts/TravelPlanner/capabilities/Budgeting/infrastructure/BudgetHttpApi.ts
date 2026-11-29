@@ -1,5 +1,5 @@
-import { MapRepositoryError } from '~/framework/error/MapRepositoryError'
-import { MapReadPortError } from '~/framework/error/MapReadPortError'
+import { RepositoryErrorTranslation } from '~/framework/error/RepositoryErrorTranslation'
+import { ReadPortErrorTranslation } from '~/framework/error/ReadPortErrorTranslation'
 import type { BudgetSetting } from '~/contexts/TravelPlanner/capabilities/Budgeting/domain/BudgetSetting'
 import type { BudgetSettingRepository } from '~/contexts/TravelPlanner/capabilities/Budgeting/domain/repositories/BudgetSettingRepository'
 import type { BudgetOverview } from '~/contexts/TravelPlanner/capabilities/Budgeting/usecases/outputs/BudgetOverview'
@@ -27,7 +27,7 @@ export class BudgetHttpApi implements BudgetSettingRepository, BudgetQuery {
   public constructor(private readonly client: HttpApiClient) {}
 
   /** 上限なしと Plan 不在を区別し、応答を Schema / Mapper / Plan identity の順に検証する。 */
-  @MapRepositoryError(BudgetSettingRepositoryError.from)
+  @RepositoryErrorTranslation(BudgetSettingRepositoryError.from)
   public async find(planId: TravelPlanId): Promise<BudgetSetting> {
 
     const response = await this.client.request(
@@ -48,7 +48,7 @@ export class BudgetHttpApi implements BudgetSettingRepository, BudgetQuery {
   }
 
   /** undefined は明示解除。保存応答も取得と同じ boundary で検証する。 */
-  @MapRepositoryError(BudgetSettingRepositoryError.from)
+  @RepositoryErrorTranslation(BudgetSettingRepositoryError.from)
   public async setLimit(planId: TravelPlanId, limit: Money | undefined): Promise<BudgetSetting> {
 
     const response = await this.client.request(
@@ -71,7 +71,7 @@ export class BudgetHttpApi implements BudgetSettingRepository, BudgetQuery {
   }
 
   /** 一つの Server snapshot を Application Output へ変換し、複合取得固有の失敗を保持する。 */
-  @MapReadPortError(BudgetQueryError.from)
+  @ReadPortErrorTranslation(BudgetQueryError.from)
   public async findOverview(planId: TravelPlanId): Promise<BudgetOverview> {
 
     const response = await this.client.request(

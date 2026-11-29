@@ -1,4 +1,4 @@
-import { MapUseCaseError } from '~/framework/error/MapUseCaseError'
+import { UseCaseErrorTranslation } from '~/framework/error/UseCaseErrorTranslation'
 import type { TravelPlan } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlan'
 import type { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
 import type { TravelPlanRepository } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/repositories/TravelPlanRepository'
@@ -24,7 +24,7 @@ class TravelPlanRenameUseCase implements CommandUseCase<
    *
    * @throws TravelPlanRenameUseCaseError input が不正、または永続化に失敗した場合。
    */
-  @MapUseCaseError(TravelPlanRenameUseCaseError.from)
+  @UseCaseErrorTranslation(TravelPlanRenameUseCaseError.from)
   public async execute(planId: TravelPlanId, title: string): Promise<TravelPlan> {
     const parsedTitle = TravelPlanTitle.parse(title)
 
