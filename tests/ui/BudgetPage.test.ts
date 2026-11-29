@@ -13,7 +13,6 @@ import { PlaceId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/PlaceI
 import { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
 import { TravelPlanVisitId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanVisitId'
 import { TravelPlanTitle } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/value-objects/TravelPlanTitle'
-import { TravelPlanStatus } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/enums/TravelPlanStatus'
 import { Money } from '~/contexts/TravelPlanner/shared/domain/Money'
 import { Loggers } from '~/support/Logging/Loggers'
 import BudgetPage from '~/ui/pages/travel-plans/[id]/budget.vue'
@@ -125,7 +124,6 @@ beforeEach(() => {
       destinationRegionIds: [RegionId.Kansai],
       startDate:   '2026-11-01',
       endDate:     '2026-11-03',
-      status:      TravelPlanStatus.Draft,
       highlights:  [],
       visits:      [{ id: visitId, travelPlanId: planId, placeId, place }],
     },

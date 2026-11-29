@@ -135,7 +135,7 @@ describe('UUID v7 Create / List の実 HTTP Vertical Slice', () => {
     const created = await createUseCase.execute(values)
     expect(TravelPlanId.isValid(created.id)).toBe(true)
     expect(Object.values(TravelPlanDemoIds)).not.toContain(created.id)
-    expect(created.status).toBe('draft')
+    expect(created).not.toHaveProperty('status')
     expect(created.destinationRegionIds).toEqual(body.destination_region_ids)
     expect(Object.hasOwn(created, 'description')).toBe(Object.hasOwn(description, 'description'))
     expect(created.description).toBe(values.description)
@@ -165,6 +165,9 @@ describe('UUID v7 Create / List の実 HTTP Vertical Slice', () => {
   it.each([
     {}, { ...body, plan_title: '' }, { ...body, plan_title: ' ' }, { ...body, plan_title: '旅'.repeat(81) },
     { ...body, destination_region_ids: [] }, { ...body, start_date: '2027-02-30' },
+    { ...body, end_date: undefined }, { ...body, end_date: '' },
+    { ...body, start_date: undefined, end_date: null }, { ...body, start_date: '2027-02-30', end_date: null },
+    { ...body, start_date: '0000-02-29', end_date: null },
     { ...body, end_date: '2026-01-01' }, { ...body, highlights: null }, { ...body, highlights: [''] },
     { ...body, description: 1 }, { ...body, id: TravelPlanDemoIds.Naoshima }, { ...body, status: 'ready' },
   ])('不正 POST %j は422で拒否し、ID を発行・保存しない', async (invalidBody) => {
@@ -185,6 +188,7 @@ describe('UUID v7 Create / List の実 HTTP Vertical Slice', () => {
   it.each([
     { ...input, title: ' ' }, { ...input, destinationRegionIds: [] },
     { ...input, endDate: '2026-01-01' }, { ...input, highlights: [''] },
+    { ...input, startDate: '', endDate: undefined },
   ])('Application 入力 %j の不正は保存せず UseCaseError へ変換する', async (invalidInput) => {
     const count = TravelPlanStore.list().length
     await expect(createUseCase.execute(invalidInput)).rejects.toMatchObject({ name: 'TravelPlanCreateUseCaseError' })

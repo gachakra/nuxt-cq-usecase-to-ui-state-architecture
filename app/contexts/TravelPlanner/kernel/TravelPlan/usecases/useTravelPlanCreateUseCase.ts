@@ -28,9 +28,11 @@ class TravelPlanCreateUseCase implements CommandUseCase<[input: TravelPlanInput]
     TravelPlan.assertValidDestinationRegions(content.destinationRegionIds)
     TravelPlan.assertValidVisitPlaces(placeIdsToVisit)
 
+    const hasInvalidEndDate = input.endDate !== undefined
+        && (!DateTimes.isValidYmd(input.endDate) || input.startDate > input.endDate)
+
     if (!DateTimes.isValidYmd(input.startDate)
-        || !DateTimes.isValidYmd(input.endDate)
-        || input.startDate > input.endDate
+        || hasInvalidEndDate
         || input.highlights.some(value => value.length === 0)) {
       throw new TypeError('Invalid travel plan creation information.')
     }

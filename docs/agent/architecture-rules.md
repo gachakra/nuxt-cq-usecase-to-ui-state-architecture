@@ -200,7 +200,6 @@ interface TravelPlanVisit {
 }
 type TravelPlan = TravelPlanContent & {
   readonly id: TravelPlanId
-  readonly status: TravelPlanStatus
   readonly visits: readonly TravelPlanVisit[]
 }
 interface TravelPlanInput {
@@ -215,6 +214,7 @@ interface TravelPlanUpdateInput {
 
 - Place Kernel は固定9エリアの Region と、所在地の `regionId` を持つ Spot（`Place`）を所有する。Destination は選択順の1〜9件の重複しない Region ID、Visit は Spot ID。Destination による Spot の絞り込みは保存条件にしない。
 - `TravelPlanContent` は6基本情報を維持。`TravelPlan` が一つのプランの全訪問予定を所有。`TravelPlanVisit` を独立 Aggregate / Capability としない。PR #66 の identity は Server 発行 UUID v7 の `TravelPlanVisitId`。同一 Plan の重複 Place 禁止は維持し、重複 Visit ID も拒否する。
+- 出発日は必須、帰着日は未定で登録・編集できる。Domain / Application は必須キーの `endDate: string | undefined`、HTTP / Store は必須キーの `end_date: string | null` を使用する。予定期間の状態は TravelPlan の Temporal Concept が明示された基準日から導出し、保存済みの属性として保持しない。
 - `TravelPlan.create(values: TravelPlan)` が各 Visit の親 ID 一致と、現 identity に限る同一 Place 重複禁止を検査して defensive copy。重複禁止は複数回訪問を将来永久禁止する規則ではない。raw title は UseCase 側で `TravelPlanTitle.parse(input.title)` を呼び出せる。
 - Create Input は `placeIdsToVisit`、Update Input は `visits` を持つ。Create 時に Plan / Visit ID は不要。Create UI でも Visit を選べる。Create / Edit は **各一 Command・HTTP Request・Server-side 一保存単位**。全体 Update は Visit の置換後全リストを送り、空配列は全削除。既存 Visit は明示 ID で保持し、削除 ID の復活・別 Plan / Place への転用・Place からの暗黙照合は禁止する。title-only PATCH の意味は維持する。
 - Detail の Visit Add / Remove は個別 Command / POST / VisitId を指定する DELETE で即時反映する。個別保存が可能なことは別 Aggregate という意味ではない。Client の Content PUT + Visit API 連続送信を「一括保存」にしない。
@@ -577,7 +577,7 @@ Generic `Repository<Entity, Id>` 等へ Domain semantics を押し込めない�
 
 現在の `TravelPlanChanges` は `Partial<Omit<TravelPlan, 'id'>>` として、ID 以外の変更候補の値型を表す。
 適用 operation / 変更権限 / runtime validation / 省略・undefined の適用方法は利用側の契約であり、この型だけでは保証しない。
-status を含むため、Repository の Content 更新や HTTP PATCH の入力へ直接流用しない。
+全置換と部分変更の適用規則を持たないため、Repository の Content 更新や HTTP PATCH の入力へ直接流用しない。
 本番の具体的な用途がない Domain の汎用部分更新 operation は、参考例だけのために先回りで追加しない。
 
 TravelPlan Repository は Create と既存 Content 全体の Update を分離する。

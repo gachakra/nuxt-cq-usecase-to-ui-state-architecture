@@ -145,6 +145,8 @@ options
 ```text
 data
 error
+uiError
+uiErrorMessage
 status
 hasData
 isIdle
@@ -364,6 +366,8 @@ Command は 呼び出し自体に意味がある 操作単位の ライフサイ
 ```text
 data
 error
+uiError
+uiErrorMessage
 status
 isIdle
 isError
@@ -468,6 +472,21 @@ CommandExecution A
 `clear()` で sequence を再利用しない。異なる Execution instance 間では同じ numeric ID が存在し得る。
 
 具体的な UI 要件 がない限り 公開 completion / watcher / execute return へ露出させない。
+
+## UI-facing Error Projection（Query / Command共通）
+
+両 Execution は、既存の `error` と `isError` から **read-only `ComputedRef`** として
+`uiError: ComputedRef<UiError | undefined>` /
+`uiErrorMessage: ComputedRef<string | undefined>` を公開する。
+
+- `uiError` は `isError.value === true` かつ `error.value !== undefined` のときだけ `UiError.from(error.value)` とする。その他は `undefined`。
+- `uiErrorMessage` は `uiError.value?.userMessage`。元の `error` や `status` に別Refの履歴を作らず、`clear()` / retry用の独自policyを持たない。
+- QueryはNuxt AsyncDataのError normalization / hydrationをそのまま扱い、前回のError Refが残っていてもrefresh pending中は表示しない。Error更新後にstatusが遷移する更新順序を変えない。
+- Commandは個別invocationのerror snapshotが残ったままaggregate pendingになり得る。その間は投影を表示せず、個別failureごとのToast等は従来どおり`watchCommandExecution.onFailure`で扱う。
+- Query/Commandとも、元のError instanceとcause chainを保持し、browser payloadへinternal Errorのmessage/stack/causeを新たに公開しない。
+- このProjectionは現在のError lifecycleに対応する**宣言的な表示値**であり、独立した寿命を持つToastやForm validationを置き換えない。
+
+`isReady` / `isRefetching` 等の新しいState Predicate、CommandへのQuery固有`hasData`、汎用`hasError`はこの追加に含めない。
 
 ## State-driven UI（状態駆動UI）
 

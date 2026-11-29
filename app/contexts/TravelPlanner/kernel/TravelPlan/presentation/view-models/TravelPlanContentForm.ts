@@ -11,8 +11,8 @@ import type { TravelPlanUpdateInput } from '../../usecases/dto/TravelPlanUpdateI
 /**
  * Create / Edit がそれぞれ local に所有する、6つの基本項目と訪問予定の未保存入力。
  * Domain Content に Visit を含める意味ではなく、画面の一括保存範囲を表す。
- * Plan ID / status は持たず、既存 Visit ID は選択ごとに保持し、Transport DTO / Domain Content / persisted Draft ではない。
- * description は source の absence / undefined にかかわらず入力欄として構築する。
+ * 既存 Visit ID は選択ごとに保持し、Transport DTO / Domain Content / persisted Draft とは独立する。
+ * endDate と description は値が未定でも空文字の入力欄として構築する。
  */
 export interface TravelPlanContentForm {
 
@@ -76,7 +76,7 @@ export const TravelPlanContentForm = {
       title:                plan.title,
       destinationRegionIds: [...plan.destinationRegionIds],
       startDate:            plan.startDate,
-      endDate:              plan.endDate,
+      endDate:              plan.endDate ?? '',
       description:          plan.description ?? '',
       highlights:           [...plan.highlights],
       visits:               plan.visits.map(visit => ({ id: visit.id, placeId: visit.placeId })),
@@ -117,7 +117,7 @@ export const TravelPlanContentForm = {
   },
 
   /**
-   * 画面の保存は全編集項目を対象にする。description の空入力だけは内部の値なしに写す。
+   * 画面の保存は全編集項目を対象にする。帰着日と description の空入力は内部の値なしに写す。
    * 空入力を対象外とはせず、own property を必ず作る。whitespace は一律 trim しない。
    */
   toUpdateInput(form: TravelPlanContentForm): TravelPlanUpdateInput {
@@ -134,7 +134,7 @@ export const TravelPlanContentForm = {
       title:                form.title,
       destinationRegionIds: [...form.destinationRegionIds],
       startDate:            form.startDate,
-      endDate:              form.endDate,
+      endDate:              Strings.toUndefinedIfEmpty(form.endDate),
       description:          Strings.toUndefinedIfEmpty(form.description),
       highlights:           [...form.highlights],
       placeIdsToVisit:      form.visits.map(visit => visit.placeId),

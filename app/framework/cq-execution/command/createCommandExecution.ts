@@ -8,6 +8,7 @@ import type { CommandExecutionWatcher } from '~/framework/cq-execution/command/w
 import { ExecutionStatus } from '~/framework/cq-execution/shared/ExecutionStatus'
 import { ExecutionLogger } from '~/framework/cq-execution/shared/ExecutionLogger'
 import type { CommandUseCase } from '~/framework/cq-execution/usecases/CommandUseCase'
+import { UiError } from '~/framework/error/UiError'
 
 /**
  * UIに公開する件数 / data / error / statusの一時点をまとめて保持する。
@@ -73,6 +74,17 @@ export function createCommandExecution<Inputs extends unknown[], Output>(
   const isIdle = computed(() => status.value === ExecutionStatus.Idle)
   const isPending = computed(() => status.value === ExecutionStatus.Pending)
   const isSuccess = computed(() => status.value === ExecutionStatus.Success)
+
+  // 直近のError snapshotではなくaggregate lifecycleでgateする。
+  // pending中の個別failureは既存completion watcherが通知する。
+  const uiError = computed(() => {
+    if (!isError.value) {
+      return undefined
+    }
+    const failure = error.value
+    return failure === undefined ? undefined : UiError.from(failure)
+  })
+  const uiErrorMessage = computed(() => uiError.value?.userMessage)
 
   /**
    * 1回のCommand実行を開始し、その呼び出し自身の結果を返す。
@@ -202,6 +214,8 @@ export function createCommandExecution<Inputs extends unknown[], Output>(
     completion,
     data,
     error,
+    uiError,
+    uiErrorMessage,
     execute,
     isError,
     isIdle,

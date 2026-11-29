@@ -10,7 +10,7 @@ import { TravelPlanPlaceNotFoundError } from '../../contexts/TravelPlanner/persi
 
 /**
  * 入力を完全に検証した後だけ ID を発行・保存する。invalid POST は Map を変更しない。
- * id / status は client に指定させず、発行済み ID を持つ作成結果を201で返す。
+ * 発行した ID と保存済みの帰着日（未定の場合は null）を持つ作成結果を201で返す。
  */
 export default defineEventHandler(async (event) => {
   assertTravelPlanCollectionPath(event)
