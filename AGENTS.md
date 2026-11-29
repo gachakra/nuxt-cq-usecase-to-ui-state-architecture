@@ -23,7 +23,7 @@
 
 **通常の実装・修正の開始／中断後の再開前は、Coordinator / Developer / 実装を行うDesignerが各自の実際のCheckoutで `docs/agent/codex-orchestration.md` のCheckout Preflightを確認・適用する。** **実装開始・再開時の指定フォーマットとタイトル対応状況のユーザー向け報告はCoordinatorが担当**する。配下のDeveloper / 実装Designerは自身のCheckoutを実測し、Branch / HEAD・未コミット変更・同期状態・別Worktreeの作業先等をCoordinatorへ必要な範囲で共有するが、**サブエージェントごとのユーザー向け定型報告は不要**とする。Coordinatorを介さない独立実装セッションは本人が報告する。固定SHAの独立Review等の例外と既存Role別のGitHub操作権限を維持する。
 
-**チャットタイトル（全Role共通）:** `[Coord]` / `[Dev]` / `[Rev]` / `[Des]` / `[Ana]` / `[Arch]` と対象PR番号・短いTask名を基本とする。複数PRは番号を追記する。利用Clientにタイトル変更機能がある場合のみ適用し、ユーザーが設定したタイトルを勝手に上書きしない。詳細・例外は `docs/agent/codex-orchestration.md`。
+**チャットタイトル（全Role共通）:** `[Coord]` / `[Dev]` / `[Rev]` / `[Des]` / `[Ana]` / `[Arch]` と対象PR番号・短いTask名を基本とする。同一Sessionで新たなPRを担当する場合は、完了・Merge済みの番号も保持し、重複なく担当開始順に追記する。ユーザーの明示指示なく既存番号を削除・置換しない。利用Clientにタイトル変更機能がある場合のみ適用し、ユーザーが設定したタイトルを勝手に上書きしない。詳細・例外は `docs/agent/codex-orchestration.md`。
 
 **GitHubへの情報掲載（全Role共通）:** ユーザーへの実行Session内でのWorktree絶対パス等の報告と、GitHubに保存するCode / Document / Commit / PR / Review / Comment / Report / Artifactは異なる情報境界。認証情報・Raw Sessionログは掲載せず、個人環境の絶対パス、Session ID、ローカルログの実パス等も公開内容に混入させない。GitHub側では相対パス・匿名ラベル・非機密なSHA等で説明し、各Agentが送信前に内容を確認する。Repositoryが現在Privateでもこの規則を適用する。詳細と役割別の確認責務は`docs/agent/github-operations.md`を参照する。
 
