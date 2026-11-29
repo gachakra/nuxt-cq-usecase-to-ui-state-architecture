@@ -10,14 +10,14 @@ import type { CommandUseCase } from '~/framework/cq-execution/usecases/CommandUs
  */
 class CostEstimateRemoveUseCase implements CommandUseCase<[id: CostEstimateId], void> {
 
-  public constructor(private readonly dependency: CostEstimateRepository) {}
+  public constructor(private readonly repository: CostEstimateRepository) {}
 
   @UseCaseErrorTranslation(CostEstimateRemoveUseCaseError.from)
   public async execute(id: CostEstimateId): Promise<void> {
 
     CostEstimateId.parse(id)
 
-    return await this.dependency.remove(id)
+    return await this.repository.remove(id)
   }
 }
 

@@ -24,13 +24,13 @@ import { HttpMethod } from '~/support/Http/HttpMethod'
  */
 export class BudgetHttpApi implements BudgetSettingRepository, BudgetQuery {
 
-  public constructor(private readonly client: HttpApiClient) {}
+  public constructor(private readonly apiClient: HttpApiClient) {}
 
   /** 上限なしと Plan 不在を区別し、応答を Schema / Mapper / Plan identity の順に検証する。 */
   @RepositoryErrorTranslation(BudgetSettingRepositoryError.from)
   public async find(planId: TravelPlanId): Promise<BudgetSetting> {
 
-    const response = await this.client.request(
+    const response = await this.apiClient.request(
         `/api/travel-plans/${encodeURIComponent(planId)}/budget/limit`, {
           method:         HttpMethod.Get,
           responseSchema: BudgetSettingResponseSchema,
@@ -51,7 +51,7 @@ export class BudgetHttpApi implements BudgetSettingRepository, BudgetQuery {
   @RepositoryErrorTranslation(BudgetSettingRepositoryError.from)
   public async setLimit(planId: TravelPlanId, limit: Money | undefined): Promise<BudgetSetting> {
 
-    const response = await this.client.request(
+    const response = await this.apiClient.request(
         `/api/travel-plans/${encodeURIComponent(planId)}/budget/limit`, {
           method:         HttpMethod.Put,
           body:           { limit: limit === undefined ? null : { value: limit.amount, currency: limit.currency } },
@@ -74,7 +74,7 @@ export class BudgetHttpApi implements BudgetSettingRepository, BudgetQuery {
   @ReadPortErrorTranslation(BudgetQueryError.from)
   public async findOverview(planId: TravelPlanId): Promise<BudgetOverview> {
 
-    const response = await this.client.request(
+    const response = await this.apiClient.request(
         `/api/travel-plans/${encodeURIComponent(planId)}/budget`, {
           method:         HttpMethod.Get,
           responseSchema: BudgetOverviewResponseSchema,

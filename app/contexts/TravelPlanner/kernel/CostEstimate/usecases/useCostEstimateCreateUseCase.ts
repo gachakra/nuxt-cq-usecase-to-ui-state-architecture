@@ -15,7 +15,7 @@ import type { CommandUseCase } from '~/framework/cq-execution/usecases/CommandUs
  */
 class CostEstimateCreateUseCase implements CommandUseCase<[input: CostEstimateInput], CostEstimate> {
 
-  public constructor(private readonly dependency: CostEstimateRepository) {}
+  public constructor(private readonly repository: CostEstimateRepository) {}
 
   @UseCaseErrorTranslation(CostEstimateCreateUseCaseError.from)
   public async execute(input: CostEstimateInput): Promise<CostEstimate> {
@@ -33,7 +33,7 @@ class CostEstimateCreateUseCase implements CommandUseCase<[input: CostEstimateIn
             : { visitId: TravelPlanVisitId.parse(input.visitId) }),
     }
 
-    return await this.dependency.create(validated)
+    return await this.repository.create(validated)
   }
 }
 

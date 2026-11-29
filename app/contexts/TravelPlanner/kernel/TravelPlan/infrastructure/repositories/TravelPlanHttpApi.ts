@@ -28,14 +28,14 @@ import type { PlaceId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/P
  */
 export class TravelPlanHttpApi implements TravelPlanRepository {
 
-  public constructor(private readonly httpClient: HttpApiClient) {}
+  public constructor(private readonly apiClient: HttpApiClient) {}
 
   /**
    * 一覧を transport boundary で全要素検証し、Domain の複数値へ変換する。
    */
   @RepositoryErrorTranslation(TravelPlanRepositoryError.from)
   public async list(): Promise<readonly TravelPlan[]> {
-    const response = await this.httpClient.request('/api/travel-plans', {
+    const response = await this.apiClient.request('/api/travel-plans', {
       method:         HttpMethod.Get,
       responseSchema: TravelPlanListResponseSchema,
     })
@@ -47,7 +47,7 @@ export class TravelPlanHttpApi implements TravelPlanRepository {
    */
   @RepositoryErrorTranslation(TravelPlanRepositoryError.from)
   public async create(content: TravelPlanContent, placeIdsToVisit: readonly PlaceId[]): Promise<TravelPlan> {
-    const response = await this.httpClient.request('/api/travel-plans', {
+    const response = await this.apiClient.request('/api/travel-plans', {
       body:           TravelPlanMapper.toCreateRequest(content, placeIdsToVisit),
       method:         HttpMethod.Post,
       requestSchema:  TravelPlanCreateRequestSchema,
@@ -61,7 +61,7 @@ export class TravelPlanHttpApi implements TravelPlanRepository {
    */
   @RepositoryErrorTranslation(TravelPlanRepositoryError.from)
   public async find(id: TravelPlanId): Promise<TravelPlanWithPlaces> {
-    const response = await this.httpClient.request(
+    const response = await this.apiClient.request(
         this.pathFor(id), {
           method:         HttpMethod.Get,
           responseSchema: TravelPlanFindResponseSchema,
@@ -77,7 +77,7 @@ export class TravelPlanHttpApi implements TravelPlanRepository {
   public async rename(id: TravelPlanId, title: TravelPlanTitle): Promise<TravelPlan> {
     const request = TravelPlanMapper.toRenameRequest(title)
 
-    const response = await this.httpClient.request(
+    const response = await this.apiClient.request(
         this.pathFor(id), {
           body:           request,
           method:         HttpMethod.Patch,
@@ -101,7 +101,7 @@ export class TravelPlanHttpApi implements TravelPlanRepository {
   ): Promise<TravelPlan> {
     const request = TravelPlanMapper.toUpdateRequest(content, visits)
 
-    const response = await this.httpClient.request(
+    const response = await this.apiClient.request(
         this.pathFor(id), {
           body:           request,
           method:         HttpMethod.Put,

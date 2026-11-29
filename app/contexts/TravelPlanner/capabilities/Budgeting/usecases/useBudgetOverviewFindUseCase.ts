@@ -11,14 +11,14 @@ import type { QueryUseCase } from '~/framework/cq-execution/usecases/QueryUseCas
  */
 class BudgetOverviewFindUseCase implements QueryUseCase<TravelPlanId, BudgetOverview> {
 
-  public constructor(private readonly dependency: BudgetQuery) {}
+  public constructor(private readonly budgetQuery: BudgetQuery) {}
 
   @UseCaseErrorTranslation(BudgetOverviewFindUseCaseError.from)
   public async execute(planId: TravelPlanId): Promise<BudgetOverview> {
 
     TravelPlanId.parse(planId)
 
-    return await this.dependency.findOverview(planId)
+    return await this.budgetQuery.findOverview(planId)
   }
 }
 

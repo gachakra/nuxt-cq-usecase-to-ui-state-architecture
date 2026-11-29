@@ -20,7 +20,7 @@ class CostEstimateUpdateUseCase implements CommandUseCase<[
     CostEstimate
 > {
 
-  public constructor(private readonly dependency: CostEstimateRepository) {}
+  public constructor(private readonly repository: CostEstimateRepository) {}
 
   @UseCaseErrorTranslation(CostEstimateUpdateUseCaseError.from)
   public async execute(id: CostEstimateId, changes: CostEstimateChanges): Promise<CostEstimate> {
@@ -47,7 +47,7 @@ class CostEstimateUpdateUseCase implements CommandUseCase<[
           : {}),
     }
 
-    return await this.dependency.update(id, validated)
+    return await this.repository.update(id, validated)
   }
 }
 

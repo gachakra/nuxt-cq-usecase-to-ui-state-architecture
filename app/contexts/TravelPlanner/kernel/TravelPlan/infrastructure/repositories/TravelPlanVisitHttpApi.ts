@@ -14,11 +14,11 @@ import { HttpMethod } from '~/support/Http/HttpMethod'
  */
 export class TravelPlanVisitHttpApi implements TravelPlanVisitRepository {
 
-  public constructor(private readonly httpClient: HttpApiClient) {}
+  public constructor(private readonly apiClient: HttpApiClient) {}
 
   @RepositoryErrorTranslation(TravelPlanVisitRepositoryError.from)
   public async list(planId: TravelPlanId): Promise<readonly TravelPlanVisit[]> {
-    const response = await this.httpClient.request(this.pathFor(planId), {
+    const response = await this.apiClient.request(this.pathFor(planId), {
       method:         HttpMethod.Get,
       responseSchema: TravelPlanVisitResponseSchema.array(),
     })
@@ -27,7 +27,7 @@ export class TravelPlanVisitHttpApi implements TravelPlanVisitRepository {
 
   @RepositoryErrorTranslation(TravelPlanVisitRepositoryError.from)
   public async add(planId: TravelPlanId, placeId: TravelPlanVisit['placeId']): Promise<TravelPlanVisit> {
-    const response = await this.httpClient.request(this.pathFor(planId), {
+    const response = await this.apiClient.request(this.pathFor(planId), {
       method:         HttpMethod.Post,
       body:           { place_id: placeId },
       requestSchema:  TravelPlanVisitAddRequestSchema,
@@ -44,7 +44,7 @@ export class TravelPlanVisitHttpApi implements TravelPlanVisitRepository {
    */
   @RepositoryErrorTranslation(TravelPlanVisitRepositoryError.from)
   public async remove(planId: TravelPlanId, visitId: TravelPlanVisit['id']): Promise<void> {
-    await this.httpClient.request(`${this.pathFor(planId)}/${encodeURIComponent(visitId)}`, {
+    await this.apiClient.request(`${this.pathFor(planId)}/${encodeURIComponent(visitId)}`, {
       method: HttpMethod.Delete,
     })
   }

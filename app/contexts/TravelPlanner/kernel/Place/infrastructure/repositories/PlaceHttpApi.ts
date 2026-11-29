@@ -13,12 +13,12 @@ import { HttpMethod } from '~/support/Http/HttpMethod'
  */
 export class PlaceHttpApi implements PlaceRepository {
 
-  public constructor(private readonly httpClient: HttpApiClient) {}
+  public constructor(private readonly apiClient: HttpApiClient) {}
 
   @RepositoryErrorTranslation(PlaceRepositoryError.from)
   public async list(): Promise<readonly Place[]> {
 
-    const response = await this.httpClient.request(
+    const response = await this.apiClient.request(
         '/api/places', {
           method:         HttpMethod.Get,
           responseSchema: PlaceResponseSchema.array(),
