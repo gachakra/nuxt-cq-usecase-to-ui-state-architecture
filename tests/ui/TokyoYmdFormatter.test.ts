@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { DateTimes } from '~/support/DateTime/DateTimes'
-import { TokyoYmdFormatter } from '~/ui/support/formatters/TokyoYmdFormatter'
+import { TokyoYmdFormatter } from '~/ui/support/date/formatters/TokyoYmdFormatter'
 
 describe('TokyoYmdFormatter', () => {
 

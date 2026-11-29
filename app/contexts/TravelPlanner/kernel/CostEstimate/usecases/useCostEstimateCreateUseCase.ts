@@ -1,3 +1,4 @@
+import { MapUseCaseError } from '~/framework/error/MapUseCaseError'
 import type { CostEstimate } from '../domain/entities/CostEstimate'
 import { CostEstimate as CostEstimateValue } from '../domain/entities/CostEstimate'
 import type { CostEstimateInput } from '../domain/CostEstimateInput'
@@ -16,23 +17,23 @@ class CostEstimateCreateUseCase implements CommandUseCase<[input: CostEstimateIn
 
   public constructor(private readonly dependency: CostEstimateRepository) {}
 
+  @MapUseCaseError(CostEstimateCreateUseCaseError.from)
   public async execute(input: CostEstimateInput): Promise<CostEstimate> {
-    try {
-      const validated = {
-        ...input,
-        planId: TravelPlanId.parse(input.planId),
-        name: CostEstimateValue.parseName(input.name),
-        amount: Money.create(
-              input.amount?.amount ?? NaN,
-              input.amount?.currency
-        ),
-        ...(input.visitId === undefined
-              ? {}
-              : { visitId: TravelPlanVisitId.parse(input.visitId) }),
-      }
-      return await this.dependency.create(validated)
+
+    const validated = {
+      ...input,
+      planId: TravelPlanId.parse(input.planId),
+      name: CostEstimateValue.parseName(input.name),
+      amount: Money.create(
+            input.amount?.amount ?? NaN,
+            input.amount?.currency
+      ),
+      ...(input.visitId === undefined
+            ? {}
+            : { visitId: TravelPlanVisitId.parse(input.visitId) }),
     }
-    catch (error) { throw CostEstimateCreateUseCaseError.from(error) }
+
+    return await this.dependency.create(validated)
   }
 }
 

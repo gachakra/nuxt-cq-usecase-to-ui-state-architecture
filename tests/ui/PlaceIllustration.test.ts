@@ -5,7 +5,6 @@ import { describe, expect, it } from 'vitest'
 import { PlaceId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/PlaceId'
 import { RegionId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/RegionId'
 import { TravelPlan } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlan'
-import { TravelPlanStatus } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/enums/TravelPlanStatus'
 import { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
 import { TravelPlanVisitId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanVisitId'
 import { TravelPlanTitle } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/value-objects/TravelPlanTitle'
@@ -35,7 +34,6 @@ function planWithVisits(...placeIds: PlaceId[]): TravelPlan {
     destinationRegionIds: [RegionId.Kansai, RegionId.Chugoku],
     startDate:            '2026-10-11',
     endDate:              '2026-10-14',
-    status:               TravelPlanStatus.Ready,
     highlights:           [],
     visits:               placeIds.map((placeId, index) => ({
       id:           TravelPlanVisitId.parse(`01a162e1-5b04-708d-b034-8f69ae65178${index}`),
@@ -74,7 +72,7 @@ describe('Spot と Plan Card の Illustration', () => {
     const kenrokuenId = seedId('004')
     const odori = seedId('005')
     const wrapper = mount(TravelPlanListCard, {
-      props:  { plan: planWithVisits(unassigned, kenrokuenId, odori) },
+      props:  { plan: planWithVisits(unassigned, kenrokuenId, odori), today: '2026-10-12' },
       global: { stubs: { RouterLink: { template: '<a><slot/></a>' } } },
     })
 

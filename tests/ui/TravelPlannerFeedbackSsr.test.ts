@@ -7,7 +7,6 @@ import type { Place } from '~/contexts/TravelPlanner/kernel/Place/domain/entitie
 import { PlaceId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/PlaceId'
 import { registerPlaceRepository } from '~/contexts/TravelPlanner/kernel/Place/providers/placeRepository'
 import { TravelPlan } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlan'
-import { TravelPlanStatus } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/enums/TravelPlanStatus'
 import { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
 import { TravelPlanTitle } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/value-objects/TravelPlanTitle'
 import { TravelPlanListUseCaseError } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/errors/TravelPlanListUseCaseError'
@@ -197,7 +196,6 @@ describe('Home の Query success SSR', () => {
       destinationRegionIds: [RegionId.Kansai],
       startDate,
       endDate,
-      status:      TravelPlanStatus.Ready,
       highlights:  [],
       visits:      [],
     }))

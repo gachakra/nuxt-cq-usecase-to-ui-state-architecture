@@ -1,3 +1,4 @@
+import { MapUseCaseError } from '~/framework/error/MapUseCaseError'
 import type { BudgetOverview } from './outputs/BudgetOverview'
 import { TravelPlanId } from '../../../kernel/TravelPlan/domain/ids/TravelPlanId'
 import type { BudgetQuery } from './queries/BudgetQuery'
@@ -12,12 +13,12 @@ class BudgetOverviewFindUseCase implements QueryUseCase<TravelPlanId, BudgetOver
 
   public constructor(private readonly dependency: BudgetQuery) {}
 
+  @MapUseCaseError(BudgetOverviewFindUseCaseError.from)
   public async execute(planId: TravelPlanId): Promise<BudgetOverview> {
-    try {
-      TravelPlanId.parse(planId)
-      return await this.dependency.findOverview(planId)
-    }
-    catch (error) { throw BudgetOverviewFindUseCaseError.from(error) }
+
+    TravelPlanId.parse(planId)
+
+    return await this.dependency.findOverview(planId)
   }
 }
 

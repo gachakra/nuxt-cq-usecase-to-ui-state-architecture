@@ -14,12 +14,15 @@ export const TravelPlanContentFormValidation = {
 
   /**
    * title は trim 後の長さ 1〜80、行き先は1件以上の重複しない既知の地域。
-   * 日付は実在性と開始日 <= 終了日を検証する。空の highlights は許可し、各要素は1文字以上。
+   * 出発日の実在性と、帰着日が入力された場合は実在性と日付順序を検証する。
+   * 空の highlights は許可し、各要素は1文字以上。
    * description は空文字・whitespace を含め許可し、title を含む入力値は書き換えない。
    */
   isValid(form: TravelPlanContentForm): boolean {
 
     const titleLength = form.title.trim().length
+    const hasValidReturnDate = form.endDate === ''
+        || (DateTimes.isValidYmd(form.endDate) && form.startDate <= form.endDate)
 
     return titleLength >= 1
         && titleLength <= 80
@@ -27,8 +30,7 @@ export const TravelPlanContentFormValidation = {
         && form.destinationRegionIds.every(RegionId.isValid)
         && new Set(form.destinationRegionIds).size === form.destinationRegionIds.length
         && DateTimes.isValidYmd(form.startDate)
-        && DateTimes.isValidYmd(form.endDate)
-        && form.startDate <= form.endDate
+        && hasValidReturnDate
         && form.highlights.every(highlight => highlight.length >= 1)
         && new Set(form.visits.map(visit => visit.placeId)).size === form.visits.length
   },

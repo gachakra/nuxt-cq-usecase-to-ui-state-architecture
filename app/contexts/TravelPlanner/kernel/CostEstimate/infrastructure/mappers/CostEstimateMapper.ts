@@ -15,6 +15,7 @@ import type { CostEstimateResponseSchema } from '../schemas/CostEstimateSchemas'
 export const CostEstimateMapper = {
 
   toDomain(response: z.infer<typeof CostEstimateResponseSchema>): CostEstimate {
+
     return CostEstimate.create({
       id:     CostEstimateId.parse(response.id),
       planId: TravelPlanId.parse(response.plan_id),
@@ -32,6 +33,7 @@ export const CostEstimateMapper = {
   },
 
   toCreateRequest(input: CostEstimateInput) {
+
     return {
       name:     input.name,
       amount:   {
@@ -41,7 +43,9 @@ export const CostEstimateMapper = {
       visit_id: input.visitId ?? null,
     }
   },
+
   toUpdateRequest(changes: CostEstimateChanges) {
+
     return {
       ...(Object.hasOwn(changes, 'name')
               ? { name: changes.name }

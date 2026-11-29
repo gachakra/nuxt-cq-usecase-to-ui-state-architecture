@@ -351,11 +351,10 @@ async function removeHighlight(index: number, event: MouseEvent): Promise<void> 
                        @change="orderDates">
               </div>
               <div class="field">
-                <label for="edit-end-date">帰着日</label>
+                <label for="edit-end-date">帰着日（任意）</label>
                 <input id="edit-end-date"
                        v-model="form.endDate"
                        type="date"
-                       required
                        @change="orderDates">
               </div>
             </div>

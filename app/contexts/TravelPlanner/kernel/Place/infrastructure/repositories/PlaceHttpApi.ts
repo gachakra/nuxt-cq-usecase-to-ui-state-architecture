@@ -1,3 +1,4 @@
+import { MapRepositoryError } from '~/framework/error/MapRepositoryError'
 import type { Place } from '../../domain/entities/Place'
 import type { PlaceRepository } from '../../domain/repositories/PlaceRepository'
 import { PlaceRepositoryError } from '../errors/PlaceRepositoryError'
@@ -14,16 +15,14 @@ export class PlaceHttpApi implements PlaceRepository {
 
   public constructor(private readonly httpClient: HttpApiClient) {}
 
+  @MapRepositoryError(PlaceRepositoryError.from)
   public async list(): Promise<readonly Place[]> {
-    try {
-      const response = await this.httpClient.request('/api/places', {
-        method:         HttpMethod.Get,
-        responseSchema: PlaceResponseSchema.array(),
-      })
-      return response.map(PlaceMapper.toDomain)
-    }
-    catch (error) {
-      throw PlaceRepositoryError.from(error)
-    }
+
+    const response = await this.httpClient.request(
+        '/api/places', {
+          method:         HttpMethod.Get,
+          responseSchema: PlaceResponseSchema.array(),
+        })
+    return response.map(PlaceMapper.toDomain)
   }
 }

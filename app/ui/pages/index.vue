@@ -3,6 +3,8 @@ import { useHead, useRouter } from '#imports'
 import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
+import type { TravelPlan } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlan'
+import { TravelPlanStatus } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/statuses/TravelPlanStatus'
 import { useTravelPlanStartFormState } from '~/contexts/TravelPlanner/kernel/TravelPlan/presentation/states/useTravelPlanStartFormState'
 import { useTravelPlanListUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanListUseCase'
 import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
@@ -43,7 +45,6 @@ const router = useRouter()
 
 /* ===== Inputs ===== */
 
-// 初回表示は SSR と hydration で同じ暦日を使う。SPA で再訪したときは取り直す。
 const today = useTodayYmd()
 
 
@@ -75,16 +76,29 @@ const plans = computed(() => previewQuery.data.value ?? [])
 
 const previewPlans = computed(() => {
 
-  const eligiblePlans = plans.value
-      .filter(plan => plan.endDate >= today)
+  const ongoingPlans: TravelPlan[] = []
+  const upcomingPlans: TravelPlan[] = []
 
-  // 旅行中は終了日が近い順。同じ終了日と開始前の順序は取得結果から引き継ぐ。
-  const ongoingPlans = eligiblePlans
-      .filter(plan => plan.startDate <= today)
-      .sort((left, right) => left.endDate.localeCompare(right.endDate))
+  for (const plan of plans.value) {
+    const status = TravelPlanStatus.Temporal.from(plan, today.value)
+    if (status === TravelPlanStatus.Temporal.Ongoing) {
+      ongoingPlans.push(plan)
+    }
+    else if (status === TravelPlanStatus.Temporal.Upcoming) {
+      upcomingPlans.push(plan)
+    }
+  }
 
-  const upcomingPlans = eligiblePlans
-      .filter(plan => plan.startDate > today)
+  // 確定済みは帰着日が近い順、その後に未定を置く。同順位は取得順を維持する。
+  ongoingPlans.sort((left, right) => {
+    if (left.endDate === undefined) {
+      return right.endDate === undefined ? 0 : 1
+    }
+    if (right.endDate === undefined) {
+      return -1
+    }
+    return left.endDate.localeCompare(right.endDate)
+  })
 
   return [...ongoingPlans, ...upcomingPlans].slice(0, HOME_PREVIEW_PLAN_LIMIT)
 })
@@ -196,7 +210,7 @@ async function retryPlans(): Promise<void> {
         <div role="status">
           <p v-if="isLoadingPlans" class="home-journey__status">旅行プランを読み込み中…</p>
           <p v-else-if="isPlanListEmpty" class="home-journey__status">旅行プランはまだありません。</p>
-          <p v-else-if="hasNoEligiblePlans" class="home-journey__status">旅行中またはこれから出発する旅行プランはありません。</p>
+          <p v-else-if="hasNoEligiblePlans" class="home-journey__status">予定期間中または出発前の旅行プランはありません。</p>
         </div>
         <div v-if="hasPlanLoadError" class="message message--error home-journey__error">
           <p role="alert">{{ previewQuery.uiErrorMessage.value ?? '旅行プランの読み込みに失敗しました。' }}</p>
@@ -213,6 +227,7 @@ async function retryPlans(): Promise<void> {
             <TravelPlanListCard v-for="plan in previewPlans"
                                 :key="plan.id"
                                 :plan="plan"
+                                :today="today"
                                 heading-level="h3"
             />
           </ul>

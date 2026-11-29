@@ -8,6 +8,7 @@ import { createQueryExecution } from '~/framework/cq-execution/query/createQuery
 import TravelPlanListCard from '~/ui/components/TravelPlanListCard.vue'
 import LoadingOverlay from '~/ui/parts/LoadingOverlay.vue'
 import RefreshButton from '~/ui/parts/RefreshButton.vue'
+import { useTodayYmd } from '~/ui/support/date/useTodayYmd'
 import { LoadingLabel } from '~/ui/support/feedback/LoadingLabel'
 import { Toast } from '~/ui/support/feedback/Toast'
 import { RouteName } from '~/ui/support/navigation/RouteName'
@@ -22,6 +23,11 @@ useHead({ title: '旅行プラン一覧 — Michi' })
 /* ===== Dependencies ===== */
 
 const toast = Toast.use()
+
+
+/* ===== Inputs ===== */
+
+const today = useTodayYmd()
 
 
 /* ===== Query Execution ===== */
@@ -104,7 +110,7 @@ async function refreshPlans(): Promise<void> {
           aria-label="旅行プラン"
           role="list"
       >
-        <TravelPlanListCard v-for="plan in plans" :key="plan.id" :plan="plan"/>
+        <TravelPlanListCard v-for="plan in plans" :key="plan.id" :plan="plan" :today="today"/>
       </ul>
     </section>
   </div>

@@ -1,3 +1,4 @@
+import { MapUseCaseError } from '~/framework/error/MapUseCaseError'
 import type { TravelPlan } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlan'
 import type { TravelPlanRepository } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/repositories/TravelPlanRepository'
 import { useTravelPlanRepository } from '~/contexts/TravelPlanner/kernel/TravelPlan/providers/travelPlanRepository'
@@ -14,13 +15,9 @@ class TravelPlanListUseCase implements QueryUseCase<void, readonly TravelPlan[]>
   /**
    * Repository の順序を保持して取得し、一覧の Application failure へ意味を変換する。
    */
+  @MapUseCaseError(TravelPlanListUseCaseError.from)
   public async execute(): Promise<readonly TravelPlan[]> {
-    try {
-      return await this.repository.list()
-    }
-    catch (error) {
-      throw TravelPlanListUseCaseError.from(error)
-    }
+    return await this.repository.list()
   }
 }
 

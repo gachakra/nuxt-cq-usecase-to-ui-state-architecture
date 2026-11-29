@@ -1,16 +1,14 @@
 import { TravelPlanDemoIds } from '../../../../shared/demo/TravelPlanDemoIds'
 import type { StoredTravelPlan } from '../persistence/StoredTravelPlan'
 import { StoredRegionId } from '../persistence/StoredRegionId'
-import { StoredTravelPlanStatus } from '../persistence/StoredTravelPlanStatus'
 
 /**
  * Prototype の固定5件。ID と値は再起動後も一定で、description の absence / null / 具体値、
- * 空の highlights と異なる status を含む。Store が clone して所有し、取得で書き換えない。
+ * 空の highlights を含む。Store が clone して所有し、取得で書き換えない。
  */
 export const TravelPlanSeeds: readonly StoredTravelPlan[] = [
   {
     id:                     TravelPlanDemoIds.Naoshima,
-    status:                 StoredTravelPlanStatus.Draft,
     title:                  '島とアートをめぐる秋休み',
     destination_region_ids: [StoredRegionId.Shikoku],
     start_date:             '2026-10-11',
@@ -19,7 +17,6 @@ export const TravelPlanSeeds: readonly StoredTravelPlan[] = [
   },
   {
     id:                     TravelPlanDemoIds.Kyoto,
-    status:                 StoredTravelPlanStatus.Ready,
     title:                  '秋の京都を歩く',
     destination_region_ids: [StoredRegionId.Kansai],
     start_date:             '2026-11-01',
@@ -29,7 +26,6 @@ export const TravelPlanSeeds: readonly StoredTravelPlan[] = [
   },
   {
     id:                     TravelPlanDemoIds.Hokkaido,
-    status:                 StoredTravelPlanStatus.Draft,
     title:                  '雪景色の週末',
     destination_region_ids: [StoredRegionId.Hokkaido],
     start_date:             '2027-01-20',
@@ -39,7 +35,6 @@ export const TravelPlanSeeds: readonly StoredTravelPlan[] = [
   },
   {
     id:                     TravelPlanDemoIds.Kanazawa,
-    status:                 StoredTravelPlanStatus.Ready,
     title:                  '金沢の日帰り小旅行',
     destination_region_ids: [StoredRegionId.Chubu],
     start_date:             '2026-10-11',
@@ -49,7 +44,6 @@ export const TravelPlanSeeds: readonly StoredTravelPlan[] = [
   },
   {
     id:                     TravelPlanDemoIds.Okinawa,
-    status:                 StoredTravelPlanStatus.Draft,
     title:                  '冬の海を眺める',
     destination_region_ids: [StoredRegionId.Okinawa],
     start_date:             '2027-02-10',

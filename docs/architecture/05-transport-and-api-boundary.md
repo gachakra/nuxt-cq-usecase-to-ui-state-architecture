@@ -290,8 +290,8 @@ Overview は prototype の同一 process 内で await を挟まず defensive cop
 
 | Operation | Body と意味 |
 | --- | --- |
-| POST collection | 基本情報 + 必須の `place_ids_to_visit: string[]`。Server が ID / Draft status を発行し、Visit の `travelPlanId` をすべて同じ ID にする |
-| PUT existing ID | 基本情報 + 必須の `visits: { id?: string, place_id: string }[]` による**Visit を含む Plan 全体の置換**。既存 Visit は明示 ID で保持し、ID なしは新規発行。Plan ID / status は維持。unknown Plan ID は404、upsert しない |
+| POST collection | 基本情報 + 必須の `place_ids_to_visit: string[]`。Server が Plan ID を発行し、Visit の `travelPlanId` をすべて同じ ID にする |
+| PUT existing ID | 基本情報 + 必須の `visits: { id?: string, place_id: string }[]` による**Visit を含む Plan 全体の置換**。既存 Visit は明示 ID で保持し、ID なしは新規発行。Plan ID は維持。unknown Plan ID は404、upsert しない |
 | PATCH existing ID | 従来どおり strict title-only Rename。余分な field を拒否 |
 | POST / DELETE visits | Detail から一件の訪問予定を即時変更。同じ Plan の Visit 状態へ反映する |
 
@@ -300,6 +300,10 @@ POST / PUT と Plan Response（List / Find / Create / Update / Rename）は、�
 Create の `place_ids_to_visit`、PUT の `visits` は省略不可で、`[]` は「訪問予定なし / 全削除」を意味する。現行モデルでは重複 PlaceId を Create / PUT の不正入力（422）として拒否する。既存関係への個別 POST は従来の409。形式が正しい未登録 Place は404とし、**いずれの失敗でも Content / Visit とも保存しない**。この重複拒否は将来の複数回訪問を禁止する恒久規則ではない。
 
 Application の Create Input は `placeIdsToVisit: readonly PlaceId[]`、Update Input は `visits: { id?: TravelPlanVisitId; placeId: PlaceId }[]`、成立済み Domain は ID 付き `visits`、Transport は Schema で検証された別の DTO とする。Domain Entity を HTTP DTO として送らない。`description` は Create で省略 / null / string、PUT で required nullable、`highlights: []` は空、PUT の `visits: []` は全 Visit 消去として扱う。
+
+POST / PUT の `start_date` は必須の実在日、`end_date` は必須キーの `YYYY-MM-DD | null` とする。日付文字列の年は Form と同じ 0001–9999 を受け付ける。POST の `null` は帰着日未定の新規登録、PUT の `null` は帰着日の消去を表し、指定された日付は出発日以降とする。キー欠落、空文字、不正日付、逆順は 422。複数 Plan の日程重複は許容する。
+
+Store と Plan Response（List / Find / Create / Update / Rename、および BudgetOverview の入れ子の Plan）も未定を `end_date: null` として保持する。Client Mapper は Domain の `endDate: undefined` と Transport の `end_date: null` を相互変換する。旧 `status` field は Store・HTTP から廃止し、予定期間の分類は日付と基準日から呼出側で導出する。
 
 Server は基本情報、日付順序、PlaceId の形式 / 存在 / 重複を**すべて検証してから**一単位で保存する。DB / Store を複数に分けること自体は許容するが、**一 HTTP Request でも二つの Store 書込は自動的に atomic ではない**。失敗時に一方だけ保存されない具体的な commit / rollback とテストが必要。Client の PUT + 個別 Visit POST / DELETE の逐次複数 Request は採用しない。
 

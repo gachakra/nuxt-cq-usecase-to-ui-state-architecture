@@ -205,8 +205,10 @@ app/framework/error/
 ├─ AppError.ts
 ├─ UseCaseError.ts
 ├─ RepositoryError.ts
+├─ ReadPortError.ts
 ├─ MapUseCaseError.ts
 ├─ MapRepositoryError.ts
+├─ MapReadPortError.ts
 ├─ internal/MapError.ts
 ├─ UseCaseErrorPayload.ts
 └─ UiError.ts
@@ -216,10 +218,11 @@ Architecture-wide Error Boundary / Translation vocabulary を所有する。`App
 
 UseCaseError の `code` / `userMessage` / `traceId` は browser-safe Application Error metadata であることを UseCaseError contract の invariant とし、native `message` / `cause` / `metadata` は internal / diagnostics として browser-safe を前提にしない。`UseCaseErrorPayload` は Nuxt SSR / hydration 等で original Error identity を保持できない boundary を越えるため、この safe subset だけを serializable representation として持つ。`UiError.from()` は direct UseCaseError と、この payload を持つ Nuxt/H3-normalized Error の両方を吸収し、未知の Error / unknown は generic safe message へ normalization する。Context-specific code semantics を framework 側の generic converter へ集約しない。
 
-`UseCaseError` と `RepositoryError` は異なるprivate declare nominal brandを持ち、
-Runtime fieldを追加せず、Decoratorの変換関数を誤指定した場合に型エラーにする。
-`MapUseCaseError` / `MapRepositoryError` は標準Method Decoratorであり、
-converterのreturn型をそれぞれ `UseCaseError` / `RepositoryError` に制限する。
+`UseCaseError` / `RepositoryError` / `ReadPortError` はそれぞれ異なる private declare nominal brand を持ち、
+Runtime field を追加せず、Decorator の変換関数を誤指定した場合に型エラーにする。
+`MapUseCaseError` / `MapRepositoryError` / `MapReadPortError` は標準 Method Decorator であり、
+converter の return 型をそれぞれ `UseCaseError` / `RepositoryError` / `ReadPortError` に制限する。
+`ReadPortError` は独立した Application Read Port の型契約であり、Repository へ分類を統合しない。
 Build/Runtimeでは Nuxt の `experimental.decorators: true` を有効にし、
 Client・SSR・NitroのBabel Loweringを使う。Vitestは独立Vite設定のため
 `@rolldown/plugin-babel` で同じTC39 Stage 3 Decorator変換を指定する。
@@ -228,7 +231,8 @@ Node Server JSのSyntax、実際のHTTP応答、全Test Suiteを確認する。
 共通の `internal/MapError` は戻り値を `AppError` に制限し、同期throwとnative Promise
 rejectionをConcrete `from(error)` へ委譲する。Application / HTTP meaningの分類、
 cause/traceの組立て、Logging、Query/Command Executionの制御を担わない。
-Methodが本当にUseCase/RepositoryかどうかはDecorator型だけでは保証できない。
+Method が本当に UseCase / Repository / Read Port のどれであるかは Decorator 型だけでは保証できない。
+純粋な Error 変換だけを担う catch は対応する公開 Decorator へ委譲する。特殊な recovery / cleanup / catch 範囲を持つ場合は明示的な try-catch を維持する。Context から内部 `MapError` を直接参照しない。
 `static from` の存在・戻り値はDecorator利用箇所で検証し、全Error classへの一律実装は要求しない。
 `TraceId` はError専用ではないため `support/Tracing/` に維持する。
 

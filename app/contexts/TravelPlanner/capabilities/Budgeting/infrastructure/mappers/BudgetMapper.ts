@@ -71,6 +71,7 @@ function assertConsistentBudgetSnapshot(
     snapshot: Omit<BudgetOverview, 'historicalPlaces'>,
     response: z.infer<typeof BudgetOverviewResponseSchema>
 ): void {
+
   const { plan, setting, estimates, estimatedTotal, remaining, isOverBudget } = snapshot
 
   const settingBelongsToPlan = setting.planId === plan.id

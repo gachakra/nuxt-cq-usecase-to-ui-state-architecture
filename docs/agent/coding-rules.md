@@ -843,22 +843,36 @@ transport / application / presentation boundary を跨ぐ理由
 
 ## 12. Named constant sets
 
-Named Constant Set は原則として次を使用する。
+Named Constant Set は原則として値だけの `as const` Object と、そこから導出する同名の Literal Union Type を使う。
 
 ```ts
-export const TravelPlanStatus = {
-  Draft: 'draft',
-  Confirmed: 'confirmed',
-  Cancelled: 'cancelled',
+/**
+ * 旅行プランの通常利用と保管を表す状態軸。
+ */
+export const TravelPlanArchiveStatus = {
+  /**
+   * 保管へ移されていない状態。予定期間の分類からは決まらない。
+   */
+  Unarchived: 'unarchived',
+  /**
+   * 通常利用から保管へ移した状態。Plan の identity は維持する。
+   */
+  Archived: 'archived',
 } as const
 
-export type TravelPlanStatus =
-    typeof TravelPlanStatus[
-        keyof typeof TravelPlanStatus
+export type TravelPlanArchiveStatus =
+    typeof TravelPlanArchiveStatus[
+        keyof typeof TravelPlanArchiveStatus
         ]
 ```
 
 Runtime Value と Type は同じ名前を使用してよい。
+
+**Status / Enum / Domain や Application 上の意味を持つ Named Constant Set は、集合全体に加え、個々の値にも複数行 JSDoc / TSDoc を付ける。** 値の意味、成立条件、境界・他の意味軸との差、必要に応じて transition / persistence / UI 契約を説明する。名前や文字列を言い換えるだけの説明にしない。技術的な定数の自明な値へ機械的に冗長な説明を追加することは目的としない。新規作成・変更時から適用し、既存コード全体をコメント追加だけのために一括変更する必要はない。
+
+Named Concept が `from(...)` 等の operation を併せて公開する場合、Literal Union Type に function が混入しないよう、値の集合と operation の型を区別する。複数の独立 Concept を上位 Object から参照可能にする場合も、個々の責務・型・明示的な依存を維持する。
+
+`TravelPlanStatus` はこの構成の試行例であり、`Temporal` と `Archive` をそれぞれの独立した Concept へ直接結び付ける。各値と個別 operation は元の Concept が所有する。他の Status へ同じ Directory や集約 Object を一律に要求しない。
 
 `const enum` は禁止しないが default にしない。
 
@@ -955,6 +969,16 @@ Objects の `Align on value` を現在の試用設定とし、複数行のobject
 値の列は、メンバーを2スペース下げたうえで、キーの長さに応じてコロンの後ろに空白を加えて揃える。
 
 長い `super({ ... })` や `return { ... }`、Conditional Spread の内側でも、複数行の object literal のメンバーは、その object の階層から2スペース下げる。複雑な nested object / conditional ternary は外側と内側の境界が読めるように改行する。短い一行の object literal は維持してよい。
+
+対象を示す引数と複数行の設定 object を続けて渡す呼び出しでは、呼び出し名の直後で改行し、対象と object の開始を同じ継続行に置いてよい。対象と設定を一まとまりとして読める場合に使う。改行の要否や短い呼び出しの展開は人が判断し、Formatter の強制規則にしない。
+
+```ts
+const response = await client.request(
+    path, {
+      method:         HttpMethod.Get,
+      responseSchema: responseSchema,
+    })
+```
 
 通常のindent / spacing等は共有の.editorconfigを参照する。
 Repository全体を明示的に整形する場合は `npm run format:indent` を任意で実行してよい。少数の変更対象を補正する場合は、対象ファイルを指定したESLintを優先する。

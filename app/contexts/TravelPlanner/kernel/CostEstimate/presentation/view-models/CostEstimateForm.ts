@@ -20,6 +20,7 @@ export interface CostEstimateForm {
  * 新規・編集入力の検証と Application 入力への変換。歴史的 Visit 関連の保持と解除を区別する。
  */
 export const CostEstimateForm = {
+
   new(): CostEstimateForm {
     return { name: '', amount: '', visitId: '' }
   },
@@ -34,8 +35,10 @@ export const CostEstimateForm = {
   },
 
   isValid(form: CostEstimateForm): boolean {
+
     const name = form.name.trim()
     const amount = form.amount.trim()
+
     return name.length > 0 && name.length <= 120
           && /^\d+$/.test(amount)
           && Number.isSafeInteger(Number(amount))
@@ -56,13 +59,16 @@ export const CostEstimateForm = {
    * 空へ変更した場合だけ own undefined を渡し、Application の明示解除を表す。
    */
   toChanges(form: CostEstimateForm): CostEstimateChanges {
+
     const changes: CostEstimateChanges = {
       name:   form.name.trim(),
       amount: Money.create(Number(form.amount)),
     }
+
     if ((form.originalVisitId ?? '') === form.visitId) {
       return changes
     }
+
     return {
       ...changes,
       visitId: form.visitId ? TravelPlanVisitId.parse(form.visitId) : undefined,

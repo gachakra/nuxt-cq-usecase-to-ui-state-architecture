@@ -11,6 +11,7 @@ import { RouteName } from '~/ui/support/navigation/RouteName'
 import { useTravelPlanDetailPageModel } from '~/ui/pages/travel-plans/[id]/useTravelPlanDetailPageModel'
 import LoadingOverlay from '~/ui/parts/LoadingOverlay.vue'
 import RefreshButton from '~/ui/parts/RefreshButton.vue'
+import { useTodayYmd } from '~/ui/support/date/useTodayYmd'
 
 /**
  * Route parameter が変わった場合も、新しい ID の Query を持つ Page instance を構築する。
@@ -28,6 +29,7 @@ useHead({ title: '旅行プラン詳細 — Michi' })
 /* ===== Inputs ===== */
 
 const planId = TravelPlanId.parse(useRoute().params.id as string)
+const today = useTodayYmd()
 
 
 /* ===== Page Orchestration ===== */
@@ -56,7 +58,7 @@ const {
 /* ===== View / Derived State ===== */
 
 const plan = computed(() => planQuery.data.value)
-const overview = computed(() => TravelPlanDetailOverview.from(planQuery.data.value))
+const overview = computed(() => TravelPlanDetailOverview.from(plan.value, today.value))
 
 
 /* ===== Recovery Focus ===== */

@@ -74,7 +74,7 @@ UserEditForm
 UserEditOverview
 UserListItem
 UserSearchResult
-TravelPlanStatusOption
+RegionOption
 ```
 
 `XxxForm` は ViewModel の一種であり `presentation/view-models/` を 標準配置 とする。Form 専用の 包括的な `forms/` ディレクトリ を作らない。
@@ -215,9 +215,9 @@ Home の選択値は画面を識別する URL State ではなく、Create へ進
 選択 UI 表現 自体は ViewModel。
 
 ```ts
-export type TravelPlanStatusOption = {
+export type RegionOption = {
   label: string
-  value: TravelPlanStatus
+  value: RegionId
 }
 ```
 
@@ -264,13 +264,17 @@ Validation から Form companion を呼び戻す cycle を作らない。これ�
 | Owner | TravelPlan Edit で所有する責務 |
 | --- | --- |
 | Support の `DateTimes.isValidYmd` | 指定形式の年月日の実在性。default は `YYYY-MM-DD`、対応形式は `YmdFormat` が列挙し、日付間の順序や Form の規則は知らない |
-| `TravelPlanContentFormValidation` | 日付の実在性を利用し、`startDate <= endDate` と他 field の Form content validity を判定する。入力は変更しない |
+| `TravelPlanContentFormValidation` | 出発日の実在性と、帰着日を指定した場合の実在性・`startDate <= endDate`、他 field の Form content validity を判定する。入力は変更しない |
 | `TravelPlanContentForm.orderDates` | 両日付が有効で逆順のときだけ、新しい Form を返す pure / non-mutating な入力表現の調整 |
 | Page | 両 date input の `change` 後に調整を実行する timing と、Execution lifecycle を含む `canEdit` / `canSave` |
 
 `orderDates` は Form 全体の validity を前提にせず、`fromPlan` / `isValid` / `toInput` から
 暗黙には呼ばない。具体的な入力・保存 policy と検証範囲は
 [TravelPlan Edit の検証済み例](planned/form-editing-lifecycle.md#current-travelplan-verified-example検証済みの実装例)を参照する。
+
+Create / Edit では「帰着日（任意）」を空欄のまま保存できる。Form は native date input 向けに空文字を保持し、Application Input に変換するとき `undefined` にする。一覧・詳細で取得済みの帰着日が未定なら「未定」と表示する。一覧 Card の `time` 要素は日付がある場合にだけ使う。詳細の未取得時は空表現を使う。
+
+一覧 Card と詳細の既存ラベル枠に、予定期間の分類を「今後」「期間中」「過去」で表示する。Home の候補抽出にも同じ [Temporal Concept](02-contexts-and-domain.md#travelplan-の帰着日と状態軸) を使う。
 
 ## Execution State and Presentation State（実行状態とプレゼンテーション状態）
 
