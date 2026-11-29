@@ -26,6 +26,17 @@ public async execute(id: TravelPlanId): Promise<TravelPlanWithPlaces> {
 
 比較候補は TranslateToUseCaseError、MapToUseCaseError、CatchAsUseCaseError、RethrowAsUseCaseError。CatchAs は捕捉後に再 throw するか曖昧、Wrap は意味変換を単なる包み直しに限定して見せる可能性がある。Translation は Concrete Error の意味変換を表すが、Decorator 自身が分類を所有するわけではない。公開名 3 種と内部名の最終決定は実装時に行う。
 
+## ReadPortError と QueryError の名称比較（2026-11-30 の議論追記）
+
+Decorator の名称変更に合わせ、Framework 基底型 `ReadPortError` を `QueryError` と呼ぶ案も検討した。現時点では ReadPortError を維持する方向とし、比較の経緯を残す。
+
+- `QueryUseCase` は読み取りを目的とした命令的 Application Operation、`QueryExecution` はその UI 側の Reactive State への適応機構である。Application Read Port は、Application が必要とする用途別データの取得契約であり、これらとは異なる責務を持つ。
+- Domain Repository を利用する QueryUseCase も存在する。例えば TravelPlanFindUseCase の下位 failure は TravelPlanRepositoryError であり、読み取り操作であることだけを理由に Read Port の Error 型へ分類しない。
+- BudgetOverviewFindUseCase が依存する BudgetQuery は Application Read Port であり、その具体的な failure は BudgetQueryError として ReadPortError を継承する。具体型名は具体 Port の vocabulary、基底型名は Architecture 上の意味境界を表すため、両者が同一の接尾辞でなくてもよい。
+- Framework 基底型を QueryError とすると、QueryUseCase の失敗、QueryExecution の error snapshot、Application Read Port の失敗のどれを表すか曖昧になり得る。ReadPortError は RepositoryError / UseCaseError と並列の境界契約を明示できる。
+
+したがって、今回の名称変更候補は `ReadPortErrorTranslation` を維持する。既存の ReadPortError / BudgetQueryError の基底・具体型を変更することは今回の Scope に含めない。将来、具体 Port の `BudgetQuery` 自体を `BudgetReadPort` 等と呼ぶ方が自然かという論点は、必要性が生じた場合の独立した命名検討とし、現時点で採用・実装を決定しない。
+
 ## 移行・非目標
 
 - 名前・ファイル名・明示 import・decorator call site・tests / type tests・正式 Architecture Specification / Agent Rules を整合して更新する。現行 Map 系の意味契約を維持し、名前だけを目的に独立した変換 Framework を追加しない。
