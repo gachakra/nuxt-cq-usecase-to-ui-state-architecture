@@ -1,9 +1,11 @@
 # Query 再取得と Error Feedback の UI Policy — 設計整理
 
-> **Status: Partially adopted / Remaining proposals（PR #45）**
+> **Status: Partially adopted / Remaining proposals（PR #45）; UI-facing CQ Error Projection adopted, public API naming unresolved, implementation pending（2026-11-17）**
 >
 > PR #45 は再取得 UI の整理、対象 QueryExecution からの再取得、Query / Command の Error Toast と局所 Retry を採用。旅行プラン一覧・場所一覧・詳細には追加指示により右上の共通更新アイコンを設け、詳細の Content と Visit[] を同じ Query から更新する。採用範囲は [現行仕様](../04-presentation-and-ui.md#travelplanner-の再取得-ui) と Agent Rules を参照する。以下は比較・判断の背景を含み、特に §4 の `errorMessage` API、横断同期・競合制御は未採用。
 > **大規模アプリにも適用できる Execution の能力と、個人向け TravelPlanner に必要な UI は別々に判断する。**
+>
+> **2026-11-17 の採用判断:** QueryExecution / CommandExecution の安全な UI 向け Error Object と表示メッセージを、読み取り専用の派生 Reactive State として追加する**機能・意味契約**を採用した。§4 は PR #45 時点の `errorMessage` 旧案、§4.1 は採用した意味・暫定名、§4.2 は**未決の公開命名**を記録する。正式 Architecture Specification・Framework Code・Tests は後続実装で整合させる。README の概念例を将来 API として書き換える必要はない。
 
 ## 背景
 
@@ -72,7 +74,7 @@ Toast の UI 操作、lifetime、queue / identity / rendering は既存 UI の T
 
 一方、「次のユーザー操作まで保持する通知」は Execution Snapshot と異なる UI Lifecycle を持つ。すべての Feedback ref を機械的に禁止しない。
 
-## 4. errorMessage という公開 API の案（**未決・未実装**）
+## 4. errorMessage という公開 API の旧案（PR #45 時点の未決議論）
 
 QueryExecution と CommandExecution に **read-only ComputedRef<string | undefined> の errorMessage** を追加する案。
 userErrorMessage より短く、画面内の呼び出し方が明瞭になる。
@@ -88,6 +90,50 @@ userErrorMessage より短く、画面内の呼び出し方が明瞭になる。
 - 現行の UiError 変換 ownership は watcher boundary。Execution に派生プロパティを置く場合、変換ロジックの重複・責務の再配置をレビューしてから実装する。
 
 **この候補はまだ Architecture Specification / 実装済み API ではない。**
+
+### 4.1 2026-11-17 採用決定: UI-facing CQ Error Projection（**採用済み方針・未実装**）
+
+[PR #94 の引き継ぎ](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/94#issuecomment-6945401581) と Owner の採用判断により、QueryExecution / CommandExecution が既存の `error` と並んで、UI 向け Error とその表示文言を **read-only Reactive Projection** として公開することを決定した。**2026-11-23に公開名も `uiError` / `uiErrorMessage` に確定した。** 実装は独立した [PR #108](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/108) で進め、`main` への採用反映は当該PRのMergeまで未完了とする。
+
+```ts
+readonly uiError: ComputedRef<UiError | undefined>
+readonly uiErrorMessage: ComputedRef<string | undefined>
+```
+
+**契約の意味（実装時に遵守する）**
+
+- `uiError` は `isError`（現在の aggregate / latest lifecycle が Error）かつ `error` が存在する場合の `UiError.from(error)`。それ以外は `undefined`。既存の `error` に保持する Error の instance・cause / traceability は変更しない。
+- `uiErrorMessage` は `uiError.value?.userMessage`。内部 Error message や stack を直接 expose せず、`UiError.from()` が持つ browser-safe な表示文言だけを公開する。
+- `uiError` と `uiErrorMessage` は **`computed` で導出する。** 別 `ref` への mirror、独立した履歴 / clear / retry policy、追加の mutable state は持たない。Query / Command の既存 `data / error / status / isPending` と lifecycle をそのまま保持する。
+- Query は Nuxt AsyncData の `error` normalization / status をそのまま使う。再取得 Pending 中に前回 Error が残っていても `isError === false` なら投影を表示しない。Error / status の更新順序は変更せず、`watchQueryExecution.onFailure` は従来どおり callback 引数の failure を根拠とする。
+- Command は `data / error` を直近に **完了した** invocation の result snapshot、`status / isPending` を aggregate lifecycle とする。未完了 invocation が残る Pending 中は直近 failure snapshot が存在しても `uiError` は `undefined`。**個別 invocation の失敗通知は `watchCommandExecution.onFailure` により1回ずつ維持する。** Completion は Client 側で無効化しない。
+- Query / Command とも `clear()` は従来の State reset であり cancellation ではない。derived Error Projection のために未完了 Operation や後続 completion を抑止しない。
+- SSR / hydration では Query の Error が Nuxt / H3 の正規化境界を越える。引き継ぐのは既存の `UseCaseErrorPayload` 等の browser-safe 情報に限り、技術的 cause / stack を public payload へ露出しない。新しい Projection が別の Error serialization 経路を作らない。
+- Watcher は Toast / Dialog / Focus などの **imperative UI reaction** 用として維持する。Inline な current Error 表示は `uiError` / `uiErrorMessage` を declarative に使用できるが、独立 lifecycle を持つ通知・Form validation の State を一律に禁止しない。
+- 旧候補名 `errorMessage` / `userErrorMessage` はこの新契約の公開名としない。`uiErrorMessage` は `UiError.userMessage` の安全な表示値をReactiveに投影する。Query / Command の対称性のために既存の非対称な実行意味を変更しない。
+
+**後続実装と受け入れ条件**
+
+1. `QueryExecution` / `CommandExecution` の公開 Interface と Factory、必要な import を同じ責務で更新する。UI Error の conversion は既存 `UiError.from()` を共有し、`watch...` が行う個別 failure reaction と混同しない。
+2. Query の idle / pending / success / error / clear / retry、同一 Key の State Sharing、SSR Error hydration と browser-safe fallback を検証する。reactive projection の型と読み取り専用性も確認する。
+3. Command の単一・並列 invocation の out-of-order completion、Pending 中の最新 failure snapshot、最後の completion が Success / Failure の場合、実行中の `clear()` と後続 completion、元 Error instance の保持を検証する。
+4. [CQ Execution Specification](../03-cq-usecases-and-execution.md)、[Error Architecture](../06-errors-and-traceability.md)、Agent Framework Rules 等は、実際の実装・テストに合わせて更新する。**この Planned の採用記録だけを、現時点で利用可能な API だと扱わない。**
+5. README にこの新 API を説明する文章を追記しない。README の `errorMessage` は独立した Feedback state の簡略化例であり、今後採用する Framework API 名の宣言ではない。README そのものの変更は別の承認フローとする。
+
+### 4.2 公開 API 命名の比較と決定（**2026-11-23 確定**）
+
+**2026-11-17:** Reactive Error Projection の意味契約を採用し、公開名は未決とした。**2026-11-23:** Owner が `uiError` / `uiErrorMessage` を最終名に決定。比較表の未採用候補は歴史的な検討記録として保持し、実装完了を示すものではない。
+
+| 候補 | 評価 | 2026-11-23の判断 |
+| --- | --- | --- |
+| `uiError` / `userErrorMessage` | PR #94 引継ぎで使った暫定名。安全なメッセージを利用者向けと明示できる一方、2つの公開プロパティの Prefix が異なる | 不採用 |
+| `uiError` / `uiErrorMessage` | どちらも Execution の **UI-facing projection** であり同じ Prefix に統一できる。`uiErrorMessage = uiError.value?.userMessage` と表現可能 | **採用（公開名確定）** |
+| `userError` / `userErrorMessage`、または Error 型自体を `UserError` に改名 | 名前上の対称性は得られるが、「User が原因の Error」「ユーザー操作の不正」と誤読され得る。内部原因が Server / Network / Unexpected Error でも UI に安全に提示するという現行 `UiError` の役割とズレる | 不採用 |
+| `errorMessage` | 短いが、raw Error の technical message と安全な表示用文言の区別が名前からは読み取りづらい | 不採用（PR #45時点の旧案） |
+
+**最終決定は `uiError` / `uiErrorMessage`。** 型名 `UiError` とその `userMessage` は変更しない。`UiError.userMessage` は「ユーザーへ表示してよい安全なメッセージ」、`Execution.uiErrorMessage` は「その表示用文言の Reactive Projection」という別の役割を持つ。
+
+**実装との同期:** Framework Interface / Factory / Tests / 正式Specificationの更新は [PR #108](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/108) に分離する。名前の確定は Query / Commandのfailure / pending / completion / SSR semanticsの変更を意味しない。
 
 ## 5. State-driven UI の原則と非目標
 
@@ -105,7 +151,7 @@ userErrorMessage より短く、画面内の呼び出し方が明瞭になる。
 2. refreshNuxtData の直接呼出しがないか調べ、例外的使用の取り扱いを確認する。
 3. Query/Command とも onFailure -> Error Toast を基本にするか合意する。Query の SSR/hydration と無データ時の Inline を検証する。
 4. Edit の Form 上書き、Create/Edit の再読み込み時の入力消失に注意する。
-5. errorMessage API は設計合意まで追加しない。既存の Command concurrency / Query AsyncData のセマンティクスを変えない。
+5. （PR #44 / #45 時点の歴史的課題）`errorMessage` API は当時未決だった。2026-11-17 に UI Error Projection の**意味契約**を採用決定したため、現在の判断は §4.1 を参照。公開名は §4.2 のとおり確定。Command concurrency / Query AsyncData のセマンティクスは維持する。
 
 ## 関連
 
