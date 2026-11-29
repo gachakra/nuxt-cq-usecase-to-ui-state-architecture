@@ -37,6 +37,16 @@ Decorator の名称変更に合わせ、Framework 基底型 `ReadPortError` を 
 
 したがって、今回の名称変更候補は `ReadPortErrorTranslation` を維持する。既存の ReadPortError / BudgetQueryError の基底・具体型を変更することは今回の Scope に含めない。将来、具体 Port の `BudgetQuery` 自体を `BudgetReadPort` 等と呼ぶ方が自然かという論点は、必要性が生じた場合の独立した命名検討とし、現時点で採用・実装を決定しない。
 
+## 関連議論：HttpRequestFailureStatus の Support 移管を見送る（2026-11-30）
+
+当初、ユーザーは `app/contexts/TravelPlanner/shared/infrastructure/HttpRequestFailureStatus.ts` の `isInvalidInput(status)` を既存の `app/support/Http/HttpErrors.ts` に移す案を提示した。現行実装と JSDoc を照合した結果、移管は見送る方向とした。
+
+- 現行 predicate は BadRequest (400) / Conflict (409) / UnprocessableEntity (422) を入力拒否と扱い、CostEstimateRepositoryError / BudgetSettingRepositoryError / BudgetQueryError の Concrete from(error) が共有する Context 固有の mapping policy である。
+- 409 は一般には Conflict であり、楽観的排他制御などでは InvalidInput とは異なる意味を持ち得る。現行 JSDoc もこの理由で Support の汎用 HTTP 判定にしないと明示している。
+- HttpErrors は transport Error-like value の technical structure を読む utility であり、現在の extractStatus は Application Meaning を分類しない。Context 固有の policy をそのまま Support へ移すとこの境界が曖昧になる。
+
+現行の配置・名前・判定・呼び出し元・Error code / cause / traceId を維持する。今回の Error Decorator rename や後続 Refactoring の実装対象から除外し、汎用 predicate の抽出が実際の利用例から必要になった場合のみ再検討する。これは検討履歴であり、移管・分類変更を予定する新たな実装 Task ではない。
+
 ## 移行・非目標
 
 - 名前・ファイル名・明示 import・decorator call site・tests / type tests・正式 Architecture Specification / Agent Rules を整合して更新する。現行 Map 系の意味契約を維持し、名前だけを目的に独立した変換 Framework を追加しない。
