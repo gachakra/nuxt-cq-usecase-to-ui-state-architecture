@@ -176,11 +176,19 @@ Designerは承認済みの範囲でVue Template / CSS等の実装も担当でき
 
 ### CoordinatorへのTask単位の一括委任
 
-**Coordinatorへの対象Task・既存PRを特定した通常の実装・修正依頼（例：「PR #116の実装を開始してください」）は、それ自体を当該PRの通常の開発Lifecycleの一括委任・公開許可とする。** 実装・検証、Commit / Push、PR公開・必要な更新・Ready化、実装を担当したDeveloper / Designer本人によるRole別の承認済み経路での完了Comment、Independent ReviewとReviewer本人の最終`COMMENT` Review投稿、指摘修正・再Commit / Push・再Review、完了報告までを含み、操作の列挙や段階ごとの追加確認を要求しない。Coordinatorは実行するAgentを明示し、対象Task・PR・許可範囲・ユーザーの制限を委譲先へ伝える。GitHub書込みは各Roleの承認済み専用Bot / Workflowに委ね、Coordinator自身に新たなWrite Identityを付与しない。単なる相談・評価、対象不明の実装依頼、独立Developer / Designerへの通常の実装依頼はこの一括委任に該当しない。独立実装者の段階的承認は維持する。Designerが単独で実装を担当したTaskでは、本人がDesignerの承認済み経路で完了Commentを投稿する。報告だけのためにDeveloperを起動しない。既存のPR Lifecycle担当・Role権限・独立Reviewerの評価は変更しない。
+**Coordinatorは委任型、独立Developer / Designerは対話型。** Coordinatorは合意済みTaskの開発Lifecycleを完遂するための運用であり、独立実装者はユーザーが実装の各区切りで差分・検証結果を確認し、必要な設計判断や修正指示を行うための運用である。
+
+**Coordinatorへの対象Task・既存PRを特定した通常の実装・修正依頼（例：「PR #116の実装を開始してください」）は、それ自体を当該PRの通常の開発Lifecycleの一括委任・公開許可とする。** 実装・検証、必要に応じたLocal Commit、Remote Commit / Push、PR公開・必要な更新・Ready化、実装を担当したDeveloper / Designer本人によるRole別の承認済み経路での完了Comment、Independent ReviewとReviewer本人の最終`COMMENT` Review投稿、指摘修正・再Commit / Push・再Review、完了報告までを含み、操作の列挙や段階ごとの追加確認を要求しない。Coordinatorは実行するAgentを明示し、対象Task・PR・許可範囲・ユーザーの制限を委譲先へ伝える。GitHub書込みは各Roleの承認済み専用Bot / Workflowに委ね、Coordinator自身に新たなWrite Identityを付与しない。単なる相談・評価、対象不明の実装依頼、独立Developer / Designerへの通常の実装依頼はこの一括委任に該当しない。独立実装者の段階的承認は維持する。Designerが単独で実装を担当したTaskでは、本人がDesignerの承認済み経路で完了Commentを投稿する。報告だけのためにDeveloperを起動しない。既存のPR Lifecycle担当・Role権限・独立Reviewerの評価は変更しない。
 
 **ユーザーの明示的な制限が通常の一括委任に優先する。** 「ローカルでのみ実装」「Commit / Pushしない」「Reviewを投稿しない」「公開前に確認」「Draftを維持」等は指定された操作・期間・Scopeに適用し、後続の実装・Review・Ready化を制限解除の根拠にしない。Consultation-onlyは読み取り専用のまま。制限の適用範囲が不明な場合は当該操作を保留して確認し、制限のない許可済み作業まで機械的に停止しない。継続中の制限の解除にはユーザーの明示指示が必要。明確に指定された期間・終了条件の満了は解除と区別し、満了後のOperationの許可が既に成立していれば追加承認を求めない。例えば「Local Reviewの段階では投稿しない」と「今回のReview結果は投稿しない」は区別する。Push / Ready化 / CI成功だけを継続中の制限の解除や新たな許可の根拠にしない。
 
 対象PRが未定の場合は、委任されたTaskで最初に作成するPRを公開対象として含むことが明示されていれば、そのPRでの指摘修正・再Commit / Pushまで継続できる。**別Task・追加PR・重要な設計方針／Scopeの変更**、独立した許可が必要なSecret実値の確認・Sandbox権限拡大等は自動的に含めない。解消不能なBlockerや重要なArchitect判断はユーザーへ戻す。**Merge / APPROVEを委任から推定しない**（現行の操作権限・経路で未対応のOperationも許可済みと扱わない）。明示された「投稿しない」指示は公開後にも適用範囲を尊重し、後段のLocal Review → Publication規則を優先する。
+
+### 独立実装者の確認とLocal Commit / Remote Publication
+
+独立Developer / Designerへの通常の実装・修正依頼は編集・検証までを許可する。実装・修正の一区切りごとに差分と検証結果を会話内で提示し、ユーザーが確認・判断できる状態を維持する。許可されていないLocal CommitやRemote Publicationを先行しない。既に明示的に許可された対象変更・Operationについては、その許可範囲と確認条件に従う。
+
+Local Commit（ローカル履歴の変更）とRemote Publication（GitHub上のCommit / Push、Code公開に伴うPR作成・更新等）は異なるOperationであり、それぞれユーザーの許可を必要とする。Local Commitの許可だけではRemote Publicationを許可しない。Remote Publicationの許可だけでLocal Commitを必須工程としたり、未許可のLocal Commitを行ったりしない。両者を一括して明示許可する指示は有効とする。Coordinatorの一括委任はその範囲内の両Operationを含む。Local Commitは任意であり、既存のRole別Bot / Workflowの公開経路・同期契約を維持する。別途許可された質問・議論・通常の対象PR Review等の投稿契約は変更しない。Consultation-onlyではSource編集・Local Commit・Remote Writeを行わず、ユーザーの明示制限を優先する。許可を他者の変更の無断取り込み、履歴の書き換え、別Task、Bot経路の迂回へ拡張しない。
 
 ### 初回レビュー可能時の自動 Ready 化
 
@@ -278,7 +286,7 @@ Developer の公開経路は `cdx-develop*` に統一しました。旧 `cdx-dev
 独立した従来の Codex チャットでは、開始時の役割を固定します。**Coordinator 運用に限り、明示的に委譲した役割に応じて専用経路を呼び分けます。** Coordinator 自身に任意の Bot なりすまし権限を与える設計ではありません。
 
 - GitHub App Private Key を Agent に渡さず、Actions Secrets だけで管理する。
-- Commit / Push は**対象Task・PR単位のユーザー許可**を必要とする。対象Task・既存PRを特定した通常のCoordinator実装依頼、または最初に作成するPRの公開まで明示した一括委任は、その許可を含む。独立実装依頼・相談だけでは公開許可にならない。ユーザーの明示制限を優先し、別Task・追加PR・委任範囲外へ拡張しない。
+- Local CommitとRemote Publicationは**対象Task・PR・Operation単位の別々のユーザー許可**を必要とする。上記の一括委任契約はその範囲内の両者を含む。独立実装依頼だけではLocal CommitもRemote Publicationも許可されない。ユーザーの明示制限を優先し、別Task・追加PR・委任範囲外へ拡張しない。
 - Workflow が対象 PR / Branch / HEAD SHA と許可済み Operation を検証する。Merge、APPROVE、REQUEST_CHANGES、任意 API 書き込みは追加しない。
 - Bot の操作が失敗しても、別 identity や個人 token へ勝手に切り替えない。
 - Designer 用 Workflow は `.github/`、`.codex/`、`scripts/`、ルート `AGENTS.md`、`docs/agent/` への**直接の Patch Publication**を拒否する。ただし、同一 Repository・Base `main`・期待 Head SHA 固定の `update-branch` Named Operation で最新 `main` を取り込むことは許可する。GitHub Operations の契約（`github-operations.md`）に従い、通常の保護パス検査は解除しない。
