@@ -146,15 +146,17 @@ onBeforeUnmount(() => {
 }
 
 .prototype-label {
-  border: 1px solid var(--line);
+  background: var(--ink);
+  border: 1px solid var(--ink);
   border-radius: 999px;
+  color: var(--paper);
   font-size: 0.7rem;
   font-weight: 600;
   letter-spacing: 0.2em;
   line-height: 1.3;
   padding: 5px 10px;
   text-transform: uppercase;
-  transform: translateY(5px);
+  transform: translateY(6px);
   white-space: nowrap;
 }
 
