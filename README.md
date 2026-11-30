@@ -251,7 +251,7 @@ async function updatePlan(): Promise<void> {
         toast.success('更新しました。')
       }
 
-      void planResponse.refresh()
+      void planResponse.refresh() // 再取得
     }
   } catch (error) {
     if (error instanceof FetchError) {
@@ -323,11 +323,7 @@ const planResponse = await useAsyncData(
 )
 
 const plan = planResponse.data
-
-// Query / Command の状態から UI State を導出
-const isLoading = computed(
-  () => planResponse.pending.value || isSaving.value,
-)
+const isFetching = planResponse.pending
 
 // ...（省略）
 
@@ -345,7 +341,7 @@ async function updatePlan(): Promise<void> {
     )
 
     toast.success('更新しました。')
-    void planResponse.refresh()
+    void planResponse.refresh() // 再取得
   } catch {
     errorMessage.value = '更新に失敗しました。'
   } finally {
