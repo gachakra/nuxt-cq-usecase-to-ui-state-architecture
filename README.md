@@ -98,13 +98,16 @@ const planUpdateCommand = createCommandExecution(planUpdateUseCase)
 /* ===== View Model / Derived State ===== */
 
 const form = ref<TravelPlanContentForm>(TravelPlanContentForm.new())
-const errorMessage = ref<string>()
 
 const plan = computed(() => planFindQuery.data.value)
 
 const isFetching = computed(() => planFindQuery.isPending.value)
 const isSaving = computed(() => planUpdateCommand.isPending.value)
 const isLoading = computed(() => isFetching.value || isSaving.value)
+
+const errorMessage = computed(
+  () => planUpdateCommand.uiErrorMessage.value ?? planFindQuery.uiErrorMessage.value,
+)
 
 
 /* ===== Synchronization / Reactions ===== */
@@ -115,8 +118,9 @@ planFindQuery.watch({
     // DOM 操作は import.meta.client で guard し、必要に応じて DOM 更新を待つ
   },
   onFailure(error) {
-    errorMessage.value = error.userMessage
-    // 簡略化したメッセージ状態管理例。Query の再取得成功時などのクリア処理は省略。
+    if (import.meta.client) { // Query 側は SSR での実行もあり得るため
+      toast.error(error.userMessage)
+    }
   },
 })
 
@@ -126,7 +130,7 @@ planUpdateCommand.watch({
     void planFindQuery.refresh() // 再取得
   },
   onFailure(error) {
-    errorMessage.value = error.userMessage
+    toast.error(error.userMessage)
   },
 })
 
@@ -134,8 +138,6 @@ planUpdateCommand.watch({
 /* ===== Actions ===== */
 
 async function updatePlan(): Promise<void> {
-  errorMessage.value = undefined
-
   await planUpdateCommand.execute(
     TravelPlanContentForm.toInput(form.value),
   )
@@ -215,13 +217,19 @@ const isLoading = computed(
   () => planResponse.pending.value || isSaving.value,
 )
 
-if (planResponse.error.value) {
-  if (planResponse.error.value.statusCode === 404) {
-    errorMessage.value = 'プランが見つかりません。'
-  } else {
-    errorMessage.value = '取得に失敗しました。'
+watch(planResponse.error, (error) => {
+  if (error) {
+    if (error.statusCode === 404) {
+      errorMessage.value = 'プランが見つかりません。'
+    } else {
+      errorMessage.value = '取得に失敗しました。'
+    }
+
+    if (import.meta.client) { // Query 側は SSR での実行もあり得るため
+      toast.error(errorMessage.value)
+    }
   }
-}
+}, { immediate: true })
 
 async function updatePlan(): Promise<void> {
   if (!plan.value) {
@@ -265,6 +273,8 @@ async function updatePlan(): Promise<void> {
     } else {
       errorMessage.value = '更新に失敗しました。'
     }
+
+    toast.error(errorMessage.value)
   } finally {
     isSaving.value = false
   }
@@ -331,6 +341,16 @@ const isFetching = planResponse.pending
 const isSaving = ref(false)
 const errorMessage = ref<string | null>(null)
 
+watch(planResponse.error, (error) => {
+  if (error) {
+    errorMessage.value = '取得に失敗しました。'
+
+    if (import.meta.client) { // Query 側は SSR での実行もあり得るため
+      toast.error(errorMessage.value)
+    }
+  }
+}, { immediate: true })
+
 async function updatePlan(): Promise<void> {
   isSaving.value = true
   errorMessage.value = null
@@ -344,6 +364,7 @@ async function updatePlan(): Promise<void> {
     void planResponse.refresh() // 再取得
   } catch {
     errorMessage.value = '更新に失敗しました。'
+    toast.error(errorMessage.value)
   } finally {
     isSaving.value = false
   }
@@ -386,12 +407,15 @@ const planUpdateCommand = createCommandExecution(planUpdateUseCase)
 /* ===== View Model / Derived State ===== */
 
 const form = ref<TravelPlanContentForm>(TravelPlanContentForm.new())
-const errorMessage = ref<string>()
 
 const plan = computed(() => planFindQuery.data.value)
 
 const isLoading = computed(
   () => planFindQuery.isPending.value || planUpdateCommand.isPending.value,
+)
+
+const errorMessage = computed(
+  () => planUpdateCommand.uiErrorMessage.value ?? planFindQuery.uiErrorMessage.value,
 )
 
 
@@ -402,7 +426,9 @@ planFindQuery.watch({
     form.value = TravelPlanContentForm.fromPlan(plan)
   },
   onFailure(error) {
-    errorMessage.value = error.userMessage
+    if (import.meta.client) { // Query 側は SSR での実行もあり得るため
+      toast.error(error.userMessage)
+    }
   },
 })
 
@@ -412,7 +438,7 @@ planUpdateCommand.watch({
     void planFindQuery.refresh() // 再取得
   },
   onFailure(error) {
-    errorMessage.value = error.userMessage
+    toast.error(error.userMessage)
   },
 })
 
@@ -420,8 +446,6 @@ planUpdateCommand.watch({
 /* ===== Actions ===== */
 
 async function updatePlan(): Promise<void> {
-  errorMessage.value = undefined
-
   await planUpdateCommand.execute(
     TravelPlanContentForm.toInput(form.value),
   )
