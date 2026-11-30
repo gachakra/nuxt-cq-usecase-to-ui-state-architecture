@@ -24,7 +24,7 @@ UseCase は Query と Command に分かれますが、どちらも Reactive Stat
 
 さらに、AI 時代における Architecture のあり方を考えるとともに、AI Agent を活用した開発プロセスそのものも検証の対象とし、開発ルールやドキュメントの整備、計測・分析を通じて継続的な改善を行っています。
 
-### Next版
+### Next.js version（Next版）
 
 なお、[Next.js 版](https://github.com/gachakra/next-cq-usecase-to-ui-state-architecture) も新たに実装を進めています。
 
