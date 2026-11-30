@@ -721,6 +721,43 @@ visitAddCommand.watch({
 
 また、**SSR で発生した Error についても、サーバー側では original cause / stack trace を可能な限り保持**します。Hydration を越える際には安全な Error 情報を引き継ぎ、`traceId` などを通じてサーバー側の原因まで追跡できる構造を目指しています。
 
+以下は SSR で Query が失敗した際のサーバー側 console 出力例です。（現行実装に基づく例示。Stack Trace は一部省略）
+
+```text
+Query execution failed
+boundary: QueryExecution
+useCase: TravelPlanFindUseCase
+key: travel-plan:detail:123
+runtime: server
+
+[H3Error]
+QueryUseCase execution failed.
+    at createExecutionError (createQueryExecution.ts:...)
+    at ...
+
+[TravelPlanFindUseCaseError]
+The requested travel plan does not exist.
+    at TravelPlanFindUseCaseError.from (...)
+    at ...
+
+[TravelPlanRepositoryError]
+The requested travel plan was not found.
+    at TravelPlanRepositoryError.from (...)
+    at ...
+
+[HttpApiError]
+HTTP API request failed.
+    at HttpApiClient.request (...)
+    at ...
+
+[FetchError]
+[GET] "/api/travel-plans/123": 404 Not Found
+    at $fetchRaw (...)
+    at ...
+```
+
+詳細は [Logging and Observability](docs/architecture/07-logging-and-observability.md) を参照してください。
+
 ## End-to-End Value Semantics（境界を越えた値の意味の一貫性）
 
 この Architecture では、`undefined` / `null` / `''` / `[]` / `{}` / Property Absence などを安易に同一視せず、UI から Application、HTTP Transport、Server まで、値の意味と変換責務に一貫したルールを設けています。
