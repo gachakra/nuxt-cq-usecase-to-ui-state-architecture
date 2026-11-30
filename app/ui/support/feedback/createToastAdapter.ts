@@ -29,10 +29,11 @@ export function createToastAdapter(app: App): Toast {
     pauseOnFocusLoss:      true,
     pauseOnHover:          true,
     position:              'top-right',
-    // 全件を残したまま、画面外へ積み上がる古い通知にも直接到達できるようにする。
-    // Library の上端位置（1em）と下端の余白を確保し、通知領域だけを縦スクロールする。
+    // Sticky Header の下へ通知を置き、狭幅でも Navigation と閉じる操作を両方利用できるようにする。
+    // 上下の余白を残して通知領域を縦スクロールできる高さに収める。
     style: {
-      maxHeight:          'calc(100dvh - 2em)',
+      top:                'calc(var(--app-header-height, 0px) + 1em)',
+      maxHeight:          'calc(100dvh - var(--app-header-height, 0px) - 2em)',
       overflowY:          'auto',
       overscrollBehavior: 'contain',
     },

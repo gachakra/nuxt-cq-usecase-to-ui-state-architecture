@@ -6,17 +6,17 @@ import { LoadingLabel } from '~/ui/support/feedback/LoadingLabel'
 
 /**
  * active は呼び出し側が Execution.isPending 等から導出する。
- * default slot の領域を inert にし、fullScreen では native modal dialog の
- * top layer によってアプリ全体の pointer / keyboard / focus を抑止する。
+ * default slot の領域を inert にする。below-header は Layout の Header 高さに
+ * 追従する non-modal 表示、full-screen は native modal dialog による全体の操作抑止。
  * Execution、cancellation、多重実行制御は所有しない。
  */
 const props = withDefaults(defineProps<{
   active: boolean
-  fullScreen?: boolean
+  coverage?: 'local' | 'below-header' | 'full-screen'
   label?: string
 }>(), {
-  fullScreen: false,
-  label:      LoadingLabel.Default,
+  coverage: 'local',
+  label:    LoadingLabel.Default,
 })
 
 /**
@@ -32,7 +32,8 @@ defineSlots<{
 
 const labelId = useId()
 const dialog = ref<HTMLDialogElement>()
-const localStatus = ref<HTMLElement>()
+const nonModalStatus = ref<HTMLElement>()
+const isModal = computed(() => props.coverage === 'full-screen')
 // closeイベントは別タスクで届く。再openしても先の通知で最新のModalを解放しない。
 const unreleasedModalCount = ref(0)
 const interactionReleased = computed(() => (
@@ -51,7 +52,7 @@ function synchronizeInteraction(): void {
     return
   }
 
-  if (props.active && props.fullScreen) {
+  if (props.active && isModal.value) {
     if (dialog.value && !dialog.value.open) {
       dialog.value.showModal()
       unreleasedModalCount.value++
@@ -61,11 +62,10 @@ function synchronizeInteraction(): void {
     dialog.value?.close()
   }
 
-  if (props.active && !props.fullScreen) {
-    // Local loading は対象領域だけを止め、他の UI への Tab 移動は許す。
-    if (previousFocus && localStatus.value?.parentElement?.contains(previousFocus)) {
-      localStatus.value.focus({ preventScroll: true })
-    }
+  if (props.active && !isModal.value
+      && previousFocus && nonModalStatus.value?.parentElement?.contains(previousFocus)) {
+    // 領域内の起点から一時的に退避する。Header や Toast への移動は利用者が続けられる。
+    nonModalStatus.value.focus({ preventScroll: true })
   }
   else if (!props.active) {
     if (shouldRestoreFocus && previousFocus?.isConnected) {
@@ -106,15 +106,15 @@ watch(() => props.active, (active) => {
     previousFocus = document.activeElement
   }
   else if (!active) {
-    // Local loading 中に利用者が領域外へ移動した場合、その focus を奪わない。
+    // Non-modal loading 中に領域外へ移動していれば、その focus を奪わない。
     shouldRestoreFocus = Boolean(
         dialog.value?.contains(document.activeElement)
-        || localStatus.value?.contains(document.activeElement),
+        || nonModalStatus.value?.contains(document.activeElement),
     )
   }
 }, { flush: 'sync' })
 
-watch(() => [props.active, props.fullScreen], synchronizeInteraction, { flush: 'post' })
+watch([() => props.active, isModal], synchronizeInteraction, { flush: 'post' })
 
 onMounted(() => {
   mounted = true
@@ -132,17 +132,17 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="loading-overlay" :aria-busy="active">
-    <div class="loading-overlay__content" :inert="active">
+  <div class="loading-overlay">
+    <div class="loading-overlay__content" :inert="active" :aria-busy="active">
       <slot
           :interactionReleased="interactionReleased"
           :ownsReleasedModalFocus="ownsReleasedModalFocus"
       />
     </div>
 
-    <div v-if="active && !fullScreen"
-         ref="localStatus"
-         class="loading-overlay__local"
+    <div v-if="active && !isModal"
+         ref="nonModalStatus"
+         :class="coverage === 'below-header' ? 'loading-overlay__below-header' : 'loading-overlay__local'"
          role="status"
          aria-live="polite"
          tabindex="-1"
@@ -153,15 +153,18 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
+    <!-- 連続 Escape では cancel を取り消せない場合があるため、ブラウザによる閉じる操作も無効にする。 -->
     <dialog
         ref="dialog"
         class="loading-overlay__dialog"
         :aria-labelledby="labelId"
         aria-modal="true"
+        closedby="none"
         tabindex="-1"
         @close="onDialogClose"
         @cancel.prevent
         @keydown.tab.prevent
+        @keydown.esc.prevent
     >
       <div class="loading-overlay__status" role="status" aria-live="polite">
         <LoadingIndicator :size="110"/>
@@ -186,17 +189,20 @@ onBeforeUnmount(() => {
 
 /* 明るい背景でも読める単色ベールに、桜色の円と白い文字を重ねる。 */
 .loading-overlay__local,
+.loading-overlay__below-header,
 .loading-overlay__dialog {
   color: #fff;
 }
 
 .loading-overlay__content[inert] {
+  isolation: isolate;
   overflow: hidden;
   pointer-events: none;
   user-select: none;
 }
 
 .loading-overlay__local,
+.loading-overlay__below-header,
 .loading-overlay__status {
   align-items: center;
   display: flex;
@@ -223,6 +229,7 @@ onBeforeUnmount(() => {
 }
 
 .loading-overlay__local::before,
+.loading-overlay__below-header,
 .loading-overlay__dialog::backdrop {
   background: rgba(28, 29, 28, 0.62);
 }
@@ -232,6 +239,27 @@ onBeforeUnmount(() => {
   position: sticky;
   top: 16px;
   bottom: 16px;
+}
+
+.loading-overlay__below-header {
+  /* Sticky Header の実測高は Layout が所有する。本文の幅やスクロール位置とは独立させる。 */
+  inset: var(--app-header-height, 0px) 0 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: min(16px, 3dvh);
+  position: fixed;
+  touch-action: none;
+  z-index: 20;
+}
+
+.loading-overlay__below-header > .loading-overlay__status {
+  gap: min(16px, 3dvh);
+  margin-block: auto;
+}
+
+.loading-overlay__below-header :deep(.loading-indicator) {
+  max-height: max(0px, calc((100dvh - var(--app-header-height, 0px)) * 0.45));
+  max-width: max(0px, calc((100dvh - var(--app-header-height, 0px)) * 0.45));
 }
 
 .loading-overlay__dialog {
@@ -298,9 +326,9 @@ onBeforeUnmount(() => {
   }
 }
 
-/* CSS による lock は複数 dialog の重複 / unmount にも追従し、元の inline style を変更しない。 */
+/* Document だけを lock し、Sticky Header の scroll container を body に変えない。 */
 :global(html:has(.loading-overlay__dialog[open])),
-:global(body:has(.loading-overlay__dialog[open])) {
+:global(html:has(.loading-overlay__below-header)) {
   overflow: hidden;
 }
 

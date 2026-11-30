@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useHead, useRouter } from '#imports'
+import { useRouter } from '#imports'
 import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
@@ -16,19 +16,6 @@ import { useTodayYmd } from '~/ui/support/date/useTodayYmd'
 import { RouteName } from '~/ui/support/navigation/RouteName'
 import DestinationRegionPicker from '~/ui/widgets/DestinationRegionPicker/DestinationRegionPicker.vue'
 import { RegionPickerLayout } from '~/ui/widgets/DestinationRegionPicker/RegionPickerLayout'
-
-
-/* ===== Meta ===== */
-
-useHead({
-  title: 'Michi — Travel plan prototype',
-  meta:  [
-    {
-      name:    'description',
-      content: 'Nuxt 4 CQ-separated travel planner architecture prototype.',
-    },
-  ],
-})
 
 
 /* ===== Configuration ===== */

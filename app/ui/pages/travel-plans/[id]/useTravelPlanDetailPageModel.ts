@@ -1,4 +1,4 @@
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 
 import type { TravelPlanVisitId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanVisitId'
 import type { PlaceId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/PlaceId'
@@ -62,20 +62,22 @@ export function useTravelPlanDetailPageModel(planId: TravelPlanId) {
 
   /* ===== Detail Activity ===== */
 
-  // Detail の全取得・Visit 操作を、一つの全画面 LoadingOverlay へ接続する。
-  // Plan / Place の取得と Visit Add / Remove を共通の操作不可期間として扱う。
-  const isTravelPlanDetailPending = computed(() => (
-      planQuery.isPending.value
-      || placeQuery.isPending.value
-      || visitAddCommand.isPending.value
+  // 手動の取得と区別し、Visit 操作に続く必須同期まで同じ modal で保護する。
+  const isRefreshingAfterVisitChange = ref(false)
+  const isVisitChangePending = computed(() => (
+      visitAddCommand.isPending.value
       || visitRemoveCommand.isPending.value
+      || isRefreshingAfterVisitChange.value
+  ))
+  const isTravelPlanDetailPending = computed(() => (
+      isVisitChangePending.value || planQuery.isPending.value || placeQuery.isPending.value
   ))
 
   // 操作可否とは独立した表示用 projection。先に一致する Operation の文言を使う。
   const loadingLabel = useLoadingLabel({
     TravelPlanVisitAdd:    [visitAddCommand.isPending],
     TravelPlanVisitRemove: [visitRemoveCommand.isPending],
-    TravelPlanFetch:       [planQuery.isPending],
+    TravelPlanFetch:       [planQuery.isPending, isRefreshingAfterVisitChange],
     PlaceFetch:            [placeQuery.isPending],
   })
 
@@ -106,6 +108,17 @@ export function useTravelPlanDetailPageModel(planId: TravelPlanId) {
 
   /* ===== Synchronization / Reactions ===== */
 
+  async function refreshAfterVisitChange(): Promise<void> {
+    isRefreshingAfterVisitChange.value = true
+    try {
+      // 各 completion の必須同期。手動 refresh の pending guard で捨てない。
+      await planQuery.refresh()
+    }
+    finally {
+      isRefreshingAfterVisitChange.value = false
+    }
+  }
+
   planQuery.watch({
     onFailure(error) {
       if (import.meta.client) {
@@ -126,8 +139,7 @@ export function useTravelPlanDetailPageModel(planId: TravelPlanId) {
       if (import.meta.client) {
         toast.success('訪問予定に追加しました。')
       }
-      // 各 completion の必須同期。手動 refresh の pending guard で捨てない。
-      void planQuery.refresh()
+      void refreshAfterVisitChange()
     },
     onFailure(error) {
       if (import.meta.client) {
@@ -140,7 +152,7 @@ export function useTravelPlanDetailPageModel(planId: TravelPlanId) {
       if (import.meta.client) {
         toast.success('訪問予定から削除しました。')
       }
-      void planQuery.refresh()
+      void refreshAfterVisitChange()
     },
     onFailure(error) {
       if (import.meta.client) {
@@ -198,6 +210,7 @@ export function useTravelPlanDetailPageModel(planId: TravelPlanId) {
     availablePlacesToAdd,
 
     isTravelPlanDetailPending,
+    isVisitChangePending,
     loadingLabel,
 
     canAddVisits,

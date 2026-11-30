@@ -184,6 +184,11 @@ describe('Toast / vue3-toastify 実 library', () => {
     expect(Array
         .from(document.querySelectorAll('.Toastify__toast [data-testid="toast-content"]'))
         .map(element => element.textContent)).toEqual([...messages].reverse())
+
+    const container = document.querySelector<HTMLElement>('.Toastify__toast-container--top-right')!
+    expect(container.style.top).toBe('calc(var(--app-header-height, 0px) + 1em)')
+    expect(container.style.maxHeight).toBe('calc(100dvh - var(--app-header-height, 0px) - 2em)')
+    expect(container.style.overflowY).toBe('auto')
   })
 
   it.each(['success', 'error'] as const)('同じ文言の %s も 2 回通知し、それぞれ独立して閉じられる', async (type) => {

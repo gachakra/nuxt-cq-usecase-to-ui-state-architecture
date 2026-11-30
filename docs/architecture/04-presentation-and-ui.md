@@ -27,6 +27,11 @@ Home は `index.vue` の自動生成 route name `index` を利用する。Home �
 Route Name は Navigation identity、QueryExecution key は Query cache / state ownership の identity であり、
 Page と Query を 1:1 に対応させたり、同じ定数集合へ統合したりしない。
 
+`app/ui/layouts/default.vue` は Michi #nuxt の Sticky Header、共通 Navigation、main、Footer を所有する。
+現在地は named route から導出し、リンク先と同じ Page は `aria-current="page"`、旅行プラン配下での一覧 Link は
+`aria-current="location"` を使う。Header の操作計測は各 Navigation Link の既存の行き先と対応する。
+Layout はブラウザで Header 高さを計測し、読み込み表示、Toast の表示位置、文書のスクロール余白が同じ高さを参照する。
+
 ## Presentation ownership（プレゼンテーションの責務）
 
 責務が実際に存在する場合、次の 用途に基づくディレクトリ を使用できる。
@@ -369,17 +374,22 @@ Execution.isPending → computed / template → LoadingOverlay.active
 Command completion → watchCommandExecution → setup で取得した Toast → library
 ```
 
-Loading の別 state を作らず、操作禁止にする UI 範囲に応じて表示範囲を選ぶ。
-Local / Full-screen / Skeleton 等は Page の UX policy で選ぶ。Home はプレビューの領域内に読み込み状態を表示する。
-Page 全体の操作を止める画面では、対象の取得・再取得・保存時の Pending を一つの Full-screen LoadingOverlay にまとめる。
+Execution の Pending を参照し、操作を止める UI 範囲に応じて一つの LoadingOverlay の表示範囲を選ぶ。
+Home はプレビューの領域内に読み込み状態を表示する。Plan List、Place List、Detail、Create、Edit、Budget の
+単独の取得・再取得では Header 下端から viewport 下端を全幅で覆い、Header は引き続き操作できる。
+保存・変更の modal を単独の取得表示より優先する。Detail / Budget は成功後の必須再取得、Create / Edit は保存後の
+遷移処理が終わるまで modal を維持する。Page / PageModel がその後続処理の範囲を所有する。
 `initial: 'server'` の通常 SSR は取得完了後に HTML を返すため、直接アクセス時の
 **最初の HTML の到着前**には Page 内 LoadingOverlay は描画できない。
 SPA Navigation や refresh の Pending 表示とは分けて判断する。
 SSR・SPA Navigation・`lazy`・`await` の詳細は
 [CQ UseCases and Execution](03-cq-usecases-and-execution.md#ssr-spa-navigation-and-lazy初回描画と遷移) に記載する。
-`LoadingOverlay.vue` は default slot の対象領域を `inert` にする。Local は領域外を操作可能に保ち、
-Full-screen は browser の native modal dialog で pointer / keyboard / focus を全体で抑止する。
-`role="status"` と label を提供し、Tab / Escape を抑止、document scroll を CSS で lock する。
+`LoadingOverlay.vue` は default slot の対象領域を `inert` にし、`role="status"` と label を提供する。
+`local` は領域外を操作可能に保つ。`below-header` は Layout が提供する Header 高さに追従し、
+本文のスクロールを止める。読み込み中に利用者が Header 等へ移した Focus を解除時にも維持する。
+`full-screen` は browser の native modal dialog で pointer / keyboard / focus を全体で抑止する。
+`closedby="none"` と Tab / Escape の抑止で、処理中のブラウザ操作による解除を防ぐ。
+Document scroll は CSS で lock する。
 inactive / unmount で UI blocking を解除する。Operation の cancel / ordering / 多重実行は所有せず、
 既存の handler guard / `canSave` / Button `busy` を維持する。
 
@@ -419,6 +429,7 @@ cleanup 登録を伴う。`Toast.use()` は登録済み API の取得に留め�
 | 設定 | 現在の方針 / library option |
 | --- | --- |
 | Close | `closeButton: true`、success / error とも本文 click でも閉じる (`closeOnClick: true`) |
+| 表示位置 | Sticky Header の下の右上。狭幅ではライブラリの全幅表示を使用し、Header の操作領域を空ける |
 | 標準の時間 | success は2500ms、error は `false` で明示的に閉じる |
 | 通知ごとの時間 | `false` または正の有限値（ms）で上書き可能。0以下 / 非有限値は自動消去しない |
 | Hover | `pauseOnHover: true` / `pauseOnFocusLoss: true`、Hover / window focus loss 中は CSS timer を停止する |

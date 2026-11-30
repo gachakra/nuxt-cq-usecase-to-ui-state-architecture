@@ -1301,7 +1301,7 @@ describe('TravelPlan List / Create Page', () => {
         return () => pending.resolve(places)
       },
     },
-  ])('$label は取得済み data の refresh 中も全画面 modal で操作を止め、完了後に解除する', async ({
+  ])('$label は取得済み data の refresh 中もHeader 下の非 modal Overlay で操作を止め、完了後に解除する', async ({
     component,
     refreshLabel,
     visibleContent,
@@ -1315,8 +1315,8 @@ describe('TravelPlan List / Create Page', () => {
     const complete = defer()
 
     await findButton(page, refreshLabel).trigger('click')
-    expect(dialog.element.open).toBe(true)
-    expect(dialog.text()).toBe(loadingLabel)
+    expect(dialog.element.open).toBe(false)
+    expect(page.get('.loading-overlay__below-header').text()).toBe(loadingLabel)
     expect(page.text()).toContain(visibleContent())
     expect(findButton(page, refreshLabel).element.disabled).toBe(true)
 
@@ -1332,7 +1332,7 @@ describe('TravelPlan List / Create Page', () => {
     const page = mountPage(ListPage)
     await flushPromises()
     expect(page.get('[role="status"]').text()).toContain('読み込んでいます')
-    expect(page.get<HTMLDialogElement>('dialog').element.open).toBe(true)
+    expect(page.get<HTMLDialogElement>('dialog').element.open).toBe(false)
     expect(page.findAllComponents(RouterLinkStub).map(link => link.props('to'))).toContainEqual({ name: 'travel-plan-create' })
 
     resolveList([])
@@ -1456,6 +1456,8 @@ describe('TravelPlan List / Create Page', () => {
 
   it('Create pending 中の二重 submit を停止し、その invocation の ID へ移動する', async () => {
     let complete!: (value: TravelPlan) => void
+    const navigation = Promise.withResolvers<void>()
+    vi.mocked(navigateTo).mockReturnValueOnce(navigation.promise)
     vi.mocked(repository.create).mockImplementationOnce(() => new Promise(resolve => { complete = resolve }))
     const page = mountPage(CreatePage)
     await fillCreate(page)
@@ -1470,9 +1472,14 @@ describe('TravelPlan List / Create Page', () => {
     complete(created)
     await flushPromises()
     expect(navigateTo).toHaveBeenCalledExactlyOnceWith({ name: 'travel-plan-detail', params: { id: created.id } })
+    expect(page.get<HTMLDialogElement>('dialog').element.open).toBe(true)
     await page.get('form.create-form').trigger('submit')
     expect(repository.create).toHaveBeenCalledOnce()
     expect(recordTracking.mock.calls).toEqual([['planCreateRequested'], ['planCreateSucceeded']])
+
+    navigation.resolve()
+    await flushPromises()
+    expect(page.get<HTMLDialogElement>('dialog').element.open).toBe(false)
   })
 
   it('Create 失敗後も入力を保持し、再送成功した結果だけで Detail へ移動する', async () => {
@@ -1720,8 +1727,8 @@ describe('Place 一覧と Detail の Visit composition', () => {
     expect(page.find('.travel-plan-details').exists()).toBe(true)
     expect(page.find('.plan-visits').exists()).toBe(true)
     expect(page.get('#travel-plan-title').text()).toBe('')
-    expect(page.get('.detail-page__content').attributes('aria-busy')).toBe('true')
-    expect(page.get('dialog').text()).toBe(LoadingLabel.TravelPlanFetch)
+    expect(page.get('.loading-overlay__content').attributes('aria-busy')).toBe('true')
+    expect(page.get('.loading-overlay__below-header').text()).toBe(LoadingLabel.TravelPlanFetch)
     expect(page.get('.visit-form fieldset').attributes('disabled')).toBeDefined()
     expect(page.text()).not.toContain('訪問予定はまだありません')
     await page.get('.visit-form').trigger('submit')
@@ -1731,7 +1738,7 @@ describe('Place 一覧と Detail の Visit composition', () => {
     await flushPromises()
     expect(page.get('#travel-plan-title').text()).toBe(stored.title)
     expect(page.text()).toContain('訪問予定はまだありません')
-    expect(page.get('.detail-page__content').attributes('aria-busy')).toBe('false')
+    expect(page.get('.loading-overlay__content').attributes('aria-busy')).toBe('false')
   })
 
   it('Place Pending は Plan Query の完了を止めず、Find 成功した0件を表示する', async () => {
@@ -1745,7 +1752,7 @@ describe('Place 一覧と Detail の Visit composition', () => {
     expect(page.get('#travel-plan-title').text()).toBe(stored.title)
     expect(page.find('.plan-visits').exists()).toBe(true)
     expect(page.text()).toContain('訪問予定はまだありません')
-    expect(page.get('dialog').text()).toBe(LoadingLabel.PlaceFetch)
+    expect(page.get('.loading-overlay__below-header').text()).toBe(LoadingLabel.PlaceFetch)
     pendingPlaces.resolve(places)
     await flushPromises()
     expect(page.text()).toContain('訪問予定はまだありません')
@@ -1777,7 +1784,7 @@ describe('Place 一覧と Detail の Visit composition', () => {
     expect(placeRepository.list).toHaveBeenCalledTimes(2)
   })
 
-  it('Detail の再取得中も編集導線の DOM を保ち、操作だけを全画面 modal で停止する', async () => {
+  it('Detail の再取得中も編集導線の DOM を保ち、操作だけをHeader 下の非 modal Overlay で停止する', async () => {
     const page = mountPage(DetailPage)
     await flushPromises()
     const getEditLink = () => page.findAllComponents(RouterLinkStub)
@@ -1790,8 +1797,8 @@ describe('Place 一覧と Detail の Visit composition', () => {
     expect(getEditLink().element).toBe(editLink)
     expect(getEditLink().attributes('aria-disabled')).toBe('true')
     expect(getEditLink().attributes('tabindex')).toBe('-1')
-    expect(page.get<HTMLDialogElement>('dialog').element.open).toBe(true)
-    expect(page.get('dialog').text()).toBe(LoadingLabel.TravelPlanFetch)
+    expect(page.get<HTMLDialogElement>('dialog').element.open).toBe(false)
+    expect(page.get('.loading-overlay__below-header').text()).toBe(LoadingLabel.TravelPlanFetch)
 
     pending.resolve(TravelPlan.createWithPlaces({ ...stored, visits: [] }))
     await flushPromises()
@@ -1891,8 +1898,8 @@ describe('Place 一覧と Detail の Visit composition', () => {
     expect(query.error.value).toBeDefined()
     expect(page.find('[role="alert"]').exists()).toBe(false)
     expect(page.text()).toContain('場所を読み込んでいます')
-    expect(page.get<HTMLDialogElement>('dialog').element.open).toBe(true)
-    expect(page.get('dialog').text()).toBe(LoadingLabel.PlaceFetch)
+    expect(page.get<HTMLDialogElement>('dialog').element.open).toBe(false)
+    expect(page.get('.loading-overlay__below-header').text()).toBe(LoadingLabel.PlaceFetch)
     expect(clear).not.toHaveBeenCalled()
     retry.resolve(places)
     await flushPromises()
@@ -2235,7 +2242,8 @@ describe('Place 一覧と Detail の Visit composition', () => {
     await flushPromises()
     expect(page.text()).toContain('場所を読み込んでいます')
     expect(page.text()).not.toContain('表示できる場所はありません')
-    expect(page.get<HTMLDialogElement>('dialog').element.open).toBe(true)
+    expect(page.get<HTMLDialogElement>('dialog').element.open).toBe(false)
+    expect(page.find('.loading-overlay__below-header').exists()).toBe(true)
     pending.reject(new Error('private place failure'))
     await flushPromises()
     expect(page.get('[role="alert"]').text()).not.toContain('private place failure')
@@ -2246,7 +2254,8 @@ describe('Place 一覧と Detail の Visit composition', () => {
     await findButton(page, '場所の一覧を更新').trigger('click')
     await flushPromises()
     expect(page.text()).not.toContain('表示できる場所はありません')
-    expect(page.get<HTMLDialogElement>('dialog').element.open).toBe(true)
+    expect(page.get<HTMLDialogElement>('dialog').element.open).toBe(false)
+    expect(page.find('.loading-overlay__below-header').exists()).toBe(true)
 
     recovery.resolve([])
     await flushPromises()
@@ -2282,7 +2291,7 @@ describe('Place 一覧と Detail の Visit composition', () => {
     vi.mocked(placeRepository.list).mockImplementationOnce(() => pending.promise)
     const page = mountPage(DetailPage)
     await flushPromises()
-    expect(page.get('.detail-page__content').attributes('aria-busy')).toBe('true')
+    expect(page.get('.loading-overlay__content').attributes('aria-busy')).toBe('true')
     expect(page.text()).toContain('訪問予定はまだありません')
     expect(page.get('.visit-form fieldset').attributes('disabled')).toBeDefined()
     await page.get('.visit-form').trigger('submit')
@@ -2592,9 +2601,10 @@ describe('TravelPlan の実ページにおける取得・編集 lifecycle', () =
       params: { id: stored.id },
     })
     expect(repository.find).toHaveBeenCalledOnce()
+    expect(page.get<HTMLDialogElement>('dialog').element.open).toBe(true)
     expect(page.get('form.edit-form > fieldset').attributes('disabled')).toBeDefined()
     expect(page.get<HTMLSelectElement>('#visit-place').element.disabled).toBe(true)
-    expect(findButton(page, '保存する').element.disabled).toBe(true)
+    expect(findButton(page, '保存中').element.disabled).toBe(true)
     await page.get('form.edit-form').trigger('submit')
     await findButton(page, '訪問予定に追加').trigger('click')
     expect(repository.update).toHaveBeenCalledOnce()
@@ -2603,6 +2613,7 @@ describe('TravelPlan の実ページにおける取得・編集 lifecycle', () =
 
     navigation.resolve()
     await flushPromises()
+    expect(page.get<HTMLDialogElement>('dialog').element.open).toBe(false)
     expect(repository.update).toHaveBeenCalledOnce()
     expect(repository.find).toHaveBeenCalledOnce()
   })
@@ -3133,7 +3144,8 @@ describe('局所 Retry 後の Keyboard Focus', () => {
         focusAndKeyboardClick(trigger)
         await flushPromises()
         expect(trigger.isConnected).toBe(false)
-        expect(page.get<HTMLDialogElement>('dialog').element.open).toBe(true)
+        expect(page.get<HTMLDialogElement>('dialog').element.open).toBe(false)
+        expect(page.find('.loading-overlay__below-header').exists()).toBe(true)
 
         if (result === 'failure') {
           retry.reject(new Error('places retry failure'))
@@ -3209,33 +3221,31 @@ describe('局所 Retry 後の Keyboard Focus', () => {
     expect(repository.find).toHaveBeenCalledOnce()
   })
 
-  it.each(['own modal', 'other control'] as const)('Create の Retry は native close 後の %s から継続を判断する', async (focusOwner) => {
+  it.each(['retry', 'header'] as const)('Create の Retry は Header 下の Overlay 解除時に %s の Focus を尊重する', async (focusOwner) => {
     vi.mocked(placeRepository.list).mockRejectedValueOnce(new Error('initial places failure'))
     const page = mountFocusPage(CreatePage)
     await flushPromises()
 
     const retry = Promise.withResolvers<readonly Place[]>()
     vi.mocked(placeRepository.list).mockReturnValueOnce(retry.promise)
-    const dialog = page.get<HTMLDialogElement>('dialog').element
-    vi.spyOn(dialog, 'close').mockImplementation(() => { dialog.open = false })
+    const headerLink = document.createElement('a')
+    headerLink.href = '/places'
+    document.body.append(headerLink)
     focusAndKeyboardClick(findButton(page, placesRetryLabel).element)
     await flushPromises()
-    dialog.focus()
+    expect(page.find('.loading-overlay__below-header').exists()).toBe(true)
+    if (focusOwner === 'header') {
+      headerLink.focus()
+    }
 
     retry.resolve(places)
     await flushPromises()
-    expect(dialog.open).toBe(false)
-    expect(document.activeElement).toBe(dialog)
-
-    dialog.dispatchEvent(new Event('close'))
-    const expected = focusOwner === 'own modal'
+    expect(page.find('.loading-overlay__below-header').exists()).toBe(false)
+    const expected = focusOwner === 'retry'
         ? page.get<HTMLElement>('#visit-place').element
-        : page.get<HTMLElement>('#create-plan-title').element
-    if (focusOwner === 'other control') {
-      expected.focus()
-    }
-    await flushPromises()
+        : headerLink
     expect(document.activeElement).toBe(expected)
+    headerLink.remove()
   })
 
   it('Detail の Pointer Retry は候補を取得し、Select へ追加の Focus を移さない', async () => {

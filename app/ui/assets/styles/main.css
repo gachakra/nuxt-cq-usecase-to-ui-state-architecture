@@ -39,12 +39,22 @@ a {
 }
 
 .app-shell {
+  display: flex;
+  flex-direction: column;
   min-height: 100vh;
+  min-height: 100dvh;
   /* 見切れを抑えつつ、局所 Loading の sticky が viewport を参照できるようにする。 */
   overflow: clip;
 }
 
-.site-header,
+.app-shell > main {
+  flex: 1;
+  /* ページ内の候補リスト等が Sticky Header の前面に出ないようにする。 */
+  isolation: isolate;
+  min-width: 0;
+}
+
+.site-header__inner,
 .site-footer,
 .page {
   margin: 0 auto;
@@ -52,12 +62,12 @@ a {
   width: calc(100% - 48px);
 }
 
-.site-header {
+.site-header__inner {
   align-items: center;
   border-bottom: 1px solid var(--line);
   display: flex;
   justify-content: space-between;
-  padding: 24px 0 20px;
+  padding: 18px 0 16px;
 }
 
 .brand {
@@ -340,7 +350,9 @@ a {
   border-top: 1px solid var(--line);
   color: var(--ink-soft);
   display: flex;
+  flex-wrap: wrap;
   font-size: 0.7rem;
+  gap: 8px 16px;
   justify-content: space-between;
   letter-spacing: 0.08em;
   padding: 24px 0 36px;
@@ -369,7 +381,7 @@ a {
 }
 
 @media (max-width: 560px) {
-  .site-header,
+  .site-header__inner,
   .site-footer,
   .page { width: calc(100% - 28px); }
 
@@ -384,8 +396,5 @@ a {
     gap: 12px;
   }
 
-  .site-footer {
-    flex-direction: column;
-    gap: 8px;
-  }
+  .site-footer { flex-direction: column; }
 }
