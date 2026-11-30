@@ -24,6 +24,14 @@ UseCase は Query と Command に分かれますが、どちらも Reactive Stat
 
 さらに、AI 時代における Architecture のあり方を考えるとともに、AI Agent を活用した開発プロセスそのものも検証の対象とし、開発ルールやドキュメントの整備、計測・分析を通じて継続的な改善を行っています。
 
+### Next.js version（Next版）
+
+[Next.js 版](https://github.com/gachakra/next-cq-usecase-to-ui-state-architecture) も実装を進めています。
+
+こちらの進め方としては、まず AI には Nuxt 版から HTML / CSS を抽出した UI リファレンスと機能仕様のみを渡し、Nuxt 側の Architecture の存在は知らせずに設計・実装を任せます。
+
+その過程で生じた課題の解決のために軌道修正を行いますが、結果的に Nuxt 版に近い設計に帰着するのが自然なケースも多く、両 Framework における Architecture の進化を比較するという点でも興味深いです。
+
 ## Core idea（中心となる考え方）
 
 Query と Command では、求められる キャッシュ / 再利用 / 実行特性 が異なります。それぞれに適した実行方式を維持しながら、`data` / `error` / `status` / `isPending` を持つ Reactive State として UI へ接続します。
@@ -33,6 +41,12 @@ Query と Command では、求められる キャッシュ / 再利用 / 実行�
 全体として、**然るべき場所で然るべきことを行い、Error も含めた各責務を UI まで淀みなくつなぐ**ことを設計の目的としています。
 
 例えば、Communication / Transport は原則として UseCase の背後で扱われ、**UI は通信や送受信スキーマの都合に振り回されません。**
+
+### A side note（余談）
+
+ちなみに、Nuxt での開発を通じて感じていた課題を、自分なりに少しずつ解決していくうちに、いつの間にか Architecture 全体の設計とともに、Query / Command の実行状態を Reactive State として扱うこの仕組みもかなり作り込んでいました。そして TanStack Query の存在を知ったのは、その後のことです。
+
+もう少し早くこの便利なライブラリの存在に気づいておけばよかった気もしますが、せっかくなので、この Architecture ならではの責務分離や実行モデルを引き続き探求しています。（両者の違いについては [A note on TanStack Query](#a-note-on-tanstack-querycq-execution-と-tanstack-query-との違い) を参照してください。）
 
 ## Example application（サンプルアプリケーション）
 
@@ -84,13 +98,16 @@ const planUpdateCommand = createCommandExecution(planUpdateUseCase)
 /* ===== View Model / Derived State ===== */
 
 const form = ref<TravelPlanContentForm>(TravelPlanContentForm.new())
-const errorMessage = ref<string>()
 
 const plan = computed(() => planFindQuery.data.value)
 
 const isFetching = computed(() => planFindQuery.isPending.value)
 const isSaving = computed(() => planUpdateCommand.isPending.value)
 const isLoading = computed(() => isFetching.value || isSaving.value)
+
+const errorMessage = computed(
+  () => planUpdateCommand.uiErrorMessage.value ?? planFindQuery.uiErrorMessage.value,
+)
 
 
 /* ===== Synchronization / Reactions ===== */
@@ -101,8 +118,9 @@ planFindQuery.watch({
     // DOM 操作は import.meta.client で guard し、必要に応じて DOM 更新を待つ
   },
   onFailure(error) {
-    errorMessage.value = error.userMessage
-    // 簡略化したメッセージ状態管理例。Query の再取得成功時などのクリア処理は省略。
+    if (import.meta.client) { // Query 側は SSR での実行もあり得るため
+      toast.error(error.userMessage)
+    }
   },
 })
 
@@ -112,7 +130,7 @@ planUpdateCommand.watch({
     void planFindQuery.refresh() // 再取得
   },
   onFailure(error) {
-    errorMessage.value = error.userMessage
+    toast.error(error.userMessage)
   },
 })
 
@@ -120,8 +138,6 @@ planUpdateCommand.watch({
 /* ===== Actions ===== */
 
 async function updatePlan(): Promise<void> {
-  errorMessage.value = undefined
-
   await planUpdateCommand.execute(
     TravelPlanContentForm.toInput(form.value),
   )
@@ -168,7 +184,7 @@ UseCase 自身は Vue / Nuxt の Reactive API を知りません。
 
 <details>
 <summary>
-<strong>1. Communication / Transport から UI までを Page に直接書く</strong><br>
+<strong>1. Communication / Transport （通信とデータ送受信）から UI までを Page に直接書く</strong><br>
 <sub>コードを表示</sub>
 </summary>
 
@@ -201,13 +217,19 @@ const isLoading = computed(
   () => planResponse.pending.value || isSaving.value,
 )
 
-if (planResponse.error.value) {
-  if (planResponse.error.value.statusCode === 404) {
-    errorMessage.value = 'プランが見つかりません。'
-  } else {
-    errorMessage.value = '取得に失敗しました。'
+watch(planResponse.error, (error) => {
+  if (error) {
+    if (error.statusCode === 404) {
+      errorMessage.value = 'プランが見つかりません。'
+    } else {
+      errorMessage.value = '取得に失敗しました。'
+    }
+
+    if (import.meta.client) { // Query 側は SSR での実行もあり得るため
+      toast.error(errorMessage.value)
+    }
   }
-}
+}, { immediate: true })
 
 async function updatePlan(): Promise<void> {
   if (!plan.value) {
@@ -237,7 +259,7 @@ async function updatePlan(): Promise<void> {
         toast.success('更新しました。')
       }
 
-      void planResponse.refresh()
+      void planResponse.refresh() // 再取得
     }
   } catch (error) {
     if (error instanceof FetchError) {
@@ -251,6 +273,8 @@ async function updatePlan(): Promise<void> {
     } else {
       errorMessage.value = '更新に失敗しました。'
     }
+
+    toast.error(errorMessage.value)
   } finally {
     isSaving.value = false
   }
@@ -302,19 +326,30 @@ async function updatePlan(): Promise<void> {
 Communication / Transport を UseCase の背後へ分離しても、Command を Execution State へ適応しなければ、Query と Command の UI 扱い方 はまだ非対称です。
 
 ```ts
-// 例2: Command 部分のみ抜粋
-// かなり構造化されているが、Queryと非対称 状態管理が散らばる
-// 宣言的なコードと命令的なコードが混在
-
+// Query 側は Reactive State による宣言的な UI 管理
 const planResponse = await useAsyncData(
   `travel-plan:detail:${planId}`,
   () => planFindUseCase.execute({ id: planId }),
 )
 
+const plan = planResponse.data
+const isFetching = planResponse.pending
+
 // ...（省略）
 
+// Command 側は try / catch による命令的な状態管理
 const isSaving = ref(false)
 const errorMessage = ref<string | null>(null)
+
+watch(planResponse.error, (error) => {
+  if (error) {
+    errorMessage.value = '取得に失敗しました。'
+
+    if (import.meta.client) { // Query 側は SSR での実行もあり得るため
+      toast.error(errorMessage.value)
+    }
+  }
+}, { immediate: true })
 
 async function updatePlan(): Promise<void> {
   isSaving.value = true
@@ -326,9 +361,10 @@ async function updatePlan(): Promise<void> {
     )
 
     toast.success('更新しました。')
-    void planResponse.refresh()
+    void planResponse.refresh() // 再取得
   } catch {
     errorMessage.value = '更新に失敗しました。'
+    toast.error(errorMessage.value)
   } finally {
     isSaving.value = false
   }
@@ -371,12 +407,15 @@ const planUpdateCommand = createCommandExecution(planUpdateUseCase)
 /* ===== View Model / Derived State ===== */
 
 const form = ref<TravelPlanContentForm>(TravelPlanContentForm.new())
-const errorMessage = ref<string>()
 
 const plan = computed(() => planFindQuery.data.value)
 
 const isLoading = computed(
   () => planFindQuery.isPending.value || planUpdateCommand.isPending.value,
+)
+
+const errorMessage = computed(
+  () => planUpdateCommand.uiErrorMessage.value ?? planFindQuery.uiErrorMessage.value,
 )
 
 
@@ -387,7 +426,9 @@ planFindQuery.watch({
     form.value = TravelPlanContentForm.fromPlan(plan)
   },
   onFailure(error) {
-    errorMessage.value = error.userMessage
+    if (import.meta.client) { // Query 側は SSR での実行もあり得るため
+      toast.error(error.userMessage)
+    }
   },
 })
 
@@ -397,7 +438,7 @@ planUpdateCommand.watch({
     void planFindQuery.refresh() // 再取得
   },
   onFailure(error) {
-    errorMessage.value = error.userMessage
+    toast.error(error.userMessage)
   },
 })
 
@@ -405,8 +446,6 @@ planUpdateCommand.watch({
 /* ===== Actions ===== */
 
 async function updatePlan(): Promise<void> {
-  errorMessage.value = undefined
-
   await planUpdateCommand.execute(
     TravelPlanContentForm.toInput(form.value),
   )
@@ -427,7 +466,7 @@ async function updatePlan(): Promise<void> {
 
 規模が大きくなるほど、個々のコードの短さだけではなく、何のためのコードなのか、どこに置かれるべきなのか、何に依存しているのかを一貫して判断できることが重要になります。
 
-この Architecture は、大きく3つの問題意識を軸とし、それらを横断する Error Architecture / Traceability と Consistent Value Semantics によって、一貫した責務と意味の維持を目指しています。
+この Architecture は、大きく3つの問題意識を軸とし、それらを横断する End-to-End Error Semantics & Traceability と End-to-End Value Semantics によって、一貫した責務と意味の維持を目指しています。
 
 ```mermaid
 ---
@@ -464,8 +503,8 @@ end
 P1 ~~~ P2 ~~~ P3
 end
 
-E["<div style='width:870px'><b>Error Architecture / Traceability</b><br/>一貫したエラー設計と追跡可能性</div>"]
-V["<div style='width:870px'><b>Consistent Value Semantics</b><br/>値の意味と変換責務の一貫性</div>"]
+E["<div style='width:870px'><b>End-to-End Error Semantics & Traceability</b><br/>境界を越えたエラーの意味と追跡可能性</div>"]
+V["<div style='width:870px'><b>End-to-End Value Semantics</b><br/>境界を越えた値の意味と変換責務の一貫性</div>"]
 
 CORE --- E
 E ~~~ V
@@ -657,7 +696,7 @@ const userId = UserId.parse(rawId)
 
 後者では、Concept を起点に new / fromPlan / parse などの操作を整理でき、命名の一貫性や IDE での発見しやすさにもつながります。また、ファイル名も基本的に Concept の名前に揃えられるため、命名や配置に迷いにくくなります。
 
-なお、これらは class の static method ではなく、Object Literal を Concept の名前空間として利用したものです。
+なお、これらは class の static method ではなく、Object Literal を Concept の名前空間として利用したものです。（生成ロジックが複雑になる場合は、Converter などに処理を切り出すこともできます）
 
 同じ考え方から、Domain-first の命名、明示的な Import、責務ごとの File 分離も重視しています。
 
@@ -665,7 +704,7 @@ const userId = UserId.parse(rawId)
 
 また、小規模な内部 Domain / Application API では、細粒度の tree-shaking よりも意味の一貫性や可読性を優先します。一方で、大きな任意依存や実際に Bundle Size へ影響する箇所では、モジュール境界やコード分割、実測に基づく最適化を重視します。
 
-## Error Architecture / Traceability（エラー設計と追跡可能性）
+## End-to-End Error Semantics & Traceability（境界を越えたエラーの意味と追跡可能性）
 
 この Architecture では、Infrastructure から UI まで一貫した Error Architecture を設け、**Error の意味と責務を保ちながら、必要な Boundary で変換する**ことを重視しています。
 
@@ -680,6 +719,8 @@ catch (error) { // Repository Error。HTTP / Schema Error などから変換済�
 }
 ```
 
+実際の実装では、`@MapUseCaseError` などの Decorator を利用し、Error 変換の仕組みを横断的に適用しています。（詳細は [Errors and Traceability](docs/architecture/06-errors-and-traceability.md) を参照）
+
 UI では、Query / Command ともに Execution watcher が `UiError` への変換を担うため、同じ語彙で Error を扱えます。
 
 ```ts
@@ -693,9 +734,7 @@ planQuery.watch({
 
 visitAddCommand.watch({
   onFailure(error) { // watcher 内で UiError に変換済み
-    if (import.meta.client) {
-      toast.error(error) // UiError を受け取り、内部で userMessage を利用
-    }
+    toast.error(error) // UiError を受け取り、内部で userMessage を利用
   },
 })
 ```
@@ -704,7 +743,44 @@ visitAddCommand.watch({
 
 また、**SSR で発生した Error についても、サーバー側では original cause / stack trace を可能な限り保持**します。Hydration を越える際には安全な Error 情報を引き継ぎ、`traceId` などを通じてサーバー側の原因まで追跡できる構造を目指しています。
 
-## Consistent Value Semantics（値の意味の一貫性）
+以下は SSR で Query が失敗した際のサーバー側 console 出力例です。（現行実装に基づく例示。Stack Trace は一部省略）
+
+```text
+Query execution failed
+boundary: QueryExecution
+useCase: TravelPlanFindUseCase
+key: travel-plan:detail:123
+runtime: server
+
+[H3Error]
+QueryUseCase execution failed.
+    at createExecutionError (createQueryExecution.ts:...)
+    at ...
+
+[TravelPlanFindUseCaseError]
+The requested travel plan does not exist.
+    at TravelPlanFindUseCaseError.from (...)
+    at ...
+
+[TravelPlanRepositoryError]
+The requested travel plan was not found.
+    at TravelPlanRepositoryError.from (...)
+    at ...
+
+[HttpApiError]
+HTTP API request failed.
+    at HttpApiClient.request (...)
+    at ...
+
+[FetchError]
+[GET] "/api/travel-plans/123": 404 Not Found
+    at $fetchRaw (...)
+    at ...
+```
+
+詳細は [Logging and Observability](docs/architecture/07-logging-and-observability.md) を参照してください。
+
+## End-to-End Value Semantics（境界を越えた値の意味の一貫性）
 
 この Architecture では、`undefined` / `null` / `''` / `[]` / `{}` / Property Absence などを安易に同一視せず、UI から Application、HTTP Transport、Server まで、値の意味と変換責務に一貫したルールを設けています。
 
@@ -752,3 +828,20 @@ Architecture の理解を助けるため、図・フローチャート・比較�
 Architecture の設計思想や原則を参考にした独自実装は、商用・非商用を問わず制限しません。第三者の著作物にはそれぞれのライセンスが適用されます。
 
 詳細は [LICENSE.md](LICENSE.md) を参照してください。
+
+## A note on TanStack Query（CQ Execution と TanStack Query との違い）
+
+ここで比較している CQ Execution とは、この Architecture において CQ UseCase を UI へ接続するための中核的な仕組みのことを指します。
+
+CQ Execution と [TanStack Query](https://tanstack.com/query/latest/docs/framework/vue/overview) は、実行特性や設計上の責務には違いがあるものの、読み取りと状態変更を分け、それぞれの実行状態を宣言的に UI から扱うという点では、共通する考え方があります。
+
+両者の主な違いは以下です。
+
+| 観点 | TanStack Query | CQ Execution |
+|---|---|---|
+| Execution Target | `queryFn` / `mutationFn` | `QueryUseCase` / `CommandUseCase` |
+| Query State Management | 独自のキャッシュ・状態管理機構 | Nuxt AsyncData に委譲 |
+| Command State Management | `useMutation` は最後に開始した Mutation の状態を観測 | 個々の実行完了と全体の実行状態を区別して管理 |
+| Query Synchronization | キャッシュ無効化・自動再取得 | 明示的な `refresh()` / `execute()` |
+| UI Error Handling | Error State を公開 | Error State に加え、UI 向けの `uiError` / `uiErrorMessage` を提供 |
+| UI Reaction | Callback や Reactive State の監視 | 専用の Execution Watcher による命令的な UI Reaction |
