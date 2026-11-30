@@ -94,11 +94,24 @@ const previewPlans = computed(() => {
 
 const isLoadingPlans = computed(() => previewQuery.isIdle.value || previewQuery.isPending.value)
 const hasPlanLoadError = computed(() => previewQuery.isError.value)
-const isPlanListEmpty = computed(() => previewQuery.isSuccess.value && plans.value.length === 0)
 
-const hasNoEligiblePlans = computed(() => previewQuery.isSuccess.value
-    && plans.value.length > 0
-    && previewPlans.value.length === 0)
+const previewResult = computed(() => {
+
+  // 再取得中にカードが残っても、読み上げるのは確定した結果だけ。
+  if (isLoadingPlans.value || !previewQuery.isSuccess.value) {
+    return undefined
+  }
+
+  const visiblePlanCount = previewPlans.value.length
+  if (visiblePlanCount > 0) {
+    return { message: `予定期間中または出発前の旅行プランを ${visiblePlanCount} 件表示しました。`, isEmpty: false }
+  }
+
+  const message = plans.value.length === 0
+      ? '旅行プランはまだありません。'
+      : '予定期間中または出発前の旅行プランはありません。'
+  return { message, isEmpty: true }
+})
 
 const canRetryPlans = computed(() => hasPlanLoadError.value && !isLoadingPlans.value)
 
@@ -196,15 +209,20 @@ async function retryPlans(): Promise<void> {
           <h2 id="continue-journey-title">旅のつづき</h2>
         </header>
 
+        <!-- 結果の読み上げ先を常設し、読み込み中も操作抑止の対象から外す。 -->
+        <div class="home-journey__result-status"
+             role="status"
+             aria-atomic="true"
+        >{{ previewResult?.message }}</div>
         <LoadingOverlay
             class="home-journey__preview"
             :active="isLoadingPlans"
             :label="LoadingLabel.TravelPlanFetch"
         >
-          <div role="status">
-            <p v-if="isPlanListEmpty" class="home-journey__status">旅行プランはまだありません。</p>
-            <p v-else-if="hasNoEligiblePlans" class="home-journey__status">予定期間中または出発前の旅行プランはありません。</p>
-          </div>
+          <p v-if="previewResult?.isEmpty"
+             class="home-journey__status"
+             aria-hidden="true"
+          >{{ previewResult.message }}</p>
           <div v-if="hasPlanLoadError" class="message message--error home-journey__error">
             <p role="alert">{{ previewQuery.uiErrorMessage.value ?? '旅行プランの読み込みに失敗しました。' }}</p>
             <Button :variant="ButtonVariant.Secondary" :disabled="!canRetryPlans" @click="retryPlans">
@@ -378,6 +396,15 @@ async function retryPlans(): Promise<void> {
 }
 
 .home-journey__preview { border-radius: 12px; }
+
+.home-journey__result-status {
+  clip-path: inset(50%);
+  height: 1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}
 
 .home-journey__status {
   color: var(--ink-soft);

@@ -377,7 +377,9 @@ Command completion → watchCommandExecution → setup で取得した Toast →
 
 Execution の Pending を参照し、操作を止める UI 範囲に応じて一つの LoadingOverlay の表示範囲を選ぶ。
 Home はプレビューのカード・空表示・取得失敗と Retry を `local` の対象 slot に入れる。見出し、地域入力、新規作成導線、
-全一覧 Link、ページのスクロールは利用できる。Plan List、Place List、Detail、Create、Edit、Budget の単独の取得・再取得では
+全一覧 Link、ページのスクロールは利用できる。結果の Live Region は slot の外に常設し、取得中と失敗中は空にする。
+成功時は空、対象なし、または表示件数を通知し、可視の空メッセージは読み上げを重複させない。
+Plan List、Place List、Detail、Create、Edit、Budget の単独の取得・再取得では
 Header 下端から viewport 下端を全幅で覆い、Header と Toast は引き続き操作できる。
 保存・変更の modal を単独の取得表示より優先する。Detail / Budget は成功後の必須再取得、Create / Edit は保存後の
 遷移処理が終わるまで modal を維持する。Page / PageModel がその後続処理の範囲を所有する。

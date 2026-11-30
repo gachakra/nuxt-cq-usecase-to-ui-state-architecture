@@ -603,7 +603,7 @@ describe('Home', () => {
     await flushPromises()
     expect(readHydratedState.mock.calls).toEqual([['ui:today:tokyo'], ['travel-plan:start-form']])
     expect(hydrated.findComponent(TravelPlanListCard).exists()).toBe(false)
-    expect(hydrated.get('.home-journey [role="status"]').text()).toBe('予定期間中または出発前の旅行プランはありません。')
+    expect(hydrated.get('.home-journey__result-status').text()).toBe('予定期間中または出発前の旅行プランはありません。')
 
     nuxtApp.isHydrating = false
     const revisited = mountPage(HomePage)
@@ -611,7 +611,7 @@ describe('Home', () => {
     expect(useState).toHaveBeenCalledTimes(3)
     expect(readHydratedState).toHaveBeenCalledTimes(2)
     expect(revisited.findComponent(TravelPlanListCard).exists()).toBe(false)
-    expect(revisited.get('.home-journey [role="status"]').text()).toBe('予定期間中または出発前の旅行プランはありません。')
+    expect(revisited.get('.home-journey__result-status').text()).toBe('予定期間中または出発前の旅行プランはありません。')
     expect(revisited.findAllComponents(RouterLinkStub).map(link => link.props('to'))).toEqual([
       { name: RouteName.TravelPlanList },
     ])
@@ -625,40 +625,69 @@ describe('Home', () => {
       id:        TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651790'),
       startDate: '2026-11-03',
     })
-    vi.mocked(repository.list).mockResolvedValueOnce([ended, upcoming])
+    const request = Promise.withResolvers<readonly TravelPlan[]>()
+    vi.mocked(repository.list).mockReturnValueOnce(request.promise)
 
     const home = mountPage(HomePage)
+    const result = home.get('.home-journey__result-status')
+    expect(result.text()).toBe('')
+    await flushPromises()
+    expect(home.get('.home-journey__preview .loading-overlay__local').text()).toBe(LoadingLabel.TravelPlanFetch)
+    expect(home.get('.home-journey__result-status').element).toBe(result.element)
+    expect(result.text()).toBe('')
+
+    request.resolve([ended, upcoming])
     await flushPromises()
 
     expect(home.findAllComponents(TravelPlanListCard).map(card => card.props('plan'))).toEqual([upcoming])
-    expect(home.get('.home-journey [role="status"]').text()).toBe('')
+    expect(home.get('.home-journey__result-status').element).toBe(result.element)
+    expect(result.text()).toBe('予定期間中または出発前の旅行プランを 1 件表示しました。')
+    expect(home.find('.home-journey__status').exists()).toBe(false)
   })
 
-  it('プレビューの取得中と空結果で旅先検索と一覧への導線を維持する', async () => {
+  it.each([
+    { type: '空', message: '旅行プランはまだありません。' },
+    { type: '対象なし', message: '予定期間中または出発前の旅行プランはありません。' },
+  ])('プレビューの取得中と$typeの結果で Live Region と独立した導線を維持する', async ({ type, message }) => {
     const request = Promise.withResolvers<readonly TravelPlan[]>()
     vi.mocked(repository.list).mockReturnValueOnce(request.promise)
     const page = mountPage(HomePage)
+    const result = page.get('.home-journey__result-status')
 
     const loading = () => page.get('.home-journey__preview .loading-overlay__local')
     expect(loading().text()).toBe(LoadingLabel.TravelPlanFetch)
+    expect(result.attributes('role')).toBe('status')
+    expect(result.attributes('aria-atomic')).toBe('true')
+    expect(result.text()).toBe('')
+
     await flushPromises()
     const routes = () => page.findAllComponents(RouterLinkStub).map(link => link.props('to'))
     expect(routes()).toEqual([
       { name: RouteName.TravelPlanList },
     ])
     expect(page.get('#home-destination').element.closest('[inert]')).toBeNull()
+    expect(page.get('#home-destination-start').element.closest('[inert]')).toBeNull()
     expect(page.get('.home-journey__link--all').element.closest('[inert]')).toBeNull()
     expect(page.get('#continue-journey-title').element.closest('[inert]')).toBeNull()
     expect(page.get('.home-journey__preview .loading-overlay__content').attributes('inert')).toBeDefined()
+    expect(result.element.closest('[inert], [aria-busy], .home-journey__preview')).toBeNull()
+    expect(page.get('.home-journey__result-status').element).toBe(result.element)
     expect(loading().text()).toBe(LoadingLabel.TravelPlanFetch)
     expect(page.find('dialog[open], .loading-overlay__below-header').exists()).toBe(false)
-    expect(page.text()).not.toContain('旅行プランはまだありません')
+    expect(page.text()).not.toContain(message)
 
-    request.resolve([])
+    const plans = type === '空'
+        ? []
+        : [TravelPlan.create({ ...stored, startDate: '2026-10-30', endDate: '2026-10-31' })]
+    request.resolve(plans)
     await flushPromises()
     expect(page.find('.loading-overlay__local').exists()).toBe(false)
     expect(page.get('.home-journey__preview .loading-overlay__content').attributes('inert')).toBeUndefined()
-    expect(page.get('.home-journey [role="status"]').text()).toBe('旅行プランはまだありません。')
+    expect(page.get('.home-journey__result-status').element).toBe(result.element)
+    expect(result.text()).toBe(message)
+    const emptyMessage = page.get('.home-journey__preview .loading-overlay__content .home-journey__status')
+    expect(emptyMessage.text()).toBe(message)
+    expect(emptyMessage.attributes('aria-hidden')).toBe('true')
     expect(routes()).toEqual([
       { name: RouteName.TravelPlanList },
     ])
@@ -667,6 +696,8 @@ describe('Home', () => {
   it('プレビューを再取得する間も既存カードを保持し、カードの遷移だけを止める', async () => {
     const page = mountPage(HomePage)
     await flushPromises()
+    const result = page.get('.home-journey__result-status')
+    expect(result.text()).toBe('予定期間中または出発前の旅行プランを 1 件表示しました。')
     const cardLink = page.getComponent(TravelPlanListCard).getComponent(RouterLinkStub).element
     const pending = Promise.withResolvers<readonly TravelPlan[]>()
     vi.mocked(repository.list).mockReturnValueOnce(pending.promise)
@@ -676,19 +707,28 @@ describe('Home', () => {
     expect(page.getComponent(TravelPlanListCard).getComponent(RouterLinkStub).element).toBe(cardLink)
     expect(cardLink.closest('[inert]')).not.toBeNull()
     expect(page.get('.home-journey__link--all').element.closest('[inert]')).toBeNull()
+    expect(page.get('.home-journey__result-status').element).toBe(result.element)
+    expect(result.text()).toBe('')
 
     pending.resolve([stored])
     await refresh
     await flushPromises()
     expect(cardLink.closest('[inert]')).toBeNull()
+    expect(page.get('.home-journey__result-status').element).toBe(result.element)
+    expect(result.text()).toBe('予定期間中または出発前の旅行プランを 1 件表示しました。')
   })
 
   it('取得失敗を Preview 内で表示し、連続した再試行から一度だけ再取得する', async () => {
     vi.mocked(repository.list).mockRejectedValueOnce(new Error('private Home failure'))
     const page = mountPage(HomePage)
+    const result = page.get('.home-journey__result-status')
+    expect(result.text()).toBe('')
     await flushPromises()
 
+    expect(page.get('.home-journey__result-status').element).toBe(result.element)
+    expect(result.text()).toBe('')
     const alert = page.get('[role="alert"]')
+    expect(alert.element.closest('.home-journey__preview .loading-overlay__content')).not.toBeNull()
     expect(alert.text()).toContain('旅行プランの一覧取得に失敗しました。')
     expect(alert.text()).not.toContain('private Home failure')
     expect(notifications.error).toHaveBeenCalledTimes(1)
@@ -704,11 +744,15 @@ describe('Home', () => {
     await flushPromises()
     expect(repository.list).toHaveBeenCalledTimes(2)
     expect(page.get('.home-journey__preview .loading-overlay__local').text()).toBe(LoadingLabel.TravelPlanFetch)
+    expect(page.get('.home-journey__result-status').element).toBe(result.element)
+    expect(result.text()).toBe('')
 
     request.resolve([stored])
     await flushPromises()
     expect(page.find('[role="alert"]').exists()).toBe(false)
     expect(page.getComponent(TravelPlanListCard).props('plan')).toEqual(stored)
+    expect(page.get('.home-journey__result-status').element).toBe(result.element)
+    expect(result.text()).toBe('予定期間中または出発前の旅行プランを 1 件表示しました。')
   })
 })
 
