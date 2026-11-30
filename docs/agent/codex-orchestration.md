@@ -190,6 +190,8 @@ Designerは承認済みの範囲でVue Template / CSS等の実装も担当でき
 
 Local Commit（ローカル履歴の変更）とRemote Publication（GitHub上のCommit / Push、Code公開に伴うPR作成・更新等）は異なるOperationであり、それぞれユーザーの許可を必要とする。Local Commitの許可だけではRemote Publicationを許可しない。Remote Publicationの許可だけでLocal Commitを必須工程としたり、未許可のLocal Commitを行ったりしない。両者を一括して明示許可する指示は有効とする。Coordinatorの一括委任はその範囲内の両Operationを含む。Local Commitは任意であり、既存のRole別Bot / Workflowの公開経路・同期契約を維持する。別途許可された質問・議論・通常の対象PR Review等の投稿契約は変更しない。Consultation-onlyではSource編集・Local Commit・Remote Writeを行わず、ユーザーの明示制限を優先する。許可を他者の変更の無断取り込み、履歴の書き換え、別Task、Bot経路の迂回へ拡張しない。
 
+**認可とPatch Publicationの実行可能性は別である。** 通常のBot Patch Publication（`scripts/cdx-develop.sh` / `scripts/cdx-design.sh`）は現在のHEADを`source_sha`とし、HEADに対するWorking Treeの差分を送信してRemoteでBot名義のCommitを生成する。通常経路で公開する予定なら、Remoteから取得可能で既存の対象Branch HEADと一致する等、Workflowのsource SHA条件を満たすHEADを保持し、公開対象を未Commitの差分としてHelperに渡すことを原則とする。両Operationが許可済みでもLocal Commitを先行させる必要はない。未公開Local Commitがある場合は履歴・差分を保護し、適切な許可済み既存公開経路の有無を確認する。未対応ならBlockerとして報告し、無断のreset / rebase / force-push、個人Tokenや別Identity、Workflowの迂回で解決しない。既存のMain Merge等の専用経路・検証条件は維持し、新しい公開権限や追加承認段階を導入しない。
+
 ### 初回レビュー可能時の自動 Ready 化
 
 通常のdevelopment taskでは、**初回のレビュー可能な成果物（実装・文書・設定・設計提案など）をPRに反映し、Reviewerに評価してもらえると判断した時点**で、Coordinatorは追加のユーザー承認を求めずDraft PRをReady for reviewへ変更する。実装前でも、具体的な設計・文書案そのものがレビュー可能ならReadyにできる。未決事項があるだけではDraftを維持しない。レビュー可能な案をまだ形成していない事前議論はDraftでよい。Readyは初回Reviewの開始条件であり、指摘の解消・最終Review・Merge判断まで終わった状態を意味しない。
