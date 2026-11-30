@@ -26,11 +26,11 @@ UseCase は Query と Command に分かれますが、どちらも Reactive Stat
 
 ### Next.js version（Next版）
 
-なお、[Next.js 版](https://github.com/gachakra/next-cq-usecase-to-ui-state-architecture) も新たに実装を進めています。
+[Next.js 版](https://github.com/gachakra/next-cq-usecase-to-ui-state-architecture) も実装を進めています。
 
-進め方としては、まず AI には Nuxt 版から HTML / CSS を抽出した UI リファレンスと機能仕様のみを渡し、こちら側の Architecture の存在は知らせずに設計・実装を任せます。
+こちらの進め方としては、まず AI には Nuxt 版から HTML / CSS を抽出した UI リファレンスと機能仕様のみを渡し、Nuxt 側の Architecture の存在は知らせずに設計・実装を任せます。
 
-その過程で生じた課題の解決のために軌道修正を行いますが、結果的に Nuxt 版に近い設計に帰着するのが自然なケースも多く、異なる Framework における Architecture の比較という点でも興味深いです。
+その過程で生じた課題の解決のために軌道修正を行いますが、結果的に Nuxt 版に近い設計に帰着するのが自然なケースも多く、両 Framework における Architecture の進化を比較するという点でも興味深いです。
 
 ## Core idea（中心となる考え方）
 
