@@ -699,6 +699,8 @@ catch (error) { // Repository Error。HTTP / Schema Error などから変換済�
 }
 ```
 
+実際の実装では、`@MapUseCaseError` などの Decorator を利用し、Error 変換の仕組みを横断的に適用しています。（詳細は [Errors and Traceability](docs/architecture/06-errors-and-traceability.md) を参照）
+
 UI では、Query / Command ともに Execution watcher が `UiError` への変換を担うため、同じ語彙で Error を扱えます。
 
 ```ts
