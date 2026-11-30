@@ -34,6 +34,12 @@ Query と Command では、求められる キャッシュ / 再利用 / 実行�
 
 例えば、Communication / Transport は原則として UseCase の背後で扱われ、**UI は通信や送受信スキーマの都合に振り回されません。**
 
+### A side note（余談）
+
+ちなみに、Nuxt での開発を通じて感じていた課題を、自分なりに少しずつ解決していくうちに、いつの間にか Query / Command の実行状態を Reactive State として扱うこの仕組みをかなり作り込んでいました。そして TanStack Query の存在を知ったのは、その後のことです。
+
+もう少し早くこの便利なライブラリの存在に気づいておけばよかった気もしますが、せっかくなので、この Architecture ならではの責務分離や実行モデルを引き続き探求しています。（両者の違いについては [A note on TanStack Query](#a-note-on-tanstack-querytanstack-query-との違い) を参照してください。）
+
 ## Example application（サンプルアプリケーション）
 
 このリポジトリでは、旅行プランを管理するアプリケーションを題材に、Architecture の実装と検証を行っています。
@@ -427,7 +433,7 @@ async function updatePlan(): Promise<void> {
 
 規模が大きくなるほど、個々のコードの短さだけではなく、何のためのコードなのか、どこに置かれるべきなのか、何に依存しているのかを一貫して判断できることが重要になります。
 
-この Architecture は、大きく3つの問題意識を軸とし、それらを横断する Error Architecture / Traceability と Consistent Value Semantics によって、一貫した責務と意味の維持を目指しています。
+この Architecture は、大きく3つの問題意識を軸とし、それらを横断する End-to-End Error Semantics & Traceability と End-to-End Value Semantics によって、一貫した責務と意味の維持を目指しています。
 
 ```mermaid
 ---
@@ -464,8 +470,8 @@ end
 P1 ~~~ P2 ~~~ P3
 end
 
-E["<div style='width:870px'><b>Error Architecture / Traceability</b><br/>一貫したエラー設計と追跡可能性</div>"]
-V["<div style='width:870px'><b>Consistent Value Semantics</b><br/>値の意味と変換責務の一貫性</div>"]
+E["<div style='width:870px'><b>End-to-End Error Semantics & Traceability</b><br/>境界を越えたエラーの意味と追跡可能性</div>"]
+V["<div style='width:870px'><b>End-to-End Value Semantics</b><br/>境界を越えた値の意味と変換責務の一貫性</div>"]
 
 CORE --- E
 E ~~~ V
@@ -657,7 +663,7 @@ const userId = UserId.parse(rawId)
 
 後者では、Concept を起点に new / fromPlan / parse などの操作を整理でき、命名の一貫性や IDE での発見しやすさにもつながります。また、ファイル名も基本的に Concept の名前に揃えられるため、命名や配置に迷いにくくなります。
 
-なお、これらは class の static method ではなく、Object Literal を Concept の名前空間として利用したものです。
+なお、これらは class の static method ではなく、Object Literal を Concept の名前空間として利用したものです。（生成ロジックが複雑になる場合は、Converter などに処理を切り出すこともできます）
 
 同じ考え方から、Domain-first の命名、明示的な Import、責務ごとの File 分離も重視しています。
 
@@ -665,7 +671,7 @@ const userId = UserId.parse(rawId)
 
 また、小規模な内部 Domain / Application API では、細粒度の tree-shaking よりも意味の一貫性や可読性を優先します。一方で、大きな任意依存や実際に Bundle Size へ影響する箇所では、モジュール境界やコード分割、実測に基づく最適化を重視します。
 
-## Error Architecture / Traceability（エラー設計と追跡可能性）
+## End-to-End Error Semantics & Traceability（境界を越えたエラーの意味と追跡可能性）
 
 この Architecture では、Infrastructure から UI まで一貫した Error Architecture を設け、**Error の意味と責務を保ちながら、必要な Boundary で変換する**ことを重視しています。
 
@@ -704,7 +710,7 @@ visitAddCommand.watch({
 
 また、**SSR で発生した Error についても、サーバー側では original cause / stack trace を可能な限り保持**します。Hydration を越える際には安全な Error 情報を引き継ぎ、`traceId` などを通じてサーバー側の原因まで追跡できる構造を目指しています。
 
-## Consistent Value Semantics（値の意味の一貫性）
+## End-to-End Value Semantics（境界を越えた値の意味の一貫性）
 
 この Architecture では、`undefined` / `null` / `''` / `[]` / `{}` / Property Absence などを安易に同一視せず、UI から Application、HTTP Transport、Server まで、値の意味と変換責務に一貫したルールを設けています。
 
@@ -752,3 +758,11 @@ Architecture の理解を助けるため、図・フローチャート・比較�
 Architecture の設計思想や原則を参考にした独自実装は、商用・非商用を問わず制限しません。第三者の著作物にはそれぞれのライセンスが適用されます。
 
 詳細は [LICENSE.md](LICENSE.md) を参照してください。
+
+## A note on TanStack Query（TanStack Query との違い）
+
+[TanStack Query](https://tanstack.com/query/latest/docs/framework/vue/overview) とは、実行特性や設計上の責務には違いがあるものの、読み取りと状態変更を分け、それぞれの実行状態を宣言的に UI から扱うという点では、共通する考え方があります。
+
+TanStack Query が非同期の Server State の管理やキャッシュ・再取得・同期などを主眼としているのに対し、この Architecture では、Application Operation としての UseCase の定義から、その実行状態の管理、宣言的な UI への接続までを、一貫した設計として捉えています。
+
+また、Query Execution には Nuxt の AsyncData を利用し、Command Execution には独自の実行機構を設けています。
