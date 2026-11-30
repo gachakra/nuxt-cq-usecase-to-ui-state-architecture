@@ -33,7 +33,7 @@ Designer の通常の Patch / Commit / Push 操作では、`.github/`、`.codex/
 - Designer Bot の App Permission は既存の範囲内とし、**この Named Operation に限り** `Pull requests: write` と `Contents: write` の Installation Token を発行する。他の通常 Comment / Review / PR Metadata 更新の `Contents` 権限は拡大しない。
 - `main` で承認済みの保護対象変更が PR Branch に入ることは、Designer がそのファイルを直接編集・削除・Rename できるという意味ではない。必要な事前確認・Review・PR ごとの操作許可は維持する。
 
-**委任済みOperationの許可:** ユーザーがCoordinatorに対象Taskの実装・公開まで一括委任し、その遂行に必要な**同一PRへの最新`main`取り込み**が委任範囲に含まれる場合、`update-branch` の操作許可は対象PRについて事前に成立する。Coordinator配下のDesignerは同じ操作の都度承認を求めず、許可範囲・Remote HEAD・Workflow条件を確認して進める。独立Designerで許可がまだない場合は確認する。Codex Desktopの実行承認UIを当該GitHub Operationの明示許可として兼用できるのは、**対象PR番号、`update-branch`がRemote PR Headを変更する操作であること、およびそのPRへの1回限りの承認範囲**がユーザーに実際に表示され、その操作への明示承認を得た場合だけとする。**コマンド実行・Sandbox / Networkの一般的な承認だけではGitHub更新の許可にならない**。UIの表示内容・承認範囲を確認できなければ会話で対象PRとOperationへの許可を取り、許可成立まではRemote変更を実行しない。Prefix / Session等の再利用可能な実行承認を別PR・別OperationのGitHub許可へ拡張しない。拒否・未確認なら、許可を要しない調査や検証計画の整理のみ進められる。
+**委任済みOperationの許可:** 通常のCoordinator実装依頼または明示的一括委任によって対象Task・PRの公開許可が成立し、その遂行に必要な**同一PRへの最新`main`取り込み**が委任範囲に含まれ、ユーザーの制限がない場合、`update-branch` の操作許可は対象PRについて事前に成立する。Coordinator配下のDesignerは同じ操作の都度承認を求めず、許可範囲・Remote HEAD・Workflow条件を確認して進める。独立Designerで許可がまだない場合は確認する。Codex Desktopの実行承認UIを当該GitHub Operationの明示許可として兼用できるのは、**対象PR番号、`update-branch`がRemote PR Headを変更する操作であること、およびそのPRへの1回限りの承認範囲**がユーザーに実際に表示され、その操作への明示承認を得た場合だけとする。**コマンド実行・Sandbox / Networkの一般的な承認だけではGitHub更新の許可にならない**。UIの表示内容・承認範囲を確認できなければ会話で対象PRとOperationへの許可を取り、許可成立まではRemote変更を実行しない。Prefix / Session等の再利用可能な実行承認を別PR・別OperationのGitHub許可へ拡張しない。拒否・未確認なら、許可を要しない調査や検証計画の整理のみ進められる。
 
 **Codex Desktopの承認UI（試験用）:** [任意で有効化する`.rules`サンプル](examples/designer-update-branch.rules)を用意する。これは`docs/agent/examples/`内の**非アクティブな例**であり、`.codex/rules/`へ無条件に配置しない。Codexの`prefix_rule(decision = "prompt")`は**対象コマンドの実行ポリシー判定**であり、GitHub Mutationへの業務上の承諾やRole・Taskの一括委任を自動判別しない。Project全体で常時有効化するとCoordinatorまで停止し得るため、独立Designerの試験時のみ有効化する。承認UIはSandbox外のコマンド実行時やClient設定に依存し、発生を保証しない。DesktopでのRule読込・Prompt発生・実行再開は**未実測**とする。検証には`codex execpolicy check --rules docs/agent/examples/designer-update-branch.rules -- bash scripts/cdx-design-pr.sh update-branch 77`等を使い、実行前に対象PR・期待HEADと既存Operation許可を照合する。
 
@@ -58,11 +58,11 @@ Designer の通常の Patch / Commit / Push 操作では、`.github/`、`.codex/
 
 ## GitHub development operations
 
-commit / push は、ユーザーによる対象の変更への**明示的な許可**がある場合のみ行う。独立Developerへの通常の実装・修正依頼だけでは許可とせず、編集・検証・差分提示後の段階的な確認を維持する。一方、Coordinatorへ対象Taskの実装からPR公開・Review指摘対応まで**一括して完遂することを明示的に委任**した場合は、当該Task・PRと操作範囲を特定できる限り、その範囲のCommit / Pushを開始時点で許可されたものとして扱う。CoordinatorというRole名だけ、または単なる実装・相談依頼から公開許可を推定しない。
+Commit / Push は対象Task・PR単位のユーザー許可を必要とする。**Coordinatorへの対象Task・既存PRを特定した通常の実装・修正依頼は、そのPRの通常の開発Lifecycleを一括委任する明示的な許可として扱う。** 実装・検証、Commit / Push、PR公開・必要な更新・Ready化、Developer自身の完了Comment、Independent ReviewとReviewer本人の`COMMENT` Review投稿、指摘修正・再Commit / Push・再Review、完了報告までを含む。操作ごとの列挙や再承認は不要。CoordinatorというRole名だけ、単なる相談・評価依頼、対象Task・PRが特定できない依頼から公開許可を推定しない。**ユーザーがローカル作業限定、Commit / Push禁止、投稿禁止、事前確認、Draft維持等の制限を明示した場合は、その適用範囲で通常の一括委任より優先し、制限を解除する明示指示があるまで守る。** 独立Developer / Designerへの通常の実装・修正依頼のみでは公開を許可せず、従来の段階的承認を維持する。
 
-- dev / 実装者は、各 PR の少なくとも初回実装・検証が完了した時点では、原則として commit / push せず、ローカル差分と検証結果を提示する。
+- 独立Developer / Designer等、対象PRの公開許可が未成立の実装者は、初回実装・検証後にCommit / Pushせず、ローカル差分と検証結果を提示する。Coordinator配下で一括委任に基づく公開許可が成立している場合はこの待機を適用せず、Coordinatorが委譲時に対象Task・PR・許可範囲・明示制限を伝える。
 - 対象 PR の commit / push についてユーザーの明示指示がある場合は、その指示を上記の原則より優先し、許可された範囲で実行する。
-- commit / push の許可範囲はPR単位で管理する。Coordinatorへの一括委任が**同じTaskの既存PR、またはそのTaskで最初に作成するPR**の公開までを含む場合、そのPR内の修正・再Commit / Pushで段階ごとの再許可を要求しない。別Task・追加PR・当初のScope外へは持ち越さず、それらも一括委任の対象として明示されていない限り新たな許可を得る。同じチャットやBranchの継続だけで範囲を広げない。
+- 許可範囲はTask・PR単位で管理する。既存の対象PRへの通常のCoordinator実装依頼、または同じTaskで最初に作成するPRの公開まで明示した依頼では、そのPR内の修正・再Commit / Pushで段階ごとの再許可を要求しない。別Task・追加PR・当初のScope外へは持ち越さず、新たな依頼または明示許可を得る。同じチャット・Branchの継続やタイトルのPR番号だけで範囲を広げない。Merge / APPROVE、Secret実値の確認、Sandbox権限拡大等の独立した承認を要する操作は含まない。
 
 GitHub への書き込みに使う Bot は、独立したチャットでは最初にユーザーが指定した役割に固定する。Codex Coordinator では明示した delegated role の専用 workflow/helper に限って GitHub 書き込みを行う。Coordinator 自体に書き込み identity は持たせない。詳細は `docs/agent/codex-orchestration.md`。
 

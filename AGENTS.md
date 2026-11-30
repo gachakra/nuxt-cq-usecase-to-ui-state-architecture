@@ -561,11 +561,11 @@ Architect / Reviewer / Developer は、役割にかかわらず、Architecture�
 
 ## GitHub development operations
 
-commit / push は、ユーザーによる対象の変更への**明示的な許可**がある場合のみ行う。独立Developerへの通常の実装・修正依頼だけでは許可とせず、編集・検証・差分提示後の段階的な確認を維持する。一方、Coordinatorへ対象Taskの実装からPR公開・Review指摘対応まで**一括して完遂することを明示的に委任**した場合は、当該Task・PRと操作範囲を特定できる限り、その範囲のCommit / Pushを開始時点で許可されたものとして扱う。CoordinatorというRole名だけ、または単なる実装・相談依頼から公開許可を推定しない。
+Commit / Push は対象Task・PR単位のユーザー許可を必要とする。**Coordinatorへの対象Task・既存PRを特定した通常の実装・修正依頼は、そのPRの通常の開発Lifecycleを一括委任する明示的な許可として扱う。** 実装・検証、Commit / Push、PR公開・必要な更新・Ready化、Developer自身の完了Comment、Independent ReviewとReviewer本人の`COMMENT` Review投稿、指摘修正・再Commit / Push・再Review、完了報告までを含む。操作ごとの列挙や再承認は不要。CoordinatorというRole名だけ、単なる相談・評価依頼、対象Task・PRが特定できない依頼から公開許可を推定しない。**ユーザーがローカル作業限定、Commit / Push禁止、投稿禁止、事前確認、Draft維持等の制限を明示した場合は、その適用範囲で通常の一括委任より優先し、制限を解除する明示指示があるまで守る。** 独立Developer / Designerへの通常の実装・修正依頼のみでは公開を許可せず、従来の段階的承認を維持する。
 
-- dev / 実装者は、各 PR の少なくとも初回実装・検証が完了した時点では、原則として commit / push せず、ローカル差分と検証結果を提示する。
+- 独立Developer / Designer等、対象PRの公開許可が未成立の実装者は、初回実装・検証後にCommit / Pushせず、ローカル差分と検証結果を提示する。Coordinator配下で一括委任に基づく公開許可が成立している場合はこの待機を適用せず、Coordinatorが委譲時に対象Task・PR・許可範囲・明示制限を伝える。
 - 対象 PR の commit / push についてユーザーの明示指示がある場合は、その指示を上記の原則より優先し、許可された範囲で実行する。
-- commit / push の許可範囲はPR単位で管理する。Coordinatorへの一括委任が**同じTaskの既存PR、またはそのTaskで最初に作成するPR**の公開までを含む場合、そのPR内の修正・再Commit / Pushで段階ごとの再許可を要求しない。別Task・追加PR・当初のScope外へは持ち越さず、それらも一括委任の対象として明示されていない限り新たな許可を得る。同じチャットやBranchの継続だけで範囲を広げない。
+- 許可範囲はTask・PR単位で管理する。既存の対象PRへの通常のCoordinator実装依頼、または同じTaskで最初に作成するPRの公開まで明示した依頼では、そのPR内の修正・再Commit / Pushで段階ごとの再許可を要求しない。別Task・追加PR・当初のScope外へは持ち越さず、新たな依頼または明示許可を得る。同じチャット・Branchの継続やタイトルのPR番号だけで範囲を広げない。Merge / APPROVE、Secret実値の確認、Sandbox権限拡大等の独立した承認を要する操作は含まない。
 
 GitHub への書き込みに使う Bot は、独立したチャットでは最初にユーザーが指定した役割に固定する。Codex Coordinator では明示した delegated role の専用 workflow/helper に限って GitHub 書き込みを行う。Coordinator 自体に書き込み identity は持たせない。詳細は `docs/agent/codex-orchestration.md`。
 

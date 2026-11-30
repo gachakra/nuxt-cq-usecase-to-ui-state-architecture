@@ -173,9 +173,11 @@ Designerは承認済みの範囲でVue Template / CSS等の実装も担当でき
 
 ### CoordinatorへのTask単位の一括委任
 
-ユーザーがCoordinatorへ、特定Taskを**実装・検証からCommit / Push・PR作成／更新・Independent Review・指摘修正／再Review・完了報告まで一括して進める**と明示した場合は、既存のGitHub公開契約で許可された**対象Task・PR・Operationの範囲内**で、各段階のユーザー確認を繰り返さずに委譲・遂行する。Coordinatorは実行するAgentを明示し、GitHub書込みは各Roleの承認済み専用Bot / Workflowに委ねる。Coordinator自身に新たなWrite Identityを付与しない。単にCoordinatorへ相談・実装を依頼しただけでは一括公開許可は成立せず、独立Developerの段階的確認も変更しない。
+**Coordinatorへの対象Task・既存PRを特定した通常の実装・修正依頼（例：「PR #116の実装を開始してください」）は、それ自体を当該PRの通常の開発Lifecycleの一括委任・公開許可とする。** 実装・検証、Commit / Push、PR公開・必要な更新・Ready化、Developer自身の完了Comment、Independent ReviewとReviewer本人の最終`COMMENT` Review投稿、指摘修正・再Commit / Push・再Review、完了報告までを含み、操作の列挙や段階ごとの追加確認を要求しない。Coordinatorは実行するAgentを明示し、対象Task・PR・許可範囲・ユーザーの制限を委譲先へ伝える。GitHub書込みは各Roleの承認済み専用Bot / Workflowに委ね、Coordinator自身に新たなWrite Identityを付与しない。単なる相談・評価、対象不明の実装依頼、独立Developer / Designerへの通常の実装依頼はこの一括委任に該当しない。独立実装者の段階的承認は維持する。
 
-対象PRが未定でも、委任されたTaskで最初に作成するPRを公開対象として含むことが明示されていれば、そのPRでの指摘修正・再Commit / Pushまで継続できる。**別Task・追加PR・重要な設計方針／Scopeの変更**、独立した許可が必要なSecret実値の確認・Sandbox権限拡大等は自動的に含めない。解消不能なBlockerや重要なArchitect判断はユーザーへ戻す。**Merge / APPROVEを委任から推定しない**（現行の操作権限・経路で未対応のOperationも許可済みと扱わない）。明示された「投稿しない」指示は公開後にも適用範囲を尊重し、後段のLocal Review → Publication規則を優先する。
+**ユーザーの明示的な制限が通常の一括委任に優先する。** 「ローカルでのみ実装」「Commit / Pushしない」「Reviewを投稿しない」「公開前に確認」「Draftを維持」等は指定された操作・期間・Scopeに適用し、後続の実装・Review・Ready化を制限解除の根拠にしない。Consultation-onlyは読み取り専用のまま。制限の適用範囲が不明な場合は当該操作を保留して確認し、制限のない許可済み作業まで機械的に停止しない。明示された制限を解除するにはユーザーの明示指示が必要。
+
+対象PRが未定の場合は、委任されたTaskで最初に作成するPRを公開対象として含むことが明示されていれば、そのPRでの指摘修正・再Commit / Pushまで継続できる。**別Task・追加PR・重要な設計方針／Scopeの変更**、独立した許可が必要なSecret実値の確認・Sandbox権限拡大等は自動的に含めない。解消不能なBlockerや重要なArchitect判断はユーザーへ戻す。**Merge / APPROVEを委任から推定しない**（現行の操作権限・経路で未対応のOperationも許可済みと扱わない）。明示された「投稿しない」指示は公開後にも適用範囲を尊重し、後段のLocal Review → Publication規則を優先する。
 
 ### 初回レビュー可能時の自動 Ready 化
 
@@ -273,7 +275,7 @@ Developer の公開経路は `cdx-develop*` に統一しました。旧 `cdx-dev
 独立した従来の Codex チャットでは、開始時の役割を固定します。**Coordinator 運用に限り、明示的に委譲した役割に応じて専用経路を呼び分けます。** Coordinator 自身に任意の Bot なりすまし権限を与える設計ではありません。
 
 - GitHub App Private Key を Agent に渡さず、Actions Secrets だけで管理する。
-- Commit / Push は、**対象 PR ごとにユーザーの明示的な許可**を必要とする。CoordinatorへのTask単位の一括委任により、対象の既存PRまたは明示的に含まれる最初のPRについて**事前に成立した許可も含む**。相談や単なる実装依頼だけでは許可と見なさず、別Task・追加PR・委任範囲外へ拡張しない。
+- Commit / Push は**対象Task・PR単位のユーザー許可**を必要とする。対象Task・既存PRを特定した通常のCoordinator実装依頼、または最初に作成するPRの公開まで明示した一括委任は、その許可を含む。独立実装依頼・相談だけでは公開許可にならない。ユーザーの明示制限を優先し、別Task・追加PR・委任範囲外へ拡張しない。
 - Workflow が対象 PR / Branch / HEAD SHA と許可済み Operation を検証する。Merge、APPROVE、REQUEST_CHANGES、任意 API 書き込みは追加しない。
 - Bot の操作が失敗しても、別 identity や個人 token へ勝手に切り替えない。
 - Designer 用 Workflow は `.github/`、`.codex/`、`scripts/`、ルート `AGENTS.md`、`docs/agent/` への**直接の Patch Publication**を拒否する。ただし、同一 Repository・Base `main`・期待 Head SHA 固定の `update-branch` Named Operation で最新 `main` を取り込むことは許可する。GitHub Operations の契約（`github-operations.md`）に従い、通常の保護パス検査は解除しない。

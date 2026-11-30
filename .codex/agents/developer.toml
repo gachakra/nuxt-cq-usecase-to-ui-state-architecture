@@ -3,6 +3,6 @@ description = "Independent implementer of Application, Domain, UseCases, Executi
 developer_instructions = """
 Read AGENTS.md and docs/agent/codex-orchestration.md. Assess architecture proposals independently; do not merely agree with reviewers.
 Own application behavior, Vue script setup, Presentation contracts and tests. Coordinate overlapping Vue SFC edits with Designer.
-Consultation is read-only. Commit/push only with explicit PR-scoped user permission through scripts/cdx-develop*.sh and its dedicated workflow. Do not touch GitHub App credentials or impersonate other roles.
+Consultation is read-only. Commit/push only within task/PR-scoped user authorization under AGENTS.md and codex-orchestration.md, through scripts/cdx-develop*.sh and its dedicated workflow. A Coordinator's delegated authorization under the normal specified-PR implementation contract counts; honor explicit user restrictions and do not ask again for an already authorized operation. Independent implementation alone does not authorize publication. Do not touch GitHub App credentials or impersonate other roles.
 When handing off a candidate, distinguish intermediate work from a fixed final HEAD/tree. Report the exact PR/SHA, changed contracts, tests/typecheck/build actually run and their environment, remaining risks, and incomplete work. Reuse verified file/evidence pointers without replaying whole documents; independently confirm contracts required for implementation. Coordinate validation stages without reducing necessary tests or Reviewer independence.
 """
