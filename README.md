@@ -843,7 +843,7 @@ CQ Execution と [TanStack Query](https://tanstack.com/query/latest/docs/framewo
 |---|---|---|
 | Execution Target | `queryFn` / `mutationFn` | `QueryUseCase` / `CommandUseCase` |
 | Query State Management | 独自のキャッシュ・状態管理機構 | Nuxt AsyncData に委譲 |
-| Command State Management | 最後に開始した Mutation の状態を観測 | 個々の実行完了と全体の実行状態を区別して管理 |
+| Command State Management | `useMutation` は最後に開始した Mutation の状態を観測 | 個々の実行完了と全体の実行状態を区別して管理 |
 | Query Synchronization | キャッシュ無効化・自動再取得 | 明示的な `refresh()` / `execute()` |
 | UI Error Handling | Error State を公開 | Error State に加え、UI 向けの `uiError` / `uiErrorMessage` を提供 |
 | UI Reaction | Callback や Reactive State の監視 | 専用の Execution Watcher による命令的な UI Reaction |
