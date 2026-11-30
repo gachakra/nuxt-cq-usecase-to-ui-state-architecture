@@ -182,7 +182,7 @@ UseCase 自身は Vue / Nuxt の Reactive API を知りません。
 
 <details>
 <summary>
-<strong>1. Communication / Transport から UI までを Page に直接書く</strong><br>
+<strong>1. Communication / Transport （通信とデータ送受信）から UI までを Page に直接書く</strong><br>
 <sub>コードを表示</sub>
 </summary>
 
