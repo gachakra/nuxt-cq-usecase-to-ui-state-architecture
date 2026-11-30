@@ -23,7 +23,7 @@
 
 **通常の実装・修正の開始／中断後の再開前は、Coordinator / Developer / 実装を行うDesignerが各自の実際のCheckoutで `docs/agent/codex-orchestration.md` のCheckout Preflightを確認・適用する。** **実装開始・再開時の指定フォーマットとタイトル対応状況のユーザー向け報告はCoordinatorが担当**する。配下のDeveloper / 実装Designerは自身のCheckoutを実測し、Branch / HEAD・未コミット変更・同期状態・別Worktreeの作業先等をCoordinatorへ必要な範囲で共有するが、**サブエージェントごとのユーザー向け定型報告は不要**とする。Coordinatorを介さない独立実装セッションは本人が報告する。固定SHAの独立Review等の例外と既存Role別のGitHub操作権限を維持する。
 
-**チャットタイトル（全Role共通）:** `[Coord]` / `[Dev]` / `[Rev]` / `[Des]` / `[Ana]` / `[Arch]` と対象PR番号・短いTask名を基本とする。同一Sessionで新たなPRを担当する場合は、完了・Merge済みの番号も保持し、重複なく担当開始順に追記する。ユーザーの明示指示なく既存番号を削除・置換しない。利用Clientにタイトル変更機能がある場合のみ適用し、ユーザーが設定したタイトルを勝手に上書きしない。詳細・例外は `docs/agent/codex-orchestration.md`。
+**チャットタイトル（全Role共通）:** `[Coord]` / `[Dev]` / `[Rev]` / `[Des]` / `[Ana]` / `[Arch]` と対象PR番号・短いTask名を基本とする。同一Sessionで新たなPRを担当する場合は、完了・Merge済みの番号も保持し、重複なく担当開始順に追記する。ユーザーの明示指示なく既存番号を削除・置換しない。新規Sessionで具体的なTaskが判明したとき、担当PRの追加・変更、Task主題の実質的変更時には、利用可能なClientのタイトル変更機能でAgent自身が実際に設定・更新する。ユーザーの明示設定・編集は尊重し、自動生成タイトルと判別できない場合は推測で上書きしない。変更不能時は理由と推奨タイトルを報告し、同一Taskで推奨を反復しない。詳細・例外は `docs/agent/codex-orchestration.md`。
 
 **GitHubへの情報掲載（全Role共通）:** ユーザーへの実行Session内でのWorktree絶対パス等の報告と、GitHubに保存するCode / Document / Commit / PR / Review / Comment / Report / Artifactは異なる情報境界。認証情報・Raw Sessionログは掲載せず、個人環境の絶対パス、Session ID、ローカルログの実パス等も公開内容に混入させない。GitHub側では相対パス・匿名ラベル・非機密なSHA等で説明し、各Agentが送信前に内容を確認する。Repositoryが現在Privateでもこの規則を適用する。詳細と役割別の確認責務は`docs/agent/github-operations.md`を参照する。
 
@@ -561,7 +561,7 @@ Architect / Reviewer / Developer は、役割にかかわらず、Architecture�
 
 ## GitHub development operations
 
-Commit / Push は対象Task・PR単位のユーザー許可を必要とする。**Coordinatorへの対象Task・既存PRを特定した通常の実装・修正依頼は、そのPRの通常の開発Lifecycleを一括委任する明示的な許可として扱う。** 実装・検証、Commit / Push、PR公開・必要な更新・Ready化、Developer自身の完了Comment、Independent ReviewとReviewer本人の`COMMENT` Review投稿、指摘修正・再Commit / Push・再Review、完了報告までを含む。操作ごとの列挙や再承認は不要。CoordinatorというRole名だけ、単なる相談・評価依頼、対象Task・PRが特定できない依頼から公開許可を推定しない。**ユーザーがローカル作業限定、Commit / Push禁止、投稿禁止、事前確認、Draft維持等の制限を明示した場合は、その適用範囲で通常の一括委任より優先し、制限を解除する明示指示があるまで守る。** 独立Developer / Designerへの通常の実装・修正依頼のみでは公開を許可せず、従来の段階的承認を維持する。
+Commit / Push は対象Task・PR単位のユーザー許可を必要とする。**Coordinatorへの対象Task・既存PRを特定した通常の実装・修正依頼は、そのPRの通常の開発Lifecycleを一括委任する明示的な許可として扱う。** 実装・検証、Commit / Push、PR公開・必要な更新・Ready化、実装を担当したDeveloper / Designer本人によるRole別の承認済み経路での完了Comment、Independent ReviewとReviewer本人の`COMMENT` Review投稿、指摘修正・再Commit / Push・再Review、完了報告までを含む。操作ごとの列挙や再承認は不要。CoordinatorというRole名だけ、単なる相談・評価依頼、対象Task・PRが特定できない依頼から公開許可を推定しない。**ユーザーがローカル作業限定、Commit / Push禁止、投稿禁止、事前確認、Draft維持等の制限を明示した場合は、その適用範囲で通常の一括委任より優先する。継続中の制限はユーザーの明示的な解除まで守る。明確に指定された期間・終了条件の満了は解除と区別し、その後のOperationの許可が既に成立している場合は追加承認を求めない。** 独立Developer / Designerへの通常の実装・修正依頼のみでは公開を許可せず、従来の段階的承認を維持する。
 
 - 独立Developer / Designer等、対象PRの公開許可が未成立の実装者は、初回実装・検証後にCommit / Pushせず、ローカル差分と検証結果を提示する。Coordinator配下で一括委任に基づく公開許可が成立している場合はこの待機を適用せず、Coordinatorが委譲時に対象Task・PR・許可範囲・明示制限を伝える。
 - 対象 PR の commit / push についてユーザーの明示指示がある場合は、その指示を上記の原則より優先し、許可された範囲で実行する。
