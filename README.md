@@ -36,9 +36,9 @@ Query と Command では、求められる キャッシュ / 再利用 / 実行�
 
 ### A side note（余談）
 
-ちなみに、Nuxt での開発を通じて感じていた課題を、自分なりに少しずつ解決していくうちに、いつの間にか Query / Command の実行状態を Reactive State として扱うこの仕組みをかなり作り込んでいました。そして TanStack Query の存在を知ったのは、その後のことです。
+ちなみに、Nuxt での開発を通じて感じていた課題を、自分なりに少しずつ解決していくうちに、いつの間にか Architecture の設計とともに、Query / Command の実行状態を Reactive State として扱うこの仕組みもかなり作り込んでいました。そして TanStack Query の存在を知ったのは、その後のことです。
 
-もう少し早くこの便利なライブラリの存在に気づいておけばよかった気もしますが、せっかくなので、この Architecture ならではの責務分離や実行モデルを引き続き探求しています。（両者の違いについては [A note on TanStack Query](#a-note-on-tanstack-querytanstack-query-との違い) を参照してください。）
+もう少し早くこの便利なライブラリの存在に気づいておけばよかった気もしますが、せっかくなので、この Architecture ならではの責務分離や実行モデルを引き続き探求しています。（両者の違いについては [A note on TanStack Query](#a-note-on-tanstack-querycq-execution-と-tanstack-query-との違い) を参照してください。）
 
 ## Example application（サンプルアプリケーション）
 
@@ -759,10 +759,17 @@ Architecture の設計思想や原則を参考にした独自実装は、商用�
 
 詳細は [LICENSE.md](LICENSE.md) を参照してください。
 
-## A note on TanStack Query（TanStack Query との違い）
+## A note on TanStack Query（CQ Execution と TanStack Query との違い）
 
-[TanStack Query](https://tanstack.com/query/latest/docs/framework/vue/overview) とは、実行特性や設計上の責務には違いがあるものの、読み取りと状態変更を分け、それぞれの実行状態を宣言的に UI から扱うという点では、共通する考え方があります。
+CQ Execution とは、この Architecture において CQ UseCase を UI へ接続するための中核的な仕組みのことを指します。
 
-TanStack Query が非同期の Server State の管理やキャッシュ・再取得・同期などを主眼としているのに対し、この Architecture では、Application Operation としての UseCase の定義から、その実行状態の管理、宣言的な UI への接続までを、一貫した設計として捉えています。
+CQ Execution と [TanStack Query](https://tanstack.com/query/latest/docs/framework/vue/overview) は、実行特性や設計上の責務には違いがあるものの、読み取りと状態変更を分け、それぞれの実行状態を宣言的に UI から扱うという点では、共通する考え方があり、比較すると以下のようになります。
 
-また、Query Execution には Nuxt の AsyncData を利用し、Command Execution には独自の実行機構を設けています。
+| 観点 | TanStack Query | CQ Execution |
+|---|---|---|
+| Execution Target | `queryFn` / `mutationFn` | `QueryUseCase` / `CommandUseCase` |
+| Query State Management | 独自のキャッシュ・状態管理機構 | Nuxt AsyncData に委譲 |
+| Command State Management | 最後に開始した Mutation の状態を観測 | 個々の実行完了と全体の実行状態を区別して管理 |
+| Query Synchronization | キャッシュ無効化・自動再取得 | 明示的な `refresh()` / `execute()` |
+| UI Error Handling | Error State を公開 | Error State に加え、UI 向けの `uiError` / `uiErrorMessage` を提供 |
+| UI Reaction | Callback や Reactive State の監視 | 専用の Execution Watcher による命令的な UI Reaction |
