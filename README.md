@@ -778,7 +778,7 @@ Architecture の設計思想や原則を参考にした独自実装は、商用�
 
 CQ Execution と [TanStack Query](https://tanstack.com/query/latest/docs/framework/vue/overview) は、実行特性や設計上の責務には違いがあるものの、読み取りと状態変更を分け、それぞれの実行状態を宣言的に UI から扱うという点では、共通する考え方があります。
 
-両者の主な違いは以下のようになります。
+両者の主な違いは以下です。
 
 | 観点 | TanStack Query | CQ Execution |
 |---|---|---|
