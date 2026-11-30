@@ -24,6 +24,14 @@ UseCase は Query と Command に分かれますが、どちらも Reactive Stat
 
 さらに、AI 時代における Architecture のあり方を考えるとともに、AI Agent を活用した開発プロセスそのものも検証の対象とし、開発ルールやドキュメントの整備、計測・分析を通じて継続的な改善を行っています。
 
+### Next版
+
+なお、[Next.js 版](https://github.com/gachakra/next-cq-usecase-to-ui-state-architecture) も新たに実装を進めています。
+
+進め方としては、まず AI には Nuxt 版から HTML / CSS を抽出した UI リファレンスと機能仕様のみを渡し、こちら側の Architecture の存在は知らせずに設計・実装を任せます。
+
+その過程で生じた課題の解決のために軌道修正を行いますが、結果的に Nuxt 版に近い設計に帰着するのが自然なケースも多く、異なる Framework における Architecture の比較という点でも興味深いです。
+
 ## Core idea（中心となる考え方）
 
 Query と Command では、求められる キャッシュ / 再利用 / 実行特性 が異なります。それぞれに適した実行方式を維持しながら、`data` / `error` / `status` / `isPending` を持つ Reactive State として UI へ接続します。
@@ -36,7 +44,7 @@ Query と Command では、求められる キャッシュ / 再利用 / 実行�
 
 ### A side note（余談）
 
-ちなみに、Nuxt での開発を通じて感じていた課題を、自分なりに少しずつ解決していくうちに、いつの間にか Architecture の設計とともに、Query / Command の実行状態を Reactive State として扱うこの仕組みもかなり作り込んでいました。そして TanStack Query の存在を知ったのは、その後のことです。
+ちなみに、Nuxt での開発を通じて感じていた課題を、自分なりに少しずつ解決していくうちに、いつの間にか Architecture 全体の設計とともに、Query / Command の実行状態を Reactive State として扱うこの仕組みもかなり作り込んでいました。そして TanStack Query の存在を知ったのは、その後のことです。
 
 もう少し早くこの便利なライブラリの存在に気づいておけばよかった気もしますが、せっかくなので、この Architecture ならではの責務分離や実行モデルを引き続き探求しています。（両者の違いについては [A note on TanStack Query](#a-note-on-tanstack-querycq-execution-と-tanstack-query-との違い) を参照してください。）
 
