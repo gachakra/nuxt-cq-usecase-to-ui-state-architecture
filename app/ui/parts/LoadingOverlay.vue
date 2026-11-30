@@ -234,15 +234,19 @@ onBeforeUnmount(() => {
 
 .loading-overlay__local > .loading-overlay__status {
   /* スクロール可能な局所 Loading では長い一覧の途中にも状態表示を留める。 */
-  --loading-indicator-color: #9e275a;
-  background: var(--cream);
-  border-radius: 12px;
+  --loading-indicator-color: #681938;
   bottom: 12px;
   color: var(--ink);
   gap: 12px;
+  /* カードの画像・文字が背後に残る場合も、背景 Box を追加せず輪郭を補う。 */
+  text-shadow: 0 0 2px rgba(251, 249, 243, 0.85);
   padding: 8px 12px;
   position: sticky;
   top: calc(var(--app-header-height, 0px) + 12px);
+}
+
+.loading-overlay__local :deep(.loading-indicator) {
+  filter: drop-shadow(0 0 1px rgba(251, 249, 243, 0.85));
 }
 
 .loading-overlay__below-header {
