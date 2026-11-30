@@ -316,17 +316,22 @@ async function updatePlan(): Promise<void> {
 Communication / Transport を UseCase の背後へ分離しても、Command を Execution State へ適応しなければ、Query と Command の UI 扱い方 はまだ非対称です。
 
 ```ts
-// 例2: Command 部分のみ抜粋
-// かなり構造化されているが、Queryと非対称 状態管理が散らばる
-// 宣言的なコードと命令的なコードが混在
-
+// Query 側は Reactive State による宣言的な UI 管理
 const planResponse = await useAsyncData(
   `travel-plan:detail:${planId}`,
   () => planFindUseCase.execute({ id: planId }),
 )
 
+const plan = planResponse.data
+
+// Query / Command の状態から UI State を導出
+const isLoading = computed(
+  () => planResponse.pending.value || isSaving.value,
+)
+
 // ...（省略）
 
+// Command 側は try / catch による命令的な状態管理
 const isSaving = ref(false)
 const errorMessage = ref<string | null>(null)
 
@@ -769,9 +774,11 @@ Architecture の設計思想や原則を参考にした独自実装は、商用�
 
 ## A note on TanStack Query（CQ Execution と TanStack Query との違い）
 
-CQ Execution とは、この Architecture において CQ UseCase を UI へ接続するための中核的な仕組みのことを指します。
+ここで比較している CQ Execution とは、この Architecture において CQ UseCase を UI へ接続するための中核的な仕組みのことを指します。
 
-CQ Execution と [TanStack Query](https://tanstack.com/query/latest/docs/framework/vue/overview) は、実行特性や設計上の責務には違いがあるものの、読み取りと状態変更を分け、それぞれの実行状態を宣言的に UI から扱うという点では、共通する考え方があり、比較すると以下のようになります。
+CQ Execution と [TanStack Query](https://tanstack.com/query/latest/docs/framework/vue/overview) は、実行特性や設計上の責務には違いがあるものの、読み取りと状態変更を分け、それぞれの実行状態を宣言的に UI から扱うという点では、共通する考え方があります。
+
+両者の主な違いは以下のようになります。
 
 | 観点 | TanStack Query | CQ Execution |
 |---|---|---|
