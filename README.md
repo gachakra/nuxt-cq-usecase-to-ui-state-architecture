@@ -734,9 +734,7 @@ planQuery.watch({
 
 visitAddCommand.watch({
   onFailure(error) { // watcher 内で UiError に変換済み
-    if (import.meta.client) {
-      toast.error(error) // UiError を受け取り、内部で userMessage を利用
-    }
+    toast.error(error) // UiError を受け取り、内部で userMessage を利用
   },
 })
 ```
