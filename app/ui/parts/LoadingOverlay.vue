@@ -148,7 +148,7 @@ onBeforeUnmount(() => {
          tabindex="-1"
     >
       <div class="loading-overlay__status">
-        <LoadingIndicator :size="110"/>
+        <LoadingIndicator :size="coverage === 'local' ? 70 : 110"/>
         <span class="loading-overlay__label">{{ label }}</span>
       </div>
     </div>
@@ -187,8 +187,7 @@ onBeforeUnmount(() => {
   min-width: 0;
 }
 
-/* 明るい背景でも読める単色ベールに、桜色の円と白い文字を重ねる。 */
-.loading-overlay__local,
+/* 全体の Loading は濃いベールに、桜色の円と白い文字を重ねる。 */
 .loading-overlay__below-header,
 .loading-overlay__dialog {
   color: #fff;
@@ -213,14 +212,14 @@ onBeforeUnmount(() => {
 
 .loading-overlay__local {
   border-radius: inherit;
-  overscroll-behavior: contain;
-  padding: 16px;
-  touch-action: none;
+  min-block-size: 12rem;
+  padding: 12px;
   z-index: 1;
 }
 
 /* Grid の高さを保ちながら、外側の padding を含む対象全体へベールを広げる。 */
 .loading-overlay__local::before {
+  background: rgba(28, 29, 28, 0.36);
   border-radius: inherit;
   content: '';
   inset: 0;
@@ -228,38 +227,49 @@ onBeforeUnmount(() => {
   z-index: -1;
 }
 
-.loading-overlay__local::before,
 .loading-overlay__below-header,
 .loading-overlay__dialog::backdrop {
   background: rgba(28, 29, 28, 0.62);
 }
 
 .loading-overlay__local > .loading-overlay__status {
-  /* 領域の中央を基本とし、長い内容では現在の viewport 内に留める。 */
+  /* スクロール可能な局所 Loading では長い一覧の途中にも状態表示を留める。 */
+  --loading-indicator-color: #9e275a;
+  background: var(--cream);
+  border-radius: 12px;
+  bottom: 12px;
+  color: var(--ink);
+  gap: 12px;
+  padding: 8px 12px;
   position: sticky;
-  top: 16px;
-  bottom: 16px;
+  top: calc(var(--app-header-height, 0px) + 12px);
 }
 
 .loading-overlay__below-header {
+  --loading-available-height: max(0px, calc(100dvh - var(--app-header-height, 0px)));
   /* Sticky Header の実測高は Layout が所有する。本文の幅やスクロール位置とは独立させる。 */
   inset: var(--app-header-height, 0px) 0 0;
   overflow: auto;
   overscroll-behavior: contain;
-  padding: min(16px, 3dvh);
+  padding: min(16px, calc(var(--loading-available-height) * 0.06));
   position: fixed;
   touch-action: none;
   z-index: 20;
 }
 
 .loading-overlay__below-header > .loading-overlay__status {
-  gap: min(16px, 3dvh);
+  gap: min(16px, calc(var(--loading-available-height) * 0.08));
   margin-block: auto;
+  padding: 0;
 }
 
 .loading-overlay__below-header :deep(.loading-indicator) {
-  max-height: max(0px, calc((100dvh - var(--app-header-height, 0px)) * 0.45));
-  max-width: max(0px, calc((100dvh - var(--app-header-height, 0px)) * 0.45));
+  max-height: calc(var(--loading-available-height) * 0.45);
+  max-width: calc(var(--loading-available-height) * 0.45);
+}
+
+@media (max-height: 240px) {
+  .loading-overlay__below-header > .loading-overlay__status { flex-direction: row; }
 }
 
 .loading-overlay__dialog {

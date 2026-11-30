@@ -741,7 +741,8 @@ document の inert semantics を利用する。Tab / Escape で解除せず、CS
 inactive / unmount で dialog を終了する。`canEdit` / `canSave`、直接 submit の guard、Button の
 `busy` は Overlay と独立して保持する。独立 spinner の利用要件がなければ分離しない。
 
-TravelPlanner は Home のプレビューに局所表示を使い、他 Page の単独取得では `below-header` を使う。
+TravelPlanner は Home の一覧データ依存領域に局所表示を使い、全一覧 Link・新規作成の入口・document scroll を利用可能に保つ。
+他 Page の単独取得では `below-header` を使い、Header と Toast の操作を保ったまま本文と document scroll を抑止する。
 画面を離れると操作の継続を妨げる変更では `full-screen` を優先する。その変更が開始する必須再取得や
 保存後の遷移も Page / PageModel が同じ範囲として管理する。扱う LoadingOverlay は対象 Page に一つとする。
 

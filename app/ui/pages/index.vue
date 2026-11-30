@@ -11,6 +11,8 @@ import { createQueryExecution } from '~/framework/cq-execution/query/createQuery
 import TravelPlanListCard from '~/ui/components/TravelPlanListCard.vue'
 import Button from '~/ui/parts/Button.vue'
 import { ButtonVariant } from '~/ui/parts/ButtonVariant'
+import LoadingOverlay from '~/ui/parts/LoadingOverlay.vue'
+import { LoadingLabel } from '~/ui/support/feedback/LoadingLabel'
 import { Toast } from '~/ui/support/feedback/Toast'
 import { useTodayYmd } from '~/ui/support/date/useTodayYmd'
 import { RouteName } from '~/ui/support/navigation/RouteName'
@@ -194,18 +196,21 @@ async function retryPlans(): Promise<void> {
           <h2 id="continue-journey-title">旅のつづき</h2>
         </header>
 
-        <div role="status">
-          <p v-if="isLoadingPlans" class="home-journey__status">旅行プランを読み込み中…</p>
-          <p v-else-if="isPlanListEmpty" class="home-journey__status">旅行プランはまだありません。</p>
-          <p v-else-if="hasNoEligiblePlans" class="home-journey__status">予定期間中または出発前の旅行プランはありません。</p>
-        </div>
-        <div v-if="hasPlanLoadError" class="message message--error home-journey__error">
-          <p role="alert">{{ previewQuery.uiErrorMessage.value ?? '旅行プランの読み込みに失敗しました。' }}</p>
-          <Button :variant="ButtonVariant.Secondary" :disabled="!canRetryPlans" @click="retryPlans">
-            再試行
-          </Button>
-        </div>
-        <div :aria-busy="isLoadingPlans">
+        <LoadingOverlay
+            class="home-journey__preview"
+            :active="isLoadingPlans"
+            :label="LoadingLabel.TravelPlanFetch"
+        >
+          <div role="status">
+            <p v-if="isPlanListEmpty" class="home-journey__status">旅行プランはまだありません。</p>
+            <p v-else-if="hasNoEligiblePlans" class="home-journey__status">予定期間中または出発前の旅行プランはありません。</p>
+          </div>
+          <div v-if="hasPlanLoadError" class="message message--error home-journey__error">
+            <p role="alert">{{ previewQuery.uiErrorMessage.value ?? '旅行プランの読み込みに失敗しました。' }}</p>
+            <Button :variant="ButtonVariant.Secondary" :disabled="!canRetryPlans" @click="retryPlans">
+              再試行
+            </Button>
+          </div>
           <ul v-if="previewPlans.length"
               class="home-plan-list"
               aria-label="旅行プランのプレビュー"
@@ -218,7 +223,7 @@ async function retryPlans(): Promise<void> {
                                 heading-level="h3"
             />
           </ul>
-        </div>
+        </LoadingOverlay>
         <RouterLink
             class="ui-nav-link home-journey__link--all"
             :to="{ name: RouteName.TravelPlanList }"
@@ -371,6 +376,8 @@ async function retryPlans(): Promise<void> {
   margin-top: clamp(26px, 4vw, 48px);
   padding-top: clamp(26px, 4vw, 48px);
 }
+
+.home-journey__preview { border-radius: 12px; }
 
 .home-journey__status {
   color: var(--ink-soft);

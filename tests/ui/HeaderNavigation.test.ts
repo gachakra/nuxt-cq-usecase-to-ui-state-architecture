@@ -64,8 +64,11 @@ describe('共通HeaderのNavigation計測', () => {
         expect(menu.get('[aria-current="page"]').element).toBe(link.element)
       }
 
-      const brand = layout.get('a[aria-label="Michi #nuxt ホーム"]')
+      const brandGroup = layout.get('.site-header__inner > .brand-group')
+      const brand = brandGroup.get('a[aria-label="Michi #nuxt ホーム"]')
       expect(brand.get('.brand-wordmark').text()).toBe('Michi #nuxt')
+      expect(brandGroup.get('.prototype-label').text()).toBe('Architecture prototype')
+      expect(brandGroup.element.nextElementSibling).toBe(menu.element)
       await brand.trigger('click')
       await flushPromises()
       expect(router.currentRoute.value.name).toBe(RouteName.Home)

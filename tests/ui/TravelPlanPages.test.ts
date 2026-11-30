@@ -639,23 +639,48 @@ describe('Home', () => {
     vi.mocked(repository.list).mockReturnValueOnce(request.promise)
     const page = mountPage(HomePage)
 
-    expect(page.get('.home-journey [role="status"]').text()).toContain('旅行プランを読み込み中')
+    const loading = () => page.get('.home-journey__preview .loading-overlay__local')
+    expect(loading().text()).toBe(LoadingLabel.TravelPlanFetch)
     await flushPromises()
     const routes = () => page.findAllComponents(RouterLinkStub).map(link => link.props('to'))
     expect(routes()).toEqual([
       { name: RouteName.TravelPlanList },
     ])
-    expect(page.get('#home-destination').attributes('aria-expanded')).toBe('false')
-    expect(page.get('.home-journey [role="status"]').text()).toContain('旅行プランを読み込み中')
-    expect(page.find('dialog').exists()).toBe(false)
+    expect(page.get('#home-destination').element.closest('[inert]')).toBeNull()
+    expect(page.get('.home-journey__link--all').element.closest('[inert]')).toBeNull()
+    expect(page.get('#continue-journey-title').element.closest('[inert]')).toBeNull()
+    expect(page.get('.home-journey__preview .loading-overlay__content').attributes('inert')).toBeDefined()
+    expect(loading().text()).toBe(LoadingLabel.TravelPlanFetch)
+    expect(page.find('dialog[open], .loading-overlay__below-header').exists()).toBe(false)
     expect(page.text()).not.toContain('旅行プランはまだありません')
 
     request.resolve([])
     await flushPromises()
+    expect(page.find('.loading-overlay__local').exists()).toBe(false)
+    expect(page.get('.home-journey__preview .loading-overlay__content').attributes('inert')).toBeUndefined()
     expect(page.get('.home-journey [role="status"]').text()).toBe('旅行プランはまだありません。')
     expect(routes()).toEqual([
       { name: RouteName.TravelPlanList },
     ])
+  })
+
+  it('プレビューを再取得する間も既存カードを保持し、カードの遷移だけを止める', async () => {
+    const page = mountPage(HomePage)
+    await flushPromises()
+    const cardLink = page.getComponent(TravelPlanListCard).getComponent(RouterLinkStub).element
+    const pending = Promise.withResolvers<readonly TravelPlan[]>()
+    vi.mocked(repository.list).mockReturnValueOnce(pending.promise)
+    const refresh = queries.get('travel-plan:home-preview')!.refresh()
+    await flushPromises()
+
+    expect(page.getComponent(TravelPlanListCard).getComponent(RouterLinkStub).element).toBe(cardLink)
+    expect(cardLink.closest('[inert]')).not.toBeNull()
+    expect(page.get('.home-journey__link--all').element.closest('[inert]')).toBeNull()
+
+    pending.resolve([stored])
+    await refresh
+    await flushPromises()
+    expect(cardLink.closest('[inert]')).toBeNull()
   })
 
   it('取得失敗を Preview 内で表示し、連続した再試行から一度だけ再取得する', async () => {
@@ -678,7 +703,7 @@ describe('Home', () => {
     retry.click()
     await flushPromises()
     expect(repository.list).toHaveBeenCalledTimes(2)
-    expect(page.get('.home-journey [role="status"]').text()).toContain('旅行プランを読み込み中')
+    expect(page.get('.home-journey__preview .loading-overlay__local').text()).toBe(LoadingLabel.TravelPlanFetch)
 
     request.resolve([stored])
     await flushPromises()

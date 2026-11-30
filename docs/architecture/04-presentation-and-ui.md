@@ -28,6 +28,7 @@ Route Name は Navigation identity、QueryExecution key は Query cache / state 
 Page と Query を 1:1 に対応させたり、同じ定数集合へ統合したりしない。
 
 `app/ui/layouts/default.vue` は Michi #nuxt の Sticky Header、共通 Navigation、main、Footer を所有する。
+Header は左の Brand Group（Brand Link と補助ラベル）と右の Navigation に分かれ、狭幅では Navigation が次の行へ回る。
 現在地は named route から導出し、リンク先と同じ Page は `aria-current="page"`、旅行プラン配下での一覧 Link は
 `aria-current="location"` を使う。Header の操作計測は各 Navigation Link の既存の行き先と対応する。
 Layout はブラウザで Header 高さを計測し、読み込み表示、Toast の表示位置、文書のスクロール余白が同じ高さを参照する。
@@ -375,8 +376,9 @@ Command completion → watchCommandExecution → setup で取得した Toast →
 ```
 
 Execution の Pending を参照し、操作を止める UI 範囲に応じて一つの LoadingOverlay の表示範囲を選ぶ。
-Home はプレビューの領域内に読み込み状態を表示する。Plan List、Place List、Detail、Create、Edit、Budget の
-単独の取得・再取得では Header 下端から viewport 下端を全幅で覆い、Header は引き続き操作できる。
+Home はプレビューのカード・空表示・取得失敗と Retry を `local` の対象 slot に入れる。見出し、地域入力、新規作成導線、
+全一覧 Link、ページのスクロールは利用できる。Plan List、Place List、Detail、Create、Edit、Budget の単独の取得・再取得では
+Header 下端から viewport 下端を全幅で覆い、Header と Toast は引き続き操作できる。
 保存・変更の modal を単独の取得表示より優先する。Detail / Budget は成功後の必須再取得、Create / Edit は保存後の
 遷移処理が終わるまで modal を維持する。Page / PageModel がその後続処理の範囲を所有する。
 `initial: 'server'` の通常 SSR は取得完了後に HTML を返すため、直接アクセス時の
@@ -385,8 +387,9 @@ SPA Navigation や refresh の Pending 表示とは分けて判断する。
 SSR・SPA Navigation・`lazy`・`await` の詳細は
 [CQ UseCases and Execution](03-cq-usecases-and-execution.md#ssr-spa-navigation-and-lazy初回描画と遷移) に記載する。
 `LoadingOverlay.vue` は default slot の対象領域を `inert` にし、`role="status"` と label を提供する。
-`local` は領域外を操作可能に保つ。`below-header` は Layout が提供する Header 高さに追従し、
-本文のスクロールを止める。読み込み中に利用者が Header 等へ移した Focus を解除時にも維持する。
+`local` は薄いベールを slot に重ね、カードがない初回取得でも表示に必要な高さを確保する。
+`below-header` は濃いベールを Layout が提供する Header 高さに追従させ、document のスクロールを止める。
+読み込み中に利用者が Header 等へ移した Focus を解除時にも維持する。
 `full-screen` は browser の native modal dialog で pointer / keyboard / focus を全体で抑止する。
 `closedby="none"` と Tab / Escape の抑止で、処理中のブラウザ操作による解除を防ぐ。
 Document scroll は CSS で lock する。
@@ -429,16 +432,18 @@ cleanup 登録を伴う。`Toast.use()` は登録済み API の取得に留め�
 | 設定 | 現在の方針 / library option |
 | --- | --- |
 | Close | `closeButton: true`、success / error とも本文 click でも閉じる (`closeOnClick: true`) |
-| 表示位置 | Sticky Header の下の右上。狭幅ではライブラリの全幅表示を使用し、Header の操作領域を空ける |
+| 表示位置 | Sticky Header 下端に追従する固定レイヤー。Desktop は右上、480px 以下では全幅で、通知の出現や消滅は本文の配置に影響しない |
 | 標準の時間 | success は2500ms、error は `false` で明示的に閉じる |
 | 通知ごとの時間 | `false` または正の有限値（ms）で上書き可能。0以下 / 非有限値は自動消去しない |
 | Hover | `pauseOnHover: true` / `pauseOnFocusLoss: true`、Hover / window focus loss 中は CSS timer を停止する |
 | 件数 | `multiple: true`、`limit` を指定しない。全件を表示対象とし、件数による待機・押し出しは行わない |
 | 並び順 | `newestOnTop: true`、新しい通知を上へ追加する |
-| 表示領域 | viewport 内に収まる高さと縦スクロール。古い通知も直接閲覧・個別 Close できる |
+| 表示領域 | 短い viewport に合わせて余白を縮め、残りの高さを通知領域として縦スクロールする。Close は44px以上で、古い通知も閲覧・個別 Close できる |
 | 通知単位 | 文言由来の固定 `toastId` や独自の重複排除を使わず、library が発生ごとの identity を生成する |
 | 内容 | `dangerouslyHTMLString: false`、Error は `UiError.userMessage` だけを渡す |
 | Lifetime | `clearOnUrlChange: false`、SPA navigation をまたぐ。full browser reload で復元しない |
+
+Close に Focus がある間に通知領域の寸法が変わった場合は、通知領域内のスクロールだけを調整して Close を表示範囲に保つ。
 
 同じ成功 message でも、2 回送信して成功したら 2 件通知する。それぞれの通知が独立した timer / Close を持つ。
 表示件数の制限、独自の重複排除・件数管理・通知の押し出し処理は設けない。
