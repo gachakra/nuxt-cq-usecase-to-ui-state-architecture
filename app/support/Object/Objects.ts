@@ -41,28 +41,116 @@ export const Objects = {
   },
 
   /**
-   * 指定した mapper に対応する source の own property だけを変換し、新しい object を返す。
+   * 指定された mapper に対応する source の own property を変換し、
+   * 新しい object として返す。
    *
-   * Own は単なる実装上の詳細ではなく、明示的に存在する Property だけを処理するという
-   * Semantic Contract の一部である。省略・継承された property は処理せず、結果にも作らない。
-   * own property の値が undefined でも mapper を呼び、戻り値が undefined でも key を保持する。
-   * 未指定の field はコピーせず、source / mappers 自体は変更しない。mapper の throw はそのまま伝播する。
-   * Domain validation や API null への変換など、値の意味は mapper / caller が所有する。
+   * Own は単なる実装上の詳細ではなく、明示的に存在する Property
+   * だけを処理するという Semantic Contract の一部である。
    *
-   * Mapper は own key のみを Reflect.ownKeys の順序で処理する。string / symbol（number key は
-   * JavaScript の string key）を扱い、non-enumerable property も対象とする。optional mapper の
-   * undefined は未指定として扱い、その他の非関数は TypeError とする。対象となる getter は
-   * 一度だけ読み、mapper に this は束縛しない。明示的な this を必要とする mapper は型で拒否する。
-   * 結果は null prototype の object とし、省略した key を読み出しても Object.prototype の値を返さない。
-   * own key は enumerable / writable / configurable な data property として作るため、__proto__ も
-   * 通常の data property として扱う。Object.prototype の method が必要な場合は Object.hasOwn 等を使う。
-   * source / mappers の構造を getter や mapper が処理中に変更する場合の結果は保証しない。
+   * ## Property Presence
    *
-   * source の型に存在する key（union は共通 key）から mapper の引数型を、mapper の戻り値から
-   * 結果型を導出する。required property でも runtime で own とは限らないため、結果は Partial とする。
-   * 未マップの Object 標準 member は optional never として表し、暗黙の prototype method 呼び出しを拒否する。
-   * 同名 key が mapper の対象なら、その値型を維持する。別の型への拡大代入後までは保証しない。
-   * index signature や構造的型付けで消去された余分な key まで静的に検出できるわけではない。
+   * Property の省略と、明示的な `undefined` を区別する。
+   *
+   * | Source property | Mapper | Result property |
+   * | --- | --- | --- |
+   * | own value | あり | 変換結果 |
+   * | own undefined | あり | undefined を引数とした変換結果 |
+   * | 省略 | あり | 生成しない |
+   * | 継承 | あり | 生成しない |
+   * | own property | なし | 生成しない |
+   *
+   * mapper の戻り値が `undefined` でも、Result property は生成する。
+   *
+   * ## Mapper
+   *
+   * - mapper object 自身が所有する key のみを処理する。
+   * - 処理順序は `Reflect.ownKeys` に従う。
+   * - string / symbol key を扱う。
+   *   number key は JavaScript の string key として扱う。
+   * - non-enumerable property も変換対象とする。
+   * - source に own property がなければ、対応する mapper は読み出さない。
+   * - `undefined` の mapper は未指定として扱う。
+   * - 処理対象の mapper が undefined 以外の非関数なら TypeError とする。
+   * - 対象となる getter の読み出しは一度だけ行う。
+   * - mapper に this は束縛しない。
+   * - mapper が throw した Error はそのまま伝播する。
+   *
+   * ## Result Object
+   *
+   * - source / mappers 自体は変更しない。
+   * - 未指定の property はコピーしない。
+   * - `Object.create(null)` による null prototype の object を返す。
+   * - 省略した key の読み出しで Object.prototype の値を返さない。
+   * - `__proto__` も通常の data property として扱う。
+   * - 生成する property の属性は以下のとおり。
+   *
+   *   | Attribute | Value |
+   *   | --- | --- |
+   *   | enumerable | true |
+   *   | writable | true |
+   *   | configurable | true |
+   *
+   * Object.prototype の method に依存せず、
+   * Property Presence の確認には `Object.hasOwn` 等を使用する。
+   *
+   * ## Type Contract
+   *
+   * - source の型に存在する key のみを mapper に指定できる。
+   * - source が union の場合は、各分岐の共通 key を対象とする。
+   * - number literal key と対応する string key を同一視するが、
+   *   数値に変換できるだけの別名（例: '01'）は同一視しない。
+   * - mapper の引数型は source の property 型から推論する。
+   * - 結果の property 型は mapper の戻り値型から推論する。
+   * - 明示的な this を必要とする mapper は型検査で拒否する。
+   * - required property でも runtime で own とは限らないため、
+   *   結果は Partial とする。
+   * - 未マップの Object 標準 member は optional never として表し、
+   *   暗黙の prototype method 呼び出しを拒否する。
+   * - 同名 key が mapper の対象なら、その変換結果の型を維持する。
+   * - output が union の場合は、標準 member の除外を各分岐に適用する。
+   *
+   * ## Responsibility Boundary
+   *
+   * 本 Operation は Property Presence と値の変換機構のみを扱う。
+   * Domain validation、API null への変換、partial update の意味などは
+   * mapper / caller が所有する。
+   *
+   * ## Limitations
+   *
+   * - getter や mapper が処理中に source / mappers の構造を
+   *   変更した場合の結果は保証しない。
+   * - 別の型への拡大代入後まで null prototype の型契約を保証しない。
+   * - index signature や構造的型付けによって失われた key の情報を
+   *   静的に検出することはできない。
+   *
+   * @param source 変換元の object。
+   * @param mappers Property ごとの変換関数。
+   * @returns Property Presence を維持した変換結果。
+   * @throws 不正な mapper に対する TypeError、または変換処理中の例外。
+   *
+   * @example
+   * ```ts
+   * const source: {
+   *   name: string
+   *   amount?: number
+   *   visitId?: string | undefined
+   * } = {
+   *   name: 'Tokyo',
+   *   visitId: undefined,
+   * }
+   *
+   * const result = Objects.mapOwnProperties(source, {
+   *   name: name => name.toUpperCase(),
+   *   amount: amount => amount ?? 0,
+   *   visitId: visitId => visitId,
+   * })
+   *
+   * // Result (null prototype):
+   * // { name: 'TOKYO', visitId: undefined }
+   *
+   * Object.hasOwn(result, 'amount')  // false
+   * Object.hasOwn(result, 'visitId') // true
+   * ```
    */
   mapOwnProperties<Source extends object, Output extends object>(
       source: Source,
