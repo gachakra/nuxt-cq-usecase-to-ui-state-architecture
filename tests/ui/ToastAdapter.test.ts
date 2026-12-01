@@ -184,6 +184,48 @@ describe('Toast / vue3-toastify 実 library', () => {
     expect(Array
         .from(document.querySelectorAll('.Toastify__toast [data-testid="toast-content"]'))
         .map(element => element.textContent)).toEqual([...messages].reverse())
+
+    const container = document.querySelector('.Toastify__toast-container--top-right.app-toast-stack')!
+    expect(container.querySelectorAll('.Toastify__toast.app-toast .Toastify__toast-body.app-toast-body')).toHaveLength(10)
+  })
+
+  it('通知領域が縮むと Focus 中の Close だけを領域内にスクロールする', async () => {
+    const observe = vi.fn()
+    const disconnect = vi.fn()
+    let resize!: (entries: { target: Element }[]) => void
+    vi.stubGlobal('ResizeObserver', class {
+      observe = observe
+      disconnect = disconnect
+
+      constructor(callback: typeof resize) {
+        resize = callback
+      }
+    })
+
+    try {
+      const { notifications } = mountFeedbackApp()
+      notifications.success('表示する通知', { autoClose: false })
+      await settle()
+      const container = document.querySelector<HTMLElement>('.app-toast-stack')!
+      const close = container.querySelector('button')!
+      vi.spyOn(container, 'getBoundingClientRect').mockReturnValue(DOMRect.fromRect({ y: 90, height: 60 }))
+      vi.spyOn(close, 'getBoundingClientRect').mockReturnValue(DOMRect.fromRect({ y: 120, height: 44 }))
+      close.focus()
+      expect(observe).toHaveBeenCalledWith(container)
+
+      resize([{ target: container }])
+      expect(container.scrollTop).toBe(14)
+      expect(document.activeElement).toBe(close)
+
+      const outside = document.body.appendChild(document.createElement('button'))
+      outside.focus()
+      resize([{ target: container }])
+      expect(container.scrollTop).toBe(14)
+      expect(disconnect).toHaveBeenCalledTimes(2)
+    }
+    finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it.each(['success', 'error'] as const)('同じ文言の %s も 2 回通知し、それぞれ独立して閉じられる', async (type) => {

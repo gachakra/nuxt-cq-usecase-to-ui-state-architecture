@@ -119,6 +119,9 @@ describe('TravelPlanner の Query failure SSR', () => {
     expect(alerts.join(' ')).toContain('予期しないエラーが発生しました。')
     expect(alerts.join(' ')).not.toContain('private SSR failure')
     expect(html).not.toContain('private SSR failure')
+    if (component === HomePage) {
+      expect(html).toMatch(/<div\b[^>]*class="home-journey__result-status"[^>]*role="status"[^>]*><\/div>/)
+    }
     expect(toast.error).not.toHaveBeenCalled()
     expect(toast.success).not.toHaveBeenCalled()
   })
@@ -220,6 +223,7 @@ describe('Home の Query success SSR', () => {
     expect(html).not.toContain('role="listbox"')
     expect(html).not.toContain('を行き先から削除')
     expect(html).not.toContain('プランを作成')
+    expect(html).toMatch(/<div\b[^>]*class="home-journey__result-status"[^>]*role="status"[^>]*>予定期間中または出発前の旅行プランを 3 件表示しました。<\/div>/)
     const shown = [first, ongoing, third]
     for (const [title] of records) {
       expect(html.includes(title)).toBe(shown.includes(title))

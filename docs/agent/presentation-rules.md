@@ -734,10 +734,17 @@ request ordering、多重実行 policy を知らない。範囲は Query / Comma
 領域の再取得は Local、Form 保存は Full-screen を積極的に検討してよい。
 
 `LoadingOverlay` の default slot が対象領域。Local は slot を `inert` にして pointer / keyboard /
-focus を抑止し、領域外は操作できる。Full-screen は native `dialog.showModal()` の top layer と
+focus を抑止し、領域外は操作できる。`below-header` は対象 slot を `inert` にした上で、Layout が
+提供する Header 下端から viewport 下端まで覆う。Header の操作と利用者が移動した Focus を維持する。
+Full-screen は native `dialog.showModal()` の top layer と
 document の inert semantics を利用する。Tab / Escape で解除せず、CSS で document scroll を止める。
 inactive / unmount で dialog を終了する。`canEdit` / `canSave`、直接 submit の guard、Button の
 `busy` は Overlay と独立して保持する。独立 spinner の利用要件がなければ分離しない。
+
+TravelPlanner は Home の一覧データ依存領域に局所表示を使い、全一覧 Link・新規作成の入口・document scroll を利用可能に保つ。
+他 Page の単独取得では `below-header` を使い、Header と Toast の操作を保ったまま本文と document scroll を抑止する。
+画面を離れると操作の継続を妨げる変更では `full-screen` を優先する。その変更が開始する必須再取得や
+保存後の遷移も Page / PageModel が同じ範囲として管理する。扱う LoadingOverlay は対象 Page に一つとする。
 
 操作可否は、その workflow を所有する Page / Widget が `canSave` / `canRefreshPlaces` 等の
 意味を持つ computed として一度定義する。template は `:disabled="!canSave"`、handler は

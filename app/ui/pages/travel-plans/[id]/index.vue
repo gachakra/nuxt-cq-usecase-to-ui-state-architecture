@@ -23,7 +23,7 @@ definePageMeta({
   validate: route => TravelPlanId.isValid(route.params.id),
 })
 
-useHead({ title: '旅行プラン詳細 — Michi' })
+useHead({ title: '旅行プラン詳細' })
 
 
 /* ===== Inputs ===== */
@@ -41,6 +41,7 @@ const {
   availablePlacesToAdd,
 
   isTravelPlanDetailPending,
+  isVisitChangePending,
   loadingLabel,
 
   canAddVisits,
@@ -91,7 +92,7 @@ function focusPlanRecovery(): void {
         v-slot="{ interactionReleased, ownsReleasedModalFocus }"
         class="detail-page__content"
         :active="isTravelPlanDetailPending"
-        full-screen
+        :coverage="isVisitChangePending ? 'full-screen' : 'below-header'"
         :label="loadingLabel"
     >
       <section class="workspace" aria-labelledby="detail-page-title">
@@ -101,7 +102,7 @@ function focusPlanRecovery(): void {
             <h1 id="detail-page-title">旅行プラン詳細</h1>
           </div>
           <div class="detail-page__actions">
-            <!-- 再取得中も導線と幅を保つ。操作は全画面 modal の inert semantics で停止する。 -->
+            <!-- 再取得中も導線と幅を保つ。操作は Overlay の対象 slot で停止する。 -->
             <RouterLink
                 v-if="plan
                   && (planQuery.isSuccess.value || planQuery.isPending.value)

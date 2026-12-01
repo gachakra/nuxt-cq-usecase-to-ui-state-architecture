@@ -27,7 +27,7 @@ definePageMeta({
   validate: route => TravelPlanId.isValid(route.params.id),
 })
 
-useHead({ title: '見積・予算を管理 — Michi' })
+useHead({ title: '見積・予算を管理' })
 
 
 /* ===== Page Model ===== */
@@ -49,6 +49,7 @@ const {
   removeTargetId,
   limitForm,
   isBudgetPending,
+  isBudgetChangePending,
   budgetLoadingLabel,
   canRefresh,
   canEdit,
@@ -252,7 +253,7 @@ async function confirmRemoval(id: CostEstimateId, event: Event): Promise<void> {
         ref="loadingOverlay"
         class="budget-page__content"
         :active="isBudgetPending"
-        full-screen
+        :coverage="isBudgetChangePending ? 'full-screen' : 'below-header'"
         :label="budgetLoadingLabel"
     >
       <section aria-labelledby="budget-page-title">
