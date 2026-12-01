@@ -17,7 +17,7 @@ import { RouteName } from '~/ui/support/navigation/RouteName'
 /* ===== Meta ===== */
 
 definePageMeta({ name: 'travel-plan-list' })
-useHead({ title: '旅行プラン一覧 — Michi' })
+useHead({ title: '旅行プラン一覧' })
 
 
 /* ===== Dependencies ===== */
@@ -73,13 +73,13 @@ async function refreshPlans(): Promise<void> {
 </script>
 
 <template>
-  <div class="page list-page">
-    <LoadingOverlay :active="isPending" full-screen :label="LoadingLabel.TravelPlanFetch"/>
-    <section
-        class="workspace"
-        aria-labelledby="list-title"
-        :aria-busy="isPending"
-    >
+  <LoadingOverlay
+      class="page list-page"
+      :active="isPending"
+      coverage="below-header"
+      :label="LoadingLabel.TravelPlanFetch"
+  >
+    <section class="workspace" aria-labelledby="list-title">
       <header class="list-heading">
         <div>
           <p class="kicker">YOUR JOURNEYS</p>
@@ -113,7 +113,7 @@ async function refreshPlans(): Promise<void> {
         <TravelPlanListCard v-for="plan in plans" :key="plan.id" :plan="plan" :today="today"/>
       </ul>
     </section>
-  </div>
+  </LoadingOverlay>
 </template>
 
 <style scoped>

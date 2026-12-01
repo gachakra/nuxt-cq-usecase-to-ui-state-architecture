@@ -32,7 +32,7 @@ definePageMeta({
   validate: route => TravelPlanId.isValid(route.params.id),
 })
 
-useHead({ title: '旅行プランを編集 — Michi' })
+useHead({ title: '旅行プランを編集' })
 
 
 /* ===== Inputs ===== */
@@ -75,12 +75,14 @@ const planForInitialization = planFindQuery.data.value
 const form = ref(TravelPlanContentForm.fromPlan(planForInitialization))
 let formInitialized = planForInitialization !== undefined
 
+// 保存後の Navigation は Page が所有し、完了までは Header を含めて操作を止める。
+const isNavigatingAfterSave = ref(false)
 const isFetching = computed(() => planFindQuery.isPending.value)
-const isSaving = computed(() => planUpdateCommand.isPending.value)
+const isSaving = computed(() => planUpdateCommand.isPending.value || isNavigatingAfterSave.value)
 const isBusy = computed(() => isFetching.value || isSaving.value)
 
 const loadingLabel = useLoadingLabel({
-  TravelPlanSave:  [planUpdateCommand.isPending],
+  TravelPlanSave:  [isSaving],
   TravelPlanFetch: [planFindQuery.isPending],
   PlaceFetch:      [placeListQuery.isPending],
 })
@@ -162,15 +164,20 @@ planFindQuery.watch({
 })
 
 planUpdateCommand.watch({
-  onSuccess() {
+  async onSuccess() {
     toast.success('保存しました。')
 
     if (import.meta.server) {
       return
     }
 
-    // 保存後は詳細へ戻る。遷移完了までは Command の success state で再送を抑止する。
-    void navigateTo({ name: RouteName.TravelPlanDetail, params: { id: planId } })
+    isNavigatingAfterSave.value = true
+    try {
+      await navigateTo({ name: RouteName.TravelPlanDetail, params: { id: planId } })
+    }
+    finally {
+      isNavigatingAfterSave.value = false
+    }
   },
   onFailure(error) {
     if (import.meta.client) {
@@ -286,7 +293,7 @@ async function removeHighlight(index: number, event: MouseEvent): Promise<void> 
   <LoadingOverlay
       ref="loadingOverlay"
       :active="isBusy || placeListQuery.isPending.value"
-      full-screen
+      :coverage="isSaving ? 'full-screen' : 'below-header'"
       :label="loadingLabel"
   >
     <div class="page edit-page">

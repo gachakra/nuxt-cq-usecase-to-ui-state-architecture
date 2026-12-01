@@ -9,6 +9,11 @@ import { registerTracking } from '~/contexts/Analytics/kernel/Tracking/useTracki
 import DefaultLayout from '~/ui/layouts/default.vue'
 import { RouteName } from '~/ui/support/navigation/RouteName'
 
+vi.mock('#imports', async () => {
+  const { useRoute } = await import('vue-router')
+  return { useRoute }
+})
+
 async function mountLayout(record: TrackingAdapter['record']) {
 
   const component = { render: () => null }
@@ -17,6 +22,10 @@ async function mountLayout(record: TrackingAdapter['record']) {
     routes:  [
       { path: '/', name: RouteName.Home, component },
       { path: '/travel-plans', name: RouteName.TravelPlanList, component },
+      { path: '/travel-plans/new', name: RouteName.TravelPlanCreate, component },
+      { path: '/travel-plans/:id', name: RouteName.TravelPlanDetail, component },
+      { path: '/travel-plans/:id/edit', name: RouteName.TravelPlanEdit, component },
+      { path: '/travel-plans/:id/budget', name: RouteName.TravelPlanBudget, component },
       { path: '/places', name: RouteName.PlaceList, component },
     ],
   })
@@ -55,7 +64,12 @@ describe('共通HeaderのNavigation計測', () => {
         expect(menu.get('[aria-current="page"]').element).toBe(link.element)
       }
 
-      await layout.get('a[aria-label="Michi ホーム"]').trigger('click')
+      const brandGroup = layout.get('.site-header__inner > .brand-group')
+      const brand = brandGroup.get('a[aria-label="Michi #nuxt ホーム"]')
+      expect(brand.get('.brand-wordmark').text()).toBe('Michi #nuxt')
+      expect(brandGroup.get('.prototype-label').text()).toBe('Architecture prototype')
+      expect(brandGroup.element.nextElementSibling).toBe(menu.element)
+      await brand.trigger('click')
       await flushPromises()
       expect(router.currentRoute.value.name).toBe(RouteName.Home)
       expect(record.mock.calls).toEqual([
@@ -63,6 +77,32 @@ describe('共通HeaderのNavigation計測', () => {
         [TrackingEvent.HeaderTravelPlanListClicked],
         [TrackingEvent.HeaderPlaceListClicked],
       ])
+    }
+    finally {
+      layout.unmount()
+    }
+  })
+
+  it('プラン配下の画面では一覧リンクが現在のセクションを表す', async () => {
+
+    const record = vi.fn()
+    const { layout, router } = await mountLayout(record)
+
+    try {
+      const plansLink = layout.get('nav a[href="/travel-plans"]')
+      expect(plansLink.attributes('aria-current')).toBe('page')
+
+      for (const href of ['/travel-plans/new', '/travel-plans/1', '/travel-plans/1/edit', '/travel-plans/1/budget']) {
+        await router.push(href)
+        await flushPromises()
+        expect(plansLink.attributes('aria-current')).toBe('location')
+      }
+
+      await router.push({ name: RouteName.PlaceList })
+      await flushPromises()
+      expect(plansLink.attributes('aria-current')).toBeUndefined()
+      expect(layout.get('nav a[aria-current="page"]').text()).toBe('場所の一覧')
+      expect(record).not.toHaveBeenCalled()
     }
     finally {
       layout.unmount()

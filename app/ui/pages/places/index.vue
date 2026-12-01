@@ -16,7 +16,7 @@ import { Toast } from '~/ui/support/feedback/Toast'
 /* ===== Meta ===== */
 
 definePageMeta({ name: 'place-list' })
-useHead({ title: '場所の一覧 — Michi' })
+useHead({ title: '場所の一覧' })
 
 
 /* ===== Dependencies ===== */
@@ -75,13 +75,13 @@ async function refreshPlaces(): Promise<void> {
 </script>
 
 <template>
-  <div class="page place-page">
-    <LoadingOverlay :active="isPending" full-screen :label="LoadingLabel.PlaceFetch"/>
-    <section
-        class="workspace"
-        aria-labelledby="place-list-title"
-        :aria-busy="isPending"
-    >
+  <LoadingOverlay
+      class="page place-page"
+      :active="isPending"
+      coverage="below-header"
+      :label="LoadingLabel.PlaceFetch"
+  >
+    <section class="workspace" aria-labelledby="place-list-title">
       <header class="place-heading">
         <div>
           <p class="kicker">PLACES TO VISIT</p>
@@ -124,7 +124,7 @@ async function refreshPlaces(): Promise<void> {
         </li>
       </ul>
     </section>
-  </div>
+  </LoadingOverlay>
 </template>
 
 <style scoped>

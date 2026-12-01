@@ -43,6 +43,7 @@ withDefaults(defineProps<{
   align-items: center;
   color: var(--loading-indicator-color, #ef659d);
   display: inline-flex;
+  filter: var(--loading-indicator-shadow, none);
   flex-shrink: 0;
   height: var(--indicator-size);
   justify-content: center;

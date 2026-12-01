@@ -39,12 +39,22 @@ a {
 }
 
 .app-shell {
+  display: flex;
+  flex-direction: column;
   min-height: 100vh;
+  min-height: 100dvh;
   /* 見切れを抑えつつ、局所 Loading の sticky が viewport を参照できるようにする。 */
   overflow: clip;
 }
 
-.site-header,
+.app-shell > main {
+  flex: 1;
+  /* ページ内の候補リスト等が Sticky Header の前面に出ないようにする。 */
+  isolation: isolate;
+  min-width: 0;
+}
+
+.site-header__inner,
 .site-footer,
 .page {
   margin: 0 auto;
@@ -52,12 +62,12 @@ a {
   width: calc(100% - 48px);
 }
 
-.site-header {
+.site-header__inner {
   align-items: center;
   border-bottom: 1px solid var(--line);
   display: flex;
   justify-content: space-between;
-  padding: 24px 0 20px;
+  padding: 18px 0 16px;
 }
 
 .brand {
@@ -72,23 +82,13 @@ a {
   border-radius: 50%;
   color: var(--paper);
   display: inline-flex;
-  font-family: 'Noto Serif JP', serif;
+  flex: 0 0 42px;
+  font-family: 'Noto Serif JP', 'Hiragino Mincho ProN', 'Yu Mincho', serif;
   height: 42px;
   justify-content: center;
-  width: 42px;
-}
-
-.brand strong,
-.brand small { display: block; }
-
-.brand strong {
-  font-family: 'Noto Serif JP', serif;
-  font-size: 1.25rem;
-  letter-spacing: 0.06em;
 }
 
 .brand small,
-.prototype-label,
 .kicker,
 .eyebrow {
   font-size: 0.66rem;
@@ -99,13 +99,8 @@ a {
 
 .brand small {
   color: var(--ink-soft);
+  display: block;
   margin-top: 1px;
-}
-
-.prototype-label {
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  padding: 8px 12px;
 }
 
 .kicker {
@@ -306,20 +301,6 @@ a {
   width: 20px;
 }
 
-/* Toast の Close に他の操作と同じクリック領域と Keyboard Focus を与える。 */
-.Toastify__toast .Toastify__close-button {
-  border-radius: 8px;
-  display: inline-grid;
-  flex: 0 0 44px;
-  min-height: 44px;
-  place-items: center;
-}
-
-.Toastify__toast .Toastify__close-button:focus-visible {
-  outline: 2px solid var(--moss);
-  outline-offset: 2px;
-}
-
 .flow-strip {
   align-items: center;
   color: var(--ink-soft);
@@ -340,11 +321,59 @@ a {
   border-top: 1px solid var(--line);
   color: var(--ink-soft);
   display: flex;
+  flex-wrap: wrap;
   font-size: 0.7rem;
+  gap: 8px 16px;
   justify-content: space-between;
   letter-spacing: 0.08em;
   padding: 24px 0 36px;
   text-transform: uppercase;
+}
+
+/* Toast の描画と通知の寿命は library が所有し、Layout の実測下端に合わせて位置を決める。 */
+.app-toast-stack.Toastify__toast-container {
+  /* 44px の Close と最大12pxの上余白が収まるよう、足りないときは外側の余白を先に縮める。 */
+  --toast-gap: clamp(0px, calc((100dvh - var(--app-header-height, 0px) - 56px) / 2), 1rem);
+  max-height: max(0px, calc(100dvh - var(--app-header-height, 0px) - 2 * var(--toast-gap)));
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px;
+  right: 1rem;
+  top: calc(var(--app-header-height, 0px) + var(--toast-gap));
+  width: 320px;
+}
+
+.app-toast.Toastify__toast {
+  color: #757575;
+  font-family: sans-serif;
+  font-size: 1rem;
+  line-height: normal;
+  margin-bottom: 8px;
+  max-height: none;
+}
+
+.app-toast.Toastify__toast:last-child { margin-bottom: 0; }
+
+.app-toast-body {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.app-toast .Toastify__close-button {
+  border-radius: 8px;
+  color: #626262;
+  display: inline-grid;
+  flex: 0 0 44px;
+  min-height: 44px;
+  opacity: 1;
+  place-items: center;
+}
+
+.app-toast .Toastify__close-button:focus-visible {
+  /* stack の scrollport の端でも、Focus の輪郭を操作領域内に残す。 */
+  outline: 2px solid var(--moss-dark);
+  outline-offset: -2px;
 }
 
 @keyframes spin {
@@ -369,7 +398,7 @@ a {
 }
 
 @media (max-width: 560px) {
-  .site-header,
+  .site-header__inner,
   .site-footer,
   .page { width: calc(100% - 28px); }
 
@@ -384,8 +413,20 @@ a {
     gap: 12px;
   }
 
-  .site-footer {
-    flex-direction: column;
-    gap: 8px;
+  .site-footer { flex-direction: column; }
+}
+
+@media (max-width: 480px) {
+  .app-toast-stack.Toastify__toast-container {
+    inset-inline: 0;
+    padding-inline: 0;
+    width: 100%;
   }
+
+  .app-toast.Toastify__toast { border-radius: 0; }
+}
+
+@media (max-height: 180px) {
+  .app-toast-stack.Toastify__toast-container,
+  .app-toast.Toastify__toast { padding-block: 0; }
 }

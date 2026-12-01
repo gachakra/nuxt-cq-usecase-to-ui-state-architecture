@@ -30,7 +30,7 @@ import { RegionPickerLayout } from '~/ui/widgets/DestinationRegionPicker/RegionP
 /* ===== Meta ===== */
 
 definePageMeta({ name: 'travel-plan-create' })
-useHead({ title: '旅行プランを作成 — Michi' })
+useHead({ title: '旅行プランを作成' })
 
 
 /* ===== Dependencies ===== */
@@ -63,14 +63,16 @@ const travelPlanStartForm = useTravelPlanStartFormState()
 const form = ref(TravelPlanContentForm.new(initialRegionIds))
 let titleInitializationFinished = initialRegionIds.length > 0
 
+// 保存後の Navigation は Page が所有し、完了までは Header を含めて操作を止める。
+const isNavigatingAfterCreate = ref(false)
+const isCreating = computed(() => createCommand.isPending.value || isNavigatingAfterCreate.value)
+
 const loadingLabel = useLoadingLabel({
-  TravelPlanSave: [createCommand.isPending],
+  TravelPlanSave: [isCreating],
   PlaceFetch:     [placeQuery.isPending],
 })
 
-const isCreating = computed(() => createCommand.isPending.value)
-
-// 作成成功後は navigation 完了を待つ間も再送しない。別の完了済み flag は持たない。
+// 作成成功後は再送しない。
 const canEdit = computed(() => (
     !isCreating.value
     && !createCommand.isSuccess.value
@@ -112,7 +114,7 @@ placeQuery.watch({
 })
 
 createCommand.watch({
-  onSuccess(created) {
+  async onSuccess(created) {
     // 共通 data ref の後続上書きに依存せず、この invocation が作成した ID で移動する。
     // Command 自体は SSR を隠蔽しないため、navigation は利用側で browser に限定する。
     if (import.meta.server) {
@@ -124,7 +126,13 @@ createCommand.watch({
     tracking.planCreateSucceeded()
     toast.success('旅行プランを作成しました。')
 
-    void navigateTo({ name: RouteName.TravelPlanDetail, params: { id: created.id } })
+    isNavigatingAfterCreate.value = true
+    try {
+      await navigateTo({ name: RouteName.TravelPlanDetail, params: { id: created.id } })
+    }
+    finally {
+      isNavigatingAfterCreate.value = false
+    }
   },
   onFailure(error) {
     if (import.meta.client) {
@@ -239,7 +247,7 @@ async function removeHighlight(index: number, event: MouseEvent): Promise<void> 
   <LoadingOverlay
       ref="loadingOverlay"
       :active="isCreating || placeQuery.isPending.value"
-      full-screen
+      :coverage="isCreating ? 'full-screen' : 'below-header'"
       :label="loadingLabel"
   >
     <div class="page create-page">

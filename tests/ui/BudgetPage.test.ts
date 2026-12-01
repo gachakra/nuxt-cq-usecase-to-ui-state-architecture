@@ -228,7 +228,8 @@ describe('Budget Page', () => {
     operations.find.mockReturnValueOnce(refresh.promise)
     await page.get('button[aria-label="見積・予算を更新"]').trigger('click')
     await flushPromises()
-    expect(page.get<HTMLDialogElement>('dialog').element.open).toBe(true)
+    expect(page.get<HTMLDialogElement>('dialog').element.open).toBe(false)
+    expect(page.find('.loading-overlay__below-header').exists()).toBe(true)
     expect(link.element.closest('[inert]')).not.toBeNull()
 
     refresh.resolve(snapshot)
