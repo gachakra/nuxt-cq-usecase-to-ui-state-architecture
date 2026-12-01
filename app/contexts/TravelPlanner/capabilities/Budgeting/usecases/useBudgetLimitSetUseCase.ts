@@ -1,4 +1,4 @@
-import { MapUseCaseError } from '~/framework/error/MapUseCaseError'
+import { UseCaseErrorTranslation } from '~/framework/error/UseCaseErrorTranslation'
 import type { BudgetSetting } from '../domain/BudgetSetting'
 import { TravelPlanId } from '../../../kernel/TravelPlan/domain/ids/TravelPlanId'
 import { Money } from '../../../shared/domain/Money'
@@ -12,9 +12,9 @@ import type { CommandUseCase } from '~/framework/cq-execution/usecases/CommandUs
  */
 class BudgetLimitSetUseCase implements CommandUseCase<[planId: TravelPlanId, limit: Money | undefined], BudgetSetting> {
 
-  public constructor(private readonly dependency: BudgetSettingRepository) {}
+  public constructor(private readonly repository: BudgetSettingRepository) {}
 
-  @MapUseCaseError(BudgetLimitSetUseCaseError.from)
+  @UseCaseErrorTranslation(BudgetLimitSetUseCaseError.from)
   public async execute(planId: TravelPlanId, limit: Money | undefined): Promise<BudgetSetting> {
 
     TravelPlanId.parse(planId)
@@ -23,7 +23,7 @@ class BudgetLimitSetUseCase implements CommandUseCase<[planId: TravelPlanId, lim
         ? undefined
         : Money.create(limit.amount, limit.currency)
 
-    return await this.dependency.setLimit(planId, validated)
+    return await this.repository.setLimit(planId, validated)
   }
 }
 

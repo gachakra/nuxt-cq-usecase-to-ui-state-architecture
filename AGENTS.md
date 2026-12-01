@@ -434,7 +434,7 @@ app/support/...
 - technical Error を Context-defined Error へ意味変換する際は、original failure を `cause` に保持し、traceability を失わない。
 - `AppError` の `code` / `traceId` は、それだけでは browser-safe を保証しない。`userMessage` は `AppError` に持たせない。
 - Concrete Domain / Infrastructure / UseCase / Presentation Error は意味を所有する Context 側へ置く。
-- UseCase は lower-level Error を catch し、Application Meaning を持つ Concrete UseCaseError へ変換する。単純な Error 変換は `@MapUseCaseError` / `@MapRepositoryError` / `@MapReadPortError` を各境界で使う。詳細・例外は `docs/agent/architecture-rules.md` と `docs/architecture/06-errors-and-traceability.md` を参照する。
+- UseCase は lower-level Error を catch し、Application Meaning を持つ Concrete UseCaseError へ変換する。単純な Error 変換は `@UseCaseErrorTranslation` / `@RepositoryErrorTranslation` / `@ReadPortErrorTranslation` を各境界で使う。詳細・例外は `docs/agent/architecture-rules.md` と `docs/architecture/06-errors-and-traceability.md` を参照する。
 - semantics を generic な `toUseCaseError()` 一箇所へ集約しない。
 - CommandExecution は UseCase が投げた Error を同じinstanceのまま `error` に保持する。Error以外のthrowだけはnative Errorで包み、元の値をcauseに残す。QueryExecution は Nuxt AsyncData の `createError()` normalization boundary を通るため、original Error identity を public contract にしない。
 - Query boundary では同一 runtime 用の original Error を `cause` に保持し、SSR hydration を越えて必要な browser-safe UseCaseError 情報を serializable `error.data` に格納する。予期しない Error の internal message / stack は `data` へ公開しない。

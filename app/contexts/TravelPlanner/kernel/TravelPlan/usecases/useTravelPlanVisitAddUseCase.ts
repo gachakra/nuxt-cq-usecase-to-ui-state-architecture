@@ -1,4 +1,4 @@
-import { MapUseCaseError } from '~/framework/error/MapUseCaseError'
+import { UseCaseErrorTranslation } from '~/framework/error/UseCaseErrorTranslation'
 import { TravelPlan } from '../domain/entities/TravelPlan'
 import type { TravelPlanVisit } from '../domain/TravelPlanVisit'
 import type { TravelPlanId } from '../domain/ids/TravelPlanId'
@@ -17,7 +17,7 @@ class TravelPlanVisitAddUseCase implements CommandUseCase<
 
   public constructor(private readonly repository: TravelPlanVisitRepository) {}
 
-  @MapUseCaseError(TravelPlanVisitAddUseCaseError.from)
+  @UseCaseErrorTranslation(TravelPlanVisitAddUseCaseError.from)
   public async execute(planId: TravelPlanId, placeId: TravelPlanVisit['placeId']): Promise<TravelPlanVisit> {
     TravelPlan.assertValidVisitPlaces([placeId])
     return await this.repository.add(planId, placeId)

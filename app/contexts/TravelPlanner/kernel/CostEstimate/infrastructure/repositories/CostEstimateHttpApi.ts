@@ -1,4 +1,4 @@
-import { MapRepositoryError } from '~/framework/error/MapRepositoryError'
+import { RepositoryErrorTranslation } from '~/framework/error/RepositoryErrorTranslation'
 import type { CostEstimateRepository } from '../../domain/repositories/CostEstimateRepository'
 import type { CostEstimate } from '../../domain/entities/CostEstimate'
 import type { CostEstimateInput } from '../../domain/CostEstimateInput'
@@ -17,12 +17,12 @@ import { HttpMethod } from '~/support/Http/HttpMethod'
  */
 export class CostEstimateHttpApi implements CostEstimateRepository {
 
-  public constructor(private readonly client: HttpApiClient) {}
+  public constructor(private readonly apiClient: HttpApiClient) {}
 
-  @MapRepositoryError(CostEstimateRepositoryError.from)
+  @RepositoryErrorTranslation(CostEstimateRepositoryError.from)
   public async list(planId: TravelPlanId): Promise<readonly CostEstimate[]> {
 
-    const response = await this.client.request(`/api/travel-plans/${encodeURIComponent(planId)}/cost-estimates`, {
+    const response = await this.apiClient.request(`/api/travel-plans/${encodeURIComponent(planId)}/cost-estimates`, {
       method:         HttpMethod.Get,
       responseSchema: CostEstimateResponseSchema.array(),
     })
@@ -34,10 +34,10 @@ export class CostEstimateHttpApi implements CostEstimateRepository {
     return estimates
   }
 
-  @MapRepositoryError(CostEstimateRepositoryError.from)
+  @RepositoryErrorTranslation(CostEstimateRepositoryError.from)
   public async create(input: CostEstimateInput): Promise<CostEstimate> {
 
-    const response = await this.client.request(
+    const response = await this.apiClient.request(
         `/api/travel-plans/${encodeURIComponent(input.planId)}/cost-estimates`, {
           method:         HttpMethod.Post,
           body:           CostEstimateMapper.toCreateRequest(input),
@@ -53,10 +53,10 @@ export class CostEstimateHttpApi implements CostEstimateRepository {
     return estimate
   }
 
-  @MapRepositoryError(CostEstimateRepositoryError.from)
+  @RepositoryErrorTranslation(CostEstimateRepositoryError.from)
   public async update(id: CostEstimateId, changes: CostEstimateChanges): Promise<CostEstimate> {
 
-    const response = await this.client.request(
+    const response = await this.apiClient.request(
         `/api/cost-estimates/${encodeURIComponent(id)}`, {
           method:         HttpMethod.Patch,
           body:           CostEstimateMapper.toUpdateRequest(changes),
@@ -72,10 +72,10 @@ export class CostEstimateHttpApi implements CostEstimateRepository {
     return estimate
   }
 
-  @MapRepositoryError(CostEstimateRepositoryError.from)
+  @RepositoryErrorTranslation(CostEstimateRepositoryError.from)
   public async remove(id: CostEstimateId): Promise<void> {
 
-    await this.client.request(
+    await this.apiClient.request(
         `/api/cost-estimates/${encodeURIComponent(id)}`,
         { method: HttpMethod.Delete }
     )

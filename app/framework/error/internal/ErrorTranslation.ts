@@ -15,7 +15,7 @@ import type { AppError } from '~/framework/error/AppError'
  *
  * @param convert Concrete Errorの意味変換。必ずAppErrorを返す契約。
  */
-export function MapError<ErrorType extends AppError>(
+export function ErrorTranslation<ErrorType extends AppError>(
     convert: (error: unknown) => ErrorType,
 ) {
 

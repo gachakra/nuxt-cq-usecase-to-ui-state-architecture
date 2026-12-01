@@ -227,6 +227,11 @@ PlanUpdateUseCase → planUpdateUseCase → planUpdateCommand
 
 Class name を完全再現する必要はない。IDE search で関連 declaration を発見しやすいことを優先する。
 
+## Dependency reference naming（依存先の参照名）
+
+依存先の parameter / field / local variable は、依存関係という位置ではなく、実際の意味・責務で命名する。例えば単一の BudgetSettingRepository は `repository` とし、`dependency` と呼ばない。複数 Repository を扱う場合は `budgetSettingRepository` / `travelPlanRepository` のように Subject / purpose を明示する。型名の機械的な再現を避け、単一の HttpApiClient も role が明確なら `apiClient` を優先する。汎用 DI mechanism のように依存自体が対象の場合は例外。公開 Concept の命名・既存 Domain-first の UseCase / Execution 命名とは別の規則である。具体例と適用範囲は [Coding Rules](../agent/coding-rules.md#dependency-reference-naming) を参照する。
+
+
 ## Positional arguments / named input（位置引数と名前付き入力）
 
 少数の必須入力は操作の位置引数として直接表現してよい。

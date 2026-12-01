@@ -54,7 +54,7 @@ FetchError
 
 Repository / Context Infrastructure は 技術的な仕組みに固有の failure を Context / Repository 上の意味 へ変換する。
 
-UseCase は 下位の Error を必ず catch し、Application Operation として意味のある 具体的な UseCaseError へ変換する。単純な変換のみの catch は原則として `@MapUseCaseError(ConcreteUseCaseError.from)` に委譲する。Error の意味分類は引き続き Concrete Error が所有する。
+UseCase は 下位の Error を必ず catch し、Application Operation として意味のある 具体的な UseCaseError へ変換する。単純な変換のみの catch は原則として `@UseCaseErrorTranslation(ConcreteUseCaseError.from)` に委譲する。Error の意味分類は引き続き Concrete Error が所有する。
 
 汎用的な `toUseCaseError(error)` 一箇所に Application 上の意味規則 を集約しない。
 
@@ -77,20 +77,20 @@ Find / List の不正 Response は取得データの不正を表す既存の `In
 
 ## Error変換のMethod Decorator（Framework / 標準適用）
 
-`app/framework/error/` に `MapUseCaseError` / `MapRepositoryError` / `MapReadPortError` を置き、
+`app/framework/error/` に `UseCaseErrorTranslation` / `RepositoryErrorTranslation` / `ReadPortErrorTranslation` を置き、
 それぞれ変換関数の戻り値を `UseCaseError` / `RepositoryError` / `ReadPortError` に制限する。
 `ReadPortError` は独立した Application Read Port の失敗を示す型契約であり、Domain Repository や UseCase の Error と区別する。既存の `BudgetQueryError` はこれを継承し、code・cause・traceId・分類は従来どおり Context が所有する。
-共通の `internal/MapError` は変換元`unknown`・変換先`AppError` の範囲で、
+共通の `internal/ErrorTranslation` は変換元`unknown`・変換先`AppError` の範囲で、
 同期throwと通常のasync methodのPromise rejectionを捕捉し、指定された`from(error)`を呼ぶのみ。
 HTTP/Domain/Applicationの分類・cause/trace構築を行う汎用Converterではない。
 
 ```ts
-@MapUseCaseError(TravelPlanFindUseCaseError.from)
+@UseCaseErrorTranslation(TravelPlanFindUseCaseError.from)
 public async execute(id: TravelPlanId): Promise<TravelPlanWithPlaces> {
   return this.repository.find(id)
 }
 
-@MapRepositoryError(TravelPlanRepositoryError.from)
+@RepositoryErrorTranslation(TravelPlanRepositoryError.from)
 public async find(id: TravelPlanId): Promise<TravelPlanWithPlaces> {
   // validated HTTP Request とDomainへの変換
 }
@@ -114,9 +114,9 @@ Test / Server / Client / Nitro が実行可能なJSを生成すること、HTTP�
 通常の`async` methodが返すnative Promiseを対象とし、独自Thenable等へ適用する汎用Interceptorではない。
 PR #109 では `TravelPlanFindUseCase.execute()` と `TravelPlanHttpApi.find()` で標準 Decorator の Vertical Slice を検証した。後続では、現行 TravelPlanner の全 CQ UseCase（14件）と全 HTTP Adapter（5 class・16 operation）へ適用する。単純な `catch (error) { throw ConcreteError.from(error) }` を標準 Decorator へ置き換え、既存の入力検証・HTTP・Mapper・Error converter は保持する。
 
-- UseCase の execute は `@MapUseCaseError(ConcreteUseCaseError.from)`、Domain Repository adapter の公開 operation は `@MapRepositoryError(ConcreteRepositoryError.from)` を原則とする。
-- Application Read Port の operation は `@MapReadPortError(ConcreteReadPortError.from)` を使用する。`BudgetHttpApi.find()` / `setLimit()` は Repository、`findOverview()` は Application Read Port であり、同一 class でも変換先の型・意味を区別する。
-- recovery、部分的な catch 範囲、複数段階の変換、cleanup 等の独立した責務がある場合は必要な明示的 try-catch を維持する。内部 helper や provider、異なる契約の Tracking adapter、Server/support の technical error handling へ機械的に波及させない。内部 `MapError` を Context から直接利用しない。
+- UseCase の execute は `@UseCaseErrorTranslation(ConcreteUseCaseError.from)`、Domain Repository adapter の公開 operation は `@RepositoryErrorTranslation(ConcreteRepositoryError.from)` を原則とする。
+- Application Read Port の operation は `@ReadPortErrorTranslation(ConcreteReadPortError.from)` を使用する。`BudgetHttpApi.find()` / `setLimit()` は Repository、`findOverview()` は Application Read Port であり、同一 class でも変換先の型・意味を区別する。
+- recovery、部分的な catch 範囲、複数段階の変換、cleanup 等の独立した責務がある場合は必要な明示的 try-catch を維持する。内部 helper や provider、異なる契約の Tracking adapter、Server/support の technical error handling へ機械的に波及させない。内部 `ErrorTranslation` を Context から直接利用しない。
 - 同期入力検証と Promise rejection の双方が既存 converter に届くこと、正常値・引数・this・cause/traceId・Error identity policy の維持、型の取り違え、Format / Typecheck / 全 Test / Build / Runtime を検証する。
 元のErrorの変換・二重wrapを抑止するかどうかも、各Concrete `from(error)` の既存Policyに従う。
 

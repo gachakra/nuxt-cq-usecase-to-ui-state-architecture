@@ -1,13 +1,13 @@
 import { BudgetQueryError } from '~/contexts/TravelPlanner/capabilities/Budgeting/infrastructure/errors/BudgetQueryError'
-import { MapReadPortError } from '~/framework/error/MapReadPortError'
+import { ReadPortErrorTranslation } from '~/framework/error/ReadPortErrorTranslation'
 import { ReadPortError } from '~/framework/error/ReadPortError'
 import { describe, expect, it } from 'vitest'
 
 import { TravelPlanRepositoryError } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/errors/TravelPlanRepositoryError'
 import { TravelPlanFindUseCaseError } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/errors/TravelPlanFindUseCaseError'
 import { TravelPlanRenameUseCaseError, TravelPlanRenameUseCaseErrorCode } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/errors/TravelPlanRenameUseCaseError'
-import { MapRepositoryError } from '~/framework/error/MapRepositoryError'
-import { MapUseCaseError } from '~/framework/error/MapUseCaseError'
+import { RepositoryErrorTranslation } from '~/framework/error/RepositoryErrorTranslation'
+import { UseCaseErrorTranslation } from '~/framework/error/UseCaseErrorTranslation'
 import { AppError } from '~/framework/error/AppError'
 import { RepositoryError } from '~/framework/error/RepositoryError'
 import { UseCaseError } from '~/framework/error/UseCaseError'
@@ -18,7 +18,7 @@ class TestRepository {
       private readonly request: (id: string) => Promise<string>,
   ) {}
 
-  @MapRepositoryError(TravelPlanRepositoryError.from)
+  @RepositoryErrorTranslation(TravelPlanRepositoryError.from)
   public async find(id: string): Promise<string> {
     return this.request(id)
   }
@@ -30,12 +30,12 @@ class TestFindUseCase {
       private readonly prefix: string,
   ) {}
 
-  @MapUseCaseError(TravelPlanFindUseCaseError.from)
+  @UseCaseErrorTranslation(TravelPlanFindUseCaseError.from)
   public async execute(id: string, suffix: string): Promise<string> {
     return this.prefix + await this.repository.find(id) + suffix
   }
 
-  @MapUseCaseError(TravelPlanFindUseCaseError.from)
+  @UseCaseErrorTranslation(TravelPlanFindUseCaseError.from)
   public executeSync(input: string): string {
     if (input === '') {
       throw new RangeError('bad synchronous input')
@@ -50,7 +50,7 @@ class TestRenameCommand {
       private readonly update: (id: string, title: string) => Promise<string>,
   ) {}
 
-  @MapUseCaseError(TravelPlanRenameUseCaseError.from)
+  @UseCaseErrorTranslation(TravelPlanRenameUseCaseError.from)
   public async execute(id: string, title: string): Promise<string> {
     if (title.trim() === '') {
       throw new RangeError('private invalid title')
@@ -63,13 +63,13 @@ class TestReadPort {
 
   public constructor(private readonly request: (id: string) => Promise<string>) {}
 
-  @MapReadPortError(BudgetQueryError.from)
+  @ReadPortErrorTranslation(BudgetQueryError.from)
   public async findOverview(id: string): Promise<string> {
     return this.request(id)
   }
 }
 
-describe('MapUseCaseError / MapRepositoryError / MapReadPortError standard method decorators', () => {
+describe('UseCaseErrorTranslation / RepositoryErrorTranslation / ReadPortErrorTranslation standard method decorators', () => {
   it('Read Port の固有 Error・cause・traceId・正常値を保持し、Repository Error と区別する', async () => {
     const success = new TestReadPort(async id => id)
     await expect(success.findOverview('id')).resolves.toBe('id')

@@ -1,4 +1,4 @@
-import { MapUseCaseError } from '~/framework/error/MapUseCaseError'
+import { UseCaseErrorTranslation } from '~/framework/error/UseCaseErrorTranslation'
 import type { CostEstimate } from '../domain/entities/CostEstimate'
 import { CostEstimate as CostEstimateValue } from '../domain/entities/CostEstimate'
 import type { CostEstimateInput } from '../domain/CostEstimateInput'
@@ -15,9 +15,9 @@ import type { CommandUseCase } from '~/framework/cq-execution/usecases/CommandUs
  */
 class CostEstimateCreateUseCase implements CommandUseCase<[input: CostEstimateInput], CostEstimate> {
 
-  public constructor(private readonly dependency: CostEstimateRepository) {}
+  public constructor(private readonly repository: CostEstimateRepository) {}
 
-  @MapUseCaseError(CostEstimateCreateUseCaseError.from)
+  @UseCaseErrorTranslation(CostEstimateCreateUseCaseError.from)
   public async execute(input: CostEstimateInput): Promise<CostEstimate> {
 
     const validated = {
@@ -33,7 +33,7 @@ class CostEstimateCreateUseCase implements CommandUseCase<[input: CostEstimateIn
             : { visitId: TravelPlanVisitId.parse(input.visitId) }),
     }
 
-    return await this.dependency.create(validated)
+    return await this.repository.create(validated)
   }
 }
 

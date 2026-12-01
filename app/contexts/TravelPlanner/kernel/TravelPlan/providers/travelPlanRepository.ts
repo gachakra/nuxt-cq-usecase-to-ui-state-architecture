@@ -57,7 +57,7 @@ export function useTravelPlanRepository(): TravelPlanRepository {
 function createTravelPlanRepository(
     _publicConfig: PublicRuntimeConfig,
 ): TravelPlanRepository {
-  const httpClient = createHttpApiClient()
+  const apiClient = createHttpApiClient()
 
-  return new TravelPlanHttpApi(httpClient)
+  return new TravelPlanHttpApi(apiClient)
 }

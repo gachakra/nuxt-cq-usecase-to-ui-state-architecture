@@ -1,4 +1,4 @@
-import { MapUseCaseError } from '~/framework/error/MapUseCaseError'
+import { UseCaseErrorTranslation } from '~/framework/error/UseCaseErrorTranslation'
 import type { Place } from '../domain/entities/Place'
 import type { PlaceRepository } from '../domain/repositories/PlaceRepository'
 import { usePlaceRepository } from '../providers/placeRepository'
@@ -12,7 +12,7 @@ class PlaceListUseCase implements QueryUseCase<void, readonly Place[]> {
 
   public constructor(private readonly repository: PlaceRepository) {}
 
-  @MapUseCaseError(PlaceListUseCaseError.from)
+  @UseCaseErrorTranslation(PlaceListUseCaseError.from)
   public async execute(): Promise<readonly Place[]> {
     return await this.repository.list()
   }

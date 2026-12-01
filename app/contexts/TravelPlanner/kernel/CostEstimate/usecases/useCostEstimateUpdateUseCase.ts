@@ -1,4 +1,5 @@
-import { MapUseCaseError } from '~/framework/error/MapUseCaseError'
+import { Objects } from '~/support/Object/Objects'
+import { UseCaseErrorTranslation } from '~/framework/error/UseCaseErrorTranslation'
 import type { CostEstimate } from '../domain/entities/CostEstimate'
 import { CostEstimate as CostEstimateValue } from '../domain/entities/CostEstimate'
 import { CostEstimateId } from '../domain/ids/CostEstimateId'
@@ -20,9 +21,9 @@ class CostEstimateUpdateUseCase implements CommandUseCase<[
     CostEstimate
 > {
 
-  public constructor(private readonly dependency: CostEstimateRepository) {}
+  public constructor(private readonly repository: CostEstimateRepository) {}
 
-  @MapUseCaseError(CostEstimateUpdateUseCaseError.from)
+  @UseCaseErrorTranslation(CostEstimateUpdateUseCaseError.from)
   public async execute(id: CostEstimateId, changes: CostEstimateChanges): Promise<CostEstimate> {
 
     CostEstimateId.parse(id)
@@ -31,23 +32,16 @@ class CostEstimateUpdateUseCase implements CommandUseCase<[
       throw new RangeError('At least one change is required.')
     }
 
-    const validated: CostEstimateChanges = {
-      ...(Object.hasOwn(changes, 'name')
-          ? { name: CostEstimateValue.parseName(changes.name ?? '') }
-          : {}),
-      ...(Object.hasOwn(changes, 'amount')
-          ? { amount: Money.create(changes.amount?.amount ?? NaN, changes.amount?.currency) }
-          : {}),
-      ...(Object.hasOwn(changes, 'visitId')
-          ? {
-            visitId: changes.visitId === undefined
-                         ? undefined
-                         : TravelPlanVisitId.parse(changes.visitId),
-          }
-          : {}),
-    }
+    const validated: CostEstimateChanges =
+        Objects.mapOwnProperties(changes, {
+          name:    name => CostEstimateValue.parseName(name ?? ''),
+          amount:  amount => Money.create(amount?.amount ?? NaN, amount?.currency),
+          visitId: visitId => visitId === undefined
+                                 ? undefined
+                                 : TravelPlanVisitId.parse(visitId),
+        })
 
-    return await this.dependency.update(id, validated)
+    return await this.repository.update(id, validated)
   }
 }
 
