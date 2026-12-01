@@ -10,7 +10,13 @@ import { RouteName } from '~/ui/support/navigation/RouteName'
 const route = useRoute()
 const tracking = useTracking()
 
-const travelPlanChildRoutes = [RouteName.TravelPlanCreate, RouteName.TravelPlanDetail, RouteName.TravelPlanEdit, RouteName.TravelPlanBudget]
+const travelPlanChildRoutes = [
+  RouteName.TravelPlanCreate,
+  RouteName.TravelPlanDetail,
+  RouteName.TravelPlanEdit,
+  RouteName.TravelPlanBudget
+]
+
 const travelPlanCurrentLocation = computed(() => {
   if (route.name === RouteName.TravelPlanList) {
     return 'page'
@@ -73,16 +79,19 @@ onBeforeUnmount(() => {
           <NuxtLink
               :to="{ name: RouteName.Home }"
               @click="tracking.headerNavigationClicked(HeaderNavigationDestination.Home)"
-          >ホーム</NuxtLink>
+          >ホーム
+          </NuxtLink>
           <NuxtLink
               :to="{ name: RouteName.TravelPlanList }"
               :aria-current="travelPlanCurrentLocation"
               @click="tracking.headerNavigationClicked(HeaderNavigationDestination.TravelPlanList)"
-          >旅行プラン一覧</NuxtLink>
+          >旅行プラン一覧
+          </NuxtLink>
           <NuxtLink
               :to="{ name: RouteName.PlaceList }"
               @click="tracking.headerNavigationClicked(HeaderNavigationDestination.PlaceList)"
-          >場所の一覧</NuxtLink>
+          >場所の一覧
+          </NuxtLink>
         </nav>
       </div>
     </header>
