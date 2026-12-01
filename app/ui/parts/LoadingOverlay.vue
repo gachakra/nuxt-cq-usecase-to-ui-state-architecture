@@ -235,6 +235,7 @@ onBeforeUnmount(() => {
 .loading-overlay__local > .loading-overlay__status {
   /* スクロール可能な局所 Loading では長い一覧の途中にも状態表示を留める。 */
   --loading-indicator-color: #681938;
+  --loading-indicator-shadow: drop-shadow(0 0 1px rgba(251, 249, 243, 0.85));
   bottom: 12px;
   color: var(--ink);
   gap: 12px;
@@ -243,10 +244,6 @@ onBeforeUnmount(() => {
   padding: 8px 12px;
   position: sticky;
   top: calc(var(--app-header-height, 0px) + 12px);
-}
-
-.loading-overlay__local :deep(.loading-indicator) {
-  filter: drop-shadow(0 0 1px rgba(251, 249, 243, 0.85));
 }
 
 .loading-overlay__below-header {
