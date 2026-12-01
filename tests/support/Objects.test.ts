@@ -8,6 +8,7 @@ describe('Objects.mapOwnProperties', () => {
     const result = Objects.mapOwnProperties(source, {})
     expect(result).toEqual({})
     expect(result).not.toBe(source)
+    expect(Object.getPrototypeOf(result)).toBeNull()
     expect(Objects.mapOwnProperties({ value: 1 }, {})).toEqual({})
   })
 
@@ -59,6 +60,35 @@ describe('Objects.mapOwnProperties', () => {
     expect(source.unused).toBe(7)
     expect(source.present).toBeUndefined()
     expect(result).not.toBe(source)
+  })
+
+  it('省略した Object.prototype と同名の key は undefined として読み出せる', () => {
+    const source: { toString?: string } = { toString: 'text' }
+    Reflect.deleteProperty(source, 'toString')
+    const mapper = vi.fn((value: string | undefined) => value?.length ?? 0)
+
+    const result = Objects.mapOwnProperties(source, { toString: mapper })
+
+    expect(mapper).not.toHaveBeenCalled()
+    expect(Object.hasOwn(result, 'toString')).toBe(false)
+    expect(result.toString?.toFixed(0)).toBeUndefined()
+    expect(Reflect.get(result, 'constructor')).toBeUndefined()
+    expect(Reflect.get(result, '__proto__')).toBeUndefined()
+
+    source.toString = 'text'
+    const mapped = Objects.mapOwnProperties(source, { toString: mapper })
+    expect(mapper).toHaveBeenCalledExactlyOnceWith('text')
+    expect(Object.hasOwn(mapped, 'toString')).toBe(true)
+    expect(mapped.toString?.toFixed(0)).toBe('4')
+  })
+
+  it('this に依存しない mapper を unbound で実行する', () => {
+    function mapper(this: void, value: number): number {
+      expect(this).toBeUndefined()
+      return value * 2
+    }
+
+    expect(Objects.mapOwnProperties({ value: 3 }, { value: mapper })).toEqual({ value: 6 })
   })
 
   it('own value を別の型へ変換しても source / mappers を変更しない', () => {
@@ -117,7 +147,7 @@ describe('Objects.mapOwnProperties', () => {
     expect(result.hidden).toBe(8)
     expect(result['__proto__']).toBe(6)
     expect(Object.hasOwn(result, '__proto__')).toBe(true)
-    expect(Object.getPrototypeOf(result)).toBe(Object.prototype)
+    expect(Object.getPrototypeOf(result)).toBeNull()
     expect(Object.getOwnPropertyDescriptor(result, 'hidden')).toEqual({
       value:        8,
       writable:     true,

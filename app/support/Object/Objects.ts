@@ -40,8 +40,10 @@ export const Objects = {
    * Mapper は own key のみを Reflect.ownKeys の順序で処理する。string / symbol（number key は
    * JavaScript の string key）を扱い、non-enumerable property も対象とする。optional mapper の
    * undefined は未指定として扱い、その他の非関数は TypeError とする。対象となる getter は
-   * 一度だけ読み、mapper に this は束縛しない。結果は通常の object に enumerable / writable /
-   * configurable な data property として作るため、__proto__ も prototype を変更しない。
+   * 一度だけ読み、mapper に this は束縛しない。明示的な this を必要とする mapper は型で拒否する。
+   * 結果は null prototype の object とし、省略した key を読み出しても Object.prototype の値を返さない。
+   * own key は enumerable / writable / configurable な data property として作るため、__proto__ も
+   * 通常の data property として扱う。Object.prototype の method が必要な場合は Object.hasOwn 等を使う。
    * source / mappers の構造を getter や mapper が処理中に変更する場合の結果は保証しない。
    *
    * source の型に存在する key（union は共通 key）から mapper の引数型を、mapper の戻り値から
@@ -53,17 +55,21 @@ export const Objects = {
       mappers: {
         [Key in keyof Output]: [SourcePropertyKey<Source, Key>] extends [never]
             ? never
-            : ((value: Source[SourcePropertyKey<Source, Key>]) => Output[Key]) | undefined
+            : ((this: void, value: Source[SourcePropertyKey<Source, Key>]) => Output[Key]) | undefined
       },
   ): Partial<Output> {
 
-    const result: Partial<Output> = {}
+    const result: Partial<Output> = Object.create(null)
 
     for (const key of Reflect.ownKeys(mappers)) {
-      if (!Object.hasOwn(source, key)) continue
+      if (!Object.hasOwn(source, key)) {
+        continue
+      }
 
       const mapper: unknown = Reflect.get(mappers, key)
-      if (mapper === undefined) continue
+      if (mapper === undefined) {
+        continue
+      }
       if (typeof mapper !== 'function') {
         throw new TypeError('Expected an own property mapper.')
       }

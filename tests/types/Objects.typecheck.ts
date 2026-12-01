@@ -81,3 +81,22 @@ const optional: { name?: (name: string | undefined) => number } = {}
 const optionalResult = Objects.mapOwnProperties(changes, optional)
 const optionalName: number | undefined = optionalResult.name
 void optionalName
+
+function requiresThis(this: { multiplier: number }, value: number): number {
+  return this.multiplier * value
+}
+
+// @ts-expect-error mapper に receiver は渡さないため、明示的な this を要求する関数は拒否する。
+Objects.mapOwnProperties({ value: 2 }, { value: requiresThis })
+
+// 呼び出し側が receiver を束縛済みなら mapper として利用できる。
+const bound = Objects.mapOwnProperties({ value: 2 }, { value: requiresThis.bind({ multiplier: 3 }) })
+const boundValue: number | undefined = bound.value
+void boundValue
+
+declare const optionalPrototypeKey: { toString?: string }
+const mappedPrototypeKey = Objects.mapOwnProperties(optionalPrototypeKey, {
+  toString: value => value?.length ?? 0,
+})
+const mappedLength: number | undefined = mappedPrototypeKey.toString
+void mappedLength

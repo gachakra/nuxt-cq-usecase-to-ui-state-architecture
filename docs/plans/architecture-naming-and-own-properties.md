@@ -50,7 +50,7 @@ const validated: CostEstimateChanges =
 ### Semantic Contract
 
 - mapper が指定された key の own property が存在するときのみ処理。absence・prototype のみなら mapper を呼ばず結果にも key を作らない。explicit undefined は mapper に渡し、mapper が undefined を返しても結果の own property を保持する。未指定 key はコピーしない。
-- source を変更せず新しい Object を生成。mapper throw は元の Error のまま伝播。Support は Domain validation / API null / partial update policy を所有しない。
+- source を変更せず新しい null prototype の Object を生成。省略した Object.prototype と同名の key を読み出しても undefined を返し、Partial の結果型と整合させる。own key は通常の data property とする。mapper は this を束縛せず、明示的な receiver を必要とする mapper を this: void で拒否する。mapper throw は元の Error のまま伝播。Support は Domain validation / API null / partial update policy を所有しない。
 - JSDoc にユーザー指定の趣旨を明記する: **Own は単なる実装上の詳細ではなく、明示的に存在する Property だけを処理するという Semantic Contract の一部である。** prototype 除外・absence / explicit undefined・非変更・mapper の責務も説明する。
 - source property に基づく mapper 引数型・戻り値からの出力型推論、key typo の検出、optional / readonly、union / index signature の扱い、変数経由と literal の excess property check の差を確認する。型安全性を過大に主張しない。
 - string / symbol / numeric key、non-enumerable、mapper の own/enumeration、getter、__proto__ 等の特殊 key の契約を実装前に明示。必要なら対応範囲を限定し、unsafe cast や先回りの汎用化を避ける。単一 field helper は必要性なしに追加しない。
