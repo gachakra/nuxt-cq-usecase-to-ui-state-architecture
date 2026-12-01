@@ -100,3 +100,29 @@ const mappedPrototypeKey = Objects.mapOwnProperties(optionalPrototypeKey, {
 })
 const mappedLength: number | undefined = mappedPrototypeKey.toString
 void mappedLength
+
+const plainMapping = Objects.mapOwnProperties({ amount: 2 }, {
+  amount: value => value * 2,
+})
+const noHasOwnProperty: undefined = plainMapping.hasOwnProperty
+const noToString: undefined = plainMapping.toString
+const noConstructor: undefined = plainMapping.constructor
+const noValueOf: undefined = plainMapping.valueOf
+void [noHasOwnProperty, noToString, noConstructor, noValueOf]
+
+// @ts-expect-error null prototype に暗黙の Object.prototype method は存在しない。
+plainMapping.hasOwnProperty('amount')
+// @ts-expect-error 未マップの toString は呼び出せない。
+plainMapping.toString()
+
+const mappedMember = Objects.mapOwnProperties({ hasOwnProperty: 2 }, {
+  hasOwnProperty: value => value * 2,
+})
+const memberValue: number | undefined = mappedMember.hasOwnProperty
+void memberValue
+
+const mappedCallable = Objects.mapOwnProperties({ toString: 2 }, {
+  toString: value => () => String(value * 2),
+})
+const callableValue: string | undefined = mappedCallable.toString?.()
+void callableValue

@@ -13,6 +13,14 @@ type SourcePropertyKey<Source, Key> = Key extends keyof Source
             : never
 
 /**
+ * null prototype の結果に存在しない Object.prototype の標準 member を隠す。
+ * mapper が指定された同名 key は、変換結果の型をそのまま使用する。
+ */
+type OwnPropertyMapping<Output extends object> = Partial<Output> & {
+  [Key in Exclude<keyof Object, keyof Output>]?: never
+}
+
+/**
  * JavaScript object の構造・Property Presence を扱う domain-agnostic utility。
  */
 export const Objects = {
@@ -48,6 +56,8 @@ export const Objects = {
    *
    * source の型に存在する key（union は共通 key）から mapper の引数型を、mapper の戻り値から
    * 結果型を導出する。required property でも runtime で own とは限らないため、結果は Partial とする。
+   * 未マップの Object 標準 member は optional never として表し、暗黙の prototype method 呼び出しを拒否する。
+   * 同名 key が mapper の対象なら、その値型を維持する。別の型への拡大代入後までは保証しない。
    * index signature や構造的型付けで消去された余分な key まで静的に検出できるわけではない。
    */
   mapOwnProperties<Source extends object, Output extends object>(
@@ -57,9 +67,9 @@ export const Objects = {
             ? never
             : ((this: void, value: Source[SourcePropertyKey<Source, Key>]) => Output[Key]) | undefined
       },
-  ): Partial<Output> {
+  ): OwnPropertyMapping<Output> {
 
-    const result: Partial<Output> = Object.create(null)
+    const result: OwnPropertyMapping<Output> = Object.create(null)
 
     for (const key of Reflect.ownKeys(mappers)) {
       if (!Object.hasOwn(source, key)) {

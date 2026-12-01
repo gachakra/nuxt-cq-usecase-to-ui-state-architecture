@@ -82,6 +82,26 @@ describe('Objects.mapOwnProperties', () => {
     expect(mapped.toString?.toFixed(0)).toBe('4')
   })
 
+  it('未マップの Object 標準 member は存在せず、明示的な同名 key は変換できる', () => {
+    const result = Objects.mapOwnProperties({ amount: 2 }, { amount: value => value * 2 })
+    expect(result.amount).toBe(4)
+
+    for (const key of Object.getOwnPropertyNames(Object.prototype)) {
+      expect(Object.hasOwn(result, key)).toBe(false)
+      expect(Reflect.get(result, key)).toBeUndefined()
+    }
+
+    const mappedMember = Objects.mapOwnProperties({ hasOwnProperty: 2 }, {
+      hasOwnProperty: value => value * 2,
+    })
+    expect(mappedMember.hasOwnProperty).toBe(4)
+
+    const mappedCallable = Objects.mapOwnProperties({ toString: 2 }, {
+      toString: value => () => String(value * 2),
+    })
+    expect(mappedCallable.toString?.()).toBe('4')
+  })
+
   it('this に依存しない mapper を unbound で実行する', () => {
     function mapper(this: void, value: number): number {
       expect(this).toBeUndefined()
