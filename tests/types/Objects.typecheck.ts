@@ -126,3 +126,31 @@ const mappedCallable = Objects.mapOwnProperties({ toString: 2 }, {
 })
 const callableValue: string | undefined = mappedCallable.toString?.()
 void callableValue
+
+type BranchSource = { kind: string, toString: number, amount: number }
+type BranchOutput = { kind: 'text', toString: string } | { kind: 'amount', amount: number }
+
+const branchSource: BranchSource = { kind: 'text', toString: 2, amount: 5 }
+
+const textBranch = Objects.mapOwnProperties<BranchSource, BranchOutput>(branchSource, {
+  kind:     () => 'text',
+  toString: value => String(value),
+})
+if (textBranch.kind === 'text') {
+  const textValue: string | undefined = textBranch.toString
+  // @ts-expect-error 同名 key のある分岐では mapper の戻り値を消してはならない。
+  const absentText: undefined = textBranch.toString
+  void [textValue, absentText]
+}
+
+const amountBranch = Objects.mapOwnProperties<BranchSource, BranchOutput>(branchSource, {
+  kind:   () => 'amount',
+  amount: value => value * 2,
+})
+if (amountBranch.kind === 'amount') {
+  const amountValue: number | undefined = amountBranch.amount
+  const absentMethod: undefined = amountBranch.toString
+  void [amountValue, absentMethod]
+  // @ts-expect-error 同名 key のない分岐では標準 method を呼び出せない。
+  amountBranch.toString()
+}

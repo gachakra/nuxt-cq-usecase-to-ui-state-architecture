@@ -14,11 +14,15 @@ type SourcePropertyKey<Source, Key> = Key extends keyof Source
 
 /**
  * null prototype の結果に存在しない Object.prototype の標準 member を隠す。
+ * union の場合は分岐ごとに標準 member を判定する。keyof を union 全体に適用すると、
+ * 特定の分岐にだけ存在する mapper の key まで隠してしまうため。
  * mapper が指定された同名 key は、変換結果の型をそのまま使用する。
  */
-type OwnPropertyMapping<Output extends object> = Partial<Output> & {
-  [Key in Exclude<keyof Object, keyof Output>]?: never
-}
+type OwnPropertyMapping<Output extends object> = Output extends unknown
+    ? Partial<Output> & {
+      [Key in Exclude<keyof Object, keyof Output>]?: never
+    }
+    : never
 
 /**
  * JavaScript object の構造・Property Presence を扱う domain-agnostic utility。

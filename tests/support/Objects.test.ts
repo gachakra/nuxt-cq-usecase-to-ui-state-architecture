@@ -102,6 +102,30 @@ describe('Objects.mapOwnProperties', () => {
     expect(mappedCallable.toString?.()).toBe('4')
   })
 
+  it('union output の各分岐で同名 key の変換と absence を維持する', () => {
+    type Source = { kind: string, toString: number, amount: number }
+    type Output = { kind: 'text', toString: string } | { kind: 'amount', amount: number }
+
+    const source: Source = { kind: 'text', toString: 2, amount: 5 }
+    const text = Objects.mapOwnProperties<Source, Output>(source, {
+      kind:     () => 'text',
+      toString: value => String(value),
+    })
+    const amount = Objects.mapOwnProperties<Source, Output>(source, {
+      kind:   () => 'amount',
+      amount: value => value * 2,
+    })
+
+    expect(text.kind).toBe('text')
+    expect(text.toString).toBe('2')
+    expect(Object.hasOwn(text, 'toString')).toBe(true)
+    expect(amount.kind).toBe('amount')
+    expect(amount.toString).toBeUndefined()
+    expect(Object.hasOwn(amount, 'toString')).toBe(false)
+    expect(Object.getPrototypeOf(text)).toBeNull()
+    expect(Object.getPrototypeOf(amount)).toBeNull()
+  })
+
   it('this に依存しない mapper を unbound で実行する', () => {
     function mapper(this: void, value: number): number {
       expect(this).toBeUndefined()
