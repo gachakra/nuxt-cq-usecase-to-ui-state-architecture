@@ -1,5 +1,7 @@
 # Nuxt 4 CQ-Separated UseCases to UI-Oriented State Architecture
 
+*A living reference implementation of CQ-separated use cases and UI-oriented state architecture.*
+
 ```mermaid
 flowchart TD
     QUERY["QueryUseCase<br/>imperative read operation"] --> QEXEC["createQueryExecution<br/>Nuxt AsyncData-backed"]
