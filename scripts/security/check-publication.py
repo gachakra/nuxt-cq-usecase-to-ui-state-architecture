@@ -1,0 +1,202 @@
+#!/usr/bin/env python3
+"""Fail-closed pre-publication check, not an authorization boundary.
+
+Inspect the exact raw patch, outbound metadata, and changed blobs from the
+temporary Git index, never a later worktree read. A removed secret may still
+be present in the patch's deletion/context lines. Do not print payloads, paths,
+scanner findings, scanner diagnostics, or subprocess arguments on failure.
+
+Opaque files are held until an explicit content policy can verify them.
+This initial policy does not claim to recognize every secret or encoding.
+"""
+
+import argparse
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+SCANNER_VERSION = "8.30.1"
+MAX_BYTES = 16 * 1024 * 1024
+FINDING_EXIT = 23
+REGULAR_MODES = {b"100644", b"100755"}
+ZERO_OID = b"0" * 40
+POLICY = Path(__file__).resolve().with_name("gitleaks.toml")
+
+
+class PublicationBlocked(Exception):
+    """Only fixed, non-sensitive diagnostics may enter this exception."""
+
+
+def run_git(*args, index):
+    env = {**os.environ, "GIT_INDEX_FILE": str(index)}
+    result = subprocess.run(
+        ["git", *args], env=env, stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL, check=True, timeout=120,
+    )
+    return result.stdout
+
+
+def check_text(data):
+    if len(data) > MAX_BYTES:
+        raise PublicationBlocked("Candidate exceeds the inspection size limit.")
+    try:
+        text = data.decode("utf-8", errors="strict")
+    except UnicodeError:
+        raise PublicationBlocked("Opaque or non-UTF-8 content requires review.") from None
+    if any(ord(c) < 32 and c not in "\t\r\n" for c in text):
+        raise PublicationBlocked("Opaque or non-UTF-8 content requires review.")
+    return data
+
+
+def check_path(path):
+    check_text(path)
+    name = path.rsplit(b"/", 1)[-1].lower()
+    env_example = name in {b".env.example", b".env.sample", b".env.template"}
+    if ((name == b".env" or name.startswith(b".env.") or name == b".envrc")
+            and not env_example):
+        raise PublicationBlocked("Credential-bearing path requires review.")
+    if (name in {b"id_rsa", b"id_ed25519", b"id_ecdsa", b"id_dsa"}
+            or name.endswith((b".pem", b".key", b".p12", b".pfx",
+                              b".zip", b".tar", b".gz", b".tgz",
+                              b".7z", b".rar", b".xz", b".bz2"))):
+        raise PublicationBlocked("Credential-bearing or opaque path requires review.")
+
+
+class Scanner:
+    """Use only the reviewed policy and a pinned scanner version.
+
+    A task's inline allow comments, ignore file, baseline, or GITLEAKS_CONFIG
+    must not change the publication decision. The local executable and policy
+    still belong to the trusted operator/worktree; this is defense in depth.
+    """
+
+    def __init__(self, directory):
+        executable = shutil.which("gitleaks")
+        if not executable:
+            raise PublicationBlocked("Required Gitleaks executable is unavailable.")
+        self.executable = str(Path(executable).resolve())
+        self.directory = directory
+        self.env = {k: v for k, v in os.environ.items()
+                    if not k.startswith("GITLEAKS_")}
+        result = subprocess.run(
+            [self.executable, "version"], cwd=directory, env=self.env,
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            check=True, timeout=15,
+        )
+        if result.stdout.strip() != SCANNER_VERSION.encode("ascii"):
+            raise PublicationBlocked("Unsupported Gitleaks version.")
+        self.ignore = Path(directory) / ".gitleaksignore"
+        self.ignore.write_bytes(b"")
+
+    def scan(self, data, category):
+        check_text(data)
+        if not data:
+            return
+        result = subprocess.run(
+            [self.executable, "stdin", "--config", str(POLICY),
+             "--gitleaks-ignore-path", str(self.ignore),
+             "--ignore-gitleaks-allow", "--redact=100", "--no-banner",
+             "--no-color", "--exit-code", str(FINDING_EXIT),
+             "--max-decode-depth", "5", "--max-target-megabytes", "64",
+             "--timeout", "120"],
+            input=data, cwd=self.directory, env=self.env,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            timeout=125,
+        )
+        if result.returncode == FINDING_EXIT:
+            raise PublicationBlocked("Potential sensitive content in " + category + ".")
+        if result.returncode != 0:
+            raise PublicationBlocked("Scanner failed while checking " + category + ".")
+
+
+def read_blob(oid, index):
+    if not re.fullmatch(rb"[0-9a-f]{40}", oid) or oid == ZERO_OID:
+        raise PublicationBlocked("Invalid publication object identity.")
+    object_id = oid.decode("ascii")
+    size = int(run_git("cat-file", "-s", object_id, index=index))
+    if size > MAX_BYTES:
+        raise PublicationBlocked("Candidate exceeds the inspection size limit.")
+    data = run_git("cat-file", "blob", object_id, index=index)
+    if len(data) != size:
+        raise PublicationBlocked("Publication object could not be read completely.")
+    return check_text(data)
+
+
+def scan_patch(scanner, patch, source, index):
+    if not re.fullmatch(r"[0-9a-f]{40}", source):
+        raise PublicationBlocked("Invalid source commit identity.")
+    if patch.stat().st_size > MAX_BYTES:
+        raise PublicationBlocked("Candidate exceeds the inspection size limit.")
+    patch_bytes = patch.read_bytes()
+    if not patch_bytes:
+        raise PublicationBlocked("Empty publication patch.")
+    scanner.scan(patch_bytes, "patch")
+    raw = run_git("diff", "--cached", "--raw", "-z", "--no-renames",
+                  "--no-abbrev", "--no-ext-diff", "--no-textconv",
+                  source, "--", index=index)
+    fields = raw.split(b"\0")
+    if fields[-1] != b"" or len(fields) % 2 != 1 or len(fields) < 3:
+        raise PublicationBlocked("Invalid changed-object inventory.")
+    seen = set()
+    for header, path in zip(fields[:-1:2], fields[1:-1:2]):
+        parts = header.split()
+        if len(parts) != 5 or not parts[0].startswith(b":"):
+            raise PublicationBlocked("Invalid changed-object inventory.")
+        old_mode, new_mode, old_oid, new_oid, status = parts
+        old_mode = old_mode[1:]
+        if status not in {b"A", b"M", b"D", b"T"}:
+            raise PublicationBlocked("Unsupported changed-object status.")
+        check_path(path)
+        scanner.scan(path, "changed path")
+        for mode, oid, old in ((old_mode, old_oid, True),
+                               (new_mode, new_oid, False)):
+            if mode == b"000000" and oid == ZERO_OID:
+                continue
+            if mode not in REGULAR_MODES:
+                raise PublicationBlocked("Non-regular Git object requires review.")
+            # Git binary deltas may contain both old and new bytes, so do not
+            # infer text safety from the patch's printable encoding.
+            data = read_blob(oid, index)
+            if old and b"GIT binary patch" not in patch_bytes:
+                continue
+            if oid not in seen:
+                scanner.scan(data, "changed blob")
+                seen.add(oid)
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Check a frozen publication candidate.")
+    parser.add_argument("--patch", type=Path)
+    parser.add_argument("--source-sha")
+    parser.add_argument("--index", type=Path)
+    args = parser.parse_args()
+    try:
+        if any((args.patch, args.source_sha, args.index)) and not all(
+                (args.patch, args.source_sha, args.index)):
+            raise PublicationBlocked("Incomplete patch inspection request.")
+        metadata = sys.stdin.buffer.read(MAX_BYTES + 1)
+        if len(metadata) > MAX_BYTES or not metadata.endswith(b"\0"):
+            raise PublicationBlocked("Invalid publication metadata framing.")
+        # NUL separates actual shell arguments, not a reinterpreted JSON string.
+        # Inspect their exact contents, including refs, titles, and body text.
+        with tempfile.TemporaryDirectory(prefix="cdx-publication-scan-") as directory:
+            scanner = Scanner(directory)
+            scanner.scan(b"\n".join(metadata[:-1].split(b"\0")), "metadata")
+            if args.patch:
+                scan_patch(scanner, args.patch, args.source_sha, args.index)
+    except PublicationBlocked as error:
+        print("Publication blocked: " + str(error), file=sys.stderr)
+        return 65
+    except (OSError, ValueError, subprocess.SubprocessError):
+        print("Publication blocked: inspection could not complete.", file=sys.stderr)
+        return 65
+    print("Publication inspection passed.", file=sys.stderr)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
