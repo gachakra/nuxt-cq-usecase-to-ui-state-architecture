@@ -90,6 +90,21 @@ class PublicationGuardTests(unittest.TestCase):
         self.assertNotIn(b"TEST_PUBLICATION_DENIED", result.stderr)
         self.assertNotIn(b"synthetic raw finding", result.stderr)
 
+    def test_patch_and_index_mismatch_cannot_be_sealed(self):
+        path = self.repo / "note.txt"
+        path.write_text("original patch content\n")
+        self.freeze()
+        # Change the frozen index after patch generation. Both versions are
+        # otherwise clean, so the failure must be the tree binding itself.
+        path.write_text("different inspected content\n")
+        self.git("add", "-A", index=True)
+        output = self.directory / "sealed.gz"
+        result = self.run_guard(compressed=output)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(b"Patch does not match the frozen publication tree", result.stderr)
+        self.assertFalse(output.exists())
+        self.assertNotIn(b"original patch content", result.stderr)
+
     def test_deleted_context_is_still_inspected(self):
         path = self.repo / "old.txt"
         path.write_text("TEST_PUBLICATION_DENIED\n")

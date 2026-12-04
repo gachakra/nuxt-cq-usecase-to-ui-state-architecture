@@ -202,10 +202,20 @@ def scan_patch(scanner, patch, source, index):
     patch_bytes = patch.read_bytes()
     if not patch_bytes:
         raise PublicationBlocked("Empty publication patch.")
+    # Bind the patch and object inventory to the same immutable Git tree.
+    # Merely scanning a text-encoded binary patch is not sufficient: the
+    # inspected blobs must be the blobs represented by that exact patch.
+    tree = run_git("write-tree", index=index).strip().decode("ascii")
+    if not re.fullmatch(r"[0-9a-f]{40}", tree):
+        raise PublicationBlocked("Invalid frozen publication tree.")
+    expected_patch = run_git("diff", "--no-ext-diff", "--no-textconv",
+                             "--binary", source, tree, "--", index=index)
+    if expected_patch != patch_bytes:
+        raise PublicationBlocked("Patch does not match the frozen publication tree.")
     scanner.scan(patch_bytes, "patch")
-    raw = run_git("diff", "--cached", "--raw", "-z", "--no-renames",
+    raw = run_git("diff", "--raw", "-z", "--no-renames",
                   "--no-abbrev", "--no-ext-diff", "--no-textconv",
-                  source, "--", index=index)
+                  source, tree, "--", index=index)
     fields = raw.split(b"\0")
     if fields[-1] != b"" or len(fields) % 2 != 1 or len(fields) < 3:
         raise PublicationBlocked("Invalid changed-object inventory.")
