@@ -373,8 +373,7 @@ jobs:
             "repos/${GH_REPO}/pulls/${PR_NUMBER}/reviews" \
             --raw-field event='COMMENT' \
             --raw-field "commit_id=${REVIEWED_SHA}" \
-            --raw-field body="${scope_note}"
-\n\n'"${REVIEW_BODY}" --silent
+            --raw-field body="${scope_note}"$'\n\n'"${REVIEW_BODY}" --silent
 
       - name: Verify review ownership
         if: inputs.review_operation == 'update'

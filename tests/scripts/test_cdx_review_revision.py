@@ -118,7 +118,10 @@ class ReviewRevisionTests(unittest.TestCase):
         self.assertIsNotNone(post)
         self.assertEqual(post["token"], "review-app-test-token")
         self.assertIn("commit_id=" + commit, post["args"])
-        return next(arg[5:] for arg in post["args"] if arg.startswith("body="))
+        body = next(arg[5:] for arg in post["args"] if arg.startswith("body="))
+        self.assertTrue(body.endswith("\n\nIndependent review details"))
+        self.assertIn("--silent", post["args"])
+        return body
 
     def test_same_head_anchors_review(self):
         result, post, calls = self.invoke(REVIEWED)

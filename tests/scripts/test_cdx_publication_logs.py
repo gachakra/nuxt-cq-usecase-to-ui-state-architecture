@@ -19,6 +19,14 @@ class PublicationLogTests(unittest.TestCase):
             self.assertNotRegex(content, r"(?m)^\s+\w+: \$\{\{ inputs\.(?:commit_message|pull_request_title|pull_request_body|comment_body|review_body|patch_gzip_base64|patch_blob_sha) \}\}$")
             self.assertIn("GITHUB_EVENT_PATH", content)
 
+    def test_workflow_has_no_unindented_shell_fragments(self):
+        for name in WORKFLOWS:
+            content = (ROOT / ".github/workflows" / name).read_text()
+            for line in content.splitlines():
+                if line and not line.startswith((" ", "#")):
+                    self.assertRegex(line, r"^(name|on|permissions|jobs):(?:\s.*)?$",
+                                     name)
+
     def test_event_reader_preserves_literal_text_and_trailing_newlines(self):
         for name in WORKFLOWS:
             content = (ROOT / ".github/workflows" / name).read_text()
