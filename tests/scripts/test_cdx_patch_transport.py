@@ -191,6 +191,60 @@ class PatchTransportTest(unittest.TestCase):
                 path.unlink()
                 self.calls.unlink()
 
+    def test_patch_ignores_external_diff_driver(self):
+        """A publication patch must be Git's binary-applicable representation."""
+        for role in ROLES:
+            with self.subTest(role=role):
+                self.edit(large=True)
+                self.calls.unlink(missing_ok=True)
+                driver = self.directory / "external-diff"
+                driver.write_text("#!/bin/sh\nexit 91\n")
+                driver.chmod(0o755)
+                result = self.invoke(role, {"GIT_EXTERNAL_DIFF": str(driver)})
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn(b"package-lock-like.txt",
+                              gzip.decompress(self.blob.read_bytes()))
+                (self.repository / "package-lock-like.txt").unlink()
+
+    def test_patch_base_stays_at_captured_source_when_head_moves(self):
+        """Simulate a separate actor moving HEAD immediately before read-tree."""
+        import shutil
+        real_git = shutil.which("git")
+        self.assertIsNotNone(real_git)
+        source = self.run_git("rev-parse", "HEAD")
+        (self.repository / "original.txt").write_text("other revision\n")
+        self.run_git("add", "original.txt")
+        self.run_git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+                     "commit", "--quiet", "-m", "Other revision")
+        moved = self.run_git("rev-parse", "HEAD")
+        self.run_git("reset", "--hard", source)
+        wrapper = self.directory / "git"
+        wrapper.write_text(
+            '#!/bin/sh\n'
+            'if [ "$1" = read-tree ]; then\n'
+            '  "$TEST_REAL_GIT" update-ref HEAD "$TEST_MOVED_SHA" "$TEST_SOURCE_SHA" || exit 92\n'
+            'fi\n'
+            'exec "$TEST_REAL_GIT" "$@"\n'
+        )
+        wrapper.chmod(0o755)
+        for role in ROLES:
+            with self.subTest(role=role):
+                self.run_git("reset", "--hard", source)
+                self.edit(large=True)
+                self.calls.unlink(missing_ok=True)
+                result = self.invoke(role, {
+                    "TEST_REAL_GIT": real_git,
+                    "TEST_MOVED_SHA": moved,
+                    "TEST_SOURCE_SHA": source,
+                })
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(self.run_git("rev-parse", "HEAD"), moved)
+                self.assertIn("source_sha=" + source, self.commands()[-1])
+                patch = gzip.decompress(self.blob.read_bytes())
+                self.assertIn(b"package-lock-like.txt", patch)
+                self.assertNotIn(b"diff --git a/original.txt", patch)
+                (self.repository / "package-lock-like.txt").unlink()
+
     def test_blob_upload_failure_does_not_dispatch(self):
         self.edit(large=True)
         for setting in ({"TEST_FAIL_UPLOAD": "yes"}, {"TEST_BAD_BLOB_SHA": "yes"}):

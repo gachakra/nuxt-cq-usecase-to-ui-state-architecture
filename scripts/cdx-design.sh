@@ -176,13 +176,14 @@ temporary_patch_file="$(mktemp)"
 temporary_blob_request=''
 trap 'rm -f "$temporary_index" "$temporary_patch_file" ${temporary_blob_request:+"$temporary_blob_request"}' EXIT
 
-GIT_INDEX_FILE="$temporary_index" git read-tree HEAD
+# Use the captured source commit throughout. HEAD can move in a shared worktree.
+GIT_INDEX_FILE="$temporary_index" git read-tree "$source_sha"
 GIT_INDEX_FILE="$temporary_index" git add -A
 
 # Preserve the exact Git patch bytes. Command substitution strips trailing
 # newlines and can silently corrupt a binary patch's mandatory end marker.
 GIT_INDEX_FILE="$temporary_index" \
-  git diff --cached --binary HEAD -- > "$temporary_patch_file"
+  git diff --cached --no-ext-diff --no-textconv --binary "$source_sha" -- > "$temporary_patch_file"
 if [[ ! -s "$temporary_patch_file" ]]; then
   echo "No local changes to dispatch." >&2
   exit 65
