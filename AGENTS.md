@@ -581,18 +581,19 @@ GitHub への書き込みに使う Bot は、独立したチャットでは最�
 
 Code / documentation / configuration の変更を commit / push し、必要に応じて Pull Request を作成する場合は、Repository の `.github/workflows/cdx-develop.yml` を使用し、`gachakra-cdx-develop[bot]` identity から操作する。
 
-- Coding Agent / Codex は `CDX_DEVELOP_PRIVATE_KEY` を直接扱わない。
+- Coding Agent / Codex は `CDX_DEVELOP_PRIVILEGED_PRIVATE_KEY_V1` を直接扱わない。
 - GitHub App private key を prompt、comment、log、artifact、repository file に出力しない。
 - Development operation は `scripts/cdx-develop.sh` から workflow_dispatch する。
+- 全 Role の送信 Helper は [Publication Security](docs/agent/publication-security.md) の検査・Repository Binding・main 限定を必須とする。検査失敗や未移行環境では停止して報告し、別経路で迂回しない。
 - `main` / `master` へ直接 commit / push しない。
 - branch name は Repository の Branch naming rule に従う。
-- Commit / push のみ行う場合は `bash scripts/cdx-develop.sh <BRANCH_NAME> "<COMMIT_MESSAGE>"` を使用する。
-- Pull Request まで作成する場合は `bash scripts/cdx-develop.sh <BRANCH_NAME> "<COMMIT_MESSAGE>" --pr-title "<PR_TITLE>" --pr-body "<PR_BODY>"` を使用する。
+- Commit / push のみ行う場合は `bash scripts/cdx-develop.sh <BRANCH_NAME> "<COMMIT_MESSAGE>" --path <REPO_RELATIVE_PATH>` を使用する。
+- Pull Request まで作成する場合は `bash scripts/cdx-develop.sh <BRANCH_NAME> "<COMMIT_MESSAGE>" --path <REPO_RELATIVE_PATH> --pr-title "<PR_TITLE>" --pr-body "<PR_BODY>"` を使用する。
 - Pull Request の base が `main` 以外の場合は `--base <BASE_BRANCH>` を明示する。
-- helper は current working tree の変更を temporary Git index から patch 化して dispatch する。通常の staging area を development operation の credential handoff に利用しない。
+- 通常の Patch Publication は `--path`（共有 Working Tree、複数指定可）または `--all-changes`（全変更が当該 Task の専用 Working Tree のみ）を必須とする。同一 File 内の他者の変更は自動分離されない。temporary Git index を使用し、実 staging area は変更しない。
 - workflow は patch 生成元の commit SHA と target branch の current head を照合し、branch が移動している場合は stale patch を適用しない。
 - 既存 branch へ差分を伴う最新 main を取り込む場合は、local で `git merge --no-commit --no-ff origin/main` の conflict を解消し、`scripts/cdx-develop.sh ... --merge-main-sha <MAIN_SHA>` を使用する。helper は一致する `MERGE_HEAD` と解消済み tree を要求し、workflow は最新 main / target head / tree を照合して Bot identity の二親 commit を通常 push する。base は main、target は既存 branch に限定する。通常の development publication の ancestry guard は維持する。
-- development helper の `--ref <BRANCH_NAME>` は workflow revision を選ぶ。未 merge の workflow を検証するときに使い、対象 branch / main の SHA 検証や credential boundary は変更しない。
+- 特権 Workflow の実行元は `main` に限定する。`--ref main` は省略可。公開先 Task Branch とは別概念であり、未 merge Workflow の検証は App Credential を使わない CI / fixture で行う。
 - helper / workflow が失敗した場合、別 identity で直接 commit / push / Pull Request 作成して迂回しない。失敗理由を報告する。
 - Pull Request review の投稿・編集は development operation に含めず、後述の `gachakra-cdx-review[bot]` workflow を使用する。
 
@@ -621,7 +622,7 @@ reviewer role で通常コメントが必要な場合は `scripts/cdx-review-com
 共通方針:
 
 - 複数行の本文は stdin から渡してよい。
-- workflow が `main` に未反映の場合は `--ref <BRANCH_NAME>` で検証対象の branch を指定できる。
+- Comment / Review の特権 Workflow も `main` に限定する。未 merge Workflow の検証は非特権 CI で行う。
 - GitHub App private key は workflow 内だけで扱い、helper から直接利用しない。
 - helper / workflow が失敗した場合、別 identity で投稿・編集・削除して迂回しない。失敗理由を報告する。
 - 他 identity の comment ID を指定しても編集・削除しない。
@@ -664,7 +665,7 @@ Development task → branch / commits → task-associated PR
 - 対象 PR は操作前にこの chat の task と紐づくことを確認する。helper は current branch / HEAD を expected head ref / SHA として既定で渡す。別 ref の関連 PR を扱う場合は、task 内で根拠を確認して `--expected-head-ref` / `--expected-head-sha` を明示する。
 - Workflow は current repository のみを対象にし、既存 PR では明示された PR number、head / base repository、および渡された expected ref / SHA を検証する。task association の anchor として ref / SHA の少なくとも一方を要求し、helper は原則として双方を渡す。author の一致で task association を代替しない。
 - `create --title "<TITLE>" --body-file <FILE> [--draft] [--base <BRANCH>]`、`update-title <PR_NUMBER> --title "<TITLE>"`、`update-body <PR_NUMBER> --body-file <FILE>`、`<ready-for-review|convert-to-draft|close|reopen> <PR_NUMBER>` を使用する。body 更新は stdin からも渡してよい。
-- `--ref <BRANCH_NAME>` は workflow の実行 revision を選ぶ。task の expected head ref とは別概念であり、未 merge の Workflow の検証にも利用できる。
+- `--ref main` は信頼済み Workflow の指定であり、Task の expected head ref とは別概念とする。他の Workflow ref は拒否する。
 - **Draftは、レビュー可能な成果物をまだ示せない作業段階、または具体的なレビュー対象を形成するための事前議論に使用する。** 実装前にPRを開いて方針を相談する場合も、レビュー可能な提案がまだなければDraftでよい。未決事項が存在すること自体はDraft維持の条件ではない。
 - **初回のレビュー可能な成果物（実装、ドキュメント、設定、設計提案など）がPRのHEADへ反映され、担当AgentがReviewerによる評価を受けられると判断した段階で、ユーザーの追加指示を待たずにDraft PRを`ready-for-review`へ変更する。** 文書のみのPRなら、その文書案を公開した段階でReadyになり得る。Coordinator運用ではCoordinatorが条件を確認し、許可されたDeveloper BotのPR lifecycle経路で実施させる。
 - Ready判定前には、対象成果物が公開済みであること、Scopeに必要な検証の結果と未検証事項を把握していること、レビューの目的・主要な論点が説明できることを確認する。未決事項そのものをレビューして判断する場合は、それをPR本文等に明示してReadyにしてよい。意味のあるレビューができないほど成果物や判断材料が不足している場合に限りDraftを維持する。Readyはレビュー開始可能の宣言であり、最終的な正しさ・承認・Merge可能の宣言ではない。
@@ -683,7 +684,7 @@ Pull request review を GitHub へ投稿・編集する場合は、Repository �
 
 **通常の対象PRレビュー依頼は、明示的に『投稿して』と追記されていなくても、検証結果をGitHubへ`COMMENT` Reviewとして投稿する依頼・許可を含む。** 単独Reviewer・Coordinatorから委譲されたReviewerの双方に適用し、指摘なしでも投稿する。『チャットで相談のみ』『まだ投稿しない』等の明示指示はConsultation-onlyとして優先し、投稿しない。投稿不能の場合は理由と未投稿状態を報告し、他Identityで迂回しない。
 
-- Coding Agent / Codex は `CDX_REVIEW_PRIVATE_KEY` を直接扱わない。
+- Coding Agent / Codex は `CDX_REVIEW_PRIVILEGED_PRIVATE_KEY_V1` を直接扱わない。
 - GitHub App private key を prompt、comment、log、artifact、repository file に出力しない。
 - Review 作成時には対象 Pull Request number、Reviewerが実際に検証した40桁のCommit SHA、review bodyを渡す。HEADが投稿までに進んでも、検証済みSHAが現在のHEADの祖先であれば旧SHAへのCOMMENT Reviewを許可する。
 - Review workflow の作成 dispatch には `bash scripts/cdx-review.sh <PR_NUMBER> --reviewed-sha <REVIEWED_COMMIT_SHA> "<REVIEW_BODY>"` を使用する。`REVIEWED_COMMIT_SHA` はReviewer自身が実際に検証した40桁のCommit SHAとし、現在のPR HEADを暗黙に代用しない。後続のDoc・画像・実装CommitによってHEADが進んでいても、Review対象CommitがPR履歴に残る限り、そのSHAへCOMMENT Reviewを投稿できる。Workflowは投稿時に観測したHEADが異なる場合、後続変更は未レビューであると本文に明記する。対象CommitがPR履歴に存在しない場合は投稿しない。
