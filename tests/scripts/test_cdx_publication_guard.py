@@ -223,6 +223,27 @@ class PublicationGuardTests(unittest.TestCase):
         self.assertNotIn(path, result.stderr)
         self.assertIn(b"Local home path", result.stderr)
 
+    def test_contextual_session_identifiers_are_rejected_without_echo(self):
+        # Assemble the synthetic ID only at runtime, not in tracked fixtures.
+        identifier = b"-".join((b"01234567", b"89ab", b"cdef", b"0123",
+                                b"456789abcdef"))
+        for prefix in (b"Session ID: ", b'"session_id": "',
+                       b"CODEX_SESSION_ID=", b"sessionId: ",
+                       b"codex resume "):
+            with self.subTest(prefix=prefix):
+                result = self.run_guard(patch=False,
+                                        metadata=prefix + identifier + b"\0")
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(b"Session identifier", result.stderr)
+                self.assertNotIn(identifier, result.stderr)
+
+    def test_ordinary_domain_uuid_is_not_a_session_identifier(self):
+        identifier = b"-".join((b"01234567", b"89ab", b"cdef", b"0123",
+                                b"456789abcdef"))
+        result = self.run_guard(patch=False,
+                                metadata=b"travelPlanId: " + identifier + b"\0")
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_silent_scanner_fails_even_for_clean_candidate(self):
         result = self.run_guard(patch=False, TEST_SCANNER_SILENT="yes")
         self.assertNotEqual(result.returncode, 0)

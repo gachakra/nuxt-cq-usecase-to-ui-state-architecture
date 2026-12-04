@@ -33,6 +33,14 @@ ZERO_OID = b"0" * 40
 POLICY = Path(__file__).resolve().with_name("gitleaks.toml")
 BINARY_POLICY = Path(__file__).resolve().with_name("reviewed-binary-assets.json")
 IMAGE_SUFFIXES = (b".png", b".jpg", b".jpeg", b".webp", b".gif", b".ico", b".avif")
+# Ordinary domain IDs and Git hashes are not private session identifiers.
+# Match only explicit session-ID labels or Codex resume commands.
+SESSION_UUID = rb"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?![0-9a-f-])"
+SESSION_REFERENCE = re.compile(
+    rb"""(?:\b(?:codex[ _-]*)?session[ _-]*id\b["'`]?[\t ]*[:=][\t ]*["'`]?"""
+    rb"""|\bcodex[\t ]+resume[\t ]+["'`]?)""" + SESSION_UUID,
+    re.IGNORECASE,
+)
 
 
 class PublicationBlocked(Exception):
@@ -174,6 +182,8 @@ class Scanner:
         # This project's publication policy is independent of those defaults.
         if re.search(rb"/(?:Users|home)/[A-Za-z0-9._-]+/", data):
             raise PublicationBlocked("Local home path in " + category + ".")
+        if SESSION_REFERENCE.search(data):
+            raise PublicationBlocked("Session identifier in " + category + ".")
         code = self.inspect(data)
         if code == FINDING_EXIT:
             raise PublicationBlocked("Potential sensitive content in " + category + ".")
