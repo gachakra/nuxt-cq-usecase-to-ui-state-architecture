@@ -132,10 +132,11 @@ class PatchTransportTest(unittest.TestCase):
             return []
         return [json.loads(line) for line in self.calls.read_text().splitlines()]
 
-    def invoke(self, role, extra=None, args=None, transport_only=False):
+    def invoke(self, role, extra=None, args=None, transport_only=False,
+               scope=("--all-changes",)):
         scripts = self.transport_scripts if transport_only else ROOT / "scripts"
         return subprocess.run(["bash", str(scripts / f"cdx-{role}.sh"),
-                               "feature/task", "test: publish patch", *(args or [])],
+                               "feature/task", "test: publish patch", *scope, *(args or [])],
                               cwd=self.repository, env={**self.environment, **(extra or {})},
                               capture_output=True, text=True)
 
@@ -163,6 +164,62 @@ class PatchTransportTest(unittest.TestCase):
                                         cwd=self.repository)
         self.run_git("reset", "--hard", "HEAD")
         return patch
+
+    def test_scoped_publication_excludes_unrelated_changes_and_preserves_index(self):
+        for role in ROLES:
+            with self.subTest(role=role):
+                self.calls.unlink(missing_ok=True)
+                self.edit(large=True)
+                unrelated = self.repository / "unrelated.txt"
+                unrelated.write_text("TEST_PUBLICATION_DENIED\n")
+                self.run_git("add", "unrelated.txt")
+                before = self.run_git("write-tree")
+                result = self.invoke(role, scope=("--path", "package-lock-like.txt"))
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(self.run_git("write-tree"), before)
+                patch = gzip.decompress(self.blob.read_bytes())
+                self.assertIn(b"package-lock-like.txt", patch)
+                self.assertNotIn(b"unrelated.txt", patch)
+                self.assertNotIn(b"TEST_PUBLICATION_DENIED", patch)
+                self.assertTrue(unrelated.exists())
+                self.run_git("reset", "--hard", "HEAD")
+                (self.repository / "package-lock-like.txt").unlink()
+
+    def test_literal_scope_does_not_expand_wildcards(self):
+        literal = self.repository / "note*.txt"
+        other = self.repository / "note-other.txt"
+        literal.write_text(base64.b64encode(random.Random(19).randbytes(90000)).decode())
+        other.write_text("TEST_PUBLICATION_DENIED\n")
+        result = self.invoke("develop", scope=("--path", "note*.txt"))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        patch = gzip.decompress(self.blob.read_bytes())
+        self.assertIn(b"note*.txt", patch)
+        self.assertNotIn(b"note-other.txt", patch)
+
+    def test_scope_is_explicit_and_rejects_ambiguous_paths(self):
+        self.edit()
+        for scope in ((), ("--path", "."), ("--path", "../outside"),
+                      ("--path", "/absolute"), ("--path", "dir/../note.txt"),
+                      ("--path", "note.txt", "--all-changes"),
+                      ("--all-changes", "--path", "note.txt")):
+            with self.subTest(scope=scope):
+                self.calls.unlink(missing_ok=True)
+                result = self.invoke("develop", scope=scope)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(self.commands(), [])
+
+    def test_scoped_deletion_and_new_file_are_both_captured(self):
+        self.run_git("rm", "original.txt")
+        self.edit(large=True)
+        before = self.run_git("write-tree")
+        result = self.invoke("design", scope=("--path", "original.txt",
+                                             "--path", "package-lock-like.txt"))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        patch = gzip.decompress(self.blob.read_bytes())
+        self.assertIn(b"deleted file mode", patch)
+        self.assertIn(b"original.txt", patch)
+        self.assertIn(b"package-lock-like.txt", patch)
+        self.assertEqual(self.run_git("write-tree"), before)
 
     def test_small_patch_keeps_existing_inline_workflow_input(self):
         for role in ROLES:

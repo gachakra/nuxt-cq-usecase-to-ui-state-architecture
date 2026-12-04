@@ -298,7 +298,7 @@ jobs:
           EXPECTED_PR_BODY='' \
             bash scripts/cdx-design.sh \
               feature/cdx-design-test \
-              'test: verify cdx design helper'
+              'test: verify cdx design helper' --all-changes
 
           EXPECTED_BRANCH='feature/cdx-design-pr-test' \
           EXPECTED_BASE='main' \
@@ -309,7 +309,7 @@ jobs:
           EXPECTED_PR_BODY=$'line 1\nline 2' \
             bash scripts/cdx-design.sh \
               feature/cdx-design-pr-test \
-              'test: verify cdx design helper pr' \
+              'test: verify cdx design helper pr' --all-changes \
               --pr-title 'test: cdx design helper' \
               --pr-body $'line 1\nline 2'
 

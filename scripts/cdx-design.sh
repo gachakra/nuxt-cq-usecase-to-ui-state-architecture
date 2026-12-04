@@ -14,6 +14,14 @@ Options:
   --ref <branch>
       Workflow revision. Default: main.
 
+  --path <repo-relative-path>
+      Include only this literal file or subtree. Repeat for additional paths.
+      For renames, include both the deleted source and the destination.
+
+  --all-changes
+      Explicitly include all changes in a task-only worktree.
+      Mutually exclusive with --path.
+
   --merge-main-sha <sha>
       Publish a resolved, in-progress merge of this exact latest main commit.
       Requires --base main and an existing target branch.
@@ -27,17 +35,20 @@ Options:
 Examples:
   bash scripts/cdx-design.sh \
     feature/travel-plan-edit \
-    "feat: add travel plan edit flow"
+    "feat: add travel plan edit flow" --all-changes
 
   bash scripts/cdx-design.sh \
     feature/travel-plan-edit \
-    "feat: add travel plan edit flow" \
+    "feat: add travel plan edit flow" --all-changes \
     --pr-title "feat: add travel plan edit flow" \
     --pr-body "Implements the first travel plan edit vertical slice."
 
-The helper snapshots all current tracked, staged, unstaged, deleted, and
-untracked changes into a temporary Git index. It does not modify the real
-staging area.
+Ordinary publication requires an explicit --path or --all-changes scope.
+Use --path in a shared worktree. Use --all-changes only when all changes
+belong to the authorized task. A resolved --merge-main-sha operation
+inherently publishes the complete resolved tree and does not accept --path.
+The temporary Git index is seeded from the captured source commit; the
+real staging area is never modified.
 
 For large patches, the helper uploads only the compressed patch as an
 unreferenced Git blob with the authenticated gh user's Contents:write
@@ -65,10 +76,40 @@ workflow_ref='main'
 merge_main_sha=''
 pull_request_title=''
 pull_request_body=''
+scope_mode=''
+scope_paths=()
 
 while (( $# > 0 )); do
   case "$1" in
-    --ref|--merge-main-sha)
+    --path)
+      if (( $# < 2 )) || [[ -z "$2" || "$scope_mode" == all ]]; then
+        echo 'A nonempty --path is required and cannot be combined with --all-changes.' >&2
+        exit 64
+      fi
+      # Explicit root-relative literal path: no traversal, pathspec magic,
+      # root selection, or control characters. A directory selects its subtree.
+      if [[ "$2" == /* || "$2" == */ || "$2" == *//* || "$2" == *[[:cntrl:]]* ]]; then
+        echo 'Publication scope must be a normalized repository-relative path.' >&2
+        exit 64
+      fi
+      case "/$2/" in
+        */./*|*/../*)
+          echo 'Publication scope must not contain dot or parent components.' >&2
+          exit 64
+          ;;
+      esac
+      scope_mode=paths
+      scope_paths+=("$2")
+      shift 2
+      ;;
+    --all-changes)
+      if [[ "$scope_mode" == paths ]]; then
+        echo '--all-changes cannot be combined with --path.' >&2
+        exit 64
+      fi
+      scope_mode=all
+      shift
+      ;;    --ref|--merge-main-sha)
       option="$1"
       value="${2:-}"
       if [[ -z "$value" ]]; then
@@ -109,6 +150,17 @@ while (( $# > 0 )); do
       ;;
   esac
 done
+
+if [[ -n "$merge_main_sha" ]]; then
+  if [[ "$scope_mode" == paths ]]; then
+    echo 'A resolved main merge requires the complete tree, not a path scope.' >&2
+    exit 64
+  fi
+  scope_mode=all
+elif [[ -z "$scope_mode" ]]; then
+  echo 'Publication requires --path or --all-changes.' >&2
+  exit 64
+fi
 
 if [[ -n "$pull_request_body" && -z "$pull_request_title" ]]; then
   echo "--pr-body requires --pr-title." >&2
@@ -175,7 +227,16 @@ trap 'rm -rf -- "$publication_dir"' EXIT
 
 # Use the captured source commit throughout. HEAD can move in a shared worktree.
 GIT_INDEX_FILE="$temporary_index" git read-tree "$source_sha"
-GIT_INDEX_FILE="$temporary_index" git add -A
+if [[ "$scope_mode" == paths ]]; then
+  # Literal pathspecs prevent wildcard or :(...) expansion to unrelated files.
+  # Capture only selected paths, including deletions, in the temporary index.
+  if ! GIT_INDEX_FILE="$temporary_index" git --literal-pathspecs add -A -- "${scope_paths[@]}" >/dev/null 2>&1; then
+    echo 'Unable to snapshot the requested publication scope.' >&2
+    exit 65
+  fi
+else
+  GIT_INDEX_FILE="$temporary_index" git add -A
+fi
 
 # Preserve the exact Git patch bytes. Command substitution strips trailing
 # newlines and can silently corrupt a binary patch's mandatory end marker.
