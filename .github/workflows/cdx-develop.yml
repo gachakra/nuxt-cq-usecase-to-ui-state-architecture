@@ -595,6 +595,69 @@ jobs:
             exit 65
           fi
 
+          # Enforce the policy embedded in the trusted workflow, not a script
+          # from the target worktree. Check the actual staged tree, including
+          # both sides of renames. Never allow a failed inventory to pass.
+          python3 - develop <<'PY'
+          import json, os, re, subprocess, sys
+
+          def git(*args):
+              return subprocess.run(
+                  ["git", *args], check=True, stdout=subprocess.PIPE,
+                  stderr=subprocess.DEVNULL, timeout=120).stdout
+
+          def changed(*args):
+              result = git("diff", "--no-renames", "--name-only", "-z",
+                           "--no-ext-diff", "--no-textconv", "--no-relative",
+                           "--ignore-submodules=none", *args, "--")
+              if not result:
+                  return set()
+              if not result.endswith(b"\0"):
+                  raise ValueError
+              paths = result[:-1].split(b"\0")
+              if any(not path for path in paths):
+                  raise ValueError
+              return set(paths)
+
+          def protected(path):
+              roots = (b".github", b".codex", b"AGENTS.md", b"docs/agent",
+                       b"scripts/security", b"tests/scripts/fixtures")
+              if any(path == root or path.startswith(root + b"/") for root in roots):
+                  return True
+              if path in (b"scripts", b"tests/scripts", b"docs"):
+                  return True
+              if path.startswith((b"scripts/cdx-", b"tests/scripts/test_cdx_")):
+                  return True
+              return sys.argv[1] == "design" and path.startswith(b"scripts/")
+
+          try:
+              with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as event:
+                  merge = json.load(event)["inputs"].get("merge_main_sha", "")
+              if not isinstance(merge, str):
+                  raise ValueError
+              protected_changes = {p for p in changed("--cached", "HEAD") if protected(p)}
+              if protected_changes:
+                  # Only a named main merge may inherit protected changes.
+                  # Each changed protected entry must be exactly the main
+                  # version (including absence/mode) and actually changed
+                  # on main since the unique common ancestor.
+                  if not re.fullmatch(r"[0-9a-f]{40}", merge):
+                      raise ValueError
+                  if git("rev-parse", "refs/remotes/origin/main").strip() != merge.encode():
+                      raise ValueError
+                  bases = git("merge-base", "--all", "HEAD", merge).splitlines()
+                  if len(bases) != 1:
+                      raise ValueError
+                  inherited = changed(bases[0].decode("ascii"), merge)
+                  differs_from_main = changed("--cached", merge)
+                  if not protected_changes <= inherited or protected_changes & differs_from_main:
+                      raise ValueError
+          except (OSError, ValueError, KeyError, TypeError, AttributeError,
+                  subprocess.SubprocessError):
+              print("Protected infrastructure publication blocked.", file=sys.stderr)
+              sys.exit(65)
+          PY
+
           if git diff --cached --quiet; then
             echo "Patch produced no staged changes." >&2
             exit 65
