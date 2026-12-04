@@ -186,6 +186,8 @@ jobs:
           EOF
 
           chmod +x "$RUNNER_TEMP/cdx-test-bin/gh"
+          # Test-only scanner alongside the mock gh CLI; no live publication.
+          install -m 0755 tests/scripts/fixtures/fake_gitleaks.py "$RUNNER_TEMP/cdx-test-bin/gitleaks"
           export PATH="$RUNNER_TEMP/cdx-test-bin:$PATH"
 
           EXPECTED_OPERATION=create \

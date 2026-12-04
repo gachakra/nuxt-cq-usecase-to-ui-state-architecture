@@ -120,6 +120,10 @@ if [[ -n "$comment_id" ]]; then
   workflow_args+=(-f "comment_id=$comment_id")
 fi
 
+# Check the exact outbound fields before any workflow dispatch.
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+printf '%s\0' "${workflow_args[@]}" |
+  python3 "$script_dir/security/check-publication.py"
 gh "${workflow_args[@]}"
 
 case "$operation" in

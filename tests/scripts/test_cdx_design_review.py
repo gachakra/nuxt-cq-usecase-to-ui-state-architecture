@@ -3,6 +3,7 @@
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -27,6 +28,9 @@ class DesignReviewDispatchTest(unittest.TestCase):
                         'sys.exit(int(os.environ.get("TEST_AUTH_STATUS", "0")))\n'
                         'sys.exit(int(os.environ.get("TEST_DISPATCH_STATUS", "0")))\n')
         fake.chmod(0o755)
+        scanner = self.directory / "gitleaks"
+        shutil.copyfile(ROOT / "tests/scripts/fixtures/fake_gitleaks.py", scanner)
+        scanner.chmod(0o755)
         self.env = {**os.environ, 'PATH': str(self.directory) + os.pathsep + os.environ['PATH'],
                     'TEST_CALLS': str(self.calls), 'TEST_AUTH_STATUS': '0', 'TEST_DISPATCH_STATUS': '0'}
 

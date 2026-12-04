@@ -3,6 +3,7 @@
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -69,6 +70,9 @@ class DevelopPullRequestOperationsTest(unittest.TestCase):
         fake_gh = self.directory / "gh"
         fake_gh.write_text(FAKE_GH)
         fake_gh.chmod(0o755)
+        scanner = self.directory / "gitleaks"
+        shutil.copyfile(REPOSITORY / "tests/scripts/fixtures/fake_gitleaks.py", scanner)
+        scanner.chmod(0o755)
         self.snapshot = {
             "user": {"login": "gachakra"}, "merged": False, "state": "open", "draft": True,
             "title": "original", "base": {"repo": {"full_name": "acme/demo"}},

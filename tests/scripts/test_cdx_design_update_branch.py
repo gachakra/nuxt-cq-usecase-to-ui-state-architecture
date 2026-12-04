@@ -3,6 +3,7 @@
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -46,6 +47,9 @@ class DesignUpdateBranchTest(unittest.TestCase):
         fake = self.directory / "gh"
         fake.write_text(FAKE_GH)
         fake.chmod(0o755)
+        scanner = self.directory / "gitleaks"
+        shutil.copyfile(ROOT / "tests/scripts/fixtures/fake_gitleaks.py", scanner)
+        scanner.chmod(0o755)
         self.calls_file = self.directory / "calls.jsonl"
         self.snapshot_file = self.directory / "snapshot.json"
         self.snapshot = {
