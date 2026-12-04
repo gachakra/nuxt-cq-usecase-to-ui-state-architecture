@@ -323,17 +323,15 @@ if (( blob_size > 60000 )); then
   exit 65
 fi
 
+# Bind both transports to the same canonical origin. gh's default repo,
+# GH_REPO, remote ordering, and GH_HOST must not choose the destination.
+repository_name="$(python3 "$script_dir/security/resolve-publication-repository.py")"
+dispatch_json="$publication_dir/dispatch.json"
 if (( ${#patch_gzip_base64} > 55000 || inline_size > 60000 )); then
-  repository_name="$(gh repo view --json nameWithOwner --jq .nameWithOwner)"
-  if [[ ! "$repository_name" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; then
-    echo "Unable to resolve the target GitHub repository." >&2
-    exit 65
-  fi
-
   temporary_blob_request="$publication_dir/blob-request.json"
   printf '{"content":"%s","encoding":"base64"}' "$patch_gzip_base64" > "$temporary_blob_request"
   if ! patch_blob_sha="$(
-    gh api --method POST "repos/${repository_name}/git/blobs" --input "$temporary_blob_request" --jq '.sha' 2>/dev/null
+    gh api --method POST "repos/${repository_name}/git/blobs" --input "$temporary_blob_request" --jq '.sha' --hostname github.com 2>/dev/null
   )"; then
     echo 'Patch blob upload failed.' >&2
     exit 65
@@ -342,12 +340,14 @@ if (( ${#patch_gzip_base64} > 55000 || inline_size > 60000 )); then
     echo "GitHub did not return a valid patch blob SHA." >&2
     exit 65
   fi
-  workflow_args+=(-f "patch_blob_sha=${patch_blob_sha}")
+  node "$input_size_script" "${workflow_args[@]}" -f "patch_blob_sha=${patch_blob_sha}" --json-output > "$dispatch_json"
 else
-  workflow_args+=(-f "patch_gzip_base64=${patch_gzip_base64}")
+  printf '%s' "$patch_gzip_base64" |
+    node "$input_size_script" "${workflow_args[@]}" --stdin-field patch_gzip_base64 --json-output > "$dispatch_json"
 fi
 
-if ! gh "${workflow_args[@]}" >/dev/null 2>&1; then
+# The final request carries no free-text fields or patch data in gh's argv.
+if ! gh workflow run cdx-develop.yml --ref "$workflow_ref" --repo "github.com/$repository_name" --json < "$dispatch_json" >/dev/null 2>&1; then
   echo 'Workflow dispatch failed.' >&2
   exit 65
 fi

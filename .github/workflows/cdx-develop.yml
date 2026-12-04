@@ -202,6 +202,12 @@ jobs:
           fi
 
           shift 3
+          # Verify the real JSON/stdin transport. Normalize only inside this
+          # isolated mock so existing field-level assertions remain useful.
+          [[ "$#" == 5 && "$1" == --ref && "$2" == main && "$3" == --repo && "$4" == "github.com/$GITHUB_REPOSITORY" && "$5" == --json ]] || exit 1
+          fields="$(python3 -c 'import json,sys; print(json.dumps(json.load(sys.stdin)))')"
+          mapfile -d '' -t input_args < <(printf '%s' "$fields" | python3 -c 'import json,sys; sys.stdout.buffer.write(b"".join(b"-f\0" + (k+"="+v).encode() + b"\0" for k,v in json.load(sys.stdin).items()))')
+          set -- --ref main "${input_args[@]}"
 
           found_ref=false
           found_branch=false

@@ -40,7 +40,13 @@ class MainMergePublicationTest(unittest.TestCase):
         }
         fake = self.directory / 'gh'
         fake.write_text('#!/usr/bin/env python3\nimport json,sys\n'
-                        f'with open({str(self.calls)!r}, "a") as f: f.write(json.dumps(sys.argv[1:]) + "\\n")\n')
+                        f'with open({str(self.calls)!r}, "a") as f:\n'
+                        '    args = sys.argv[1:]\n'
+                        '    if args[:2] == ["workflow", "run"]:\n'
+                        '        assert args[3:] == ["--ref", "main", "--repo", "github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture", "--json"]\n'
+                        '        fields = json.load(sys.stdin)\n'
+                        '        args = args[:5] + [item for key, value in fields.items() for item in ("-f", key + "=" + value)]\n'
+                        '    f.write(json.dumps(args) + "\\n")\n')
         fake.chmod(0o755)
         scanner = self.directory / 'gitleaks'
         shutil.copyfile(ROOT / 'tests/scripts/fixtures/fake_gitleaks.py', scanner)
@@ -99,6 +105,7 @@ class MainMergePublicationTest(unittest.TestCase):
     def test_helper_dispatches_resolved_tree_and_preserves_real_index(self):
         before = self.git(self.task, 'write-tree')
         (self.task / 'unstaged.txt').write_text('resolved untracked content\n')
+        self.git(self.task, 'remote', 'set-url', 'origin', 'https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture.git')
         result = subprocess.run(['bash', str(HELPER), 'feature/task', 'Merge latest main',
                                  '--ref', 'main', '--merge-main-sha', self.main],
                                 cwd=self.task, env=self.env, text=True, capture_output=True)

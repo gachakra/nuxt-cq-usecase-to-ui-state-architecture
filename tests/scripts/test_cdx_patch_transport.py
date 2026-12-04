@@ -25,12 +25,24 @@ BLOB_SHA = "a" * 40
 FAKE_GH = r'''#!/usr/bin/env python3
 import base64
 import gzip
+import hashlib
 import json
 import os
 from pathlib import Path
 import sys
 
 args = sys.argv[1:]
+# Assert the actual transport before normalizing the fixture's recorded
+# dispatch for existing semantic assertions. No patch in process arguments.
+if args[:2] == ["workflow", "run"]:
+    assert args[3:] == ["--ref", "main", "--repo",
+                       "github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture", "--json"], args
+    inputs = json.load(sys.stdin)
+    if "patch_gzip_base64" in inputs:
+        patch = gzip.decompress(base64.b64decode(inputs["patch_gzip_base64"], validate=True))
+        assert hashlib.sha256(patch).hexdigest() == inputs["patch_sha256"]
+    args = args[:5] + [item for key, value in inputs.items()
+                      for item in ("-f", key + "=" + value)]
 with open(os.environ["TEST_CALLS"], "a", encoding="utf-8") as output:
     # Never log the inline payload or raw compressed blob.
     recorded = [x.split("=", 1)[0] + "=<data>" if x.startswith("patch_gzip_base64=") else x for x in args]
@@ -38,12 +50,9 @@ with open(os.environ["TEST_CALLS"], "a", encoding="utf-8") as output:
 
 if args == ["auth", "status"]:
     sys.exit(0)
-if args == ["repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"]:
-    print("acme/demo")
-    sys.exit(0)
 if args[:3] == ["api", "--method", "POST"]:
-    assert args[3] == "repos/acme/demo/git/blobs", args
-    assert args[4] == "--input" and args[6:] == ["--jq", ".sha"], args
+    assert args[3] == "repos/gachakra/nuxt-cq-usecase-to-ui-state-architecture/git/blobs", args
+    assert args[4] == "--input" and args[6:] == ["--jq", ".sha", "--hostname", "github.com"], args
     body = json.loads(Path(args[5]).read_text())
     assert body["encoding"] == "base64"
     compressed = base64.b64decode(body["content"], validate=True)
@@ -89,6 +98,7 @@ class PatchTransportTest(unittest.TestCase):
         self.run_git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
                      "commit", "--quiet", "-m", "Original")
         self.run_git("switch", "-q", "-c", "feature/task")
+        self.run_git("remote", "add", "origin", "git@github.com:gachakra/nuxt-cq-usecase-to-ui-state-architecture.git")
         (self.directory / "gh").write_text(FAKE_GH)
         (self.directory / "gh").chmod(0o755)
         scanner = self.directory / "gitleaks"
@@ -101,6 +111,8 @@ class PatchTransportTest(unittest.TestCase):
         (self.transport_scripts / "security").mkdir(parents=True)
         for name in ("cdx-develop.sh", "cdx-design.sh", "cdx-workflow-input-size.mjs"):
             shutil.copyfile(ROOT / "scripts" / name, self.transport_scripts / name)
+        shutil.copyfile(ROOT / "scripts/security/resolve-publication-repository.py",
+                        self.transport_scripts / "security/resolve-publication-repository.py")
         (self.transport_scripts / "security/check-publication.py").write_text(
             "import sys,argparse,gzip,hashlib,pathlib\n"
             "p=argparse.ArgumentParser()\n"
@@ -254,9 +266,9 @@ class PatchTransportTest(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
                 calls = self.commands()
                 self.assertEqual([c[0] for c in calls],
-                                 ["auth", "repo", "api", "workflow"])
-                self.assertEqual(calls[2][1:4], ["--method", "POST",
-                                                  "repos/acme/demo/git/blobs"])
+                                 ["auth", "api", "workflow"])
+                self.assertEqual(calls[1][1:4], ["--method", "POST",
+                                                  "repos/gachakra/nuxt-cq-usecase-to-ui-state-architecture/git/blobs"])
                 self.assertIn("patch_blob_sha=" + BLOB_SHA, calls[-1])
                 self.assertFalse(any(x.startswith("patch_gzip_base64=")
                                      for x in calls[-1]))
@@ -281,7 +293,7 @@ class PatchTransportTest(unittest.TestCase):
                 result = self.invoke(role, transport_only=True)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 calls = self.commands()
-                self.assertEqual([c[0] for c in calls], ["auth", "repo", "api", "workflow"])
+                self.assertEqual([c[0] for c in calls], ["auth", "api", "workflow"])
                 self.assertIn("patch_blob_sha=" + BLOB_SHA, calls[-1])
                 self.assertFalse(any(x.startswith("patch_gzip_base64=") for x in calls[-1]))
                 self.assertIn(b"GIT binary patch", gzip.decompress(self.blob.read_bytes()))
@@ -343,6 +355,26 @@ class PatchTransportTest(unittest.TestCase):
                 self.assertNotIn(b"diff --git a/original.txt", patch)
                 (self.repository / "package-lock-like.txt").unlink()
 
+    def test_repository_origin_is_required_for_both_transports(self):
+        self.run_git("remote", "set-url", "origin", "https://github.com/unrelated/project.git")
+        for role in ROLES:
+            for large in (False, True):
+                with self.subTest(role=role, large=large):
+                    self.calls.unlink(missing_ok=True)
+                    self.edit(large=large)
+                    result = self.invoke(role)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertEqual(self.commands(), [["auth", "status"]])
+                    self.assertNotIn("unrelated/project", result.stderr)
+                    (self.repository / ("package-lock-like.txt" if large else "note.txt")).unlink()
+
+    def test_gh_repository_override_does_not_redirect_patch(self):
+        self.edit()
+        result = self.invoke("develop", {"GH_REPO": "unrelated/project",
+                                         "GH_HOST": "example.invalid"})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual([call[0] for call in self.commands()], ["auth", "workflow"])
+
     def test_blob_upload_failure_does_not_dispatch(self):
         self.edit(large=True)
         for setting in ({"TEST_FAIL_UPLOAD": "yes"}, {"TEST_BAD_BLOB_SHA": "yes"}):
@@ -390,7 +422,7 @@ class PatchTransportTest(unittest.TestCase):
                 dispatched = self.invoke(role, transport_only=True)
                 self.assertEqual(dispatched.returncode, 0, dispatched.stderr)
                 actions = self.commands()
-                self.assertEqual([c[0] for c in actions], ["auth", "repo", "api", "workflow"])
+                self.assertEqual([c[0] for c in actions], ["auth", "api", "workflow"])
                 stored_patch = gzip.decompress(self.blob.read_bytes())
                 # The terminal blank line after the binary patch must survive intact.
                 self.assertEqual(stored_patch, original_patch)
@@ -422,7 +454,7 @@ class PatchTransportTest(unittest.TestCase):
                 result = self.invoke(role, args=["--pr-title", "Test PR", "--pr-body", body], transport_only=True)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 actions = self.commands()
-                self.assertEqual([c[0] for c in actions], ["auth", "repo", "api", "workflow"])
+                self.assertEqual([c[0] for c in actions], ["auth", "api", "workflow"])
                 self.assertIn("patch_blob_sha=" + BLOB_SHA, actions[-1])
                 self.assertIn("pull_request_body=" + body, actions[-1])
                 (self.repository / "fixture.bin").unlink()
