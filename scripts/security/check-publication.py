@@ -11,6 +11,8 @@ This initial policy does not claim to recognize every secret or encoding.
 """
 
 import argparse
+import gzip
+import hashlib
 import os
 from pathlib import Path
 import re
@@ -189,6 +191,7 @@ def scan_patch(scanner, patch, source, index):
             if oid not in seen:
                 scanner.scan(data, "changed blob")
                 seen.add(oid)
+    return patch_bytes
 
 
 def main():
@@ -196,11 +199,12 @@ def main():
     parser.add_argument("--patch", type=Path)
     parser.add_argument("--source-sha")
     parser.add_argument("--index", type=Path)
+    parser.add_argument("--compressed-output", type=Path)
     parser.add_argument("--self-test", action="store_true", help="Check the local scanner only; never publish.")
     args = parser.parse_args()
     try:
         if args.self_test:
-            if any((args.patch, args.source_sha, args.index)):
+            if any((args.patch, args.source_sha, args.index, args.compressed_output)):
                 raise PublicationBlocked("Self-test is a separate operation.")
             with tempfile.TemporaryDirectory(prefix="cdx-publication-scan-") as directory:
                 Scanner(directory)
@@ -209,6 +213,8 @@ def main():
         if any((args.patch, args.source_sha, args.index)) and not all(
                 (args.patch, args.source_sha, args.index)):
             raise PublicationBlocked("Incomplete patch inspection request.")
+        if args.compressed_output and not args.patch:
+            raise PublicationBlocked("Compressed output requires a patch.")
         metadata = sys.stdin.buffer.read(MAX_BYTES + 1)
         if len(metadata) > MAX_BYTES or not metadata.endswith(b"\0"):
             raise PublicationBlocked("Invalid publication metadata framing.")
@@ -218,7 +224,13 @@ def main():
             scanner = Scanner(directory)
             scanner.scan(b"\n".join(metadata[:-1].split(b"\0")), "metadata")
             if args.patch:
-                scan_patch(scanner, args.patch, args.source_sha, args.index)
+                patch_bytes = scan_patch(scanner, args.patch, args.source_sha, args.index)
+                if args.compressed_output:
+                    # Seal the exact bytes held during inspection. The helper
+                    # must never reopen the original patch to encode it.
+                    with args.compressed_output.open("xb") as output:
+                        output.write(gzip.compress(patch_bytes, compresslevel=9, mtime=0))
+                    print(hashlib.sha256(patch_bytes).hexdigest())
     except PublicationBlocked as error:
         print("Publication blocked: " + str(error), file=sys.stderr)
         return 65

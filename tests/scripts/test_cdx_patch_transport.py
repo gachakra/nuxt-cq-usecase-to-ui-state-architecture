@@ -7,6 +7,7 @@ with the GitHub App workflow, using its actual Apply submitted patch shell.
 
 import base64
 import gzip
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -101,7 +102,13 @@ class PatchTransportTest(unittest.TestCase):
         for name in ("cdx-develop.sh", "cdx-design.sh", "cdx-workflow-input-size.mjs"):
             shutil.copyfile(ROOT / "scripts" / name, self.transport_scripts / name)
         (self.transport_scripts / "security/check-publication.py").write_text(
-            "import sys\nsys.stdin.buffer.read()\n"
+            "import sys,argparse,gzip,hashlib,pathlib\n"
+            "p=argparse.ArgumentParser()\n"
+            "for key in ('patch','source-sha','index','compressed-output'): p.add_argument('--'+key)\n"
+            "a=p.parse_args();sys.stdin.buffer.read()\n"
+            "data=pathlib.Path(a.patch).read_bytes()\n"
+            "pathlib.Path(a.compressed_output).write_bytes(gzip.compress(data,mtime=0))\n"
+            "print(hashlib.sha256(data).hexdigest())\n"
         )
         self.calls = self.directory / "calls.jsonl"
         self.blob = self.directory / "compressed-blob.gz"
@@ -139,6 +146,16 @@ class PatchTransportTest(unittest.TestCase):
             (self.repository / "package-lock-like.txt").write_text(data + "\n")
         else:
             (self.repository / "note.txt").write_text("small change\n")
+
+    def patch_event(self, patch, mode, digest=None):
+        event = self.directory / "event.json"
+        event.write_text(json.dumps({"inputs": {
+            "patch_gzip_base64": base64.b64encode(gzip.compress(patch)).decode()
+            if mode == "inline" else "",
+            "patch_blob_sha": BLOB_SHA if mode == "blob" else "",
+            "patch_sha256": digest if digest is not None else hashlib.sha256(patch).hexdigest(),
+        }}))
+        return {**self.environment, "GITHUB_EVENT_PATH": str(event)}
 
     def pending_patch(self):
         self.run_git("add", "-A")
@@ -278,10 +295,7 @@ class PatchTransportTest(unittest.TestCase):
                     compressed = gzip.compress(patch)
                     self.blob.write_bytes(compressed)
                     self.calls.unlink(missing_ok=True)
-                    env = {**self.environment,
-                           "PATCH_GZIP_BASE64": base64.b64encode(compressed).decode()
-                           if mode == "inline" else "",
-                           "PATCH_BLOB_SHA": BLOB_SHA if mode == "blob" else ""}
+                    env = self.patch_event(patch, mode)
                     result = subprocess.run(["bash", "-c", apply_step(role)],
                                             cwd=self.repository, env=env,
                                             capture_output=True, text=True)
@@ -314,14 +328,14 @@ class PatchTransportTest(unittest.TestCase):
                 stored_patch = gzip.decompress(self.blob.read_bytes())
                 # The terminal blank line after the binary patch must survive intact.
                 self.assertEqual(stored_patch, original_patch)
+                self.assertIn("patch_sha256=" + hashlib.sha256(stored_patch).hexdigest(), actions[-1])
                 self.assertTrue(stored_patch.endswith(b"\n\n"))
 
                 # Actions checks out SOURCE_SHA without the local untracked
                 # file. Simulate that clean working tree before git apply.
                 (self.repository / filename).unlink()
                 self.calls.unlink(missing_ok=True)
-                env = {**self.environment, "PATCH_GZIP_BASE64": "",
-                       "PATCH_BLOB_SHA": BLOB_SHA}
+                env = self.patch_event(original_patch, "blob")
                 applied = subprocess.run(["bash", "-c", apply_step(role)],
                                          cwd=self.repository, env=env,
                                          capture_output=True, text=True)
@@ -420,14 +434,32 @@ class PatchTransportTest(unittest.TestCase):
                 self.assertEqual(self.commands(), [["auth", "status"]])
                 self.assertNotIn("synthetic raw scanner diagnostic", result.stderr)
 
+    def test_workflow_rejects_wrong_digest_before_git_apply(self):
+        for role in ROLES:
+            for mode in ("inline", "blob"):
+                with self.subTest(role=role, mode=mode):
+                    self.edit()
+                    patch = self.pending_patch()
+                    self.blob.write_bytes(gzip.compress(patch))
+                    env = self.patch_event(patch, mode, digest="0" * 64)
+                    result = subprocess.run(["bash", "-c", apply_step(role)],
+                                            cwd=self.repository, env=env,
+                                            capture_output=True, text=True)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn("integrity verification failed", result.stderr)
+                    self.assertNotIn("small change", result.stderr)
+                    self.assertFalse((self.repository / "note.txt").exists())
+                    self.assertEqual(self.run_git("status", "--porcelain"), "")
+
     def test_workflows_demand_exactly_one_patch_source(self):
         for role in ROLES:
             content = (ROOT / ".github/workflows" / f"cdx-{role}.yml").read_text()
             self.assertIn("patch_blob_sha:", content)
-            self.assertIn('if [[ -n "$PATCH_BLOB_SHA" ]]; then', content)
-            self.assertIn('! "$PATCH_BLOB_SHA" =~ ^[0-9a-f]{40}$', content)
-            self.assertIn('-n "$PATCH_GZIP_BASE64"', content)
-            self.assertIn("A patch input is required.", content)
+            self.assertIn("patch_sha256:", content)
+            self.assertIn("bool(inline) == bool(blob)", content)
+            self.assertIn("hashlib.sha256(patch).hexdigest() != digest", content)
+            self.assertNotIn("PATCH_GZIP_BASE64: ${{ inputs.patch_gzip_base64 }}", content)
+            self.assertNotIn("PATCH_BLOB_SHA: ${{ inputs.patch_blob_sha }}", content)
             self.assertIn("steps." + role + "-token.outputs.token", content)
 
 

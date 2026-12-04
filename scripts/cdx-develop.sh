@@ -139,11 +139,6 @@ if ! gh auth status >/dev/null 2>&1; then
   exit 77
 fi
 
-if ! command -v gzip >/dev/null 2>&1; then
-  echo "gzip is required." >&2
-  exit 127
-fi
-
 if ! command -v base64 >/dev/null 2>&1; then
   echo "base64 is required." >&2
   exit 127
@@ -223,12 +218,21 @@ fi
 # The Guard must complete before either outbound transport can receive bytes.
 # Pass the same metadata arguments that will be dispatched, not a reconstructed
 # worktree or a second user-provided message.
-printf '%s\0' "${workflow_args[@]}" |
-  python3 "$script_dir/security/check-publication.py" \
-    --patch "$temporary_patch_file" --source-sha "$source_sha" --index "$temporary_index"
+compressed_patch="$publication_dir/patch.gz"
+patch_sha256="$(
+  printf '%s\0' "${workflow_args[@]}" |
+    python3 "$script_dir/security/check-publication.py" \
+      --patch "$temporary_patch_file" --source-sha "$source_sha" --index "$temporary_index" \
+      --compressed-output "$compressed_patch"
+)"
+if [[ ! "$patch_sha256" =~ ^[0-9a-f]{64}$ || ! -s "$compressed_patch" ]]; then
+  echo 'Publication blocked: invalid inspected patch artifact.' >&2
+  exit 65
+fi
+workflow_args+=(-f "patch_sha256=$patch_sha256")
 
 patch_gzip_base64="$(
-  gzip -9 < "$temporary_patch_file" | base64 | tr -d '\r\n'
+  base64 < "$compressed_patch" | tr -d '\r\n'
 )"
 
 # GitHub's total workflow_dispatch payload limit is 65,535 characters.
@@ -261,9 +265,12 @@ if (( ${#patch_gzip_base64} > 55000 || inline_size > 60000 )); then
 
   temporary_blob_request="$publication_dir/blob-request.json"
   printf '{"content":"%s","encoding":"base64"}' "$patch_gzip_base64" > "$temporary_blob_request"
-  patch_blob_sha="$(
-    gh api --method POST "repos/${repository_name}/git/blobs" --input "$temporary_blob_request" --jq '.sha'
-  )"
+  if ! patch_blob_sha="$(
+    gh api --method POST "repos/${repository_name}/git/blobs" --input "$temporary_blob_request" --jq '.sha' 2>/dev/null
+  )"; then
+    echo 'Patch blob upload failed.' >&2
+    exit 65
+  fi
   if [[ ! "$patch_blob_sha" =~ ^[0-9a-f]{40}$ ]]; then
     echo "GitHub did not return a valid patch blob SHA." >&2
     exit 65
@@ -273,7 +280,10 @@ else
   workflow_args+=(-f "patch_gzip_base64=${patch_gzip_base64}")
 fi
 
-gh "${workflow_args[@]}"
+if ! gh "${workflow_args[@]}" >/dev/null 2>&1; then
+  echo 'Workflow dispatch failed.' >&2
+  exit 65
+fi
 
 echo "Dispatched CDX Develop for branch ${branch_name}."
 

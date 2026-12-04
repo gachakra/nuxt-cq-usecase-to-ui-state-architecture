@@ -3,6 +3,8 @@
 These tests exercise fail-closed orchestration, not Gitleaks detection quality.
 No network, real credentials, or production scanner bypass is involved.
 """
+import gzip
+import hashlib
 import os
 from pathlib import Path
 import shutil
@@ -50,11 +52,13 @@ class PublicationGuardTests(unittest.TestCase):
         self.patch.write_bytes(self.git("diff", "--cached", "--binary",
                                        self.source, "--", index=True))
 
-    def run_guard(self, patch=True, metadata=b"commit message\0", **extra):
+    def run_guard(self, patch=True, metadata=b"commit message\0", compressed=None, **extra):
         args = [sys.executable, str(GUARD)]
         if patch:
             args += ["--patch", str(self.patch), "--source-sha", self.source,
                      "--index", str(self.index)]
+        if compressed is not None:
+            args += ["--compressed-output", str(compressed)]
         return subprocess.run(args, cwd=self.repo, env=dict(self.env, **extra),
                               input=metadata, capture_output=True)
 
@@ -63,6 +67,16 @@ class PublicationGuardTests(unittest.TestCase):
         self.freeze()
         result = self.run_guard()
         self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_sealed_artifact_contains_exact_scanned_bytes(self):
+        (self.repo / "note.txt").write_text("clean content\n")
+        self.freeze()
+        before = self.patch.read_bytes()
+        output = self.directory / "sealed.gz"
+        result = self.run_guard(compressed=output)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(gzip.decompress(output.read_bytes()), before)
+        self.assertEqual(result.stdout.strip(), hashlib.sha256(before).hexdigest().encode())
 
     def test_inspects_frozen_index_not_later_worktree(self):
         path = self.repo / "note.txt"
