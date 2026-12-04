@@ -6,13 +6,15 @@ temporary Git index, never a later worktree read. A removed secret may still
 be present in the patch's deletion/context lines. Do not print payloads, paths,
 scanner findings, scanner diagnostics, or subprocess arguments on failure.
 
-Opaque files are held until an explicit content policy can verify them.
-This initial policy does not claim to recognize every secret or encoding.
+Opaque image assets require prior Owner review of their exact path and
+SHA-256. A reviewed image is not machine-certified to be free of sensitive
+pixels or metadata. Other opaque content is held; no runtime bypass exists.
 """
 
 import argparse
 import gzip
 import hashlib
+import json
 import os
 from pathlib import Path
 import re
@@ -29,6 +31,8 @@ FINDING_EXIT = 23
 REGULAR_MODES = {b"100644", b"100755"}
 ZERO_OID = b"0" * 40
 POLICY = Path(__file__).resolve().with_name("gitleaks.toml")
+BINARY_POLICY = Path(__file__).resolve().with_name("reviewed-binary-assets.json")
+IMAGE_SUFFIXES = (b".png", b".jpg", b".jpeg", b".webp", b".gif", b".ico", b".avif")
 
 
 class PublicationBlocked(Exception):
@@ -44,16 +48,55 @@ def run_git(*args, index):
     return result.stdout
 
 
-def check_text(data):
-    if len(data) > MAX_BYTES:
-        raise PublicationBlocked("Candidate exceeds the inspection size limit.")
+def is_text(data):
     try:
         text = data.decode("utf-8", errors="strict")
     except UnicodeError:
-        raise PublicationBlocked("Opaque or non-UTF-8 content requires review.") from None
-    if any(ord(c) < 32 and c not in "\t\r\n" for c in text):
+        return False
+    return not any(ord(c) < 32 and c not in "\t\r\n" for c in text)
+
+
+def check_text(data):
+    if len(data) > MAX_BYTES:
+        raise PublicationBlocked("Candidate exceeds the inspection size limit.")
+    if not is_text(data):
         raise PublicationBlocked("Opaque or non-UTF-8 content requires review.")
     return data
+
+
+def check_reviewed_image(path, data):
+    """Permit only an exact, previously reviewed opaque image blob.
+
+    The manifest is protected infrastructure, published by the Owner rather
+    than the Bot. It is not a general secret-scanner allowlist. A path rename,
+    content change, or new image needs its own reviewed entry. The local
+    policy is trusted operator configuration, not an authorization boundary.
+    """
+    if not path.lower().endswith(IMAGE_SUFFIXES):
+        raise PublicationBlocked("Opaque non-image content requires review.")
+    if not path.startswith((b"app/", b"src/", b"public/")):
+        raise PublicationBlocked("Opaque content outside application assets requires review.")
+    try:
+        policy = json.loads(BINARY_POLICY.read_text(encoding="utf-8"))
+        if not isinstance(policy, dict) or set(policy) != {"reviewed_images"}:
+            raise ValueError
+        entries = policy["reviewed_images"]
+        if not isinstance(entries, list):
+            raise ValueError
+        seen = set()
+        for entry in entries:
+            if not isinstance(entry, dict) or set(entry) != {"path", "sha256"}:
+                raise ValueError
+            name, digest = entry["path"], entry["sha256"]
+            if (not isinstance(name, str) or not isinstance(digest, str)
+                    or not re.fullmatch(r"[0-9a-f]{64}", digest)
+                    or (name, digest) in seen):
+                raise ValueError
+            seen.add((name, digest))
+        if (path.decode("utf-8"), hashlib.sha256(data).hexdigest()) not in seen:
+            raise PublicationBlocked("Opaque image is not in the reviewed asset policy.")
+    except (OSError, ValueError, TypeError):
+        raise PublicationBlocked("Reviewed asset policy could not be read.") from None
 
 
 def check_path(path):
@@ -148,7 +191,7 @@ def read_blob(oid, index):
     data = run_git("cat-file", "blob", object_id, index=index)
     if len(data) != size:
         raise PublicationBlocked("Publication object could not be read completely.")
-    return check_text(data)
+    return data
 
 
 def scan_patch(scanner, patch, source, index):
@@ -186,6 +229,13 @@ def scan_patch(scanner, patch, source, index):
             # Git binary deltas may contain both old and new bytes, so do not
             # infer text safety from the patch's printable encoding.
             data = read_blob(oid, index)
+            if not is_text(data):
+                # Both old and new opaque blobs may be encoded in the patch.
+                # Path is part of the approval; do not deduplicate by OID.
+                if mode != b"100644":
+                    raise PublicationBlocked("Opaque executable content requires review.")
+                check_reviewed_image(path, data)
+                continue
             if old and b"GIT binary patch" not in patch_bytes:
                 continue
             if oid not in seen:

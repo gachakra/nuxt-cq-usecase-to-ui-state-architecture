@@ -5,6 +5,7 @@ No network, real credentials, or production scanner bypass is involved.
 """
 import gzip
 import hashlib
+import json
 import os
 from pathlib import Path
 import shutil
@@ -39,6 +40,7 @@ class PublicationGuardTests(unittest.TestCase):
         self.source = self.git("rev-parse", "HEAD").decode().strip()
         self.index = self.directory / "index"
         self.patch = self.directory / "patch"
+        self.guard = GUARD
 
     def git(self, *args, index=False):
         env = dict(self.env)
@@ -53,7 +55,7 @@ class PublicationGuardTests(unittest.TestCase):
                                        self.source, "--", index=True))
 
     def run_guard(self, patch=True, metadata=b"commit message\0", compressed=None, **extra):
-        args = [sys.executable, str(GUARD)]
+        args = [sys.executable, str(self.guard)]
         if patch:
             args += ["--patch", str(self.patch), "--source-sha", self.source,
                      "--index", str(self.index)]
@@ -112,6 +114,81 @@ class PublicationGuardTests(unittest.TestCase):
                 self.freeze()
                 self.assertNotEqual(self.run_guard().returncode, 0)
                 path.unlink()
+
+    def reviewed_image_fixture(self, path, data):
+        # Isolated test policy. The production CLI has no policy override.
+        directory = self.directory / "reviewed-policy"
+        directory.mkdir()
+        shutil.copyfile(GUARD, directory / GUARD.name)
+        shutil.copyfile(GUARD.with_name("gitleaks.toml"), directory / "gitleaks.toml")
+        self.guard = directory / GUARD.name
+        self.binary_policy = directory / "reviewed-binary-assets.json"
+        self.binary_policy.write_text(json.dumps({"reviewed_images": [{
+            "path": path, "sha256": hashlib.sha256(data).hexdigest(),
+        }]}))
+        asset = self.repo / path
+        asset.parent.mkdir(parents=True, exist_ok=True)
+        asset.write_bytes(data)
+        return asset
+
+    def test_exact_reviewed_opaque_image_preserves_binary_patch(self):
+        path = "app/ui/assets/fixture.png"
+        data = b"\x89PNG\r\n\x1a\n\x00synthetic binary fixture"
+        self.reviewed_image_fixture(path, data)
+        self.freeze()
+        output = self.directory / "sealed.gz"
+        result = self.run_guard(compressed=output)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(b"GIT binary patch", self.patch.read_bytes())
+        self.assertEqual(gzip.decompress(output.read_bytes()), self.patch.read_bytes())
+        self.assertEqual(result.stdout.strip(), hashlib.sha256(self.patch.read_bytes()).hexdigest().encode())
+
+    def test_reviewed_image_approval_is_not_transferable_to_new_bytes_or_path(self):
+        path = "app/ui/assets/fixture.png"
+        data = b"\x89PNG\x00synthetic fixture"
+        asset = self.reviewed_image_fixture(path, data)
+        asset.write_bytes(data + b"changed")
+        self.freeze()
+        self.assertNotEqual(self.run_guard().returncode, 0)
+        asset.write_bytes(data)
+        asset.rename(asset.with_name("other.png"))
+        self.freeze()
+        self.assertNotEqual(self.run_guard().returncode, 0)
+
+    def test_deleted_old_opaque_blob_must_also_be_reviewed(self):
+        path = "app/ui/assets/fixture.png"
+        data = b"\x89PNG\x00synthetic fixture"
+        asset = self.reviewed_image_fixture(path, data)
+        self.git("add", ".")
+        self.git("commit", "-qm", "Synthetic old asset")
+        self.source = self.git("rev-parse", "HEAD").decode().strip()
+        asset.unlink()
+        self.freeze()
+        self.assertEqual(self.run_guard().returncode, 0)
+        self.binary_policy.write_text('{"reviewed_images": []}')
+        self.assertNotEqual(self.run_guard().returncode, 0)
+
+    def test_reviewed_asset_policy_does_not_bypass_text_or_credential_paths(self):
+        asset = self.reviewed_image_fixture("app/ui/assets/fixture.png",
+                                           b"TEST_PUBLICATION_DENIED")
+        self.freeze()
+        self.assertNotEqual(self.run_guard().returncode, 0)
+        asset.unlink()
+        data = b"\x00synthetic binary fixture"
+        name = "app/ui/assets/private.pem"
+        self.binary_policy.write_text(json.dumps({"reviewed_images": [{
+            "path": name, "sha256": hashlib.sha256(data).hexdigest(),
+        }]}))
+        (self.repo / name).write_bytes(data)
+        self.freeze()
+        self.assertNotEqual(self.run_guard().returncode, 0)
+
+    def test_malformed_reviewed_policy_fails_closed(self):
+        asset = self.reviewed_image_fixture("app/ui/assets/fixture.png",
+                                           b"\x89PNG\x00synthetic fixture")
+        self.freeze()
+        self.binary_policy.write_text('{"reviewed_images": "all"}')
+        self.assertNotEqual(self.run_guard().returncode, 0)
 
     def test_scanner_failure_and_version_mismatch_are_closed(self):
         for extra in ({"TEST_SCANNER_ERROR": "yes"},
