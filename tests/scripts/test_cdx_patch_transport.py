@@ -11,6 +11,7 @@ import json
 import os
 from pathlib import Path
 import random
+import shutil
 import subprocess
 import tempfile
 import textwrap
@@ -89,6 +90,19 @@ class PatchTransportTest(unittest.TestCase):
         self.run_git("switch", "-q", "-c", "feature/task")
         (self.directory / "gh").write_text(FAKE_GH)
         (self.directory / "gh").chmod(0o755)
+        scanner = self.directory / "gitleaks"
+        shutil.copyfile(ROOT / "tests/scripts/fixtures/fake_gitleaks.py", scanner)
+        scanner.chmod(0o755)
+        # Preserve transport-only regression coverage for opaque synthetic bytes.
+        # This fixture copies the helper and stubs the Guard in an isolated
+        # directory. The production helper has no flag or environment bypass.
+        self.transport_scripts = self.directory / "transport-scripts"
+        (self.transport_scripts / "security").mkdir(parents=True)
+        for name in ("cdx-develop.sh", "cdx-design.sh", "cdx-workflow-input-size.mjs"):
+            shutil.copyfile(ROOT / "scripts" / name, self.transport_scripts / name)
+        (self.transport_scripts / "security/check-publication.py").write_text(
+            "import sys\nsys.stdin.buffer.read()\n"
+        )
         self.calls = self.directory / "calls.jsonl"
         self.blob = self.directory / "compressed-blob.gz"
         self.environment = {**os.environ,
@@ -111,8 +125,9 @@ class PatchTransportTest(unittest.TestCase):
             return []
         return [json.loads(line) for line in self.calls.read_text().splitlines()]
 
-    def invoke(self, role, extra=None, args=None):
-        return subprocess.run(["bash", str(ROOT / "scripts" / f"cdx-{role}.sh"),
+    def invoke(self, role, extra=None, args=None, transport_only=False):
+        scripts = self.transport_scripts if transport_only else ROOT / "scripts"
+        return subprocess.run(["bash", str(scripts / f"cdx-{role}.sh"),
                                "feature/task", "test: publish patch", *(args or [])],
                               cwd=self.repository, env={**self.environment, **(extra or {})},
                               capture_output=True, text=True)
@@ -180,7 +195,7 @@ class PatchTransportTest(unittest.TestCase):
                 path = self.repository / "oversized-binary.bin"
                 path.write_bytes(binary)
                 self.calls.unlink(missing_ok=True)
-                result = self.invoke(role)
+                result = self.invoke(role, transport_only=True)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 calls = self.commands()
                 self.assertEqual([c[0] for c in calls], ["auth", "repo", "api", "workflow"])
@@ -292,7 +307,7 @@ class PatchTransportTest(unittest.TestCase):
                 (self.repository / filename).write_bytes(binary)
                 self.calls.unlink(missing_ok=True)
 
-                dispatched = self.invoke(role)
+                dispatched = self.invoke(role, transport_only=True)
                 self.assertEqual(dispatched.returncode, 0, dispatched.stderr)
                 actions = self.commands()
                 self.assertEqual([c[0] for c in actions], ["auth", "repo", "api", "workflow"])
@@ -324,7 +339,7 @@ class PatchTransportTest(unittest.TestCase):
                 (self.repository / "fixture.bin").write_bytes(random.Random(21).randbytes(36000))
                 self.calls.unlink(missing_ok=True)
                 body = "b" * 20000
-                result = self.invoke(role, args=["--pr-title", "Test PR", "--pr-body", body])
+                result = self.invoke(role, args=["--pr-title", "Test PR", "--pr-body", body], transport_only=True)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 actions = self.commands()
                 self.assertEqual([c[0] for c in actions], ["auth", "repo", "api", "workflow"])
@@ -345,6 +360,65 @@ class PatchTransportTest(unittest.TestCase):
                 self.assertEqual([c[0] for c in self.commands()], ["auth"])
                 (self.repository / "note.txt").unlink()
                 self.calls.unlink()
+
+    def test_guard_blocks_inline_and_blob_before_network_publication(self):
+        for role in ROLES:
+            for large in (False, True):
+                with self.subTest(role=role, large=large):
+                    self.calls.unlink(missing_ok=True)
+                    self.edit(large=large)
+                    path = self.repository / ("package-lock-like.txt" if large else "note.txt")
+                    with path.open("a") as output:
+                        output.write("TEST_PUBLICATION_DENIED\n")
+                    result = self.invoke(role)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertEqual(self.commands(), [["auth", "status"]])
+                    self.assertIn("Publication blocked", result.stderr)
+                    self.assertNotIn("TEST_PUBLICATION_DENIED", result.stderr)
+                    self.assertNotIn("synthetic raw finding", result.stderr)
+                    path.unlink()
+
+    def test_guard_checks_deleted_text_and_metadata(self):
+        path = self.repository / "old.txt"
+        path.write_text("TEST_PUBLICATION_DENIED\n")
+        self.run_git("add", "old.txt")
+        self.run_git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+                     "commit", "-m", "Synthetic old content")
+        path.unlink()
+        result = self.invoke("develop")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self.commands(), [["auth", "status"]])
+        self.run_git("restore", "old.txt")
+        self.calls.unlink()
+        self.edit()
+        result = self.invoke("design", args=["--pr-title", "Title",
+                                            "--pr-body", "TEST_PUBLICATION_DENIED"])
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self.commands(), [["auth", "status"]])
+        self.assertIn("metadata", result.stderr)
+
+    def test_guard_holds_opaque_bytes_and_credential_paths(self):
+        for filename, content in (("opaque.bin", b"\x00\xff"),
+                                  (".env", b"example=value\n")):
+            with self.subTest(filename=filename):
+                self.calls.unlink(missing_ok=True)
+                path = self.repository / filename
+                path.write_bytes(content)
+                result = self.invoke("develop")
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(self.commands(), [["auth", "status"]])
+                path.unlink()
+
+    def test_guard_fails_closed_on_scanner_error_or_version_mismatch(self):
+        self.edit()
+        for extra in ({"TEST_SCANNER_ERROR": "yes"},
+                      {"TEST_SCANNER_VERSION": "0.0.0"}):
+            with self.subTest(extra=extra):
+                self.calls.unlink(missing_ok=True)
+                result = self.invoke("develop", extra)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(self.commands(), [["auth", "status"]])
+                self.assertNotIn("synthetic raw scanner diagnostic", result.stderr)
 
     def test_workflows_demand_exactly_one_patch_source(self):
         for role in ROLES:

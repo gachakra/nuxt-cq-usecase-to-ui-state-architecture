@@ -3,6 +3,7 @@
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 import textwrap
@@ -41,6 +42,9 @@ class MainMergePublicationTest(unittest.TestCase):
         fake.write_text('#!/usr/bin/env python3\nimport json,sys\n'
                         f'with open({str(self.calls)!r}, "a") as f: f.write(json.dumps(sys.argv[1:]) + "\\n")\n')
         fake.chmod(0o755)
+        scanner = self.directory / 'gitleaks'
+        shutil.copyfile(ROOT / 'tests/scripts/fixtures/fake_gitleaks.py', scanner)
+        scanner.chmod(0o755)
         self.env['PATH'] = str(self.directory) + os.pathsep + self.env['PATH']
         self.git(self.directory, 'init', '--bare', '--initial-branch=main', str(self.origin))
         self.git(self.directory, 'init', '--initial-branch=main', str(self.task))

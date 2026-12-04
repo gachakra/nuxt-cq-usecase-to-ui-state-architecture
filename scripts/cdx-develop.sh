@@ -156,6 +156,7 @@ if [[ -z "$repository_root" ]]; then
   exit 69
 fi
 
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 cd "$repository_root"
 
 source_sha="$(git rev-parse HEAD)"
@@ -170,11 +171,12 @@ elif [[ -n "$merge_head" ]]; then
   echo 'An in-progress merge requires --merge-main-sha; refusing to flatten its ancestry.' >&2
   exit 65
 fi
-temporary_index="$(mktemp)"
-rm -f "$temporary_index"
-temporary_patch_file="$(mktemp)"
-temporary_blob_request=''
-trap 'rm -f "$temporary_index" "$temporary_patch_file" ${temporary_blob_request:+"$temporary_blob_request"}' EXIT
+# The snapshot and inspection inputs stay private until publication.
+umask 077
+publication_dir="$(mktemp -d)"
+temporary_index="$publication_dir/index"
+temporary_patch_file="$publication_dir/patch"
+trap 'rm -rf -- "$publication_dir"' EXIT
 
 # Use the captured source commit throughout. HEAD can move in a shared worktree.
 GIT_INDEX_FILE="$temporary_index" git read-tree "$source_sha"
@@ -188,10 +190,6 @@ if [[ ! -s "$temporary_patch_file" ]]; then
   echo "No local changes to dispatch." >&2
   exit 65
 fi
-
-patch_gzip_base64="$(
-  gzip -9 < "$temporary_patch_file" | base64 | tr -d '\r\n'
-)"
 
 create_pull_request='false'
 if [[ -n "$pull_request_title" ]]; then
@@ -222,10 +220,21 @@ if [[ "$create_pull_request" == 'true' ]]; then
   )
 fi
 
+# The Guard must complete before either outbound transport can receive bytes.
+# Pass the same metadata arguments that will be dispatched, not a reconstructed
+# worktree or a second user-provided message.
+printf '%s\0' "${workflow_args[@]}" |
+  python3 "$script_dir/security/check-publication.py" \
+    --patch "$temporary_patch_file" --source-sha "$source_sha" --index "$temporary_index"
+
+patch_gzip_base64="$(
+  gzip -9 < "$temporary_patch_file" | base64 | tr -d '\r\n'
+)"
+
 # GitHub's total workflow_dispatch payload limit is 65,535 characters.
 # Check the *complete serialized input*, including metadata/PR body and
 # JSON escaping. UTF-8 bytes and a 60,000-byte ceiling are conservative.
-input_size_script="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/cdx-workflow-input-size.mjs"
+input_size_script="$script_dir/cdx-workflow-input-size.mjs"
 # First check metadata alone; no patch bytes should reach an argv.
 # The large-patch route is known without constructing an inline payload.
 sha_placeholder='aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
@@ -250,7 +259,7 @@ if (( ${#patch_gzip_base64} > 55000 || inline_size > 60000 )); then
     exit 65
   fi
 
-  temporary_blob_request="$(mktemp)"
+  temporary_blob_request="$publication_dir/blob-request.json"
   printf '{"content":"%s","encoding":"base64"}' "$patch_gzip_base64" > "$temporary_blob_request"
   patch_blob_sha="$(
     gh api --method POST "repos/${repository_name}/git/blobs" --input "$temporary_blob_request" --jq '.sha'
