@@ -20,6 +20,10 @@ import os
 from pathlib import Path
 import sys
 args = sys.argv[1:]
+if args[:2] == ["workflow", "run"]:
+    assert args[3:] == ["--ref", "main", "--repo", "github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture", "--json"], args
+    fields = json.load(sys.stdin)
+    args = args[:5] + [item for key, value in fields.items() for item in ("-f", key + "=" + value)]
 with open(os.environ["TEST_CALLS"], "a") as output:
     output.write(json.dumps(args) + "\\n")
 if args == ["auth", "status"]:
@@ -63,6 +67,7 @@ class DevelopPullRequestOperationsTest(unittest.TestCase):
              "commit", "--quiet", "--allow-empty", "-m", "Task fixture"],
             cwd=self.task_repository, check=True,
         )
+        subprocess.run(["git", "remote", "add", "origin", "https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture.git"], cwd=self.task_repository, check=True)
         self.calls_file = self.directory / "calls.jsonl"
         self.snapshot_file = self.directory / "snapshot.json"
         self.body_file = self.directory / "body.md"

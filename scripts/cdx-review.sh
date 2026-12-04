@@ -101,14 +101,7 @@ fi
 # Check the exact outbound fields before any workflow dispatch.
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 printf '%s\0' "${workflow_args[@]}" |
-  python3 "$script_dir/security/check-publication.py"
-if gh "${workflow_args[@]}" >/dev/null 2>&1; then
-  :
-else
-  dispatch_status=$?
-  echo 'Workflow dispatch failed.' >&2
-  exit "$dispatch_status"
-fi
+  python3 "$script_dir/security/dispatch-metadata.py"
 
 if [[ "${review_operation}" == 'update' ]]; then
   echo "Dispatched CDX Review update for PR #${pull_request_number}, review #${review_id}."

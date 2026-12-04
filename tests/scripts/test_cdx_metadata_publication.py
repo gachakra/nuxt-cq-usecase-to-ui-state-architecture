@@ -33,11 +33,18 @@ class MetadataPublicationTests(unittest.TestCase):
         shutil.copyfile(ROOT / "tests/scripts/fixtures/fake_gitleaks.py", scanner)
         scanner.chmod(0o755)
         self.calls = self.directory / "calls.jsonl"
+        subprocess.run(["git", "init", "-q", str(self.directory)], check=True)
+        subprocess.run(["git", "remote", "add", "origin", "https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture.git"], cwd=self.directory, check=True)
         gh = self.directory / "gh"
         gh.write_text(
             '#!/usr/bin/env python3\nimport os,sys,json\n'
+            'args = sys.argv[1:]\n'
+            "if args[:2] == [\"workflow\", \"run\"]:\n"
+            "    assert args[3:] == [\"--ref\", \"main\", \"--repo\", \"github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture\", \"--json\"], args\n"
+            "    fields = json.load(sys.stdin)\n"
+            "    args = args[:5] + [item for key, value in fields.items() for item in (\"-f\", key + \"=\" + value)]\n"
             'with open(os.environ["TEST_CALLS"], "a") as f:\n'
-            '    f.write(json.dumps(sys.argv[1:])+"\\n")\n'
+            '    f.write(json.dumps(args)+"\\n")\n'
         )
         gh.chmod(0o755)
         self.env = dict(os.environ,
@@ -89,6 +96,21 @@ class MetadataPublicationTests(unittest.TestCase):
                 self.assertEqual(calls[1][:2], ["workflow", "run"])
                 self.assertEqual(len(calls), 2)
                 self.assertTrue(any(arg.endswith("=" + body) for arg in calls[1]))
+
+    def test_unapproved_origin_never_dispatches(self):
+        subprocess.run(["git", "remote", "set-url", "origin",
+                        "https://github.com/other/project"], cwd=self.directory, check=True)
+        for helper, arguments in CASES:
+            with self.subTest(helper=helper):
+                result, calls = self.invoke(helper, arguments, "clean")
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(calls, [["auth", "status"]])
+                self.assertNotIn("other/project", result.stderr)
+
+    def test_oversized_metadata_never_dispatches(self):
+        result, calls = self.invoke("cdx-review.sh", CASES[3][1], "x" * 62000)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(calls, [["auth", "status"]])
 
     def test_potential_finding_and_scanner_failure_never_dispatch(self):
         for helper, arguments in CASES:
