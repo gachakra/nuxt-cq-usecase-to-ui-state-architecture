@@ -11,7 +11,7 @@ Usage:
   bash scripts/cdx-develop-pr.sh <ready-for-review|convert-to-draft|close|reopen> <PR_NUMBER> [options]
 
 Options:
-  --ref <BRANCH>                 Workflow ref; defaults to main.
+  --ref main                 Trusted workflow ref; only main is accepted.
   --expected-head-ref <BRANCH>   Task branch; defaults to the current branch.
   --expected-head-sha <SHA>      Task commit; defaults to HEAD.
 
@@ -106,6 +106,11 @@ fi
 # task association を helper で具体化する。別 PR を扱う場合も、その task の ref / SHA を明示する。
 expected_head_ref="${expected_head_ref:-$(git symbolic-ref --quiet --short HEAD)}"
 expected_head_sha="${expected_head_sha:-$(git rev-parse HEAD)}"
+# Local defense in depth: refuse before any upload or dispatch.
+if [[ "$workflow_ref" != main ]]; then
+  echo 'Privileged publication requires the main workflow ref.' >&2
+  exit 64
+fi
 git check-ref-format --branch "$workflow_ref" >/dev/null
 git check-ref-format --branch "$expected_head_ref" >/dev/null
 git check-ref-format --branch "$base_branch" >/dev/null

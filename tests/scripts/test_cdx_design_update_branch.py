@@ -80,11 +80,11 @@ class DesignUpdateBranchTest(unittest.TestCase):
         return [json.loads(line) for line in self.calls_file.read_text().splitlines()]
 
     def test_helper_dispatches_explicit_branch_update_without_patch(self):
-        result = self.run_script(HELPER, "update-branch", "72", "--ref", "chore/new-policy")
+        result = self.run_script(HELPER, "update-branch", "72", "--ref", "main")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.calls(), [
             ["auth", "status"],
-            ["workflow", "run", "cdx-design.yml", "--ref", "chore/new-policy",
+            ["workflow", "run", "cdx-design.yml", "--ref", "main",
              "-f", "operation=update-branch",
              "-f", "expected_head_ref=feature/design-task",
              "-f", "expected_head_sha=" + subprocess.check_output(

@@ -2,7 +2,7 @@
 # COMMENT-only Design review via GitHub Actions
 set -euo pipefail
 pr="${1:-}"
-[[ "$pr" =~ ^[1-9][0-9]*$ ]] || { echo 'Usage: cdx-design-review.sh <PR> [--ref BRANCH] [--review-id ID] [BODY]' >&2; exit 64; }
+[[ "$pr" =~ ^[1-9][0-9]*$ ]] || { echo 'Usage: cdx-design-review.sh <PR> [--ref main] [--review-id ID] [BODY]' >&2; exit 64; }
 shift
 operation=review
 review_id=''
@@ -25,6 +25,11 @@ while (( $# > 0 )); do
     *) break ;;
   esac
 done
+# Local defense in depth: refuse before any upload or dispatch.
+if [[ "$workflow_ref" != main ]]; then
+  echo 'Privileged publication requires the main workflow ref.' >&2
+  exit 64
+fi
 git check-ref-format --branch "$workflow_ref" >/dev/null 2>&1 || exit 64
 (( $# <= 1 )) || exit 64
 if (( $# == 1 )); then body="$1"; else IFS= read -r -d '' body || true; fi

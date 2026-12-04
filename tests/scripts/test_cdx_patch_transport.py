@@ -196,6 +196,15 @@ class PatchTransportTest(unittest.TestCase):
         self.assertIn(b"note*.txt", patch)
         self.assertNotIn(b"note-other.txt", patch)
 
+    def test_non_main_ref_is_refused_before_blob_upload_or_dispatch(self):
+        self.edit(large=True)
+        for role in ROLES:
+            with self.subTest(role=role):
+                self.calls.unlink(missing_ok=True)
+                result = self.invoke(role, args=["--ref", "feature/untrusted"])
+                self.assertEqual(result.returncode, 64, result.stderr)
+                self.assertEqual(self.commands(), [])
+
     def test_scope_is_explicit_and_rejects_ambiguous_paths(self):
         self.edit()
         for scope in ((), ("--path", "."), ("--path", "../outside"),

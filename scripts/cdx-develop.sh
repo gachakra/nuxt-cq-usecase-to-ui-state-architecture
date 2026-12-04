@@ -11,8 +11,8 @@ Options:
   --base <branch>
       Pull request base branch. Default: main.
 
-  --ref <branch>
-      Workflow revision. Default: main.
+  --ref main
+      Trusted workflow revision; only main is accepted.
 
   --path <repo-relative-path>
       Include only this literal file or subtree. Repeat for additional paths.
@@ -109,7 +109,8 @@ while (( $# > 0 )); do
       fi
       scope_mode=all
       shift
-      ;;    --ref|--merge-main-sha)
+      ;;
+    --ref|--merge-main-sha)
       option="$1"
       value="${2:-}"
       if [[ -z "$value" ]]; then
@@ -174,6 +175,11 @@ fi
 
 git check-ref-format --branch "$branch_name" >/dev/null
 git check-ref-format --branch "$base_branch" >/dev/null
+# Local defense in depth: refuse before any upload or dispatch.
+if [[ "$workflow_ref" != main ]]; then
+  echo 'Privileged publication requires the main workflow ref.' >&2
+  exit 64
+fi
 git check-ref-format --branch "$workflow_ref" >/dev/null
 
 if [[ -n "$merge_main_sha" && ( "$base_branch" != 'main' || ! "$merge_main_sha" =~ ^[0-9a-f]{40}$ ) ]]; then

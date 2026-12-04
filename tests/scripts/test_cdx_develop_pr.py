@@ -110,7 +110,7 @@ class DevelopPullRequestOperationsTest(unittest.TestCase):
         for operation in OPERATIONS:
             with self.subTest(operation=operation):
                 args = [operation] + ([] if operation == "create" else ["20"])
-                args += ["--ref", "docs/execution-logging-design", "--expected-head-ref", "feature/task", "--expected-head-sha", SHA]
+                args += ["--ref", "main", "--expected-head-ref", "feature/task", "--expected-head-sha", SHA]
                 fields = ["operation=" + operation, "expected_head_ref=feature/task", "expected_head_sha=" + SHA]
                 if operation == "create":
                     args += ["--draft", "--base", "develop"]
@@ -125,7 +125,7 @@ class DevelopPullRequestOperationsTest(unittest.TestCase):
                     fields += ["pull_request_body=" + self.body_file.read_text()]
                 result = self.invoke(HELPER, *args)
                 self.assertEqual(result.returncode, 0, result.stderr)
-                expected = ["workflow", "run", "cdx-develop.yml", "--ref", "docs/execution-logging-design"]
+                expected = ["workflow", "run", "cdx-develop.yml", "--ref", "main"]
                 for field in fields:
                     expected += ["-f", field]
                 self.assertEqual(self.calls(), [["auth", "status"], expected])

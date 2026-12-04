@@ -5,15 +5,15 @@ set -euo pipefail
 usage() {
   cat <<'EOF'
 Usage:
-  bash scripts/cdx-review-comment.sh <pull-request-number> [--ref <branch>] "<comment body>"
-  bash scripts/cdx-review-comment.sh <pull-request-number> [--ref <branch>] --comment-id <comment-id> "<comment body>"
-  bash scripts/cdx-review-comment.sh <pull-request-number> [--ref <branch>] --delete-comment-id <comment-id>
+  bash scripts/cdx-review-comment.sh <pull-request-number> [--ref main] "<comment body>"
+  bash scripts/cdx-review-comment.sh <pull-request-number> [--ref main] --comment-id <comment-id> "<comment body>"
+  bash scripts/cdx-review-comment.sh <pull-request-number> [--ref main] --delete-comment-id <comment-id>
   printf '%s\n' "<comment body>" | bash scripts/cdx-review-comment.sh <pull-request-number> [--comment-id <comment-id>]
 
 Without a comment ID option, posts a new pull request conversation comment as gachakra-cdx-review[bot].
 With --comment-id, updates an existing conversation comment owned by gachakra-cdx-review[bot].
 With --delete-comment-id, deletes an existing conversation comment owned by gachakra-cdx-review[bot].
-The workflow ref defaults to main. Use --ref for an unmerged workflow change.
+The privileged workflow ref is main only. Use credential-free CI for unmerged workflow tests.
 EOF
 }
 
@@ -72,6 +72,11 @@ while (( $# > 0 )); do
   esac
 done
 
+# Local defense in depth: refuse before any upload or dispatch.
+if [[ "$workflow_ref" != main ]]; then
+  echo 'Privileged publication requires the main workflow ref.' >&2
+  exit 64
+fi
 git check-ref-format --branch "$workflow_ref" >/dev/null
 
 comment_body=''

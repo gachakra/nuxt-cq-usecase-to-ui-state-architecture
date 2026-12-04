@@ -54,16 +54,20 @@ class DesignReviewDispatchTest(unittest.TestCase):
 
     def test_explicit_ref_and_stdin_preserve_body(self):
         body = 'line 1\nline 2\n\n'
-        self.assertEqual(self.invoke('55', '--ref', 'test/design-smoke', body=body).returncode, 0)
-        self.assertEqual(self.recorded(), self.expected(body, ref='test/design-smoke'))
+        self.assertEqual(self.invoke('55', '--ref', 'main', body=body).returncode, 0)
+        self.assertEqual(self.recorded(), self.expected(body, ref='main'))
 
     def test_review_update_accepts_both_option_orders(self):
-        for options in (['--ref', 'test/design-smoke', '--review-id', '123'],
-                        ['--review-id', '123', '--ref', 'test/design-smoke']):
+        for options in (['--ref', 'main', '--review-id', '123'],
+                        ['--review-id', '123', '--ref', 'main']):
             with self.subTest(options=options):
                 self.assertEqual(self.invoke('55', *options, 'updated').returncode, 0)
                 self.assertEqual(self.recorded(), self.expected(
-                    'updated', ref='test/design-smoke', operation='update-review', review_id='123'))
+                    'updated', ref='main', operation='update-review', review_id='123'))
+
+    def test_non_main_workflow_ref_is_refused_before_authentication(self):
+        self.assertEqual(self.invoke('55', '--ref', 'feature/untrusted', 'body').returncode, 64)
+        self.assertEqual(self.recorded(), [])
 
     def test_invalid_arguments_never_authenticate_or_dispatch(self):
         for args in (['0', 'body'], ['55', '--ref'], ['55', '--ref', 'bad ref', 'body'],

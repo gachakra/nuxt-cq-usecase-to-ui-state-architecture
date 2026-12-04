@@ -100,12 +100,12 @@ class MainMergePublicationTest(unittest.TestCase):
         before = self.git(self.task, 'write-tree')
         (self.task / 'unstaged.txt').write_text('resolved untracked content\n')
         result = subprocess.run(['bash', str(HELPER), 'feature/task', 'Merge latest main',
-                                 '--ref', 'chore/main-merge-support', '--merge-main-sha', self.main],
+                                 '--ref', 'main', '--merge-main-sha', self.main],
                                 cwd=self.task, env=self.env, text=True, capture_output=True)
         self.assertEqual(result.returncode, 0, result.stderr)
         calls = [json.loads(line) for line in self.calls.read_text().splitlines()]
         dispatch = calls[-1]
-        self.assertIn('chore/main-merge-support', dispatch)
+        self.assertEqual(dispatch[dispatch.index('--ref') + 1], 'main')
         self.assertIn('merge_main_sha=' + self.main, dispatch)
         submitted_tree = next(arg.split('=', 1)[1] for arg in dispatch if arg.startswith('expected_tree_sha='))
         self.assertNotEqual(submitted_tree, self.tree)

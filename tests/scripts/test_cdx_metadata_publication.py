@@ -55,6 +55,30 @@ class MetadataPublicationTests(unittest.TestCase):
         calls = [json.loads(line) for line in self.calls.read_text().splitlines()]
         return result, calls
 
+    def test_non_main_refs_are_refused_before_authentication(self):
+        cases = (
+            ("cdx-develop-comment.sh", ["42", "--ref", "feature/untrusted", "body"]),
+            ("cdx-design-comment.sh", ["42", "--ref", "feature/untrusted", "body"]),
+            ("cdx-review-comment.sh", ["42", "--ref", "feature/untrusted", "body"]),
+            ("cdx-design-review.sh", ["42", "--ref", "feature/untrusted", "body"]),
+            ("cdx-develop-pr.sh", ["update-title", "42", "--title", "body",
+                                   "--expected-head-ref", "feature/task",
+                                   "--expected-head-sha", SHA, "--ref", "feature/untrusted"]),
+            ("cdx-design-pr.sh", ["update-title", "42", "--title", "body",
+                                  "--expected-head-ref", "feature/task",
+                                  "--expected-head-sha", SHA, "--ref", "feature/untrusted"]),
+        )
+        for helper, args in cases:
+            with self.subTest(helper=helper):
+                self.calls.unlink(missing_ok=True)
+                result = subprocess.run(
+                    ["bash", str(ROOT / "scripts" / helper), *args],
+                    cwd=self.directory, env=self.env,
+                    capture_output=True, text=True, input="",
+                )
+                self.assertEqual(result.returncode, 64, result.stderr)
+                self.assertFalse(self.calls.exists())
+
     def test_clean_body_reaches_existing_dispatch_contract(self):
         body = "日本語 literal $(unchanged)\nline 2"
         for helper, arguments in CASES:
