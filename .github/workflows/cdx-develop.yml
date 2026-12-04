@@ -25,6 +25,7 @@ on:
           - convert-to-draft
           - close
           - reopen
+          - verify-identity
       branch_name:
         description: Branch that receives the development commit
         required: false
@@ -109,10 +110,21 @@ permissions: {}
 
 jobs:
   verify-develop-bot:
+    # Privileged dispatch is deliberately unavailable while private on GitHub Free.
     if: >-
-      github.event_name == 'pull_request' &&
-      github.event.pull_request.user.login != 'dependabot[bot]' &&
-      github.event.pull_request.head.repo.full_name == github.repository
+      github.event_name == 'workflow_dispatch' &&
+      (github.repository_id == '1359386446' || github.repository_id == '1462897664') &&
+      github.repository_owner_id == '12749677' &&
+      github.event.repository.visibility == 'public' &&
+      github.ref == 'refs/heads/main' &&
+      github.ref_protected == true &&
+      github.workflow_ref == format('{0}/.github/workflows/cdx-develop.yml@refs/heads/main', github.repository) &&
+      github.actor_id == '12749677' &&
+      github.actor == 'gachakra' &&
+      github.triggering_actor == 'gachakra' &&
+      github.run_attempt == '1' &&
+      inputs.operation == 'verify-identity'
+    environment: cdx-develop-privileged
     runs-on: ubuntu-latest
     timeout-minutes: 5
 
@@ -122,7 +134,7 @@ jobs:
         uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3
         with:
           client-id: ${{ vars.CDX_DEVELOP_CLIENT_ID }}
-          private-key: ${{ secrets.CDX_DEVELOP_PRIVATE_KEY }}
+          private-key: ${{ secrets.CDX_DEVELOP_PRIVILEGED_PRIVATE_KEY_V1 }}
           owner: ${{ github.repository_owner }}
           repositories: ${{ github.event.repository.name }}
           permission-contents: read
@@ -308,7 +320,21 @@ jobs:
           rm cdx-develop-helper-verification.txt
 
   apply-development:
-    if: github.event_name == 'workflow_dispatch' && inputs.operation == 'development'
+    # Privileged dispatch is deliberately unavailable while private on GitHub Free.
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      (github.repository_id == '1359386446' || github.repository_id == '1462897664') &&
+      github.repository_owner_id == '12749677' &&
+      github.event.repository.visibility == 'public' &&
+      github.ref == 'refs/heads/main' &&
+      github.ref_protected == true &&
+      github.workflow_ref == format('{0}/.github/workflows/cdx-develop.yml@refs/heads/main', github.repository) &&
+      github.actor_id == '12749677' &&
+      github.actor == 'gachakra' &&
+      github.triggering_actor == 'gachakra' &&
+      github.run_attempt == '1' &&
+      inputs.operation == 'development'
+    environment: cdx-develop-privileged
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
@@ -318,7 +344,7 @@ jobs:
         uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3
         with:
           client-id: ${{ vars.CDX_DEVELOP_CLIENT_ID }}
-          private-key: ${{ secrets.CDX_DEVELOP_PRIVATE_KEY }}
+          private-key: ${{ secrets.CDX_DEVELOP_PRIVILEGED_PRIVATE_KEY_V1 }}
           owner: ${{ github.repository_owner }}
           repositories: ${{ github.event.repository.name }}
           permission-contents: write
@@ -732,13 +758,21 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   manage-pull-request:
-    # 未知の operation もこの job へ送り、token 発行前の validation で拒否する。
+    # Privileged dispatch is deliberately unavailable while private on GitHub Free.
     if: >-
       github.event_name == 'workflow_dispatch' &&
-      inputs.operation != 'development' &&
-      inputs.operation != 'comment' &&
-      inputs.operation != 'update-comment' &&
-      inputs.operation != 'delete-comment'
+      (github.repository_id == '1359386446' || github.repository_id == '1462897664') &&
+      github.repository_owner_id == '12749677' &&
+      github.event.repository.visibility == 'public' &&
+      github.ref == 'refs/heads/main' &&
+      github.ref_protected == true &&
+      github.workflow_ref == format('{0}/.github/workflows/cdx-develop.yml@refs/heads/main', github.repository) &&
+      github.actor_id == '12749677' &&
+      github.actor == 'gachakra' &&
+      github.triggering_actor == 'gachakra' &&
+      github.run_attempt == '1' &&
+      (inputs.operation == 'create' || inputs.operation == 'update-title' || inputs.operation == 'update-body' || inputs.operation == 'ready-for-review' || inputs.operation == 'convert-to-draft' || inputs.operation == 'close' || inputs.operation == 'reopen')
+    environment: cdx-develop-privileged
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -805,7 +839,7 @@ jobs:
         uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3
         with:
           client-id: ${{ vars.CDX_DEVELOP_CLIENT_ID }}
-          private-key: ${{ secrets.CDX_DEVELOP_PRIVATE_KEY }}
+          private-key: ${{ secrets.CDX_DEVELOP_PRIVILEGED_PRIVATE_KEY_V1 }}
           owner: ${{ github.repository_owner }}
           repositories: ${{ github.event.repository.name }}
           permission-pull-requests: write
@@ -851,9 +885,21 @@ jobs:
           bash scripts/cdx-develop-pr-apply.sh
 
   post-pr-comment:
+    # Privileged dispatch is deliberately unavailable while private on GitHub Free.
     if: >-
       github.event_name == 'workflow_dispatch' &&
-      (inputs.operation == 'comment' ||
+      (github.repository_id == '1359386446' || github.repository_id == '1462897664') &&
+      github.repository_owner_id == '12749677' &&
+      github.event.repository.visibility == 'public' &&
+      github.ref == 'refs/heads/main' &&
+      github.ref_protected == true &&
+      github.workflow_ref == format('{0}/.github/workflows/cdx-develop.yml@refs/heads/main', github.repository) &&
+      github.actor_id == '12749677' &&
+      github.actor == 'gachakra' &&
+      github.triggering_actor == 'gachakra' &&
+      github.run_attempt == '1' &&
+      (inputs.operation == 'comment' || inputs.operation == 'update-comment' || inputs.operation == 'delete-comment')
+    environment: cdx-develop-privileged
        inputs.operation == 'update-comment' ||
        inputs.operation == 'delete-comment')
     runs-on: ubuntu-latest
@@ -865,7 +911,7 @@ jobs:
         uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3
         with:
           client-id: ${{ vars.CDX_DEVELOP_CLIENT_ID }}
-          private-key: ${{ secrets.CDX_DEVELOP_PRIVATE_KEY }}
+          private-key: ${{ secrets.CDX_DEVELOP_PRIVILEGED_PRIVATE_KEY_V1 }}
           owner: ${{ github.repository_owner }}
           repositories: ${{ github.event.repository.name }}
           permission-pull-requests: write

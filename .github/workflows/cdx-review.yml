@@ -16,6 +16,7 @@ on:
         options:
           - review
           - comment
+          - verify-identity
       review_operation:
         description: Create or update a review
         required: true
@@ -62,10 +63,21 @@ permissions: {}
 
 jobs:
   verify-review-bot:
+    # Privileged dispatch is deliberately unavailable while private on GitHub Free.
     if: >-
-      github.event_name == 'pull_request' &&
-      github.event.pull_request.user.login != 'dependabot[bot]' &&
-      github.event.pull_request.head.repo.full_name == github.repository
+      github.event_name == 'workflow_dispatch' &&
+      (github.repository_id == '1359386446' || github.repository_id == '1462897664') &&
+      github.repository_owner_id == '12749677' &&
+      github.event.repository.visibility == 'public' &&
+      github.ref == 'refs/heads/main' &&
+      github.ref_protected == true &&
+      github.workflow_ref == format('{0}/.github/workflows/cdx-review.yml@refs/heads/main', github.repository) &&
+      github.actor_id == '12749677' &&
+      github.actor == 'gachakra' &&
+      github.triggering_actor == 'gachakra' &&
+      github.run_attempt == '1' &&
+      inputs.surface == 'verify-identity'
+    environment: cdx-review-privileged
     runs-on: ubuntu-latest
     timeout-minutes: 5
 
@@ -75,7 +87,7 @@ jobs:
         uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3
         with:
           client-id: ${{ vars.CDX_REVIEW_CLIENT_ID }}
-          private-key: ${{ secrets.CDX_REVIEW_PRIVATE_KEY }}
+          private-key: ${{ secrets.CDX_REVIEW_PRIVILEGED_PRIVATE_KEY_V1 }}
           owner: ${{ github.repository_owner }}
           repositories: ${{ github.event.repository.name }}
           permission-pull-requests: read
@@ -84,8 +96,10 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.review-token.outputs.token }}
           GH_REPO: ${{ github.repository }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_NUMBER: ${{ inputs.pull_request_number }}
         run: |
+          set -euo pipefail
+          [[ "$PR_NUMBER" =~ ^[1-9][0-9]*$ ]] || exit 64
           gh api "repos/${GH_REPO}/pulls/${PR_NUMBER}" --silent
 
   verify-dispatch-helper:
@@ -228,7 +242,21 @@ jobs:
         run: python3 -m unittest discover -s tests/scripts -p 'test_cdx_review_revision.py'
 
   post-review:
-    if: github.event_name == 'workflow_dispatch' && inputs.surface == 'review'
+    # Privileged dispatch is deliberately unavailable while private on GitHub Free.
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      (github.repository_id == '1359386446' || github.repository_id == '1462897664') &&
+      github.repository_owner_id == '12749677' &&
+      github.event.repository.visibility == 'public' &&
+      github.ref == 'refs/heads/main' &&
+      github.ref_protected == true &&
+      github.workflow_ref == format('{0}/.github/workflows/cdx-review.yml@refs/heads/main', github.repository) &&
+      github.actor_id == '12749677' &&
+      github.actor == 'gachakra' &&
+      github.triggering_actor == 'gachakra' &&
+      github.run_attempt == '1' &&
+      inputs.surface == 'review' && (inputs.review_operation == 'create' || inputs.review_operation == 'update')
+    environment: cdx-review-privileged
     # Compare API requires Contents:read. Only the GITHUB_TOKEN gets this
     # read-only capability; the Reviewer App token remains PR-write-only.
     permissions:
@@ -242,7 +270,7 @@ jobs:
         uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3
         with:
           client-id: ${{ vars.CDX_REVIEW_CLIENT_ID }}
-          private-key: ${{ secrets.CDX_REVIEW_PRIVATE_KEY }}
+          private-key: ${{ secrets.CDX_REVIEW_PRIVILEGED_PRIVATE_KEY_V1 }}
           owner: ${{ github.repository_owner }}
           repositories: ${{ github.event.repository.name }}
           permission-pull-requests: write
@@ -440,7 +468,21 @@ jobs:
 
 
   manage-pr-comment:
-    if: github.event_name == 'workflow_dispatch' && inputs.surface == 'comment'
+    # Privileged dispatch is deliberately unavailable while private on GitHub Free.
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      (github.repository_id == '1359386446' || github.repository_id == '1462897664') &&
+      github.repository_owner_id == '12749677' &&
+      github.event.repository.visibility == 'public' &&
+      github.ref == 'refs/heads/main' &&
+      github.ref_protected == true &&
+      github.workflow_ref == format('{0}/.github/workflows/cdx-review.yml@refs/heads/main', github.repository) &&
+      github.actor_id == '12749677' &&
+      github.actor == 'gachakra' &&
+      github.triggering_actor == 'gachakra' &&
+      github.run_attempt == '1' &&
+      inputs.surface == 'comment' && (inputs.comment_operation == 'create' || inputs.comment_operation == 'update' || inputs.comment_operation == 'delete')
+    environment: cdx-review-privileged
     runs-on: ubuntu-latest
     timeout-minutes: 5
 
@@ -450,7 +492,7 @@ jobs:
         uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3
         with:
           client-id: ${{ vars.CDX_REVIEW_CLIENT_ID }}
-          private-key: ${{ secrets.CDX_REVIEW_PRIVATE_KEY }}
+          private-key: ${{ secrets.CDX_REVIEW_PRIVILEGED_PRIVATE_KEY_V1 }}
           owner: ${{ github.repository_owner }}
           repositories: ${{ github.event.repository.name }}
           permission-pull-requests: write

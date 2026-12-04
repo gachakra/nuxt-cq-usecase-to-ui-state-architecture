@@ -121,8 +121,21 @@ permissions: {}
 
 jobs:
   verify-design-bot:
-    # The Design App is configured after this PR is reviewed.
-    if: github.event_name == 'workflow_dispatch' && inputs.operation == 'verify-identity'
+    # Privileged dispatch is deliberately unavailable while private on GitHub Free.
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      (github.repository_id == '1359386446' || github.repository_id == '1462897664') &&
+      github.repository_owner_id == '12749677' &&
+      github.event.repository.visibility == 'public' &&
+      github.ref == 'refs/heads/main' &&
+      github.ref_protected == true &&
+      github.workflow_ref == format('{0}/.github/workflows/cdx-design.yml@refs/heads/main', github.repository) &&
+      github.actor_id == '12749677' &&
+      github.actor == 'gachakra' &&
+      github.triggering_actor == 'gachakra' &&
+      github.run_attempt == '1' &&
+      inputs.operation == 'verify-identity'
+    environment: cdx-design-privileged
     runs-on: ubuntu-latest
     timeout-minutes: 5
 
@@ -132,7 +145,7 @@ jobs:
         uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3
         with:
           client-id: ${{ vars.CDX_DESIGN_CLIENT_ID }}
-          private-key: ${{ secrets.CDX_DESIGN_PRIVATE_KEY }}
+          private-key: ${{ secrets.CDX_DESIGN_PRIVILEGED_PRIVATE_KEY_V1 }}
           owner: ${{ github.repository_owner }}
           repositories: ${{ github.event.repository.name }}
           permission-contents: read
@@ -319,7 +332,21 @@ jobs:
           rm cdx-design-helper-verification.txt
 
   apply-development:
-    if: github.event_name == 'workflow_dispatch' && inputs.operation == 'development'
+    # Privileged dispatch is deliberately unavailable while private on GitHub Free.
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      (github.repository_id == '1359386446' || github.repository_id == '1462897664') &&
+      github.repository_owner_id == '12749677' &&
+      github.event.repository.visibility == 'public' &&
+      github.ref == 'refs/heads/main' &&
+      github.ref_protected == true &&
+      github.workflow_ref == format('{0}/.github/workflows/cdx-design.yml@refs/heads/main', github.repository) &&
+      github.actor_id == '12749677' &&
+      github.actor == 'gachakra' &&
+      github.triggering_actor == 'gachakra' &&
+      github.run_attempt == '1' &&
+      inputs.operation == 'development'
+    environment: cdx-design-privileged
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
@@ -329,7 +356,7 @@ jobs:
         uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3
         with:
           client-id: ${{ vars.CDX_DESIGN_CLIENT_ID }}
-          private-key: ${{ secrets.CDX_DESIGN_PRIVATE_KEY }}
+          private-key: ${{ secrets.CDX_DESIGN_PRIVILEGED_PRIVATE_KEY_V1 }}
           owner: ${{ github.repository_owner }}
           repositories: ${{ github.event.repository.name }}
           permission-contents: write
@@ -753,16 +780,21 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   manage-pull-request:
-    # 未知の operation もこの job へ送り、token 発行前の validation で拒否する。
+    # Privileged dispatch is deliberately unavailable while private on GitHub Free.
     if: >-
       github.event_name == 'workflow_dispatch' &&
-      inputs.operation != 'development' &&
-      inputs.operation != 'comment' &&
-      inputs.operation != 'update-comment' &&
-      inputs.operation != 'delete-comment' &&
-      inputs.operation != 'review' &&
-      inputs.operation != 'update-review' &&
-      inputs.operation != 'verify-identity'
+      (github.repository_id == '1359386446' || github.repository_id == '1462897664') &&
+      github.repository_owner_id == '12749677' &&
+      github.event.repository.visibility == 'public' &&
+      github.ref == 'refs/heads/main' &&
+      github.ref_protected == true &&
+      github.workflow_ref == format('{0}/.github/workflows/cdx-design.yml@refs/heads/main', github.repository) &&
+      github.actor_id == '12749677' &&
+      github.actor == 'gachakra' &&
+      github.triggering_actor == 'gachakra' &&
+      github.run_attempt == '1' &&
+      (inputs.operation == 'create' || inputs.operation == 'update-title' || inputs.operation == 'update-body' || inputs.operation == 'ready-for-review' || inputs.operation == 'convert-to-draft' || inputs.operation == 'update-branch' || inputs.operation == 'close' || inputs.operation == 'reopen')
+    environment: cdx-design-privileged
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -829,7 +861,7 @@ jobs:
         uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3
         with:
           client-id: ${{ vars.CDX_DESIGN_CLIENT_ID }}
-          private-key: ${{ secrets.CDX_DESIGN_PRIVATE_KEY }}
+          private-key: ${{ secrets.CDX_DESIGN_PRIVILEGED_PRIVATE_KEY_V1 }}
           owner: ${{ github.repository_owner }}
           repositories: ${{ github.event.repository.name }}
           permission-pull-requests: write
@@ -875,9 +907,21 @@ jobs:
           bash scripts/cdx-design-pr-apply.sh
 
   post-design-review:
+    # Privileged dispatch is deliberately unavailable while private on GitHub Free.
     if: >-
       github.event_name == 'workflow_dispatch' &&
+      (github.repository_id == '1359386446' || github.repository_id == '1462897664') &&
+      github.repository_owner_id == '12749677' &&
+      github.event.repository.visibility == 'public' &&
+      github.ref == 'refs/heads/main' &&
+      github.ref_protected == true &&
+      github.workflow_ref == format('{0}/.github/workflows/cdx-design.yml@refs/heads/main', github.repository) &&
+      github.actor_id == '12749677' &&
+      github.actor == 'gachakra' &&
+      github.triggering_actor == 'gachakra' &&
+      github.run_attempt == '1' &&
       (inputs.operation == 'review' || inputs.operation == 'update-review')
+    environment: cdx-design-privileged
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -920,7 +964,7 @@ jobs:
         uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3
         with:
           client-id: ${{ vars.CDX_DESIGN_CLIENT_ID }}
-          private-key: ${{ secrets.CDX_DESIGN_PRIVATE_KEY }}
+          private-key: ${{ secrets.CDX_DESIGN_PRIVILEGED_PRIVATE_KEY_V1 }}
           owner: ${{ github.repository_owner }}
           repositories: ${{ github.event.repository.name }}
           permission-pull-requests: write
@@ -976,9 +1020,21 @@ jobs:
           fi
 
   post-pr-comment:
+    # Privileged dispatch is deliberately unavailable while private on GitHub Free.
     if: >-
       github.event_name == 'workflow_dispatch' &&
-      (inputs.operation == 'comment' ||
+      (github.repository_id == '1359386446' || github.repository_id == '1462897664') &&
+      github.repository_owner_id == '12749677' &&
+      github.event.repository.visibility == 'public' &&
+      github.ref == 'refs/heads/main' &&
+      github.ref_protected == true &&
+      github.workflow_ref == format('{0}/.github/workflows/cdx-design.yml@refs/heads/main', github.repository) &&
+      github.actor_id == '12749677' &&
+      github.actor == 'gachakra' &&
+      github.triggering_actor == 'gachakra' &&
+      github.run_attempt == '1' &&
+      (inputs.operation == 'comment' || inputs.operation == 'update-comment' || inputs.operation == 'delete-comment')
+    environment: cdx-design-privileged
        inputs.operation == 'update-comment' ||
        inputs.operation == 'delete-comment')
     runs-on: ubuntu-latest
@@ -990,7 +1046,7 @@ jobs:
         uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3
         with:
           client-id: ${{ vars.CDX_DESIGN_CLIENT_ID }}
-          private-key: ${{ secrets.CDX_DESIGN_PRIVATE_KEY }}
+          private-key: ${{ secrets.CDX_DESIGN_PRIVILEGED_PRIVATE_KEY_V1 }}
           owner: ${{ github.repository_owner }}
           repositories: ${{ github.event.repository.name }}
           permission-pull-requests: write
