@@ -14,6 +14,8 @@ import argparse
 import os
 from pathlib import Path
 import re
+import random
+import string
 import shutil
 import subprocess
 import sys
@@ -91,11 +93,21 @@ class Scanner:
             raise PublicationBlocked("Unsupported Gitleaks version.")
         self.ignore = Path(directory) / ".gitleaksignore"
         self.ignore.write_bytes(b"")
+        self.self_test()
 
-    def scan(self, data, category):
-        check_text(data)
-        if not data:
-            return
+    def self_test(self):
+        # Version alone is not evidence that this binary and policy detect
+        # credentials. Generate a deterministic, nonexistent credential-shaped
+        # fixture in memory. Never store or print it, or contact its provider.
+        rng = random.Random(173)
+        marker = ("gh" + "p_" + "".join(rng.choices(
+            string.ascii_letters + string.digits, k=36))).encode("ascii")
+        if self.inspect(b"token = " + marker + b"\n") != FINDING_EXIT:
+            raise PublicationBlocked("Scanner detection self-test failed.")
+        if self.inspect(b"ordinary publication self-check\n") != 0:
+            raise PublicationBlocked("Scanner clean-input self-test failed.")
+
+    def inspect(self, data):
         result = subprocess.run(
             [self.executable, "stdin", "--config", str(POLICY),
              "--gitleaks-ignore-path", str(self.ignore),
@@ -107,9 +119,20 @@ class Scanner:
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             timeout=125,
         )
-        if result.returncode == FINDING_EXIT:
+        return result.returncode
+
+    def scan(self, data, category):
+        check_text(data)
+        if not data:
+            return
+        # Default scanner allowlists may intentionally ignore home paths.
+        # This project's publication policy is independent of those defaults.
+        if re.search(rb"/(?:Users|home)/[A-Za-z0-9._-]+/", data):
+            raise PublicationBlocked("Local home path in " + category + ".")
+        code = self.inspect(data)
+        if code == FINDING_EXIT:
             raise PublicationBlocked("Potential sensitive content in " + category + ".")
-        if result.returncode != 0:
+        if code != 0:
             raise PublicationBlocked("Scanner failed while checking " + category + ".")
 
 
@@ -173,8 +196,16 @@ def main():
     parser.add_argument("--patch", type=Path)
     parser.add_argument("--source-sha")
     parser.add_argument("--index", type=Path)
+    parser.add_argument("--self-test", action="store_true", help="Check the local scanner only; never publish.")
     args = parser.parse_args()
     try:
+        if args.self_test:
+            if any((args.patch, args.source_sha, args.index)):
+                raise PublicationBlocked("Self-test is a separate operation.")
+            with tempfile.TemporaryDirectory(prefix="cdx-publication-scan-") as directory:
+                Scanner(directory)
+            print("Publication scanner self-test passed.", file=sys.stderr)
+            return 0
         if any((args.patch, args.source_sha, args.index)) and not all(
                 (args.patch, args.source_sha, args.index)):
             raise PublicationBlocked("Incomplete patch inspection request.")

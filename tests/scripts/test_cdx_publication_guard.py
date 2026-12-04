@@ -102,11 +102,25 @@ class PublicationGuardTests(unittest.TestCase):
     def test_scanner_failure_and_version_mismatch_are_closed(self):
         for extra in ({"TEST_SCANNER_ERROR": "yes"},
                       {"TEST_SCANNER_VERSION": "0.0.0"},
+                      {"TEST_SCANNER_SILENT": "yes"},
                       {"PATH": str(self.directory / "absent")}):
             with self.subTest(extra=extra):
                 result = self.run_guard(patch=False, **extra)
                 self.assertNotEqual(result.returncode, 0)
                 self.assertNotIn(b"synthetic raw scanner diagnostic", result.stderr)
+
+    def test_project_home_path_is_blocked_independently_of_scanner(self):
+        # Construct the synthetic path at runtime so the fixture source is safe.
+        path = b"/" + b"Users/" + b"fixture-owner/" + b"private.txt"
+        result = self.run_guard(patch=False, metadata=path + b"\0")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertNotIn(path, result.stderr)
+        self.assertIn(b"Local home path", result.stderr)
+
+    def test_silent_scanner_fails_even_for_clean_candidate(self):
+        result = self.run_guard(patch=False, TEST_SCANNER_SILENT="yes")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(b"self-test failed", result.stderr)
 
     def test_bad_framing_is_closed(self):
         self.assertNotEqual(self.run_guard(patch=False, metadata=b"unframed").returncode, 0)
