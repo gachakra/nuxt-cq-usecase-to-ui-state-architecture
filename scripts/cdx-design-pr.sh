@@ -148,5 +148,11 @@ fi
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 printf '%s\0' "${workflow_args[@]}" |
   python3 "$script_dir/security/check-publication.py"
-gh "${workflow_args[@]}"
+if gh "${workflow_args[@]}" >/dev/null 2>&1; then
+  :
+else
+  dispatch_status=$?
+  echo 'Workflow dispatch failed.' >&2
+  exit "$dispatch_status"
+fi
 echo "Dispatched CDX Design $operation."

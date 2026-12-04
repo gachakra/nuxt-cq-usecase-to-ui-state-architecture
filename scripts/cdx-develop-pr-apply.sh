@@ -92,7 +92,16 @@ if [[ "${APP_SLUG:-}" != 'gachakra-cdx-develop' ]]; then
 fi
 : "${GH_TOKEN:?Actions GitHub App token is required.}"
 
-summary='{url: .html_url, title: .title, state: .state, draft: .draft, author: .user.login}'
+# Never emit PR title/body or raw API errors into public Actions logs.
+gh() {
+  local response
+  if ! response="$(command gh "$@" 2>/dev/null)"; then
+    echo 'GitHub pull request operation failed.' >&2
+    return 65
+  fi
+  printf '%s\n' "$response"
+}
+summary='{url: .html_url, state: .state, draft: .draft, author: .user.login}'
 if [[ "$PR_OPERATION" == 'create' ]]; then
   encoded_ref="$(jq -rn --arg ref "$EXPECTED_HEAD_REF" '$ref | @uri')"
   # branch SHA の検証には checkout と同じ job token をこの GET にだけ使う。

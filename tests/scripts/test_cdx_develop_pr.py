@@ -13,7 +13,7 @@ HELPER = REPOSITORY / "scripts/cdx-develop-pr.sh"
 APPLY = REPOSITORY / "scripts/cdx-develop-pr-apply.sh"
 OPERATIONS = ("create", "update-title", "update-body", "ready-for-review", "convert-to-draft", "close", "reopen")
 SHA = "a" * 40
-SUMMARY = "{url: .html_url, title: .title, state: .state, draft: .draft, author: .user.login}"
+SUMMARY = "{url: .html_url, state: .state, draft: .draft, author: .user.login}"
 FAKE_GH = '''#!/usr/bin/env python3
 import json
 import os

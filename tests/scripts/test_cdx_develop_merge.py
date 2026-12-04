@@ -46,6 +46,14 @@ class MainMergePublicationTest(unittest.TestCase):
         shutil.copyfile(ROOT / 'tests/scripts/fixtures/fake_gitleaks.py', scanner)
         scanner.chmod(0o755)
         self.env['PATH'] = str(self.directory) + os.pathsep + self.env['PATH']
+        event = self.directory / 'event.json'
+        event.write_text(json.dumps({'inputs': {
+            'commit_message': 'Merge latest main',
+            'pull_request_title': '',
+            'patch_gzip_base64': 'fixture',
+            'patch_sha256': 'a' * 64,
+        }}))
+        self.env['GITHUB_EVENT_PATH'] = str(event)
         self.git(self.directory, 'init', '--bare', '--initial-branch=main', str(self.origin))
         self.git(self.directory, 'init', '--initial-branch=main', str(self.task))
         (self.task / 'base.txt').write_text('base\n')

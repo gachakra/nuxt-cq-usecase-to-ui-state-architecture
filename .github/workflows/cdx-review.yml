@@ -243,11 +243,31 @@ jobs:
 
       - name: Validate review operation
         env:
-          REVIEW_BODY: ${{ inputs.review_body }}
           REVIEW_OPERATION: ${{ inputs.review_operation }}
           REVIEW_ID: ${{ inputs.review_id }}
           REVIEWED_SHA: ${{ inputs.reviewed_sha }}
         run: |
+          set -euo pipefail
+          # Actions prints step env values. Read text at execution time instead.
+          read_publication_input() {
+            python3 -c '
+          import json, os, sys
+          try:
+              with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as event:
+                  value = json.load(event)["inputs"].get(sys.argv[1], "")
+              if not isinstance(value, str) or "\0" in value:
+                  raise ValueError
+              # Sentinel preserves trailing newlines through command substitution.
+              sys.stdout.buffer.write(value.encode("utf-8") + b".")
+          except (OSError, ValueError, KeyError, TypeError, AttributeError):
+              sys.exit(65)
+          ' "$1" 2>/dev/null
+          }
+          if ! REVIEW_BODY="$(read_publication_input review_body)"; then
+            echo 'Unable to read publication input.' >&2
+            exit 65
+          fi
+          REVIEW_BODY="${REVIEW_BODY%.}"
           if [[ -z "${REVIEW_BODY//[[:space:]]/}" ]]; then
             echo "review_body must not be empty for review operations." >&2
             exit 64
@@ -288,9 +308,38 @@ jobs:
           COMPARE_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           PR_NUMBER: ${{ inputs.pull_request_number }}
-          REVIEW_BODY: ${{ inputs.review_body }}
           REVIEWED_SHA: ${{ inputs.reviewed_sha }}
         run: |
+          set -euo pipefail
+          # Actions prints step env values. Read text at execution time instead.
+          read_publication_input() {
+            python3 -c '
+          import json, os, sys
+          try:
+              with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as event:
+                  value = json.load(event)["inputs"].get(sys.argv[1], "")
+              if not isinstance(value, str) or "\0" in value:
+                  raise ValueError
+              # Sentinel preserves trailing newlines through command substitution.
+              sys.stdout.buffer.write(value.encode("utf-8") + b".")
+          except (OSError, ValueError, KeyError, TypeError, AttributeError):
+              sys.exit(65)
+          ' "$1" 2>/dev/null
+          }
+          if ! REVIEW_BODY="$(read_publication_input review_body)"; then
+            echo 'Unable to read publication input.' >&2
+            exit 65
+          fi
+          REVIEW_BODY="${REVIEW_BODY%.}"
+          # Keep API diagnostics and failed responses out of public logs.
+          gh() {
+            local response
+            if ! response="$(command gh "$@" 2>/dev/null)"; then
+              echo 'GitHub operation failed.' >&2
+              return 65
+            fi
+            printf '%s\n' "$response"
+          }
           # Caller and direct workflow_dispatch inputs accept uppercase SHA.
           REVIEWED_SHA="$(printf '%s' "$REVIEWED_SHA" | tr 'A-F' 'a-f')"
           # The review belongs to the examined revision, not a moving HEAD.
@@ -318,7 +367,8 @@ jobs:
             "repos/${GH_REPO}/pulls/${PR_NUMBER}/reviews" \
             --raw-field event='COMMENT' \
             --raw-field "commit_id=${REVIEWED_SHA}" \
-            --raw-field body="${scope_note}"$'\n\n'"${REVIEW_BODY}"
+            --raw-field body="${scope_note}"
+\n\n'"${REVIEW_BODY}" --silent
 
       - name: Verify review ownership
         if: inputs.review_operation == 'update'
@@ -347,12 +397,41 @@ jobs:
           GH_REPO: ${{ github.repository }}
           PR_NUMBER: ${{ inputs.pull_request_number }}
           REVIEW_ID: ${{ inputs.review_id }}
-          REVIEW_BODY: ${{ inputs.review_body }}
         run: |
+          set -euo pipefail
+          # Actions prints step env values. Read text at execution time instead.
+          read_publication_input() {
+            python3 -c '
+          import json, os, sys
+          try:
+              with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as event:
+                  value = json.load(event)["inputs"].get(sys.argv[1], "")
+              if not isinstance(value, str) or "\0" in value:
+                  raise ValueError
+              # Sentinel preserves trailing newlines through command substitution.
+              sys.stdout.buffer.write(value.encode("utf-8") + b".")
+          except (OSError, ValueError, KeyError, TypeError, AttributeError):
+              sys.exit(65)
+          ' "$1" 2>/dev/null
+          }
+          if ! REVIEW_BODY="$(read_publication_input review_body)"; then
+            echo 'Unable to read publication input.' >&2
+            exit 65
+          fi
+          REVIEW_BODY="${REVIEW_BODY%.}"
+          # Keep API diagnostics and failed responses out of public logs.
+          gh() {
+            local response
+            if ! response="$(command gh "$@" 2>/dev/null)"; then
+              echo 'GitHub operation failed.' >&2
+              return 65
+            fi
+            printf '%s\n' "$response"
+          }
           gh api \
             --method PUT \
             "repos/${GH_REPO}/pulls/${PR_NUMBER}/reviews/${REVIEW_ID}" \
-            --raw-field body="$REVIEW_BODY"
+            --raw-field body="$REVIEW_BODY" --silent
 
 
   manage-pr-comment:
@@ -372,7 +451,6 @@ jobs:
       - name: Create or update review Bot conversation comment
         env:
           APP_SLUG: ${{ steps.review-token.outputs.app-slug }}
-          COMMENT_BODY: ${{ inputs.comment_body }}
           COMMENT_ID: ${{ inputs.comment_id }}
           COMMENT_OPERATION: ${{ inputs.comment_operation }}
           GH_REPO: ${{ github.repository }}
@@ -380,6 +458,35 @@ jobs:
           PR_NUMBER: ${{ inputs.pull_request_number }}
         run: |
           set -euo pipefail
+          # Actions prints step env values. Read text at execution time instead.
+          read_publication_input() {
+            python3 -c '
+          import json, os, sys
+          try:
+              with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as event:
+                  value = json.load(event)["inputs"].get(sys.argv[1], "")
+              if not isinstance(value, str) or "\0" in value:
+                  raise ValueError
+              # Sentinel preserves trailing newlines through command substitution.
+              sys.stdout.buffer.write(value.encode("utf-8") + b".")
+          except (OSError, ValueError, KeyError, TypeError, AttributeError):
+              sys.exit(65)
+          ' "$1" 2>/dev/null
+          }
+          if ! COMMENT_BODY="$(read_publication_input comment_body)"; then
+            echo 'Unable to read publication input.' >&2
+            exit 65
+          fi
+          COMMENT_BODY="${COMMENT_BODY%.}"
+          # Keep API diagnostics and failed responses out of public logs.
+          gh() {
+            local response
+            if ! response="$(command gh "$@" 2>/dev/null)"; then
+              echo 'GitHub operation failed.' >&2
+              return 65
+            fi
+            printf '%s\n' "$response"
+          }
 
           if [[ "$APP_SLUG" != 'gachakra-cdx-review' ]]; then
             echo "Unexpected GitHub App slug: $APP_SLUG" >&2

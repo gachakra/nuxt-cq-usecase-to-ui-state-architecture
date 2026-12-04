@@ -82,6 +82,8 @@ class ReviewRevisionTests(unittest.TestCase):
             gh.chmod(0o755)
             capture = tmp / "capture.json"
             calls = tmp / "gh-calls.jsonl"
+            event = tmp / "event.json"
+            event.write_text(json.dumps({"inputs": {"review_body": "Independent review details"}}))
             environment = dict(
                 os.environ,
                 PATH=f"{directory}:{os.environ['PATH']}",
@@ -89,6 +91,7 @@ class ReviewRevisionTests(unittest.TestCase):
                 COMPARE_TOKEN="read-only-contents-test-token",
                 FAKE_APP_TOKEN="review-app-test-token",
                 GH_REPO="test/project",
+                GITHUB_EVENT_PATH=str(event),
                 PR_NUMBER="10",
                 REVIEW_BODY="Independent review details",
                 REVIEWED_SHA=reviewed,

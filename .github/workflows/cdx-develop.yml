@@ -328,15 +328,38 @@ jobs:
           APP_SLUG: ${{ steps.develop-token.outputs.app-slug }}
           BASE_BRANCH: ${{ inputs.base_branch }}
           BRANCH_NAME: ${{ inputs.branch_name }}
-          COMMIT_MESSAGE: ${{ inputs.commit_message }}
           CREATE_PULL_REQUEST: ${{ inputs.create_pull_request }}
           GH_TOKEN: ${{ steps.develop-token.outputs.token }}
-          PR_TITLE: ${{ inputs.pull_request_title }}
           SOURCE_SHA: ${{ inputs.source_sha }}
           MERGE_MAIN_SHA: ${{ inputs.merge_main_sha }}
           EXPECTED_TREE_SHA: ${{ inputs.expected_tree_sha }}
         run: |
           set -euo pipefail
+          # Actions prints step env values. Read text at execution time instead.
+          read_publication_input() {
+            python3 -c '
+          import json, os, sys
+          try:
+              with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as event:
+                  value = json.load(event)["inputs"].get(sys.argv[1], "")
+              if not isinstance(value, str) or "\0" in value:
+                  raise ValueError
+              # Sentinel preserves trailing newlines through command substitution.
+              sys.stdout.buffer.write(value.encode("utf-8") + b".")
+          except (OSError, ValueError, KeyError, TypeError, AttributeError):
+              sys.exit(65)
+          ' "$1" 2>/dev/null
+          }
+          if ! COMMIT_MESSAGE="$(read_publication_input commit_message)"; then
+            echo 'Unable to read publication input.' >&2
+            exit 65
+          fi
+          COMMIT_MESSAGE="${COMMIT_MESSAGE%.}"
+          if ! PR_TITLE="$(read_publication_input pull_request_title)"; then
+            echo 'Unable to read publication input.' >&2
+            exit 65
+          fi
+          PR_TITLE="${PR_TITLE%.}"
 
           if [[ "$APP_SLUG" != 'gachakra-cdx-develop' ]]; then
             echo "Unexpected GitHub App slug: $APP_SLUG" >&2
@@ -569,13 +592,32 @@ jobs:
         id: commit
         env:
           BRANCH_NAME: ${{ inputs.branch_name }}
-          COMMIT_MESSAGE: ${{ inputs.commit_message }}
           SOURCE_SHA: ${{ inputs.source_sha }}
           MERGE_MAIN_SHA: ${{ inputs.merge_main_sha }}
           EXPECTED_TREE_SHA: ${{ inputs.expected_tree_sha }}
           GH_TOKEN: ${{ steps.develop-token.outputs.token }}
         run: |
           set -euo pipefail
+          # Actions prints step env values. Read text at execution time instead.
+          read_publication_input() {
+            python3 -c '
+          import json, os, sys
+          try:
+              with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as event:
+                  value = json.load(event)["inputs"].get(sys.argv[1], "")
+              if not isinstance(value, str) or "\0" in value:
+                  raise ValueError
+              # Sentinel preserves trailing newlines through command substitution.
+              sys.stdout.buffer.write(value.encode("utf-8") + b".")
+          except (OSError, ValueError, KeyError, TypeError, AttributeError):
+              sys.exit(65)
+          ' "$1" 2>/dev/null
+          }
+          if ! COMMIT_MESSAGE="$(read_publication_input commit_message)"; then
+            echo 'Unable to read publication input.' >&2
+            exit 65
+          fi
+          COMMIT_MESSAGE="${COMMIT_MESSAGE%.}"
 
           gh auth setup-git
 
@@ -592,13 +634,19 @@ jobs:
               echo 'Resolved tree or source changed before merge commit creation.' >&2
               exit 66
             fi
-            merge_commit="$(git commit-tree "$resolved_tree" -p "$SOURCE_SHA" -p "$MERGE_MAIN_SHA" -m "$COMMIT_MESSAGE")"
+            merge_commit="$(git commit-tree "$resolved_tree" -p "$SOURCE_SHA" -p "$MERGE_MAIN_SHA" -m "$COMMIT_MESSAGE" 2>/dev/null)"
             [[ "$(git show -s --format=%P "$merge_commit")" == "$SOURCE_SHA $MERGE_MAIN_SHA" ]]
             git update-ref "refs/heads/${BRANCH_NAME}" "$merge_commit" "$SOURCE_SHA"
           else
-            git commit -m "$COMMIT_MESSAGE"
+            if ! git commit -m "$COMMIT_MESSAGE" >/dev/null 2>&1; then
+              echo 'Git commit failed.' >&2
+              exit 65
+            fi
           fi
-          git push --set-upstream origin "HEAD:${BRANCH_NAME}"
+          if ! git push --set-upstream origin "HEAD:${BRANCH_NAME}" >/dev/null 2>&1; then
+            echo 'Git push failed.' >&2
+            exit 65
+          fi
 
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
@@ -610,10 +658,42 @@ jobs:
           BRANCH_NAME: ${{ inputs.branch_name }}
           GH_TOKEN: ${{ steps.develop-token.outputs.token }}
           GH_REPO: ${{ github.repository }}
-          PR_BODY: ${{ inputs.pull_request_body }}
-          PR_TITLE: ${{ inputs.pull_request_title }}
         run: |
           set -euo pipefail
+          # Actions prints step env values. Read text at execution time instead.
+          read_publication_input() {
+            python3 -c '
+          import json, os, sys
+          try:
+              with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as event:
+                  value = json.load(event)["inputs"].get(sys.argv[1], "")
+              if not isinstance(value, str) or "\0" in value:
+                  raise ValueError
+              # Sentinel preserves trailing newlines through command substitution.
+              sys.stdout.buffer.write(value.encode("utf-8") + b".")
+          except (OSError, ValueError, KeyError, TypeError, AttributeError):
+              sys.exit(65)
+          ' "$1" 2>/dev/null
+          }
+          if ! PR_TITLE="$(read_publication_input pull_request_title)"; then
+            echo 'Unable to read publication input.' >&2
+            exit 65
+          fi
+          PR_TITLE="${PR_TITLE%.}"
+          if ! PR_BODY="$(read_publication_input pull_request_body)"; then
+            echo 'Unable to read publication input.' >&2
+            exit 65
+          fi
+          PR_BODY="${PR_BODY%.}"
+          # Keep API diagnostics and failed responses out of public logs.
+          gh() {
+            local response
+            if ! response="$(command gh "$@" 2>/dev/null)"; then
+              echo 'GitHub operation failed.' >&2
+              return 65
+            fi
+            printf '%s\n' "$response"
+          }
 
           existing_url="$(
             gh pr list               --repo "$GH_REPO"               --state open               --base "$BASE_BRANCH"               --head "$BRANCH_NAME"               --json url               --jq '.[0].url // empty'
@@ -666,7 +746,6 @@ jobs:
       GH_REPO: ${{ github.repository }}
       PR_OPERATION: ${{ inputs.operation }}
       PR_NUMBER: ${{ inputs.pull_request_number }}
-      PR_TITLE: ${{ inputs.pull_request_title }}
       EXPECTED_HEAD_REF: ${{ inputs.expected_head_ref }}
       EXPECTED_HEAD_SHA: ${{ inputs.expected_head_sha }}
       PR_DRAFT: ${{ inputs.pull_request_draft }}
@@ -675,12 +754,11 @@ jobs:
       SOURCE_SHA: ${{ inputs.source_sha }}
       MERGE_MAIN_SHA: ${{ inputs.merge_main_sha }}
       EXPECTED_TREE_SHA: ${{ inputs.expected_tree_sha }}
-      COMMIT_MESSAGE: ${{ inputs.commit_message }}
+      COMMIT_MESSAGE: ${{ inputs.commit_message != '' && 'present' || '' }}
       PATCH_GZIP_BASE64: ${{ (inputs.patch_gzip_base64 != '' || inputs.patch_blob_sha != '' || inputs.patch_sha256 != '') && 'present' || '' }}
       CREATE_PULL_REQUEST: ${{ inputs.create_pull_request }}
-      PR_BODY: ${{ inputs.pull_request_body }}
       COMMENT_PR_NUMBER: ${{ inputs.comment_pull_request_number }}
-      COMMENT_BODY: ${{ inputs.comment_body }}
+      COMMENT_BODY: ${{ inputs.comment_body != '' && 'present' || '' }}
 
     steps:
       - name: Check out workflow implementation
@@ -691,7 +769,35 @@ jobs:
           persist-credentials: false
 
       - name: Validate management inputs before issuing credentials
-        run: bash scripts/cdx-develop-pr-apply.sh --validate-only
+        run: |
+          set -euo pipefail
+          # Actions prints step env values. Read text at execution time instead.
+          read_publication_input() {
+            python3 -c '
+          import json, os, sys
+          try:
+              with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as event:
+                  value = json.load(event)["inputs"].get(sys.argv[1], "")
+              if not isinstance(value, str) or "\0" in value:
+                  raise ValueError
+              # Sentinel preserves trailing newlines through command substitution.
+              sys.stdout.buffer.write(value.encode("utf-8") + b".")
+          except (OSError, ValueError, KeyError, TypeError, AttributeError):
+              sys.exit(65)
+          ' "$1" 2>/dev/null
+          }
+          if ! PR_TITLE="$(read_publication_input pull_request_title)"; then
+            echo 'Unable to read publication input.' >&2
+            exit 65
+          fi
+          PR_TITLE="${PR_TITLE%.}"
+          if ! PR_BODY="$(read_publication_input pull_request_body)"; then
+            echo 'Unable to read publication input.' >&2
+            exit 65
+          fi
+          PR_BODY="${PR_BODY%.}"
+          export PR_TITLE PR_BODY
+          bash scripts/cdx-develop-pr-apply.sh --validate-only
 
       - name: Create Develop GitHub App token for pull request management
         id: develop-token
@@ -711,7 +817,35 @@ jobs:
           # create の branch SHA 検証だけに job の既存 Contents read を使う。
           # PR mutation は上記の App token に限定し、App permission は増やさない。
           BRANCH_READ_TOKEN: ${{ github.token }}
-        run: bash scripts/cdx-develop-pr-apply.sh
+        run: |
+          set -euo pipefail
+          # Actions prints step env values. Read text at execution time instead.
+          read_publication_input() {
+            python3 -c '
+          import json, os, sys
+          try:
+              with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as event:
+                  value = json.load(event)["inputs"].get(sys.argv[1], "")
+              if not isinstance(value, str) or "\0" in value:
+                  raise ValueError
+              # Sentinel preserves trailing newlines through command substitution.
+              sys.stdout.buffer.write(value.encode("utf-8") + b".")
+          except (OSError, ValueError, KeyError, TypeError, AttributeError):
+              sys.exit(65)
+          ' "$1" 2>/dev/null
+          }
+          if ! PR_TITLE="$(read_publication_input pull_request_title)"; then
+            echo 'Unable to read publication input.' >&2
+            exit 65
+          fi
+          PR_TITLE="${PR_TITLE%.}"
+          if ! PR_BODY="$(read_publication_input pull_request_body)"; then
+            echo 'Unable to read publication input.' >&2
+            exit 65
+          fi
+          PR_BODY="${PR_BODY%.}"
+          export PR_TITLE PR_BODY
+          bash scripts/cdx-develop-pr-apply.sh
 
   post-pr-comment:
     if: >-
@@ -735,7 +869,6 @@ jobs:
       - name: Post pull request conversation comment
         env:
           APP_SLUG: ${{ steps.develop-token.outputs.app-slug }}
-          COMMENT_BODY: ${{ inputs.comment_body }}
           COMMENT_ID: ${{ inputs.comment_id }}
           COMMENT_OPERATION: ${{ inputs.operation }}
           GH_REPO: ${{ github.repository }}
@@ -743,6 +876,35 @@ jobs:
           PR_NUMBER: ${{ inputs.comment_pull_request_number }}
         run: |
           set -euo pipefail
+          # Actions prints step env values. Read text at execution time instead.
+          read_publication_input() {
+            python3 -c '
+          import json, os, sys
+          try:
+              with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as event:
+                  value = json.load(event)["inputs"].get(sys.argv[1], "")
+              if not isinstance(value, str) or "\0" in value:
+                  raise ValueError
+              # Sentinel preserves trailing newlines through command substitution.
+              sys.stdout.buffer.write(value.encode("utf-8") + b".")
+          except (OSError, ValueError, KeyError, TypeError, AttributeError):
+              sys.exit(65)
+          ' "$1" 2>/dev/null
+          }
+          if ! COMMENT_BODY="$(read_publication_input comment_body)"; then
+            echo 'Unable to read publication input.' >&2
+            exit 65
+          fi
+          COMMENT_BODY="${COMMENT_BODY%.}"
+          # Keep API diagnostics and failed responses out of public logs.
+          gh() {
+            local response
+            if ! response="$(command gh "$@" 2>/dev/null)"; then
+              echo 'GitHub operation failed.' >&2
+              return 65
+            fi
+            printf '%s\n' "$response"
+          }
 
           if [[ "$APP_SLUG" != 'gachakra-cdx-develop' ]]; then
             echo "Unexpected GitHub App slug: $APP_SLUG" >&2
