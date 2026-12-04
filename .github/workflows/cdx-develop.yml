@@ -119,7 +119,7 @@ jobs:
     steps:
       - name: Create Develop GitHub App token
         id: develop-token
-        uses: actions/create-github-app-token@v3
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3
         with:
           client-id: ${{ vars.CDX_DEVELOP_CLIENT_ID }}
           private-key: ${{ secrets.CDX_DEVELOP_PRIVATE_KEY }}
@@ -155,7 +155,7 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
 
       - name: Verify helper syntax
         run: |
@@ -314,7 +314,7 @@ jobs:
     steps:
       - name: Create Develop GitHub App token
         id: develop-token
-        uses: actions/create-github-app-token@v3
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3
         with:
           client-id: ${{ vars.CDX_DEVELOP_CLIENT_ID }}
           private-key: ${{ secrets.CDX_DEVELOP_PRIVATE_KEY }}
@@ -422,7 +422,7 @@ jobs:
           gh api "/users/${APP_SLUG}[bot]" --silent
 
       - name: Check out repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           token: ${{ steps.develop-token.outputs.token }}
           fetch-depth: 0
@@ -762,7 +762,7 @@ jobs:
 
     steps:
       - name: Check out workflow implementation
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           # 対象 PR の head code ではなく、dispatch した workflow と同じ revision を実行する。
           ref: ${{ github.workflow_sha }}
@@ -801,7 +801,7 @@ jobs:
 
       - name: Create Develop GitHub App token for pull request management
         id: develop-token
-        uses: actions/create-github-app-token@v3
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3
         with:
           client-id: ${{ vars.CDX_DEVELOP_CLIENT_ID }}
           private-key: ${{ secrets.CDX_DEVELOP_PRIVATE_KEY }}
@@ -859,7 +859,7 @@ jobs:
     steps:
       - name: Create Develop GitHub App token
         id: develop-token
-        uses: actions/create-github-app-token@v3
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3
         with:
           client-id: ${{ vars.CDX_DEVELOP_CLIENT_ID }}
           private-key: ${{ secrets.CDX_DEVELOP_PRIVATE_KEY }}
