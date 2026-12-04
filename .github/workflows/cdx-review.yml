@@ -76,7 +76,9 @@ jobs:
         with:
           client-id: ${{ vars.CDX_REVIEW_CLIENT_ID }}
           private-key: ${{ secrets.CDX_REVIEW_PRIVATE_KEY }}
-          permission-pull-requests: write
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-pull-requests: read
 
       - name: Verify review bot can access pull request
         env:
@@ -98,6 +100,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
 
       - name: Verify helper syntax
         run: |
@@ -239,6 +243,8 @@ jobs:
         with:
           client-id: ${{ vars.CDX_REVIEW_CLIENT_ID }}
           private-key: ${{ secrets.CDX_REVIEW_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
           permission-pull-requests: write
 
       - name: Validate review operation
@@ -446,6 +452,8 @@ jobs:
         with:
           client-id: ${{ vars.CDX_REVIEW_CLIENT_ID }}
           private-key: ${{ secrets.CDX_REVIEW_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
           permission-pull-requests: write
 
       - name: Create or update review Bot conversation comment

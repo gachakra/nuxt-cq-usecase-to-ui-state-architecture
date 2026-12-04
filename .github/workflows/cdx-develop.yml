@@ -123,10 +123,9 @@ jobs:
         with:
           client-id: ${{ vars.CDX_DEVELOP_CLIENT_ID }}
           private-key: ${{ secrets.CDX_DEVELOP_PRIVATE_KEY }}
-          permission-contents: write
-          permission-issues: write
-          permission-pull-requests: write
-          permission-workflows: write
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: read
 
       - name: Verify Develop Bot identity and repository access
         env:
@@ -156,6 +155,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
 
       - name: Verify helper syntax
         run: |
@@ -318,10 +319,10 @@ jobs:
         with:
           client-id: ${{ vars.CDX_DEVELOP_CLIENT_ID }}
           private-key: ${{ secrets.CDX_DEVELOP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
           permission-contents: write
-          permission-issues: write
-          permission-pull-requests: write
-          permission-workflows: write
+          permission-pull-requests: ${{ inputs.create_pull_request && 'write' || '' }}
 
       - name: Validate inputs and Develop Bot identity
         env:
@@ -805,6 +806,8 @@ jobs:
         with:
           client-id: ${{ vars.CDX_DEVELOP_CLIENT_ID }}
           private-key: ${{ secrets.CDX_DEVELOP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
           permission-pull-requests: write
           # create の refs 参照には read、他 author の Ready / Draft 変更には write が必要。
           # 既存 App permission 内で operation ごとに絞り、他の管理操作には付与しない。
@@ -863,7 +866,8 @@ jobs:
         with:
           client-id: ${{ vars.CDX_DEVELOP_CLIENT_ID }}
           private-key: ${{ secrets.CDX_DEVELOP_PRIVATE_KEY }}
-          permission-issues: write
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
           permission-pull-requests: write
 
       - name: Post pull request conversation comment
