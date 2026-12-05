@@ -1,4 +1,5 @@
 """Every metadata-only helper must inspect its exact dispatch arguments."""
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -6,6 +7,8 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+import sys
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 SHA = "a" * 40
@@ -149,9 +152,13 @@ class MetadataPublicationTests(unittest.TestCase):
         # Only synthetic, non-secret files. A benign body in a prohibited
         # file must still be refused, including through an innocent alias.
         for helper in ("cdx-develop-pr.sh", "cdx-design-pr.sh"):
-            for name in (".env", ".env.sample", ".env.template", "fixture.pem"):
+            for name in (".env", ".env.sample", ".env.template", "fixture.pem",
+                         ".git-credentials", ".aws/credentials",
+                         ".config/git/credentials", ".netrc", ".docker/config.json",
+                         ".config/gh/hosts.yml", ".kube/config"):
                 with self.subTest(helper=helper, name=name):
                     target = self.directory / name
+                    target.parent.mkdir(parents=True, exist_ok=True)
                     target.write_text("ordinary synthetic body\n")
                     alias = self.directory / "alias.txt"
                     alias.symlink_to(target)
@@ -173,6 +180,38 @@ class MetadataPublicationTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn("pull_request_body=PUBLIC_SETTING=example\n", calls[-1])
             target.unlink()
+
+    def test_body_reader_rejects_standard_stores_before_open(self):
+        # Verify the real reader does not invoke os.open at all for these
+        # synthetic paths. No actual credential stores are accessed.
+        security = ROOT / "scripts/security"
+        spec = importlib.util.spec_from_file_location(
+            "publication_text_fixture", security / "read-publication-text.py")
+        reader = importlib.util.module_from_spec(spec)
+        with patch.object(sys, "path", [str(security), *sys.path]):
+            spec.loader.exec_module(reader)
+        for name in (".git-credentials", ".aws/credentials",
+                     ".config/git/credentials", ".netrc", ".pypirc",
+                     ".docker/config.json", ".config/gh/hosts.yml",
+                     ".config/gcloud/application_default_credentials.json",
+                     ".config/gcloud/credentials.db",
+                     ".config/gcloud/access_tokens.db", ".kube/config"):
+            target = self.directory / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text("synthetic body\n")
+            alias = self.directory / "fixture-alias.txt"
+            alias.symlink_to(target)
+            for source in (target, alias):
+                with self.subTest(name=name, alias=source == alias):
+                    with patch.object(reader.os, "open") as opened:
+                        with self.assertRaises(reader.PublicationBlocked):
+                            reader.read_body_file(str(source))
+                        opened.assert_not_called()
+            alias.unlink()
+            target.unlink()
+        ordinary = self.directory / "credentials.ts"
+        ordinary.write_text("export const publicSetting = true\n")
+        self.assertEqual(reader.read_body_file(str(ordinary)), ordinary.read_bytes())
 
     def test_invalid_ref_diagnostic_does_not_repeat_input(self):
         marker = "fixture invalid ref"

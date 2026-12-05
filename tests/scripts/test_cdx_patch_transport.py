@@ -582,6 +582,41 @@ class PatchTransportTest(unittest.TestCase):
             self.assertEqual(self.commands(), [["auth", "status"]])
             self.assert_blob_absent(content)
 
+    def test_standard_credential_stores_are_refused_before_staging(self):
+        real_git = shutil.which("git")
+        wrapper = self.directory / "git"
+        marker = self.directory / "staging-called"
+        wrapper.write_text(
+            '#!/bin/sh\n'
+            'if [ "$1" = update-index ]; then\n'
+            '  touch "$TEST_ADD_MARKER"\n'
+            'fi\n'
+            'exec "$TEST_REAL_GIT" "$@"\n'
+        )
+        wrapper.chmod(0o755)
+        self.edit()
+        for name in (".git-credentials", ".aws/credentials", ".config/git/credentials",
+                     ".netrc", ".docker/config.json", ".config/gh/hosts.yml",
+                     ".config/gcloud/application_default_credentials.json",
+                     ".kube/config"):
+            path = self.repository / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            data = b"ordinary synthetic store content\n"
+            path.write_bytes(data)
+            for role in ROLES:
+                for scope in (("--all-changes",), ("--path", name)):
+                    with self.subTest(role=role, name=name, scope=scope):
+                        self.calls.unlink(missing_ok=True)
+                        result = self.invoke(role, scope=scope, extra={
+                            "TEST_REAL_GIT": real_git, "TEST_ADD_MARKER": str(marker)})
+                        self.assertNotEqual(result.returncode, 0)
+                        self.assertIn("Credential-bearing path", result.stderr)
+                        self.assertNotIn(name, result.stderr)
+                        self.assertFalse(marker.exists())
+                        self.assertEqual(self.commands(), [["auth", "status"]])
+                        self.assert_blob_absent(data)
+            path.unlink()
+
     def test_sparse_checkout_and_skip_worktree_are_refused_before_snapshot(self):
         nested = self.repository / "nested"
         nested.mkdir()

@@ -133,9 +133,13 @@ class PublicationGuardTests(unittest.TestCase):
 
     def test_opaque_and_credential_paths_are_held(self):
         for filename, data in (("opaque.bin", b"\x00\xff"),
-                               (".env", b"example=value\n")):
+                               (".env", b"example=value\n"),
+                               (".git-credentials", b"synthetic store\n"),
+                               (".aws/credentials", b"synthetic store\n"),
+                               (".config/git/credentials", b"synthetic store\n")):
             with self.subTest(filename=filename):
                 path = self.repo / filename
+                path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(data)
                 self.freeze()
                 self.assertNotEqual(self.run_guard().returncode, 0)
