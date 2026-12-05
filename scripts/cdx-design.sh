@@ -266,6 +266,7 @@ workflow_args=(
   -f "branch_name=${branch_name}"
   -f "base_branch=${base_branch}"
   -f "source_sha=${source_sha}"
+  -f "expected_tree_sha=${frozen_tree}"
   -f "commit_message=${commit_message}"
   -f "create_pull_request=${create_pull_request}"
 )
@@ -273,7 +274,6 @@ workflow_args=(
 if [[ -n "$merge_main_sha" ]]; then
   workflow_args+=(
     -f "merge_main_sha=${merge_main_sha}"
-    -f "expected_tree_sha=${frozen_tree}"
   )
 fi
 
@@ -291,7 +291,7 @@ compressed_patch="$publication_dir/patch.gz"
 patch_sha256="$(
   printf '%s\0' "${workflow_args[@]}" |
     python3 "$script_dir/security/check-publication.py" \
-      --patch "$temporary_patch_file" --source-sha "$source_sha" --index "$temporary_index" \
+      --patch "$temporary_patch_file" --source-sha "$source_sha" --index "$temporary_index" --expected-tree-sha "$frozen_tree" \
       --compressed-output "$compressed_patch"
 )"
 if [[ ! "$patch_sha256" =~ ^[0-9a-f]{64}$ || ! -s "$compressed_patch" ]]; then

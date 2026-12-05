@@ -121,7 +121,7 @@ class PatchTransportTest(unittest.TestCase):
         (self.transport_scripts / "security/check-publication.py").write_text(
             "import sys,argparse,gzip,hashlib,pathlib\n"
             "p=argparse.ArgumentParser()\n"
-            "for key in ('patch','source-sha','index','compressed-output'): p.add_argument('--'+key)\n"
+            "for key in ('patch','source-sha','index','compressed-output','expected-tree-sha'): p.add_argument('--'+key)\n"
             "a=p.parse_args();sys.stdin.buffer.read()\n"
             "data=pathlib.Path(a.patch).read_bytes()\n"
             "pathlib.Path(a.compressed_output).write_bytes(gzip.compress(data,mtime=0))\n"
@@ -167,18 +167,20 @@ class PatchTransportTest(unittest.TestCase):
         else:
             (self.repository / "note.txt").write_text("small change\n")
 
-    def patch_event(self, patch, mode, digest=None):
+    def patch_event(self, patch, mode, digest=None, tree=None):
         event = self.directory / "event.json"
         event.write_text(json.dumps({"inputs": {
             "patch_gzip_base64": base64.b64encode(gzip.compress(patch)).decode()
             if mode == "inline" else "",
             "patch_blob_sha": BLOB_SHA if mode == "blob" else "",
             "patch_sha256": digest if digest is not None else hashlib.sha256(patch).hexdigest(),
+            "expected_tree_sha": self.pending_tree if tree is None else tree,
         }}))
         return {**self.environment, "GITHUB_EVENT_PATH": str(event)}
 
     def pending_patch(self):
         self.run_git("add", "-A")
+        self.pending_tree = self.run_git("write-tree")
         patch = subprocess.check_output(["git", "diff", "--cached", "--binary", "HEAD"],
                                         cwd=self.repository)
         self.run_git("reset", "--hard", "HEAD")
@@ -276,6 +278,9 @@ class PatchTransportTest(unittest.TestCase):
                 self.assertEqual(calls[0], ["auth", "status"])
                 dispatch = calls[-1]
                 self.assertIn("patch_gzip_base64=<data>", dispatch)
+                self.run_git("add", "note.txt")
+                self.assertIn("expected_tree_sha=" + self.run_git("write-tree"), dispatch)
+                self.run_git("reset", "HEAD", "--", "note.txt")
                 self.assertFalse(any(x.startswith("patch_blob_sha=") for x in dispatch))
                 self.assertNotIn("api", dispatch)
                 (self.repository / "note.txt").unlink()
@@ -423,6 +428,7 @@ class PatchTransportTest(unittest.TestCase):
                     self.assertEqual(result.returncode, 0, result.stderr)
                     self.assertEqual((self.repository / "note.txt").read_text(), "small change\n")
                     self.assertIn("note.txt", self.run_git("diff", "--cached", "--name-only"))
+                    self.assertEqual(self.run_git("write-tree"), self.pending_tree)
                     reads = [c for c in self.commands() if c[:3] == ["api", "--method", "GET"]]
                     self.assertEqual(len(reads), 1 if mode == "blob" else 0)
                     self.run_git("reset", "--hard", "HEAD")
@@ -450,6 +456,7 @@ class PatchTransportTest(unittest.TestCase):
                 # The terminal blank line after the binary patch must survive intact.
                 self.assertEqual(stored_patch, original_patch)
                 self.assertIn("patch_sha256=" + hashlib.sha256(stored_patch).hexdigest(), actions[-1])
+                self.assertIn("expected_tree_sha=" + self.pending_tree, actions[-1])
                 self.assertTrue(stored_patch.endswith(b"\n\n"))
 
                 # Actions checks out SOURCE_SHA without the local untracked
@@ -678,6 +685,42 @@ class PatchTransportTest(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0)
                 self.assertEqual(self.commands(), [["auth", "status"]])
                 self.assertNotIn("synthetic raw scanner diagnostic", result.stderr)
+
+    def test_workflow_applies_exact_tree_despite_runner_ignore_rules(self):
+        for role in ROLES:
+            for mode in ("inline", "blob"):
+                with self.subTest(role=role, mode=mode):
+                    self.edit()
+                    (self.repository / "original.txt").write_text("modified\n")
+                    patch = self.pending_patch()
+                    self.blob.write_bytes(gzip.compress(patch))
+                    (self.repository / ".git/info/exclude").write_text("note.txt\n")
+                    env = self.patch_event(patch, mode)
+                    result = subprocess.run(["bash", "-c", apply_step(role)],
+                                            cwd=self.repository, env=env,
+                                            capture_output=True, text=True)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(self.run_git("write-tree"), self.pending_tree)
+                    self.assertIn("note.txt", self.run_git("diff", "--cached", "--name-only"))
+                    self.run_git("reset", "--hard", "HEAD")
+                    (self.repository / ".git/info/exclude").write_text("")
+
+    def test_workflow_rejects_mismatched_tree_even_with_valid_patch_digest(self):
+        for role in ROLES:
+            for mode in ("inline", "blob"):
+                with self.subTest(role=role, mode=mode):
+                    self.edit()
+                    patch = self.pending_patch()
+                    self.blob.write_bytes(gzip.compress(patch))
+                    env = self.patch_event(patch, mode, tree="a" * 40)
+                    result = subprocess.run(["bash", "-c", apply_step(role)],
+                                            cwd=self.repository, env=env,
+                                            capture_output=True, text=True)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn("Applied tree does not match", result.stderr)
+                    self.assertEqual(self.run_git("rev-parse", "HEAD"),
+                                     self.run_git("rev-parse", "main"))
+                    self.run_git("reset", "--hard", "HEAD")
 
     def test_workflow_rejects_wrong_digest_before_git_apply(self):
         for role in ROLES:

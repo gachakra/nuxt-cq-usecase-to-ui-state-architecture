@@ -51,14 +51,16 @@ class PublicationGuardTests(unittest.TestCase):
     def freeze(self):
         self.git("read-tree", self.source, index=True)
         self.git("add", "-A", index=True)
+        self.expected_tree = self.git("write-tree", index=True).decode().strip()
         self.patch.write_bytes(self.git("diff", "--cached", "--binary",
                                        self.source, "--", index=True))
 
-    def run_guard(self, patch=True, metadata=b"commit message\0", compressed=None, **extra):
+    def run_guard(self, patch=True, metadata=b"commit message\0", compressed=None, expected_tree=None, **extra):
         args = [sys.executable, str(self.guard)]
         if patch:
             args += ["--patch", str(self.patch), "--source-sha", self.source,
-                     "--index", str(self.index)]
+                     "--index", str(self.index), "--expected-tree-sha",
+                     self.expected_tree if expected_tree is None else expected_tree]
         if compressed is not None:
             args += ["--compressed-output", str(compressed)]
         return subprocess.run(args, cwd=self.repo, env=dict(self.env, **extra),
@@ -104,6 +106,15 @@ class PublicationGuardTests(unittest.TestCase):
         self.assertIn(b"Patch does not match the frozen publication tree", result.stderr)
         self.assertFalse(output.exists())
         self.assertNotIn(b"original patch content", result.stderr)
+
+    def test_expected_tree_must_match_guard_inspected_tree(self):
+        (self.repo / "note.txt").write_text("clean content\n")
+        self.freeze()
+        output = self.directory / "sealed.gz"
+        result = self.run_guard(compressed=output, expected_tree="a" * 40)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(b"Inspected tree does not match", result.stderr)
+        self.assertFalse(output.exists())
 
     def test_deleted_context_is_still_inspected(self):
         path = self.repo / "old.txt"
