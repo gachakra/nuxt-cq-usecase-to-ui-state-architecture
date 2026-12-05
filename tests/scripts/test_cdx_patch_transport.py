@@ -610,7 +610,10 @@ class PatchTransportTest(unittest.TestCase):
                         result = self.invoke(role, scope=scope, extra={
                             "TEST_REAL_GIT": real_git, "TEST_ADD_MARKER": str(marker)})
                         self.assertNotEqual(result.returncode, 0)
-                        self.assertIn("Credential-bearing path", result.stderr)
+                        expected = ("Credential-bearing or opaque path"
+                                    if name in (".git-credentials", ".netrc")
+                                    else "Credential-bearing path")
+                        self.assertIn(expected, result.stderr)
                         self.assertNotIn(name, result.stderr)
                         self.assertFalse(marker.exists())
                         self.assertEqual(self.commands(), [["auth", "status"]])
