@@ -145,7 +145,7 @@ while (( $# > 0 )); do
       shift 2
       ;;
     *)
-      echo "Unknown argument: $1" >&2
+      echo "Unsupported argument." >&2
       usage >&2
       exit 64
       ;;
@@ -173,14 +173,23 @@ if [[ "$branch_name" == 'main' || "$branch_name" == 'master' ]]; then
   exit 64
 fi
 
-git check-ref-format --branch "$branch_name" >/dev/null
-git check-ref-format --branch "$base_branch" >/dev/null
+if ! git check-ref-format --branch "$branch_name" >/dev/null 2>&1; then
+  echo 'Invalid branch ref.' >&2
+  exit 64
+fi
+if ! git check-ref-format --branch "$base_branch" >/dev/null 2>&1; then
+  echo 'Invalid branch ref.' >&2
+  exit 64
+fi
 # Local defense in depth: refuse before any upload or dispatch.
 if [[ "$workflow_ref" != main ]]; then
   echo 'Privileged publication requires the main workflow ref.' >&2
   exit 64
 fi
-git check-ref-format --branch "$workflow_ref" >/dev/null
+if ! git check-ref-format --branch "$workflow_ref" >/dev/null 2>&1; then
+  echo 'Invalid branch ref.' >&2
+  exit 64
+fi
 
 if [[ -n "$merge_main_sha" && ( "$base_branch" != 'main' || ! "$merge_main_sha" =~ ^[0-9a-f]{40}$ ) ]]; then
   echo '--merge-main-sha requires --base main and a full commit SHA.' >&2

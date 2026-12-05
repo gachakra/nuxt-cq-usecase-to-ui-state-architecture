@@ -36,7 +36,10 @@ if [[ ! "${GH_REPO:-}" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; then
   exit 64
 fi
 if [[ -n "$EXPECTED_HEAD_REF" ]]; then
-  git check-ref-format --branch "$EXPECTED_HEAD_REF" >/dev/null
+  if ! git check-ref-format --branch "$EXPECTED_HEAD_REF" >/dev/null 2>&1; then
+    echo 'Invalid branch ref.' >&2
+    exit 64
+  fi
 fi
 if [[ -n "$EXPECTED_HEAD_SHA" && ! "$EXPECTED_HEAD_SHA" =~ ^[0-9a-fA-F]{40}$ ]]; then
   echo 'expected head SHA must be a full commit SHA.' >&2
@@ -49,7 +52,10 @@ if [[ "$PR_OPERATION" == 'create' ]]; then
     echo 'create requires a task head ref and no existing PR number.' >&2
     exit 64
   fi
-  git check-ref-format --branch "$BASE_BRANCH" >/dev/null
+  if ! git check-ref-format --branch "$BASE_BRANCH" >/dev/null 2>&1; then
+    echo 'Invalid branch ref.' >&2
+    exit 64
+  fi
   if [[ "$BASE_BRANCH" == "$EXPECTED_HEAD_REF" || ! "$PR_DRAFT" =~ ^(true|false)$ ]]; then
     echo 'create requires different head/base refs and a boolean draft flag.' >&2
     exit 64

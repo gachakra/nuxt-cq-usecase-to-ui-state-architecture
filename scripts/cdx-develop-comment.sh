@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 
 set -euo pipefail
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 
 usage() {
   cat <<'EOF'
@@ -77,7 +78,10 @@ if [[ "$workflow_ref" != main ]]; then
   echo 'Privileged publication requires the main workflow ref.' >&2
   exit 64
 fi
-git check-ref-format --branch "$workflow_ref" >/dev/null
+if ! git check-ref-format --branch "$workflow_ref" >/dev/null 2>&1; then
+  echo 'Invalid branch ref.' >&2
+  exit 64
+fi
 
 comment_body=''
 
@@ -89,7 +93,8 @@ if [[ "$operation" == 'delete-comment' ]]; then
 elif (( $# > 0 )); then
   comment_body="$*"
 elif [[ ! -t 0 ]]; then
-  comment_body="$(cat)"
+  comment_body="$(python3 "$script_dir/security/read-publication-text.py")"
+  comment_body="${comment_body%.}"
 else
   usage >&2
   exit 64
@@ -126,7 +131,6 @@ if [[ -n "$comment_id" ]]; then
 fi
 
 # Check the exact outbound fields before any workflow dispatch.
-script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 printf '%s\0' "${workflow_args[@]}" |
   python3 "$script_dir/security/dispatch-metadata.py"
 

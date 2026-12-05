@@ -232,7 +232,7 @@ jobs:
             EXPECTED_PR_NUMBER=43 \
             EXPECTED_REVIEW_ID='' \
             EXPECTED_REVIEWED_SHA=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb \
-            EXPECTED_REVIEW_BODY=$'stdin line 1\nstdin line 2' \
+            EXPECTED_REVIEW_BODY=$'stdin line 1\nstdin line 2\n' \
               bash scripts/cdx-review.sh 43 --reviewed-sha bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 
           EXPECTED_OPERATION=update \

@@ -97,6 +97,64 @@ class MetadataPublicationTests(unittest.TestCase):
                 self.assertEqual(len(calls), 2)
                 self.assertTrue(any(arg.endswith("=" + body) for arg in calls[1]))
 
+    def stdin_cases(self):
+        for helper, arguments in CASES[:5]:
+            yield helper, [value for value in arguments if value != "{body}"]
+        for helper in ("cdx-develop-pr.sh", "cdx-design-pr.sh"):
+            yield helper, ["update-body", "42", "--expected-head-ref", "feature/task",
+                           "--expected-head-sha", SHA]
+
+    def invoke_raw(self, helper, args, data=b""):
+        self.calls.unlink(missing_ok=True)
+        result = subprocess.run(
+            ["bash", str(ROOT / "scripts" / helper), *args],
+            cwd=self.directory, env=self.env, input=data, capture_output=True)
+        calls = ([json.loads(line) for line in self.calls.read_text().splitlines()]
+                 if self.calls.exists() else [])
+        return result, calls
+
+    def test_stdin_preserves_exact_body_for_all_metadata_surfaces(self):
+        body = "日本語 literal $(unchanged)\nline 2.\n\n"
+        for helper, args in self.stdin_cases():
+            with self.subTest(helper=helper):
+                result, calls = self.invoke_raw(helper, args, body.encode("utf-8"))
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(len(calls), 2)
+                self.assertTrue(any(value.endswith("=" + body) for value in calls[-1]))
+
+    def test_invalid_input_bytes_never_authenticate_or_dispatch(self):
+        for helper, args in self.stdin_cases():
+            for data in (b"valid prefix\0unread suffix", b"invalid \xff"):
+                with self.subTest(helper=helper, data_type=type(data).__name__):
+                    result, calls = self.invoke_raw(helper, args, data)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertEqual(calls, [])
+                    self.assertNotIn(data, result.stderr)
+
+    def test_pr_body_file_preserves_trailing_newlines_and_rejects_nul(self):
+        body_file = self.directory / "body.txt"
+        for helper in ("cdx-develop-pr.sh", "cdx-design-pr.sh"):
+            args = ["update-body", "42", "--expected-head-ref", "feature/task",
+                    "--expected-head-sha", SHA, "--body-file", str(body_file)]
+            body_file.write_bytes(b"line.\n\n")
+            result, calls = self.invoke_raw(helper, args)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("pull_request_body=line.\n\n", calls[-1])
+            body_file.write_bytes(b"clean prefix\0unread suffix")
+            result, calls = self.invoke_raw(helper, args)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(calls, [])
+
+    def test_invalid_ref_diagnostic_does_not_repeat_input(self):
+        marker = "fixture invalid ref"
+        for helper in ("cdx-develop-pr.sh", "cdx-design-pr.sh"):
+            result, calls = self.invoke_raw(helper, [
+                "update-title", "42", "--title", "title", "--expected-head-ref", marker,
+                "--expected-head-sha", SHA])
+            self.assertNotEqual(result.returncode, 0)
+            self.assertNotIn(marker.encode(), result.stderr)
+            self.assertEqual(calls, [])
+
     def test_unapproved_origin_never_dispatches(self):
         subprocess.run(["git", "remote", "set-url", "origin",
                         "https://github.com/other/project"], cwd=self.directory, check=True)

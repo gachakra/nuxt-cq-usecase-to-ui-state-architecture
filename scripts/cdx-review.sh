@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 
 set -euo pipefail
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 
 usage() {
   cat <<'EOF'
@@ -63,7 +64,8 @@ fi
 if (( $# > 0 )); then
   review_body="$*"
 elif [[ ! -t 0 ]]; then
-  review_body="$(cat)"
+  review_body="$(python3 "$script_dir/security/read-publication-text.py")"
+  review_body="${review_body%.}"
 else
   usage >&2
   exit 64
@@ -99,7 +101,6 @@ else
 fi
 
 # Check the exact outbound fields before any workflow dispatch.
-script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 printf '%s\0' "${workflow_args[@]}" |
   python3 "$script_dir/security/dispatch-metadata.py"
 

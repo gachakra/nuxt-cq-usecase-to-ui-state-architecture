@@ -220,6 +220,22 @@ class PatchTransportTest(unittest.TestCase):
                 self.assertEqual(result.returncode, 64, result.stderr)
                 self.assertEqual(self.commands(), [])
 
+    def test_invalid_ref_and_unknown_option_diagnostics_are_sanitized(self):
+        marker = "fixture invalid ref"
+        for role in ROLES:
+            for args in ((marker, "message", "--all-changes"),
+                         ("feature/task", "message", "--all-changes", "--base", marker),
+                         ("feature/task", "message", "--all-changes", marker)):
+                with self.subTest(role=role):
+                    self.calls.unlink(missing_ok=True)
+                    result = subprocess.run(
+                        ["bash", str(ROOT / "scripts" / f"cdx-{role}.sh"), *args],
+                        cwd=self.repository, env=self.environment,
+                        capture_output=True, text=True)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertNotIn(marker, result.stderr)
+                    self.assertEqual(self.commands(), [])
+
     def test_scope_is_explicit_and_rejects_ambiguous_paths(self):
         self.edit()
         for scope in ((), ("--path", "."), ("--path", "../outside"),
