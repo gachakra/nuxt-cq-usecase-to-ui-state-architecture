@@ -694,7 +694,7 @@ Pull request review を GitHub へ投稿・編集する場合は、Repository �
 - 複数行の review body は stdin から helper へ渡してよい。
 - Review 編集は `gachakra-cdx-review[bot]` が所有する review に限る。workflow は更新前に owner を検証し、他 identity の review は編集しない。
 - helper が GitHub CLI の未認証・権限不足等で dispatch できない場合、別 identity で直接 review を投稿・編集して迂回しない。失敗理由を報告する。
-- Review State は Reviewer が独立評価に基づき明示選択する。PR 全体の検証が完了した現行 Ready HEAD に対してのみ `APPROVE`（技術的承認）または `REQUEST_CHANGES`（必須修正あり）を使用できる。部分 Scope・未検証変更・旧 SHA は `COMMENT` とする。Conversation Comment を最終 Review の代替にしない。Merge・最終採用は引き続き Owner の責務。詳細は `docs/agent/github-operations.md`。
+- Review State は Reviewer が独立評価に基づき明示選択する。PR 全体の検証が完了した現行 Ready HEAD に対してのみ `APPROVE`（技術的承認）または `REQUEST_CHANGES`（必須修正あり）を使用できる。部分 Scope・未検証変更・旧 SHA は `COMMENT` とする。Conversation Comment を最終 Review の代替にしない。Merge・最終採用は引き続き Owner の責務。詳細は `docs/agent/github-operations.md`。 `APPROVE` を Merge の必須条件・十分条件とせず、`REQUEST_CHANGES` も機械的な Merge Gate としない。Required Approvals は必須にせず Auto-merge は無効。独立 Review と既存の Security / Quality Gate は維持する。
 
 ### Coordinator から委譲された Reviewer の最終レビュー報告
 
