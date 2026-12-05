@@ -94,13 +94,21 @@ jobs:
 
       - name: Verify review bot can access pull request
         env:
+          APP_SLUG: ${{ steps.review-token.outputs.app-slug }}
           GH_TOKEN: ${{ steps.review-token.outputs.token }}
           GH_REPO: ${{ github.repository }}
           PR_NUMBER: ${{ inputs.pull_request_number }}
         run: |
           set -euo pipefail
+          if [[ "$APP_SLUG" != 'gachakra-cdx-review' ]]; then
+            echo 'Unexpected Reviewer GitHub App identity.' >&2
+            exit 65
+          fi
           [[ "$PR_NUMBER" =~ ^[1-9][0-9]*$ ]] || exit 64
-          gh api "repos/${GH_REPO}/pulls/${PR_NUMBER}" --silent
+          if ! gh api "repos/${GH_REPO}/pulls/${PR_NUMBER}" --silent >/dev/null 2>&1; then
+            echo 'Reviewer identity access check failed.' >&2
+            exit 65
+          fi
 
   verify-dispatch-helper:
     if: >-
@@ -281,11 +289,16 @@ jobs:
 
       - name: Validate review operation
         env:
+          APP_SLUG: ${{ steps.review-token.outputs.app-slug }}
           REVIEW_OPERATION: ${{ inputs.review_operation }}
           REVIEW_ID: ${{ inputs.review_id }}
           REVIEWED_SHA: ${{ inputs.reviewed_sha }}
         run: |
           set -euo pipefail
+          if [[ "$APP_SLUG" != 'gachakra-cdx-review' ]]; then
+            echo 'Unexpected Reviewer GitHub App identity.' >&2
+            exit 65
+          fi
           # Actions prints step env values. Read text at execution time instead.
           read_publication_input() {
             python3 -c '
@@ -341,6 +354,7 @@ jobs:
       - name: Create review
         if: inputs.review_operation == 'create'
         env:
+          APP_SLUG: ${{ steps.review-token.outputs.app-slug }}
           GH_TOKEN: ${{ steps.review-token.outputs.token }}
           # Only used for Compare API's read-only commit ancestry check.
           COMPARE_TOKEN: ${{ github.token }}
@@ -349,6 +363,10 @@ jobs:
           REVIEWED_SHA: ${{ inputs.reviewed_sha }}
         run: |
           set -euo pipefail
+          if [[ "$APP_SLUG" != 'gachakra-cdx-review' ]]; then
+            echo 'Unexpected Reviewer GitHub App identity.' >&2
+            exit 65
+          fi
           # Actions prints step env values. Read text at execution time instead.
           read_publication_input() {
             python3 -c '
@@ -410,32 +428,45 @@ jobs:
       - name: Verify review ownership
         if: inputs.review_operation == 'update'
         env:
+          APP_SLUG: ${{ steps.review-token.outputs.app-slug }}
           GH_TOKEN: ${{ steps.review-token.outputs.token }}
           GH_REPO: ${{ github.repository }}
           PR_NUMBER: ${{ inputs.pull_request_number }}
           REVIEW_ID: ${{ inputs.review_id }}
           EXPECTED_LOGIN: gachakra-cdx-review[bot]
         run: |
-          review_login="$(
+          set -euo pipefail
+          if [[ "$APP_SLUG" != 'gachakra-cdx-review' ]]; then
+            echo 'Unexpected Reviewer GitHub App identity.' >&2
+            exit 65
+          fi
+          if ! review_login="$(
             gh api \
               "repos/${GH_REPO}/pulls/${PR_NUMBER}/reviews/${REVIEW_ID}" \
-              --jq '.user.login'
-          )"
-
+              --jq '.user.login' 2>/dev/null
+          )"; then
+            echo 'Review ownership could not be verified.' >&2
+            exit 65
+          fi
           if [[ "$review_login" != "$EXPECTED_LOGIN" ]]; then
-            echo "Refusing to update review #${REVIEW_ID}: owned by ${review_login}, expected ${EXPECTED_LOGIN}." >&2
+            echo 'Refusing to update a review owned by another identity.' >&2
             exit 65
           fi
 
       - name: Update review
         if: inputs.review_operation == 'update'
         env:
+          APP_SLUG: ${{ steps.review-token.outputs.app-slug }}
           GH_TOKEN: ${{ steps.review-token.outputs.token }}
           GH_REPO: ${{ github.repository }}
           PR_NUMBER: ${{ inputs.pull_request_number }}
           REVIEW_ID: ${{ inputs.review_id }}
         run: |
           set -euo pipefail
+          if [[ "$APP_SLUG" != 'gachakra-cdx-review' ]]; then
+            echo 'Unexpected Reviewer GitHub App identity.' >&2
+            exit 65
+          fi
           # Actions prints step env values. Read text at execution time instead.
           read_publication_input() {
             python3 -c '
@@ -542,7 +573,7 @@ jobs:
           }
 
           if [[ "$APP_SLUG" != 'gachakra-cdx-review' ]]; then
-            echo "Unexpected GitHub App slug: $APP_SLUG" >&2
+            echo 'Unexpected Reviewer GitHub App identity.' >&2
             exit 65
           fi
 

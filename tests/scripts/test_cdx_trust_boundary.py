@@ -31,6 +31,33 @@ PRIVILEGED_JOBS = {
 }
 
 
+def token_permissions(role, job):
+    """Exact requested permission set; optional values remain expressions."""
+    if job == "apply-development":
+        return {
+            "permission-contents": "write",
+            "permission-pull-requests": "${{ inputs.create_pull_request && 'write' || '' }}",
+        }
+    if job == "manage-pull-request":
+        write_operations = [
+            "inputs.operation == 'ready-for-review'",
+            "inputs.operation == 'convert-to-draft'",
+        ]
+        if role == "design":
+            write_operations.append("inputs.operation == 'update-branch'")
+        return {
+            "permission-pull-requests": "write",
+            "permission-contents": (
+                "${{ inputs.operation == 'create' && 'read' || ("
+                + " || ".join(write_operations) + ") && 'write' || '' }}"
+            ),
+        }
+    if job.startswith("verify-"):
+        return {"permission-pull-requests" if role == "review"
+                else "permission-contents": "read"}
+    return {"permission-pull-requests": "write"}
+
+
 def parse_workflow(text):
     # Use a real YAML parser without installing a new third-party dependency.
     # We read only jobs; YAML 1.1's interpretation of the key "on" is immaterial.
@@ -68,6 +95,13 @@ class TrustBoundaryTests(unittest.TestCase):
                             token_steps[0]["with"]["private-key"],
                             "${{ secrets.CDX_" + role.upper() + "_PRIVILEGED_PRIVATE_KEY_V1 }}",
                         )
+                        self.assertEqual(token_steps[0]["with"], {
+                            "client-id": "${{ vars.CDX_" + role.upper() + "_CLIENT_ID }}",
+                            "private-key": "${{ secrets.CDX_" + role.upper() + "_PRIVILEGED_PRIVATE_KEY_V1 }}",
+                            "owner": "${{ github.repository_owner }}",
+                            "repositories": "${{ github.event.repository.name }}",
+                            **token_permissions(role, name),
+                        })
                         clauses = (
                             "github.event_name == 'workflow_dispatch'",
                             "(github.repository_id == '1359386446' || github.repository_id == '1462897664')",
