@@ -2,17 +2,19 @@
 
 ## 現行経路
 
+本節の現行契約は [Publication Security](publication-security.md) と併読する。後半の PR #55 等の実測記録は当時の仕様であり、現行の Secret 名・任意 Ref の許可・特権実行の可否を表すものではない。
+
 PR #47 で Developer App の `dev → develop` リネーム互換と独立した Designer App を導入し、PR #55 で Coordinator から役割別に実操作を委譲して検証した。この revision では旧 `.github/workflows/cdx-dev.yml` / `scripts/cdx-dev*.sh`、`CDX_DEV_*` fallback、実操作での旧 slug 受け入れを廃止している。main への反映には最終レビューとユーザーのマージ判断を必要とする。
 
 | 役割 | App / Bot | Workflow / helper | Actions Variable / Secret |
 |---|---|---|---|
-| Developer | `gachakra-cdx-develop[bot]` | `cdx-develop.yml` / `scripts/cdx-develop*.sh` | `CDX_DEVELOP_CLIENT_ID` / `CDX_DEVELOP_PRIVATE_KEY` |
-| Designer | `gachakra-cdx-design[bot]` | `cdx-design.yml` / `scripts/cdx-design*.sh` | `CDX_DESIGN_CLIENT_ID` / `CDX_DESIGN_PRIVATE_KEY` |
-| Reviewer | `gachakra-cdx-review[bot]` | `cdx-review.yml` / `scripts/cdx-review*.sh` | `CDX_REVIEW_CLIENT_ID` / `CDX_REVIEW_PRIVATE_KEY` |
+| Developer | `gachakra-cdx-develop[bot]` | `cdx-develop.yml` / `scripts/cdx-develop*.sh` | `CDX_DEVELOP_CLIENT_ID` / `CDX_DEVELOP_PRIVILEGED_PRIVATE_KEY_V1` |
+| Designer | `gachakra-cdx-design[bot]` | `cdx-design.yml` / `scripts/cdx-design*.sh` | `CDX_DESIGN_CLIENT_ID` / `CDX_DESIGN_PRIVILEGED_PRIVATE_KEY_V1` |
+| Reviewer | `gachakra-cdx-review[bot]` | `cdx-review.yml` / `scripts/cdx-review*.sh` | `CDX_REVIEW_CLIENT_ID` / `CDX_REVIEW_PRIVILEGED_PRIVATE_KEY_V1` |
 
-App は対象 Repository にだけ Install し、Client ID は Actions Variable、PEM は Actions Secret に登録する。Private Key / installation token は Actions 内だけで扱い、Agent の prompt、通常ファイル、コメント、log、artifact へ渡さない。PR #55 の設定確認では登録名だけを参照し、Secret 値は取得していない。
+App Installation の対象は Owner が管理する。Client ID は Actions Variable、PEM は Role 専用の保護 Environment Secret にのみ登録する。Nu / Ne の移行と旧 Key 撤去、保護設定の実効性確認を終えるまで新 Key を登録しない。Private Key / installation token は Actions 内だけで扱い、Agent の prompt、通常ファイル、コメント、log、artifact へ渡さない。PR #55 の設定確認では登録名だけを参照し、Secret 値は取得していない。
 
-既存 Developer App のリネームであり、同じ Client ID / Private Key を新設定名へ登録する手順だった。旧 App を作り直したり、この Cleanup のために App permission を追加したりしない。
+過去の Developer App リネームは、同じ Client ID / Private Key を新設定名へ登録する手順だった。今回の Security 移行は旧 Workflow のアクセスを失効させるため別途 Key 移行を行う。旧 App を作り直したり、この Cleanup のために App permission を追加したりしない。
 
 ## 操作と権限の境界
 
@@ -30,13 +32,13 @@ PR 管理 token は `Pull requests: write` を持ち、既存 App permission の
 
 既存 PR の操作では current Repository、明示 PR number、head / base Repository、expected head ref / SHA を検証する。helper は双方の selector を渡す。Commit / Push は source SHA、target の current head、最新 base との ancestry を検証し、force push しない。最新 main の取込みは `--merge-main-sha`、解決済み tree、順序付き二親を検証する専用経路を使う。
 
-Designer の publication は `.github/`、`.codex/`、`scripts/`、`AGENTS.md`、`docs/agent/` を拒否し、rename 元や削除も検査する。UI / Application の責務分離やレビューをこの guard で代替しない。
+Developer / Designer の特権 Infrastructure の変更は拒否する。Designer の既存 `scripts/` 制限も維持する。rename 元、削除、正当な main 継承を含む詳細は [Publication Security](publication-security.md) に従う。UI / Application の責務分離やレビューをこの guard で代替しない。
 
 ## 大きな差分の Bot 転送
 
 `workflow_dispatch` の inputs は合計65,535文字までであり、単純に helper の文字数閾値を増やすことはできない。Develop / Design の公開 helper は、gzip + Base64 が55,000文字以内かつ PR 本文や JSON エスケープを含む入力全体が安全上限（60,000 UTF-8 bytes）以内の場合、従来どおり Workflow input に渡す。いずれかが超える場合は、認証済みのローカル `gh` が `Contents: write` を使用して**参照を持たない Git Blob**へ圧縮データを保存し、`patch_blob_sha` のみを Dispatch する。両経路は排他的とし、Workflow は GitHub App token で同じ Repository の Blob を読み戻す。Blob 方式でもメタデータだけで安全上限を超える場合は、アップロード前に明示的に拒否する。Git の Binary Patch は一時ファイルにそのまま保存して圧縮し、末尾の空行を含むバイト列を保持する。
 
-大容量 Patch のサイズ計測では gzip + Base64 を外部 Process の argv に載せない。55,000文字超では Inline payload の計測を省略し、55,000文字以内では標準入力で渡して JSON の総量を測る。これにより OS の引数サイズ制限が Blob の閾値回避を妨げない。
+Patch のサイズ計測と最終 dispatch では gzip + Base64 を外部 Process の argv に載せず、JSON 標準入力を用いる。検査済み Patch の SHA-256 を Workflow で照合する。55,000文字超では Inline payload の計測を省略し、55,000文字以内では標準入力で渡して JSON の総量を測る。これにより OS の引数サイズ制限が Blob の閾値回避を妨げない。
 
 Blob は Commit / Branch / PR には直接紐付かず、ユーザー Token による Commit / Push を意味しない。最終的な Git の公開、identity、Branch / SHA / ancestry 検査、Designer の保護パス検査は従来どおり Bot Workflow の責務である。ただし**転送用 Git Blob の作成自体はユーザー認証による GitHub 書き込み**である。ローカル `gh` の Repository Contents write 権限が必要であり、GitHub API に残る未参照 Blob の即時削除や保存期間は保証しない。Secret や個人情報を含む patch は、この方式でも送信してはならない。
 
@@ -44,11 +46,11 @@ Blob は Commit / Branch / PR には直接紐付かず、ユーザー Token に�
 
 ## Workflow revision を選ぶ
 
-未 merge の Workflow は helper の `--ref <BRANCH>` で選ぶ。公開先 Branch や expected head ref / SHA とは別の指定であり、SHA 検証を省略しない。Workflow ref と公開先が同じ場合も、Checkout 済みの local branch が source SHA と一致するときだけ再利用する。
+特権 Workflow は保護された `main` に限定し、Helper の `--ref main` は省略可能。公開先 Branch や expected head ref / SHA とは別の指定であり、未 merge Workflow の検証は Credential-free CI で行う。
 
-Design Review は `scripts/cdx-design-review.sh <PR> --ref <BRANCH>` で COMMENT を投稿できる。省略時は main。`--review-id` による編集と stdin の本文も使用できる。この Review 経路には workflow 側の expected HEAD SHA selector はないため、同一 Branch の書き込みを直列にし、投稿前後の HEAD と実際の review の commit_id を照合する。PR 管理の SHA guard と同じ保証とは扱わない。
+Design Review は `scripts/cdx-design-review.sh <PR> --ref main` で COMMENT を投稿できる。省略時は main。`--review-id` による編集と stdin の本文も使用できる。この Review 経路には workflow 側の expected HEAD SHA selector はないため、同一 Branch の書き込みを直列にし、投稿前後の HEAD と実際の review の commit_id を照合する。PR 管理の SHA guard と同じ保証とは扱わない。
 
-Design の identity-only dispatch は `operation=verify-identity`。Develop にはその dispatch option はなく、PR 起動の `verify-develop-bot` と実際の公開・PR 管理で identity を確認する。
+Develop / Design の identity-only dispatch は `operation=verify-identity`、Review は `surface=verify-identity` と対象 PR number を使用する。通常 PR CI は App Key を使用しない。特権検証は移行後にのみ行う。
 
 ## PR #55 で実際に確認した操作
 

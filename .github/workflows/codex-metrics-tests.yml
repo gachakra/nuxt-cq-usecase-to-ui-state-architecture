@@ -6,6 +6,8 @@ on:
       - 'scripts/codex-metrics.mjs'
       - 'scripts/lib/*.mjs'
       - 'scripts/cdx-*.sh'
+      - 'scripts/security/**'
+      - 'tests/scripts/fixtures/**'
       - 'scripts/cdx-workflow-input-size.mjs'
       - '.github/workflows/cdx-*.yml'
       - '.codex/agents/*.toml'
@@ -26,15 +28,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
       - name: Run collector unit tests
         run: node --test scripts/tests/*.test.mjs
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'
       - name: Run Bot and Designer guard regression tests
