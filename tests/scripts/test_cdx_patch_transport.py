@@ -41,6 +41,8 @@ if args[:2] == ["workflow", "run"]:
     if "patch_gzip_base64" in inputs:
         patch = gzip.decompress(base64.b64decode(inputs["patch_gzip_base64"], validate=True))
         assert hashlib.sha256(patch).hexdigest() == inputs["patch_sha256"]
+        # Private synthetic fixture only. Keep the dispatch log redacted.
+        Path(os.environ["TEST_INLINE_PATCH"]).write_bytes(patch)
     args = args[:5] + [item for key, value in inputs.items()
                       for item in ("-f", key + "=" + value)]
 with open(os.environ["TEST_CALLS"], "a", encoding="utf-8") as output:
@@ -127,10 +129,12 @@ class PatchTransportTest(unittest.TestCase):
         )
         self.calls = self.directory / "calls.jsonl"
         self.blob = self.directory / "compressed-blob.gz"
+        self.inline_patch = self.directory / "inline-patch"
         self.environment = {**os.environ,
             "PATH": str(self.directory) + os.pathsep + os.environ["PATH"],
             "TEST_CALLS": str(self.calls),
             "TEST_BLOB": str(self.blob),
+            "TEST_INLINE_PATCH": str(self.inline_patch),
             "GH_REPO": "acme/demo",
             "GH_TOKEN": "fixture-app-token",
             "RUNNER_TEMP": str(self.directory),
@@ -607,10 +611,8 @@ class PatchTransportTest(unittest.TestCase):
                         "TEST_REAL_GIT": real_git, "TEST_MARKER": str(marker)})
                     self.assertEqual(result.returncode, 0, result.stderr)
                     self.assertEqual(marker.read_text(), "False")
-                    fields = self.commands()[-1]
-                    payload = next(v.split("=", 1)[1] for v in fields
-                                   if v.startswith("patch_gzip_base64="))
-                    patch = gzip.decompress(base64.b64decode(payload))
+                    self.assertIn("patch_gzip_base64=<data>", self.commands()[-1])
+                    patch = self.inline_patch.read_bytes()
                     self.assertIn(b"selected/note.txt", patch)
                     self.assertNotIn(b"selected/.env", patch)
                     self.assert_blob_absent(b"synthetic late candidate\n")
@@ -637,9 +639,8 @@ class PatchTransportTest(unittest.TestCase):
         self.edit()
         result = self.invoke("develop", extra={"TEST_REAL_GIT": real_git})
         self.assertEqual(result.returncode, 0, result.stderr)
-        payload = next(v.split("=", 1)[1] for v in self.commands()[-1]
-                       if v.startswith("patch_gzip_base64="))
-        patch = gzip.decompress(base64.b64decode(payload))
+        self.assertIn("patch_gzip_base64=<data>", self.commands()[-1])
+        patch = self.inline_patch.read_bytes()
         self.assertIn(b"deleted file mode", patch)
         self.assertNotIn(b"late.txt", patch)
         self.assert_blob_absent(b"synthetic unselected child\n")
