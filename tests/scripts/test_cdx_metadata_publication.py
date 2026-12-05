@@ -145,6 +145,35 @@ class MetadataPublicationTests(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertEqual(calls, [])
 
+    def test_pr_body_file_path_policy_is_checked_before_content(self):
+        # Only synthetic, non-secret files. A benign body in a prohibited
+        # file must still be refused, including through an innocent alias.
+        for helper in ("cdx-develop-pr.sh", "cdx-design-pr.sh"):
+            for name in (".env", ".env.sample", ".env.template", "fixture.pem"):
+                with self.subTest(helper=helper, name=name):
+                    target = self.directory / name
+                    target.write_text("ordinary synthetic body\n")
+                    alias = self.directory / "alias.txt"
+                    alias.symlink_to(target)
+                    for source in (target, alias):
+                        result, calls = self.invoke_raw(helper, [
+                            "update-body", "42", "--expected-head-ref", "feature/task",
+                            "--expected-head-sha", SHA, "--body-file", str(source)])
+                        self.assertNotEqual(result.returncode, 0)
+                        self.assertEqual(calls, [])
+                        self.assertNotIn(os.fsencode(str(target)), result.stderr)
+                        self.assertNotIn(b"ordinary synthetic body", result.stderr)
+                    alias.unlink()
+                    target.unlink()
+            target = self.directory / ".env.example"
+            target.write_text("PUBLIC_SETTING=example\n")
+            result, calls = self.invoke_raw(helper, [
+                "update-body", "42", "--expected-head-ref", "feature/task",
+                "--expected-head-sha", SHA, "--body-file", str(target)])
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("pull_request_body=PUBLIC_SETTING=example\n", calls[-1])
+            target.unlink()
+
     def test_invalid_ref_diagnostic_does_not_repeat_input(self):
         marker = "fixture invalid ref"
         for helper in ("cdx-develop-pr.sh", "cdx-design-pr.sh"):

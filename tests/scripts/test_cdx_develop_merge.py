@@ -142,6 +142,21 @@ class MainMergePublicationTest(unittest.TestCase):
             if self.calls.exists():
                 self.assertTrue(all(json.loads(line)[0] == 'auth' for line in self.calls.read_text().splitlines()))
 
+    def test_sparse_checkout_is_refused_in_resolved_merge(self):
+        # Set the effective configuration in an existing resolved merge.
+        self.git(self.task, 'config', 'core.sparseCheckout', 'true')
+        for role in ('develop', 'design'):
+            with self.subTest(role=role):
+                self.calls.unlink(missing_ok=True)
+                result = subprocess.run(
+                    ['bash', str(ROOT / 'scripts' / f'cdx-{role}.sh'),
+                     'feature/task', 'Merge', '--merge-main-sha', self.main],
+                    cwd=self.task, env=self.env, capture_output=True, text=True)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn('Sparse checkout', result.stderr)
+                self.assertEqual([json.loads(line) for line in self.calls.read_text().splitlines()],
+                                 [['auth', 'status']])
+
     def test_helper_refuses_unresolved_index(self):
         blob = self.git(self.task, 'rev-parse', self.source + ':base.txt')
         subprocess.run(['git', 'update-index', '--index-info'], cwd=self.task, env=self.env,

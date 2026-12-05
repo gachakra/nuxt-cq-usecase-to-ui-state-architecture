@@ -26,6 +26,25 @@ def git(*args, env, input=None):
                           timeout=120).stdout
 
 
+def require_full_checkout(env):
+    """A missing sparse entry is not evidence of an intentional deletion."""
+    config = subprocess.run(
+        ["git", "config", "--bool", "--get", "core.sparseCheckout"],
+        env=env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=30)
+    if config.returncode == 0 and config.stdout == b"true\n":
+        raise PublicationBlocked("Sparse checkout is not supported for publication.")
+    if not (config.returncode == 1 and not config.stdout
+            or config.returncode == 0 and config.stdout == b"false\n"):
+        raise PublicationBlocked("Checkout configuration could not be verified.")
+    # Reject manually marked skip-worktree entries too. Read the real index,
+    # before installing the isolated candidate index and object directory.
+    entries = git("ls-files", "-t", "-z", env=env)
+    if entries and not entries.endswith(b"\0"):
+        raise PublicationBlocked("Checkout inventory could not be verified.")
+    if any(entry.startswith(b"S ") for entry in entries.split(b"\0")):
+        raise PublicationBlocked("Skip-worktree entries are not supported for publication.")
+
+
 def snapshot(source, directory, scopes):
     if not re.fullmatch(r"[0-9a-f]{40}", source):
         raise PublicationBlocked("Invalid source commit identity.")
@@ -36,6 +55,7 @@ def snapshot(source, directory, scopes):
     for scope in scopes:
         check_path(os.fsencode(scope))
     env = os.environ.copy()
+    require_full_checkout(env)
     original = git("rev-parse", "--path-format=absolute", "--git-path", "objects",
                    env=env)
     if not original.endswith(b"\n"):

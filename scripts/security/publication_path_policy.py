@@ -27,11 +27,12 @@ def check_path(path):
     check_text(path)
     if any(byte < 32 or byte == 127 for byte in path):
         raise PublicationBlocked("Control character in publication path.")
-    components = path.lower().split(b"/")
+    components = path.split(b"/")
     if any(part in (b"", b".", b"..") for part in components):
         raise PublicationBlocked("Noncanonical publication path.")
-    for name in components:
-        env_example = name in {b".env.example", b".env.sample", b".env.template"}
+    for component in components:
+        name = component.lower()
+        env_example = component == b".env.example"
         if ((name == b".env" or name.startswith(b".env.") or name == b".envrc")
                 and not env_example):
             raise PublicationBlocked("Credential-bearing path requires review.")

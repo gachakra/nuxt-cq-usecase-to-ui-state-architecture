@@ -582,6 +582,58 @@ class PatchTransportTest(unittest.TestCase):
             self.assertEqual(self.commands(), [["auth", "status"]])
             self.assert_blob_absent(content)
 
+    def test_sparse_checkout_and_skip_worktree_are_refused_before_snapshot(self):
+        nested = self.repository / "nested"
+        nested.mkdir()
+        (nested / "tracked.txt").write_text("tracked\n")
+        self.run_git("add", "nested/tracked.txt")
+        self.run_git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+                     "commit", "-qm", "Sparse fixture")
+        self.run_git("sparse-checkout", "init", "--cone")
+        # Keep the root, leave the tracked nested file outside the cone.
+        self.run_git("sparse-checkout", "set", "selected")
+        self.assertFalse((nested / "tracked.txt").exists())
+        self.edit()
+        before = self.run_git("status", "--porcelain")
+        for role in ROLES:
+            for scope in (("--all-changes",), ("--path", "note.txt"),
+                          ("--path", "nested/tracked.txt")):
+                with self.subTest(role=role, scope=scope):
+                    self.calls.unlink(missing_ok=True)
+                    result = self.invoke(role, scope=scope)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn("Sparse checkout", result.stderr)
+                    self.assertEqual(self.commands(), [["auth", "status"]])
+                    self.assertEqual(self.run_git("status", "--porcelain"), before)
+        self.run_git("sparse-checkout", "disable")
+        self.run_git("update-index", "--skip-worktree", "nested/tracked.txt")
+        self.calls.unlink(missing_ok=True)
+        result = self.invoke("develop", scope=("--path", "note.txt"))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Skip-worktree", result.stderr)
+        self.assertEqual(self.commands(), [["auth", "status"]])
+
+    def test_env_template_exception_matches_root_read_contract(self):
+        for role in ROLES:
+            for name in (".env.sample", ".env.template", ".ENV.EXAMPLE"):
+                with self.subTest(role=role, name=name):
+                    self.calls.unlink(missing_ok=True)
+                    path = self.repository / name
+                    content = ("synthetic " + name + "\n").encode()
+                    path.write_bytes(content)
+                    result = self.invoke(role)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn("Credential-bearing path", result.stderr)
+                    self.assert_blob_absent(content)
+                    self.assertEqual(self.commands(), [["auth", "status"]])
+                    path.unlink()
+            self.calls.unlink(missing_ok=True)
+            path = self.repository / ".env.example"
+            path.write_text("PUBLIC_SETTING=example\n")
+            result = self.invoke(role)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            path.unlink()
+
     def test_staging_never_expands_admitted_paths_after_inventory(self):
         real_git = shutil.which("git")
         wrapper = self.directory / "git"
