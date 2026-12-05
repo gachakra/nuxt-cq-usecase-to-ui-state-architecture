@@ -10,8 +10,9 @@ Role 別 Bot Helper による GitHub Publication の機密情報保護、送信�
 
 - 共有 Working Tree では `--path <repo-relative-path>` を必要なだけ指定する。Directory は subtree を含むため、他者の変更も含む場合は狭い File 単位で指定する。Rename は旧 Path と新 Path の両方を含める。同じ File 内の変更を自動分離しない。
 - 専用 Task Working Tree で全変更が Task に属すると確認できる場合だけ `--all-changes` を使用する。両指定は排他的。通常の Patch Publication で省略不可。解決済み main merge は `--merge-main-sha` による既存の complete-tree operation とし、path 指定は不可。
-- Temporary Git Index は captured source SHA を基準とする。実 Index は変更しない。Frozen Tree と raw Patch が一致することを確認し、検査済み bytes から gzip と SHA-256 を作る。
+- `snapshot-publication.py` は captured source SHA を基準として Temporary Git Index と専用の Temporary Object DB を作る。元の Object DB は Git alternate として読み取り、新規の候補 Object を元の DB に書き込まない。候補 Path（選択範囲の tracked entries と unignored untracked entries）を内容の staging 前に検査する。選択範囲にある未変更の tracked entry も Path 検査の対象となる。Frozen Tree と raw Patch の一致を検証し、検査済み bytes から gzip と SHA-256 を作る。実 Index は変更しない。正常終了・拒否時の一時領域は Helper が cleanup する。強制終了時の cleanup、既存 Object の削除、物理的な消去、同一 OS 権限からの隔離を保証するものではない。
 - 全9送信 Helper は Guard の成功を要求する。Git origin が許可された Nu / Ne Repository の単一の canonical GitHub URL であることを確認し、Blob upload と dispatch の宛先を明示する。別 Repository を操作するときは、その Repository の許可済み Checkout を使用する。
+- Comment / Review / PR Body の標準入力・本文 File は `read-publication-text.py` により UTF-8 の完全な本文を取得する。末尾改行を保持し、NUL、読取不能、サイズ超過を拒否する。不正 Ref 等の入力診断には生の入力値を再掲しない。
 - 最終 dispatch の入力は JSON 標準入力で渡す。Patch の Inline / Blob route は維持し、Inline の最大55,000 Base64文字と全体60,000 UTF-8 bytesの安全上限を使用する。Blob を含む送信自体が GitHub write である。不要 Blob の削除・保存期間は保証しない。
 - Helper の成功は dispatch の受理であり、Operation 成功ではない。Run conclusion と対象 Remote HEAD / PR / Comment / Review の結果を確認する。失敗した場合は別 identity、直接 API、旧 Workflow で迂回しない。
 
@@ -28,7 +29,7 @@ bash scripts/cdx-design.sh feature/design-example "style: update layout" \
 
 `scripts/security/check-publication.py` は Gitleaks 8.30.1 を要求し、合成データによる検出・正常入力の自己診断を行う。明示 Policy を使用し、検出結果や Scanner の生 diagnostics を出力しない。Scanner 不在、異常終了、Version 不一致、検査不能は fail closed。raw Patch（削除行・context も含む）、変更 Path、対象 Blob、Commit / PR / Comment / Review Metadata を検査する。
 
-具体的な Home Directory Path と文脈付き Session UUID も拒否する。通常の Domain UUID や Commit SHA を一律拒否しない。Credential-bearing path、非通常 Git Object、サイズ上限超過等は停止する。検査の成功は全種類の機密情報が存在しないことの証明ではない。
+具体的な Home Directory Path、一時作業領域の具体的な絶対 Path、英語・日本語の文脈付き Session UUID、実行履歴の構造化ファイル名も検査する。通常の Domain UUID、Commit SHA、匿名化ラベルを一律拒否しない。Credential-bearing path、非通常 Git Object、サイズ上限超過等は停止する。検査の成功は全種類の機密情報が存在しないことの証明ではない。
 
 Text / SVG は通常検査対象。Opaque Binary は原則停止する。必要な画像に限り Owner が内容・画素・Metadata・由来を非公開環境で確認し、`scripts/security/reviewed-binary-assets.json` に Repository 相対 Path と exact SHA-256 を登録できる。対象は app / src / public 配下の許容画像拡張子で、通常 File Mode のみ。旧 Blob も検査対象のため削除・Rename で承認が必要な場合がある。拡張子や Digest の一致は内容の安全性を証明しない。Agent は Policy を自分で緩めない。未知の Binary、False Positive、検査不能時は値を再掲せず Owner に報告する。
 
@@ -54,4 +55,10 @@ Action Log へ Patch や free-text input を直接展開せず、実行時に Ev
 
 ## 検証の分担
 
-通常 CI は合成 Scanner / Git fixtures を使用し、実 Scanner の検出精度、実 Permission、Environment enforcement を証明しない。Owner の Mac / Codex で `python3 scripts/security/check-publication.py --self-test` と合成データを用いた回帰検証を行う。実 Credential、個人 Path、Session の実値を Test fixture にしない。Independent Reviewer は実装・既存契約・統合を検証し、Independent Auditor は Guard の迂回、過去の露出、設定境界、公開可否に関わる残存 Risk を検証する。結果は対象 SHA と実施環境を区別して記録し、未検証を成功と扱わない。
+通常 CI は合成 Scanner / Git fixtures を使用する。特権 Job の YAML を Ruby 標準の YAML parser（Psych）で解析し、Environment 名、条件式、Credential 参照を検証するため、当該回帰 Test には Ruby も必要となる。CI は実 Scanner の検出精度、実 Permission、Environment enforcement を証明しない。Owner の Mac / Codex で `python3 scripts/security/check-publication.py --self-test` と合成データを用いた回帰検証を行う。実 Credential、個人 Path、Session の実値を Test fixture にしない。Independent Reviewer は実装・既存契約・統合を検証し、Independent Auditor は Guard の迂回、過去の露出、設定境界、公開可否に関わる残存 Risk を検証する。結果は対象 SHA と実施環境を区別して記録し、未検証を成功と扱わない。
+
+## Security Assessment の報告境界
+
+Security Architecture / 恒久的な運用規則と、個別の Security Assessment を分離する。Raw Audit Report、未修正の Security Finding、具体的な迂回・再現手順、非公開の保護設定や Credential の状態、公開前の残存 Risk は非公開 Session で Owner / Architect に報告し、通常の PR Review 投稿契約を適用しない。PR、Issue、Comment、Review、Commit Message、Artifact、Repository 内の報告書に無断で転載しない。Private Repository であることや Guard を通過したことだけを公開許可と扱わない。
+
+GitHub には恒久的な設計・修正実装・合成データによる回帰 Test を記録できる。Assessment の記録が必要な場合は、Owner が公開可能と判断した匿名化済みの検証結果・修正概要に限定する。修正済みの Finding でも詳細な報告の公開を自動的には許可しない。Security Review / Audit における非公開報告は、通常 Review の完了報告・投稿義務に対する明示的な例外とする。
