@@ -25,12 +25,26 @@ BLOB_SHA = "a" * 40
 FAKE_GH = r'''#!/usr/bin/env python3
 import base64
 import gzip
+import hashlib
 import json
 import os
 from pathlib import Path
 import sys
 
 args = sys.argv[1:]
+# Assert the actual transport before normalizing the fixture's recorded
+# dispatch for existing semantic assertions. No patch in process arguments.
+if args[:2] == ["workflow", "run"]:
+    assert args[3:] == ["--ref", "main", "--repo",
+                       "github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture", "--json"], args
+    inputs = json.load(sys.stdin)
+    if "patch_gzip_base64" in inputs:
+        patch = gzip.decompress(base64.b64decode(inputs["patch_gzip_base64"], validate=True))
+        assert hashlib.sha256(patch).hexdigest() == inputs["patch_sha256"]
+        # Private synthetic fixture only. Keep the dispatch log redacted.
+        Path(os.environ["TEST_INLINE_PATCH"]).write_bytes(patch)
+    args = args[:5] + [item for key, value in inputs.items()
+                      for item in ("-f", key + "=" + value)]
 with open(os.environ["TEST_CALLS"], "a", encoding="utf-8") as output:
     # Never log the inline payload or raw compressed blob.
     recorded = [x.split("=", 1)[0] + "=<data>" if x.startswith("patch_gzip_base64=") else x for x in args]
@@ -38,12 +52,9 @@ with open(os.environ["TEST_CALLS"], "a", encoding="utf-8") as output:
 
 if args == ["auth", "status"]:
     sys.exit(0)
-if args == ["repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"]:
-    print("acme/demo")
-    sys.exit(0)
 if args[:3] == ["api", "--method", "POST"]:
-    assert args[3] == "repos/acme/demo/git/blobs", args
-    assert args[4] == "--input" and args[6:] == ["--jq", ".sha"], args
+    assert args[3] == "repos/gachakra/nuxt-cq-usecase-to-ui-state-architecture/git/blobs", args
+    assert args[4] == "--input" and args[6:] == ["--jq", ".sha", "--hostname", "github.com"], args
     body = json.loads(Path(args[5]).read_text())
     assert body["encoding"] == "base64"
     compressed = base64.b64decode(body["content"], validate=True)
@@ -89,6 +100,7 @@ class PatchTransportTest(unittest.TestCase):
         self.run_git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
                      "commit", "--quiet", "-m", "Original")
         self.run_git("switch", "-q", "-c", "feature/task")
+        self.run_git("remote", "add", "origin", "git@github.com:gachakra/nuxt-cq-usecase-to-ui-state-architecture.git")
         (self.directory / "gh").write_text(FAKE_GH)
         (self.directory / "gh").chmod(0o755)
         scanner = self.directory / "gitleaks"
@@ -101,10 +113,15 @@ class PatchTransportTest(unittest.TestCase):
         (self.transport_scripts / "security").mkdir(parents=True)
         for name in ("cdx-develop.sh", "cdx-design.sh", "cdx-workflow-input-size.mjs"):
             shutil.copyfile(ROOT / "scripts" / name, self.transport_scripts / name)
+        shutil.copyfile(ROOT / "scripts/security/resolve-publication-repository.py",
+                        self.transport_scripts / "security/resolve-publication-repository.py")
+        for name in ("snapshot-publication.py", "publication_path_policy.py"):
+            shutil.copyfile(ROOT / "scripts/security" / name,
+                            self.transport_scripts / "security" / name)
         (self.transport_scripts / "security/check-publication.py").write_text(
             "import sys,argparse,gzip,hashlib,pathlib\n"
             "p=argparse.ArgumentParser()\n"
-            "for key in ('patch','source-sha','index','compressed-output'): p.add_argument('--'+key)\n"
+            "for key in ('patch','source-sha','index','compressed-output','expected-tree-sha'): p.add_argument('--'+key)\n"
             "a=p.parse_args();sys.stdin.buffer.read()\n"
             "data=pathlib.Path(a.patch).read_bytes()\n"
             "pathlib.Path(a.compressed_output).write_bytes(gzip.compress(data,mtime=0))\n"
@@ -112,10 +129,12 @@ class PatchTransportTest(unittest.TestCase):
         )
         self.calls = self.directory / "calls.jsonl"
         self.blob = self.directory / "compressed-blob.gz"
+        self.inline_patch = self.directory / "inline-patch"
         self.environment = {**os.environ,
             "PATH": str(self.directory) + os.pathsep + os.environ["PATH"],
             "TEST_CALLS": str(self.calls),
             "TEST_BLOB": str(self.blob),
+            "TEST_INLINE_PATCH": str(self.inline_patch),
             "GH_REPO": "acme/demo",
             "GH_TOKEN": "fixture-app-token",
             "RUNNER_TEMP": str(self.directory),
@@ -148,18 +167,20 @@ class PatchTransportTest(unittest.TestCase):
         else:
             (self.repository / "note.txt").write_text("small change\n")
 
-    def patch_event(self, patch, mode, digest=None):
+    def patch_event(self, patch, mode, digest=None, tree=None):
         event = self.directory / "event.json"
         event.write_text(json.dumps({"inputs": {
             "patch_gzip_base64": base64.b64encode(gzip.compress(patch)).decode()
             if mode == "inline" else "",
             "patch_blob_sha": BLOB_SHA if mode == "blob" else "",
             "patch_sha256": digest if digest is not None else hashlib.sha256(patch).hexdigest(),
+            "expected_tree_sha": self.pending_tree if tree is None else tree,
         }}))
         return {**self.environment, "GITHUB_EVENT_PATH": str(event)}
 
     def pending_patch(self):
         self.run_git("add", "-A")
+        self.pending_tree = self.run_git("write-tree")
         patch = subprocess.check_output(["git", "diff", "--cached", "--binary", "HEAD"],
                                         cwd=self.repository)
         self.run_git("reset", "--hard", "HEAD")
@@ -205,6 +226,22 @@ class PatchTransportTest(unittest.TestCase):
                 self.assertEqual(result.returncode, 64, result.stderr)
                 self.assertEqual(self.commands(), [])
 
+    def test_invalid_ref_and_unknown_option_diagnostics_are_sanitized(self):
+        marker = "fixture invalid ref"
+        for role in ROLES:
+            for args in ((marker, "message", "--all-changes"),
+                         ("feature/task", "message", "--all-changes", "--base", marker),
+                         ("feature/task", "message", "--all-changes", marker)):
+                with self.subTest(role=role):
+                    self.calls.unlink(missing_ok=True)
+                    result = subprocess.run(
+                        ["bash", str(ROOT / "scripts" / f"cdx-{role}.sh"), *args],
+                        cwd=self.repository, env=self.environment,
+                        capture_output=True, text=True)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertNotIn(marker, result.stderr)
+                    self.assertEqual(self.commands(), [])
+
     def test_scope_is_explicit_and_rejects_ambiguous_paths(self):
         self.edit()
         for scope in ((), ("--path", "."), ("--path", "../outside"),
@@ -241,6 +278,9 @@ class PatchTransportTest(unittest.TestCase):
                 self.assertEqual(calls[0], ["auth", "status"])
                 dispatch = calls[-1]
                 self.assertIn("patch_gzip_base64=<data>", dispatch)
+                self.run_git("add", "note.txt")
+                self.assertIn("expected_tree_sha=" + self.run_git("write-tree"), dispatch)
+                self.run_git("reset", "HEAD", "--", "note.txt")
                 self.assertFalse(any(x.startswith("patch_blob_sha=") for x in dispatch))
                 self.assertNotIn("api", dispatch)
                 (self.repository / "note.txt").unlink()
@@ -254,9 +294,9 @@ class PatchTransportTest(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
                 calls = self.commands()
                 self.assertEqual([c[0] for c in calls],
-                                 ["auth", "repo", "api", "workflow"])
-                self.assertEqual(calls[2][1:4], ["--method", "POST",
-                                                  "repos/acme/demo/git/blobs"])
+                                 ["auth", "api", "workflow"])
+                self.assertEqual(calls[1][1:4], ["--method", "POST",
+                                                  "repos/gachakra/nuxt-cq-usecase-to-ui-state-architecture/git/blobs"])
                 self.assertIn("patch_blob_sha=" + BLOB_SHA, calls[-1])
                 self.assertFalse(any(x.startswith("patch_gzip_base64=")
                                      for x in calls[-1]))
@@ -281,7 +321,7 @@ class PatchTransportTest(unittest.TestCase):
                 result = self.invoke(role, transport_only=True)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 calls = self.commands()
-                self.assertEqual([c[0] for c in calls], ["auth", "repo", "api", "workflow"])
+                self.assertEqual([c[0] for c in calls], ["auth", "api", "workflow"])
                 self.assertIn("patch_blob_sha=" + BLOB_SHA, calls[-1])
                 self.assertFalse(any(x.startswith("patch_gzip_base64=") for x in calls[-1]))
                 self.assertIn(b"GIT binary patch", gzip.decompress(self.blob.read_bytes()))
@@ -343,6 +383,59 @@ class PatchTransportTest(unittest.TestCase):
                 self.assertNotIn(b"diff --git a/original.txt", patch)
                 (self.repository / "package-lock-like.txt").unlink()
 
+    def test_repository_origin_is_required_for_both_transports(self):
+        self.run_git("remote", "set-url", "origin", "https://github.com/unrelated/project.git")
+        for role in ROLES:
+            for large in (False, True):
+                with self.subTest(role=role, large=large):
+                    self.calls.unlink(missing_ok=True)
+                    self.edit(large=large)
+                    result = self.invoke(role)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertEqual(self.commands(), [["auth", "status"]])
+                    self.assertNotIn("unrelated/project", result.stderr)
+                    (self.repository / ("package-lock-like.txt" if large else "note.txt")).unlink()
+
+    def test_gh_repository_override_does_not_redirect_patch(self):
+        self.edit()
+        result = self.invoke("develop", {"GH_REPO": "unrelated/project",
+                                         "GH_HOST": "example.invalid"})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual([call[0] for call in self.commands()], ["auth", "workflow"])
+
+    def test_attribution_opt_in_preserves_inspected_tree_and_transport(self):
+        for role in ROLES:
+            for large in (False, True):
+                for enabled in (False, True):
+                    with self.subTest(role=role, large=large, enabled=enabled):
+                        self.calls.unlink(missing_ok=True)
+                        self.edit(large=large)
+                        filename = "package-lock-like.txt" if large else "note.txt"
+                        result = self.invoke(role, args=["--co-author"] if enabled else [])
+                        self.assertEqual(result.returncode, 0, result.stderr)
+                        calls = self.commands()
+                        self.assertEqual([c[0] for c in calls],
+                                         ["auth", "api", "workflow"] if large else ["auth", "workflow"])
+                        dispatch = calls[-1]
+                        self.assertEqual("co_author=true" in dispatch, enabled)
+                        patch = (gzip.decompress(self.blob.read_bytes()) if large
+                                 else self.inline_patch.read_bytes())
+                        self.assertIn("patch_sha256=" + hashlib.sha256(patch).hexdigest(), dispatch)
+                        self.run_git("add", filename)
+                        self.assertIn("expected_tree_sha=" + self.run_git("write-tree"), dispatch)
+                        self.run_git("reset", "HEAD", "--", filename)
+                        (self.repository / filename).unlink()
+
+    def test_attribution_does_not_bypass_metadata_inspection(self):
+        self.edit()
+        for role in ROLES:
+            self.calls.unlink(missing_ok=True)
+            result = self.invoke(role, args=["--co-author", "--pr-title", "Title",
+                                            "--pr-body", "TEST_PUBLICATION_DENIED"])
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(self.commands(), [["auth", "status"]])
+            self.assertNotIn("TEST_PUBLICATION_DENIED", result.stderr)
+
     def test_blob_upload_failure_does_not_dispatch(self):
         self.edit(large=True)
         for setting in ({"TEST_FAIL_UPLOAD": "yes"}, {"TEST_BAD_BLOB_SHA": "yes"}):
@@ -368,6 +461,7 @@ class PatchTransportTest(unittest.TestCase):
                     self.assertEqual(result.returncode, 0, result.stderr)
                     self.assertEqual((self.repository / "note.txt").read_text(), "small change\n")
                     self.assertIn("note.txt", self.run_git("diff", "--cached", "--name-only"))
+                    self.assertEqual(self.run_git("write-tree"), self.pending_tree)
                     reads = [c for c in self.commands() if c[:3] == ["api", "--method", "GET"]]
                     self.assertEqual(len(reads), 1 if mode == "blob" else 0)
                     self.run_git("reset", "--hard", "HEAD")
@@ -390,11 +484,12 @@ class PatchTransportTest(unittest.TestCase):
                 dispatched = self.invoke(role, transport_only=True)
                 self.assertEqual(dispatched.returncode, 0, dispatched.stderr)
                 actions = self.commands()
-                self.assertEqual([c[0] for c in actions], ["auth", "repo", "api", "workflow"])
+                self.assertEqual([c[0] for c in actions], ["auth", "api", "workflow"])
                 stored_patch = gzip.decompress(self.blob.read_bytes())
                 # The terminal blank line after the binary patch must survive intact.
                 self.assertEqual(stored_patch, original_patch)
                 self.assertIn("patch_sha256=" + hashlib.sha256(stored_patch).hexdigest(), actions[-1])
+                self.assertIn("expected_tree_sha=" + self.pending_tree, actions[-1])
                 self.assertTrue(stored_patch.endswith(b"\n\n"))
 
                 # Actions checks out SOURCE_SHA without the local untracked
@@ -422,7 +517,7 @@ class PatchTransportTest(unittest.TestCase):
                 result = self.invoke(role, args=["--pr-title", "Test PR", "--pr-body", body], transport_only=True)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 actions = self.commands()
-                self.assertEqual([c[0] for c in actions], ["auth", "repo", "api", "workflow"])
+                self.assertEqual([c[0] for c in actions], ["auth", "api", "workflow"])
                 self.assertIn("patch_blob_sha=" + BLOB_SHA, actions[-1])
                 self.assertIn("pull_request_body=" + body, actions[-1])
                 (self.repository / "fixture.bin").unlink()
@@ -489,6 +584,279 @@ class PatchTransportTest(unittest.TestCase):
                 self.assertEqual(self.commands(), [["auth", "status"]])
                 path.unlink()
 
+    def assert_blob_absent(self, content):
+        oid = subprocess.check_output(["git", "hash-object", "--stdin"],
+                                      input=content, cwd=self.repository).strip()
+        result = subprocess.run(["git", "cat-file", "-e", oid.decode("ascii")],
+                                cwd=self.repository, capture_output=True)
+        self.assertNotEqual(result.returncode, 0)
+
+    def test_preflight_rejects_credential_paths_before_add(self):
+        real_git = shutil.which("git")
+        wrapper = self.directory / "git"
+        marker = self.directory / "add-called"
+        wrapper.write_text(
+            '#!/bin/sh\n'
+            'if [ "$1" = update-index ]; then\n'
+            '  touch "$TEST_ADD_MARKER"\n'
+            'fi\n'
+            'exec "$TEST_REAL_GIT" "$@"\n'
+        )
+        wrapper.chmod(0o755)
+        content = b"synthetic path-admission fixture\n"
+        (self.repository / ".env").write_bytes(content)
+        for role in ROLES:
+            self.calls.unlink(missing_ok=True)
+            result = self.invoke(role, extra={"TEST_REAL_GIT": real_git,
+                                              "TEST_ADD_MARKER": str(marker)})
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("Credential-bearing path", result.stderr)
+            self.assertFalse(marker.exists())
+            self.assertEqual(self.commands(), [["auth", "status"]])
+            self.assert_blob_absent(content)
+
+    def test_standard_credential_stores_are_refused_before_staging(self):
+        real_git = shutil.which("git")
+        wrapper = self.directory / "git"
+        marker = self.directory / "staging-called"
+        wrapper.write_text(
+            '#!/bin/sh\n'
+            'if [ "$1" = update-index ]; then\n'
+            '  touch "$TEST_ADD_MARKER"\n'
+            'fi\n'
+            'exec "$TEST_REAL_GIT" "$@"\n'
+        )
+        wrapper.chmod(0o755)
+        self.edit()
+        for name in (".git-credentials", ".aws/credentials", ".config/git/credentials",
+                     ".netrc", ".docker/config.json", ".config/gh/hosts.yml",
+                     ".config/gcloud/application_default_credentials.json",
+                     ".kube/config"):
+            path = self.repository / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            data = b"ordinary synthetic store content\n"
+            path.write_bytes(data)
+            for role in ROLES:
+                for scope in (("--all-changes",), ("--path", name)):
+                    with self.subTest(role=role, name=name, scope=scope):
+                        self.calls.unlink(missing_ok=True)
+                        result = self.invoke(role, scope=scope, extra={
+                            "TEST_REAL_GIT": real_git, "TEST_ADD_MARKER": str(marker)})
+                        self.assertNotEqual(result.returncode, 0)
+                        expected = ("Credential-bearing or opaque path"
+                                    if name in (".git-credentials", ".netrc")
+                                    else "Credential-bearing path")
+                        self.assertIn(expected, result.stderr)
+                        self.assertNotIn(name, result.stderr)
+                        self.assertFalse(marker.exists())
+                        self.assertEqual(self.commands(), [["auth", "status"]])
+                        self.assert_blob_absent(data)
+            path.unlink()
+
+    def test_sparse_checkout_and_skip_worktree_are_refused_before_snapshot(self):
+        nested = self.repository / "nested"
+        nested.mkdir()
+        (nested / "tracked.txt").write_text("tracked\n")
+        self.run_git("add", "nested/tracked.txt")
+        self.run_git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+                     "commit", "-qm", "Sparse fixture")
+        self.run_git("sparse-checkout", "init", "--cone")
+        # Keep the root, leave the tracked nested file outside the cone.
+        self.run_git("sparse-checkout", "set", "selected")
+        self.assertFalse((nested / "tracked.txt").exists())
+        self.edit()
+        before = self.run_git("status", "--porcelain")
+        for role in ROLES:
+            for scope in (("--all-changes",), ("--path", "note.txt"),
+                          ("--path", "nested/tracked.txt")):
+                with self.subTest(role=role, scope=scope):
+                    self.calls.unlink(missing_ok=True)
+                    result = self.invoke(role, scope=scope)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn("Sparse checkout", result.stderr)
+                    self.assertEqual(self.commands(), [["auth", "status"]])
+                    self.assertEqual(self.run_git("status", "--porcelain"), before)
+        self.run_git("sparse-checkout", "disable")
+        self.run_git("update-index", "--skip-worktree", "nested/tracked.txt")
+        self.calls.unlink(missing_ok=True)
+        result = self.invoke("develop", scope=("--path", "note.txt"))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Skip-worktree", result.stderr)
+        self.assertEqual(self.commands(), [["auth", "status"]])
+
+    def test_external_index_is_refused_before_checkout_or_snapshot(self):
+        # The real index has a skip-worktree entry; the alternate does not.
+        # Both are synthetic Git indexes, not user configuration.
+        alternate = self.directory / "alternate-index"
+        shutil.copyfile(self.repository / ".git/index", alternate)
+        self.run_git("update-index", "--skip-worktree", "original.txt")
+        self.edit()
+        actual_before = (self.repository / ".git/index").read_bytes()
+        alternate_before = alternate.read_bytes()
+        source = self.run_git("rev-parse", "HEAD")
+        for role in ROLES:
+            for value in (str(alternate), ""):
+                for scope in (("--all-changes",), ("--path", "note.txt")):
+                    with self.subTest(role=role, scope=scope, empty=not value):
+                        self.calls.unlink(missing_ok=True)
+                        result = self.invoke(role, extra={"GIT_INDEX_FILE": value}, scope=scope)
+                        self.assertNotEqual(result.returncode, 0)
+                        self.assertIn("custom Git checkout or index", result.stderr)
+                        self.assertEqual(self.commands(), [])
+                        self.assertEqual((self.repository / ".git/index").read_bytes(), actual_before)
+                        self.assertEqual(alternate.read_bytes(), alternate_before)
+                        self.assertEqual(self.run_git("rev-parse", "HEAD"), source)
+        # The snapshot mechanism must enforce the same contract independently.
+        candidate = self.directory / "candidate"
+        candidate.mkdir()
+        result = subprocess.run(
+            ["python3", "-B", str(ROOT / "scripts/security/snapshot-publication.py"),
+             source, str(candidate)],
+            cwd=self.repository, env={**self.environment, "GIT_INDEX_FILE": str(alternate)},
+            capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Custom Git checkout or index", result.stderr)
+        self.assertEqual(list(candidate.iterdir()), [])
+
+    def test_checkout_routing_overrides_are_refused(self):
+        self.edit()
+        for role in ROLES:
+            for key in ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR"):
+                with self.subTest(role=role, variable=key):
+                    self.calls.unlink(missing_ok=True)
+                    result = self.invoke(role, extra={key: ""})
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertEqual(self.commands(), [])
+
+    def test_missing_checkout_index_is_refused_before_snapshot(self):
+        index = self.repository / ".git/index"
+        saved = index.read_bytes()
+        self.edit()
+        index.unlink()
+        for role in ROLES:
+            with self.subTest(role=role):
+                self.calls.unlink(missing_ok=True)
+                result = self.invoke(role)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("Checkout index could not be verified", result.stderr)
+                self.assertEqual(self.commands(), [["auth", "status"]])
+                self.assertFalse(index.exists())
+        index.write_bytes(saved)
+
+    def test_env_template_exception_matches_root_read_contract(self):
+        for role in ROLES:
+            for name in (".env.sample", ".env.template", ".ENV.EXAMPLE"):
+                with self.subTest(role=role, name=name):
+                    self.calls.unlink(missing_ok=True)
+                    path = self.repository / name
+                    content = ("synthetic " + name + "\n").encode()
+                    path.write_bytes(content)
+                    result = self.invoke(role)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn("Credential-bearing path", result.stderr)
+                    self.assert_blob_absent(content)
+                    self.assertEqual(self.commands(), [["auth", "status"]])
+                    path.unlink()
+            self.calls.unlink(missing_ok=True)
+            path = self.repository / ".env.example"
+            path.write_text("PUBLIC_SETTING=example\n")
+            result = self.invoke(role)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            path.unlink()
+
+    def test_staging_never_expands_admitted_paths_after_inventory(self):
+        real_git = shutil.which("git")
+        wrapper = self.directory / "git"
+        marker = self.directory / "candidate-observation"
+        wrapper.write_text(
+            '#!/usr/bin/env python3\n'
+            'import os, pathlib, subprocess, sys\n'
+            'args = sys.argv[1:]\n'
+            'real = os.environ["TEST_REAL_GIT"]\n'
+            'if args[:2] == ["--literal-pathspecs", "ls-files"]:\n'
+            '    result = subprocess.run([real, *args], capture_output=True, check=True)\n'
+            '    pathlib.Path("selected/.env").write_bytes(b"synthetic late candidate\\n")\n'
+            '    sys.stdout.buffer.write(result.stdout)\n'
+            '    sys.exit(0)\n'
+            'if args[:1] == ["update-index"]:\n'
+            '    result = subprocess.run([real, *args], stdin=sys.stdin)\n'
+            '    oid = subprocess.check_output([real, "hash-object", "selected/.env"]).strip()\n'
+            '    exists = subprocess.run([real, "cat-file", "-e", oid.decode()], capture_output=True).returncode == 0\n'
+            '    pathlib.Path(os.environ["TEST_MARKER"]).write_text(str(exists))\n'
+            '    sys.exit(result.returncode)\n'
+            'os.execv(real, [real, *args])\n'
+        )
+        wrapper.chmod(0o755)
+        selected = self.repository / "selected"
+        selected.mkdir()
+        (selected / "note.txt").write_text("ordinary selected content\n")
+        for role in ROLES:
+            for scope in (("--path", "selected"), ("--all-changes",)):
+                with self.subTest(role=role, scope=scope):
+                    self.calls.unlink(missing_ok=True)
+                    marker.unlink(missing_ok=True)
+                    (selected / ".env").unlink(missing_ok=True)
+                    result = self.invoke(role, scope=scope, extra={
+                        "TEST_REAL_GIT": real_git, "TEST_MARKER": str(marker)})
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(marker.read_text(), "False")
+                    self.assertIn("patch_gzip_base64=<data>", self.commands()[-1])
+                    patch = self.inline_patch.read_bytes()
+                    self.assertIn(b"selected/note.txt", patch)
+                    self.assertNotIn(b"selected/.env", patch)
+                    self.assert_blob_absent(b"synthetic late candidate\n")
+
+    def test_file_replaced_by_directory_does_not_admit_unlisted_children(self):
+        real_git = shutil.which("git")
+        wrapper = self.directory / "git"
+        wrapper.write_text(
+            '#!/usr/bin/env python3\n'
+            'import os, pathlib, subprocess, sys\n'
+            'args = sys.argv[1:]\n'
+            'real = os.environ["TEST_REAL_GIT"]\n'
+            'if args[:2] == ["--literal-pathspecs", "ls-files"]:\n'
+            '    result = subprocess.run([real, *args], capture_output=True, check=True)\n'
+            '    path = pathlib.Path("original.txt")\n'
+            '    path.unlink()\n'
+            '    path.mkdir()\n'
+            '    (path / "late.txt").write_bytes(b"synthetic unselected child\\n")\n'
+            '    sys.stdout.buffer.write(result.stdout)\n'
+            '    sys.exit(0)\n'
+            'os.execv(real, [real, *args])\n'
+        )
+        wrapper.chmod(0o755)
+        self.edit()
+        result = self.invoke("develop", extra={"TEST_REAL_GIT": real_git})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("patch_gzip_base64=<data>", self.commands()[-1])
+        patch = self.inline_patch.read_bytes()
+        self.assertIn(b"deleted file mode", patch)
+        self.assertNotIn(b"late.txt", patch)
+        self.assert_blob_absent(b"synthetic unselected child\n")
+
+    def test_candidate_objects_are_not_retained_in_real_database(self):
+        for role in ROLES:
+            for content, accepted in ((b"unique clean snapshot fixture\n", True),
+                                      (b"TEST_PUBLICATION_DENIED\n", False)):
+                with self.subTest(role=role, accepted=accepted):
+                    self.calls.unlink(missing_ok=True)
+                    path = self.repository / "candidate.txt"
+                    path.write_bytes(content)
+                    before = self.run_git("write-tree")
+                    self.assert_blob_absent(content)
+                    result = self.invoke(role)
+                    self.assertEqual(result.returncode == 0, accepted, result.stderr)
+                    self.assert_blob_absent(content)
+                    self.assertEqual(self.run_git("write-tree"), before)
+                    path.unlink()
+
+    def test_explicit_scope_can_exclude_unselected_credential_file(self):
+        (self.repository / ".env").write_text("example=value\n")
+        self.edit()
+        result = self.invoke("develop", scope=("--path", "note.txt"))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assert_blob_absent(b"example=value\n")
+
     def test_guard_fails_closed_on_scanner_error_or_version_mismatch(self):
         self.edit()
         for extra in ({"TEST_SCANNER_ERROR": "yes"},
@@ -499,6 +867,42 @@ class PatchTransportTest(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0)
                 self.assertEqual(self.commands(), [["auth", "status"]])
                 self.assertNotIn("synthetic raw scanner diagnostic", result.stderr)
+
+    def test_workflow_applies_exact_tree_despite_runner_ignore_rules(self):
+        for role in ROLES:
+            for mode in ("inline", "blob"):
+                with self.subTest(role=role, mode=mode):
+                    self.edit()
+                    (self.repository / "original.txt").write_text("modified\n")
+                    patch = self.pending_patch()
+                    self.blob.write_bytes(gzip.compress(patch))
+                    (self.repository / ".git/info/exclude").write_text("note.txt\n")
+                    env = self.patch_event(patch, mode)
+                    result = subprocess.run(["bash", "-c", apply_step(role)],
+                                            cwd=self.repository, env=env,
+                                            capture_output=True, text=True)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(self.run_git("write-tree"), self.pending_tree)
+                    self.assertIn("note.txt", self.run_git("diff", "--cached", "--name-only"))
+                    self.run_git("reset", "--hard", "HEAD")
+                    (self.repository / ".git/info/exclude").write_text("")
+
+    def test_workflow_rejects_mismatched_tree_even_with_valid_patch_digest(self):
+        for role in ROLES:
+            for mode in ("inline", "blob"):
+                with self.subTest(role=role, mode=mode):
+                    self.edit()
+                    patch = self.pending_patch()
+                    self.blob.write_bytes(gzip.compress(patch))
+                    env = self.patch_event(patch, mode, tree="a" * 40)
+                    result = subprocess.run(["bash", "-c", apply_step(role)],
+                                            cwd=self.repository, env=env,
+                                            capture_output=True, text=True)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn("Applied tree does not match", result.stderr)
+                    self.assertEqual(self.run_git("rev-parse", "HEAD"),
+                                     self.run_git("rev-parse", "main"))
+                    self.run_git("reset", "--hard", "HEAD")
 
     def test_workflow_rejects_wrong_digest_before_git_apply(self):
         for role in ROLES:

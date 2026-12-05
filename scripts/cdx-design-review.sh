@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # COMMENT-only Design review via GitHub Actions
 set -euo pipefail
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 pr="${1:-}"
 [[ "$pr" =~ ^[1-9][0-9]*$ ]] || { echo 'Usage: cdx-design-review.sh <PR> [--ref main] [--review-id ID] [BODY]' >&2; exit 64; }
 shift
@@ -30,9 +31,17 @@ if [[ "$workflow_ref" != main ]]; then
   echo 'Privileged publication requires the main workflow ref.' >&2
   exit 64
 fi
-git check-ref-format --branch "$workflow_ref" >/dev/null 2>&1 || exit 64
+if ! git check-ref-format --branch "$workflow_ref" >/dev/null 2>&1; then
+  echo 'Invalid branch ref.' >&2
+  exit 64
+fi
 (( $# <= 1 )) || exit 64
-if (( $# == 1 )); then body="$1"; else IFS= read -r -d '' body || true; fi
+if (( $# == 1 )); then
+  body="$1"
+else
+  body="$(python3 "$script_dir/security/read-publication-text.py")"
+  body="${body%.}"
+fi
 [[ -n "${body//[[:space:]]/}" ]] || exit 64
 command -v gh >/dev/null || exit 69
 gh auth status >/dev/null 2>&1 || exit 69
@@ -44,13 +53,5 @@ workflow_args=(
   -f "review_body=$body"
 )
 # Check the exact outbound fields before any workflow dispatch.
-script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 printf '%s\0' "${workflow_args[@]}" |
-  python3 "$script_dir/security/check-publication.py"
-if gh "${workflow_args[@]}" >/dev/null 2>&1; then
-  :
-else
-  dispatch_status=$?
-  echo 'Workflow dispatch failed.' >&2
-  exit "$dispatch_status"
-fi
+  python3 "$script_dir/security/dispatch-metadata.py"

@@ -44,7 +44,7 @@ on:
         required: false
         type: string
       expected_tree_sha:
-        description: Exact resolved tree; required only with merge_main_sha
+        description: Exact inspected tree; required for every patch publication
         required: false
         type: string
       commit_message:
@@ -207,11 +207,18 @@ jobs:
           fi
 
           shift 3
+          # Verify the real JSON/stdin transport. Normalize only inside this
+          # isolated mock so existing field-level assertions remain useful.
+          [[ "$#" == 5 && "$1" == --ref && "$2" == main && "$3" == --repo && "$4" == "github.com/$GITHUB_REPOSITORY" && "$5" == --json ]] || exit 1
+          fields="$(python3 -c 'import json,sys; print(json.dumps(json.load(sys.stdin)))')"
+          mapfile -d '' -t input_args < <(printf '%s' "$fields" | python3 -c 'import json,sys; sys.stdout.buffer.write(b"".join(b"-f\0" + (k+"="+v).encode() + b"\0" for k,v in json.load(sys.stdin).items()))')
+          set -- --ref main "${input_args[@]}"
 
           found_ref=false
           found_branch=false
           found_base=false
           found_source_sha=false
+          found_tree=false
           found_commit=false
           found_co_author=false
           found_patch=false
@@ -244,6 +251,10 @@ jobs:
                     ;;
                   "co_author=true")
                     found_co_author=true
+                    ;;
+                  expected_tree_sha=*)
+                    [[ "${1#expected_tree_sha=}" =~ ^[0-9a-f]{40}$ ]] || exit 1
+                    found_tree=true
                     ;;
                   patch_sha256=*)
                     [[ "${1#patch_sha256=}" =~ ^[0-9a-f]{64}$ ]] || exit 1
@@ -281,6 +292,7 @@ jobs:
           [[ "$found_branch" == true ]]
           [[ "$found_base" == true ]]
           [[ "$found_source_sha" == true ]]
+          [[ "$found_tree" == true ]]
           [[ "$found_commit" == true ]]
           [[ "$found_co_author" == "$EXPECTED_CO_AUTHOR" ]]
           [[ "$found_patch" == true ]]
@@ -436,8 +448,14 @@ jobs:
             exit 64
           fi
 
-          git check-ref-format --branch "$BRANCH_NAME" >/dev/null
-          git check-ref-format --branch "$BASE_BRANCH" >/dev/null
+          if ! git check-ref-format --branch "$BRANCH_NAME" >/dev/null 2>&1; then
+            echo 'Invalid branch ref.' >&2
+            exit 64
+          fi
+          if ! git check-ref-format --branch "$BASE_BRANCH" >/dev/null 2>&1; then
+            echo 'Invalid branch ref.' >&2
+            exit 64
+          fi
 
           if [[ ! "$SOURCE_SHA" =~ ^[0-9a-fA-F]{40}$ ]]; then
             echo "source_sha must be a full 40-character commit SHA." >&2
@@ -449,14 +467,15 @@ jobs:
             exit 64
           fi
 
+          if [[ ! "$EXPECTED_TREE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo 'expected_tree_sha must be a full tree SHA.' >&2
+            exit 64
+          fi
           if [[ -n "$MERGE_MAIN_SHA" ]]; then
-            if [[ "$BASE_BRANCH" != main || ! "$MERGE_MAIN_SHA" =~ ^[0-9a-f]{40}$ || ! "$EXPECTED_TREE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
-              echo 'Main merge requires base main, an exact main SHA, and an exact resolved tree SHA.' >&2
+            if [[ "$BASE_BRANCH" != main || ! "$MERGE_MAIN_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+              echo 'Main merge requires base main and an exact main SHA.' >&2
               exit 64
             fi
-          elif [[ -n "$EXPECTED_TREE_SHA" ]]; then
-            echo 'expected_tree_sha is only accepted with merge_main_sha.' >&2
-            exit 64
           fi
 
           # Actions prints step env values; inspect patch inputs in the event file.
@@ -612,7 +631,11 @@ jobs:
               if (not patch or len(patch) > limit
                       or hashlib.sha256(patch).hexdigest() != digest):
                   raise ValueError
+              tree = inputs.get("expected_tree_sha", "")
+              if not isinstance(tree, str) or not re.fullmatch(r"[0-9a-f]{40}", tree):
+                  raise ValueError
               Path(sys.argv[1]).write_bytes(patch)
+              Path(sys.argv[1] + ".tree").write_text(tree, encoding="ascii")
               print("Patch integrity verified.")
           except (OSError, EOFError, ValueError, TypeError, KeyError, AttributeError,
                   subprocess.SubprocessError, zlib.error):
@@ -620,18 +643,83 @@ jobs:
               sys.exit(65)
           PY
 
-          if ! git apply --binary --check "$patch_file" >/dev/null 2>&1; then
+          # Apply the patch to the index directly, not by re-enumerating
+          # working-tree files under potentially different ignore rules.
+          if ! git apply --binary --index --check "$patch_file" >/dev/null 2>&1; then
             echo 'Patch applicability check failed.' >&2
             exit 65
           fi
-          if ! git apply --binary "$patch_file" >/dev/null 2>&1; then
+          if ! git apply --binary --index "$patch_file" >/dev/null 2>&1; then
             echo 'Patch apply failed.' >&2
             exit 65
           fi
-          if ! git add -A >/dev/null 2>&1; then
-            echo 'Patch staging failed.' >&2
+          if ! staged_tree="$(git write-tree 2>/dev/null)" || [[ "$staged_tree" != "$(cat "$patch_file.tree")" ]]; then
+            echo 'Applied tree does not match inspected publication tree.' >&2
             exit 65
           fi
+
+          # Enforce the policy embedded in the trusted workflow, not a script
+          # from the target worktree. Check the actual staged tree, including
+          # both sides of renames. Never allow a failed inventory to pass.
+          python3 - develop <<'PY'
+          import json, os, re, subprocess, sys
+
+          def git(*args):
+              return subprocess.run(
+                  ["git", *args], check=True, stdout=subprocess.PIPE,
+                  stderr=subprocess.DEVNULL, timeout=120).stdout
+
+          def changed(*args):
+              result = git("diff", "--no-renames", "--name-only", "-z",
+                           "--no-ext-diff", "--no-textconv", "--no-relative",
+                           "--ignore-submodules=none", *args, "--")
+              if not result:
+                  return set()
+              if not result.endswith(b"\0"):
+                  raise ValueError
+              paths = result[:-1].split(b"\0")
+              if any(not path for path in paths):
+                  raise ValueError
+              return set(paths)
+
+          def protected(path):
+              roots = (b".github", b".codex", b"AGENTS.md", b"docs/agent",
+                       b"scripts/security", b"tests/scripts/fixtures")
+              if any(path == root or path.startswith(root + b"/") for root in roots):
+                  return True
+              if path in (b"scripts", b"tests/scripts", b"docs"):
+                  return True
+              if path.startswith((b"scripts/cdx-", b"tests/scripts/test_cdx_")):
+                  return True
+              return sys.argv[1] == "design" and path.startswith(b"scripts/")
+
+          try:
+              with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as event:
+                  merge = json.load(event)["inputs"].get("merge_main_sha", "")
+              if not isinstance(merge, str):
+                  raise ValueError
+              protected_changes = {p for p in changed("--cached", "HEAD") if protected(p)}
+              if protected_changes:
+                  # Only a named main merge may inherit protected changes.
+                  # Each changed protected entry must be exactly the main
+                  # version (including absence/mode) and actually changed
+                  # on main since the unique common ancestor.
+                  if not re.fullmatch(r"[0-9a-f]{40}", merge):
+                      raise ValueError
+                  if git("rev-parse", "refs/remotes/origin/main").strip() != merge.encode():
+                      raise ValueError
+                  bases = git("merge-base", "--all", "HEAD", merge).splitlines()
+                  if len(bases) != 1:
+                      raise ValueError
+                  inherited = changed(bases[0].decode("ascii"), merge)
+                  differs_from_main = changed("--cached", merge)
+                  if not protected_changes <= inherited or protected_changes & differs_from_main:
+                      raise ValueError
+          except (OSError, ValueError, KeyError, TypeError, AttributeError,
+                  subprocess.SubprocessError):
+              print("Protected infrastructure publication blocked.", file=sys.stderr)
+              sys.exit(65)
+          PY
 
           if git diff --cached --quiet; then
             echo "Patch produced no staged changes." >&2
@@ -810,6 +898,11 @@ jobs:
             fi
           fi
 
+          if [[ ! "$EXPECTED_TREE_SHA" =~ ^[0-9a-f]{40}$ || "$(git write-tree)" != "$EXPECTED_TREE_SHA" || "$(git rev-parse HEAD)" != "$SOURCE_SHA" ]]; then
+            echo 'Publication tree or source changed before commit creation.' >&2
+            exit 66
+          fi
+
           gh auth setup-git
 
           if [[ -n "$MERGE_MAIN_SHA" ]]; then
@@ -833,6 +926,14 @@ jobs:
               echo 'Git commit failed.' >&2
               exit 65
             fi
+          fi
+          expected_parents="$SOURCE_SHA"
+          if [[ -n "$MERGE_MAIN_SHA" ]]; then
+            expected_parents+=" $MERGE_MAIN_SHA"
+          fi
+          if [[ "$(git rev-parse 'HEAD^{tree}')" != "$EXPECTED_TREE_SHA" || "$(git show -s --format=%P HEAD)" != "$expected_parents" ]]; then
+            echo 'Commit tree or parent identity does not match publication contract.' >&2
+            exit 66
           fi
           if ! git push --set-upstream origin "HEAD:${BRANCH_NAME}" >/dev/null 2>&1; then
             echo 'Git push failed.' >&2
@@ -1064,8 +1165,6 @@ jobs:
       github.run_attempt == '1' &&
       (inputs.operation == 'comment' || inputs.operation == 'update-comment' || inputs.operation == 'delete-comment')
     environment: cdx-develop-privileged
-       inputs.operation == 'update-comment' ||
-       inputs.operation == 'delete-comment')
     runs-on: ubuntu-latest
     timeout-minutes: 5
 

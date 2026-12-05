@@ -20,10 +20,17 @@ class DesignReviewDispatchTest(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.directory = Path(temporary.name)
         self.calls = self.directory / 'calls.jsonl'
+        subprocess.run(["git", "init", "-q", str(self.directory)], check=True)
+        subprocess.run(["git", "remote", "add", "origin", "https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture.git"], cwd=self.directory, check=True)
         fake = self.directory / 'gh'
         fake.write_text('#!/usr/bin/env python3\nimport json,os,sys\n'
+                        'args = sys.argv[1:]\n'
+                        "if args[:2] == [\"workflow\", \"run\"]:\n"
+                        "    assert args[3:] == [\"--ref\", \"main\", \"--repo\", \"github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture\", \"--json\"], args\n"
+                        "    fields = json.load(sys.stdin)\n"
+                        "    args = args[:5] + [item for key, value in fields.items() for item in (\"-f\", key + \"=\" + value)]\n"
                         'with open(os.environ["TEST_CALLS"], "a") as f: '
-                        'f.write(json.dumps(sys.argv[1:]) + "\\n")\n'
+                        'f.write(json.dumps(args) + "\\n")\n'
                         'if sys.argv[1:] == ["auth", "status"]: '
                         'sys.exit(int(os.environ.get("TEST_AUTH_STATUS", "0")))\n'
                         'sys.exit(int(os.environ.get("TEST_DISPATCH_STATUS", "0")))\n')
@@ -37,7 +44,7 @@ class DesignReviewDispatchTest(unittest.TestCase):
     def invoke(self, *args, body='', **env):
         self.calls.unlink(missing_ok=True)
         return subprocess.run(['bash', str(HELPER), *args], input=body, text=True,
-                              env={**self.env, **env}, capture_output=True)
+                              cwd=self.directory, env={**self.env, **env}, capture_output=True)
 
     def recorded(self):
         return [json.loads(line) for line in self.calls.read_text().splitlines()] if self.calls.exists() else []

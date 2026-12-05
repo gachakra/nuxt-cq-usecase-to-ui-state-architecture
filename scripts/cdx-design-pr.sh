@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 
 set -euo pipefail
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 
 usage() {
   cat <<'USAGE'
@@ -67,7 +68,7 @@ while (( $# > 0 )); do
       shift 2
       ;;
     --draft) draft='true'; shift ;;
-    *) echo "Unsupported argument: $1" >&2; usage >&2; exit 64 ;;
+    *) echo "Unsupported argument." >&2; usage >&2; exit 64 ;;
   esac
 done
 
@@ -93,10 +94,11 @@ if [[ "$operation" == 'create' || "$operation" == 'update-body' ]]; then
       echo '--body-file must identify a readable file.' >&2
       exit 64
     fi
-    # read は EOF で nonzero になるが、末尾の改行も含めて本文を保持する。
-    IFS= read -r -d '' body < "$body_file" || true
+    body="$(python3 "$script_dir/security/read-publication-text.py" "$body_file")"
+    body="${body%.}"
   elif [[ "$operation" == 'update-body' && ! -t 0 ]]; then
-    IFS= read -r -d '' body || true
+    body="$(python3 "$script_dir/security/read-publication-text.py")"
+    body="${body%.}"
   elif [[ "$operation" == 'update-body' ]]; then
     echo 'update-body requires --body-file or stdin.' >&2
     exit 64
@@ -114,9 +116,18 @@ if [[ "$workflow_ref" != main ]]; then
   echo 'Privileged publication requires the main workflow ref.' >&2
   exit 64
 fi
-git check-ref-format --branch "$workflow_ref" >/dev/null
-git check-ref-format --branch "$expected_head_ref" >/dev/null
-git check-ref-format --branch "$base_branch" >/dev/null
+if ! git check-ref-format --branch "$workflow_ref" >/dev/null 2>&1; then
+  echo 'Invalid branch ref.' >&2
+  exit 64
+fi
+if ! git check-ref-format --branch "$expected_head_ref" >/dev/null 2>&1; then
+  echo 'Invalid branch ref.' >&2
+  exit 64
+fi
+if ! git check-ref-format --branch "$base_branch" >/dev/null 2>&1; then
+  echo 'Invalid branch ref.' >&2
+  exit 64
+fi
 if [[ ! "$expected_head_sha" =~ ^[0-9a-fA-F]{40}$ ]]; then
   echo 'expected head SHA must be a full commit SHA.' >&2
   exit 64
@@ -150,14 +161,6 @@ if [[ "$operation" == 'create' || "$operation" == 'update-body' ]]; then
 fi
 
 # Check the exact outbound fields before any workflow dispatch.
-script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 printf '%s\0' "${workflow_args[@]}" |
-  python3 "$script_dir/security/check-publication.py"
-if gh "${workflow_args[@]}" >/dev/null 2>&1; then
-  :
-else
-  dispatch_status=$?
-  echo 'Workflow dispatch failed.' >&2
-  exit "$dispatch_status"
-fi
+  python3 "$script_dir/security/dispatch-metadata.py"
 echo "Dispatched CDX Design $operation."
