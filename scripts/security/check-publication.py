@@ -25,8 +25,12 @@ import subprocess
 import sys
 import tempfile
 
+# Do not create bytecode files in a task checkout during publication.
+sys.dont_write_bytecode = True
+from publication_path_policy import (MAX_BYTES, PublicationBlocked, check_path,
+                                     check_text, is_text)
+
 SCANNER_VERSION = "8.30.1"
-MAX_BYTES = 16 * 1024 * 1024
 FINDING_EXIT = 23
 REGULAR_MODES = {b"100644", b"100755"}
 ZERO_OID = b"0" * 40
@@ -43,10 +47,6 @@ SESSION_REFERENCE = re.compile(
 )
 
 
-class PublicationBlocked(Exception):
-    """Only fixed, non-sensitive diagnostics may enter this exception."""
-
-
 def run_git(*args, index):
     env = {**os.environ, "GIT_INDEX_FILE": str(index)}
     result = subprocess.run(
@@ -54,22 +54,6 @@ def run_git(*args, index):
         stderr=subprocess.DEVNULL, check=True, timeout=120,
     )
     return result.stdout
-
-
-def is_text(data):
-    try:
-        text = data.decode("utf-8", errors="strict")
-    except UnicodeError:
-        return False
-    return not any(ord(c) < 32 and c not in "\t\r\n" for c in text)
-
-
-def check_text(data):
-    if len(data) > MAX_BYTES:
-        raise PublicationBlocked("Candidate exceeds the inspection size limit.")
-    if not is_text(data):
-        raise PublicationBlocked("Opaque or non-UTF-8 content requires review.")
-    return data
 
 
 def check_reviewed_image(path, data):
@@ -105,20 +89,6 @@ def check_reviewed_image(path, data):
             raise PublicationBlocked("Opaque image is not in the reviewed asset policy.")
     except (OSError, ValueError, TypeError):
         raise PublicationBlocked("Reviewed asset policy could not be read.") from None
-
-
-def check_path(path):
-    check_text(path)
-    name = path.rsplit(b"/", 1)[-1].lower()
-    env_example = name in {b".env.example", b".env.sample", b".env.template"}
-    if ((name == b".env" or name.startswith(b".env.") or name == b".envrc")
-            and not env_example):
-        raise PublicationBlocked("Credential-bearing path requires review.")
-    if (name in {b"id_rsa", b"id_ed25519", b"id_ecdsa", b"id_dsa"}
-            or name.endswith((b".pem", b".key", b".p12", b".pfx",
-                              b".zip", b".tar", b".gz", b".tgz",
-                              b".7z", b".rar", b".xz", b".bz2"))):
-        raise PublicationBlocked("Credential-bearing or opaque path requires review.")
 
 
 class Scanner:

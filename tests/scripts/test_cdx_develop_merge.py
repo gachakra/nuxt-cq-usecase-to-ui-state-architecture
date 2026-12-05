@@ -1,5 +1,7 @@
 """本物の Git 履歴で、main 取込みの dispatch / stale guard / 二親 commit を検証する。"""
 
+import base64
+import gzip
 import json
 import os
 from pathlib import Path
@@ -116,8 +118,20 @@ class MainMergePublicationTest(unittest.TestCase):
         self.assertIn('merge_main_sha=' + self.main, dispatch)
         submitted_tree = next(arg.split('=', 1)[1] for arg in dispatch if arg.startswith('expected_tree_sha='))
         self.assertNotEqual(submitted_tree, self.tree)
-        self.assertEqual(self.git(self.task, 'show', submitted_tree + ':unstaged.txt'), 'resolved untracked content')
+        # The candidate tree must not be left in the task's object database.
+        absent = subprocess.run(['git', 'cat-file', '-e', submitted_tree],
+                                cwd=self.task, env=self.env, capture_output=True)
+        self.assertNotEqual(absent.returncode, 0)
         self.assertEqual(self.git(self.task, 'write-tree'), before)
+        encoded = next(arg.split('=', 1)[1] for arg in dispatch
+                       if arg.startswith('patch_gzip_base64='))
+        patch = gzip.decompress(base64.b64decode(encoded, validate=True))
+        runner = self.runner()
+        self.git(runner, 'checkout', '--detach', self.source)
+        subprocess.run(['git', 'apply', '--binary', '--index', '-'],
+                       cwd=runner, env=self.env, input=patch, check=True)
+        self.assertEqual(self.git(runner, 'write-tree'), submitted_tree)
+        self.assertEqual((runner / 'unstaged.txt').read_text(), 'resolved untracked content\n')
 
     def test_helper_refuses_silent_flattening_or_wrong_merge_head(self):
         for args in ([], ['--merge-main-sha', self.source], ['--merge-main-sha', self.main, '--base', 'develop']):

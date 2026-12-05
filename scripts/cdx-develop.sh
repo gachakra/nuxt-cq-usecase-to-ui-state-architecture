@@ -231,27 +231,20 @@ temporary_index="$publication_dir/index"
 temporary_patch_file="$publication_dir/patch"
 trap 'rm -rf -- "$publication_dir"' EXIT
 
-# Use the captured source commit throughout. HEAD can move in a shared worktree.
-GIT_INDEX_FILE="$temporary_index" git read-tree "$source_sha"
+# Freeze the selected paths into a private object store as well as a private
+# index. The original object database is used only as a read alternate.
 if [[ "$scope_mode" == paths ]]; then
-  # Literal pathspecs prevent wildcard or :(...) expansion to unrelated files.
-  # Capture only selected paths, including deletions, in the temporary index.
-  if ! GIT_INDEX_FILE="$temporary_index" git --literal-pathspecs add -A -- "${scope_paths[@]}" >/dev/null 2>&1; then
-    echo 'Unable to snapshot the requested publication scope.' >&2
-    exit 65
-  fi
+  frozen_tree="$(python3 -B "$script_dir/security/snapshot-publication.py" "$source_sha" "$publication_dir" "${scope_paths[@]}")"
 else
-  GIT_INDEX_FILE="$temporary_index" git add -A
+  frozen_tree="$(python3 -B "$script_dir/security/snapshot-publication.py" "$source_sha" "$publication_dir")"
 fi
-
-# Preserve the exact Git patch bytes. Command substitution strips trailing
-# newlines and can silently corrupt a binary patch's mandatory end marker.
-GIT_INDEX_FILE="$temporary_index" \
-  git diff --cached --no-ext-diff --no-textconv --binary "$source_sha" -- > "$temporary_patch_file"
-if [[ ! -s "$temporary_patch_file" ]]; then
-  echo "No local changes to dispatch." >&2
+if [[ ! "$frozen_tree" =~ ^[0-9a-f]{40}$ || ! -s "$temporary_patch_file" ]]; then
+  echo 'Publication blocked: invalid snapshot result.' >&2
   exit 65
 fi
+# Guard reads the same isolated candidate objects. No new candidate object
+# is copied into the real object database, even when publication succeeds.
+export GIT_OBJECT_DIRECTORY="$publication_dir/objects"
 
 create_pull_request='false'
 if [[ -n "$pull_request_title" ]]; then
@@ -271,7 +264,7 @@ workflow_args=(
 if [[ -n "$merge_main_sha" ]]; then
   workflow_args+=(
     -f "merge_main_sha=${merge_main_sha}"
-    -f "expected_tree_sha=$(GIT_INDEX_FILE="$temporary_index" git write-tree)"
+    -f "expected_tree_sha=${frozen_tree}"
   )
 fi
 

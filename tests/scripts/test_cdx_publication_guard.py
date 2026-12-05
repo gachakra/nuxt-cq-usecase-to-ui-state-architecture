@@ -135,6 +135,8 @@ class PublicationGuardTests(unittest.TestCase):
         directory = self.directory / "reviewed-policy"
         directory.mkdir()
         shutil.copyfile(GUARD, directory / GUARD.name)
+        shutil.copyfile(GUARD.with_name("publication_path_policy.py"),
+                        directory / "publication_path_policy.py")
         shutil.copyfile(GUARD.with_name("gitleaks.toml"), directory / "gitleaks.toml")
         self.guard = directory / GUARD.name
         self.binary_policy = directory / "reviewed-binary-assets.json"

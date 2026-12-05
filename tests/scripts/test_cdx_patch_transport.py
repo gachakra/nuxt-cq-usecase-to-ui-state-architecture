@@ -113,6 +113,9 @@ class PatchTransportTest(unittest.TestCase):
             shutil.copyfile(ROOT / "scripts" / name, self.transport_scripts / name)
         shutil.copyfile(ROOT / "scripts/security/resolve-publication-repository.py",
                         self.transport_scripts / "security/resolve-publication-repository.py")
+        for name in ("snapshot-publication.py", "publication_path_policy.py"):
+            shutil.copyfile(ROOT / "scripts/security" / name,
+                            self.transport_scripts / "security" / name)
         (self.transport_scripts / "security/check-publication.py").write_text(
             "import sys,argparse,gzip,hashlib,pathlib\n"
             "p=argparse.ArgumentParser()\n"
@@ -520,6 +523,60 @@ class PatchTransportTest(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0)
                 self.assertEqual(self.commands(), [["auth", "status"]])
                 path.unlink()
+
+    def assert_blob_absent(self, content):
+        oid = subprocess.check_output(["git", "hash-object", "--stdin"],
+                                      input=content, cwd=self.repository).strip()
+        result = subprocess.run(["git", "cat-file", "-e", oid.decode("ascii")],
+                                cwd=self.repository, capture_output=True)
+        self.assertNotEqual(result.returncode, 0)
+
+    def test_preflight_rejects_credential_paths_before_add(self):
+        real_git = shutil.which("git")
+        wrapper = self.directory / "git"
+        marker = self.directory / "add-called"
+        wrapper.write_text(
+            '#!/bin/sh\n'
+            'if [ "$1" = --literal-pathspecs ] && [ "$2" = add ]; then\n'
+            '  touch "$TEST_ADD_MARKER"\n'
+            'fi\n'
+            'exec "$TEST_REAL_GIT" "$@"\n'
+        )
+        wrapper.chmod(0o755)
+        content = b"synthetic path-admission fixture\n"
+        (self.repository / ".env").write_bytes(content)
+        for role in ROLES:
+            self.calls.unlink(missing_ok=True)
+            result = self.invoke(role, extra={"TEST_REAL_GIT": real_git,
+                                              "TEST_ADD_MARKER": str(marker)})
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("Credential-bearing path", result.stderr)
+            self.assertFalse(marker.exists())
+            self.assertEqual(self.commands(), [["auth", "status"]])
+            self.assert_blob_absent(content)
+
+    def test_candidate_objects_are_not_retained_in_real_database(self):
+        for role in ROLES:
+            for content, accepted in ((b"unique clean snapshot fixture\n", True),
+                                      (b"TEST_PUBLICATION_DENIED\n", False)):
+                with self.subTest(role=role, accepted=accepted):
+                    self.calls.unlink(missing_ok=True)
+                    path = self.repository / "candidate.txt"
+                    path.write_bytes(content)
+                    before = self.run_git("write-tree")
+                    self.assert_blob_absent(content)
+                    result = self.invoke(role)
+                    self.assertEqual(result.returncode == 0, accepted, result.stderr)
+                    self.assert_blob_absent(content)
+                    self.assertEqual(self.run_git("write-tree"), before)
+                    path.unlink()
+
+    def test_explicit_scope_can_exclude_unselected_credential_file(self):
+        (self.repository / ".env").write_text("example=value\n")
+        self.edit()
+        result = self.invoke("develop", scope=("--path", "note.txt"))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assert_blob_absent(b"example=value\n")
 
     def test_guard_fails_closed_on_scanner_error_or_version_mismatch(self):
         self.edit()
