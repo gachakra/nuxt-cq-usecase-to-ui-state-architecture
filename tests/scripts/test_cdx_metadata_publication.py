@@ -170,6 +170,25 @@ class MetadataPublicationTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(calls, [["auth", "status"]])
 
+    def test_inline_review_metadata_is_dispatched_and_decoded_for_inspection(self):
+        path = self.directory / "inline.json"
+        comment = {"path": "src/fixture.ts", "body": "日本語 literal $(unchanged)",
+                   "line": 3, "side": "RIGHT"}
+        args = ["42", "--reviewed-sha", SHA, "--event", "REQUEST_CHANGES",
+                "--comments-file", str(path), "summary"]
+        path.write_text(json.dumps([comment]))
+        result, calls = self.invoke_raw("cdx-review.sh", args)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("review_event=REQUEST_CHANGES", calls[-1])
+        self.assertIn("review_comments=" + path.read_text(), calls[-1])
+        # JSON Unicode escapes must not hide a finding from the publication guard.
+        path.write_text(json.dumps([dict(comment, body="TEST_PUBLICATION_DENIED")])
+                        .replace("TEST_PUBLICATION_DENIED", r"\u0054EST_PUBLICATION_DENIED"))
+        result, calls = self.invoke_raw("cdx-review.sh", args)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(calls, [["auth", "status"]])
+        self.assertNotIn(b"TEST_PUBLICATION_DENIED", result.stderr)
+
     def test_potential_finding_and_scanner_failure_never_dispatch(self):
         for helper, arguments in CASES:
             for body, extra in (("TEST_PUBLICATION_DENIED", {}),
