@@ -969,8 +969,6 @@ jobs:
       github.run_attempt == '1' &&
       (inputs.operation == 'comment' || inputs.operation == 'update-comment' || inputs.operation == 'delete-comment')
     environment: cdx-develop-privileged
-       inputs.operation == 'update-comment' ||
-       inputs.operation == 'delete-comment')
     runs-on: ubuntu-latest
     timeout-minutes: 5
 
