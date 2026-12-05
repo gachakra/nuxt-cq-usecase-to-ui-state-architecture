@@ -239,6 +239,51 @@ class PublicationGuardTests(unittest.TestCase):
                 self.assertIn(b"Session identifier", result.stderr)
                 self.assertNotIn(identifier, result.stderr)
 
+    def test_contextual_execution_references_are_checked_in_metadata_and_patch(self):
+        identifier = "-".join(("01234567", "89ab", "cdef", "0123",
+                               "456789abcdef"))
+        candidates = (
+            ("Root Session: ", identifier),
+            ("検証Session：", identifier),
+            ("セッションIDは「", identifier),
+            ("Session（", identifier),
+            ("rollout-" + "2026-01-01T00-00-00-", identifier + ".jsonl"),
+        )
+        path = self.repo / "note.txt"
+        for prefix, suffix in candidates:
+            with self.subTest(kind=prefix):
+                data = (prefix + suffix).encode("utf-8")
+                result = self.run_guard(patch=False, metadata=data + b"\0")
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(b"Session identifier", result.stderr)
+                self.assertNotIn(data, result.stderr)
+                path.write_bytes(data + b"\n")
+                self.freeze()
+                self.assertNotEqual(self.run_guard().returncode, 0)
+
+    def test_concrete_temporary_workspace_paths_are_rejected(self):
+        # Assemble synthetic values at runtime, never use a real local path.
+        candidates = (
+            b"/" + b"private/var/folders/" + b"ab/synthetic123/T/workspace/file.txt",
+            b"/" + b"tmp/" + b"fixture-clone.abc123/repository/file.txt",
+            b"/" + b"private/tmp/" + b"cdx-review-abc123",
+            b"/" + b"var/tmp/" + b"tmp.abc123",
+        )
+        path = self.repo / "note.txt"
+        for data in candidates:
+            with self.subTest(kind=data.split(b"/")[1]):
+                result = self.run_guard(patch=False, metadata=data + b"\0")
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(b"Local temporary path", result.stderr)
+                self.assertNotIn(data, result.stderr)
+                path.write_bytes(data + b"\n")
+                self.freeze()
+                self.assertNotEqual(self.run_guard().returncode, 0)
+
+    def test_generic_temp_root_and_anonymous_labels_are_allowed(self):
+        metadata = b"temporary root: /tmp; evidence: <verification-clone>\0"
+        self.assertEqual(self.run_guard(patch=False, metadata=metadata).returncode, 0)
+
     def test_ordinary_domain_uuid_is_not_a_session_identifier(self):
         identifier = b"-".join((b"01234567", b"89ab", b"cdef", b"0123",
                                 b"456789abcdef"))

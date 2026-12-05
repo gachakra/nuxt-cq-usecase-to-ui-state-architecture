@@ -37,12 +37,33 @@ ZERO_OID = b"0" * 40
 POLICY = Path(__file__).resolve().with_name("gitleaks.toml")
 BINARY_POLICY = Path(__file__).resolve().with_name("reviewed-binary-assets.json")
 IMAGE_SUFFIXES = (b".png", b".jpg", b".jpeg", b".webp", b".gif", b".ico", b".avif")
-# Ordinary domain IDs and Git hashes are not private session identifiers.
-# Match only explicit session-ID labels or Codex resume commands.
-SESSION_UUID = rb"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?![0-9a-f-])"
+# Context is necessary: ordinary domain IDs and Git hashes are not private
+# execution identifiers. Support labels in English and Japanese, and the
+# structured filenames produced by local execution clients.
+SESSION_UUID = r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?![0-9a-f-])"
 SESSION_REFERENCE = re.compile(
-    rb"""(?:\b(?:codex[ _-]*)?session[ _-]*id\b["'`]?[\t ]*[:=][\t ]*["'`]?"""
-    rb"""|\bcodex[\t ]+resume[\t ]+["'`]?)""" + SESSION_UUID,
+    r"(?:(?<![A-Za-z0-9_])(?:(?:root|codex|agent|review|worker)[ _-]*)?"
+    r"session(?:[ _-]*id)?(?![A-Za-z0-9_])"
+    r"|(?:ルート[ \t]*)?セッション(?:[ \t]*(?:の[ \t]*)?ID)?"
+    r"|(?<![A-Za-z0-9_])codex[ \t]+resume(?![A-Za-z0-9_]))"
+    r"""[ \t]*["'\x60]?[ \t]*(?:[:=：＝]|は|が|を)?[ \t]*["'\x60「『（(<【]?[ \t]*"""
+    + SESSION_UUID, re.IGNORECASE,
+)
+ROLLOUT_REFERENCE = re.compile(
+    r"(?<![A-Za-z0-9_])rollout-[0-9TtZz._:+-]{0,80}" + SESSION_UUID + r"\.jsonl\b",
+    re.IGNORECASE,
+)
+# Concrete temporary workspaces can lie outside a user's home directory.
+# Match structured OS temp paths, nested absolute temp paths, and generated
+# workspace names, not the generic temp root or anonymous labels.
+TEMPORARY_PATH = re.compile(
+    r"(?<![A-Za-z0-9_./-])/(?:private/)?(?:"
+    r"var/folders/[A-Za-z0-9_]{2}/[A-Za-z0-9_-]{8,}/T(?:/|(?=\s|$))"
+    r"|(?:tmp|var/tmp)/(?:"
+    r"""[A-Za-z0-9_.-]+/[^/\s"'\x60<>]+"""
+    r"|[A-Za-z0-9_.-]*(?:cdx|codex|audit|review|clone|worktree|verification)"
+    r"[A-Za-z0-9_.-]*[-.][A-Za-z0-9_.-]{4,}"
+    r"|tmp\.[A-Za-z0-9_-]{6,}))",
     re.IGNORECASE,
 )
 
@@ -152,8 +173,11 @@ class Scanner:
         # This project's publication policy is independent of those defaults.
         if re.search(rb"/(?:Users|home)/[A-Za-z0-9._-]+/", data):
             raise PublicationBlocked("Local home path in " + category + ".")
-        if SESSION_REFERENCE.search(data):
+        text = data.decode("utf-8")
+        if SESSION_REFERENCE.search(text) or ROLLOUT_REFERENCE.search(text):
             raise PublicationBlocked("Session identifier in " + category + ".")
+        if TEMPORARY_PATH.search(text):
+            raise PublicationBlocked("Local temporary path in " + category + ".")
         code = self.inspect(data)
         if code == FINDING_EXIT:
             raise PublicationBlocked("Potential sensitive content in " + category + ".")
