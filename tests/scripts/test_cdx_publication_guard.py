@@ -268,6 +268,11 @@ class PublicationGuardTests(unittest.TestCase):
             b"/" + b"tmp/" + b"fixture-clone.abc123/repository/file.txt",
             b"/" + b"private/tmp/" + b"cdx-review-abc123",
             b"/" + b"var/tmp/" + b"tmp.abc123",
+            b"/" + b"private/tmp/" + b"fixture-project-pr17-" + b"20000101",
+            b"/" + b"tmp/" + b"fixture-project-pr18-" + b"20000102/file.txt",
+            b"/" + b"tmp/example/" + b"output.txt.private",
+            b"/" + b"tmp/example/" + b"private/file.txt",
+            b"/" + b"private/tmp/example/" + b"output.txt",
         )
         path = self.repo / "note.txt"
         for data in candidates:
@@ -283,6 +288,18 @@ class PublicationGuardTests(unittest.TestCase):
     def test_generic_temp_root_and_anonymous_labels_are_allowed(self):
         metadata = b"temporary root: /tmp; evidence: <verification-clone>\0"
         self.assertEqual(self.run_guard(patch=False, metadata=metadata).returncode, 0)
+
+    def test_reserved_example_is_allowed_without_exempting_other_content(self):
+        example = b"/" + b"tmp/example/" + b"output.txt"
+        data = b"Example output: " + example + b"\n"
+        result = self.run_guard(patch=False, metadata=data + b"\0")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        (self.repo / "note.txt").write_bytes(data)
+        self.freeze()
+        self.assertEqual(self.run_guard().returncode, 0)
+        result = self.run_guard(
+            patch=False, metadata=data + b"TEST_PUBLICATION_DENIED\0")
+        self.assertNotEqual(result.returncode, 0)
 
     def test_ordinary_domain_uuid_is_not_a_session_identifier(self):
         identifier = b"-".join((b"01234567", b"89ab", b"cdef", b"0123",

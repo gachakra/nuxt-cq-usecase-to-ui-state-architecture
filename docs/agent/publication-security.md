@@ -29,7 +29,7 @@ bash scripts/cdx-design.sh feature/design-example "style: update layout" \
 
 `scripts/security/check-publication.py` は Gitleaks 8.30.1 を要求し、合成データによる検出・正常入力の自己診断を行う。明示 Policy を使用し、検出結果や Scanner の生 diagnostics を出力しない。Scanner 不在、異常終了、Version 不一致、検査不能は fail closed。raw Patch（削除行・context も含む）、変更 Path、対象 Blob、Commit / PR / Comment / Review Metadata を検査する。
 
-具体的な Home Directory Path、一時作業領域の具体的な絶対 Path、英語・日本語の文脈付き Session UUID、実行履歴の構造化ファイル名も検査する。通常の Domain UUID、Commit SHA、匿名化ラベルを一律拒否しない。Credential-bearing path、非通常 Git Object、サイズ上限超過等は停止する。検査の成功は全種類の機密情報が存在しないことの証明ではない。
+具体的な Home Directory Path、一時作業領域の具体的な絶対 Path、英語・日本語の文脈付き Session UUID、実行履歴の構造化ファイル名も検査する。通常の Domain UUID、Commit SHA、匿名化ラベルを一律拒否しない。一時 Path の検出は命名・文脈に基づく heuristic とし、説明には原則として `<temporary-directory>` 等の匿名化ラベルを用いる。固定の説明用 Path だけを限定的に許容しても、Credential 検査や他の Privacy 検査を免除しない。誤検出時は文意を変えない安全な表現への変更を優先し、Scanner の検出規則を安易に緩和しない。Credential-bearing path、非通常 Git Object、サイズ上限超過等は停止する。検査の成功は全種類の機密情報が存在しないことの証明ではない。
 
 Text / SVG は通常検査対象。Opaque Binary は原則停止する。必要な画像に限り Owner が内容・画素・Metadata・由来を非公開環境で確認し、`scripts/security/reviewed-binary-assets.json` に Repository 相対 Path と exact SHA-256 を登録できる。対象は app / src / public 配下の許容画像拡張子で、通常 File Mode のみ。旧 Blob も検査対象のため削除・Rename で承認が必要な場合がある。拡張子や Digest の一致は内容の安全性を証明しない。Agent は Policy を自分で緩めない。未知の Binary、False Positive、検査不能時は値を再掲せず Owner に報告する。
 

@@ -54,18 +54,40 @@ ROLLOUT_REFERENCE = re.compile(
     re.IGNORECASE,
 )
 # Concrete temporary workspaces can lie outside a user's home directory.
-# Match structured OS temp paths, nested absolute temp paths, and generated
-# workspace names, not the generic temp root or anonymous labels.
+# Treat generated workspace names and structured OS paths as private even
+# when they are directly under a temporary root. A narrowly reserved example
+# path is a documentation convention, not an arbitrary "example" bypass.
 TEMPORARY_PATH = re.compile(
     r"(?<![A-Za-z0-9_./-])/(?:private/)?(?:"
     r"var/folders/[A-Za-z0-9_]{2}/[A-Za-z0-9_-]{8,}/T(?:/|(?=\s|$))"
-    r"|(?:tmp|var/tmp)/(?:"
-    r"""[A-Za-z0-9_.-]+/[^/\s"'\x60<>]+"""
-    r"|[A-Za-z0-9_.-]*(?:cdx|codex|audit|review|clone|worktree|verification)"
-    r"[A-Za-z0-9_.-]*[-.][A-Za-z0-9_.-]{4,}"
-    r"|tmp\.[A-Za-z0-9_-]{6,}))",
+    r"|(?:tmp|var/tmp)/"
+    r"""(?P<relative>[A-Za-z0-9_.-]+(?:/[^/\s"'\x60<>()[\]{},;]+)*)"""
+    r")",
     re.IGNORECASE,
 )
+GENERATED_WORKSPACE = re.compile(
+    r"(?:"
+    r"[A-Za-z0-9_.-]*(?:cdx|codex|audit|review|clone|worktree|verification)"
+    r"[A-Za-z0-9_.-]*[-.][A-Za-z0-9_.-]{4,}"
+    r"|(?:[A-Za-z0-9_.-]+-)?pr[0-9]+[-_][0-9]{8}(?:[-.][A-Za-z0-9_.-]+)?"
+    r"|tmp\.[A-Za-z0-9_-]{6,})",
+    re.IGNORECASE,
+)
+# Only the entire literal reserved example path is exempt from this heuristic.
+# The original bytes still reach every other privacy and credential check.
+DOCUMENTATION_TEMP_EXAMPLE = "/" + "tmp/" + "example/" + "output.txt"
+
+
+def contains_temporary_path(text):
+    for match in TEMPORARY_PATH.finditer(text):
+        relative = match.group("relative")
+        if relative is None:
+            return True
+        if match.group(0) == DOCUMENTATION_TEMP_EXAMPLE:
+            continue
+        if "/" in relative or GENERATED_WORKSPACE.fullmatch(relative):
+            return True
+    return False
 
 
 def run_git(*args, index):
@@ -176,7 +198,7 @@ class Scanner:
         text = data.decode("utf-8")
         if SESSION_REFERENCE.search(text) or ROLLOUT_REFERENCE.search(text):
             raise PublicationBlocked("Session identifier in " + category + ".")
-        if TEMPORARY_PATH.search(text):
+        if contains_temporary_path(text):
             raise PublicationBlocked("Local temporary path in " + category + ".")
         code = self.inspect(data)
         if code == FINDING_EXIT:
