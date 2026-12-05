@@ -553,7 +553,7 @@ class PatchTransportTest(unittest.TestCase):
         marker = self.directory / "add-called"
         wrapper.write_text(
             '#!/bin/sh\n'
-            'if [ "$1" = --literal-pathspecs ] && [ "$2" = add ]; then\n'
+            'if [ "$1" = update-index ]; then\n'
             '  touch "$TEST_ADD_MARKER"\n'
             'fi\n'
             'exec "$TEST_REAL_GIT" "$@"\n'
@@ -570,6 +570,79 @@ class PatchTransportTest(unittest.TestCase):
             self.assertFalse(marker.exists())
             self.assertEqual(self.commands(), [["auth", "status"]])
             self.assert_blob_absent(content)
+
+    def test_staging_never_expands_admitted_paths_after_inventory(self):
+        real_git = shutil.which("git")
+        wrapper = self.directory / "git"
+        marker = self.directory / "candidate-observation"
+        wrapper.write_text(
+            '#!/usr/bin/env python3\n'
+            'import os, pathlib, subprocess, sys\n'
+            'args = sys.argv[1:]\n'
+            'real = os.environ["TEST_REAL_GIT"]\n'
+            'if args[:2] == ["--literal-pathspecs", "ls-files"]:\n'
+            '    result = subprocess.run([real, *args], capture_output=True, check=True)\n'
+            '    pathlib.Path("selected/.env").write_bytes(b"synthetic late candidate\\n")\n'
+            '    sys.stdout.buffer.write(result.stdout)\n'
+            '    sys.exit(0)\n'
+            'if args[:1] == ["update-index"]:\n'
+            '    result = subprocess.run([real, *args], stdin=sys.stdin)\n'
+            '    oid = subprocess.check_output([real, "hash-object", "selected/.env"]).strip()\n'
+            '    exists = subprocess.run([real, "cat-file", "-e", oid.decode()], capture_output=True).returncode == 0\n'
+            '    pathlib.Path(os.environ["TEST_MARKER"]).write_text(str(exists))\n'
+            '    sys.exit(result.returncode)\n'
+            'os.execv(real, [real, *args])\n'
+        )
+        wrapper.chmod(0o755)
+        selected = self.repository / "selected"
+        selected.mkdir()
+        (selected / "note.txt").write_text("ordinary selected content\n")
+        for role in ROLES:
+            for scope in (("--path", "selected"), ("--all-changes",)):
+                with self.subTest(role=role, scope=scope):
+                    self.calls.unlink(missing_ok=True)
+                    marker.unlink(missing_ok=True)
+                    (selected / ".env").unlink(missing_ok=True)
+                    result = self.invoke(role, scope=scope, extra={
+                        "TEST_REAL_GIT": real_git, "TEST_MARKER": str(marker)})
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(marker.read_text(), "False")
+                    fields = self.commands()[-1]
+                    payload = next(v.split("=", 1)[1] for v in fields
+                                   if v.startswith("patch_gzip_base64="))
+                    patch = gzip.decompress(base64.b64decode(payload))
+                    self.assertIn(b"selected/note.txt", patch)
+                    self.assertNotIn(b"selected/.env", patch)
+                    self.assert_blob_absent(b"synthetic late candidate\n")
+
+    def test_file_replaced_by_directory_does_not_admit_unlisted_children(self):
+        real_git = shutil.which("git")
+        wrapper = self.directory / "git"
+        wrapper.write_text(
+            '#!/usr/bin/env python3\n'
+            'import os, pathlib, subprocess, sys\n'
+            'args = sys.argv[1:]\n'
+            'real = os.environ["TEST_REAL_GIT"]\n'
+            'if args[:2] == ["--literal-pathspecs", "ls-files"]:\n'
+            '    result = subprocess.run([real, *args], capture_output=True, check=True)\n'
+            '    path = pathlib.Path("original.txt")\n'
+            '    path.unlink()\n'
+            '    path.mkdir()\n'
+            '    (path / "late.txt").write_bytes(b"synthetic unselected child\\n")\n'
+            '    sys.stdout.buffer.write(result.stdout)\n'
+            '    sys.exit(0)\n'
+            'os.execv(real, [real, *args])\n'
+        )
+        wrapper.chmod(0o755)
+        self.edit()
+        result = self.invoke("develop", extra={"TEST_REAL_GIT": real_git})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        payload = next(v.split("=", 1)[1] for v in self.commands()[-1]
+                       if v.startswith("patch_gzip_base64="))
+        patch = gzip.decompress(base64.b64decode(payload))
+        self.assertIn(b"deleted file mode", patch)
+        self.assertNotIn(b"late.txt", patch)
+        self.assert_blob_absent(b"synthetic unselected child\n")
 
     def test_candidate_objects_are_not_retained_in_real_database(self):
         for role in ROLES:

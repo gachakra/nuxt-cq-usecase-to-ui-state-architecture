@@ -5,7 +5,9 @@ Read existing source objects through a Git alternate. All newly written
 candidate objects belong to the temporary directory, never the task's normal
 object database. The shell owns cleanup and later inspection of this store.
 The path preflight is conservative: selected tracked entries (even unchanged
-ones) and unignored untracked entries must all pass before git add.
+ones) and unignored untracked entries must all pass before staging.
+Only the admitted file-name set is passed to the index writer; directory
+scopes are never re-expanded after admission.
 This is not isolation from other processes with the same OS permissions.
 """
 import os
@@ -18,8 +20,8 @@ sys.dont_write_bytecode = True
 from publication_path_policy import MAX_BYTES, PublicationBlocked, check_path
 
 
-def git(*args, env):
-    return subprocess.run(["git", *args], env=env, check=True,
+def git(*args, env, input=None):
+    return subprocess.run(["git", *args], env=env, input=input, check=True,
                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                           timeout=120).stdout
 
@@ -56,16 +58,38 @@ def snapshot(source, directory, scopes):
     git("read-tree", source, env=env)
     paths = git("--literal-pathspecs", "ls-files", "--cached", "--others",
                 "--exclude-standard", "-z", "--", *scopes, env=env)
-    if paths:
-        if not paths.endswith(b"\0"):
-            raise PublicationBlocked("Invalid candidate path inventory.")
-        for path in set(paths[:-1].split(b"\0")):
-            check_path(path)
-    # No candidate content is staged before the path inventory has passed.
-    git("--literal-pathspecs", "add", "-A", "--", *scopes, env=env)
+    if not paths:
+        raise PublicationBlocked("No paths in requested publication scope.")
+    if not paths.endswith(b"\0"):
+        raise PublicationBlocked("Invalid candidate path inventory.")
+    admitted = set(paths[:-1].split(b"\0"))
+    for path in admitted:
+        check_path(path)
+    for scope in scopes:
+        literal = os.fsencode(scope)
+        if not any(path == literal or path.startswith(literal + b"/")
+                   for path in admitted):
+            raise PublicationBlocked("Requested publication path was not found.")
+
+    # update-index consumes exact file names, unlike git add pathspecs which
+    # can expand directories again. Preserve removals and file/directory
+    # replacements without selecting newly appearing descendants. NUL framing
+    # avoids option injection and argv size limits. Ignore rules were applied
+    # during inventory; unchanged tracked entries remain in the candidate.
+    inventory = b"\0".join(sorted(admitted)) + b"\0"
+    git("update-index", "--add", "--remove", "--replace", "-z", "--stdin",
+        env=env, input=inventory)
     tree = git("write-tree", env=env).strip().decode("ascii")
     if not re.fullmatch(r"[0-9a-f]{40}", tree):
         raise PublicationBlocked("Invalid frozen publication tree.")
+    # A replacement can remove conflicting index entries. Verify that even
+    # those effects remain within the admitted set before generating a patch.
+    changed = git("diff", "--name-only", "--no-renames", "-z",
+                  "--no-ext-diff", "--no-textconv", "--no-relative",
+                  "--ignore-submodules=none", source, tree, "--", env=env)
+    if changed and (not changed.endswith(b"\0")
+                    or not set(changed[:-1].split(b"\0")) <= admitted):
+        raise PublicationBlocked("Snapshot contains paths outside admitted inventory.")
     patch = git("diff", "--no-ext-diff", "--no-textconv", "--binary",
                 source, tree, "--", env=env)
     if not patch:
