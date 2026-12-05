@@ -196,6 +196,13 @@ if [[ -n "$merge_main_sha" && ( "$base_branch" != 'main' || ! "$merge_main_sha" 
   exit 64
 fi
 
+# The source and merge-state checks must use the real task checkout.
+# An externally selected index (even an empty override) is unsupported.
+if [[ -n "${GIT_INDEX_FILE+x}" || -n "${GIT_DIR+x}" || -n "${GIT_WORK_TREE+x}" || -n "${GIT_COMMON_DIR+x}" ]]; then
+  echo 'Publication blocked: custom Git checkout or index is not supported.' >&2
+  exit 65
+fi
+
 if ! command -v gh >/dev/null 2>&1; then
   echo "GitHub CLI (gh) is required." >&2
   exit 127

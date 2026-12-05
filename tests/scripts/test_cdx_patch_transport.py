@@ -613,6 +613,65 @@ class PatchTransportTest(unittest.TestCase):
         self.assertIn("Skip-worktree", result.stderr)
         self.assertEqual(self.commands(), [["auth", "status"]])
 
+    def test_external_index_is_refused_before_checkout_or_snapshot(self):
+        # The real index has a skip-worktree entry; the alternate does not.
+        # Both are synthetic Git indexes, not user configuration.
+        alternate = self.directory / "alternate-index"
+        shutil.copyfile(self.repository / ".git/index", alternate)
+        self.run_git("update-index", "--skip-worktree", "original.txt")
+        self.edit()
+        actual_before = (self.repository / ".git/index").read_bytes()
+        alternate_before = alternate.read_bytes()
+        source = self.run_git("rev-parse", "HEAD")
+        for role in ROLES:
+            for value in (str(alternate), ""):
+                for scope in (("--all-changes",), ("--path", "note.txt")):
+                    with self.subTest(role=role, scope=scope, empty=not value):
+                        self.calls.unlink(missing_ok=True)
+                        result = self.invoke(role, extra={"GIT_INDEX_FILE": value}, scope=scope)
+                        self.assertNotEqual(result.returncode, 0)
+                        self.assertIn("custom Git checkout or index", result.stderr)
+                        self.assertEqual(self.commands(), [])
+                        self.assertEqual((self.repository / ".git/index").read_bytes(), actual_before)
+                        self.assertEqual(alternate.read_bytes(), alternate_before)
+                        self.assertEqual(self.run_git("rev-parse", "HEAD"), source)
+        # The snapshot mechanism must enforce the same contract independently.
+        candidate = self.directory / "candidate"
+        candidate.mkdir()
+        result = subprocess.run(
+            ["python3", "-B", str(ROOT / "scripts/security/snapshot-publication.py"),
+             source, str(candidate)],
+            cwd=self.repository, env={**self.environment, "GIT_INDEX_FILE": str(alternate)},
+            capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Custom Git checkout or index", result.stderr)
+        self.assertEqual(list(candidate.iterdir()), [])
+
+    def test_checkout_routing_overrides_are_refused(self):
+        self.edit()
+        for role in ROLES:
+            for key in ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR"):
+                with self.subTest(role=role, variable=key):
+                    self.calls.unlink(missing_ok=True)
+                    result = self.invoke(role, extra={key: ""})
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertEqual(self.commands(), [])
+
+    def test_missing_checkout_index_is_refused_before_snapshot(self):
+        index = self.repository / ".git/index"
+        saved = index.read_bytes()
+        self.edit()
+        index.unlink()
+        for role in ROLES:
+            with self.subTest(role=role):
+                self.calls.unlink(missing_ok=True)
+                result = self.invoke(role)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("Checkout index could not be verified", result.stderr)
+                self.assertEqual(self.commands(), [["auth", "status"]])
+                self.assertFalse(index.exists())
+        index.write_bytes(saved)
+
     def test_env_template_exception_matches_root_read_contract(self):
         for role in ROLES:
             for name in (".env.sample", ".env.template", ".ENV.EXAMPLE"):

@@ -27,7 +27,22 @@ def git(*args, env, input=None):
 
 
 def require_full_checkout(env):
-    """A missing sparse entry is not evidence of an intentional deletion."""
+    """A missing sparse entry is not evidence of an intentional deletion.
+
+    Only the current checkout's real index can establish its completeness.
+    Never inherit a caller-selected alternate index or checkout location.
+    """
+    if any(key in env for key in (
+            "GIT_INDEX_FILE", "GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR")):
+        raise PublicationBlocked("Custom Git checkout or index is not supported.")
+    index = git("rev-parse", "--path-format=absolute", "--git-path", "index",
+                env=env)
+    if not index.endswith(b"\n"):
+        raise PublicationBlocked("Checkout index could not be verified.")
+    index = index[:-1]
+    if (not os.path.isabs(index) or b"\n" in index or b"\r" in index
+            or os.path.islink(index) or not os.path.isfile(index)):
+        raise PublicationBlocked("Checkout index could not be verified.")
     config = subprocess.run(
         ["git", "config", "--bool", "--get", "core.sparseCheckout"],
         env=env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=30)

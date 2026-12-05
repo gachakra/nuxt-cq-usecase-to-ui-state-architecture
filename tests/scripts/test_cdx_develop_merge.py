@@ -157,6 +157,24 @@ class MainMergePublicationTest(unittest.TestCase):
                 self.assertEqual([json.loads(line) for line in self.calls.read_text().splitlines()],
                                  [['auth', 'status']])
 
+    def test_resolved_merge_refuses_external_index(self):
+        alternate = self.task / "alternate-index"
+        import shutil
+        shutil.copyfile(self.task / ".git/index", alternate)
+        original = (self.task / ".git/index").read_bytes()
+        for role in ("develop", "design"):
+            with self.subTest(role=role):
+                self.calls.unlink(missing_ok=True)
+                result = subprocess.run(
+                    ["bash", str(ROOT / "scripts" / f"cdx-{role}.sh"),
+                     "feature/task", "Merge", "--merge-main-sha", self.main],
+                    cwd=self.task, env={**self.env, "GIT_INDEX_FILE": str(alternate)},
+                    capture_output=True, text=True)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("custom Git checkout or index", result.stderr)
+                self.assertFalse(self.calls.exists())
+                self.assertEqual((self.task / ".git/index").read_bytes(), original)
+
     def test_helper_refuses_unresolved_index(self):
         blob = self.git(self.task, 'rev-parse', self.source + ':base.txt')
         subprocess.run(['git', 'update-index', '--index-info'], cwd=self.task, env=self.env,
