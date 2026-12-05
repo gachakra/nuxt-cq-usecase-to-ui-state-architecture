@@ -16,9 +16,10 @@ HELPER = ROOT / 'scripts/cdx-develop.sh'
 WORKFLOW = ROOT / '.github/workflows/cdx-develop.yml'
 
 
-def workflow_step(name):
+def workflow_step(name, role='develop'):
     """Workflow が実行する shell block 自体を fixture repository へ適用する。"""
-    step = WORKFLOW.read_text().split('      - name: ' + name + '\n', 1)[1]
+    workflow = ROOT / '.github/workflows' / f'cdx-{role}.yml'
+    step = workflow.read_text().split('      - name: ' + name + '\n', 1)[1]
     block = step.split('        run: |\n', 1)[1].split('\n      - name:', 1)[0]
     return textwrap.dedent(block)
 
@@ -133,6 +134,24 @@ class MainMergePublicationTest(unittest.TestCase):
         self.assertEqual(self.git(runner, 'write-tree'), submitted_tree)
         self.assertEqual((runner / 'unstaged.txt').read_text(), 'resolved untracked content\n')
 
+    def test_attribution_opt_in_in_resolved_main_merge(self):
+        self.git(self.task, 'remote', 'set-url', 'origin',
+                 'https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture.git')
+        for role in ('develop', 'design'):
+            with self.subTest(role=role):
+                self.calls.unlink(missing_ok=True)
+                before = self.git(self.task, 'write-tree')
+                result = subprocess.run(
+                    ['bash', str(ROOT / 'scripts' / f'cdx-{role}.sh'),
+                     'feature/task', 'Merge latest main', '--merge-main-sha', self.main,
+                     '--co-author'], cwd=self.task, env=self.env, capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                dispatch = [json.loads(line) for line in self.calls.read_text().splitlines()][-1]
+                self.assertIn('co_author=true', dispatch)
+                self.assertIn('expected_tree_sha=' + before, dispatch)
+                self.assertIn('merge_main_sha=' + self.main, dispatch)
+                self.assertEqual(self.git(self.task, 'write-tree'), before)
+
     def test_helper_refuses_silent_flattening_or_wrong_merge_head(self):
         for args in ([], ['--merge-main-sha', self.source], ['--merge-main-sha', self.main, '--base', 'develop']):
             result = subprocess.run(['bash', str(HELPER), 'feature/task', 'Merge', *args], cwd=self.task,
@@ -140,6 +159,39 @@ class MainMergePublicationTest(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             if self.calls.exists():
                 self.assertTrue(all(json.loads(line)[0] == 'auth' for line in self.calls.read_text().splitlines()))
+
+    def test_sparse_checkout_is_refused_in_resolved_merge(self):
+        # Set the effective configuration in an existing resolved merge.
+        self.git(self.task, 'config', 'core.sparseCheckout', 'true')
+        for role in ('develop', 'design'):
+            with self.subTest(role=role):
+                self.calls.unlink(missing_ok=True)
+                result = subprocess.run(
+                    ['bash', str(ROOT / 'scripts' / f'cdx-{role}.sh'),
+                     'feature/task', 'Merge', '--merge-main-sha', self.main],
+                    cwd=self.task, env=self.env, capture_output=True, text=True)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn('Sparse checkout', result.stderr)
+                self.assertEqual([json.loads(line) for line in self.calls.read_text().splitlines()],
+                                 [['auth', 'status']])
+
+    def test_resolved_merge_refuses_external_index(self):
+        alternate = self.task / "alternate-index"
+        import shutil
+        shutil.copyfile(self.task / ".git/index", alternate)
+        original = (self.task / ".git/index").read_bytes()
+        for role in ("develop", "design"):
+            with self.subTest(role=role):
+                self.calls.unlink(missing_ok=True)
+                result = subprocess.run(
+                    ["bash", str(ROOT / "scripts" / f"cdx-{role}.sh"),
+                     "feature/task", "Merge", "--merge-main-sha", self.main],
+                    cwd=self.task, env={**self.env, "GIT_INDEX_FILE": str(alternate)},
+                    capture_output=True, text=True)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("custom Git checkout or index", result.stderr)
+                self.assertFalse(self.calls.exists())
+                self.assertEqual((self.task / ".git/index").read_bytes(), original)
 
     def test_helper_refuses_unresolved_index(self):
         blob = self.git(self.task, 'rev-parse', self.source + ':base.txt')
@@ -172,7 +224,7 @@ class MainMergePublicationTest(unittest.TestCase):
 
     def test_workflow_rejects_incomplete_merge_input_before_git_writes(self):
         for env in ({'BASE_BRANCH': 'develop'}, {'EXPECTED_TREE_SHA': ''},
-                    {'MERGE_MAIN_SHA': ''}, {'MERGE_MAIN_SHA': 'bad'}):
+                    {'MERGE_MAIN_SHA': 'bad'}):
             result = self.invoke(workflow_step('Validate inputs and Develop Bot identity'), self.task, **env)
             self.assertNotEqual(result.returncode, 0)
 
@@ -182,6 +234,48 @@ class MainMergePublicationTest(unittest.TestCase):
         result = self.invoke(workflow_step('Commit and push'), runner)
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(self.git(self.origin, 'rev-parse', 'feature/task'), self.source)
+
+    def test_normal_commit_requires_exact_tree_and_preserves_single_parent(self):
+        for role in ('develop', 'design'):
+            with self.subTest(role=role):
+                runner = self.directory / ('runner-' + role)
+                self.git(self.directory, 'clone', str(self.origin), str(runner))
+                self.git(runner, 'switch', '--create', 'feature/task', self.source)
+                (runner / 'new.txt').write_text('ordinary change\n')
+                self.git(runner, 'add', '-A')
+                tree = self.git(runner, 'write-tree')
+                command = workflow_step('Commit and push', role)
+                refused = self.invoke(command, runner, MERGE_MAIN_SHA='', EXPECTED_TREE_SHA='a' * 40)
+                self.assertNotEqual(refused.returncode, 0)
+                self.assertEqual(self.git(runner, 'rev-parse', 'HEAD'), self.source)
+                self.assertEqual(self.git(self.origin, 'rev-parse', 'feature/task'), self.source)
+                result = self.invoke(command, runner, MERGE_MAIN_SHA='', EXPECTED_TREE_SHA=tree)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                published = self.git(self.origin, 'rev-parse', 'feature/task')
+                self.assertEqual(self.git(self.origin, 'show', '-s', '--format=%P', published), self.source)
+                self.assertEqual(self.git(self.origin, 'rev-parse', published + '^{tree}'), tree)
+                self.git(self.origin, 'update-ref', 'refs/heads/feature/task', self.source, published)
+
+    def test_commit_tree_is_checked_again_before_push(self):
+        for role in ('develop', 'design'):
+            with self.subTest(role=role):
+                runner = self.directory / ('hook-runner-' + role)
+                self.git(self.directory, 'clone', str(self.origin), str(runner))
+                self.git(runner, 'switch', '--create', 'feature/task', self.source)
+                (runner / 'new.txt').write_text('ordinary change\n')
+                self.git(runner, 'add', '-A')
+                tree = self.git(runner, 'write-tree')
+                # A local synthetic hook changes the staged result after the
+                # pre-commit check. The final publication check must stop it.
+                hook = runner / '.git/hooks/pre-commit'
+                hook.write_text('#!/bin/sh\nprintf "fixture extra\\n" > extra.txt\n'
+                                'git add extra.txt\n')
+                hook.chmod(0o755)
+                result = self.invoke(workflow_step('Commit and push', role),
+                                     runner, MERGE_MAIN_SHA='', EXPECTED_TREE_SHA=tree)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn('Commit tree or parent identity', result.stderr)
+                self.assertEqual(self.git(self.origin, 'rev-parse', 'feature/task'), self.source)
 
     def test_publish_retains_exact_resolved_tree_and_two_ordered_parents(self):
         runner = self.runner()

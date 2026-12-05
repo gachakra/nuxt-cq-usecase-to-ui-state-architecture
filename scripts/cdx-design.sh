@@ -26,6 +26,9 @@ Options:
       Publish a resolved, in-progress merge of this exact latest main commit.
       Requires --base main and an existing target branch.
 
+  --co-author
+      Add configured human co-author for substantive collaboration.
+
   --pr-title <title>
       Create a pull request after pushing, using this title.
 
@@ -74,6 +77,7 @@ shift 2
 base_branch='main'
 workflow_ref='main'
 merge_main_sha=''
+include_co_author=false
 pull_request_title=''
 pull_request_body=''
 scope_mode=''
@@ -81,6 +85,10 @@ scope_paths=()
 
 while (( $# > 0 )); do
   case "$1" in
+    --co-author)
+      include_co_author=true
+      shift
+      ;;
     --path)
       if (( $# < 2 )) || [[ -z "$2" || "$scope_mode" == all ]]; then
         echo 'A nonempty --path is required and cannot be combined with --all-changes.' >&2
@@ -196,6 +204,13 @@ if [[ -n "$merge_main_sha" && ( "$base_branch" != 'main' || ! "$merge_main_sha" 
   exit 64
 fi
 
+# The source and merge-state checks must use the real task checkout.
+# An externally selected index (even an empty override) is unsupported.
+if [[ -n "${GIT_INDEX_FILE+x}" || -n "${GIT_DIR+x}" || -n "${GIT_WORK_TREE+x}" || -n "${GIT_COMMON_DIR+x}" ]]; then
+  echo 'Publication blocked: custom Git checkout or index is not supported.' >&2
+  exit 65
+fi
+
 if ! command -v gh >/dev/null 2>&1; then
   echo "GitHub CLI (gh) is required." >&2
   exit 127
@@ -266,14 +281,18 @@ workflow_args=(
   -f "branch_name=${branch_name}"
   -f "base_branch=${base_branch}"
   -f "source_sha=${source_sha}"
+  -f "expected_tree_sha=${frozen_tree}"
   -f "commit_message=${commit_message}"
   -f "create_pull_request=${create_pull_request}"
 )
 
+if [[ "$include_co_author" == true ]]; then
+  workflow_args+=(-f 'co_author=true')
+fi
+
 if [[ -n "$merge_main_sha" ]]; then
   workflow_args+=(
     -f "merge_main_sha=${merge_main_sha}"
-    -f "expected_tree_sha=${frozen_tree}"
   )
 fi
 
@@ -291,7 +310,7 @@ compressed_patch="$publication_dir/patch.gz"
 patch_sha256="$(
   printf '%s\0' "${workflow_args[@]}" |
     python3 "$script_dir/security/check-publication.py" \
-      --patch "$temporary_patch_file" --source-sha "$source_sha" --index "$temporary_index" \
+      --patch "$temporary_patch_file" --source-sha "$source_sha" --index "$temporary_index" --expected-tree-sha "$frozen_tree" \
       --compressed-output "$compressed_patch"
 )"
 if [[ ! "$patch_sha256" =~ ^[0-9a-f]{64}$ || ! -s "$compressed_patch" ]]; then

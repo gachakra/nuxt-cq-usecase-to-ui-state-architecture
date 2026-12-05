@@ -1,5 +1,7 @@
 # Nuxt 4 CQ-Separated UseCases to UI-Oriented State Architecture
 
+*A living reference implementation of CQ-separated use cases and UI-oriented state architecture.*
+
 ```mermaid
 flowchart TD
     QUERY["QueryUseCase<br/>imperative read operation"] --> QEXEC["createQueryExecution<br/>Nuxt AsyncData-backed"]
@@ -28,9 +30,9 @@ UseCase は Query と Command に分かれますが、どちらも Reactive Stat
 
 [Next.js 版](https://github.com/gachakra/next-cq-usecase-to-ui-state-architecture) も実装を進めています。
 
-こちらの進め方としては、まず AI には Nuxt 版から HTML / CSS を抽出した UI リファレンスと機能仕様のみを渡し、Nuxt 側の Architecture の存在は知らせずに設計・実装を任せます。
+同じアプリケーションを題材とし、共通する設計思想を持ちながらも、それぞれの Framework の特性に応じて Architecture がどのように発展していくのかを探求しています。
 
-その過程で生じた課題の解決のために軌道修正を行いますが、結果的に Nuxt 版に近い設計に帰着するのが自然なケースも多く、両 Framework における Architecture の進化を比較するという点でも興味深いです。
+なお、Next.js 版はまだ開発の初期段階にあります。開発の経緯や Nuxt 版との関係については、Next.js 版の README をご覧ください。
 
 ## Core idea（中心となる考え方）
 
@@ -819,7 +821,7 @@ Architecture の理解を助けるため、図・フローチャート・比較�
 
 ## License and reuse（ライセンスと再利用）
 
-本リポジトリは Architecture Reference Implementation です。
+本リポジトリは Architecture Reference Implementation であり、Open Source License は適用していません。
 
 学習・研究・評価・実験を目的としたローカルでの閲覧・実行・改変、および GitHub 上での学習・改善目的の Fork を許可しています。
 

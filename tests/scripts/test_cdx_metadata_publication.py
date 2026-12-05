@@ -1,4 +1,5 @@
 """Every metadata-only helper must inspect its exact dispatch arguments."""
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -6,6 +7,8 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+import sys
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 SHA = "a" * 40
@@ -145,6 +148,71 @@ class MetadataPublicationTests(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertEqual(calls, [])
 
+    def test_pr_body_file_path_policy_is_checked_before_content(self):
+        # Only synthetic, non-secret files. A benign body in a prohibited
+        # file must still be refused, including through an innocent alias.
+        for helper in ("cdx-develop-pr.sh", "cdx-design-pr.sh"):
+            for name in (".env", ".env.sample", ".env.template", "fixture.pem",
+                         ".git-credentials", ".aws/credentials",
+                         ".config/git/credentials", ".netrc", ".docker/config.json",
+                         ".config/gh/hosts.yml", ".kube/config"):
+                with self.subTest(helper=helper, name=name):
+                    target = self.directory / name
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    target.write_text("ordinary synthetic body\n")
+                    alias = self.directory / "alias.txt"
+                    alias.symlink_to(target)
+                    for source in (target, alias):
+                        result, calls = self.invoke_raw(helper, [
+                            "update-body", "42", "--expected-head-ref", "feature/task",
+                            "--expected-head-sha", SHA, "--body-file", str(source)])
+                        self.assertNotEqual(result.returncode, 0)
+                        self.assertEqual(calls, [])
+                        self.assertNotIn(os.fsencode(str(target)), result.stderr)
+                        self.assertNotIn(b"ordinary synthetic body", result.stderr)
+                    alias.unlink()
+                    target.unlink()
+            target = self.directory / ".env.example"
+            target.write_text("PUBLIC_SETTING=example\n")
+            result, calls = self.invoke_raw(helper, [
+                "update-body", "42", "--expected-head-ref", "feature/task",
+                "--expected-head-sha", SHA, "--body-file", str(target)])
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("pull_request_body=PUBLIC_SETTING=example\n", calls[-1])
+            target.unlink()
+
+    def test_body_reader_rejects_standard_stores_before_open(self):
+        # Verify the real reader does not invoke os.open at all for these
+        # synthetic paths. No actual credential stores are accessed.
+        security = ROOT / "scripts/security"
+        spec = importlib.util.spec_from_file_location(
+            "publication_text_fixture", security / "read-publication-text.py")
+        reader = importlib.util.module_from_spec(spec)
+        with patch.object(sys, "path", [str(security), *sys.path]):
+            spec.loader.exec_module(reader)
+        for name in (".git-credentials", ".aws/credentials",
+                     ".config/git/credentials", ".netrc", ".pypirc",
+                     ".docker/config.json", ".config/gh/hosts.yml",
+                     ".config/gcloud/application_default_credentials.json",
+                     ".config/gcloud/credentials.db",
+                     ".config/gcloud/access_tokens.db", ".kube/config"):
+            target = self.directory / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text("synthetic body\n")
+            alias = self.directory / "fixture-alias.txt"
+            alias.symlink_to(target)
+            for source in (target, alias):
+                with self.subTest(name=name, alias=source == alias):
+                    with patch.object(reader.os, "open") as opened:
+                        with self.assertRaises(reader.PublicationBlocked):
+                            reader.read_body_file(str(source))
+                        opened.assert_not_called()
+            alias.unlink()
+            target.unlink()
+        ordinary = self.directory / "credentials.ts"
+        ordinary.write_text("export const publicSetting = true\n")
+        self.assertEqual(reader.read_body_file(str(ordinary)), ordinary.read_bytes())
+
     def test_invalid_ref_diagnostic_does_not_repeat_input(self):
         marker = "fixture invalid ref"
         for helper in ("cdx-develop-pr.sh", "cdx-design-pr.sh"):
@@ -188,6 +256,24 @@ class MetadataPublicationTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(calls, [["auth", "status"]])
         self.assertNotIn(b"TEST_PUBLICATION_DENIED", result.stderr)
+
+    def test_inline_json_validation_and_file_policy_before_dispatch(self):
+        target = self.directory / "inline.json"
+        args = ["42", "--reviewed-sha", SHA, "--comments-file", str(target), "summary"]
+        comment = {"path": "src/example.ts", "body": "Finding", "line": 7, "side": "RIGHT"}
+        for value in ("{}", json.dumps([dict(comment, extra="fixture")]),
+                      '[{"path":"src/example.ts","body":"a","body":"b","line":7,"side":"RIGHT"}]'):
+            target.write_text(value)
+            result, calls = self.invoke_raw("cdx-review.sh", args)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(calls, [["auth", "status"]])
+        target.write_text(json.dumps([comment]))
+        prohibited = self.directory / ".netrc"
+        target.rename(prohibited)
+        target.symlink_to(prohibited)
+        result, calls = self.invoke_raw("cdx-review.sh", args)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(calls, [])
 
     def test_potential_finding_and_scanner_failure_never_dispatch(self):
         for helper, arguments in CASES:
