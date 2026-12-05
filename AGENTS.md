@@ -714,7 +714,7 @@ Pull request review を GitHub へ投稿・編集する場合は、Repository �
 - 複数行の review body は stdin から helper へ渡してよい。
 - Review 編集は `gachakra-cdx-review[bot]` が所有する review に限る。workflow は更新前に owner を検証し、他 identity の review は編集しない。
 - helper が GitHub CLI の未認証・権限不足等で dispatch できない場合、別 identity で直接 review を投稿・編集して迂回しない。失敗理由を報告する。
-- Review State は Reviewer が独立評価で選択する。現行 Ready HEAD の PR 全体の評価のみ `APPROVE` / `REQUEST_CHANGES`、部分・旧 SHA・保留は `COMMENT`。Inline Comment は現行 HEAD に限定。Approval は Merge Gate とせず Auto-merge は無効。独立 Review・Security Gate・Owner の最終採用判断を維持する。詳細は `docs/agent/github-operations.md`。
+- Review State は Reviewer が独立評価で選択する。現行 Ready HEAD の PR 全体の評価のみ `APPROVE` / `REQUEST_CHANGES`、部分・旧 SHA・保留は `COMMENT`。正式判定・Inline Comment は検証済み HEAD / Base ref / Base SHA が投稿時と一致する場合のみ。Approval は Merge Gate とせず Auto-merge は無効。独立 Review・Security Gate・Owner の最終採用判断を維持する。詳細は `docs/agent/github-operations.md`。
 
 ### Coordinator から委譲された Reviewer の最終レビュー報告
 
