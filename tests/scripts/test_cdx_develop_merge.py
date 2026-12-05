@@ -220,6 +220,27 @@ class MainMergePublicationTest(unittest.TestCase):
                 self.assertEqual(self.git(self.origin, 'rev-parse', published + '^{tree}'), tree)
                 self.git(self.origin, 'update-ref', 'refs/heads/feature/task', self.source, published)
 
+    def test_commit_tree_is_checked_again_before_push(self):
+        for role in ('develop', 'design'):
+            with self.subTest(role=role):
+                runner = self.directory / ('hook-runner-' + role)
+                self.git(self.directory, 'clone', str(self.origin), str(runner))
+                self.git(runner, 'switch', '--create', 'feature/task', self.source)
+                (runner / 'new.txt').write_text('ordinary change\n')
+                self.git(runner, 'add', '-A')
+                tree = self.git(runner, 'write-tree')
+                # A local synthetic hook changes the staged result after the
+                # pre-commit check. The final publication check must stop it.
+                hook = runner / '.git/hooks/pre-commit'
+                hook.write_text('#!/bin/sh\nprintf "fixture extra\\n" > extra.txt\n'
+                                'git add extra.txt\n')
+                hook.chmod(0o755)
+                result = self.invoke(workflow_step('Commit and push', role),
+                                     runner, MERGE_MAIN_SHA='', EXPECTED_TREE_SHA=tree)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn('Commit tree or parent identity', result.stderr)
+                self.assertEqual(self.git(self.origin, 'rev-parse', 'feature/task'), self.source)
+
     def test_publish_retains_exact_resolved_tree_and_two_ordered_parents(self):
         runner = self.runner()
         self.assertEqual(self.prepare(runner).returncode, 0)
