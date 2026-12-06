@@ -34,6 +34,26 @@ UseCase は Query と Command に分かれますが、どちらも Reactive Stat
 
 なお、Next.js 版はまだ開発の初期段階にあります。開発の経緯や Nuxt 版との関係については、Next.js 版の README をご覧ください。
 
+<details>
+<summary><strong>Table of Contents（目次）</strong></summary>
+
+- [Core idea（中心となる考え方）](#core-idea中心となる考え方)
+- [Example application（サンプルアプリケーション）](#example-applicationサンプルアプリケーション)
+- [What this looks like in UI（UI でどう見えるか）](#what-this-looks-like-in-uiui-でどう見えるか)
+- [What this replaces（何を置き換えるのか）](#what-this-replaces何を置き換えるのか)
+- [Why this architecture exists（なぜこの設計が必要なのか）](#why-this-architecture-existsなぜこの設計が必要なのか)
+- [Repository structure（リポジトリ構成）](#repository-structureリポジトリ構成)
+- [Human Readable / AI Friendly（人間にも AI にも読みやすい構造）](#human-readable--ai-friendly人間にも-ai-にも読みやすい構造)
+- [Naming and coding style（命名とコードの書き味）](#naming-and-coding-style命名とコードの書き味)
+- [End-to-End Error Semantics & Traceability（境界を越えたエラーの意味と追跡可能性）](#end-to-end-error-semantics--traceability境界を越えたエラーの意味と追跡可能性)
+- [End-to-End Value Semantics（境界を越えた値の意味の一貫性）](#end-to-end-value-semantics境界を越えた値の意味の一貫性)
+- [AI Agent Infrastructure（AI Agent 開発基盤）](#ai-agent-infrastructureai-agent-開発基盤)
+- [Documentation（ドキュメント）](#documentationドキュメント)
+- [License and reuse（ライセンスと再利用）](#license-and-reuseライセンスと再利用)
+- [A note on TanStack Query（CQ Execution と TanStack Query との違い）](#a-note-on-tanstack-querycq-execution-と-tanstack-query-との違い)
+
+</details>
+
 ## Core idea（中心となる考え方）
 
 Query と Command では、求められる キャッシュ / 再利用 / 実行特性 が異なります。それぞれに適した実行方式を維持しながら、`data` / `error` / `status` / `isPending` を持つ Reactive State として UI へ接続します。
