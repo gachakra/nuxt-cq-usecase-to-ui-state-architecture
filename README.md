@@ -39,6 +39,7 @@ UseCase は Query と Command に分かれますが、どちらも Reactive Stat
 
 - [Core idea（中心となる考え方）](#core-idea中心となる考え方)
 - [Example application（サンプルアプリケーション）](#example-applicationサンプルアプリケーション)
+  - [Setup（セットアップ）](#setupセットアップ)
 - [What this looks like in UI（UI でどう見えるか）](#what-this-looks-like-in-uiui-でどう見えるか)
 - [What this replaces（何を置き換えるのか）](#what-this-replaces何を置き換えるのか)
 - [Why this architecture exists（なぜこの設計が必要なのか）](#why-this-architecture-existsなぜこの設計が必要なのか)
@@ -826,7 +827,9 @@ JSON.stringify(cleared) // '{}' — undefined が消え、unchanged と区別で
 
 **値の意味を明確にすることで、Boundary を越える際の意図しない情報の欠落や、更新処理の不整合を防ぐことを目指しています。**
 
-具体的なルールや実装・検証状況については、[API Value Semantics](docs/architecture/planned/api-value-semantics.md) を参照してください。
+上記の部分更新は値の意味を説明するための設計例です。現行の TravelPlan の PATCH はタイトル変更に限られ、説明の解除を含む全体編集は PUT で行います。
+
+具体的な設計方針や検討状況については [API Value Semantics](docs/architecture/planned/api-value-semantics.md)、現行の HTTP 契約については [Transport and API Boundary](docs/architecture/05-transport-and-api-boundary.md#travelplan-の-operation-ごとの-http-契約) を参照してください。
 
 ## AI Agent Infrastructure（AI Agent 開発基盤）
 
@@ -856,13 +859,9 @@ Architecture の理解を助けるため、図・フローチャート・比較�
 
 本リポジトリは Architecture Reference Implementation であり、Open Source License は適用していません。
 
-学習・研究・評価・実験を目的としたローカルでの閲覧・実行・改変、および GitHub 上での学習・改善目的の Fork を許可しています。
+学習・研究・評価・実験を目的とした利用を許可しており、Architecture の設計思想や原則を参考にした独自実装も、商用・非商用を問わず歓迎しています。
 
-一方、本リポジトリ独自のソースコード・ドキュメント等を他の製品やプロジェクトへ流用・組み込むこと、許諾範囲を超えて再配布することは、商用・非商用を問わず許可していません。また、本リポジトリのアプリケーションを業務で運用したり、第三者向けの製品・サービスとして提供したりすることも許可していません。
-
-Architecture の設計思想や原則を参考にした独自実装は、商用・非商用を問わず制限しません。第三者の著作物にはそれぞれのライセンスが適用されます。
-
-詳細は [LICENSE.md](LICENSE.md) を参照してください。
+具体的な利用条件は [LICENSE.md](LICENSE.md)、開発参加やお問い合わせについては [CONTRIBUTING.md](CONTRIBUTING.md) を参照してください。
 
 ## A note on TanStack Query（CQ Execution と TanStack Query との違い）
 
