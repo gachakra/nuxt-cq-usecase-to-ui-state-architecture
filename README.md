@@ -808,6 +808,18 @@ JSON.stringify(cleared) // '{}' — undefined が消え、unchanged と区別で
 
 具体的なルールや実装・検証状況については、[API Value Semantics](docs/architecture/planned/api-value-semantics.md) を参照してください。
 
+## AI Agent Infrastructure（AI Agent 開発基盤）
+
+本リポジトリでは、Application Architecture に加え、AI Agent を活用した開発プロセスそのものも研究・検証の対象としています。
+
+サブエージェントによる協業や、GitHub Actions Workflow を介した Bot による投稿・開発操作などを行っており、それらを支える開発基盤も公開しています。
+
+こうした仕組みについては、安全性や情報の保護、権限管理、意図しない操作の防止にもできる限り留意し、継続的な検証と改善を行っていますが、これらは本リポジトリの開発環境と運用方針に合わせて構成されているため、利用する AI Agent や実行環境によって、動作や安全性が異なる可能性があります。
+
+Clone や、特に Fork したリポジトリで AI Agent を初めて利用する際は、まずは外部サービスへの書き込み権限や認証情報を与えない独立した環境で、動作確認をすることをおすすめします。
+
+利用条件および免責事項については [LICENSE.md](LICENSE.md) を参照してください。
+
 ## Documentation（ドキュメント）
 
 Architecture の理解を助けるため、図・フローチャート・比較表などを文章やコード例と併用しています。図表の作成方針は [Documentation Rules](docs/agent/documentation-rules.md) を参照してください。
@@ -818,6 +830,7 @@ Architecture の理解を助けるため、図・フローチャート・比較�
 - [DESIGN.md — UX 方針](DESIGN.md) — Designer の Interaction・画面遷移・Visual Consistency・UX Audit の判断基準
 - [Codex Multi-Agent 運用](docs/agent/codex-orchestration.md) — Coordinator と Developer / Reviewer / Designer の協働・レビュー方針
 - [Codex の定量計測](docs/agent/codex-metrics.md) — トークン・PR・Review・CI の追加推論を伴わない集計方法
+- [CONTRIBUTING.md](CONTRIBUTING.md) — 開発参加・お問い合わせ
 
 ## License and reuse（ライセンスと再利用）
 
