@@ -543,7 +543,7 @@ Reviewer の Read-only は **Review Target の不変性**を意味する。レ�
 
 ただし独立した検証用の一時 Worktree / Clone で対象 PR の**特定 HEAD SHA**を Detached HEAD に固定し、`npm ci`、Test、Typecheck、Build、再現用ファイルの生成と後片付けを行ってよい。これは検証環境内の書き込みであり、Review Target の修正や GitHub への Code Publication ではない。一時 Worktree の共通 Git metadata 更新は既存 Branch / 共有 Checkout の内容を変更しない場合に限る。作成できない Sandbox では許可外の方法で回避せず、独立 Clone 等の許可された代替手段か制約報告を選ぶ。
 
-通常のPRレビュー依頼（例:「PR #80をレビューして」）は、専用 `gachakra-cdx-review[bot]` 経路での `COMMENT` Review投稿までを含む。別の投稿指示を待たず、指摘なしでも結果を記録する。投稿しない指示があるConsultation-onlyでは投稿しない。Git Blob Upload、Workflow Dispatch による Commit / Push 等の **Remote Write E2E** は Developer / Designer の明示許可された経路に委ね、Reviewer は結果を独立確認する。Reviewer の GitHub Contents Write 権限は増やさない。詳しくは `docs/agent/codex-orchestration.md` を参照する。
+通常のPRレビュー依頼（例:「PR #80をレビューして」）は、専用 `gachakra-cdx-review[bot]` 経路での 正式な Review 投稿までを含む。別の投稿指示を待たず、指摘なしでも結果を記録する。投稿しない指示があるConsultation-onlyでは投稿しない。Git Blob Upload、Workflow Dispatch による Commit / Push 等の **Remote Write E2E** は Developer / Designer の明示許可された経路に委ね、Reviewer は結果を独立確認する。Reviewer の GitHub Contents Write 権限は増やさない。詳しくは `docs/agent/codex-orchestration.md` を参照する。
 `docs/plans/` の一時 handoff を唯一の Source of Truth にせず、正式文書へ反映済みの handoff は役目を終えた時点で削除する。
 
 ## Independent architectural thinking
@@ -563,14 +563,14 @@ Architect / Reviewer / Developer は、役割にかかわらず、Architecture�
 
 **Coordinatorは委任型、独立Developer / Designerは対話型。** Coordinatorは合意済みTaskの開発Lifecycleを完遂するための運用であり、独立実装者はユーザーが実装の各区切りで差分・検証結果を確認し、必要な設計判断や修正指示を行うための運用である。
 
-Local CommitとRemote Publicationは対象Task・PR・Operation単位のユーザー許可を必要とする。**Coordinatorへの対象Task・既存PRを特定した通常の実装・修正依頼は、そのPRの通常の開発Lifecycleを一括委任する明示的な許可として扱う。** 実装・検証、必要に応じたLocal Commit、Remote Commit / Push、PR公開・必要な更新・Ready化、実装を担当したDeveloper / Designer本人によるRole別の承認済み経路での完了Comment、Independent ReviewとReviewer本人の`COMMENT` Review投稿、指摘修正・再Commit / Push・再Review、完了報告までを含む。操作ごとの列挙や再承認は不要。CoordinatorというRole名だけ、単なる相談・評価依頼、対象Task・PRが特定できない依頼から公開許可を推定しない。**ユーザーがローカル作業限定、Commit / Push禁止、投稿禁止、事前確認、Draft維持等の制限を明示した場合は、その適用範囲で通常の一括委任より優先する。継続中の制限はユーザーの明示的な解除まで守る。明確に指定された期間・終了条件の満了は解除と区別し、その後のOperationの許可が既に成立している場合は追加承認を求めない。** 独立Developer / Designerへの通常の実装・修正依頼のみでは公開を許可せず、従来の段階的承認を維持する。
+Local CommitとRemote Publicationは対象Task・PR・Operation単位のユーザー許可を必要とする。**Coordinatorへの対象Task・既存PRを特定した通常の実装・修正依頼は、そのPRの通常の開発Lifecycleを一括委任する明示的な許可として扱う。** 実装・検証、必要に応じたLocal Commit、Remote Commit / Push、PR公開・必要な更新・Ready化、実装を担当したDeveloper / Designer本人によるRole別の承認済み経路での完了Comment、Independent ReviewとReviewer本人の Review投稿、指摘修正・再Commit / Push・再Review、完了報告までを含む。操作ごとの列挙や再承認は不要。CoordinatorというRole名だけ、単なる相談・評価依頼、対象Task・PRが特定できない依頼から公開許可を推定しない。**ユーザーがローカル作業限定、Commit / Push禁止、投稿禁止、事前確認、Draft維持等の制限を明示した場合は、その適用範囲で通常の一括委任より優先する。継続中の制限はユーザーの明示的な解除まで守る。明確に指定された期間・終了条件の満了は解除と区別し、その後のOperationの許可が既に成立している場合は追加承認を求めない。** 独立Developer / Designerへの通常の実装・修正依頼のみでは公開を許可せず、従来の段階的承認を維持する。
 
 - 独立Developer / Designerへの通常の実装・修正依頼は編集・検証までを許可する。実装・修正の一区切りごとに差分と検証結果を会話内で提示し、ユーザーが確認・判断できる状態を維持する。許可されていないLocal CommitやRemote Publicationを先行しない。既に明示的に許可された対象変更・Operationについては、その許可範囲と確認条件に従う。
 - Local Commit（ローカル履歴の変更）とRemote Publication（GitHub上のCommit / Push、Code公開に伴うPR作成・更新等）は異なるOperationであり、それぞれユーザーの許可を必要とする。Local Commitの許可だけではRemote Publicationを許可しない。Remote Publicationの許可だけでLocal Commitを必須工程としたり、未許可のLocal Commitを行ったりしない。両者を一括して明示許可する指示は有効とする。Coordinatorの一括委任はその範囲内の両Operationを含む。Local Commitは任意であり、既存のRole別Bot / Workflowの公開経路・同期契約を維持する。別途許可された質問・議論・通常の対象PR Review等の投稿契約は変更しない。Consultation-onlyではSource編集・Local Commit・Remote Writeを行わず、ユーザーの明示制限を優先する。許可を他者の変更の無断取り込み、履歴の書き換え、別Task、Bot経路の迂回へ拡張しない。
 - **通常のCommit指示の解釈:** 独立Developer / Designerに対する「コミットして」「適切な粒度でコミットして」等の通常のCommit指示は、対象Task・Branch・公開する差分が特定され、継続中の明示制限に抵触しない場合、既存のRole別Bot経路による当該差分のRemote Commit / Pushの許可として扱う。Pushの再承認やLocal Commitを要求しない。意味のある変更単位に分け、Commit数の最小化を目的としない。明示的にLocal Commitのみを指示された場合はローカル履歴の変更に限り、Remoteへ公開しない。対象や許可範囲が不明な場合は確認し、単なる実装依頼・差分の評価だけから公開許可を推定しない。通常のCommit指示だけで別Task・追加PRの作成、Ready化、Review投稿、Merge等の別Operationの許可を拡張しない。既に成立した許可はその範囲で維持する。
 - **認可とPatch Publicationの実行可能性は別である。** 通常のBot Patch Publication（`scripts/cdx-develop.sh` / `scripts/cdx-design.sh`）は現在のHEADを`source_sha`とし、HEADに対するWorking Treeの差分を送信してRemoteでBot名義のCommitを生成する。通常経路で公開する予定なら、Remoteから取得可能で既存の対象Branch HEADと一致する等、Workflowのsource SHA条件を満たすHEADを保持し、公開対象を未Commitの差分としてHelperに渡すことを原則とする。両Operationが許可済みでもLocal Commitを先行させる必要はない。未公開Local Commitがある場合は履歴・差分を保護し、適切な許可済み既存公開経路の有無を確認する。未対応ならBlockerとして報告し、無断のreset / rebase / force-push、個人Tokenや別Identity、Workflowの迂回で解決しない。既存のMain Merge等の専用経路・検証条件は維持し、新しい公開権限や追加承認段階を導入しない。
 - Coordinator配下で一括委任に基づく許可が成立している場合は独立実装者の確認待ちを適用せず、Coordinatorが委譲時に対象Task・PR・許可Operation・明示制限を伝える。
-- 許可範囲はTask・PR単位で管理する。既存の対象PRへの通常のCoordinator実装依頼、または同じTaskで最初に作成するPRの公開まで明示した依頼では、そのPR内の修正・再Commit / Pushで段階ごとの再許可を要求しない。別Task・追加PR・当初のScope外へは持ち越さず、新たな依頼または明示許可を得る。同じチャット・Branchの継続やタイトルのPR番号だけで範囲を広げない。Merge / APPROVE、Secret実値の確認、Sandbox権限拡大等の独立した承認を要する操作は含まない。
+- 許可範囲はTask・PR単位で管理する。既存の対象PRへの通常のCoordinator実装依頼、または同じTaskで最初に作成するPRの公開まで明示した依頼では、そのPR内の修正・再Commit / Pushで段階ごとの再許可を要求しない。別Task・追加PR・当初のScope外へは持ち越さず、新たな依頼または明示許可を得る。同じチャット・Branchの継続やタイトルのPR番号だけで範囲を広げない。Merge、Reviewer以外による Review State の決定、Secret実値の確認、Sandbox権限拡大等の独立した承認を要する操作は含まない。
 
 GitHub への書き込みに使う Bot は、独立したチャットでは最初にユーザーが指定した役割に固定する。Codex Coordinator では明示した delegated role の専用 workflow/helper に限って GitHub 書き込みを行う。Coordinator 自体に書き込み identity は持たせない。詳細は `docs/agent/codex-orchestration.md`。
 
@@ -702,31 +702,30 @@ Development task → branch / commits → task-associated PR
 
 Pull request review を GitHub へ投稿・編集する場合は、Repository の `.github/workflows/cdx-review.yml` を使用し、`gachakra-cdx-review[bot]` identity から操作する。
 
-**通常の対象PRレビュー依頼は、明示的に『投稿して』と追記されていなくても、検証結果をGitHubへ`COMMENT` Reviewとして投稿する依頼・許可を含む。** 単独Reviewer・Coordinatorから委譲されたReviewerの双方に適用し、指摘なしでも投稿する。『チャットで相談のみ』『まだ投稿しない』等の明示指示はConsultation-onlyとして優先し、投稿しない。投稿不能の場合は理由と未投稿状態を報告し、他Identityで迂回しない。
+**通常の対象PRレビュー依頼は、明示的に『投稿して』と追記されていなくても、検証結果をGitHubへ正式な Review として投稿する依頼・許可を含む。** 単独Reviewer・Coordinatorから委譲されたReviewerの双方に適用し、指摘なしでも投稿する。『チャットで相談のみ』『まだ投稿しない』等の明示指示はConsultation-onlyとして優先し、投稿しない。投稿不能の場合は理由と未投稿状態を報告し、他Identityで迂回しない。
 
 **Security Audit / Security Review の例外:** Raw Audit Report、未修正の Security Finding・再現手順、非公開の保護設定・Credential 状態・残存 Risk は、通常の PR Review 投稿規則より優先して非公開の Session で報告する。GitHub の Private 状態だけを公開許可とみなさない。GitHub への記録は Owner が公開可能と判断した匿名化済みの結果・修正概要に限定する。
 
 - Coding Agent / Codex は `CDX_REVIEW_PRIVILEGED_PRIVATE_KEY_V1` を直接扱わない。
 - GitHub App private key を prompt、comment、log、artifact、repository file に出力しない。
-- Review 作成時には対象 Pull Request number、Reviewerが実際に検証した40桁のCommit SHA、review bodyを渡す。HEADが投稿までに進んでも、検証済みSHAが現在のHEADの祖先であれば旧SHAへのCOMMENT Reviewを許可する。
-- Review workflow の作成 dispatch には `bash scripts/cdx-review.sh <PR_NUMBER> --reviewed-sha <REVIEWED_COMMIT_SHA> "<REVIEW_BODY>"` を使用する。`REVIEWED_COMMIT_SHA` はReviewer自身が実際に検証した40桁のCommit SHAとし、現在のPR HEADを暗黙に代用しない。後続のDoc・画像・実装CommitによってHEADが進んでいても、Review対象CommitがPR履歴に残る限り、そのSHAへCOMMENT Reviewを投稿できる。Workflowは投稿時に観測したHEADが異なる場合、後続変更は未レビューであると本文に明記する。対象CommitがPR履歴に存在しない場合は投稿しない。
-- 既存 review を編集する場合は `bash scripts/cdx-review.sh <PR_NUMBER> --review-id <REVIEW_ID> "<REVIEW_BODY>"` を使用する。
+- Review 作成時には対象 Pull Request number、Reviewerが実際に検証した40桁のCommit SHA、review bodyを渡す。HEADが投稿までに進んでも、検証済みSHAが現在のHEADの祖先であればInline Comment を含まない旧SHAへのCOMMENT Reviewを許可する。
+- Review workflow の作成 dispatch には `bash scripts/cdx-review.sh <PR_NUMBER> --reviewed-sha <REVIEWED_COMMIT_SHA> "<REVIEW_BODY>"` を使用する。`REVIEWED_COMMIT_SHA` はReviewer自身が実際に検証した40桁のCommit SHAとし、現在のPR HEADを暗黙に代用しない。後続のDoc・画像・実装CommitによってHEADが進んでいても、Review対象CommitがPR履歴に残る限り、そのSHAへ plain COMMENT Review を投稿できる。Workflowは投稿時に観測したHEADが異なる場合、後続変更は未レビューであると本文に明記する。対象CommitがPR履歴に存在しない場合は投稿しない。
+- 既存 COMMENT review を編集する場合は `bash scripts/cdx-review.sh <PR_NUMBER> --review-id <REVIEW_ID> "<REVIEW_BODY>"` を使用する。
 - 複数行の review body は stdin から helper へ渡してよい。
 - Review 編集は `gachakra-cdx-review[bot]` が所有する review に限る。workflow は更新前に owner を検証し、他 identity の review は編集しない。
 - helper が GitHub CLI の未認証・権限不足等で dispatch できない場合、別 identity で直接 review を投稿・編集して迂回しない。失敗理由を報告する。
-- 現在の review workflow は `COMMENT` review の作成と本文編集のみを許可する。
-- `APPROVE` / `REQUEST_CHANGES` を自動化する場合は、別途明示的な設計判断と workflow 変更を行う。
+- Review State は Reviewer が独立評価で選択する。現行 Ready HEAD の PR 全体の評価のみ `APPROVE` / `REQUEST_CHANGES`、部分・旧 SHA・保留は `COMMENT`。正式判定・Inline Comment は検証済み HEAD / Base ref / Base SHA が投稿時と一致する場合のみ。Approval は Merge Gate とせず Auto-merge は無効。独立 Review・Security Gate・Owner の最終採用判断を維持する。詳細は `docs/agent/github-operations.md`。
 
 ### Coordinator から委譲された Reviewer の最終レビュー報告
 
 通常の PR Review を **Coordinator から Reviewer Subagent に委譲した場合**の途中の往復とCoordinatorによる確認は以下に従う。単独Reviewerにも上記の通常PRレビュー投稿デフォルトを適用するが、途中の委譲内往復を機械的に投稿する規則ではない。
 
 - 独立評価、Developer / Designer との必要な修正・再レビューの往復は原則として Agent Thread 内で行う。途中の各指摘・返答・修正経過を GitHub に機械的に投稿しない。
-- 担当 Review Scope の検証と必要な往復が一区切りついたら、指摘がなかった場合も Reviewer が **`gachakra-cdx-review[bot]` 名義で `COMMENT` Review を原則1回投稿**する。Coordinator や Developer の要約を Reviewer 本人の独立した最終評価に代えない。
+- 担当 Review Scope の検証と必要な往復が一区切りついたら、指摘がなかった場合も Reviewer が **`gachakra-cdx-review[bot]` 名義で Review を原則1回投稿**する。Coordinator や Developer の要約を Reviewer 本人の独立した最終評価に代えない。
 - 報告には対象 PR / HEAD SHA、Review Scope、実施した検証、発見した問題とその解決状況、未検証事項・残留リスク、Scope に関する最終判断を含める。レビューしなかった他 Scope のマージ可否を代わりに判断しない。
 - Blocker や外部判断待ちが残って終了・中断する場合は、その状態を明記した **保留報告**を残し、完了や承認を装わない。途中で即時対応が必要な重大問題は先に Coordinator へ共有し、ユーザーの明示指示や重要な意思決定のため必要な場合は例外的に GitHub で議論してよい。
 - 最終投稿後に Review Scope に影響する実質的な HEAD 変更があった場合は、改めて必要な範囲を検証し、新しい HEAD の結果を明示して記録する。古い HEAD の結果を新しい HEAD の検証済み証拠として使わない。
-- 投稿には既存の `scripts/cdx-review.sh` を用いる。通常レビュー依頼に含まれる投稿許可、`COMMENT` 限定、Bot Identity、Sandbox / Remote Write 禁止、認証失敗時の迂回禁止を維持する。Consultation-only では従来どおり投稿しない。
+- 投稿には既存の `scripts/cdx-review.sh` を用いる。通常レビュー依頼に含まれる投稿許可、Review State の選択条件、Bot Identity、Sandbox / Remote Write 禁止、認証失敗時の迂回禁止を維持する。Consultation-only では従来どおり投稿しない。
 - Coordinator は報告が対象 PR に **実際に投稿され、対象 HEAD と Bot Identity が一致すること**を確認してから Architect / User に引き継ぐ。投稿できない場合はその制約を明示し、投稿済みとは扱わない。
 
 ## Designer の UX 方針
