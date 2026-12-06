@@ -34,6 +34,27 @@ UseCase は Query と Command に分かれますが、どちらも Reactive Stat
 
 なお、Next.js 版はまだ開発の初期段階にあります。開発の経緯や Nuxt 版との関係については、Next.js 版の README をご覧ください。
 
+<details>
+<summary><strong>Table of Contents（目次）</strong></summary>
+
+- [Core idea（中心となる考え方）](#core-idea中心となる考え方)
+- [Example application（サンプルアプリケーション）](#example-applicationサンプルアプリケーション)
+  - [Setup（セットアップ）](#setupセットアップ)
+- [What this looks like in UI（UI でどう見えるか）](#what-this-looks-like-in-uiui-でどう見えるか)
+- [What this replaces（何を置き換えるのか）](#what-this-replaces何を置き換えるのか)
+- [Why this architecture exists（なぜこの設計が必要なのか）](#why-this-architecture-existsなぜこの設計が必要なのか)
+- [Repository structure（リポジトリ構成）](#repository-structureリポジトリ構成)
+- [Human Readable / AI Friendly（人間にも AI にも読みやすい構造）](#human-readable--ai-friendly人間にも-ai-にも読みやすい構造)
+- [Naming and coding style（命名とコードの書き味）](#naming-and-coding-style命名とコードの書き味)
+- [End-to-End Error Semantics & Traceability（境界を越えたエラーの意味と追跡可能性）](#end-to-end-error-semantics--traceability境界を越えたエラーの意味と追跡可能性)
+- [End-to-End Value Semantics（境界を越えた値の意味の一貫性）](#end-to-end-value-semantics境界を越えた値の意味の一貫性)
+- [AI Agent Infrastructure（AI Agent 開発基盤）](#ai-agent-infrastructureai-agent-開発基盤)
+- [Documentation（ドキュメント）](#documentationドキュメント)
+- [License and reuse（ライセンスと再利用）](#license-and-reuseライセンスと再利用)
+- [A note on TanStack Query（CQ Execution と TanStack Query との違い）](#a-note-on-tanstack-querycq-execution-と-tanstack-query-との違い)
+
+</details>
+
 ## Core idea（中心となる考え方）
 
 Query と Command では、求められる キャッシュ / 再利用 / 実行特性 が異なります。それぞれに適した実行方式を維持しながら、`data` / `error` / `status` / `isPending` を持つ Reactive State として UI へ接続します。
@@ -806,7 +827,21 @@ JSON.stringify(cleared) // '{}' — undefined が消え、unchanged と区別で
 
 **値の意味を明確にすることで、Boundary を越える際の意図しない情報の欠落や、更新処理の不整合を防ぐことを目指しています。**
 
-具体的なルールや実装・検証状況については、[API Value Semantics](docs/architecture/planned/api-value-semantics.md) を参照してください。
+上記の部分更新は値の意味を説明するための設計例です。現行の TravelPlan の PATCH はタイトル変更に限られ、説明の解除を含む全体編集は PUT で行います。
+
+具体的な設計方針や検討状況については [API Value Semantics](docs/architecture/planned/api-value-semantics.md)、現行の HTTP 契約については [Transport and API Boundary](docs/architecture/05-transport-and-api-boundary.md#travelplan-の-operation-ごとの-http-契約) を参照してください。
+
+## AI Agent Infrastructure（AI Agent 開発基盤）
+
+本リポジトリでは、Application Architecture に加え、AI Agent を活用した開発プロセスそのものも研究・検証の対象としています。
+
+サブエージェントによる協業や、GitHub Actions Workflow を介した Bot による投稿・開発操作などを行っており、それらを支える開発基盤も公開しています。
+
+こうした仕組みについては、安全性や情報の保護、権限管理、意図しない操作の防止にもできる限り留意し、継続的な検証と改善を行っていますが、これらは本リポジトリの開発環境と運用方針に合わせて構成されているため、利用する AI Agent や実行環境によって、動作や安全性が異なる可能性があります。
+
+Clone や、特に Fork したリポジトリで AI Agent を初めて利用する際は、まずは外部サービスへの書き込み権限や認証情報を与えない独立した環境で、動作確認をすることをおすすめします。
+
+利用条件および免責事項については [LICENSE.md](LICENSE.md) を参照してください。
 
 ## Documentation（ドキュメント）
 
@@ -818,18 +853,15 @@ Architecture の理解を助けるため、図・フローチャート・比較�
 - [DESIGN.md — UX 方針](DESIGN.md) — Designer の Interaction・画面遷移・Visual Consistency・UX Audit の判断基準
 - [Codex Multi-Agent 運用](docs/agent/codex-orchestration.md) — Coordinator と Developer / Reviewer / Designer の協働・レビュー方針
 - [Codex の定量計測](docs/agent/codex-metrics.md) — トークン・PR・Review・CI の追加推論を伴わない集計方法
+- [CONTRIBUTING.md](CONTRIBUTING.md) — 開発参加・お問い合わせ
 
 ## License and reuse（ライセンスと再利用）
 
 本リポジトリは Architecture Reference Implementation であり、Open Source License は適用していません。
 
-学習・研究・評価・実験を目的としたローカルでの閲覧・実行・改変、および GitHub 上での学習・改善目的の Fork を許可しています。
+学習・研究・評価・実験を目的とした利用を許可しており、Architecture の設計思想や原則を参考にした独自実装も、商用・非商用を問わず歓迎しています。
 
-一方、本リポジトリ独自のソースコード・ドキュメント等を他の製品やプロジェクトへ流用・組み込むこと、許諾範囲を超えて再配布することは、商用・非商用を問わず許可していません。また、本リポジトリのアプリケーションを業務で運用したり、第三者向けの製品・サービスとして提供したりすることも許可していません。
-
-Architecture の設計思想や原則を参考にした独自実装は、商用・非商用を問わず制限しません。第三者の著作物にはそれぞれのライセンスが適用されます。
-
-詳細は [LICENSE.md](LICENSE.md) を参照してください。
+具体的な利用条件は [LICENSE.md](LICENSE.md)、開発参加やお問い合わせについては [CONTRIBUTING.md](CONTRIBUTING.md) を参照してください。
 
 ## A note on TanStack Query（CQ Execution と TanStack Query との違い）
 
