@@ -34,6 +34,7 @@
 
 | テーマ | 次に検証すること | 現状・参照 |
 | --- | --- | --- |
+| UI Reference の引渡し効率化 | 引渡し先で実装済みの共通 UI Part は再抽出・再撮影せず、文言・利用条件・画面固有の仕様を伝える。未実装・変更差分と新規 Operation の統合挙動に集中する | [UI Reference Handoff Guidelines](../../ui-reference/handoff-guidelines.md) — **Owner 指定の今後の運用方針**。Application の変更を伴わない |
 | UI 調整 | Top・List・Detail・Edit の使いやすさ、共通 Layout、レスポンシブ表示、Loading / Error / Empty、必要なら独立 NotFound Page | 具体的な画面要件から着手する |
 | Query Loading Overlay の画面範囲・Navigation | **Query取得中はHeaderを操作可能に保ち、Header直下からViewport下端まで横幅100%で覆うOverlay**を将来のUI改善候補とする。中央の`max-width`付き`workspace`やCard領域の幅に限定せず左右余白も覆い、Footerが見える場合もHeader以外の領域として扱う。Main側の操作を`inert`等で制限するが、Navigationを許すためnative modal dialog / `aria-modal`をそのまま使わない。**部分Loading時のSpinnerは、Viewport全体の中央ではなく、そのOverlay対象範囲の視覚的な中心より少し下に配置**し、狭い領域やスクロール時にも見失わないよう検証する。全幅Loading時もHeaderを除く対象領域を基準に配置する。Header高さの可変、スクロール・Focus・Toast・SSR/Hydration・キーボード・モバイルとLoading表示の実ブラウザ確認を行う。保存等のCommand中は離脱制限とOperation結果の扱いを独立に判断し、この候補を無条件に適用しない | **Planned / 未実装**。現在の`LoadingOverlay.vue`は`fullScreen`時にnative modalでHeaderも操作不可、Localは指定領域のみ。HomeはLoading文言のみ。この変更はQuery/Command Execution契約の変更ではなく、Loading UIの範囲とNavigation UXの再評価。既存UIの一括変更は未承認 |
 | TOPのDestination検索サジェストUI | 入力前から固定表示したRegion候補を絞るUIではなく、**入力時にInput直下へQueryに一致する選択候補を表示**するTypeaheadへ変更する。入力前のおすすめ候補と検索候補は別概念。複数選択・URL復元・Create引継ぎを維持し、Keyboard / IME / Focus / Mobileを確認 | [TOP Destination Region Typeahead](home-destination-region-typeahead.md) — **ユーザーUX方針 / Planned・未実装**。現行 `DestinationRegionPicker.vue` は常時表示された候補一覧の絞り込み |
