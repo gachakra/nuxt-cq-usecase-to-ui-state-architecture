@@ -18,7 +18,7 @@
 
 [表示・操作仕様](behavior.md) / [地域の表示用データ](fixtures/regions.json) / [状態別表示データ](fixtures/scenarios.json)。
 
-各HTMLをブラウザで開く。外部Font（DM Sans、Noto Serif JP）はネットワークに依存し、取得できない場合はFallback。画像は削除アイコンのみで、外部画像・実データ・API接続を必要としない。Header/Footerは既存のMichi #nextブランド表記を使用。Header高さのCSS値は静的見本の概算で、実製品では実寸に追従する。成功通知例は通知単体の外観であり、未実装の遷移先を定義しない。保存中のdialogは静的な全画面ベールの見本であってModalの動作検証ではない。
+各HTMLをブラウザで開く。外部Font（DM Sans、Noto Serif JP）はネットワークに依存し、取得できない場合はFallback。削除アイコンは同梱の assets/x.svg と同じ形状を HTML 内の SVG として描画する。ローカルファイルから直接閲覧する場合も外部 SVG の CSS mask 読み込みに依存しない。外部画像・実データ・API接続を必要としない。Header/Footerは既存のMichi #nextブランド表記を使用。Header高さのCSS値は静的見本の概算で、実製品では実寸に追従する。成功通知例は通知単体の外観であり、未実装の遷移先を定義しない。保存中のdialogは静的な全画面ベールの見本であってModalの動作検証ではない。
 
 ## 検証状態
 

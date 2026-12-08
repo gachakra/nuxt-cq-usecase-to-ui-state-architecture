@@ -304,11 +304,8 @@
 }
 
 .remove-item-button__icon {
-  background: currentColor;
   display: block;
   flex: 0 0 20px;
   height: 20px;
-  -webkit-mask: url('../assets/x.svg') center / contain no-repeat;
-  mask: url('../assets/x.svg') center / contain no-repeat;
   width: 20px;
 }
