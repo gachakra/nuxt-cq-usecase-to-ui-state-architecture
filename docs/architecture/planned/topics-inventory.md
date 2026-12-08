@@ -62,8 +62,39 @@
 | CQ Execution の追加観測要件 | invocation correlation、duration、structured logging、production telemetry の必要性を実 usage から判断 | [Implementation Notes](../../implementation-notes.md#execution-logging--error-trace-design) |
 | UseCase / Repository / Read Port Error変換のMethod Decorator | [#109](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/109) の PoC と [#114](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/114) の展開で採用済み。具体的な現行契約は正式仕様を参照 | **実装済み**。[旧検討記録](usecase-error-conversion-decorator.md) は履歴。名称再検討は次の項目に分離 |
 | Error Translation Decorator の命名再検討 | `UseCaseErrorTranslation` を第一候補に、Repository / ReadPort / 内部 mechanism の命名と意味の一貫性を検討。Concrete from が意味変換を所有する契約は維持 | [Error Translation Naming](error-translation-naming.md) — **Planned / Proposal**。rename 未実施、behavior 変更なし |
+| Error Translation の意味分類と型契約の再評価 | native RangeError / TypeError の発生箇所と業務上の意味を区別し、Concrete Error / code と狭い catch を比較。Method Decorator の型制約を未使用引数の整理で弱めない | **研究候補 / 未採用**。[Ne 段階的移植からの知見還元](#ne-段階的移植からの-error--型契約への知見還元2026-12-08) |
 
 **部分更新の2つの論点は分ける。** Repository/Server の PATCH は永続化状態を変える Application Operation、Query Data Mutation は client-side Query State の同期・表示調整であり、片方を実装すればもう片方が自動的に必要になるわけではない。
+
+
+### Ne 段階的移植からの Error / 型契約への知見還元（2026-12-08）
+
+> **Status: Planned / Research candidates。** 現行 Architecture Specification・Coding Rules・実装を変更するものではない。Ne の段階移植の中間 Review で得た観察と、今後の改善候補を区別する。
+
+出典: [Ne PR #30](https://github.com/gachakra/next-cq-usecase-to-ui-state-architecture/pull/30)、[Principal Architect の中間 Review](https://github.com/gachakra/next-cq-usecase-to-ui-state-architecture/pull/30#issuecomment-7519365146)、[独立 Reviewer の再 Review](https://github.com/gachakra/next-cq-usecase-to-ui-state-architecture/pull/30#pullrequestreview-6240979070)。比較基準は Nu `b6130c8b92022d761fcb1e62ae4d5915b266cd0b`、Ne `c4baec4dd6dc9f4d88fa0eb07e35bb40debf0396`。この時点の Ne は純粋契約の移植段階であり、実 Create UseCase / Repository / Next/SWC 上の Decorator / HTTP / CommandExecution の接続検証は後続。
+
+#### 1. native Error の型と Application Meaning
+
+Nu の [TravelPlanCreateUseCaseError.from](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/blob/b6130c8b92022d761fcb1e62ae4d5915b266cd0b/app/contexts/TravelPlanner/kernel/TravelPlan/usecases/errors/TravelPlanCreateUseCaseError.ts) は RangeError を InvalidTitle、TypeError を InvalidInformation に分類する。[TravelPlanRepositoryError.from](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/blob/b6130c8b92022d761fcb1e62ae4d5915b266cd0b/app/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/errors/TravelPlanRepositoryError.ts) も RangeError / DomainInvariantError 等を InvalidResponse として扱う。既知の title parse / 入力検証 / response 再構成の失敗をそれぞれ意味変換する意図はあるが、native Error の class だけでは発生箇所や業務上の意味を保証できない。予期しない内部 RangeError / TypeError が入力不正や応答不正として分類される可能性がある。現行製品で誤分類が実際に発生したことを確認したという意味ではない。
+
+- Concrete Error / 意味を持つ code と既存 Translation Decorator の併用を有力候補とする。title validation などの既知の失敗を識別できる契約を検討する。すべての検証に個別 Error class を作る必要はなく、既存 DomainInvariantError 等の意味境界・所有者との整合を検討する。
+- 意図した発生箇所を狭く囲む catch、現行分類の前提条件の明確化も比較する。元 Error の cause / traceId、既変換 Error の identity、Repository と UseCase の意味分離、安全な UI 文言を保持する。
+- ErrorTranslation Decorator の機械的な捕捉・変換関数適用・再 throw と Concrete Error.from の意味解釈は別責務。native Error の曖昧さを理由に Decorator を廃止する、または汎用変換機構へ業務分類を集約することを前提にしない。recovery / cleanup 等に必要な明示 catch も引き続き別契約。
+- 検証候補: title の正当な validation failure、日付・地域等の既知の入力拒否、response schema / Domain 再構成 failure、同じ native Error class を持つ予期しない実装 failure、既変換 Error、同期 throw / Promise rejection、cause / trace / UI 文言。意図した failure と unexpected failure が区別できるかを実際の UseCase / Repository 経路で検証する。代表的な Vertical Slice から着手し、全 Error 階層の一括変更を行わない。
+
+#### 2. Runtime 未使用と Type-level Contract の区別
+
+Ne の移植時に内部 ErrorTranslation の未使用 `_context: ClassMethodDecoratorContext<...>` を削除した結果、Method 専用だった公開 Decorator が getter / setter にも適用可能になった。独立 Reviewer は型プローブでこの差を確認し、Ne は元のシグネチャを復元、理由付きの局所 ESLint 例外と両公開 Decorator の getter / setter 拒否の型テストを追加した。元 Nu の Method 限定契約自体を変更する必要はない。
+
+- 将来の Coding Rules / Review 観点候補: Runtime で参照しない引数・型であっても、適用先・入力・出力・nominal constraint 等の公開型契約を担うなら、未使用という理由だけで削除しない。必要性を JSDoc / 局所例外の理由と型テストで示す。
+- Nu 側の UseCase / Repository / ReadPort の各公開 Decorator について、Method 以外への適用拒否の assertion が既に存在するかを確認し、不足分のみ補う。通常 Method、Converter の型制約、this / 引数 / 戻り値、同期・非同期の意味を維持する。Lint の全体的な緩和は行わない。
+- Ne で実際に観察された型契約の回帰と、Nu でのテスト・規則の追加候補は区別する。現行 Nu に同じ不具合があるとは主張しない。
+
+#### 3. 関連候補: Promise-based HTTP Client の移植性
+
+Nu の [HttpApiClient](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/blob/b6130c8b92022d761fcb1e62ae4d5915b266cd0b/app/support/Http/HttpApiClient.ts) は Framework-independent な transport injection と request/response Schema validation を持つ。Ne #30 ではこの本体・必要な Support / Test の直接移植を提案した段階。現行 Nu の公開 transport options には AbortSignal がなく、Ne の既存 Query では AbortSignal の伝播が必要。Ne の接続検証を通じ、必要になった場合に request options → transport adapter への signal の伝播を Nu へ還元する候補とする。
+
+Query の logical stale-result suppression と physical abort、Command invocation の独立性・送信済み operation の取消しは別契約。Ne の実装結果を待たず Nu の公開 API や cancellation policy を変更しない。#96 等の既存 CQ 検討と重複させず調整する。
 
 ## 4. Kernel / Capability と Context 拡張
 
