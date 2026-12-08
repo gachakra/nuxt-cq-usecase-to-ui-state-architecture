@@ -33,15 +33,15 @@ Inputはcombobox、候補はlistbox/option、展開状態・controls・active de
 
 「ハイライトを追加」で空の入力行を末尾へ追加。「ハイライト 1」等の連番ラベルと削除ボタン「ハイライト 1 を削除」。空行がある間は作成不可。削除は即座に未保存入力から除去（確認Dialogなし）、Keyboardでの削除後は次の削除ボタン→前→追加ボタン。別の操作・保存・離脱が始まった場合は古いFocus意図で奪わない。追加時の自動Focus移動は現行の明示契約にない。
 
-作成ボタンは入力が全て有効で保存中・成功確定後でない場合に有効。無効時はopacity 0.48、操作不可。Visitを扱わない今回の範囲では場所一覧の取得成功を要求しない。現行の見た目は個別Validationメッセージを常時表示するものではなく、Native required/maxlength等と保存不可の表示を用いる。送信時も入力契約を検証する。ハイライトの通常Enterについては元画面がフォーム送信を阻止する専用処理を持たないため、勝手に追加操作に割り当てない。IME/Enterの実挙動は検証対象。作成時にtitleをtrimするが、説明・ハイライトを一律trimしない。
+作成ボタンは入力が全て有効で保存中・成功確定後でない場合に有効。無効時はopacity 0.48、操作不可。Visitを扱わない今回の範囲では場所一覧の取得成功を要求しない。現行の見た目は個別Validationメッセージを常時表示するものではなく、Native required/maxlength等と保存不可の表示を用いる。送信時も入力契約を検証する。ハイライトの通常Enterについては元画面がフォーム送信を阻止する専用処理を持たないため、勝手に追加操作に割り当てない。有効な入力でのHighlight欄の通常Enterは暗黙送信となることを確認済み。OSネイティブのIME操作は未検証であり、製品としてEnterの扱いを変更する場合は別途判断する。作成時にtitleをtrimするが、説明・ハイライトを一律trimしない。
 
 ## 5. 保存の状態とFeedback
 
 - 作成開始: 入力の有効性を再確認し、一度の作成を開始。作成中は入力・追加/削除・作成/キャンセル・Header Navigation・Toast操作を含む画面全体を操作不能とする。QueryのHeader下だけのベールとは異なる。追加送信、Escapeによる解除、背景Scrollを許さない。別の確認Modalを重ねない。
 - 表示: 「旅行プランを保存しています…」、全画面62%の濃いベール、桜色7円の回転Spinner（110px、1200ms）、白文字。通常のSpinner中央を32px下げ、labelは下へ28px離す。低いviewportでは高さに合わせ縮小しlabelも配置計算へ含める。元画面のSpinnerはReduced Motion設定でも回転を維持している。動作改善をする場合は別の製品判断とする。ボタン自身にも13px Spinnerを表示。
 - 失敗: ベールを解除して入力を全て保持し、再び有効なら作成可能。エラーToastを表示する。失敗後に同じ入力で再送できる。新規作成用のInlineエラー欄は設けない。安全な利用者向け文言を使い、内部診断を表示しない。「現在、旅行プランを作成できません。少し時間をおいてお試しください。」「旅行プランの作成に失敗しました。」「プラン名は1〜80文字で入力してください。」が代表。元の一般的入力拒否文言は訪問予定も含むため、Plan本体専用の入力拒否文言は別途判断。
-- 成功: 「旅行プランを作成しました。」のSuccess Toast。Homeで選択していた開始入力を初期化。元画面は作成したプランのDetailへ移動し、移動完了まで全画面抑止、成功後の再送を防ぐ。今回はDetail未実装のため、実際の成功遷移先を決めない。成功例はToast単体の外観のみである。
-- Toast: Headerの実寸下端に追従する右上、幅320px、480px以下は全幅、狭い高さでは通知Stackを内部Scroll可能にする。新しい通知が上、同じ文言でも独立、画面遷移後も残る。Successは既定2500ms（Hover/Window Focus喪失で一時停止）、Errorは手動Closeまで。Close/通知クリックで消去、CloseのKeyboard Focus可視、44px領域。Errorはalert、Successはstatus。静的通知はTimerやClose動作を再現しない。
+- 成功: 「旅行プランを作成しました。」のSuccess Toast。Homeで選択していた開始入力を初期化。元画面は作成したプランのDetailへ移動し、Detail routeへの切替まで全画面抑止、成功後の再送を防ぐ。切替後は作成時の全画面抑止を終了し、Detailの初回取得が継続中ならその画面のHeader下のQuery Loadingに移る。後続画面の取得完了まで作成時の抑止を延長しない。今回はDetail未実装のため、実際の成功遷移先を決めない。成功例はToast単体の外観のみである。
+- Toast: Headerの実寸下端に追従する右上、幅320px、480px以下は全幅（通知Stackの左右paddingのみ0、通常の上下paddingは4px）。高さ180px以下では上下paddingも0。狭い高さでは通知Stackを内部Scroll可能にする。新しい通知が上、同じ文言でも独立、画面遷移後も残る。Successは既定2500ms（Hover/Window Focus喪失で一時停止）、Errorは手動Closeまで。Close/通知クリックで消去、CloseのKeyboard Focus可視、44px領域。ChromeでのTab操作ではCloseの輪郭は3px、offset 0pxを観測。静的見本もこの寸法に合わせるが、実際のFocus表示はブラウザ・スタイルの適用結果を確認する。Errorはalert、Successはstatus。静的通知はTimerやClose動作を再現しない。
 
 ## 6. Navigation・Accessibility
 
@@ -49,4 +49,4 @@ Inputはcombobox、候補はlistbox/option、展開状態・controls・active de
 
 ## 7. 未決・検証
 
-成功後の遷移先、Detail未実装時のUX、Plan本体専用の入力拒否文言、IME/通常Enterおよび実ブラウザのFocus/Touch/日付入力は別途確認。追加の製品仕様を本資料だけで決定しない。外部FontやOS標準日付入力の差を記録する。
+成功後の遷移先、Detail未実装時のUX、Plan本体専用の入力拒否文言は別途判断。ChromeのKeyboard・Touch・Focus・日付値変更は確認済み。OSネイティブの日本語IME・日付ピッカー、実機Safari/Firefox、Pen、Screen Reader、Window Focus喪失時の通知タイマーは未検証。追加の製品仕様を本資料だけで決定しない。外部FontやOS標準日付入力の差を記録する。

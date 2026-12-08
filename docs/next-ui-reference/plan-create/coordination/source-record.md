@@ -37,3 +37,13 @@
 ## 初版検証状況
 
 固定ソースの静的読み取りと変換のみ。実ブラウザ、元実装のRuntime、Screenshot撮影、独立比較、License再確認（通知ライブラリの現行配布物）、Handoff受入は未実施。参照元・Package SHA・環境・差分の固定、撮影の実測記録は独立Reviewerが追記する。未承認のBinaryは公開しない。
+
+## 初回独立Reviewと修正
+
+[Review 6238078177](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/135#pullrequestreview-6238078177) は `500621de08571b3beaedda02fbeb59a5c13fe757` を対象とする条件付き受入。Sourceは上記固定SHA。Chrome 158 / macOS 26.1、Desktop 1440×1000 DPR1、Mobile 390×844 DPR2 Touch、320px、390×180で比較。固定Sourceのnpm ci / 本番Build成功。地域・日付・Highlight・保存可否・遅延POST・503入力保持とFocus復帰・再送201・Detail route切替・Home開始入力初期化等はReviewer報告で確認。41枚の撮影結果は独立環境に保持（このCommitには未収録）。OSネイティブIME/日付Picker、実機Safari/Firefox、Pen、Screen Reader、Window Focus喪失時のTimerは未検証。
+
+- P2: file://での外部SVG mask失敗に対し、同梱x.svgと同じgeometry/strokeを8 HTMLの削除ボタンへinline化。44pxのbuttonと20pxのicon、currentColor、aria-label/title、元AssetとLicenseを維持。直接閲覧とHTTPの再確認待ち。
+- P3: 480px以下のToast containerは左右paddingのみ0、180px以下の上下0は維持。成功SVG pathはvue3-toastify v0.2.9の [Icons.tsx](https://github.com/jerrywu001/vue3-toastify/blob/v0.2.9/src/components/Icons.tsx) のSuccessから抽出（MIT notice同梱）。Closeの輪郭は観測された3px / offset 0pxへ合わせる（色は既存moss-dark、実描画の再確認が必要）。CSS行末空白を除去。
+- P3: 作成時の全画面抑止はDetail route切替までであり、後続のGET完了まで延長しないことを明記。有効FormのHighlight欄の通常Enterによる暗黙送信も観測結果を記録。未検証事項と製品判断事項を分離。
+
+初回の成果を新HEADの独立受入に読み替えない。修正箇所の直接閲覧、HTTP表示、Toast/Focus、変更された画像を中心に再検証する。画像再利用は元SHA・撮影SHA・変更の影響を照合し、未公開Binaryの公開はOwner判断を待つ。

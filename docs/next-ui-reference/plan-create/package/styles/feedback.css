@@ -16,7 +16,7 @@
 }
 
 .loading-indicator__circles {
-  
+
   animation: intersecting-circles-spin var(--indicator-duration) linear infinite;
   display: block;
   height: 50%;
@@ -53,7 +53,7 @@
 }
 
 .loading-overlay {
-  
+
   display: grid;
   position: relative;
 }
@@ -108,13 +108,13 @@
 }
 
 .loading-overlay__local > .loading-overlay__status {
-  
+
   --loading-indicator-color: #681938;
   --loading-indicator-shadow: drop-shadow(0 0 1px rgba(251, 249, 243, 0.85));
   bottom: 12px;
   color: var(--ink);
   gap: 12px;
-  
+
   text-shadow: 0 0 2px rgba(251, 249, 243, 0.85);
   padding: 8px 12px;
   position: sticky;
@@ -123,7 +123,7 @@
 
 .loading-overlay__below-header {
   --loading-available-height: max(0px, calc(100dvh - var(--app-header-height, 0px)));
-  
+
   inset: var(--app-header-height, 0px) 0 0;
   overflow: auto;
   overscroll-behavior: contain;
@@ -308,8 +308,8 @@ html:has(.loading-overlay__below-header) {
 }
 
 .static-toast__close:focus-visible {
-  outline: 2px solid var(--moss-dark);
-  outline-offset: -2px;
+  outline: 3px solid var(--moss-dark);
+  outline-offset: 0;
 }
 
 @media (max-width: 480px) {
@@ -317,7 +317,7 @@ html:has(.loading-overlay__below-header) {
     left: 0;
     margin: 0;
     max-height: max(0px, calc(100dvh - var(--app-header-height, 0px) - 2 * var(--toast-gap)));
-    padding: 0;
+    padding-inline: 0;
     right: auto;
     top: calc(var(--app-header-height, 0px) + var(--toast-gap));
     width: 100vw;
