@@ -80,7 +80,8 @@
     },
     "search": "とう",
     "options": [
-      "tohoku"
+      "tohoku",
+      "kanto"
     ],
     "active": "tohoku"
   },
