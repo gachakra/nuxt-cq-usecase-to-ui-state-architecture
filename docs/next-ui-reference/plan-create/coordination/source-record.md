@@ -47,3 +47,9 @@
 - P3: 作成時の全画面抑止はDetail route切替までであり、後続のGET完了まで延長しないことを明記。有効FormのHighlight欄の通常Enterによる暗黙送信も観測結果を記録。未検証事項と製品判断事項を分離。
 
 初回の成果を新HEADの独立受入に読み替えない。修正箇所の直接閲覧、HTTP表示、Toast/Focus、変更された画像を中心に再検証する。画像再利用は元SHA・撮影SHA・変更の影響を照合し、未公開Binaryの公開はOwner判断を待つ。
+
+## Focused Re-review と追加修正
+
+[Review 6238371296](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/135#pullrequestreview-6238371296)（対象 `f9145118024ece31bfc443ddc271e817f958b429`）で初回P2と他のP3は解消。Chrome 158のfile:// / HTTPで8状態・34アイコンを確認、Mobile Toast位置（390×844: 枠135px / 本体139px、390×180: ともに105px）、Success SVG、仕様修正、diff checkも確認済み。21枚を再撮影し、元画面16枚・無影響の静的5枚をHash照合の上で再利用したとの報告。BinaryとManifestはローカル保持。
+
+残るP3は390×180でCloseの3px / offset 0px輪郭の上辺がクリップされること。静的見本の高さ180px以下のみoffset -3pxへ変更し、通常高の輪郭、44px操作領域、Toast余白・位置・Scrollは維持する。元画面の意図的なAccessibility改善差分であり、Applicationには変更しない。低い高さでの四辺の可視性と通常高の不変性を再確認後に受入を判定する。元ApplicationのBuildやRuntime検証全体の再実施は不要。今回の修正による影響範囲のみ再撮影する。Publicationは別工程。

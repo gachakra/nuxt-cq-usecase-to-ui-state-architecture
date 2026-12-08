@@ -41,7 +41,7 @@ Inputはcombobox、候補はlistbox/option、展開状態・controls・active de
 - 表示: 「旅行プランを保存しています…」、全画面62%の濃いベール、桜色7円の回転Spinner（110px、1200ms）、白文字。通常のSpinner中央を32px下げ、labelは下へ28px離す。低いviewportでは高さに合わせ縮小しlabelも配置計算へ含める。元画面のSpinnerはReduced Motion設定でも回転を維持している。動作改善をする場合は別の製品判断とする。ボタン自身にも13px Spinnerを表示。
 - 失敗: ベールを解除して入力を全て保持し、再び有効なら作成可能。エラーToastを表示する。失敗後に同じ入力で再送できる。新規作成用のInlineエラー欄は設けない。安全な利用者向け文言を使い、内部診断を表示しない。「現在、旅行プランを作成できません。少し時間をおいてお試しください。」「旅行プランの作成に失敗しました。」「プラン名は1〜80文字で入力してください。」が代表。元の一般的入力拒否文言は訪問予定も含むため、Plan本体専用の入力拒否文言は別途判断。
 - 成功: 「旅行プランを作成しました。」のSuccess Toast。Homeで選択していた開始入力を初期化。元画面は作成したプランのDetailへ移動し、Detail routeへの切替まで全画面抑止、成功後の再送を防ぐ。切替後は作成時の全画面抑止を終了し、Detailの初回取得が継続中ならその画面のHeader下のQuery Loadingに移る。後続画面の取得完了まで作成時の抑止を延長しない。今回はDetail未実装のため、実際の成功遷移先を決めない。成功例はToast単体の外観のみである。
-- Toast: Headerの実寸下端に追従する右上、幅320px、480px以下は全幅（通知Stackの左右paddingのみ0、通常の上下paddingは4px）。高さ180px以下では上下paddingも0。狭い高さでは通知Stackを内部Scroll可能にする。新しい通知が上、同じ文言でも独立、画面遷移後も残る。Successは既定2500ms（Hover/Window Focus喪失で一時停止）、Errorは手動Closeまで。Close/通知クリックで消去、CloseのKeyboard Focus可視、44px領域。ChromeでのTab操作ではCloseの輪郭は3px、offset 0pxを観測。静的見本もこの寸法に合わせるが、実際のFocus表示はブラウザ・スタイルの適用結果を確認する。Errorはalert、Successはstatus。静的通知はTimerやClose動作を再現しない。
+- Toast: Headerの実寸下端に追従する右上、幅320px、480px以下は全幅（通知Stackの左右paddingのみ0、通常の上下paddingは4px）。高さ180px以下では上下paddingも0。狭い高さでは通知Stackを内部Scroll可能にする。新しい通知が上、同じ文言でも独立、画面遷移後も残る。Successは既定2500ms（Hover/Window Focus喪失で一時停止）、Errorは手動Closeまで。Close/通知クリックで消去、CloseのKeyboard Focus可視、44px領域。ChromeでのTab操作ではCloseの輪郭は3px、offset 0pxを観測。静的見本は通常高でこの寸法に合わせ、高さ180px以下では輪郭が切れないよう3pxの内側輪郭（offset -3px）とする。44pxの操作領域と余白は維持する。実製品でも四辺のFocus可視性を確保し、実際の表示を確認する。Errorはalert、Successはstatus。静的通知はTimerやClose動作を再現しない。
 
 ## 6. Navigation・Accessibility
 
