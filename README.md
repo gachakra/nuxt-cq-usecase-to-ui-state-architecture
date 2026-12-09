@@ -36,8 +36,10 @@ UseCase は Query と Command に分かれますが、どちらも Reactive Stat
 
 開発の経緯や今後の予定は、Next.js 版の README をご覧ください。
 
+## Table of Contents（目次）
+
 <details>
-<summary><h2>Table of Contents（目次）</h2></summary>
+<summary><strong>目次を開く / 閉じる</strong></summary>
 
 - [Core idea（中心となる考え方）](#core-idea中心となる考え方)
 - [Example application（サンプルアプリケーション）](#example-applicationサンプルアプリケーション)
