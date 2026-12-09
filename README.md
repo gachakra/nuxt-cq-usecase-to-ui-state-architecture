@@ -32,14 +32,12 @@ UseCase は Query と Command に分かれますが、どちらも Reactive Stat
 
 同じアプリケーションを題材とし、共通する設計思想を持ちながらも、それぞれの Framework の特性に応じて Architecture がどのように発展していくのかを探求しています。
 
-Next.js 版は独立した設計・実装からスタートしました。その後、旅行プランの新規作成を題材に、**UseCase からその背後の Domain / Repository / HTTP Boundary に至るまで、対象機能に必要な実装コードそのものを Nuxt 版から原則として直接移植する試み**を行い、Next.js / React 上の実際の UI・保存・一覧取得で動作することを確認しています。対象外機能の除外や Framework / 実行環境に応じた適応は行っています。
+新規作成機能では、UseCase からその背後の Domain / Repository / HTTP Boundary まで、対象範囲の実装を原則として直接移植し、Next.js / React 上での動作を確認しました。Next.js 版はまだ発展途上ですが、両実装の知見を相互に還元していきます。
 
-Execution と UI State の管理はそれぞれの Framework の実行モデルに適応させており、Next.js 版で得られた知見も Nuxt 版に還元していきます。Next.js 版は Query / Command の基本的な利用を限られた機能で検証している段階であり、アプリケーションの機能も Architecture の適用範囲もまだ発展途上です。
-
-開発の経緯、今後の実装・検証予定や Nuxt 版との関係については、Next.js 版の README をご覧ください。直接移植の詳細は [Next.js 版の移植記録](https://github.com/gachakra/next-cq-usecase-to-ui-state-architecture/blob/3b06dac3185cd01c8f7ae4e1d2fed9be52f068c3/docs/plans/travel-plan-create-migration-record.md) を参照してください。
+開発の経緯や今後の予定は、Next.js 版の README をご覧ください。
 
 <details>
-<summary><strong>Table of Contents（目次）</strong></summary>
+<summary><h2>Table of Contents（目次）</h2></summary>
 
 - [Core idea（中心となる考え方）](#core-idea中心となる考え方)
 - [Example application（サンプルアプリケーション）](#example-applicationサンプルアプリケーション)
