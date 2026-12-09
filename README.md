@@ -32,7 +32,7 @@ UseCase は Query と Command に分かれますが、どちらも Reactive Stat
 
 同じアプリケーションを題材とし、共通する設計思想を持ちながらも、それぞれの Framework の特性に応じて Architecture がどのように発展していくのかを探求しています。
 
-Next.js 版はまだ発展途上ですが、UseCase と UI を接続する仕組みは、それぞれの Framework の特性に応じて独自に発展しており、一方で UseCase からその背後の Domain / Repository / HTTP Boundary に至るまでの実装は本リポジトリから直接移植し、Framework 間での可搬性を検証しています。現時点では良好な結果が得られています。
+Next.js 版はまだ発展途上ですが、UseCase と UI を接続する仕組みは、React / Next.js の特性に応じて独自に発展しており、一方で UseCase からその背後の Domain / Repository / HTTP Boundary に至るまでの実装は本リポジトリから直接移植し、Framework 間での可搬性を検証しています。現時点では良好な結果が得られています。
 
 また、両実装の知見は相互に還元されていきます。
 
