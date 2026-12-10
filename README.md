@@ -16,7 +16,7 @@ flowchart TD
     CSTATE -.->|"watcher"| REACTION
 ```
 
-**命令的な UseCase をシームレスに UI へ接続し、宣言的に扱うための Nuxt 4 / Vue 3 / TypeScript Architecture Reference Implementation です。**
+**命令的な UseCase をシームレスに UI へ接続し、宣言的に扱うための Nuxt 4 / Vue 3 / TypeScript Architecture Reference Implementation です。** 旅行プランの管理アプリを題材としています。
 
 UseCase は Query と Command に分かれますが、どちらも Reactive State へ適応され、UI からは一貫した語彙で扱えます。
 
@@ -78,8 +78,6 @@ Query と Command では、求められる キャッシュ / 再利用 / 実行�
 もう少し早くこの便利なライブラリの存在に気づいておけばよかった気もしますが、せっかくなので、この Architecture ならではの責務分離や実行モデルを引き続き探求しています。（両者の違いについては [A note on TanStack Query](#a-note-on-tanstack-querycq-execution-と-tanstack-query-との違い) を参照してください。）
 
 ## Example application（サンプルアプリケーション）
-
-このリポジトリでは、旅行プランを管理するアプリケーションを題材に、Architecture の実装と検証を行っています。
 
 ### Setup（セットアップ）
 
