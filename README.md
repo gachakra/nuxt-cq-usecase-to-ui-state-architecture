@@ -28,7 +28,7 @@ UseCase は Query と Command に分かれますが、どちらも Reactive Stat
 
 ### Next.js version（Next版）
 
-[Next.js 版](https://github.com/gachakra/next-cq-usecase-to-ui-state-architecture) も実装を進めています。
+後続する[Next.js 版](https://github.com/gachakra/next-cq-usecase-to-ui-state-architecture) も実装を進めています。
 
 同じアプリケーションを題材とし、共通する設計思想を持ちながらも、それぞれの Framework の特性に応じて Architecture がどのように発展していくのかを探求しています。
 
