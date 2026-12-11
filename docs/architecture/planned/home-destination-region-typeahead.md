@@ -27,12 +27,12 @@ TOPの `app/ui/pages/index.vue` は `DestinationRegionPicker.vue` を表示す�
 
 図は概念図であり、実際の検索語の読み・表記揺れ・ローマ字対応を確約するものではない。
 
-## UX方針
+## 当時のUX方針
 
 - **検索候補（Suggestion）** は入力中のQueryに対応した、入力欄**直下**の一時的な候補一覧。常時表示の地域Button一覧を絞り込むだけの見せ方は目標としない。
 - 入力がない状態でも地域を見せたい場合、それは **おすすめ / 初期提案（Recommendation）** として検索候補と別の目的・表示として扱う。おすすめを表示するか、何件・どの順序にするかは未決。
 - Regionは引き続き固定の全国9エリアで、複数選択可能。同じRegionを重複選択しない。選択済みRegionは独立したChip/List等として表示・解除できる。
-- 検索入力文字列は局所UI State。選択済みRegion IDをTOPのURL Queryへ保持し、Createへ引き継ぐ既存契約は維持する。Createの初期タイトル生成と、編集開始後の入力を上書きしない規則も維持する。
+- 当時の案：検索入力文字列は局所UI State。選択済みRegion IDをTOPのURL Queryへ保持し、Createへ引き継ぐ既存契約を維持する。Createの初期タイトル生成と、編集開始後の入力を上書きしない規則も維持する。**採用結果（#110）：Home URL との同期は採用しなかった。** Home は `useTravelPlanStartFormState` の共有 State を編集し、Create への遷移時だけ URL query へ変換する。Create は別の Page-local Form を初期化し、以後の編集を共有 State へ書き戻さない。[現行契約](../04-presentation-and-ui.md#travelplanstartform-と共有-statepr-110) を参照。
 - 固定9Regionに対する前方／部分一致等のClient-side候補生成で足りる可能性が高く、**Typeaheadに変更するだけで新しいServer Search APIを要求しない**。将来のSpot検索・地域階層拡張は別の要件として検討する。
 
 ## 当時の実装前検討事項

@@ -33,12 +33,12 @@ Transport Schema と Domain Invariant は別責務。重複する形式検証を
 
 ### 3.1 構築と変更の検証範囲
 
-TravelPlan.new / copy 等の Concept-owned operations を例に、全体構築時の invariant と変更時に影響する invariant を分けて考える。
+現行の `TravelPlan.create(plan)` を構築の計測基準とし、Concept-owned operations による変更時の差分検証を別の仮説として比較する。現行 TravelPlan に汎用 `copy` operation はない。
 
-- new は構築後の有効な状態を保証する。
-- title のみの変更では、妥当な既存状態を前提とし、変更に影響されない Visit や日付の条件を再走査する必要があるか測る。
+- 現行 `TravelPlan.create(plan)` は Boundary で検証済みの値から Domain object を構築し、行き先 Region と Visit の親 ID・Spot ID・重複禁止を検証する。配列と Visit object を defensive copy し、description の presence を保持する。この構築時の検証・割当を計測する。Server Create や全 Content の runtime validation と同一視しない。
+- 変更時の差分検証は未採用の仮説。title のみの変更では、妥当な既存状態を前提とし、変更に影響されない条件の再検証を省略できるか、同等の意味契約で比較する。現行 `create` が全 Content の日付条件を検証しているという意味ではない。
 - startDate の変更では endDate との順序等の関連 invariant を必ず確認する。Visit の追加では重複や所属を検証する。
-- 汎用 copy が複数 field を変更できる場合、影響する invariant の漏れや不正な既存状態を前提にした最適化に注意する。最適化が correctness や atomicity を損ねるなら全体検証を維持する。
+- 仮に汎用 `copy` operation を導入して複数 field を変更可能にするなら、影響する invariant の漏れや不正な既存状態を前提にした最適化に注意する。API の追加・採用は未決。最適化が correctness や atomicity を損ねるなら全体検証を維持する。
 - 永続化済み snapshot からの reconstitute / hydrate operation の分離は **Idea only**。新規作成の operation-specific precondition と保存済み状態の invariant を区別する。保存済みというだけで無条件に信頼しない。schema migration、破損、外部更新、復元経路の保証を明記できる場合に検討する。
 
 ### 3.2 Algorithm / Allocation
