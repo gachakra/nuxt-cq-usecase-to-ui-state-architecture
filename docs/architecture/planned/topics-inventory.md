@@ -99,6 +99,22 @@ Nu の [HttpApiClient](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-a
 
 Query の logical stale-result suppression と physical abort、Command invocation の独立性・送信済み operation の取消しは別契約。Ne の実装結果を待たず Nu の公開 API や cancellation policy を変更しない。#96 等の既存 CQ 検討と重複させず調整する。
 
+#### 4. 2026-12-11 追補：Ne の接続・統合後の観察と Nu への還元候補
+
+12/8 の記録は当時の観察として保持する。その後 Ne [#31](https://github.com/gachakra/next-cq-usecase-to-ui-state-architecture/pull/31)・[#32](https://github.com/gachakra/next-cq-usecase-to-ui-state-architecture/pull/32)・[#34](https://github.com/gachakra/next-cq-usecase-to-ui-state-architecture/pull/34)・[#35](https://github.com/gachakra/next-cq-usecase-to-ui-state-architecture/pull/35) は統合済み。以下の比較基準は Nu `b6130c8b92022d761fcb1e62ae4d5915b266cd0b`、Ne `67597aecd3dd35988c5be9ddaaed559788b782f7`。[Principal Architect の横断設計 Review](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/105#issuecomment-7617617995) に基づく追補であり、Nu の新規採用決定ではない。
+
+**HTTP transport / Compiler adaptation（#31）**
+
+- Ne では [HttpApiClient](https://github.com/gachakra/next-cq-usecase-to-ui-state-architecture/blob/67597aecd3dd35988c5be9ddaaed559788b782f7/src/support/Http/HttpApiClient.ts) を直接移植・適応し、optional AbortSignal を request options から transport へ伝播する契約を実装・検証した。送信前、transport failure の捕捉時、response 検証前に中断を確認し、中断 reason を HttpApiError に正規化しない。Nu では signal 伝播と中断 reason の保持を検討候補とする。Query の論理的な旧結果抑止、物理的な通信中断、Command の invocation-specific completion と送信済み Operation の取消しは別契約。現行 AsyncData / dedupe / cancellation と Command の独立性は変更しない。
+- 成功応答の Schema failure と Server trace の相関は別候補。Ne の transport 戻り値は unknown body で、成功応答の header metadata は Client へ伝わらない。必要性が確認された場合に response metadata contract を検討する。body 検証や Error 分類、既存 DTO の変更を前提としない。
+- 標準 Method Decorator は実 Next/SWC 接続で Compiler 互換性の問題が見つかり、対象 source を限定した暫定 SWC Loader を採用した。実 Application 経路の正常・失敗の検証と登録漏れの回帰検知については [Create 移植記録](https://github.com/gachakra/next-cq-usecase-to-ui-state-architecture/blob/67597aecd3dd35988c5be9ddaaed559788b782f7/docs/plans/travel-plan-create-migration-record.md) と [基盤の独立再 Review](https://github.com/gachakra/next-cq-usecase-to-ui-state-architecture/pull/31#pullrequestreview-6247497174) を参照。型・Application の意味契約が可搬であることと、Build toolchain が同じ runtime 契約を実現できることは別に評価する。暫定 Compiler 適応を恒久 Architecture とせず、Nu に Loader や設定を導入する指示ではない。
+
+**Query Scope / Outcome Observation と UI Reaction（#34 / #35）**
+
+- Ne #35 では、React で論理 Scope 切替後に旧 Focus intent が残る問題と、Pending の commit が省略され同じ成否へ遷移すると完了を観測できない問題を分離した。[設計相談](https://github.com/gachakra/next-cq-usecase-to-ui-state-architecture/pull/35#issuecomment-7613849459) / [Principal Architect の判断](https://github.com/gachakra/next-cq-usecase-to-ui-state-architecture/pull/35#issuecomment-7613886674)。現行 [QueryExecution](https://github.com/gachakra/next-cq-usecase-to-ui-state-architecture/blob/67597aecd3dd35988c5be9ddaaed559788b782f7/src/framework/cq-execution/query/QueryExecution.ts) は scopeId（Refresh で維持、取得元切替・実 remount で更新）と outcomeId（現在保持する受理済み結果の Identity、Pending 中も保持、新しい成功・失敗で更新、Scope 切替で reset）を公開する。Domain ID / Cache key、時刻、Data / Error の参照とは別であり、全 invocation の Completion Event ではない。
+- [useQueryRefreshFocus](https://github.com/gachakra/next-cq-usecase-to-ui-state-architecture/blob/67597aecd3dd35988c5be9ddaaed559788b782f7/src/ui/support/interaction/useQueryRefreshFocus.ts) は受理時の Scope / Outcome と committed State を比較し、別 Scope の intent を破棄、同一 Scope の新 Outcome が操作可能になったとき一度だけ消費する。別 Caller の Refresh 等を含む厳密な invocation 対応は保証しない。取得 State は Execution、Focus intent は UI Support、成否に応じた移動先は Caller の責務。
+- Nu の [useKeyboardRetryFocus](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/blob/b6130c8b92022d761fcb1e62ae4d5915b266cd0b/app/ui/support/interaction/useKeyboardRetryFocus.ts) は retry Promise と attempt identity、操作解除、post watcher / nextTick により Focus を継続し、新しい Retry・Unmount で intent を無効化する。Pending の変化だけを完了通知としない点は共通する。論理 Scope の変更自体を直接監視しないが、Ne と同じ問題が Nu でも発生するとは確認していない。具体的な利用箇所で論理 Scope 切替・Unmount・後着結果・同一結果の再取得時の UI Reaction を検証する候補とする。scopeId / outcomeId の Nu への導入は未決。Vue / Nuxt と React の lifecycle 差を踏まえ、必要性の実証を優先し、#96 等の既存 CQ 議題と調整する。
+
 ## 4. Kernel / Capability と Context 拡張
 
 | テーマ | 次に検証すること | 現状・参照 |
