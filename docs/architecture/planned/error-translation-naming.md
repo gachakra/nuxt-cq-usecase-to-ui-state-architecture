@@ -1,12 +1,12 @@
 # Error Translation Decorator Naming
 
-> **Status: Planned / Proposal（2026-11-28）**
+> **Status: Historical proposal / #117 で名称変更を採用・実装済み（2026-12-11 整理）。**
 >
-> PR #109 の PoC、PR #114 の展開で採用済みの Error conversion decorator について、名前の意味を再検討する。ユーザーは UseCaseErrorTranslation を第一候補とする。名称変更の実装は未実施。現行契約や Error handling の意味は変更しない。
+> 以下は2026-11-28〜30の命名議論。現行名は `UseCaseErrorTranslation` / `RepositoryErrorTranslation` / `ReadPortErrorTranslation`、内部 `ErrorTranslation`。ReadPortError / BudgetQueryError と HttpRequestFailureStatus の配置・意味は維持。現行契約は [Errors and Traceability](../06-errors-and-traceability.md) と [実装記録](../../plans/architecture-naming-and-own-properties.md) を参照。
 
 ## 背景
 
-現行の MapUseCaseError / MapRepositoryError / MapReadPortError は、lower-level failure を捕捉し、指定された Concrete Error.from(error) を適用して再 throw する Method Decorator。内部 MapError は例外捕捉と変換関数の適用だけを所有する。Error の意味解釈・cause・traceId は Concrete Error が所有する。
+提案当時の MapUseCaseError / MapRepositoryError / MapReadPortError は、lower-level failure を捕捉し、指定された Concrete Error.from(error) を適用して再 throw する Method Decorator。内部 MapError は例外捕捉と変換関数の適用だけを所有する。Error の意味解釈・cause・traceId は Concrete Error が所有する。
 
 MapUseCaseError でも通じるが、UseCaseError を何かへ map するのか、UseCaseError へ変換するのかが名前だけでは曖昧。Layer を越える Error の意味変換は Exception Translation という語彙と整合するため、Translation を明示する名前を検討する。Decorator は method に振る舞いを付与する宣言なので、名詞形も自然な候補になる。
 
@@ -17,14 +17,14 @@ public async execute(id: TravelPlanId): Promise<TravelPlanWithPlaces> {
 }
 ```
 
-| 現行 | 第一候補 |
+| 旧名 | 採用名 |
 | --- | --- |
 | MapUseCaseError | UseCaseErrorTranslation |
 | MapRepositoryError | RepositoryErrorTranslation |
 | MapReadPortError | ReadPortErrorTranslation |
-| internal/MapError | internal/ErrorTranslation（内部名の候補） |
+| internal/MapError | internal/ErrorTranslation |
 
-比較候補は TranslateToUseCaseError、MapToUseCaseError、CatchAsUseCaseError、RethrowAsUseCaseError。CatchAs は捕捉後に再 throw するか曖昧、Wrap は意味変換を単なる包み直しに限定して見せる可能性がある。Translation は Concrete Error の意味変換を表すが、Decorator 自身が分類を所有するわけではない。公開名 3 種と内部名の最終決定は実装時に行う。
+比較候補は TranslateToUseCaseError、MapToUseCaseError、CatchAsUseCaseError、RethrowAsUseCaseError。CatchAs は捕捉後に再 throw するか曖昧、Wrap は意味変換を単なる包み直しに限定して見せる可能性がある。Translation は Concrete Error の意味変換を表すが、Decorator 自身が分類を所有するわけではない。公開名 3 種と内部名は #117 で上表のとおり採用した。
 
 ## ReadPortError と QueryError の名称比較（2026-11-30 の議論追記）
 
@@ -47,7 +47,7 @@ Decorator の名称変更に合わせ、Framework 基底型 `ReadPortError` を 
 
 現行の配置・名前・判定・呼び出し元・Error code / cause / traceId を維持する。今回の Error Decorator rename や後続 Refactoring の実装対象から除外し、汎用 predicate の抽出が実際の利用例から必要になった場合のみ再検討する。これは検討履歴であり、移管・分類変更を予定する新たな実装 Task ではない。
 
-## 移行・非目標
+## 当時の移行・非目標
 
 - 名前・ファイル名・明示 import・decorator call site・tests / type tests・正式 Architecture Specification / Agent Rules を整合して更新する。現行 Map 系の意味契約を維持し、名前だけを目的に独立した変換 Framework を追加しない。
 - 同期 throw / native Promise rejection、this / arguments / success result、UseCaseError / RepositoryError / ReadPortError の nominal type 制約、Concrete from の分類・cause / traceId / identity を維持する。

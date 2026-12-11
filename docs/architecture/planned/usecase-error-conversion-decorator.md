@@ -1,12 +1,12 @@
-# UseCase / Repository Error Conversion Decorator（Planned）
+# UseCase / Repository Error Conversion Decorator（Historical proposal）
 
 > **Status: Historical proposal / #109・#114 により採用・実装済み。**
 >
-> 以下は導入前の議論記録であり、現行契約には #114 で追加した ReadPortError / MapReadPortError 等も含まれる。最新の正式仕様を参照する。後続の命名再検討は [Error Translation Naming](error-translation-naming.md) に分離した。
+> 以下は導入前の議論記録。#114 で Read Port 向けの契約も追加し、#117 で公開名を `UseCaseErrorTranslation` / `RepositoryErrorTranslation` / `ReadPortErrorTranslation`、内部名を `ErrorTranslation` とした。旧名は当時の例であり、現行契約は [Errors and Traceability](../06-errors-and-traceability.md) を参照する。後続の命名議論は [Error Translation Naming](error-translation-naming.md) に記録した。
 >
 > この文書は2026-11-23の議論を記録する。現行の `AGENTS.md` / `docs/agent/`、Architecture Specification、Error契約を変更するものではない。
 
-## 目的・現行実装
+## 目的・導入前の実装
 
 Nuxt版のConcrete UseCaseでは、Domain validation / Repository operationを `try/catch` で囲み、`TravelPlanFindUseCaseError.from(error)` / `TravelPlanUpdateUseCaseError.from(error)` / `CostEstimateCreateUseCaseError.from(error)` 等でApplication Errorへ意味変換する構造が繰り返される。HTTP Repositoryでも `TravelPlanRepositoryError.from(error)` 等へのInfrastructure Error変換が繰り返される。
 
@@ -76,7 +76,7 @@ class RepositoryError extends AppError {
 - `createQueryExecution` のNuxt AsyncData/H3 Error normalization、`createCommandExecution` のinvocation-specific completionとError instance保持、`UiError.from()` によるPresentation変換、Execution Loggerは**今回のDecoratorの責務外**とし、それぞれの既存Semanticsを維持する。
 - Decoratorの暗黙性がImport Graph、IDE上の参照検索、Testability、例外の発生箇所の可読性を悪化させないか、従来の明示的 `try/catch` と比較する。効果が限定的または互換性に問題があれば、明示的実装を維持する。
 
-## 実施順・範囲
+## 当時の実施順・範囲
 
 次の**CQ関連の実装修正に併せて小さく検証**することを候補とする。ただし、CQ ExecutionのPublic APIやCancellation、Query Keyの変更と同一責務だとはみなさず、同じPRで実施する場合も**意味のある独立Commit・テスト**に分ける。CQ修正をDecorator導入のためにBlockしない。
 

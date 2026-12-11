@@ -581,9 +581,13 @@ Validation は Form を `import type` だけで参照し、runtime cycle を作�
 | --- | --- |
 | title | trim 後の長さが 1〜80。判定で Form の値は変更しない |
 | destination | 長さ 1 以上。whitespace-only を新たに禁止しない |
-| startDate / endDate | 固定幅 `YYYY-MM-DD` の実在する日付、かつ `startDate <= endDate`。同日も許可 |
+| startDate | 必須。固定幅 `YYYY-MM-DD` の実在する日付 |
+| endDate | 空文字（帰着日未定）を許可。指定時は固定幅 `YYYY-MM-DD` の実在する日付、かつ `startDate <= endDate`。同日も許可 |
 | highlights | `[]` を許可。存在する各要素は長さ 1 以上で、共通 trim はしない |
 | description | 空文字・whitespace も許可。空入力の present + undefined への保存変換は既存どおり維持 |
+
+PR #115 の帰着日任意化により、Form の空の帰着日は Application Input の必須キー `endDate: undefined` に変換する。
+全体 PUT では Mapper が必須の `end_date: null` に変換し、保存済みの帰着日を消去する。取得した帰着日が未定なら Form は空文字を表示する。
 
 単体の日付の実在性は domain-agnostic な `DateTimes.isValidYmd` が所有する。
 default の `YmdFormat.Hyphen` は `YYYY-MM-DD`、第2引数では `YmdFormat.Slash`（`YYYY/MM/DD`）と
@@ -679,3 +683,14 @@ Concrete Form / Page requirement
 ```
 
 Form framework や lifecycle abstraction を先に設計して concrete UI semantics を後付けしない。
+
+## 2026-11-27 follow-up: Dirty / Save / Leave Confirmation
+
+> Planned — [Application Shell / Branding / UI Feedback](../../plans/michi-application-shell.md) の実装範囲外。既存の検証済み契約を変更するものではない。Modal / Dialog の関連議論は [PR #27](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/27)。
+
+- Create / Edit の編集 baseline（初期入力・取得値・保存成功後の確定値）と current Form の意味的な差から dirty を導出する。元に戻した場合は dirty を解除する。collection / optional 値 / 順序 / 正規化の比較意味は Form ごとに確認する。
+- **保存時の dirty 判定**：Edit の保存可否・変更なしの保存要求抑止に dirty を含めるかを検討する。Create の成立条件とは区別し、validity / provenance / pending / operation availability を同一視しない。UI と handler guard を整合させる。現行 Save policy は今回変更しない。
+- 保存成功時に何を新しい baseline とするか（Server が確定した値・遷移・必須再取得）、失敗時の入力 / baseline 保持、Query refresh 時の編集中入力の保護と明示的な置換を検証する。
+- dirty の未保存 Form から Header navigation、Cancel、ブラウザ Back 等で離れる際に確認 Modal を出し、継続・破棄を選択できるようにする。reload / tab close の native browser 制約は別途検証する。clean なら不要な確認を出さない。
+- 保存中は既存の全画面 Loading で Header を含む操作を抑止し、確認 Modal を重ねない。送信済み Command の取消しや reload 後の結果保証とは区別する。保存成功後の意図した遷移を dirty guard が誤って阻害しないことも検証する。
+- generic guard / Form framework の先行導入はしない。具体的な Create / Edit の実装と独立 Review から ownership、必要な API、正式契約を決める。

@@ -13,7 +13,6 @@ import { PlaceId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/PlaceI
 import { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
 import { TravelPlanVisitId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanVisitId'
 import { TravelPlanTitle } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/value-objects/TravelPlanTitle'
-import { TravelPlanStatus } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/enums/TravelPlanStatus'
 import { Money } from '~/contexts/TravelPlanner/shared/domain/Money'
 import { Loggers } from '~/support/Logging/Loggers'
 import BudgetPage from '~/ui/pages/travel-plans/[id]/budget.vue'
@@ -125,7 +124,6 @@ beforeEach(() => {
       destinationRegionIds: [RegionId.Kansai],
       startDate:   '2026-11-01',
       endDate:     '2026-11-03',
-      status:      TravelPlanStatus.Draft,
       highlights:  [],
       visits:      [{ id: visitId, travelPlanId: planId, placeId, place }],
     },
@@ -177,6 +175,44 @@ function button(page: VueWrapper, text: string) {
 }
 
 describe('Budget Page', () => {
+  it('shows JPY total, limit, remaining and estimate amount without changing input values', async () => {
+    snapshot = {
+      ...snapshot,
+      setting:        { planId, limit: Money.create(10000) },
+      estimates:      [{ id: estimateId, planId, name: '交通費', amount: Money.create(1200) }],
+      estimatedTotal: Money.create(1200),
+      remaining:      Money.create(8800),
+      isOverBudget:   false,
+    }
+
+    const page = await mountPage()
+    const summary = page.get('.budget-page__summary')
+    expect(summary.text()).toContain('￥1,200')
+    expect(summary.text()).toContain('￥10,000')
+    expect(summary.text()).toContain('￥8,800')
+    expect(page.get('.budget-page__amount').text()).toBe('￥1,200')
+    expect(page.get<HTMLInputElement>('#budget-limit').element.value).toBe('10000')
+  })
+
+  it('distinguishes an unset limit from zero and shows the positive over-budget amount', async () => {
+    snapshot = { ...snapshot, setting: { planId, limit: Money.create(0) } }
+    const zeroLimit = await mountPage()
+    expect(zeroLimit.get('.budget-page__summary').text()).toContain('￥0')
+    expect(zeroLimit.get('.budget-page__summary').text()).not.toContain('未設定')
+
+    snapshot = {
+      ...snapshot,
+      setting:        { planId, limit: Money.create(100) },
+      estimatedTotal: Money.create(500),
+      remaining:      { amount: -400, currency: 'JPY' },
+      isOverBudget:   true,
+    }
+    const overBudget = await mountPage()
+    expect(overBudget.get('.budget-page__summary').text()).toContain('上限超過額')
+    expect(overBudget.get('.budget-page__summary').text()).toContain('￥400')
+    expect(overBudget.get('.budget-page__summary').text()).not.toContain('-￥400')
+  })
+
   it('カード見出しのプラン詳細 Link は同じ ID を使い、再取得中は Overlay で操作を止める', async () => {
     const page = await mountPage(true)
     const heading = page.get('section[aria-labelledby="budget-page-title"] header')
@@ -192,7 +228,8 @@ describe('Budget Page', () => {
     operations.find.mockReturnValueOnce(refresh.promise)
     await page.get('button[aria-label="見積・予算を更新"]').trigger('click')
     await flushPromises()
-    expect(page.get<HTMLDialogElement>('dialog').element.open).toBe(true)
+    expect(page.get<HTMLDialogElement>('dialog').element.open).toBe(false)
+    expect(page.find('.loading-overlay__below-header').exists()).toBe(true)
     expect(link.element.closest('[inert]')).not.toBeNull()
 
     refresh.resolve(snapshot)

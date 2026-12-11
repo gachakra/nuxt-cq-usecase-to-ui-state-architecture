@@ -2,7 +2,7 @@ import { TravelPlanVisitId } from '~/contexts/TravelPlanner/kernel/TravelPlan/do
 import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 
-import { TravelPlanStatus } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/enums/TravelPlanStatus'
+import { TravelPlanResponseSchema as ServerTravelPlanResponseSchema } from '../../server/contexts/TravelPlanner/http/schemas/TravelPlanResponseSchema'
 import { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
 import type { TravelPlanRepository } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/repositories/TravelPlanRepository'
 import { TravelPlanTitle } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/value-objects/TravelPlanTitle'
@@ -26,12 +26,21 @@ const response = {
   visits:      [],
   id:          '01a162e1-5b04-708d-b034-8f69ae651789',
   start_date:  '2026-10-11',
-  status:      TravelPlanStatus.Draft,
   title:       '秋の旅',
 }
 const planId = TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651789')
 
 describe('TravelPlanHttpApi', () => {
+  it.each([
+    [{ start_date: '0000-02-29', end_date: null }, false],
+    [{ end_date: '0000-02-29' }, false],
+    [{ start_date: '0001-01-01', end_date: '9999-12-31' }, true],
+  ] as const)('Client と Server の Plan 応答が同じ暦日の範囲を扱う %j', (dates, accepted) => {
+    const candidate = { ...response, ...dates }
+    expect(TravelPlanResponseSchema.safeParse(candidate).success).toBe(accepted)
+    expect(ServerTravelPlanResponseSchema.safeParse(candidate).success).toBe(accepted)
+  })
+
   it('List は全要素を Domain へ写し、Server の順序と空配列を保持する', async () => {
     const transport = vi.fn(async () => [response])
     const repository = new TravelPlanHttpApi(new HttpApiClient(transport))

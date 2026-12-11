@@ -1,9 +1,11 @@
 # Planned Topics Inventory（検討候補の一覧）
 
-> **Status: Planned / inventory only — 2026-10-25 時点のスナップショット（PR #45 マージ後）。**
+> **Status: Planned / inventory only — 2026-10-25 起点、2026-12-11 に #105 の議題と関連する採用済み事項を整理。**
+>
+> 既存の全候補を再監査したものではない。採用済み記録は未着手の候補ではない。着手時には最新の正式仕様・関連 PR を確認する。
 >
 > 現在の Architecture Specification や実装済み機能を定義する文書ではない。ユーザーが挙げた疑問・実装候補と、既存の `planned/`、`implementation-notes.md`、Open PR に分散した未決事項を見渡すための索引である。
-> **記載順は優先順位ではない。** 各項目の採否・責務・実装時期・PR の単位は未決。既存仕様の根拠は `docs/architecture/`、Coding Agent の実装規約は `AGENTS.md` / `docs/agent/` を参照する。
+> **記載順は優先順位ではない。** 未採用の候補の採否・責務・実装時期・PR の単位は未決。既存仕様の根拠は `docs/architecture/`、Coding Agent の実装規約は `AGENTS.md` / `docs/agent/` を参照する。
 
 ## 使い方
 
@@ -22,12 +24,13 @@
 | --- | --- | --- |
 | Page / Route Name の集約 | Navigation 用の named route と `definePageMeta` の静的 name literal の一致を維持する | **実装済み**。`RouteName` と [Presentation and UI](../04-presentation-and-ui.md) を参照。Query Key は別責務 |
 | Query Key の命名整理 | Page Role / ID ごとの Query identity を明示し、cross-page error / data / status の共有範囲を維持する。Route Name と一対一に対応させない | **PR #66 の BudgetOverview で具体化**。Plan / purpose ごとの key を使用し Detail / Edit から lifecycle を分離。特定 SHA の検証は PR Conversation を参照。RouteName と統合せず、汎用 Key DSL は導入しない |
+| Module の文脈と Concept 命名（親 Concept 名の省略） | 完全名 / 部分省略 / Module の文脈に依存した短名を横断比較する。Import、IDE 検索、Module 外契約、Shared VO の ownership を検討 | [Module の文脈と Concept の命名](module-context-and-concept-naming.md) — **Proposal / Under Review**。#115 は TravelPlanStatus 等の完全名を維持。Repository 全体の rename は未実施 |
 | Legacy `/travel-plan/edit` | 旧固定デモ ID redirect の廃止 | **削除済み**。旧 URL は新 Edit へ自動転送しない。現在の Edit は `/travel-plans/[id]/edit` |
-| 具体的な依存先の参照名の整理 | UseCase / Infrastructure 等の constructor parameter・field・local variable を確認し、`dependency: BudgetSettingRepository` 等を `repository`、明確な単一の `HttpApiClient` を `apiClient` とする。同種の依存が複数なら Subject / purpose で区別する。汎用 DI の依存参照は対象外 | [Coding Rules](../../agent/coding-rules.md#dependency-reference-naming) と [Coding and Module Conventions](../09-coding-and-module-conventions.md#dependency-reference-naming依存先の参照名) の追加規則に従う。規則は採用方針、既存コードの rename は **Planned / 未実施**。公開 Concept の命名再検討とは独立。DI contract / behavior を変更しない |
+| 具体的な依存先の参照名の整理 | 単一の具体 Repository / API Client は責務名、同種の複数依存は Subject / purpose で区別。公開 Concept の命名・汎用 DI とは別契約 | **採用・実装済み（#117）**。[Coding Rules](../../agent/coding-rules.md#dependency-reference-naming) / [Coding and Module Conventions](../09-coding-and-module-conventions.md#dependency-reference-naming依存先の参照名)。対象外の一律 rename は要求しない |
 | Performance Architecture / 大規模データ処理 | Named Concept / Branded Type / Class / Invariant / Transport Validation / Read Projection / Reactive State / immutable update / Bundle / SSR を同等の意味契約で計測し、不要な取得・走査・割当・再検証を削減する。Place Search は一つの Vertical Slice 候補。GPS・画像・import・集計も候補 | [Performance Architecture](performance-architecture.md) — **Planned / Proposal**。Worker / 並列化、Validator 交換、reconstitution は **Idea only**。実測未実施・採用未決。正式仕様は維持 |
-| Own Property Mapping | CostEstimateChanges 等の own property 判定と field mapper の繰り返しを `Objects.mapOwnProperties` へ抽出する。absence / explicit undefined / prototype を区別し、実装 JSDoc に Semantic Contract を明示する | [Own Property Mapping](map-own-properties.md) — **Planned / Proposal**。型推論と runtime 契約を検証し、実装は未着手 |
+| Own Property Mapping | absence / explicit undefined / own property の区別を維持する `Objects.mapOwnProperties` | **実装済み（#117）**。CostEstimateChanges で利用。実装 JSDoc / tests が現行契約。[旧提案](map-own-properties.md) と [実装記録](../../plans/architecture-naming-and-own-properties.md) は経緯 |
 | TypeScript `exactOptionalPropertyTypes` | 採用する価値と影響範囲。Domain optional、Form/Input、`Partial`、explicit `undefined` と property absence の意味を型と runtime contract でどう扱うか。#115 の required endDate / nullable end_date を具体例にする | [API Value Semantics](api-value-semantics.md)。Nuxt 生成 tsconfig / app・server・tests の effective compiler options と型エラーを確認してから判断。設定変更・一括修正は未決 |
-| Repository ライセンス・再利用方針 | Reference Implementation のライセンス、コード再利用の範囲、Framework/Support の別リポジトリ切り出しをどう扱うか | [PR #23 — reuse policy](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/23) が Open。LICENSE の付与は未決 |
+| Repository ライセンス・再利用方針 | Reference Implementation の利用条件と、将来の Framework / Support の独立公開を区別する | **利用条件は採用済み（#23）**。[LICENSE](../../../LICENSE.md) を参照。将来のライブラリ切り出し・別ライセンスは別途判断 |
 | 実装済みの一時 Plan 文書 | `docs/plans/travel-plan-uuidv7-create-list.md` の役割が完了しているか。正式仕様・検証履歴への反映を確認して整理するか | #39 はマージ済み。この文書の削除はまだ決定していない |
 
 ## 2. Presentation / UI と Form
@@ -36,14 +39,14 @@
 | --- | --- | --- |
 | UI Reference の引渡し効率化 | 引渡し先で実装済みの共通 UI Part は再抽出・再撮影せず、文言・利用条件・画面固有の仕様を伝える。未実装・変更差分と新規 Operation の統合挙動に集中する | [UI Reference Handoff Guidelines](../../ui-reference/handoff-guidelines.md) — **Owner 指定の今後の運用方針**。Application の変更を伴わない |
 | UI 調整 | Top・List・Detail・Edit の使いやすさ、共通 Layout、レスポンシブ表示、Loading / Error / Empty、必要なら独立 NotFound Page | 具体的な画面要件から着手する |
-| Query Loading Overlay の画面範囲・Navigation | **Query取得中はHeaderを操作可能に保ち、Header直下からViewport下端まで横幅100%で覆うOverlay**を将来のUI改善候補とする。中央の`max-width`付き`workspace`やCard領域の幅に限定せず左右余白も覆い、Footerが見える場合もHeader以外の領域として扱う。Main側の操作を`inert`等で制限するが、Navigationを許すためnative modal dialog / `aria-modal`をそのまま使わない。**部分Loading時のSpinnerは、Viewport全体の中央ではなく、そのOverlay対象範囲の視覚的な中心より少し下に配置**し、狭い領域やスクロール時にも見失わないよう検証する。全幅Loading時もHeaderを除く対象領域を基準に配置する。Header高さの可変、スクロール・Focus・Toast・SSR/Hydration・キーボード・モバイルとLoading表示の実ブラウザ確認を行う。保存等のCommand中は離脱制限とOperation結果の扱いを独立に判断し、この候補を無条件に適用しない | **Planned / 未実装**。現在の`LoadingOverlay.vue`は`fullScreen`時にnative modalでHeaderも操作不可、Localは指定領域のみ。HomeはLoading文言のみ。この変更はQuery/Command Execution契約の変更ではなく、Loading UIの範囲とNavigation UXの再評価。既存UIの一括変更は未承認 |
-| TOPのDestination検索サジェストUI | 入力前から固定表示したRegion候補を絞るUIではなく、**入力時にInput直下へQueryに一致する選択候補を表示**するTypeaheadへ変更する。入力前のおすすめ候補と検索候補は別概念。複数選択・URL復元・Create引継ぎを維持し、Keyboard / IME / Focus / Mobileを確認 | [TOP Destination Region Typeahead](home-destination-region-typeahead.md) — **ユーザーUX方針 / Planned・未実装**。現行 `DestinationRegionPicker.vue` は常時表示された候補一覧の絞り込み |
+| Query Loading Overlay の画面範囲・Navigation | Header 下の全幅 non-modal Loading、対象範囲の操作抑止・Focus、Command の full-screen modal との区別 | **実装済み（#116）**。[Presentation and UI](../04-presentation-and-ui.md) / [Shell 実装記録](../../plans/michi-application-shell.md)。Local の Spinner は現行の対象領域内表示を参照し、旧案の「中心より少し下」を全 variant に強制しない。新たな UX 要件は別途検討 |
+| TOPのDestination検索サジェストUI | Input 直下の候補、複数選択、Keyboard / IME / Focus、Create への引継ぎ | **実装済み（#110）**。[旧提案](home-destination-region-typeahead.md) は履歴。[現行 Widget](../10-ui-composition-units.md#destinationregionpickerpr-110) と [Presentation State](../04-presentation-and-ui.md#travelplanstartform-と共有-statepr-110) が正本。Home は共有 State、Create 遷移時に URL query へ変換。Recommendation は別の未決事項 |
 | Place Illustration / Plan CoverのServer-owned URL | Clientの固定Place→SVG MapとPlan Cover探索をServer-sideの取得Projectionへ移し、**Place / PlanのHTTP Responseに描画可能な画像URLを含める**。画像のSourceは`assets/`に維持してよいが、Build後の公開URL生成・配信整合が必要 | [Server-owned Image URL検討](place-illustration-server-image-urls.md) — **ユーザー方針 / Planned・未実装**。現行正式仕様はUI側で画像を選ぶため、実装時にSchema / Presentation契約を同時改訂 |
-| UI Currency Formatter の所有・配置 | `budget.vue` 内の `Intl.NumberFormat('ja-JP', { style: 'currency', currency: 'JPY' })` を UI Support に切り出す。既存 `app/ui/support/date/` などの現在の分類と整合させ、`app/ui/support/currency/` / `formatters/` 等の意味的な粒度と名前を検討 | Budgeting UI リファクタ時に対応。配置は**未決**、Domain Money / 通貨換算とは別責務。#88 の UI 改善に混ぜない |
+| UI Currency Formatter の所有・配置 | UI で JPY 金額を統一表示する。Domain Money / 通貨換算とは別責務 | **実装済み（#111）**。`app/ui/support/currency/formatters/JpyCurrencyFormatter.ts` と専用 tests を参照。多通貨対応は別要件 |
 | 4-space formatting / `.editorconfig`（Vue Template + TS/JS） | **Vue Template と TypeScript / JavaScript の両方**で通常インデント4-space を目標にする。Template 属性改行を先行し、TS/JS のチェーン継続行だけ追加2-space を IntelliJ / Prettier / Biome / ESLint Stylistic で調査・実証する。JetBrains `ij_*` / 標準 EditorConfig の適用範囲も比較 | **#60 後は Template から優先着手し、その後 TS/JS も同じ Formatting 検討で扱う**。[Frontend Formatting / EditorConfig 調査](vue-template-formatting-editorconfig.md)。GUI Export、各 Formatter 実出力、CI 再現性を確かめてから最小設定・段階整形。巨大差分は回避 |
 | Developer / Designer subagents | Designer Bot / Developer Bot rename、Coordinator 連携、各役割の書込・レビュー ownership と GitHub App / workflow の導入・検証 | [PR #47](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/47) の Agent・Bot 投稿経路のコードと設定文書はマージ済み。GitHub App の設定・rename、認証付き投稿、Coordinator / Subagent の実機動作は別途確認する。コードのマージを移行完了とみなさず、重複実装もしない |
 | Vue Template の属性改行（先行 Phase） | `v-if` / `v-for` / `:key` / `v-model` / `@event` 等の属性を含む複数属性タグから読みやすく改行。単純な1属性タグまで一律に分割しない | [Frontend Formatting / EditorConfig 調査](vue-template-formatting-editorconfig.md)。IntelliJ Vue Template / HTML と ESLint Vue / Prettier を小さい SFC で比較し、**初期差分だけ Template に限定**。その後 TS/JS のインデント変更も実施する |
-| PageModel の実利用 | Page が持つ複数 Query / Command、Form、validation、Toast、navigation の調整が複雑になった場面で、PageModel にどこまで集約するか | [Presentation and UI](../04-presentation-and-ui.md) に規約あり。導入自体は未決 |
+| PageModel の実利用 | Page 固有の複数 Query / Command、Form、同期・通知等を必要に応じて分離 | **導入済み**。Detail / Budget 等の具体例と [Presentation and UI](../04-presentation-and-ui.md) を参照。全 Page への一律導入は要求しない |
 | Modal / Dialog | 複数ステップ・戻る/閉じる・pending Command・Page 離脱、Toast の Page をまたぐ寿命、reload 中の結果不明状態 | [Draft PR #27](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/27) が議論中 |
 | Form の Dirty / Baseline | 未保存変更検出、破棄確認、Query refresh で編集中 Form を置換・保持する判断、Form の provenance と保存可否 | [Form Editing Lifecycle](form-editing-lifecycle.md)。現行 Edit の検証済み挙動と将来案を混同しない |
 | 自動 Browser E2E | SSR / hydration、SPA navigation、focus、保存失敗/再試行、Modal、画面サイズ別回帰をどの範囲で自動化するか | [Implementation Notes](../../implementation-notes.md) の手動確認範囲とは区別する |
@@ -55,17 +58,17 @@
 | 一覧での部分更新 | Inline Rename 以外の複数 Content field 更新が必要になった時の Repository `patch(id, changes)` と Server PATCH。省略=維持、明示的な消去、変更後の全体検証、空 patch 等を具体化 | #41 は `create/update` 分離と **title-only PATCH** を維持。[#41 の採用判断](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/41#issuecomment-6348645431) |
 | Query Data Mutation | Command 後の Query refresh に加え、取得済み Query snapshot を局所的に置換する用途が本当にあるか。refresh との競合と watcher semantics | [Query Data Mutation](query-data-mutation.md)。Server の部分更新とは別問題 |
 | Query 再取得と Error Feedback | 横断 refresh の例外・read-only `errorMessage` API 等の保留案。PR #45 の採用範囲は現行 Presentation Specification を参照 | [Query 再取得と Error Feedback](query-refresh-and-error-feedback.md) — **Partially adopted / Remaining proposals**。大規模向け Execution を維持し、個人向けアプリの UI は必要十分にする |
+| TravelPlan の期間分類・日程重複・CreationDraft / TravelJourney | 期間中 / 未来 / 過去の一覧、重複 Plan の非阻害的な注釈とリンク、独立 CreationDraft、予定と実績の分離、移動記録・実際の旅行進行の Lifecycle、Archive / Restore・Visibility と Auth を検討する | [TravelPlan の期間分類・CreationDraft・TravelJourney](travel-plan-lifecycle-and-journey.md) — **Planned**。#115 は帰着日任意化・TemporalStatus 移行・Nested Status 方法 C・Archive 定義のみ。重複は許容。Archive 実機能 / Progress / Preparation / Journey / Visibility 等は後続 |
 | Sort / Search / Filter / Pagination | Query input・key・pagination state、filter 変更時の freshness、URL と UI state、Server に委譲する範囲 | [Sample Application Expansion](../../implementation-notes.md#sample-application-expansion) |
 | 複数 Query の Composition | 別々の QueryExecution の state をどう組み合わせるか、Command 完了後の related Query refresh の scope / owner | [Sample Application Expansion](../../implementation-notes.md#sample-application-expansion) |
 | Event 発火と反応 | Server 保存確定など独立 Consumer が必要なとき、発行元 Context が所有する Application / Domain Event、Publisher、Subscription、Delivery / retry / idempotency を検証。#83 の UI Tracking には EventBus を導入しない | [Analytics Tracking](analytics-tracking-context.md#8-application-event-は必要になったら後続-slice)、[Cross-Context Integration](../08-cross-context-integration.md) |
 | Server-side 競合制御 | 全 Content PUT が古い状態で別操作を上書きする問題。Version / ETag / If-Match、Idempotency、結果不明時の再照会 | #41 では未実装。[HTTP contract](../05-transport-and-api-boundary.md) と [PR #27](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/27) |
 | CQ Execution の追加観測要件 | invocation correlation、duration、structured logging、production telemetry の必要性を実 usage から判断 | [Implementation Notes](../../implementation-notes.md#execution-logging--error-trace-design) |
-| UseCase / Repository / Read Port Error変換のMethod Decorator | [#109](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/109) の PoC と [#114](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/114) の展開で採用済み。具体的な現行契約は正式仕様を参照 | **実装済み**。[旧検討記録](usecase-error-conversion-decorator.md) は履歴。名称再検討は次の項目に分離 |
-| Error Translation Decorator の命名再検討 | `UseCaseErrorTranslation` を第一候補に、Repository / ReadPort / 内部 mechanism の命名と意味の一貫性を検討。Concrete from が意味変換を所有する契約は維持 | [Error Translation Naming](error-translation-naming.md) — **Planned / Proposal**。rename 未実施、behavior 変更なし |
+| UseCase / Repository / Read Port Error変換のMethod Decorator | #109 の PoC、#114 の展開、#117 の名称変更。Concrete Error が意味変換を所有する | **採用・実装済み**。[旧検討記録](usecase-error-conversion-decorator.md) は履歴。[正式 Error 契約](../06-errors-and-traceability.md) を参照 |
+| Error Translation Decorator の命名再検討 | `UseCaseErrorTranslation` / `RepositoryErrorTranslation` / `ReadPortErrorTranslation`、内部 `ErrorTranslation` | **実装済み（#117）**。[命名・見送りの議論記録](error-translation-naming.md)。ReadPortError / BudgetQueryError と Context 固有の HttpRequestFailureStatus は維持。追加 rename / 移管は要求しない |
 | Error Translation の意味分類と型契約の再評価 | native RangeError / TypeError の発生箇所と業務上の意味を区別し、Concrete Error / code と狭い catch を比較。Method Decorator の型制約を未使用引数の整理で弱めない | **研究候補 / 未採用**。[Ne 段階的移植からの知見還元](#ne-段階的移植からの-error--型契約への知見還元2026-12-08) |
 
 **部分更新の2つの論点は分ける。** Repository/Server の PATCH は永続化状態を変える Application Operation、Query Data Mutation は client-side Query State の同期・表示調整であり、片方を実装すればもう片方が自動的に必要になるわけではない。
-
 
 ### Ne 段階的移植からの Error / 型契約への知見還元（2026-12-08）
 
@@ -129,10 +132,13 @@ Query の logical stale-result suppression と physical abort、Command invocati
 
 ## 6. Planned ディレクトリ内の採用済み記録
 
-`planned/` に存在していても次の2件は未着手の候補ではなく、**すでに採用・実装した API の議論履歴**として扱う。
+`planned/` に存在していても次の記録は未着手の候補ではなく、**すでに採用・実装した設計の議論履歴**として扱う。
 
 - [CQ Execution Public API](execution-public-api.md) — PR #35 で採用・実装済み。
 - [Toast Feedback API](toast-feedback-api.md) — PR #38 で採用・実装済み。
+- [Home Destination Typeahead](home-destination-region-typeahead.md) — #110 で採用・実装済み。旧 State / URL 案は現行仕様ではない。
+- [Error Conversion Decorator](usecase-error-conversion-decorator.md) — #109 / #114 で採用・実装済み。
+- [Error Translation Naming](error-translation-naming.md) と [Own Property Mapping](map-own-properties.md) — #117 で採用・実装済み。
 
 新たな実装が必要かどうかは、現在の [CQ Specification](../03-cq-usecases-and-execution.md) と [Presentation Specification](../04-presentation-and-ui.md) を起点に判断する。
 

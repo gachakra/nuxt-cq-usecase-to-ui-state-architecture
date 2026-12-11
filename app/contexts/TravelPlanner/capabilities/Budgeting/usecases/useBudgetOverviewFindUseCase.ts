@@ -1,3 +1,4 @@
+import { UseCaseErrorTranslation } from '~/framework/error/UseCaseErrorTranslation'
 import type { BudgetOverview } from './outputs/BudgetOverview'
 import { TravelPlanId } from '../../../kernel/TravelPlan/domain/ids/TravelPlanId'
 import type { BudgetQuery } from './queries/BudgetQuery'
@@ -10,14 +11,14 @@ import type { QueryUseCase } from '~/framework/cq-execution/usecases/QueryUseCas
  */
 class BudgetOverviewFindUseCase implements QueryUseCase<TravelPlanId, BudgetOverview> {
 
-  public constructor(private readonly dependency: BudgetQuery) {}
+  public constructor(private readonly budgetQuery: BudgetQuery) {}
 
+  @UseCaseErrorTranslation(BudgetOverviewFindUseCaseError.from)
   public async execute(planId: TravelPlanId): Promise<BudgetOverview> {
-    try {
-      TravelPlanId.parse(planId)
-      return await this.dependency.findOverview(planId)
-    }
-    catch (error) { throw BudgetOverviewFindUseCaseError.from(error) }
+
+    TravelPlanId.parse(planId)
+
+    return await this.budgetQuery.findOverview(planId)
   }
 }
 

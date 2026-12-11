@@ -2,6 +2,7 @@ import type { ComputedRef, WatchStopHandle } from 'vue'
 
 import type { CommandExecutionWatcher } from '~/framework/cq-execution/command/watchCommandExecution'
 import type { ExecutionStatus } from '~/framework/cq-execution/shared/ExecutionStatus'
+import type { UiError } from '~/framework/error/UiError'
 
 /**
  * Command invocationごとの完了結果を識別する値。
@@ -77,6 +78,20 @@ export interface CommandExecution<Data, Inputs extends unknown[]> {
    * 新しい実行を開始しても、次の完了またはclearまでは前回の値を保持する。
    */
   readonly error: ComputedRef<Error | undefined>
+
+  /**
+   * 全invocation完了後のaggregate Error状態にだけ対応するUI表示用Error。
+   *
+   * 直近failureのError snapshotがpending中に残っていてもundefinedとする。
+   * 個別invocationのfailure reactionはwatchCommandExecutionが継続して通知する。
+   * 元のError instance / causeを変更しないread-only projection。
+   */
+  readonly uiError: ComputedRef<UiError | undefined>
+
+  /**
+   * uiError.userMessageのread-only projection。独立した通知や履歴は所有しない。
+   */
+  readonly uiErrorMessage: ComputedRef<string | undefined>
 
   /**
    * UseCaseが要求する位置引数を渡し、呼び出しごとにCommandを実行する。

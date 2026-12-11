@@ -6,11 +6,12 @@ import { RouterLink } from 'vue-router'
 import { useTracking } from '~/contexts/Analytics/kernel/Tracking/useTracking'
 import type { RegionId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/RegionId'
 import { usePlaceListUseCase } from '~/contexts/TravelPlanner/kernel/Place/usecases/usePlaceListUseCase'
+import { useTravelPlanStartFormState } from '~/contexts/TravelPlanner/kernel/TravelPlan/presentation/states/useTravelPlanStartFormState'
+import { TravelPlanStartForm } from '~/contexts/TravelPlanner/kernel/TravelPlan/presentation/view-models/TravelPlanStartForm'
 import { TravelPlanContentForm } from '~/contexts/TravelPlanner/kernel/TravelPlan/presentation/view-models/TravelPlanContentForm'
 import { useTravelPlanCreateUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanCreateUseCase'
 import { createCommandExecution } from '~/framework/cq-execution/command/createCommandExecution'
 import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
-import DestinationRegionPicker from '~/ui/components/DestinationRegionPicker.vue'
 import TravelPlanVisitInput from '~/ui/components/TravelPlanVisitInput.vue'
 import Button from '~/ui/parts/Button.vue'
 import { ButtonVariant } from '~/ui/parts/ButtonVariant'
@@ -22,12 +23,14 @@ import { isKeyboardClick } from '~/ui/support/interaction/isKeyboardClick'
 import { useKeyboardRetryFocus } from '~/ui/support/interaction/useKeyboardRetryFocus'
 import { readDestinationRegionQuery } from '~/ui/support/navigation/readDestinationRegionQuery'
 import { RouteName } from '~/ui/support/navigation/RouteName'
+import DestinationRegionPicker from '~/ui/widgets/DestinationRegionPicker/DestinationRegionPicker.vue'
+import { RegionPickerLayout } from '~/ui/widgets/DestinationRegionPicker/RegionPickerLayout'
 
 
 /* ===== Meta ===== */
 
 definePageMeta({ name: 'travel-plan-create' })
-useHead({ title: '旅行プランを作成 — Michi' })
+useHead({ title: '旅行プランを作成' })
 
 
 /* ===== Dependencies ===== */
@@ -56,17 +59,20 @@ const createCommand = createCommandExecution(useTravelPlanCreateUseCase())
 
 /* ===== View Model / Derived State ===== */
 
+const travelPlanStartForm = useTravelPlanStartFormState()
 const form = ref(TravelPlanContentForm.new(initialRegionIds))
 let titleInitializationFinished = initialRegionIds.length > 0
 
+// 保存後の Navigation は Page が所有し、完了までは Header を含めて操作を止める。
+const isNavigatingAfterCreate = ref(false)
+const isCreating = computed(() => createCommand.isPending.value || isNavigatingAfterCreate.value)
+
 const loadingLabel = useLoadingLabel({
-  TravelPlanSave: [createCommand.isPending],
+  TravelPlanSave: [isCreating],
   PlaceFetch:     [placeQuery.isPending],
 })
 
-const isCreating = computed(() => createCommand.isPending.value)
-
-// 作成成功後は navigation 完了を待つ間も再送しない。別の完了済み flag は持たない。
+// 作成成功後は再送しない。
 const canEdit = computed(() => (
     !isCreating.value
     && !createCommand.isSuccess.value
@@ -108,17 +114,25 @@ placeQuery.watch({
 })
 
 createCommand.watch({
-  onSuccess(created) {
+  async onSuccess(created) {
     // 共通 data ref の後続上書きに依存せず、この invocation が作成した ID で移動する。
     // Command 自体は SSR を隠蔽しないため、navigation は利用側で browser に限定する。
     if (import.meta.server) {
       return
     }
 
+    // 成功した作成だけで Home の開始入力を初期化する。失敗・中止・Create 内の編集は共有しない。
+    travelPlanStartForm.value = TravelPlanStartForm.new()
     tracking.planCreateSucceeded()
     toast.success('旅行プランを作成しました。')
 
-    void navigateTo({ name: RouteName.TravelPlanDetail, params: { id: created.id } })
+    isNavigatingAfterCreate.value = true
+    try {
+      await navigateTo({ name: RouteName.TravelPlanDetail, params: { id: created.id } })
+    }
+    finally {
+      isNavigatingAfterCreate.value = false
+    }
   },
   onFailure(error) {
     if (import.meta.client) {
@@ -233,7 +247,7 @@ async function removeHighlight(index: number, event: MouseEvent): Promise<void> 
   <LoadingOverlay
       ref="loadingOverlay"
       :active="isCreating || placeQuery.isPending.value"
-      full-screen
+      :coverage="isCreating ? 'full-screen' : 'below-header'"
       :label="loadingLabel"
   >
     <div class="page create-page">
@@ -262,6 +276,7 @@ async function removeHighlight(index: number, event: MouseEvent): Promise<void> 
             </div>
             <DestinationRegionPicker
                 id="create-destination"
+                :layout="RegionPickerLayout.Stacked"
                 :model-value="form.destinationRegionIds"
                 :disabled="!canEdit"
                 @update:model-value="changeDestinationRegions"
@@ -276,11 +291,10 @@ async function removeHighlight(index: number, event: MouseEvent): Promise<void> 
                        @change="orderDates">
               </div>
               <div class="field">
-                <label for="create-end-date">帰着日</label>
+                <label for="create-end-date">帰着日（任意）</label>
                 <input id="create-end-date"
                        v-model="form.endDate"
                        type="date"
-                       required
                        @change="orderDates">
               </div>
             </div>
@@ -321,7 +335,7 @@ async function removeHighlight(index: number, event: MouseEvent): Promise<void> 
                ref="placesFailure"
                class="message message--error"
                role="alert">
-            <span>場所の一覧を読み込めませんでした。入力を保持したまま再試行できます。</span>
+            <span>{{ placeQuery.uiErrorMessage.value ?? '場所の一覧を読み込めませんでした。' }}入力を保持したまま再試行できます。</span>
             <Button
                 :disabled="!canRetryPlaces"
                 @click="retryPlaces($event)">場所をもう一度読み込む</Button>

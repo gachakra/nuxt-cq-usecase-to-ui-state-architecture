@@ -1,10 +1,11 @@
 import type { TravelPlan } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlan'
 import { formatDestinationRegions } from '~/contexts/TravelPlanner/kernel/TravelPlan/presentation/converters/formatDestinationRegions'
-import { TravelPlanStatus } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/enums/TravelPlanStatus'
+import { TravelPlanStatus } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/statuses/TravelPlanStatus'
+import { formatTravelPlanTemporalStatus } from '~/contexts/TravelPlanner/kernel/TravelPlan/presentation/converters/formatTravelPlanTemporalStatus'
 
 /**
  * 読み取り専用の詳細表示に必要な文字列と Collection。
- * 未取得時の空表現は UI-purpose な値であり、Domain Entity の ID / status を偽造しない。
+ * 未取得時の空表現と、取得済みで帰着日が未定の場合を区別する。
  * Query の pending / error / freshness は保持せず、Page が Execution から別に導出する。
  */
 export interface TravelPlanDetailOverview {
@@ -51,9 +52,11 @@ export const TravelPlanDetailOverview = {
   },
 
   /**
-   * optional な Plan を表示表現へ適応する。取得・再取得や操作可否の判断は行わない。
+   * Plan を表示表現にし、Page が渡す暦日を基準に予定期間のラベルを作る。
+   * 取得・再取得や操作可否の判断は行わない。
    */
-  from(plan: TravelPlan | undefined): TravelPlanDetailOverview {
+  from(plan: TravelPlan | undefined, today: string): TravelPlanDetailOverview {
+
     if (plan === undefined) {
       return TravelPlanDetailOverview.new()
     }
@@ -62,8 +65,8 @@ export const TravelPlanDetailOverview = {
       title:                  plan.title,
       destination:            formatDestinationRegions(plan.destinationRegionIds),
       startDateLabel:         plan.startDate,
-      endDateLabel:           plan.endDate,
-      statusLabel:            plan.status === TravelPlanStatus.Ready ? '準備完了' : '下書き',
+      endDateLabel:           plan.endDate ?? '未定',
+      statusLabel:            formatTravelPlanTemporalStatus(TravelPlanStatus.Temporal.from(plan, today)),
       description:            plan.description ?? '',
       descriptionPlaceholder: 'まだ説明はありません。',
       highlights:             [...plan.highlights],

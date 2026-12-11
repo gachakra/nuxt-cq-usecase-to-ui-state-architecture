@@ -1533,3 +1533,7 @@ Auth を単なる token utility として `support/` へ置かず、Application 
 ```
 
 実際の Vertical Slice を増やしながら設計を検証する。
+
+## Error変換 Decorator の全面適用（PR #109 の後続）
+
+#109 の代表 Slice で Nuxt / Vitest / Nitro の標準 Method Decorator lowering と型制約・Error semantics を検証した後、TravelPlanner の既存14 CQ UseCase と5 HTTP Adapter（16 operation）へ機械的な Error 変換を拡張する。Budgeting の独立 Read Port は Repository に統合せず、`BudgetQueryError` の既存分類・cause・traceId を維持したまま `ReadPortError` / `ReadPortErrorTranslation` を利用する。既存の Validation・正常値・HTTP 契約・Concrete converter・CQ Execution は変更しない。正式契約は [Errors and Traceability](architecture/06-errors-and-traceability.md) を参照。統合後の実行検証は PR の固定 SHA に対する報告で確認する。

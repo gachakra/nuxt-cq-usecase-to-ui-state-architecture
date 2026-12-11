@@ -117,7 +117,7 @@ presentation/view-models/
 ├─ UserSummary.ts
 ├─ TravelPlanContentForm.ts
 ├─ TravelPlanListItem.ts
-├─ TravelPlanStatusOption.ts
+├─ RegionOption.ts
 └─ UserSearchResult.ts
 ```
 
@@ -143,7 +143,7 @@ export const TravelPlanRenameForm = {
 
 上記は title 一項目の Rename Form の生成例である。`TravelPlanContentForm` は別の Form で、
 title / destinationRegionIds / startDate / endDate / description / highlights の6基本項目と
-`visits` を持ち、Plan の ID / status を含めない。選択の既存 Visit ID は更新時の identity として保持し、新規選択には付けない。Create は `TravelPlanInput.placeIdsToVisit`、Edit は `TravelPlanUpdateInput.visits` に変換する。基本情報と訪問予定は一回の保存まで未確定入力として保持する。
+`visits` を持ち、Plan の ID は編集対象に含めない。選択の既存 Visit ID は更新時の identity として保持し、新規選択には付けない。Create は `TravelPlanInput.placeIdsToVisit`、Edit は `TravelPlanUpdateInput.visits` に変換する。基本情報と訪問予定は一回の保存まで未確定入力として保持する。帰着日未定は date input 用の空文字で保持し、Application Input の `endDate` を `undefined` に変換する。
 `TravelPlanRenameForm.copy(source, title)` は元 Form を変更せず新しい Form を返す。
 title は必須の raw string として受け取り、空文字を保持し、trim / validation は行わない。
 
@@ -348,6 +348,8 @@ named Presentation State が別途必要かどうかは、その menu data と�
 
 `useAsXxxForm` を置くために `states/` を使わない。Form が reactive かどうかは Presenter / ViewModel ownership を変えない。
 
+具体例は TravelPlan の `TravelPlanStartForm`（ViewModel）と `useTravelPlanStartFormState`（Context Presentation State）。Home / Create が共有する State identity と作成成功時の reset が成立するため、後者を `presentation/states/` に置く。Nuxt の `useState` は共有 mechanism であり、意味上の App-wide Store ではない。保持・初期化・URL の役割は [Presentation State の実装契約](../architecture/04-presentation-and-ui.md#travelplanstartform-と共有-statepr-110) に従う。
+
 `states/` へ置かないもの:
 
 ```text
@@ -367,19 +369,19 @@ Selectable UI representation 自体は ViewModel。
 例:
 
 ```text
-view-models/TravelPlanStatusOption.ts
+view-models/RegionOption.ts
 ```
 
 単純かつ標準的な option generation は、まず same-name companion object を優先する。
 
 ```ts
-export type TravelPlanStatusOption = {
+export type RegionOption = {
   label: string
-  value: TravelPlanStatus
+  value: RegionId
 }
 
-export const TravelPlanStatusOption = {
-  all(): readonly TravelPlanStatusOption[] {
+export const RegionOption = {
+  matching(input: string): readonly RegionOption[] {
     // ...
   },
 }
@@ -401,8 +403,8 @@ multiple UI surfaces で共通する selectable set
 その場合:
 
 ```text
-view-models/TravelPlanStatusOption.ts
-options/TravelPlanStatusOptions.ts
+view-models/ExampleOption.ts
+options/ExampleOptions.ts
 ```
 
 `options/` を arbitrary array / `const []` の置き場にしない。
@@ -449,7 +451,7 @@ Form → Validation の一方向とし、Validation → Form companion の呼び
 
 - `support/DateTime/DateTimes.isValidYmd`: 固定幅の実在する年月日を検査する汎用 utility。
   default は `YYYY-MM-DD`、対応形式は `YmdFormat` が所有し、Form や日付間の順序を知らない。
-- `TravelPlanContentFormValidation`: 日付の実在性と `startDate <= endDate`、他 field の content validity。
+- `TravelPlanContentFormValidation`: 必須の出発日の実在性と、帰着日を指定した場合の実在性・`startDate <= endDate`、他 field の content validity。
   HTTP Request Schema を参照せず、server-authoritative business rule の代替にしない。
 - `TravelPlanContentForm.orderDates`: 両日付が有効で逆順のときだけ交換した新しい Form を返す。
   元の Form と他 field を変更せず、不要なら元の参照を返す。Form 全体の validity は前提にしない。
@@ -732,10 +734,17 @@ request ordering、多重実行 policy を知らない。範囲は Query / Comma
 領域の再取得は Local、Form 保存は Full-screen を積極的に検討してよい。
 
 `LoadingOverlay` の default slot が対象領域。Local は slot を `inert` にして pointer / keyboard /
-focus を抑止し、領域外は操作できる。Full-screen は native `dialog.showModal()` の top layer と
+focus を抑止し、領域外は操作できる。`below-header` は対象 slot を `inert` にした上で、Layout が
+提供する Header 下端から viewport 下端まで覆う。Header の操作と利用者が移動した Focus を維持する。
+Full-screen は native `dialog.showModal()` の top layer と
 document の inert semantics を利用する。Tab / Escape で解除せず、CSS で document scroll を止める。
 inactive / unmount で dialog を終了する。`canEdit` / `canSave`、直接 submit の guard、Button の
 `busy` は Overlay と独立して保持する。独立 spinner の利用要件がなければ分離しない。
+
+TravelPlanner は Home の一覧データ依存領域に局所表示を使い、全一覧 Link・新規作成の入口・document scroll を利用可能に保つ。
+他 Page の単独取得では `below-header` を使い、Header と Toast の操作を保ったまま本文と document scroll を抑止する。
+画面を離れると操作の継続を妨げる変更では `full-screen` を優先する。その変更が開始する必須再取得や
+保存後の遷移も Page / PageModel が同じ範囲として管理する。扱う LoadingOverlay は対象 Page に一つとする。
 
 操作可否は、その workflow を所有する Page / Widget が `canSave` / `canRefreshPlaces` 等の
 意味を持つ computed として一度定義する。template は `:disabled="!canSave"`、handler は

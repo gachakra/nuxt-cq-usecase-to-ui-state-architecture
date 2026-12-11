@@ -1,3 +1,4 @@
+import { UseCaseErrorTranslation } from '~/framework/error/UseCaseErrorTranslation'
 import type { TravelPlanVisit } from '../domain/TravelPlanVisit'
 import type { TravelPlanId } from '../domain/ids/TravelPlanId'
 import type { TravelPlanVisitRepository } from '../domain/repositories/TravelPlanVisitRepository'
@@ -16,13 +17,9 @@ class TravelPlanVisitRemoveUseCase implements CommandUseCase<
 
   public constructor(private readonly repository: TravelPlanVisitRepository) {}
 
+  @UseCaseErrorTranslation(TravelPlanVisitRemoveUseCaseError.from)
   public async execute(planId: TravelPlanId, visitId: TravelPlanVisit['id']): Promise<void> {
-    try {
-      await this.repository.remove(planId, visitId)
-    }
-    catch (error) {
-      throw TravelPlanVisitRemoveUseCaseError.from(error)
-    }
+    await this.repository.remove(planId, visitId)
   }
 }
 

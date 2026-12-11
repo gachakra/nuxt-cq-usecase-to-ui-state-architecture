@@ -14,7 +14,6 @@ const response = {
   end_date:    '2026-11-02',
   highlights:  [],
   visits:      [],
-  status:      'draft'
 }
 
 describe('TravelPlanId の Client / Server contract', () => {

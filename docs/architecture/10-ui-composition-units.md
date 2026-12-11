@@ -103,6 +103,36 @@ FavoritePlanCard.vue             [Component]
 
 この場合、Card は Model の表現を担当し、お気に入り切替は独立機能を提供する。必要なら両者をまとめた `FavoritePlanCardWidget.vue` を後から作ることもできるが、先回りで作らない。
 
+### Widget の配置と内部構成
+
+Widget の主要 Vue Component とその機能固有の補助 module は `app/ui/widgets/{WidgetName}/` にまとめる。主要 Component の filename は Widget の機能名と一致させ、`Widget` suffix を一律には要求しない。主要 Component が構成に使用する Widget 専用の描画 Component は、各 Widget の `components/` に置く（全 Widget 共通の `widgets/components/` ではない）。独立した利用目的のある Component は既存の `app/ui/components/`、汎用 Part は `app/ui/parts/` を利用する。WidgetModel は必要になった場合にのみ Widget の近傍へ置く。
+
+Controlled Widget も成立する。独立した機能の UI / Interaction を Widget が構成し、確定済みの値は caller が所有して props / events で接続できる。Widget 内で確定値を別の reactive state に複製する必要はない。Query / Command を所有しないこと、また親が値を所有することだけを理由に Component に分類しない。
+
+### DestinationRegionPicker（PR #110）
+
+地域の検索・複数選択・解除・選択順・Focus Policy を一つの機能として構成する `DestinationRegionPicker` を Widget とする。Home は Context Presentation State を編集し、Create への遷移時だけ URL query に変換する。Create / Edit の Form と保存もそれぞれ caller が所有する。Widget は Region ID の ordered collection を受け取り、変更後の collection を通知する。検索文字列・Popup・Keyboard Active Option は Widget 内部の局所状態とする。Home / Create / Edit の確定済み UX は維持し、配置差は明示した layout（Inline / Stacked）と必要な action slot で表現する。Home 固有の CTA や Navigation は Widget に埋め込まない。
+
+実装の配置
+
+```text
+app/ui/
+├─ widgets/
+│  └─ DestinationRegionPicker/
+│     ├─ DestinationRegionPicker.vue
+│     ├─ RegionPickerLayout.ts
+│     └─ components/
+│        ├─ RegionSearch.vue
+│        └─ RegionChip.vue
+├─ parts/
+│  └─ RemoveItemButton.vue
+└─ support/
+   └─ interaction/
+      └─ OptionPointerSelection.ts
+```
+
+RegionSearch は候補検索・Popup・候補確定の局所 UI を担当し、RegionChip は選択済み地域の表現と削除操作の通知を担当する。複数選択の更新・Chip 削除後の Focus Policy は Widget が一元化し、全件選択済みの説明と候補確定後の Input Focus は RegionSearch が所有する。Layout による表示構造の違いは許容するが、同じ機能の判定・選択処理を別実装へ分岐させない。Home は共通 Widget に検索ラベルと CTA を渡し、TravelPlanStartForm の共有 State を編集する。Create への遷移と URL query への変換は Page が扱う。Widget は State の共有 mechanism を知らない。State の scope / lifecycle と採用経緯は [Presentation State](04-presentation-and-ui.md#travelplanstartform-と共有-statepr-110) を参照する。
+
 ## 5. Page：Route 単位の Composition / Orchestration
 
 - Page は Route と URL parameters 等から必要な入力を得て、Query / Command Execution、UI 配置、画面固有の更新同期、Navigation、Toast 等を調整する。
@@ -125,7 +155,7 @@ FavoritePlanCard.vue             [Component]
 - **ViewModel と PageModel / WidgetModel は別の責務**。Component が ViewModel を受け取っても ComponentModel を導入したことにはならない。
 - Loading / Error / data は Execution State から宣言的に利用し、同じ意味の reactive `ref` に二重保存しない。編集用 Form や選択状態は独立した UI state として持ってよい。
 - 初回未取得でも空の表示・入力が成立する場合、`v-if="plan"` のようにデータの存在で UI 全体の mount を遅らせる必要はない。表示 Component は optional data または未取得表現を持つ ViewModel を扱い、Loading / 操作可否は Execution lifecycle から導出できる。
-- UI の未取得を埋める目的だけで、成立済み Domain Entity のダミー ID / status を含む `TravelPlan.empty()` を安易に追加しない。`TravelPlanContentForm.new()` は未保存 Form の blank representation として意味が異なる。
+- UI の未取得を埋める目的だけで、成立済み Domain Entity のダミー ID を含む `TravelPlan.empty()` を安易に追加しない。`TravelPlanContentForm.new()` は未保存 Form の blank representation として意味が異なる。
 - `v-if` 自体は禁止しない。表示することに意味がない／表示を隠すことが仕様である場合など、実際の UI semantics で判断する。
 
 ## 7. TravelPlanner への適用
@@ -141,19 +171,26 @@ FavoritePlanCard.vue             [Component]
 | `app/ui/components/TravelPlanVisits.vue` | Component | Detail Page の訪問予定 data / state / Action の表現と local selection / removal focus intent |
 | `app/ui/components/BudgetEstimateForm.vue` | Component | Budget の見積入力とラベル。追加、行内編集、復旧欄で排他的に利用する |
 | `app/ui/components/TravelPlanVisitInput.vue` | Component | Create / Edit Page が所有する Form / Places の入力 UI |
+| `app/ui/widgets/DestinationRegionPicker/DestinationRegionPicker.vue` | Widget | Home / Create / Edit 共通の地域検索・複数選択・解除・Focus Policy。確定済み地域は各 Page が所有する |
 | `app/ui/pages/**/*.vue` | Page | Route ごとの Orchestration |
 | `app/ui/layouts/default.vue` | Layout | Nuxt の Layout Convention |
 
-Home と Plan List は同じ一覧 UseCase を使い、各 Page が独立した Query Key と取得・再試行を所有する。Home は日本時間で旅行中のプランを終了日昇順で優先し、続いてこれからのプランを開始日昇順で選び、最大3件を `TravelPlanListCard` に渡す。Plan List は全件を渡す。Home の初回 SSR と hydration は同じ基準日を使う。
+Home と Plan List は同じ一覧 UseCase を使い、各 Page が独立した Query Key と取得・再試行を所有する。Home は `TravelPlanStatus.Temporal.from(plan, today)` で `Past` を除外し、次の順に最大3件を `TravelPlanListCard` に渡す。Plan List は全件を渡す。
+
+1. 帰着日が確定した `Ongoing` を帰着日昇順。同日は取得順。
+2. 帰着日未定の `Ongoing` を取得順。出発日が過去の Plan も対象に含む。
+3. `Upcoming` を取得順。現行の一覧取得は出発日昇順、同日は Plan ID 順。
+
+Home・Plan List・Detail は `useTodayYmd()` から東京暦日を取得する。SSR と初回 hydration は同じ基準日を使い、mount 後はブラウザー側の東京暦日と同期する。表示中に暦日が変われば既存の取得結果から再分類する。時刻の変化だけで Query を再取得しない。
 
 Detail は次の Ownership とする。
 
 1. Page 近傍の `useTravelPlanDetailPageModel` が、Plan Query / Place Query を同じ setup で独立して構築する。既存の Detail 専用 Query Key と SSR / Hydration の lifecycle を維持する。
 2. PageModel が Visit Add / Remove Command、Query failure / Command completion の Toast、成功後の必須 Plan refresh、候補 Place Retry と追加・削除それぞれの操作可否を所有する。Place の回復は Plan の成功を前提にせず、Plan と Place を個別に再試行できる。各 Command completion を UI selection の事情で捨てない。
 3. `TravelPlanVisits` は optional な登録済み `TravelPlanVisitWithPlace[]`、追加候補 / 操作可否 / Action、親が導出した全 Pending と Find failure、Overlay の `interactionReleased` と `ownsReleasedModalFocus()` を受け取る。選択と Keyboard の削除・候補 Retry の Focus 意図を instance-local に保持し、追加成功時は当該 Action の結果から選択を解除する。削除後の Focus は Find / 全 Pending、native modal の操作解除、DOM 同期を待つ。自 Overlay の解放済み dialog に残る Focus は継続対象とし、Find 復旧先は Page へ依頼する。void Command の戻り値で成否を推測せず、Execution State を別 ref に複製しない。候補 Retry の Focus は結果に応じて候補選択・見出し・再試行へ継続する。取得前の Plan を空 Visit 一覧として確定表示しない。
-4. Context Presentation の **`TravelPlanDetailOverview`** が、状態ラベル・日付の表示表現と未取得時の空表現を pure companion で生成する。Page が Query data から computed で導出し、Details に渡す。Loading / Error は ViewModel で複製しない。
+4. Context Presentation の **`TravelPlanDetailOverview`** が、状態ラベル・日付の表示表現と未取得時の空表現を pure companion で生成する。Page が Query data と東京暦日から computed で導出し、Details に渡す。Loading / Error は ViewModel で複製しない。
 5. **`TravelPlanDetails` / `TravelPlanVisits` の名称を維持する。** Page で兄弟領域として構成し、Details の Visits slot は持たない。Detail Container 全体を単一の `LoadingOverlay` で覆い、Plan / Place Query と Visit Add / Remove Command の進行中は同じ領域を `inert` にする。Home / Plan List / Places への全体 Navigation は共通 Layout の Header が所有する。Edit と Budget への Link は Detail の header 内（Overlay の内側）に置き、Visit 専用 LoadingOverlay は設けない。
-6. 初回 Pending から両 Component の UI 構造を mount し、再取得時は既存 Data を表示したまま Overlay を利用する。初回と再取得で Loading 文言を分けず、Find の data / Error によって未取得・失敗と真の Visit 0件を区別する。候補 PlaceList failure でも Find の登録済み Visit の表示・削除を保ち、Select / Add だけを停止する。Loading / Error / Empty State を watcher から別 `ref` に保存しない。空表現のための Domain Entity / ID / status は生成しない。
+6. 初回 Pending から両 Component の UI 構造を mount し、再取得時は既存 Data を表示したまま Overlay を利用する。初回と再取得で Loading 文言を分けず、Find の data / Error によって未取得・失敗と真の Visit 0件を区別する。候補 PlaceList failure でも Find の登録済み Visit の表示・削除を保ち、Select / Add だけを停止する。Loading / Error / Empty State を watcher から別 `ref` に保存しない。空表現のための Domain Entity や ID は生成しない。
 7. **詳細表示 `/travel-plans/:id` と全項目編集 `/travel-plans/:id/edit` は別 URL とし、SPA 遷移する。** 現行の Page ごとの Query / Form lifecycle を維持する。URL 遷移時の再取得を省略する policy や Query / Form の共有は採用していない。後続の判断は [Form Editing Lifecycle](planned/form-editing-lifecycle.md#travelplan-detail--edit-uxとdata-lifecycleの設計方針) に残す。
 
 表示と全項目編集で外観・項目配置を共通化する `TravelPlanDetailContainer` の方向性は保持するが、**今回の実装には導入していない**。Form 切替、inline editing、Dirty / Baseline / 離脱 Modal、Server-side version check / Conflict UI、将来の独立 Visit Widget は別の具体的要求で設計する。UI 分類を理由に CQ Execution / Nuxt Navigation / Server concurrency の契約を変更しない。
@@ -167,6 +204,8 @@ Detail は次の Ownership とする。
 `useKeyboardRetryFocus` は Create / Edit と Detail Visits の局所 Retry で、起点と再取得後の Focus 意図を呼出元ごとに保持し、Overlay の操作解除と DOM 更新を待つ。
 操作可否・再取得する Query・成否に対応する移動先は Page / Component に残し、Execution State の複製や global な入力状態を持たない。
 Create / Edit の `TravelPlanVisitInput` は実候補の選択と見出しへの Focus だけを公開し、候補取得の Action は Page が持つ。
+
+Pointer の押下開始・移動・解放・キャンセルと Click の成立判定は、特定の描画や Domain Concept から独立する場合、`ui/support/interaction/` の非描画 mechanism として分離できる。`DestinationRegionPicker` 内の `RegionSearch` は、instance-local な Pointer 操作の記録・判定を `OptionPointerSelection.ts` に委ねる。Vue Reactive API や global state は必要とせず、Popup の開閉・候補の確定・Focus の移動先・DOM listener の登録解除は caller が所有する。既存の Pointer cancellation / Keyboard / 支援技術による Click の契約を維持する。利用箇所の数ではなく責務の独立性で判断し、汎用 Autocomplete Framework は導入しない。
 
 PageModel は Page の近傍、Parts / Components はそれぞれの UI directory に保ち、TypeScript file という理由だけで support へ移さない。Toast の injection / client-only 初期化・SSR fallback、Formatter の UTC 表示、named route の意味は移動前から維持する。
 
@@ -199,5 +238,8 @@ Component / Widget は strict type hierarchy ではないため、境界例は�
 
 7. **表示／全項目編集の切り替えと命名**\
    `TravelPlanDetails` と `TravelPlanVisits` は `Section` suffix を揃える必要がないと整理した。表示内容の整形には `TravelPlanDetailOverview` を導入し、共通の見た目は `TravelPlanDetailContainer` で担う方向とした。詳細と編集は URL を分ける一方、一覧の局所的な inline editing は別の UX と捉える。編集開始時の Query 再取得、Form の初期化、Server 側の競合検出はこの分類の確定とは独立して設計する。
+
+8. **地域選択の Widget 統合と State Ownership（PR #110）**\
+   Home と Create / Edit の Chip・選択・Focus 処理を個別 Component から Controlled Widget へ統合した。Widget を複雑化するためではなく、独立した地域選択機能として責務を構成するためである。その後、Home の URL 同期の複雑さを見直し、未確定入力の ViewModel と Context Presentation State に分離した。caller が確定済み選択値を所有することと、Widget が独立した UI 機能を成立させることは矛盾しない。
 
 設計の要点は、**「Component は分割の結果」「Widget は集合の結果」という傾向を持ちつつ、絶対的な構造制約とはせず、責務・契約・実際の利用目的を優先すること**である。

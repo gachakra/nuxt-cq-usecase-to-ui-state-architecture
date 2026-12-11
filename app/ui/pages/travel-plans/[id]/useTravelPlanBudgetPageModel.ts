@@ -21,7 +21,13 @@ import { Toast } from '~/ui/support/feedback/Toast'
  */
 export function useTravelPlanBudgetPageModel(planId: TravelPlanId) {
 
+  /* ===== Dependencies ===== */
+
   const toast = Toast.use()
+
+
+  /* ===== Query / Command Executions ===== */
+
   const budgetOverviewQuery = createQueryExecution(
       `travel-plan:budget:${planId}`,
       useBudgetOverviewFindUseCase(),
@@ -32,6 +38,9 @@ export function useTravelPlanBudgetPageModel(planId: TravelPlanId) {
   const estimateUpdateCommand = createCommandExecution(useCostEstimateUpdateUseCase())
   const estimateRemoveCommand = createCommandExecution(useCostEstimateRemoveUseCase())
   const budgetLimitSetCommand = createCommandExecution(useBudgetLimitSetUseCase())
+
+
+  /* ===== Form / Derived State ===== */
 
   const estimateForm = ref(CostEstimateForm.new())
   const editingEstimateId = ref<CostEstimateId>()
@@ -60,13 +69,19 @@ export function useTravelPlanBudgetPageModel(planId: TravelPlanId) {
       budgetOverviewQuery.isSuccess.value && editingEstimateOutsideList.value
   ))
 
-  const isBudgetPending = computed(() => (
-      budgetOverviewQuery.isPending.value
-      || estimateCreateCommand.isPending.value
+
+  /* ===== Budget Activity ===== */
+
+  // 同じ Query でも、変更後の必須同期だけは Header まで操作を止める。
+  const isRefreshingAfterBudgetChange = ref(false)
+  const isBudgetChangePending = computed(() => (
+      estimateCreateCommand.isPending.value
       || estimateUpdateCommand.isPending.value
       || estimateRemoveCommand.isPending.value
       || budgetLimitSetCommand.isPending.value
+      || isRefreshingAfterBudgetChange.value
   ))
+  const isBudgetPending = computed(() => isBudgetChangePending.value || budgetOverviewQuery.isPending.value)
   const budgetLoadingLabel = computed(() => {
     if (estimateCreateCommand.isPending.value || estimateUpdateCommand.isPending.value) {
       return '見積を保存しています…'
@@ -79,6 +94,10 @@ export function useTravelPlanBudgetPageModel(planId: TravelPlanId) {
     }
     return '見積・予算を読み込んでいます…'
   })
+
+
+  /* ===== Operation Availability ===== */
+
   const canRefresh = computed(() => !isBudgetPending.value)
   const canEdit = computed(() => budgetOverviewQuery.isSuccess.value && !isBudgetPending.value)
   const hasEstimateInput = computed(() => (
@@ -112,6 +131,9 @@ export function useTravelPlanBudgetPageModel(planId: TravelPlanId) {
         && overview.value!.estimates.some(estimate => estimate.id === id)
   }
 
+
+  /* ===== Synchronization / Reactions ===== */
+
   function resetEstimate(): void {
     estimateForm.value = CostEstimateForm.new()
     editingEstimateId.value = undefined
@@ -120,6 +142,18 @@ export function useTravelPlanBudgetPageModel(planId: TravelPlanId) {
   function applyLimitForm(form: BudgetLimitForm): void {
     limitForm.value = form
     appliedLimitAmount = form.amount
+  }
+
+
+  async function refreshAfterBudgetChange(): Promise<void> {
+    isRefreshingAfterBudgetChange.value = true
+    try {
+      // 各 invocation の必須同期。手動 refresh の pending guard を通さない。
+      await budgetOverviewQuery.refresh()
+    }
+    finally {
+      isRefreshingAfterBudgetChange.value = false
+    }
   }
 
   budgetOverviewQuery.watch({
@@ -141,8 +175,7 @@ export function useTravelPlanBudgetPageModel(planId: TravelPlanId) {
       if (import.meta.client) {
         toast.success('見積を追加しました。')
       }
-      // 各 invocation の必須同期。手動 refresh の pending guard を通さない。
-      void budgetOverviewQuery.refresh()
+      void refreshAfterBudgetChange()
     },
     onFailure(error) {
       if (import.meta.client) {
@@ -156,7 +189,7 @@ export function useTravelPlanBudgetPageModel(planId: TravelPlanId) {
       if (import.meta.client) {
         toast.success('見積を更新しました。')
       }
-      void budgetOverviewQuery.refresh()
+      void refreshAfterBudgetChange()
     },
     onFailure(error) {
       if (import.meta.client) {
@@ -170,7 +203,7 @@ export function useTravelPlanBudgetPageModel(planId: TravelPlanId) {
       if (import.meta.client) {
         toast.success('見積を削除しました。')
       }
-      void budgetOverviewQuery.refresh()
+      void refreshAfterBudgetChange()
     },
     onFailure(error) {
       if (import.meta.client) {
@@ -184,7 +217,7 @@ export function useTravelPlanBudgetPageModel(planId: TravelPlanId) {
       if (import.meta.client) {
         toast.success(setting.limit === undefined ? '予算上限を解除しました。' : '予算上限を保存しました。')
       }
-      void budgetOverviewQuery.refresh()
+      void refreshAfterBudgetChange()
     },
     onFailure(error) {
       if (import.meta.client) {
@@ -192,6 +225,9 @@ export function useTravelPlanBudgetPageModel(planId: TravelPlanId) {
       }
     },
   })
+
+
+  /* ===== Actions ===== */
 
   async function refreshOverview(): Promise<void> {
     if (!canRefresh.value) {
@@ -274,6 +310,7 @@ export function useTravelPlanBudgetPageModel(planId: TravelPlanId) {
     removeTargetId,
     limitForm,
     isBudgetPending,
+    isBudgetChangePending,
     budgetLoadingLabel,
     canRefresh,
     canEdit,

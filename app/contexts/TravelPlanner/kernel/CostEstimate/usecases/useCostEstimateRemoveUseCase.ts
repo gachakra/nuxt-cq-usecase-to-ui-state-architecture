@@ -1,3 +1,4 @@
+import { UseCaseErrorTranslation } from '~/framework/error/UseCaseErrorTranslation'
 import { CostEstimateId } from '../domain/ids/CostEstimateId'
 import type { CostEstimateRepository } from '../domain/repositories/CostEstimateRepository'
 import { useCostEstimateRepository } from '../providers/costEstimateRepository'
@@ -9,14 +10,14 @@ import type { CommandUseCase } from '~/framework/cq-execution/usecases/CommandUs
  */
 class CostEstimateRemoveUseCase implements CommandUseCase<[id: CostEstimateId], void> {
 
-  public constructor(private readonly dependency: CostEstimateRepository) {}
+  public constructor(private readonly repository: CostEstimateRepository) {}
 
+  @UseCaseErrorTranslation(CostEstimateRemoveUseCaseError.from)
   public async execute(id: CostEstimateId): Promise<void> {
-    try {
-      CostEstimateId.parse(id)
-      return await this.dependency.remove(id)
-    }
-    catch (error) { throw CostEstimateRemoveUseCaseError.from(error) }
+
+    CostEstimateId.parse(id)
+
+    return await this.repository.remove(id)
   }
 }
 

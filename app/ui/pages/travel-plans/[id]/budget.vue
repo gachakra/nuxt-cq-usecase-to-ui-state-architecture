@@ -11,6 +11,7 @@ import Button from '~/ui/parts/Button.vue'
 import { ButtonVariant } from '~/ui/parts/ButtonVariant'
 import LoadingOverlay from '~/ui/parts/LoadingOverlay.vue'
 import RefreshButton from '~/ui/parts/RefreshButton.vue'
+import { CurrencyFormatter } from '~/ui/support/currency/formatters/CurrencyFormatter'
 import { RouteName } from '~/ui/support/navigation/RouteName'
 
 
@@ -26,7 +27,7 @@ definePageMeta({
   validate: route => TravelPlanId.isValid(route.params.id),
 })
 
-useHead({ title: '見積・予算を管理 — Michi' })
+useHead({ title: '見積・予算を管理' })
 
 
 /* ===== Page Model ===== */
@@ -48,6 +49,7 @@ const {
   removeTargetId,
   limitForm,
   isBudgetPending,
+  isBudgetChangePending,
   budgetLoadingLabel,
   canRefresh,
   canEdit,
@@ -178,12 +180,6 @@ watch(
 
 /* ===== Actions ===== */
 
-const yenFormatter = new Intl.NumberFormat('ja-JP', { style: 'currency', currency: 'JPY' })
-
-function formatYen(amount: number): string {
-  return yenFormatter.format(amount)
-}
-
 async function editEstimate(id: CostEstimateId): Promise<void> {
 
   if (!canStartEdit(id)) {
@@ -257,7 +253,7 @@ async function confirmRemoval(id: CostEstimateId, event: Event): Promise<void> {
         ref="loadingOverlay"
         class="budget-page__content"
         :active="isBudgetPending"
-        full-screen
+        :coverage="isBudgetChangePending ? 'full-screen' : 'below-header'"
         :label="budgetLoadingLabel"
     >
       <section aria-labelledby="budget-page-title">
@@ -287,23 +283,23 @@ async function confirmRemoval(id: CostEstimateId, event: Event): Promise<void> {
              role="alert"
              tabindex="-1"
         >
-          見積・予算の読み込みに失敗しました。入力は保持しています。右上の更新ボタンから再試行してください。
+          {{ budgetOverviewQuery.uiErrorMessage.value ?? '見積・予算の読み込みに失敗しました。' }}入力は保持しています。右上の更新ボタンから再試行してください。
         </div>
 
         <template v-if="overview">
           <dl class="budget-page__summary">
             <div>
               <dt>見積合計</dt>
-              <dd>{{ formatYen(overview.estimatedTotal.amount) }}</dd>
+              <dd>{{ CurrencyFormatter.format(overview.estimatedTotal.amount) }}</dd>
             </div>
             <div>
               <dt>予算上限</dt>
-              <dd>{{ overview.setting.limit === undefined ? '未設定' : formatYen(overview.setting.limit.amount) }}</dd>
+              <dd>{{ overview.setting.limit === undefined ? '未設定' : CurrencyFormatter.format(overview.setting.limit.amount) }}</dd>
             </div>
             <div :class="{ 'budget-page__over-budget': overview.isOverBudget }">
               <dt>{{ overview.isOverBudget ? '上限超過額' : '残額' }}</dt>
               <dd>
-                {{ overview.remaining === undefined ? '—' : formatYen(Math.abs(overview.remaining.amount)) }}
+                {{ overview.remaining === undefined ? '—' : CurrencyFormatter.format(Math.abs(overview.remaining.amount)) }}
                 <span v-if="overview.isOverBudget" class="budget-page__summary-help">上限を超えています。見積は引き続き登録できます。</span>
                 <span v-else-if="overview.remaining === undefined" class="budget-page__summary-help">上限を設定すると表示します。</span>
               </dd>
@@ -427,7 +423,7 @@ async function confirmRemoval(id: CostEstimateId, event: Event): Promise<void> {
                   <h3>{{ item.name }}</h3>
                   <p>{{ item.association }}</p>
                 </div>
-                <strong class="budget-page__amount">{{ formatYen(item.amount) }}</strong>
+                <strong class="budget-page__amount">{{ CurrencyFormatter.format(item.amount) }}</strong>
                 <div class="budget-page__item-actions">
                   <Button
                       :disabled="!canStartEdit(item.id)"

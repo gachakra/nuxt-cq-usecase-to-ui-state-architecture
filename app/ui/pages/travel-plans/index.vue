@@ -8,6 +8,7 @@ import { createQueryExecution } from '~/framework/cq-execution/query/createQuery
 import TravelPlanListCard from '~/ui/components/TravelPlanListCard.vue'
 import LoadingOverlay from '~/ui/parts/LoadingOverlay.vue'
 import RefreshButton from '~/ui/parts/RefreshButton.vue'
+import { useTodayYmd } from '~/ui/support/date/useTodayYmd'
 import { LoadingLabel } from '~/ui/support/feedback/LoadingLabel'
 import { Toast } from '~/ui/support/feedback/Toast'
 import { RouteName } from '~/ui/support/navigation/RouteName'
@@ -16,12 +17,17 @@ import { RouteName } from '~/ui/support/navigation/RouteName'
 /* ===== Meta ===== */
 
 definePageMeta({ name: 'travel-plan-list' })
-useHead({ title: '旅行プラン一覧 — Michi' })
+useHead({ title: '旅行プラン一覧' })
 
 
 /* ===== Dependencies ===== */
 
 const toast = Toast.use()
+
+
+/* ===== Inputs ===== */
+
+const today = useTodayYmd()
 
 
 /* ===== Query Execution ===== */
@@ -67,13 +73,13 @@ async function refreshPlans(): Promise<void> {
 </script>
 
 <template>
-  <div class="page list-page">
-    <LoadingOverlay :active="isPending" full-screen :label="LoadingLabel.TravelPlanFetch"/>
-    <section
-        class="workspace"
-        aria-labelledby="list-title"
-        :aria-busy="isPending"
-    >
+  <LoadingOverlay
+      class="page list-page"
+      :active="isPending"
+      coverage="below-header"
+      :label="LoadingLabel.TravelPlanFetch"
+  >
+    <section class="workspace" aria-labelledby="list-title">
       <header class="list-heading">
         <div>
           <p class="kicker">YOUR JOURNEYS</p>
@@ -96,7 +102,7 @@ async function refreshPlans(): Promise<void> {
            class="message message--error"
            role="alert"
       >
-        <span>旅行プランの読み込みに失敗しました。右上の更新ボタンから再試行できます。</span>
+        <span>{{ listQuery.uiErrorMessage.value ?? '旅行プランの読み込みに失敗しました。' }}右上の更新ボタンから再試行できます。</span>
       </div>
       <p v-if="isEmpty" class="empty-message">旅行プランはまだありません。最初の旅を作成してください。</p>
       <ul v-if="plans?.length"
@@ -104,10 +110,10 @@ async function refreshPlans(): Promise<void> {
           aria-label="旅行プラン"
           role="list"
       >
-        <TravelPlanListCard v-for="plan in plans" :key="plan.id" :plan="plan"/>
+        <TravelPlanListCard v-for="plan in plans" :key="plan.id" :plan="plan" :today="today"/>
       </ul>
     </section>
-  </div>
+  </LoadingOverlay>
 </template>
 
 <style scoped>

@@ -1,14 +1,14 @@
 # Own Property Mapping — Objects.mapOwnProperties
 
-> **Status: Planned / Proposal（2026-11-28）**
+> **Status: Historical proposal / #117 で採用・実装済み（2026-12-11 整理）。**
 >
-> Property Presence を維持する複数 field の変換を Support へ抽出する候補。名称は Objects.mapOwnProperties を第一候補とする。実装・型契約の採用はまだ行わない。
+> 以下は2026-11-28 の導入前議論。現行契約は `app/support/Object/Objects.ts` の JSDoc、runtime / type tests、[実装記録](../../plans/architecture-naming-and-own-properties.md) を参照。#117 では null prototype、own mapper key、symbol / numeric key、`this: void`、未マップ標準 member の型マスクと union 分岐の扱いまで具体化した。古い例を現行実装・未着手 Task と扱わない。単一 field 用 API 等の追加は採用していない。
 
 ## 背景と利用形
 
 CostEstimateChanges の部分更新候補を検証する処理では、各 field の Object.hasOwn と conditional spread が繰り返される。存在判定用の key と property access / 出力 key を別々に記述する必要があり、Object.hasOwn 自体は keyof による typo 検査を行わない。
 
-現状の記述例:
+提案当時の記述例:
 
 ```ts
 const validated: CostEstimateChanges = {
@@ -61,7 +61,7 @@ const validated: CostEstimateChanges =
 
 Support は Domain Validation / partial update / API null の意味を解釈しない。各 mapper が変換・検証を所有し、出力を既存 Object に適用する責務も呼び出し側に残す。replace ではなく map とするのは、既存 Entity を置換する Operation ではなく、指定 field の変換結果を構築する Operation だからである。
 
-## 実装時の JSDoc 要件（ユーザー指定）
+## 当時の JSDoc 要件（ユーザー指定）
 
 Objects.mapOwnProperties の JSDoc に、以下の趣旨を明示する。単なる Object.hasOwn の実装説明にしない。
 
@@ -81,7 +81,7 @@ Objects.mapOwnProperties の JSDoc に、以下の趣旨を明示する。単な
  */
 ```
 
-## 型契約・検証
+## 当時の型契約・検証候補
 
 - 対応する mapper の入力型を source の property 型から推論し、出力型を各 mapper の戻り値から導出する。誤った key の指定を可能な範囲で compile-time error にする。直接の object literal と変数を渡す場合の excess property check の差も検証し、型安全性を過大に主張しない。
 - optional key の absence と explicit undefined を区別する。exactOptionalPropertyTypes の有無、mapped type、optional / readonly / union / index signature の扱いを確認し、返却型が実際に存在し得る key と整合するようにする。Object.hasOwn は型を自動で絞り込まないことにも留意する。

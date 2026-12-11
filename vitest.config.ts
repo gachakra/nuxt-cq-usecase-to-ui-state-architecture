@@ -1,9 +1,24 @@
 import { fileURLToPath } from 'node:url'
 import vue from '@vitejs/plugin-vue'
+import babel from '@rolldown/plugin-babel'
 import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
-  plugins: [vue()],
+  // Vitest has its own Vite config; Nuxt's experimental.decorators is not inherited.
+  // Use the same Stage 3 semantics as Nuxt's built-in Babel lowering.
+  plugins: [
+    vue(),
+    babel({
+      presets: [{
+        preset: () => ({
+          plugins: [['@babel/plugin-proposal-decorators', { version: '2023-11' }]],
+        }),
+        rolldown: {
+          filter: { code: '@' },
+        },
+      }],
+    }),
+  ],
   resolve: {
     alias: {
       '#components': fileURLToPath(new URL('./tests/stubs/nuxtComponents.ts', import.meta.url)),

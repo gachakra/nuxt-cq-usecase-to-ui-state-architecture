@@ -9,7 +9,9 @@ Architecture 全体の契約 は `app/framework/error/` が所有する。
 ```text
 Error
 └─ AppError
-   ├─ UseCaseError
+   ├─ UseCaseError             # nominally distinct from RepositoryError
+   ├─ RepositoryError          # Framework-owned base contract
+   ├─ ReadPortError            # Application Read Port boundary
    ├─ UiError
    └─ Concrete Application-defined Error
 ```
@@ -25,7 +27,7 @@ Application-defined Error は `AppError` を継承し、`instanceof AppError` �
 
 PR #44 では `app/contexts/TravelPlanner/shared/errors/DomainInvariantError.ts` を**実験的な Context 共有 Error** として導入する。具体的な `TravelPlanInvariantError` は `kernel/TravelPlan/domain/errors/` に置き、`TravelPlanInvariantErrorCode` と対応する内部診断 Message を同じファイルで所有する。Entity は違反の判定と Error 発生だけを担い、UseCaseError は Entity file ではなく具体的な Error file を参照する。`AppError` を継承し、親 Visit ID 不一致・現在の重複制約を判定するのは `TravelPlan` Domain、原因の Application Meaning への変換は Concrete `XxxUseCaseError.from()` が担当する。元 Error の `cause` を保ち、ユーザー入力の重複と内部的な親 ID 不一致を機械的に同じ UI failure にしない。必要なら安定した違反識別情報を Domain が提供し、message 文字列の解析による分岐は避ける。Shared Error を作っても Domain Rule を Framework へ移さない。
 
-`app/contexts/TravelPlanner/shared/errors/RepositoryError.ts` も Context 内の基底型として導入する。下位 failure の `cause` / `traceId` の継承だけを所有し、個別の `TravelPlanRepositoryError`、`TravelPlanVisitRepositoryError`、`PlaceRepositoryError` は固有の code と `from(error)` による HTTP / Schema 意味変換を引き続き所有する。Framework の `AppError` / `UseCaseError` / `UiError` はそのまま維持する。
+`RepositoryError` 基底型は `app/framework/error/RepositoryError.ts` に配置する。下位 failure の `cause` / `traceId` の継承と、Repository Errorとしての型契約だけを所有する。具体的な `TravelPlanRepositoryError`、`TravelPlanVisitRepositoryError`、`PlaceRepositoryError` はContext Infrastructureに留まり、個別のcodeと `from(error)`によるHTTP / Schema意味変換を所有する。Repository Portの存在や配置をFrameworkに強制しない。`TraceId`自体はError専用ではなく、`support/Tracing/TraceId.ts` に維持する。
 
 ## Application Error vs technical Error（アプリケーションエラーと技術的エラー）
 
@@ -52,7 +54,7 @@ FetchError
 
 Repository / Context Infrastructure は 技術的な仕組みに固有の failure を Context / Repository 上の意味 へ変換する。
 
-UseCase は 下位の Error を必ず catch し、Application Operation として意味のある 具体的な UseCaseError へ変換する。
+UseCase は 下位の Error を必ず catch し、Application Operation として意味のある 具体的な UseCaseError へ変換する。単純な変換のみの catch は原則として `@UseCaseErrorTranslation(ConcreteUseCaseError.from)` に委譲する。Error の意味分類は引き続き Concrete Error が所有する。
 
 汎用的な `toUseCaseError(error)` 一箇所に Application 上の意味規則 を集約しない。
 
@@ -72,6 +74,51 @@ cause / traceId は発生ごとの Error instance が保持する。
 Create / Update / Rename の不正 Response は `Unexpected` に分類する。元の Repository / transport failure は
 cause に保持する。`Unexpected` は Server で変更が未適用であることや、再送の安全性を保証しない。
 Find / List の不正 Response は取得データの不正を表す既存の `InvalidData` 分類を維持する。
+
+## Error変換のMethod Decorator（Framework / 標準適用）
+
+`app/framework/error/` に `UseCaseErrorTranslation` / `RepositoryErrorTranslation` / `ReadPortErrorTranslation` を置き、
+それぞれ変換関数の戻り値を `UseCaseError` / `RepositoryError` / `ReadPortError` に制限する。
+`ReadPortError` は独立した Application Read Port の失敗を示す型契約であり、Domain Repository や UseCase の Error と区別する。既存の `BudgetQueryError` はこれを継承し、code・cause・traceId・分類は従来どおり Context が所有する。
+共通の `internal/ErrorTranslation` は変換元`unknown`・変換先`AppError` の範囲で、
+同期throwと通常のasync methodのPromise rejectionを捕捉し、指定された`from(error)`を呼ぶのみ。
+HTTP/Domain/Applicationの分類・cause/trace構築を行う汎用Converterではない。
+
+```ts
+@UseCaseErrorTranslation(TravelPlanFindUseCaseError.from)
+public async execute(id: TravelPlanId): Promise<TravelPlanWithPlaces> {
+  return this.repository.find(id)
+}
+
+@RepositoryErrorTranslation(TravelPlanRepositoryError.from)
+public async find(id: TravelPlanId): Promise<TravelPlanWithPlaces> {
+  // validated HTTP Request とDomainへの変換
+}
+```
+
+`UseCaseError` / `RepositoryError` / `ReadPortError` の base class は**それぞれ異なる private declare brand**を持つ。
+これによって、Decoratorに指定するfrom関数の型取り違えをコンパイル時に検出できる。
+brandはRuntimeフィールドを生成せず、既存の`instanceof`/cause/traceIdの意味を変えない。
+ただしDecoratorを付けたmethodが正しいArchitecture Layerに置かれているかは型では保証できない。
+
+このMechanismは標準TypeScript Method Decorator（legacy experimentalDecoratorsではない）を使う。
+Nuxt 4.6.2 は `experimental.decorators: true` で Vite Client / SSR と Nitro 向け
+Decorator Lowering を有効化する。Nuxt 公式が指定する Babel Plugin
+`@babel/plugin-proposal-decorators` と `@babel/plugin-syntax-jsx` を開発依存に追加する。
+独立した `vitest.config.ts` は Nuxt 設定を継承しないため、
+Vite 8 が推奨する `@rolldown/plugin-babel` を明示して
+TC39 Stage 3 の `version: '2023-11'` を同じく適用する。
+Vite 8 の Oxc 単独では native Decorator の Lowering が未対応のため、
+型チェックとBuild成功だけを Runtime 検証の代わりにしない。
+Test / Server / Client / Nitro が実行可能なJSを生成すること、HTTP結果を検証する。
+通常の`async` methodが返すnative Promiseを対象とし、独自Thenable等へ適用する汎用Interceptorではない。
+PR #109 では `TravelPlanFindUseCase.execute()` と `TravelPlanHttpApi.find()` で標準 Decorator の Vertical Slice を検証した。後続では、現行 TravelPlanner の全 CQ UseCase（14件）と全 HTTP Adapter（5 class・16 operation）へ適用する。単純な `catch (error) { throw ConcreteError.from(error) }` を標準 Decorator へ置き換え、既存の入力検証・HTTP・Mapper・Error converter は保持する。
+
+- UseCase の execute は `@UseCaseErrorTranslation(ConcreteUseCaseError.from)`、Domain Repository adapter の公開 operation は `@RepositoryErrorTranslation(ConcreteRepositoryError.from)` を原則とする。
+- Application Read Port の operation は `@ReadPortErrorTranslation(ConcreteReadPortError.from)` を使用する。`BudgetHttpApi.find()` / `setLimit()` は Repository、`findOverview()` は Application Read Port であり、同一 class でも変換先の型・意味を区別する。
+- recovery、部分的な catch 範囲、複数段階の変換、cleanup 等の独立した責務がある場合は必要な明示的 try-catch を維持する。内部 helper や provider、異なる契約の Tracking adapter、Server/support の technical error handling へ機械的に波及させない。内部 `ErrorTranslation` を Context から直接利用しない。
+- 同期入力検証と Promise rejection の双方が既存 converter に届くこと、正常値・引数・this・cause/traceId・Error identity policy の維持、型の取り違え、Format / Typecheck / 全 Test / Build / Runtime を検証する。
+元のErrorの変換・二重wrapを抑止するかどうかも、各Concrete `from(error)` の既存Policyに従う。
 
 ## Cause preservation（原因の保持）
 
@@ -179,6 +226,22 @@ UI 表示には `UiError.userMessage` を使用する。
 `UiError.from()` は Context 固有の Error code を巨大な Framework の switch で再解釈しない。Application 上の意味の解釈は 具体的な UseCaseError 生成時点で完了させ、UiError は UI 向けの安全な表現 への 最終的な正規化を担う。
 
 Toast / inline rendering / logging / telemetry を Factory 内で実行しない。
+
+## ExecutionのUI Error Projection（宣言的Error表示）
+
+`QueryExecution` / `CommandExecution` は、現在の`isError`と`error`から
+`uiError: ComputedRef<UiError | undefined>` と
+`uiErrorMessage: ComputedRef<string | undefined>` を導出する。
+`uiError = isError && error !== undefined ? UiError.from(error) : undefined`、
+`uiErrorMessage = uiError?.userMessage`という意味を持つ。
+
+- Queryのre-fetch Pending中は前回のErrorが残っても`isError === false`なら投影しない。Nuxt/H3正規化とSSR/Hydrationのsafe payloadを再利用する。
+- Commandのaggregate Pending中は直近に完了したfailure snapshotが存在しても投影しない。各invocationのfailure completionはWatcherが個別に通知する。
+- `error`の元Instance、`cause`、`traceId`、Executionの`clear()`やCompletionは変更しない。UI Error Projection自身に通知履歴・操作・別途のReset policyを持たせない。
+- Toast / Focus等のimperative reactionはWatcher、inline等のcurrent Error表示はProjectionを利用できる。独立Lifecycleの通知を禁止しない。
+
+`UiError.userMessage`は従来のProperty名を維持する。`Execution.uiErrorMessage`はそのread-only Reactive Projectionであり、
+内部診断用`Error.message`を公開するものではない。
 
 ## `traceId` and `errorId`（トレースIDとエラーID）
 

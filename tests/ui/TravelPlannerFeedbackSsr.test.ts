@@ -7,9 +7,10 @@ import type { Place } from '~/contexts/TravelPlanner/kernel/Place/domain/entitie
 import { PlaceId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/PlaceId'
 import { registerPlaceRepository } from '~/contexts/TravelPlanner/kernel/Place/providers/placeRepository'
 import { TravelPlan } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlan'
-import { TravelPlanStatus } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/enums/TravelPlanStatus'
 import { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
 import { TravelPlanTitle } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/value-objects/TravelPlanTitle'
+import { TravelPlanListUseCaseError } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/errors/TravelPlanListUseCaseError'
+import { UseCaseErrorPayload } from '~/framework/error/UseCaseErrorPayload'
 import { registerTravelPlanRepository } from '~/contexts/TravelPlanner/kernel/TravelPlan/providers/travelPlanRepository'
 import { registerTravelPlanVisitRepository } from '~/contexts/TravelPlanner/kernel/TravelPlan/providers/travelPlanVisitRepository'
 import LoadingOverlay from '~/ui/parts/LoadingOverlay.vue'
@@ -21,10 +22,11 @@ import DetailPage from '~/ui/pages/travel-plans/[id]/index.vue'
 import EditPage from '~/ui/pages/travel-plans/[id]/edit.vue'
 import CreatePage from '~/ui/pages/travel-plans/new.vue'
 
-const { readSsrData, readSsrStatus, recordSsrState, routeRegion } = vi.hoisted(() => ({
+const { readSsrData, readSsrStatus, readSsrError, recordSsrState, routeRegion } = vi.hoisted(() => ({
   readSsrData:    vi.fn<() => readonly TravelPlan[] | readonly Place[] | undefined>(),
   readSsrStatus:  vi.fn<() => 'pending' | 'success' | 'error' | undefined>(),
-  recordSsrState: vi.fn<(key: string, value: string) => void>(),
+  readSsrError:   vi.fn<() => Error | undefined>(),
+  recordSsrState: vi.fn<(key: string, value: unknown) => void>(),
   routeRegion:     vi.fn<() => readonly string[] | undefined>(),
 }))
 
@@ -37,7 +39,7 @@ vi.mock('#imports', async () => {
     useRoute:       () => ({ params: { id: '01a162e1-5b04-708d-b034-8f69ae651789' }, query: { region: routeRegion() } }),
     useRouter:      () => ({ replace: vi.fn() }),
     navigateTo:     vi.fn(),
-    useState:       (key: string, init: () => string) => {
+    useState:       (key: string, init: () => unknown) => {
       const value = init()
       recordSsrState(key, value)
       return shallowRef(value)
@@ -49,7 +51,9 @@ vi.mock('#imports', async () => {
       const status = readSsrStatus() ?? (data ? 'success' : 'error')
       return {
         data:    shallowRef(data),
-        error:   shallowRef(status === 'error' ? new Error('private SSR failure') : undefined),
+        error:   shallowRef(status === 'error'
+            ? readSsrError() ?? new Error('private SSR failure')
+            : undefined),
         status:  shallowRef(status),
         pending: shallowRef(status === 'pending'),
         clear:   vi.fn(),
@@ -70,6 +74,18 @@ vi.mock('vue-router', async () => {
     }),
   }
 })
+
+afterEach(() => {
+  readSsrError.mockReset()
+})
+
+/** SSR HTMLのうち実際にrole=alertを持つInline領域だけを検査する。 */
+function inlineAlerts(html: string): readonly string[] {
+  return Array.from(
+      html.matchAll(/<[^>]+\brole="alert"[^>]*>([\s\S]*?)<\/(?:div|p|span)>/gu),
+      match => match[1] ?? '',
+  )
+}
 
 describe('TravelPlanner の Query failure SSR', () => {
   it.each([
@@ -97,12 +113,50 @@ describe('TravelPlanner の Query failure SSR', () => {
         { list: vi.fn(), add: vi.fn(), remove: vi.fn() }
     )
     const html = await renderToString(app)
-    expect(html).toContain('role="alert"')
-    expect(html).toMatch(/読み込みに失敗|読み込めません/)
+    const alerts = inlineAlerts(html)
+    expect(alerts.length).toBeGreaterThan(0)
+    // SSRの素のErrorは旧来の固定文言ではなく、安全なGeneric UI Errorに投影する。
+    expect(alerts.join(' ')).toContain('予期しないエラーが発生しました。')
+    expect(alerts.join(' ')).not.toContain('private SSR failure')
     expect(html).not.toContain('private SSR failure')
+    if (component === HomePage) {
+      expect(html).toMatch(/<div\b[^>]*class="home-journey__result-status"[^>]*role="status"[^>]*><\/div>/)
+    }
     expect(toast.error).not.toHaveBeenCalled()
     expect(toast.success).not.toHaveBeenCalled()
   })
+
+  it.each(['direct', 'normalized'] as const)(
+      'SSRに%sなUseCaseErrorを渡すとbrowser-safe文言だけを表示する',
+      async (kind) => {
+        const original = new Error('private repository diagnostic')
+        const useCaseError = TravelPlanListUseCaseError.from(original)
+        const error = kind === 'direct'
+            ? useCaseError
+            : Object.assign(new Error('private normalized Error'), {
+              data: UseCaseErrorPayload.from(useCaseError),
+            })
+        readSsrError.mockReturnValue(error)
+
+        const toast: Toast = { success: vi.fn(), error: vi.fn() }
+        const app = createSSRApp(HomePage)
+        Toast.register(app, toast)
+        registerTravelPlanRepository(app, {}, {
+          list: vi.fn(), create: vi.fn(), find: vi.fn(), rename: vi.fn(), update: vi.fn(),
+        })
+
+        const html = await renderToString(app)
+        const alerts = inlineAlerts(html)
+        expect(alerts.length).toBeGreaterThan(0)
+        expect(alerts.join(' ')).toContain(useCaseError.userMessage)
+        expect(alerts.join(' ')).not.toContain('予期しないエラーが発生しました。')
+        expect(alerts.join(' ')).not.toContain('private repository diagnostic')
+        expect(html).not.toContain('private repository diagnostic')
+        expect(html).not.toContain('private normalized Error')
+        expect(toast.error).not.toHaveBeenCalled()
+        expect(toast.success).not.toHaveBeenCalled()
+      },
+  )
 })
 
 it('Create の SSR は URL 選択順に地域とタイトルの初期値を描画する', async () => {
@@ -145,7 +199,6 @@ describe('Home の Query success SSR', () => {
       destinationRegionIds: [RegionId.Kansai],
       startDate,
       endDate,
-      status:      TravelPlanStatus.Ready,
       highlights:  [],
       visits:      [],
     }))
@@ -157,7 +210,20 @@ describe('Home の Query success SSR', () => {
     })
 
     const html = await renderToString(app)
-    expect(recordSsrState).toHaveBeenLastCalledWith('ui:today:tokyo', today)
+    expect(recordSsrState).toHaveBeenCalledWith('ui:today:tokyo', today)
+    expect(recordSsrState).toHaveBeenCalledWith('travel-plan:start-form', { destinationRegionIds: [] })
+    const destinationInput = html.match(/<input\b[^>]*\bid="home-destination"[^>]*>/)?.[0]
+    expect(destinationInput).toMatch(/\svalue(?:="")?(?=\s|>)/)
+    expect(destinationInput).toContain('aria-expanded="false"')
+    expect(html).toMatch(/<label\b[^>]*for="home-destination"[^>]*>次の旅はどこへ？<\/label>/)
+    expect(html).toContain('旅の輪郭を、')
+    expect(html).toContain('ゆっくり描く。')
+    expect(html).toContain('新しい旅をはじめる')
+    expect(html.match(/<button\b[^>]*disabled[^>]*>[\s\S]*?<\/button>/g)?.some(button => button.includes('計画を始める'))).toBe(true)
+    expect(html).not.toContain('role="listbox"')
+    expect(html).not.toContain('を行き先から削除')
+    expect(html).not.toContain('プランを作成')
+    expect(html).toMatch(/<div\b[^>]*class="home-journey__result-status"[^>]*role="status"[^>]*>予定期間中または出発前の旅行プランを 3 件表示しました。<\/div>/)
     const shown = [first, ongoing, third]
     for (const [title] of records) {
       expect(html.includes(title)).toBe(shown.includes(title))

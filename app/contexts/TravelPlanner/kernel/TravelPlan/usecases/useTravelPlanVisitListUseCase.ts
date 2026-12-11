@@ -1,3 +1,4 @@
+import { UseCaseErrorTranslation } from '~/framework/error/UseCaseErrorTranslation'
 import type { TravelPlanVisit } from '../domain/TravelPlanVisit'
 import type { TravelPlanId } from '../domain/ids/TravelPlanId'
 import type { TravelPlanVisitRepository } from '../domain/repositories/TravelPlanVisitRepository'
@@ -14,13 +15,9 @@ class TravelPlanVisitListUseCase implements QueryUseCase<TravelPlanId, readonly 
 
   public constructor(private readonly repository: TravelPlanVisitRepository) {}
 
+  @UseCaseErrorTranslation(TravelPlanVisitListUseCaseError.from)
   public async execute(planId: TravelPlanId): Promise<readonly TravelPlanVisit[]> {
-    try {
-      return await this.repository.list(planId)
-    }
-    catch (error) {
-      throw TravelPlanVisitListUseCaseError.from(error)
-    }
+    return await this.repository.list(planId)
   }
 }
 

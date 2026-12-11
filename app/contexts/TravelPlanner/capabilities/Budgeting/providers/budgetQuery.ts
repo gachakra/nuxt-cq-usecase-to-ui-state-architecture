@@ -8,15 +8,15 @@ import { createHttpApiClient } from '~/support/Http/createHttpApiClient'
 const key: InjectionKey<BudgetQuery> = Symbol('BudgetQuery')
 
 /**
- * Request / current Nuxt app ごとの infrastructure-backed dependency を登録する。
+ * Request / current Nuxt app ごとの infrastructure-backed Port を登録する。
  * UseCase instance 自体は共有しない。
  */
 export function registerBudgetQuery(
     app: App,
     _config: PublicRuntimeConfig,
-    dependency: BudgetQuery = new BudgetHttpApi(createHttpApiClient())
+    budgetQuery: BudgetQuery = new BudgetHttpApi(createHttpApiClient())
 ): void {
-  app.provide(key, dependency)
+  app.provide(key, budgetQuery)
 }
 
 /**
@@ -24,9 +24,9 @@ export function registerBudgetQuery(
  */
 export function useBudgetQuery(): BudgetQuery {
 
-  const dependency = inject(key)
-  if (dependency === undefined) {
+  const budgetQuery = inject(key)
+  if (budgetQuery === undefined) {
     throw new Error('BudgetQuery is not provided.')
   }
-  return dependency
+  return budgetQuery
 }

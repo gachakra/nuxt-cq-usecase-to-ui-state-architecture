@@ -1,3 +1,4 @@
+import { RepositoryErrorTranslation } from '~/framework/error/RepositoryErrorTranslation'
 import type { CostEstimateRepository } from '../../domain/repositories/CostEstimateRepository'
 import type { CostEstimate } from '../../domain/entities/CostEstimate'
 import type { CostEstimateInput } from '../../domain/CostEstimateInput'
@@ -16,67 +17,67 @@ import { HttpMethod } from '~/support/Http/HttpMethod'
  */
 export class CostEstimateHttpApi implements CostEstimateRepository {
 
-  public constructor(private readonly client: HttpApiClient) {}
+  public constructor(private readonly apiClient: HttpApiClient) {}
 
+  @RepositoryErrorTranslation(CostEstimateRepositoryError.from)
   public async list(planId: TravelPlanId): Promise<readonly CostEstimate[]> {
-    try {
-      const response = await this.client.request(`/api/travel-plans/${encodeURIComponent(planId)}/cost-estimates`, {
-        method:         HttpMethod.Get,
-        responseSchema: CostEstimateResponseSchema.array(),
-      })
-      const estimates = response.map(CostEstimateMapper.toDomain)
-      if (estimates.some(estimate => estimate.planId !== planId)) {
-        throw new DomainInvariantError('inconsistent-estimate-response', 'Response belongs to a different plan.')
-      }
-      return estimates
+
+    const response = await this.apiClient.request(`/api/travel-plans/${encodeURIComponent(planId)}/cost-estimates`, {
+      method:         HttpMethod.Get,
+      responseSchema: CostEstimateResponseSchema.array(),
+    })
+    const estimates = response.map(CostEstimateMapper.toDomain)
+
+    if (estimates.some(estimate => estimate.planId !== planId)) {
+      throw new DomainInvariantError('inconsistent-estimate-response', 'Response belongs to a different plan.')
     }
-    catch (error) { throw CostEstimateRepositoryError.from(error) }
+    return estimates
   }
 
+  @RepositoryErrorTranslation(CostEstimateRepositoryError.from)
   public async create(input: CostEstimateInput): Promise<CostEstimate> {
-    try {
-      const response = await this.client.request(`/api/travel-plans/${encodeURIComponent(input.planId)}/cost-estimates`, {
-        method:         HttpMethod.Post,
-        body:           CostEstimateMapper.toCreateRequest(input),
-        requestSchema:  CostEstimateCreateRequestSchema,
-        responseSchema: CostEstimateResponseSchema,
-      })
 
-      const estimate = CostEstimateMapper.toDomain(response)
+    const response = await this.apiClient.request(
+        `/api/travel-plans/${encodeURIComponent(input.planId)}/cost-estimates`, {
+          method:         HttpMethod.Post,
+          body:           CostEstimateMapper.toCreateRequest(input),
+          requestSchema:  CostEstimateCreateRequestSchema,
+          responseSchema: CostEstimateResponseSchema,
+        })
 
-      if (estimate.planId !== input.planId) {
-        throw new DomainInvariantError('inconsistent-estimate-response', 'Created response belongs to a different plan.')
-      }
-      return estimate
+    const estimate = CostEstimateMapper.toDomain(response)
+
+    if (estimate.planId !== input.planId) {
+      throw new DomainInvariantError('inconsistent-estimate-response', 'Created response belongs to a different plan.')
     }
-    catch (error) { throw CostEstimateRepositoryError.from(error) }
+    return estimate
   }
 
+  @RepositoryErrorTranslation(CostEstimateRepositoryError.from)
   public async update(id: CostEstimateId, changes: CostEstimateChanges): Promise<CostEstimate> {
-    try {
-      const response = await this.client.request(`/api/cost-estimates/${encodeURIComponent(id)}`, {
-        method:         HttpMethod.Patch,
-        body:           CostEstimateMapper.toUpdateRequest(changes),
-        requestSchema:  CostEstimateUpdateRequestSchema,
-        responseSchema: CostEstimateResponseSchema,
-      })
-      const estimate = CostEstimateMapper.toDomain(response)
 
-      if (estimate.id !== id) {
-        throw new DomainInvariantError('inconsistent-estimate-response', 'Updated response belongs to a different estimate.')
-      }
-      return estimate
+    const response = await this.apiClient.request(
+        `/api/cost-estimates/${encodeURIComponent(id)}`, {
+          method:         HttpMethod.Patch,
+          body:           CostEstimateMapper.toUpdateRequest(changes),
+          requestSchema:  CostEstimateUpdateRequestSchema,
+          responseSchema: CostEstimateResponseSchema,
+        })
+
+    const estimate = CostEstimateMapper.toDomain(response)
+
+    if (estimate.id !== id) {
+      throw new DomainInvariantError('inconsistent-estimate-response', 'Updated response belongs to a different estimate.')
     }
-    catch (error) { throw CostEstimateRepositoryError.from(error) }
+    return estimate
   }
 
+  @RepositoryErrorTranslation(CostEstimateRepositoryError.from)
   public async remove(id: CostEstimateId): Promise<void> {
-    try {
-      await this.client.request(
-          `/api/cost-estimates/${encodeURIComponent(id)}`,
-          { method: HttpMethod.Delete }
-      )
-    }
-    catch (error) { throw CostEstimateRepositoryError.from(error) }
+
+    await this.apiClient.request(
+        `/api/cost-estimates/${encodeURIComponent(id)}`,
+        { method: HttpMethod.Delete }
+    )
   }
 }

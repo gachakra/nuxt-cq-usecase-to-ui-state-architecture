@@ -200,7 +200,6 @@ interface TravelPlanVisit {
 }
 type TravelPlan = TravelPlanContent & {
   readonly id: TravelPlanId
-  readonly status: TravelPlanStatus
   readonly visits: readonly TravelPlanVisit[]
 }
 interface TravelPlanInput {
@@ -215,11 +214,12 @@ interface TravelPlanUpdateInput {
 
 - Place Kernel は固定9エリアの Region と、所在地の `regionId` を持つ Spot（`Place`）を所有する。Destination は選択順の1〜9件の重複しない Region ID、Visit は Spot ID。Destination による Spot の絞り込みは保存条件にしない。
 - `TravelPlanContent` は6基本情報を維持。`TravelPlan` が一つのプランの全訪問予定を所有。`TravelPlanVisit` を独立 Aggregate / Capability としない。PR #66 の identity は Server 発行 UUID v7 の `TravelPlanVisitId`。同一 Plan の重複 Place 禁止は維持し、重複 Visit ID も拒否する。
+- 出発日は必須、帰着日は未定で登録・編集できる。Domain / Application は必須キーの `endDate: string | undefined`、HTTP / Store は必須キーの `end_date: string | null` を使用する。予定期間の状態は TravelPlan の Temporal Concept が明示された基準日から導出し、保存済みの属性として保持しない。
 - `TravelPlan.create(values: TravelPlan)` が各 Visit の親 ID 一致と、現 identity に限る同一 Place 重複禁止を検査して defensive copy。重複禁止は複数回訪問を将来永久禁止する規則ではない。raw title は UseCase 側で `TravelPlanTitle.parse(input.title)` を呼び出せる。
 - Create Input は `placeIdsToVisit`、Update Input は `visits` を持つ。Create 時に Plan / Visit ID は不要。Create UI でも Visit を選べる。Create / Edit は **各一 Command・HTTP Request・Server-side 一保存単位**。全体 Update は Visit の置換後全リストを送り、空配列は全削除。既存 Visit は明示 ID で保持し、削除 ID の復活・別 Plan / Place への転用・Place からの暗黙照合は禁止する。title-only PATCH の意味は維持する。
 - Detail の Visit Add / Remove は個別 Command / POST / VisitId を指定する DELETE で即時反映する。個別保存が可能なことは別 Aggregate という意味ではない。Client の Content PUT + Visit API 連続送信を「一括保存」にしない。
 - Server は基本情報・全 Place を確定前に検証して、二つの Store があっても部分保存を起こさない。現行 Visit 重複 POST 409、全体 Create / PUT の重複 input 422、その他404等、raw path guard と Error cause を整合させる。
-- `app/contexts/TravelPlanner/shared/errors/DomainInvariantError.ts` を Context 共有 `AppError` 派生として実験導入し、`kernel/TravelPlan/domain/errors/TravelPlanInvariantError.ts` が固有 code と固定診断 message を所有。`TravelPlan.ts` は違反を判断し、UseCaseError は Concrete Domain Error を分類する。`shared/errors/RepositoryError.ts` は Repository Error に共通の cause / trace 継承だけを担い、各具体 RepositoryError の `from()` を共通化しない。Domain で invariant を判定し、Concrete UseCaseError で意味変換。`AppError / UseCaseError / UiError` は CQ Execution の一貫した Error Handling Framework に留める。
+- `app/contexts/TravelPlanner/shared/errors/DomainInvariantError.ts` を Context 共有 `AppError` 派生として実験導入し、`kernel/TravelPlan/domain/errors/TravelPlanInvariantError.ts` が固有 code と固定診断 message を所有。`TravelPlan.ts` は違反を判断し、UseCaseError は Concrete Domain Error を分類する。`framework/error/RepositoryError.ts` はRepository Errorに共通のcause / trace継承と型契約だけを担い、各具体RepositoryErrorの `from()` を共通化しない。Domain で invariant を判定し、Concrete UseCaseError で意味変換。`AppError / UseCaseError / RepositoryError / UiError` はCQ Executionの一貫したError Handling Frameworkに留める。
 - Query / Execution State を別 Ref へ二重保持せず、Create / Edit の未保存入力は Form として保持。Plan Output に visits を含め、Find / List / 個別 Visit Query の refresh / stale state と Reviewer の遅延 Visit 操作 → Save / navigation 競合を回帰テスト。
 
 Source of Truth: `docs/architecture/02-contexts-and-domain.md` / `05-transport-and-api-boundary.md`。PR #44 の実装履歴は `docs/plans/place-vertical-slice.md` を参照し、VisitId 導入前の入力・削除 identity を現行契約と混同しない。新たな Kernel 間依存や PR #43 Proposal の全面採用を無断で行わない。
@@ -577,7 +577,7 @@ Generic `Repository<Entity, Id>` 等へ Domain semantics を押し込めない�
 
 現在の `TravelPlanChanges` は `Partial<Omit<TravelPlan, 'id'>>` として、ID 以外の変更候補の値型を表す。
 適用 operation / 変更権限 / runtime validation / 省略・undefined の適用方法は利用側の契約であり、この型だけでは保証しない。
-status を含むため、Repository の Content 更新や HTTP PATCH の入力へ直接流用しない。
+全置換と部分変更の適用規則を持たないため、Repository の Content 更新や HTTP PATCH の入力へ直接流用しない。
 本番の具体的な用途がない Domain の汎用部分更新 operation は、参考例だけのために先回りで追加しない。
 
 TravelPlan Repository は Create と既存 Content 全体の Update を分離する。
@@ -687,6 +687,7 @@ Application-defined Error は Domain / Application / Context Infrastructure 等�
 Error
 └─ AppError
    ├─ UseCaseError
+   ├─ RepositoryError
    ├─ UiError
    └─ Concrete Application-defined Error
 ```
@@ -701,11 +702,11 @@ Error
 
 Concrete Domain / Infrastructure / UseCase Error は意味を所有する Context 側に置く。
 
-UseCase は lower-level Error を catch して Boundary を越える。
+UseCase は lower-level Error を catch して Boundary を越える。単純な Error 変換のみの catch は、具体的な `from(error)` を指定した `@UseCaseErrorTranslation(...)` に原則委譲する。HTTP Repository adapter は `@RepositoryErrorTranslation(...)`、独立した Application Read Port adapter は `@ReadPortErrorTranslation(...)` を利用する。`BudgetHttpApi` の `find` / `setLimit` と `findOverview` のように、同一 adapter class でも実現する Port ごとに区別する。標準 TypeScript Method Decorator は同期 throw・通常の async Promise rejection の変換だけを担い、recovery / cleanup / 部分的な捕捉範囲が必要な場合は明示的 try-catch を維持する。
 
 Generic な `toUseCaseError(error)` に Application semantics を集約しない。
 
-Concrete UseCaseError が lower-level Error を解釈し、必要に応じて `static from(...)` を持つ。
+Concrete UseCaseError が lower-level Error を解釈し、必要に応じて `static from(...)` を持つ。基底の `UseCaseError` / `RepositoryError` / `ReadPortError` はそれぞれ private declare の nominal brand を持ち、`@UseCaseErrorTranslation` / `@RepositoryErrorTranslation` / `@ReadPortErrorTranslation` に渡す Converter の型を区別する。共通の内部 `ErrorTranslation` は戻り値を `AppError` に制限し、具体的なError Meaningやcause chainを組み立てない。Concrete Errorは従来のContext所有を維持する。
 
 UseCase Error は原則として `usecases/errors/` に置く。
 

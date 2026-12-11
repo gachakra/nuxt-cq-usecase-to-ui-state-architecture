@@ -6,7 +6,7 @@
 
 ## 1. 背景
 
-PR #115 の帰着日任意化では、Domain / Application の startDate は string、endDate は必須キー string | undefined、Form は空文字、HTTP / Store は必須 nullable end_date として実装した。TemporalStatus の分類は時刻を持たない予定日と、呼び出し側が選ぶ基準日から導出する。東京暦日の選択は UI 側、実際の旅行の進行は別 Concept である。#115 は本記録時点で未 Merge のため、着手時に最新 main と正式契約を確認する。
+PR #115 の帰着日任意化では、Domain / Application の startDate は string、endDate は必須キー string | undefined、Form は空文字、HTTP / Store は必須 nullable end_date として実装した。TemporalStatus の分類は時刻を持たない予定日と、呼び出し側が選ぶ基準日から導出する。東京暦日の選択は UI 側、実際の旅行の進行は別 Concept である。#115 は Merge 済み。日付型・Temporal・Compiler Option の採用は未決のまま。着手時に最新 main と正式契約を確認する。
 
 既存 DateTimes.isValidYmd は Gregorian calendar の実在日、0001–9999 年、固定幅、閏年を検証する。TravelPlanTitle / TravelPlanId は既に branded string と companion operation を利用している。一般的な string だけでは、検証済み暦日と未検証の入力文字列、時点、任意の日付表記を区別できない。
 

@@ -8,15 +8,15 @@ import { createHttpApiClient } from '~/support/Http/createHttpApiClient'
 const key: InjectionKey<BudgetSettingRepository> = Symbol('BudgetSettingRepository')
 
 /**
- * Request / current Nuxt app ごとの infrastructure-backed dependency を登録する。
+ * Request / current Nuxt app ごとの infrastructure-backed Port を登録する。
  * UseCase instance 自体は共有しない。
  */
 export function registerBudgetSettingRepository(
     app: App,
     _config: PublicRuntimeConfig,
-    dependency: BudgetSettingRepository = new BudgetHttpApi(createHttpApiClient())
+    repository: BudgetSettingRepository = new BudgetHttpApi(createHttpApiClient())
 ): void {
-  app.provide(key, dependency)
+  app.provide(key, repository)
 }
 
 /**
@@ -24,9 +24,9 @@ export function registerBudgetSettingRepository(
  */
 export function useBudgetSettingRepository(): BudgetSettingRepository {
 
-  const dependency = inject(key)
-  if (dependency === undefined) {
+  const repository = inject(key)
+  if (repository === undefined) {
     throw new Error('BudgetSettingRepository is not provided.')
   }
-  return dependency
+  return repository
 }

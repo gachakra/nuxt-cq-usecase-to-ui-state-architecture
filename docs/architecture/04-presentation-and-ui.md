@@ -27,6 +27,12 @@ Home は `index.vue` の自動生成 route name `index` を利用する。Home �
 Route Name は Navigation identity、QueryExecution key は Query cache / state ownership の identity であり、
 Page と Query を 1:1 に対応させたり、同じ定数集合へ統合したりしない。
 
+`app/ui/layouts/default.vue` は Michi #nuxt の Sticky Header、共通 Navigation、main、Footer を所有する。
+Header は左の Brand Group（Brand Link と補助ラベル）と右の Navigation に分かれ、狭幅では Navigation が次の行へ回る。
+現在地は named route から導出し、リンク先と同じ Page は `aria-current="page"`、旅行プラン配下での一覧 Link は
+`aria-current="location"` を使う。Header の操作計測は各 Navigation Link の既存の行き先と対応する。
+Layout はブラウザで Header 高さを計測し、読み込み表示、Toast の表示位置、文書のスクロール余白が同じ高さを参照する。
+
 ## Presentation ownership（プレゼンテーションの責務）
 
 責務が実際に存在する場合、次の 用途に基づくディレクトリ を使用できる。
@@ -74,7 +80,7 @@ UserEditForm
 UserEditOverview
 UserListItem
 UserSearchResult
-TravelPlanStatusOption
+RegionOption
 ```
 
 `XxxForm` は ViewModel の一種であり `presentation/view-models/` を 標準配置 とする。Form 専用の 包括的な `forms/` ディレクトリ を作らない。
@@ -178,14 +184,46 @@ Repository / HTTP
 UseCase orchestration
 ```
 
+### TravelPlanStartForm と共有 State（PR #110）
+
+TravelPlan の `presentation/view-models/TravelPlanStartForm.ts` は Home で作成を始めるための未確定入力を表す。pure な companion の `new()` で空の地域配列を生成する。保持方法や Navigation を ViewModel に組み込まない。
+
+`presentation/states/useTravelPlanStartFormState.ts` は、同じ Nuxt App instance 内の Home / Create が共有する、この Form 固有の State identity を提供する。通常の Form adapter を `states/` へ移す例ではない。Home の Page instance を離れても選択を保持し、Create の作成成功を reset の契機とする独立した lifecycle があるため、この directory を使用する。
+
+- SSR request ごとに隔離し、初回 Hydration は SSR の値を引き継ぐ。同一 App 内の SPA 再訪では保持し、ブラウザのリロードでは空に初期化する。
+- Home は入力を編集する。Create は遷移時の URL を検証して別の Page-local Form を初期化し、以後の編集を Start Form に書き戻さない。
+- 作成の中止・失敗では Start Form を保持し、作成成功時に Create Page が `TravelPlanStartForm.new()` で reset する。永続 Storage や Home の URL との同期は行わない。
+- 実装には Nuxt の `useState` を使うが、App-wide Store ではない。共有 mechanism と意味上の State scope を区別する。Widget は Controlled Widget として caller の入力を扱い、共有 State の取得・reset や Route を知らない。
+
+| State の分類 | TravelPlanner での具体例 | Owner / lifetime |
+| --- | --- | --- |
+| ViewModel | TravelPlanStartForm | 入力の構造・初期値。保持方法を知らない |
+| Context Presentation State | useTravelPlanStartFormState | TravelPlan / current Nuxt App。作成成功時 reset |
+| Page-local Form State | TravelPlanContentForm の編集値 | Create / Edit の各 Page instance |
+| Page-local Navigation State | isMovingToCreatePage | Home から Create への遷移中だけ |
+| Component-local State | RegionSearch の検索文字列・Popup・Active Option | RegionSearch instance |
+| URL State | Create の region query | 初期入力を運ぶ Route 契約 |
+| Execution State | Home の preview Query、Create の作成 Command | 対応する Execution |
+| App-wide Store | AppShell 等（将来候補） | application 全体の共有 UI。今回未導入 |
+
+#### 設計の変遷と採用理由
+
+初期実装では Home の選択順を URL query に毎回反映し、履歴から Back 時に復元した。連続選択と CTA の競合に対応するため、非同期の `router.replace()`、一時的な `pendingSelection`、`changeDestinationRegions()`、`startPlan()` による完了待機・選択順の再照合が必要になった。Widget 統合により地域選択の重複は解消したが、Home に残る同期処理を改めて検討した。
+
+Home の選択値は画面を識別する URL State ではなく、Create へ進む前の入力 Form である。リロードで未確定入力を復元する要求はなく、むしろ初期化する。Page-local `ref` にすれば単純になるが、Create から Back した場合の復元を失う。CTA 時にだけ Home の履歴へ書く案でも URL が入力の保存先になる。KeepAlive は Form 以外の Page / Query lifecycle まで保持し、History State や sessionStorage は履歴・リロード時の意味が異なる。Pinia や新規 Store framework もこの規模では必要ない。
+
+そこで、ViewModel とその共有 lifetime を分離し、Context Presentation State として `useState` を選択した。URL は Create への初期値引き継ぎ時だけに使う。Home の URL 同期・一時 State・完了待機・再照合を削除でき、`moveToCreatePage()` は画面遷移に集中する。`isStartingPlan` は作成 Command と紛らわしいため、Page-local な `isMovingToCreatePage` とした。
+
+この経緯は実際の Vertical Slice から State concept が必要になった例であり、すべての Form に共有 State を追加したり、URL State を避けたりする一般規則ではない。
+
 ## Selectable options（選択肢表現）
 
 選択 UI 表現 自体は ViewModel。
 
 ```ts
-export type TravelPlanStatusOption = {
+export type RegionOption = {
   label: string
-  value: TravelPlanStatus
+  value: RegionId
 }
 ```
 
@@ -232,13 +270,17 @@ Validation から Form companion を呼び戻す cycle を作らない。これ�
 | Owner | TravelPlan Edit で所有する責務 |
 | --- | --- |
 | Support の `DateTimes.isValidYmd` | 指定形式の年月日の実在性。default は `YYYY-MM-DD`、対応形式は `YmdFormat` が列挙し、日付間の順序や Form の規則は知らない |
-| `TravelPlanContentFormValidation` | 日付の実在性を利用し、`startDate <= endDate` と他 field の Form content validity を判定する。入力は変更しない |
+| `TravelPlanContentFormValidation` | 出発日の実在性と、帰着日を指定した場合の実在性・`startDate <= endDate`、他 field の Form content validity を判定する。入力は変更しない |
 | `TravelPlanContentForm.orderDates` | 両日付が有効で逆順のときだけ、新しい Form を返す pure / non-mutating な入力表現の調整 |
 | Page | 両 date input の `change` 後に調整を実行する timing と、Execution lifecycle を含む `canEdit` / `canSave` |
 
 `orderDates` は Form 全体の validity を前提にせず、`fromPlan` / `isValid` / `toInput` から
 暗黙には呼ばない。具体的な入力・保存 policy と検証範囲は
 [TravelPlan Edit の検証済み例](planned/form-editing-lifecycle.md#current-travelplan-verified-example検証済みの実装例)を参照する。
+
+Create / Edit では「帰着日（任意）」を空欄のまま保存できる。Form は native date input 向けに空文字を保持し、Application Input に変換するとき `undefined` にする。一覧・詳細で取得済みの帰着日が未定なら「未定」と表示する。一覧 Card の `time` 要素は日付がある場合にだけ使う。詳細の未取得時は空表現を使う。
+
+一覧 Card と詳細の既存ラベル枠に、予定期間の分類を「今後」「期間中」「過去」で表示する。Home の候補抽出にも同じ [Temporal Concept](02-contexts-and-domain.md#travelplan-の帰着日と状態軸) を使う。
 
 ## Execution State and Presentation State（実行状態とプレゼンテーション状態）
 
@@ -309,9 +351,17 @@ read-only `errorMessage` API と将来の比較案は
 
 ### Region の選択と Plan Card の画像
 
-TOP の「プランを作成」で固定9 Region を検索・複数選択する。URL には選択した Region ID を順番に `region` query で保存して Create へ渡す。TOP の履歴を置換することで戻る操作でも選択を復元する。Create は初期化時の URL を読み、以後は Page ローカルの Form が編集値を所有する。検索の入力文字列や編集中のタイトルは URL に保存しない。直接開いた Create でも地域を選択できる。
+Home の「新しい旅をはじめる」カードでは、「次の旅はどこへ？」とラベルを付けた検索から固定9 Region を複数選択する。検索 Input、選択順の Chip、右端の「計画を始める」は一つの枠に収め、Chip と Input は幅に応じて折り返す。選択後は検索文字列を消して Input の Focus を維持し、Chip を削除した Region は候補に戻る。キーボードで削除した場合は残る隣接 Chip の削除ボタンへ、最後の Chip なら Input へ Focus を移す。
 
-選択順の地域名を「・」で連結し、「〜への旅」を初期タイトルとして設定する。ユーザーが編集したタイトルを地域変更で上書きしない。Edit は保存済み Destination を初期化に使用し、Visit は Destination の Region にかかわらず Spot から選択する。
+「計画を始める」は選択が空のときに無効となる。押下した時点の選択順で Region ID を `region` query に渡し、Create へ SPA 遷移する。Home の URL は変更しない。[TravelPlanStartForm の共有 State](#travelplanstartform-と共有-statepr-110) により SPA で Home に戻ると Chip を選択順で復元する。リロードまたは作成成功で選択を初期化し、中止・失敗では保持する。検索文字列と Popup は再訪時に初期状態に戻る。遷移中は CTA と選択操作を無効にし、同じ可否判定で再実行を抑止する。
+
+Create は初期化時の `region` query を検証し、選択順の地域名を「・」で連結した「〜への旅」を初期タイトルとして設定する。以後は Page ローカルの Form が編集値を所有し、直接開いた Create でも複数の地域を選択できる。検索の入力文字列や編集中のタイトルは URL に保存せず、ユーザーが編集したタイトルを地域変更で上書きしない。Edit は保存済み Destination を初期化に使用し、Visit は Destination の Region にかかわらず Spot から選択する。
+
+Home と Create / Edit の検索 Input は初期状態では空で、Focus・Click・入力で直下の Suggestion Popup を開く。入力が空なら選択可能な Region を Domain 順に列挙し、検索中は `RegionOption.matching()` で漢字・ひらがな・カタカナ・Region ID を照合する。Popup は最大高さで内部をスクロールし、周囲のコンテンツを押し下げない。候補が0件の場合と全件選択済みの場合は、それぞれの説明を表示する。
+
+Home / Create / Edit は [Controlled Widget の `DestinationRegionPicker`](10-ui-composition-units.md#destinationregionpickerpr-110) を使う。Home は Context Presentation State、Create / Edit は Page-local Form を入力の owner とし、Widget は追加・削除後の選択順を `update:modelValue` で通知する。Home は Inline layout と action slot に配置する CTA を使い、Create / Edit は Stacked layout で検索 Input の下に選択済み一覧を表示する。候補確定後の検索 Input への Focus 復帰は `RegionSearch`、Chip 削除後の Focus 復旧は Widget が所有する。
+
+Input は `combobox`、候補は `listbox` / `option` とし、`aria-expanded` / `aria-controls` / `aria-activedescendant` を Popup の状態と Keyboard Active Option に同期する。ArrowUp/Down で移動した候補は DOM 更新後に可視範囲へスクロールし、Input の Focus を維持する。Enter で Active Option を確定し、通常の Enter による親 Form の暗黙送信を抑止する。IME 変換中の Enter は確定に使わない。Pointer は通常の Click / Tap 完了時に限って確定し、押下・右クリック・長押し・ドラッグ・スクロール・キャンセルでは確定しない。Escape・Tab・外側 Pointer で閉じ、Tab の通常の Focus 移動は妨げない。Popup の開閉・検索入力・Keyboard Active Option は `RegionSearch` の局所状態とし、SSR / Hydration の初期 Popup は閉じた状態に統一する。Pointer の記録と Click 成立判定は `OptionPointerSelection` が担当する。
 
 Plan Card は取得済み Plan の Visit を登録順に確認し、割当済み Illustration を持つ最初の Spot を使う。割当がなければ `journey-landscape.svg` を表示する。割当は UI の `PlaceIllustration` が Place ID ごとに所有し、同じ画像を複数 Spot で共有できる。画像決定のための API 呼び出しは発生しない。
 
@@ -325,17 +375,26 @@ Execution.isPending → computed / template → LoadingOverlay.active
 Command completion → watchCommandExecution → setup で取得した Toast → library
 ```
 
-Loading の別 state を作らず、操作禁止にする UI 範囲に応じて表示範囲を選ぶ。
-Local / Full-screen / Skeleton 等は Page の UX policy で選ぶ。Home はプレビューの領域内に読み込み状態を表示する。
-Page 全体の操作を止める画面では、対象の取得・再取得・保存時の Pending を一つの Full-screen LoadingOverlay にまとめる。
+Execution の Pending を参照し、操作を止める UI 範囲に応じて一つの LoadingOverlay の表示範囲を選ぶ。
+Home はプレビューのカード・空表示・取得失敗と Retry を `local` の対象 slot に入れる。見出し、地域入力、新規作成導線、
+全一覧 Link、ページのスクロールは利用できる。結果の Live Region は slot の外に常設し、取得中と失敗中は空にする。
+成功時は空、対象なし、または表示件数を通知し、可視の空メッセージは読み上げを重複させない。
+Plan List、Place List、Detail、Create、Edit、Budget の単独の取得・再取得では
+Header 下端から viewport 下端を全幅で覆い、Header と Toast は引き続き操作できる。
+保存・変更の modal を単独の取得表示より優先する。Detail / Budget は成功後の必須再取得、Create / Edit は保存後の
+遷移処理が終わるまで modal を維持する。Page / PageModel がその後続処理の範囲を所有する。
 `initial: 'server'` の通常 SSR は取得完了後に HTML を返すため、直接アクセス時の
 **最初の HTML の到着前**には Page 内 LoadingOverlay は描画できない。
 SPA Navigation や refresh の Pending 表示とは分けて判断する。
 SSR・SPA Navigation・`lazy`・`await` の詳細は
 [CQ UseCases and Execution](03-cq-usecases-and-execution.md#ssr-spa-navigation-and-lazy初回描画と遷移) に記載する。
-`LoadingOverlay.vue` は default slot の対象領域を `inert` にする。Local は領域外を操作可能に保ち、
-Full-screen は browser の native modal dialog で pointer / keyboard / focus を全体で抑止する。
-`role="status"` と label を提供し、Tab / Escape を抑止、document scroll を CSS で lock する。
+`LoadingOverlay.vue` は default slot の対象領域を `inert` にし、`role="status"` と label を提供する。
+`local` は薄いベールを slot に重ね、カードがない初回取得でも表示に必要な高さを確保する。
+`below-header` は濃いベールを Layout が提供する Header 高さに追従させ、document のスクロールを止める。
+読み込み中に利用者が Header 等へ移した Focus を解除時にも維持する。
+`full-screen` は browser の native modal dialog で pointer / keyboard / focus を全体で抑止する。
+`closedby="none"` と Tab / Escape の抑止で、処理中のブラウザ操作による解除を防ぐ。
+Document scroll は CSS で lock する。
 inactive / unmount で UI blocking を解除する。Operation の cancel / ordering / 多重実行は所有せず、
 既存の handler guard / `canSave` / Button `busy` を維持する。
 
@@ -375,15 +434,18 @@ cleanup 登録を伴う。`Toast.use()` は登録済み API の取得に留め�
 | 設定 | 現在の方針 / library option |
 | --- | --- |
 | Close | `closeButton: true`、success / error とも本文 click でも閉じる (`closeOnClick: true`) |
+| 表示位置 | Sticky Header 下端に追従する固定レイヤー。Desktop は右上、480px 以下では全幅で、通知の出現や消滅は本文の配置に影響しない |
 | 標準の時間 | success は2500ms、error は `false` で明示的に閉じる |
 | 通知ごとの時間 | `false` または正の有限値（ms）で上書き可能。0以下 / 非有限値は自動消去しない |
 | Hover | `pauseOnHover: true` / `pauseOnFocusLoss: true`、Hover / window focus loss 中は CSS timer を停止する |
 | 件数 | `multiple: true`、`limit` を指定しない。全件を表示対象とし、件数による待機・押し出しは行わない |
 | 並び順 | `newestOnTop: true`、新しい通知を上へ追加する |
-| 表示領域 | viewport 内に収まる高さと縦スクロール。古い通知も直接閲覧・個別 Close できる |
+| 表示領域 | 短い viewport に合わせて余白を縮め、残りの高さを通知領域として縦スクロールする。Close は44px以上で、古い通知も閲覧・個別 Close できる |
 | 通知単位 | 文言由来の固定 `toastId` や独自の重複排除を使わず、library が発生ごとの identity を生成する |
 | 内容 | `dangerouslyHTMLString: false`、Error は `UiError.userMessage` だけを渡す |
 | Lifetime | `clearOnUrlChange: false`、SPA navigation をまたぐ。full browser reload で復元しない |
+
+Close に Focus がある間に通知領域の寸法が変わった場合は、通知領域内のスクロールだけを調整して Close を表示範囲に保つ。
 
 同じ成功 message でも、2 回送信して成功したら 2 件通知する。それぞれの通知が独立した timer / Close を持つ。
 表示件数の制限、独自の重複排除・件数管理・通知の押し出し処理は設けない。

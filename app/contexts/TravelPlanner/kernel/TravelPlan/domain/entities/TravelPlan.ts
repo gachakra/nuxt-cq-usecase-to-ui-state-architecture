@@ -1,6 +1,5 @@
 import type { TravelPlanWithPlaces } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlanWithPlaces'
 import type { TravelPlanContent } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/TravelPlanContent'
-import type { TravelPlanStatus } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/enums/TravelPlanStatus'
 import type { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
 import type { TravelPlanVisit } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/TravelPlanVisit'
 import { RegionId } from '~/contexts/TravelPlanner/kernel/Place/domain/ids/RegionId'
@@ -9,11 +8,10 @@ import { TravelPlanInvariantError, TravelPlanInvariantErrorCode } from '~/contex
 
 /**
  * TravelPlanner Context で共有する、成立済み旅行プランの canonical representation。
- * 6基本項目の Content、必須の identity / status、Visit を持つ。HTTP DTO / Form とは別の意味を所有する。
+ * 6基本項目の Content、必須の identity、Visit を持つ。帰着日が未定でも成立する。
  */
 export type TravelPlan = TravelPlanContent & {
   readonly id:     TravelPlanId
-  readonly status: TravelPlanStatus
   readonly visits: readonly TravelPlanVisit[]
 }
 

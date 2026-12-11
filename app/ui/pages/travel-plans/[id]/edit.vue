@@ -10,7 +10,6 @@ import { useTravelPlanFindUseCase } from '~/contexts/TravelPlanner/kernel/Travel
 import { useTravelPlanUpdateUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanUpdateUseCase'
 import { createCommandExecution } from '~/framework/cq-execution/command/createCommandExecution'
 import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
-import DestinationRegionPicker from '~/ui/components/DestinationRegionPicker.vue'
 import Button from '~/ui/parts/Button.vue'
 import { ButtonVariant } from '~/ui/parts/ButtonVariant'
 import LoadingOverlay from '~/ui/parts/LoadingOverlay.vue'
@@ -20,6 +19,8 @@ import { Toast } from '~/ui/support/feedback/Toast'
 import { isKeyboardClick } from '~/ui/support/interaction/isKeyboardClick'
 import { useKeyboardRetryFocus } from '~/ui/support/interaction/useKeyboardRetryFocus'
 import { RouteName } from '~/ui/support/navigation/RouteName'
+import DestinationRegionPicker from '~/ui/widgets/DestinationRegionPicker/DestinationRegionPicker.vue'
+import { RegionPickerLayout } from '~/ui/widgets/DestinationRegionPicker/RegionPickerLayout'
 import TravelPlanVisitInput from '~/ui/components/TravelPlanVisitInput.vue'
 
 
@@ -31,7 +32,7 @@ definePageMeta({
   validate: route => TravelPlanId.isValid(route.params.id),
 })
 
-useHead({ title: '旅行プランを編集 — Michi' })
+useHead({ title: '旅行プランを編集' })
 
 
 /* ===== Inputs ===== */
@@ -74,12 +75,14 @@ const planForInitialization = planFindQuery.data.value
 const form = ref(TravelPlanContentForm.fromPlan(planForInitialization))
 let formInitialized = planForInitialization !== undefined
 
+// 保存後の Navigation は Page が所有し、完了までは Header を含めて操作を止める。
+const isNavigatingAfterSave = ref(false)
 const isFetching = computed(() => planFindQuery.isPending.value)
-const isSaving = computed(() => planUpdateCommand.isPending.value)
+const isSaving = computed(() => planUpdateCommand.isPending.value || isNavigatingAfterSave.value)
 const isBusy = computed(() => isFetching.value || isSaving.value)
 
 const loadingLabel = useLoadingLabel({
-  TravelPlanSave:  [planUpdateCommand.isPending],
+  TravelPlanSave:  [isSaving],
   TravelPlanFetch: [planFindQuery.isPending],
   PlaceFetch:      [placeListQuery.isPending],
 })
@@ -161,15 +164,20 @@ planFindQuery.watch({
 })
 
 planUpdateCommand.watch({
-  onSuccess() {
+  async onSuccess() {
     toast.success('保存しました。')
 
     if (import.meta.server) {
       return
     }
 
-    // 保存後は詳細へ戻る。遷移完了までは Command の success state で再送を抑止する。
-    void navigateTo({ name: RouteName.TravelPlanDetail, params: { id: planId } })
+    isNavigatingAfterSave.value = true
+    try {
+      await navigateTo({ name: RouteName.TravelPlanDetail, params: { id: planId } })
+    }
+    finally {
+      isNavigatingAfterSave.value = false
+    }
   },
   onFailure(error) {
     if (import.meta.client) {
@@ -285,7 +293,7 @@ async function removeHighlight(index: number, event: MouseEvent): Promise<void> 
   <LoadingOverlay
       ref="loadingOverlay"
       :active="isBusy || placeListQuery.isPending.value"
-      full-screen
+      :coverage="isSaving ? 'full-screen' : 'below-header'"
       :label="loadingLabel"
   >
     <div class="page edit-page">
@@ -310,7 +318,7 @@ async function removeHighlight(index: number, event: MouseEvent): Promise<void> 
              ref="planFailure"
              class="message message--error"
              role="alert">
-          <span>旅行プランの読み込みに失敗しました。</span>
+          <span>{{ planFindQuery.uiErrorMessage.value ?? '旅行プランの読み込みに失敗しました。' }}</span>
           <Button
               :disabled="!canRetryPlan"
               @click="retryPlan($event)">
@@ -335,6 +343,7 @@ async function removeHighlight(index: number, event: MouseEvent): Promise<void> 
 
             <DestinationRegionPicker
                 id="edit-destination"
+                :layout="RegionPickerLayout.Stacked"
                 v-model="form.destinationRegionIds"
                 :disabled="!canEdit"
             />
@@ -349,11 +358,10 @@ async function removeHighlight(index: number, event: MouseEvent): Promise<void> 
                        @change="orderDates">
               </div>
               <div class="field">
-                <label for="edit-end-date">帰着日</label>
+                <label for="edit-end-date">帰着日（任意）</label>
                 <input id="edit-end-date"
                        v-model="form.endDate"
                        type="date"
-                       required
                        @change="orderDates">
               </div>
             </div>
@@ -400,7 +408,7 @@ async function removeHighlight(index: number, event: MouseEvent): Promise<void> 
              ref="placesFailure"
              class="message message--error"
              role="alert">
-          <span>場所の一覧を読み込めませんでした。入力を保持したまま再試行できます。</span>
+          <span>{{ placeListQuery.uiErrorMessage.value ?? '場所の一覧を読み込めませんでした。' }}入力を保持したまま再試行できます。</span>
           <Button
               :disabled="!canRetryPlaces"
               @click="retryPlaces($event)">場所をもう一度読み込む</Button>

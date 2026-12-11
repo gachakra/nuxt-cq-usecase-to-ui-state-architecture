@@ -16,7 +16,7 @@ import { Toast } from '~/ui/support/feedback/Toast'
 /* ===== Meta ===== */
 
 definePageMeta({ name: 'place-list' })
-useHead({ title: '場所の一覧 — Michi' })
+useHead({ title: '場所の一覧' })
 
 
 /* ===== Dependencies ===== */
@@ -75,13 +75,13 @@ async function refreshPlaces(): Promise<void> {
 </script>
 
 <template>
-  <div class="page place-page">
-    <LoadingOverlay :active="isPending" full-screen :label="LoadingLabel.PlaceFetch"/>
-    <section
-        class="workspace"
-        aria-labelledby="place-list-title"
-        :aria-busy="isPending"
-    >
+  <LoadingOverlay
+      class="page place-page"
+      :active="isPending"
+      coverage="below-header"
+      :label="LoadingLabel.PlaceFetch"
+  >
+    <section class="workspace" aria-labelledby="place-list-title">
       <header class="place-heading">
         <div>
           <p class="kicker">PLACES TO VISIT</p>
@@ -99,7 +99,7 @@ async function refreshPlaces(): Promise<void> {
            class="message message--error"
            role="alert"
       >
-        <span>場所の一覧を読み込めませんでした。右上の更新ボタンから再試行できます。</span>
+        <span>{{ listQuery.uiErrorMessage.value ?? '場所の一覧を読み込めませんでした。' }}右上の更新ボタンから再試行できます。</span>
       </div>
       <div v-if="isEmpty" class="place-empty">
         <h2>表示できる場所はありません</h2>
@@ -124,7 +124,7 @@ async function refreshPlaces(): Promise<void> {
         </li>
       </ul>
     </section>
-  </div>
+  </LoadingOverlay>
 </template>
 
 <style scoped>

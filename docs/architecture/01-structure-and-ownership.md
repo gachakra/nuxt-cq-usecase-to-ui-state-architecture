@@ -128,13 +128,15 @@ DateTimes.formatYmd(value, formatter)
 → Formatter の暦・数字体系を確認し、指定timezoneでの年月日を YYYY-MM-DD に組み立てる
 
 TravelPlanDetailOverview の startDateLabel / endDateLabel
-→ 詳細画面向けに YYYY-MM-DD の表示を選ぶ責務は Presentation が所有する
+→ 詳細画面向けに YYYY-MM-DD と帰着日未定の表示を選ぶ責務は Presentation が所有する
 ```
 
 年月日用の UTC Date は計算・表示のための表現であり、地域における実際の開始時刻を定義しない。
 `DateTimes` の1日分の milliseconds 定数は UTC 暦日計算の内部に閉じ、地域の local day が常に24時間であるとは扱わない。
-`app/ui/support/formatters/UtcMonthDayFormatter.ts` は `ja-JP` の月日表示と UTC を固定する UI 共通の Formatter。UTC は UTC 00:00 の Date 表現から元の暦日をずらさず表示するためであり、旅行の時刻基準を定めない。
-`app/ui/support/formatters/TokyoYmdFormatter.ts` は `ja-JP`・Gregorian / latn・`Asia/Tokyo` を固定し、Home の基準日（日本時間の今日）を得るために使う。
+`app/ui/support/` の Formatter は表示対象の Concept を第一階層とし、`date/formatters/` と `currency/formatters/` に配置する。
+`UtcMonthDayFormatter` は `ja-JP` の月日表示と UTC を固定する。UTC は UTC 00:00 の Date 表現から元の暦日をずらさず表示するためであり、旅行の時刻基準を定めない。
+`TokyoYmdFormatter` は `ja-JP`・Gregorian / latn・`Asia/Tokyo` を固定し、Home・Plan 一覧・詳細の基準日を得るために使う。
+`CurrencyFormatter.format(amount: number): string` は UI の通貨表示契約。内部で `JpyCurrencyFormatter` を参照し、現行の JPY 表示方針を適用する。Context の Money と Currency の意味はその Domain が所有する。
 表示・地域の方針は UI Support が所有し、`DateTimes.formatYmd` が暦日を組み立てる。汎用の日付計算・形式検証は `app/support/DateTime/` が所有する。
 
 **Support 化を複数箇所での利用まで待つ必要はないが、初回から必ず抽出する義務もない。**

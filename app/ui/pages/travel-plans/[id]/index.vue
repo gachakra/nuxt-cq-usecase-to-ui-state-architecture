@@ -11,6 +11,7 @@ import { RouteName } from '~/ui/support/navigation/RouteName'
 import { useTravelPlanDetailPageModel } from '~/ui/pages/travel-plans/[id]/useTravelPlanDetailPageModel'
 import LoadingOverlay from '~/ui/parts/LoadingOverlay.vue'
 import RefreshButton from '~/ui/parts/RefreshButton.vue'
+import { useTodayYmd } from '~/ui/support/date/useTodayYmd'
 
 /**
  * Route parameter が変わった場合も、新しい ID の Query を持つ Page instance を構築する。
@@ -22,12 +23,13 @@ definePageMeta({
   validate: route => TravelPlanId.isValid(route.params.id),
 })
 
-useHead({ title: '旅行プラン詳細 — Michi' })
+useHead({ title: '旅行プラン詳細' })
 
 
 /* ===== Inputs ===== */
 
 const planId = TravelPlanId.parse(useRoute().params.id as string)
+const today = useTodayYmd()
 
 
 /* ===== Page Orchestration ===== */
@@ -39,6 +41,7 @@ const {
   availablePlacesToAdd,
 
   isTravelPlanDetailPending,
+  isVisitChangePending,
   loadingLabel,
 
   canAddVisits,
@@ -56,7 +59,7 @@ const {
 /* ===== View / Derived State ===== */
 
 const plan = computed(() => planQuery.data.value)
-const overview = computed(() => TravelPlanDetailOverview.from(planQuery.data.value))
+const overview = computed(() => TravelPlanDetailOverview.from(plan.value, today.value))
 
 
 /* ===== Recovery Focus ===== */
@@ -89,7 +92,7 @@ function focusPlanRecovery(): void {
         v-slot="{ interactionReleased, ownsReleasedModalFocus }"
         class="detail-page__content"
         :active="isTravelPlanDetailPending"
-        full-screen
+        :coverage="isVisitChangePending ? 'full-screen' : 'below-header'"
         :label="loadingLabel"
     >
       <section class="workspace" aria-labelledby="detail-page-title">
@@ -99,7 +102,7 @@ function focusPlanRecovery(): void {
             <h1 id="detail-page-title">旅行プラン詳細</h1>
           </div>
           <div class="detail-page__actions">
-            <!-- 再取得中も導線と幅を保つ。操作は全画面 modal の inert semantics で停止する。 -->
+            <!-- 再取得中も導線と幅を保つ。操作は Overlay の対象 slot で停止する。 -->
             <RouterLink
                 v-if="plan
                   && (planQuery.isSuccess.value || planQuery.isPending.value)
@@ -132,7 +135,7 @@ function focusPlanRecovery(): void {
         <div v-if="planQuery.isError.value"
              class="message message--error"
              role="alert">
-          <span>旅行プランの読み込みに失敗しました。表示を復旧するには右上の更新ボタンから再試行してください。</span>
+          <span>{{ planQuery.uiErrorMessage.value ?? '旅行プランの読み込みに失敗しました。' }}表示を復旧するには右上の更新ボタンから再試行してください。</span>
         </div>
 
         <TravelPlanDetails :overview="overview"/>

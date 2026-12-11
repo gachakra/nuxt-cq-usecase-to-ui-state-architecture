@@ -115,7 +115,7 @@ Create / Detail / Edit / List等のPageは、**目的 → 主要操作 → 関�
 
 Design Systemの導入を理由に、巨大なToken Set / Component Libraryや全画面の一括リデザインを先行させません。既存の良い表現は残し、複数画面で意味的に同じと確認できたものから小さく統一します。継続的な改善・検証は§11〜12に従います。
 
-#### TravelPlanner で適用した操作表現（PR #77 / #88）
+#### TravelPlanner で適用した操作表現（PR #77 / #88 / #116）
 
 アプリ全体の「ホーム／旅行プラン一覧／場所の一覧」は共通 Header に集約する。
 Detail 本文には同じ旅行プランの編集と見積・予算への Link を置く。
@@ -123,13 +123,16 @@ Budget はカードの見出し付近に「プラン詳細」を置き、現在�
 関連画面の Link は、見積・保存・更新などの実行操作と視覚的に区別する。
 通常の内部 Navigation ではラベルで行き先を示し、主要・補助操作の Link には必要に応じて
 控えめな枠付きの `ui-nav-link` を使う。
-新規プラン作成への Link にだけ装飾の「＋」を添える。Home の広い Create Link は既存の「＋」を一つ使う。
+新規プラン作成への Link にだけ装飾の「＋」を添える。Home の作成導線は地域選択枠の右端にある「計画を始める →」の CTA とし、従来の広い Create Link は置かない。
 見た目を Button に近づけても、HTML / Router semantics は Link を維持する。
 
 Create は「作成をやめる」、Edit は「編集をやめる」を、見出し付近と Form の終了地点に置く。
 終了地点では中止 Link の隣に Primary の作成・保存を置く。
 Create は一覧へ、Edit は同じ Plan ID の詳細へ移動する。未保存入力は送信せず Page からの離脱で破棄される。
-Pending 中は既存の LoadingOverlay が操作を止める。
+Michi #nuxt の Sticky Header は左にブランド、右に現在地を示す共通 Navigation を置き、狭幅で Navigation を次の行に回す。
+本文全体の読み込み中は Header と Toast を操作できる。Toast は Header 下端に追従する固定レイヤーに置く。
+保存・変更とその必須再取得・遷移は一つの全画面表示で保護する。
+Home はプレビューのデータ依存領域だけを覆い、新規作成の入口・全一覧への移動・スクロールを保つ。
 
 Budget の見積は一覧の対象行で編集する。最初の入力に Focus を移し、保存・取り消し後は同じ行の編集操作へ戻す。
 新規見積は一覧の上から追加する。編集中は追加の入力欄を閉じ、編集を一件ずつ進める。
@@ -253,7 +256,7 @@ flowchart TD
     E["Edit"]
     B["Budget"]
 
-    H -->|"地域を検索して選択"| C
+    H -->|"旅先を選択して「計画を始める」"| C
     H -->|"すべてのプランを見る"| L
     H -->|"プレビューのプランを開く"| D
     L -->|"新規作成"| C
@@ -267,7 +270,7 @@ flowchart TD
     E -->|"編集をやめる"| D
 ```
 
-TOP の作成区画で地域を複数選択し、Create の行き先と初期プラン名へ引き継ぎます。選択済みの地域は検索結果とは別に表示し、個別に解除できます。矢印は本文の Navigation と Command 成功時の遷移を示します。共通 Header、Retry、Detail 内の Visit 操作は省略しています。作成・保存成功時は Detail へ遷移します。作成・編集をやめる Link は未保存 Form を送信せず、Budget の「プラン詳細」は同じ Plan ID の Detail を開きます。
+Home は従来の Hero と白い「新しい旅をはじめる」カードを維持します。カード内の検索ラベルは「次の旅はどこへ？」です。選んだ地域の Chip と検索 Input は同じ枠で折り返し、右端の「計画を始める」は幅を保ちます。地域を1件以上選ぶと操作でき、押すと選択順の行き先と初期プラン名を引き継いで Create に進みます。SPA で Home に戻ると選択を復元します。リロードや作成成功後は初期化し、作成の中止・失敗では選択を保持します。Home の URL は変更しません。Create / Edit は従来の複数地域を選択・解除するフォームを使います。矢印は本文の Navigation と Command 成功時の遷移を示します。共通 Header、Retry、Detail 内の Visit 操作は省略しています。作成・保存成功時は Detail へ遷移します。作成・編集をやめる Link は未保存 Form を送信せず、Budget の「プラン詳細」は同じ Plan ID の Detail を開きます。
 
 この導線を起点に、Navigation / Page Header / Action Priority / Back・Cancel・Save / Responsive / Focus等を実画面で監査します。将来の改善でFlowを変更した場合は、対応する図・本文・[UI Audit Plan](docs/plans/travel-planner-design-system-ui-audit.md)の判断を同期します。
 

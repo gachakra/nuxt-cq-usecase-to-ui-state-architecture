@@ -1,3 +1,4 @@
+import { UseCaseErrorTranslation } from '~/framework/error/UseCaseErrorTranslation'
 import { TravelPlan } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/entities/TravelPlan'
 import type { TravelPlanRepository } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/repositories/TravelPlanRepository'
 import { TravelPlanTitle } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/value-objects/TravelPlanTitle'
@@ -19,26 +20,24 @@ class TravelPlanCreateUseCase implements CommandUseCase<[input: TravelPlanInput]
    * Form を迂回する caller にも Application 入力契約を適用し、原因を保った Error に変換する。
    * Server の authoritative 検証を代替せず、Vue / Transport Schema には依存しない。
    */
+  @UseCaseErrorTranslation(TravelPlanCreateUseCaseError.from)
   public async execute(input: TravelPlanInput): Promise<TravelPlan> {
-    try {
-      const { placeIdsToVisit, ...content } = input
+    const { placeIdsToVisit, ...content } = input
 
-      const title = TravelPlanTitle.parse(input.title)
-      TravelPlan.assertValidDestinationRegions(content.destinationRegionIds)
-      TravelPlan.assertValidVisitPlaces(placeIdsToVisit)
+    const title = TravelPlanTitle.parse(input.title)
+    TravelPlan.assertValidDestinationRegions(content.destinationRegionIds)
+    TravelPlan.assertValidVisitPlaces(placeIdsToVisit)
 
-      if (!DateTimes.isValidYmd(input.startDate)
-          || !DateTimes.isValidYmd(input.endDate)
-          || input.startDate > input.endDate
-          || input.highlights.some(value => value.length === 0)) {
-        throw new TypeError('Invalid travel plan creation information.')
-      }
+    const hasInvalidEndDate = input.endDate !== undefined
+        && (!DateTimes.isValidYmd(input.endDate) || input.startDate > input.endDate)
 
-      return await this.repository.create({ ...content, title }, placeIdsToVisit)
+    if (!DateTimes.isValidYmd(input.startDate)
+        || hasInvalidEndDate
+        || input.highlights.some(value => value.length === 0)) {
+      throw new TypeError('Invalid travel plan creation information.')
     }
-    catch (error) {
-      throw TravelPlanCreateUseCaseError.from(error)
-    }
+
+    return await this.repository.create({ ...content, title }, placeIdsToVisit)
   }
 }
 
