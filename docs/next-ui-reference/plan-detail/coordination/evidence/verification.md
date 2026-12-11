@@ -17,3 +17,12 @@ review-checklist.md を正本とする。固定 Source / 対象 Package HEAD を
 ## 追加照合
 
 通知本体 click でも error Toast を消去できること、観測された failure ごとの通知と newest-on-top、UiError の generic fallback を固定 Source の adapter / UiError / Page から確認し、behavior.md を補正した。HTML / CSS / Fixture は初版から変更しない。Package 内の README は静的照合と未受入を区別した記述にした。
+
+## 独立 Review 結果（2026-12-11）
+
+[Independent Reviewer の Review](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/137#pullrequestreview-6298831424) に基づく記録。Review 対象 `100d92aed6f38befa6b3f18768f57f3184732d88`、比較 main `eca3a13eb6bc07698a0c2f3469e8acbe2151eda2`、固定 Source `b6130c8b92022d761fcb1e62ae4d5915b266cd0b`、Package tree `7b2e16e26802b79a38df8092dc4fc72daac96a89`。以下は Reviewer の独立実測であり、初版作業環境で再実行した結果ではない。
+
+- 独立 fixed-SHA clone の Nuxt dev と Package を Chrome 159.0.8154.59 / macOS 26.1、ja-JP / Asia/Tokyo / Light / DPR 1、1440×1000・390×844・320×720・390×220 で比較。モバイルはエミュレーション。全13静的状態の HTTP 表示、長文例の file:// / HTTP 一致、Font 実ロード / fallback、基本情報・順序・日付欄・Navigation を確認。
+- 東京暦日7境界と滞在中の日付更新、直接アクセス時の取得済み SSR、遅延 SPA 遷移時の空 Pending、手動再取得の内容・Actions 保持、Header 下の Loading と操作抑止、重複 GET 防止、Focus 復帰を確認。失敗・再試行・復旧、通知の残存・操作、Header へ移した Focus の保持、valid missing / invalid Route、503 / 不正成功応答も確認。
+- 画面固有の統合18項目を確認。代表16画面の PNG と条件・寸法・SHA-256 は Reviewer のローカル保管。画像・raw log は公開しない。共通 Part の単体再検証、実機モバイル、他ブラウザ、スクリーンリーダー発話は範囲外。
+- Handoff 判定は条件付き。P3 1件：320×720 の Chrome で96文字の改行不能な英数字を説明とハイライトに入れると両方の末尾が右端で切れ、横スクロールできない。日本語長文は折り返せる。`package/behavior.md` に実測条件・影響・別製品判断であることを追記し、README の検証状態を更新した。HTML / CSS / Fixture / 固定 Source は変更しない。追記後の独立最終受入確認は未実施。

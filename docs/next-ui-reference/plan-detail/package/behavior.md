@@ -68,6 +68,8 @@ Inline Error（role=alert）は以下の安全な文言と「表示を復旧す�
 
 ## レイアウト / Accessibility
 
-本文 max-width 1000px、上32px/下80px、左右24px（560px以下14px）。Workspace は clamp(24px,5vw,48px)、560px以下18px、radius28px/狭幅18px。Heading は flex wrap / gap24px、Actions 右寄せ wrap / gap10px。h1 clamp(1.5rem,3vw,2.25rem)、h2 clamp(2rem,5vw,3.3rem)、Noto Serif JP。日付欄2列、560px以下1列、罫線上下、24px padding。説明・Highlight section 間隔32px。Chip は flex wrap、gap10px。長いタイトルは anywhere 折返し。説明は pre-wrap、通常の日本語折返しを使用。切れない長い英数字の説明や Chip に特別な改行規則は追加されていないため、狭幅での挙動は別途実測する。見本に実 Source にない対策を黙って追加しない。Heading h1/h2/h3、dl/dt/dd、ul/li、aria-labelledby、live status、alert、見える Focus 輪郭を維持。320px までの表示を確認対象とする。
+本文 max-width 1000px、上32px/下80px、左右24px（560px以下14px）。Workspace は clamp(24px,5vw,48px)、560px以下18px、radius28px/狭幅18px。Heading は flex wrap / gap24px、Actions 右寄せ wrap / gap10px。h1 clamp(1.5rem,3vw,2.25rem)、h2 clamp(2rem,5vw,3.3rem)、Noto Serif JP。日付欄2列、560px以下1列、罫線上下、24px padding。説明・Highlight section 間隔32px。Chip は flex wrap、gap10px。長いタイトルは anywhere 折返し。説明は pre-wrap、通常の日本語折返しを使用。切れない長い英数字の説明や Chip に特別な改行規則は追加されていない。見本に既存製品にない対策を黙って追加しない。Heading h1/h2/h3、dl/dt/dd、ul/li、aria-labelledby、live status、alert、見える Focus 輪郭を維持。320px までの表示を確認対象とする。
+
+**確認済みの既存表示制約:** Chrome の 320×720px viewport で、改行できない96文字の英数字を説明とハイライトに入れると、既存詳細画面では両方の末尾が右端で切れ、ページの横スクロールでも読めない。日本語の長文例は折り返せる。この制約は現行挙動の記録であり、移植先で意図的に再現すべき仕様ではない。長い連続文字の折返し改善は別の製品判断とし、本資料では変更を決定しない。
 
 静的 HTML は以上の状態の外観例であり、実際の取得・遷移・focus・keyboard・通知動作を検証した証拠ではない。
