@@ -15,11 +15,16 @@ Nu 比較元 `eca3a13eb6bc07698a0c2f3469e8acbe2151eda2`、起票時 main `eca3a1
 
 ## 2. 共通 Support の直接還元
 
+Owner 判断（2026-12-12）: 汎用 WithMeta の配置は両 Repository とも `support/Envelope/WithMeta.ts` に統一する。Ne #37 の固定 Source link は当時の `support/Value/WithMeta.ts` を指す歴史的根拠として保持する。Ne 側の配置修正が統合されたら最新の固定 Source link を追記し、移植時は新 path を使用する。Ne 側の修正待ちを #141 の必須前提としない。
+
+Envelope は Data とそれに対応する付随情報を一つの値として関連付ける構造的 Concept。HTTP や CQ 固有の型ではない。具体的な Meta の意味・配置は利用側が所有し、HttpResponseMeta は Http に残す。将来の pagination ではまず `WithMeta<readonly TravelPlan[], PaginationMeta>` のような組合せを検討する。これは発展候補であり、PaginationMeta の形状、WithPagination / WithHeader / WithPayload 等の型の採用を意味しない。今回の追加実装はしない。旧 Value path、互換 re-export、短縮 alias を残さない。WithMeta の readonly data/meta・型引数・挙動は変更しない。
+
+
 以下は Ne の確定実装を直接参照し、Alias / Nu 既存 formatting / 実依存差に必要な範囲だけ適応する。独自再設計は行わない。
 
 | Nu path (app/) | 固定 Ne source |
 | --- | --- |
-| support/Value/WithMeta.ts | [WithMeta](https://github.com/gachakra/next-cq-usecase-to-ui-state-architecture/blob/645322810c025b02d39534333834cb9f96fa5ed2/src/support/Value/WithMeta.ts) |
+| support/Envelope/WithMeta.ts | [WithMeta](https://github.com/gachakra/next-cq-usecase-to-ui-state-architecture/blob/645322810c025b02d39534333834cb9f96fa5ed2/src/support/Value/WithMeta.ts) |
 | support/Http/HttpResponseMeta.ts | [HttpResponseMeta](https://github.com/gachakra/next-cq-usecase-to-ui-state-architecture/blob/645322810c025b02d39534333834cb9f96fa5ed2/src/support/Http/HttpResponseMeta.ts) |
 | support/Http/HttpApiClient.ts | [HttpApiClient](https://github.com/gachakra/next-cq-usecase-to-ui-state-architecture/blob/645322810c025b02d39534333834cb9f96fa5ed2/src/support/Http/HttpApiClient.ts) |
 | support/Http/HttpResponseMapping.ts | [HttpResponseMapping](https://github.com/gachakra/next-cq-usecase-to-ui-state-architecture/blob/645322810c025b02d39534333834cb9f96fa5ed2/src/support/Http/HttpResponseMapping.ts) |
@@ -81,6 +86,6 @@ Place / Visit / CostEstimate / BudgetSetting / BudgetQuery の existing from() �
 - Nu 固有の browser / SSR / Nitro internal fetch / hydration / UseCaseErrorPayload / ErrorLogger / watcher / Toast。original instance は同 runtime で、hydration は browser-safe projection と trace を確認する。既存 Command completion / pending / clear、Query lifecycle と UI 回帰。HTTP AbortSignal の契約を保持するが QueryUseCase / Repository port への signal forwarding は #139 で行う。
 - [Ne HTTP Client test](https://github.com/gachakra/next-cq-usecase-to-ui-state-architecture/blob/645322810c025b02d39534333834cb9f96fa5ed2/tests/http-api-client.test.mjs)、[Find test](https://github.com/gachakra/next-cq-usecase-to-ui-state-architecture/blob/645322810c025b02d39534333834cb9f96fa5ed2/tests/travel-plan-find.test.mjs)、[Create flow](https://github.com/gachakra/next-cq-usecase-to-ui-state-architecture/blob/645322810c025b02d39534333834cb9f96fa5ed2/tests/travel-plan-create-flow.test.mjs)、[Client type tests](https://github.com/gachakra/next-cq-usecase-to-ui-state-architecture/blob/645322810c025b02d39534333834cb9f96fa5ed2/tests/types/HttpApiClient.typecheck.ts)、[Domain test](https://github.com/gachakra/next-cq-usecase-to-ui-state-architecture/blob/645322810c025b02d39534333834cb9f96fa5ed2/tests/travel-plan-domain-presentation.test.mjs) を参照し、Nu の既存 tests/framework / tests/support / tests/contexts / tests/ui / type tests へ適応する。Ne の runner や UI test を機械移植しない。
 - Nu Architect は #138 で DNS/Node 環境により実 HTTP 再現未実施と報告済み。適切な checkout / locked dependency / Node を持つ Developer で実行する。実行できなければ blocker と未検証範囲を明記し、Source 照合だけを実行済みと扱わない。
-- 既存 Lint / Typecheck / 全 Test / Build / CodeQL / 必要な実 Browser 診断、独立 Reviewer の固定 HEAD Review。新規証拠と再利用証拠、未検証を区別。Architecture Specification (HTTP / Error / observability)・JSDoc・実装記録・Planned の確定範囲を同期。#36/#37 の経緯と最終契約を区別し、全 failure の trace が保証されたとしない。
+- 既存 Lint / Typecheck / 全 Test / Build / CodeQL / 必要な実 Browser 診断、独立 Reviewer の固定 HEAD Review。新規証拠と再利用証拠、未検証を区別。Architecture Specification（01-structure-and-ownership.md の Support に Envelope の一般契約・配置・ownership、05-transport-and-api-boundary.md に HTTP 利用契約、06-errors-and-traceability.md / observability に必要な関連差分。未採用 Pagination は確定仕様にしない）・JSDoc・実装記録・Planned の確定範囲を同期。#36/#37 の経緯と最終契約を区別し、全 failure の trace が保証されたとしない。
 - #138 と #139 との順序を調整し、意味ある commit 単位を維持。現行 Agent / Publication Security に従う。Owner の Merge 判断まで Draft。
 
