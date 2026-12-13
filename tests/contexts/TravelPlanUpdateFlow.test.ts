@@ -28,6 +28,7 @@ import { watchCommandExecution } from '~/framework/cq-execution/command/watchCom
 import { createQueryExecution } from '~/framework/cq-execution/query/createQueryExecution'
 import { watchQueryExecution } from '~/framework/cq-execution/query/watchQueryExecution'
 import { HttpApiClient } from '~/support/Http/HttpApiClient'
+import { TraceId } from '~/support/Tracing/TraceId'
 import { HttpMethod } from '~/support/Http/HttpMethod'
 import { ApiRequestSchemaContractError } from '~/support/Http/errors/ApiRequestSchemaContractError'
 
@@ -105,12 +106,14 @@ beforeAll(async () => {
     const json = options.body === undefined ? undefined : JSON.stringify(options.body)
     requests.push({ method: options.method ?? 'GET', body: options.body, json })
 
-    return $fetch(path, {
+    const response = await $fetch.raw(path, {
       baseURL,
       body:    json,
       headers: json === undefined ? undefined : { 'content-type': 'application/json' },
       method:  options.method,
+      ...(options.signal === undefined ? {} : { signal: options.signal }),
     })
+    return { body: response._data, traceId: TraceId.tryParse(response.headers.get('x-trace-id')) }
   }))
 
   const consumer = createSSRApp(defineComponent({

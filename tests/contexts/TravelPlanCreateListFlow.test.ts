@@ -23,6 +23,7 @@ import type { TravelPlanInput } from '~/contexts/TravelPlanner/kernel/TravelPlan
 import { useTravelPlanCreateUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanCreateUseCase'
 import { useTravelPlanListUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanListUseCase'
 import { HttpApiClient } from '~/support/Http/HttpApiClient'
+import { TraceId } from '~/support/Tracing/TraceId'
 import { Loggers } from '~/support/Logging/Loggers'
 
 const body = {
@@ -64,13 +65,17 @@ beforeAll(async () => {
   const address = server.address()
   if (address === null || typeof address === 'string') throw new Error('Missing HTTP test address')
   baseURL = `http://127.0.0.1:${address.port}`
-  repository = new TravelPlanHttpApi(new HttpApiClient((path, options) => $fetch(path, {
-    baseURL,
-    retry:   0,
-    method:  options.method,
-    body:    options.body === undefined ? undefined : JSON.stringify(options.body),
-    headers: { 'content-type': 'application/json' },
-  })))
+  repository = new TravelPlanHttpApi(new HttpApiClient(async (path, options) => {
+      const response = await $fetch.raw(path, {
+        baseURL,
+        retry:   0,
+        method:  options.method,
+        body:    options.body === undefined ? undefined : JSON.stringify(options.body),
+        headers: { 'content-type': 'application/json' },
+        ...(options.signal === undefined ? {} : { signal: options.signal }),
+      })
+      return { body: response._data, traceId: TraceId.tryParse(response.headers.get('x-trace-id')) }
+    }))
   const appWithDependencies = createSSRApp(defineComponent({
     setup() {
       createUseCase = useTravelPlanCreateUseCase()

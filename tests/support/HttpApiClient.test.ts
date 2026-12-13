@@ -11,7 +11,7 @@ import { AppError } from '~/framework/error/AppError'
 
 describe('HttpApiClient', () => {
   it('requestSchema の parse output を実際の HTTP body に使う', async () => {
-    const transport = vi.fn(async () => ({ ok: true }))
+    const transport = vi.fn(async () => ({ body: { ok: true }, traceId: undefined }))
     const client = new HttpApiClient(transport)
     const requestSchema = z.string()
         .transform(value => ({ title: value.trim() }))
@@ -29,7 +29,7 @@ describe('HttpApiClient', () => {
   })
 
   it('request contract 違反なら送信せず original ZodError を cause に保持する', async () => {
-    const transport = vi.fn(async () => undefined)
+    const transport = vi.fn(async () => ({ body: undefined, traceId: undefined }))
     const client = new HttpApiClient(transport)
 
     const failure = await client
@@ -47,14 +47,14 @@ describe('HttpApiClient', () => {
   })
 
   it('responseSchema の parse output を返す', async () => {
-    const client = new HttpApiClient(async () => ({ count: '3' }))
+    const client = new HttpApiClient(async () => ({ body: { count: '3' }, traceId: undefined }))
     const responseSchema = z.object({ count: z.coerce.number() })
 
     await expect(client.request('/plans', { responseSchema })).resolves.toEqual({ count: 3 })
   })
 
   it('response contract 違反なら original ZodError を cause に保持する', async () => {
-    const client = new HttpApiClient(async () => ({ count: 'invalid' }))
+    const client = new HttpApiClient(async () => ({ body: { count: 'invalid' }, traceId: undefined }))
 
     const failure = await client
         .request('/plans', {
@@ -91,7 +91,7 @@ describe('HttpApiClient', () => {
 
   it('responseSchema がなければ external value をそのまま返す', async () => {
     const external = { arbitrary: true }
-    const client = new HttpApiClient(async () => external)
+    const client = new HttpApiClient(async () => ({ body: external, traceId: undefined }))
 
     await expect(client.request('/plans')).resolves.toBe(external)
   })
