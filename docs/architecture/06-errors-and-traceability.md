@@ -259,6 +259,22 @@ errorId
 
 HTTP boundary を跨ぐ場合は 内部構造を持たない `traceId` / `errorId` 等で ブラウザ側の failure とサーバー側の cause の連鎖 を接続できる。
 
+### 正常 decode 後の Response Schema failure
+
+`ApiResponseSchemaContractError` は、Schema parse が throw した original ZodError instance と、その Body を返した同一 HTTP Response の traceId（受理できなければ undefined）を保持する。通信成功の可能性があるため HttpApiError と区別する。Request Schema failure へ架空の traceId を付与しない。非 ZodError の schema callback 例外は元の値を伝える。
+
+```text
+decoded HTTP response (body / traceId)
+→ ApiResponseSchemaContractError (cause: original ZodError, traceId)
+→ Concrete RepositoryError / ReadPortError
+→ Concrete UseCaseError
+→ browser-safe payload / UiError
+```
+
+既存の trace extraction と Error Translation を利用し、cause を書き換えない。同一 runtime の original identity と SSR / hydration の安全な payload は別契約。Schema を通過した後の Mapper / Domain reconstruction failure まで応答の trace が保持される保証は、この変更には含めない。非成功 HTTP response の Header-only trace や decode failure についても、既存 transport failure contract を超える保証を追加しない。
+
+HTTP Client で当該 signal の中断が確認された場合、original signal.reason を技術的な HttpApiError へ正規化しない。UseCase / Execution 全体の cancellation error classification は後続 Task とする。
+
 内部 stack / cause を Browser へ公開しない。
 
 ## Logging responsibility is separate（ログ出力の責務は分離する）

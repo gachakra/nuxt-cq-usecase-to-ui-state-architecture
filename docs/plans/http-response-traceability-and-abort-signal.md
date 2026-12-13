@@ -1,6 +1,6 @@
 # HTTP Response Traceability / AbortSignal Support — Nu への還元
 
-> Status: Implementation task / 未実装。Owner と Principal Architect の合意した HTTP Support 改善を対象とする。Query Execution Cancellation は後続の独立 Task。
+> Status: Architect 初期実装候補 / Developer 実行検証・独立 Review 前。Owner と Principal Architect の合意した HTTP Support 改善を対象とする。Query Execution Cancellation は後続の独立 Task。
 
 ## 背景・固定参照
 
@@ -42,3 +42,7 @@ HTTP Client の optional signal を transport に伝播し、既に abort なら
 QueryUseCase / Repository port / createQueryExecution の signal 接続は次 PR。Command cancellation、dedupe / watch option、Query key、Error Decorator の全体変更は対象外。
 Mapper / Domain reconstruction failure の trace は今回も未解決。Ne の空白 title 実 HTTP 特性 Test を参照し、Nu で同条件が成立するか記録する。Schema を強化して全 Domain invariant を移す、request() の envelope 化、metadata API は今回採用しない。後続の共通設計検討へ。
 正式 Transport / Error Specification と Planned の実装済み範囲を同期する。#96 の未採用 proposal 全体を採用済みにしない。現行 Agent / Publication Security を遵守。意味ある単位で Commit、独立 Review、Owner Merge 判断。起票時点は指示のみ。
+
+## Architect 初期実装と検証担当
+
+Owner 指示による #138 限定の直接実装試行。変更前の実 HTTP 再現を省略せず、Developer が固定 Nu base の隔離 Checkout と候補 HEAD を同条件で比較する。Architect は現環境の DNS / Node version 制約により実行検証できていない。実装後に先行基準の再現を行う順序に限って変更し、比較結果が設計前提と異なる場合は Architect と協議する。Developer は規則照合・実装誤り・Test 不足を直接修正し、本人の完了 Comment / Commit / Push の後に Coordinator が Independent Reviewer を起動する。Draft 維持。#141 / #139 の先行実装なし。
