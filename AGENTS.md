@@ -39,7 +39,7 @@
 
 **容量の保守:** `.codex/config.toml`の`project_doc_max_bytes = 98304`（96 KiB）を採用する。Root `AGENTS.md`単体は**UTF-8で98,304 bytes以下**を維持し、上限を埋めることを目的としない。容量設定が有効でもGlobal / Root / Nested instructionの**合計**、Client、Trust、起動CWDで実効注入量は変わる。Root単体のサイズ適合は初期全文収録の保証でもToken/Quota削減の証明でもない。
 
-**既知の検証環境制限:** 同じSandbox/Client/Approval条件でlocalhostの待受が既に拒否されると確認済みなら、既知の`listen EPERM`を繰り返すためだけにテストを無駄に実行しない。必要なコマンド・作業場所・理由・実効権限を明示し、**所定の承認を事前に求める**。無審査許可・自動昇格・拒否時の迂回は禁止する。詳細は`docs/agent/codex-orchestration.md`のlocalhost検証節が所有する。
+**実行環境の制約:** Taskに必要な実行能力・既知の制限を各Agentの実環境で確認する。既知の失敗を繰り返さず、必要な個別Execution Approvalを実行前に申請する。無審査許可・自動昇格・拒否時の迂回は禁止する。詳細は`docs/agent/codex-orchestration.md`のExecution Preflight・実行承認規則に従う。
 
 **読込と検証は別:** Ownerへの検索Hit、Tool Call、本文の受信、正しい契約適用を混同しない。切断・途中終了・取得失敗があれば必要な範囲を補完する。長文Ownerは必要箇所から確認してよいが、権限・不可逆Operationの条件を省略しない。L0/L1の歴史的実験は、その調査が依頼された場合だけAnalystとPlannedを読む。
 
@@ -570,7 +570,7 @@ Local CommitとRemote Publicationは対象Task・PR・Operation単位のユー�
 - **通常のCommit指示の解釈:** 独立Developer / Designerに対する「コミットして」「適切な粒度でコミットして」等の通常のCommit指示は、対象Task・Branch・公開する差分が特定され、継続中の明示制限に抵触しない場合、既存のRole別Bot経路による当該差分のRemote Commit / Pushの許可として扱う。Pushの再承認やLocal Commitを要求しない。意味のある変更単位に分け、Commit数の最小化を目的としない。明示的にLocal Commitのみを指示された場合はローカル履歴の変更に限り、Remoteへ公開しない。対象や許可範囲が不明な場合は確認し、単なる実装依頼・差分の評価だけから公開許可を推定しない。通常のCommit指示だけで別Task・追加PRの作成、Ready化、Review投稿、Merge等の別Operationの許可を拡張しない。既に成立した許可はその範囲で維持する。
 - **認可とPatch Publicationの実行可能性は別である。** 通常のBot Patch Publication（`scripts/cdx-develop.sh` / `scripts/cdx-design.sh`）は現在のHEADを`source_sha`とし、HEADに対するWorking Treeの差分を送信してRemoteでBot名義のCommitを生成する。通常経路で公開する予定なら、Remoteから取得可能で既存の対象Branch HEADと一致する等、Workflowのsource SHA条件を満たすHEADを保持し、公開対象を未Commitの差分としてHelperに渡すことを原則とする。両Operationが許可済みでもLocal Commitを先行させる必要はない。未公開Local Commitがある場合は履歴・差分を保護し、適切な許可済み既存公開経路の有無を確認する。未対応ならBlockerとして報告し、無断のreset / rebase / force-push、個人Tokenや別Identity、Workflowの迂回で解決しない。既存のMain Merge等の専用経路・検証条件は維持し、新しい公開権限や追加承認段階を導入しない。
 - Coordinator配下で一括委任に基づく許可が成立している場合は独立実装者の確認待ちを適用せず、Coordinatorが委譲時に対象Task・PR・許可Operation・明示制限を伝える。
-- 許可範囲はTask・PR単位で管理する。既存の対象PRへの通常のCoordinator実装依頼、または同じTaskで最初に作成するPRの公開まで明示した依頼では、そのPR内の修正・再Commit / Pushで段階ごとの再許可を要求しない。別Task・追加PR・当初のScope外へは持ち越さず、新たな依頼または明示許可を得る。同じチャット・Branchの継続やタイトルのPR番号だけで範囲を広げない。Merge、Reviewer以外による Review State の決定、Secret実値の確認、Sandbox権限拡大等の独立した承認を要する操作は含まない。
+- 許可範囲はTask・PR単位で管理する。既存の対象PRへの通常のCoordinator実装依頼、または同じTaskで最初に作成するPRの公開まで明示した依頼では、そのPR内の修正・再Commit / Pushで段階ごとの再許可を要求しない。別Task・追加PR・当初のScope外へは持ち越さず、新たな依頼または明示許可を得る。同じチャット・Branchの継続やタイトルのPR番号だけで範囲を広げない。Merge、Reviewer以外による Review State の決定、Secret実値の確認、Sandbox権限拡大等の独立した承認を要する操作は含まない。ただし必要な個別Execution Approvalの申請は禁止しない。実行承認はTask・公開の許可を拡張しない。詳細はCodex Orchestration。
 
 GitHub への書き込みに使う Bot は、独立したチャットでは最初にユーザーが指定した役割に固定する。Codex Coordinator では明示した delegated role の専用 workflow/helper に限って GitHub 書き込みを行う。Coordinator 自体に書き込み identity は持たせない。詳細は `docs/agent/codex-orchestration.md`。
 
