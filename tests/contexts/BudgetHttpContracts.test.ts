@@ -40,6 +40,7 @@ import { useCostEstimateUpdateUseCase } from '~/contexts/TravelPlanner/kernel/Co
 import { useCostEstimateRemoveUseCase } from '~/contexts/TravelPlanner/kernel/CostEstimate/usecases/useCostEstimateRemoveUseCase'
 import { BudgetOverviewFindUseCaseError } from '~/contexts/TravelPlanner/capabilities/Budgeting/usecases/errors/BudgetOverviewFindUseCaseError'
 import { HttpApiClient } from '~/support/Http/HttpApiClient'
+import { TraceId } from '~/support/Tracing/TraceId'
 import { Loggers } from '~/support/Logging/Loggers'
 import { UiError } from '~/framework/error/UiError'
 import { UseCaseErrorPayload } from '~/framework/error/UseCaseErrorPayload'
@@ -87,7 +88,10 @@ afterAll(async () => {
 })
 
 function resolveUseCases() {
-  const client = new HttpApiClient((request, options) => $fetch(request, { baseURL, ...options }))
+  const client = new HttpApiClient(async (request, options) => {
+    const response = await $fetch.raw(request, { baseURL, ...options })
+    return { body: response._data, traceId: TraceId.tryParse(response.headers.get('x-trace-id')) }
+  })
   const app = createSSRApp({ render: () => null })
   const config = {} as PublicRuntimeConfig
   registerCostEstimateRepository(
@@ -255,7 +259,7 @@ describe('Client DTO / Mapper / Port boundary', () => {
     expect(CostEstimateMapper.toUpdateRequest({ visitId: undefined })).toEqual({ visit_id: null })
   })
   it('不正response DTOをPort固有Errorへ閉じ込める', async () => {
-    const repository = new CostEstimateHttpApi(new HttpApiClient(async () => [{ id: 'invalid' }]))
+    const repository = new CostEstimateHttpApi(new HttpApiClient(async () => ({ body: [{ id: 'invalid' }], traceId: undefined })))
     const failure = await repository.list(TravelPlanId.parse(v7())).catch(error => error)
     expect(failure).toBeInstanceOf(CostEstimateRepositoryError)
     expect(failure.code).toBe(CostEstimateRepositoryErrorCode.InvalidResponse)
@@ -263,7 +267,7 @@ describe('Client DTO / Mapper / Port boundary', () => {
   })
   it('共有 HTTP Adapter は Repository / Query ごとに異なる Error を公開する', async () => {
     const planId = TravelPlanId.parse(v7())
-    const budgetHttpApi = new BudgetHttpApi(new HttpApiClient(async () => ({ plan_id: 'invalid', limit: null })))
+    const budgetHttpApi = new BudgetHttpApi(new HttpApiClient(async () => ({ body: { plan_id: 'invalid', limit: null }, traceId: undefined })))
 
     const repositoryFailure = await budgetHttpApi.find(planId).catch(error => error)
     expect(repositoryFailure).toBeInstanceOf(BudgetSettingRepositoryError)
@@ -277,11 +281,11 @@ describe('Client DTO / Mapper / Port boundary', () => {
     const plan = createPlan()
     const snapshot = BudgetOverviewProjection.find(plan.id)
     const malformed = { ...snapshot, estimated_total: money(1) }
-    const query = new BudgetHttpApi(new HttpApiClient(async () => malformed))
+    const query = new BudgetHttpApi(new HttpApiClient(async () => ({ body: malformed, traceId: undefined })))
     const failure = await query.findOverview(TravelPlanId.parse(plan.id)).catch(error => error)
     expect(failure).toBeInstanceOf(BudgetQueryError)
     expect(failure.code).toBe(BudgetPortErrorCode.InvalidResponse)
-    const wrongPlan = new BudgetHttpApi(new HttpApiClient(async () => snapshot))
+    const wrongPlan = new BudgetHttpApi(new HttpApiClient(async () => ({ body: snapshot, traceId: undefined })))
     expect((await wrongPlan.findOverview(TravelPlanId.parse(v7())).catch(error => error)).code).toBe(BudgetPortErrorCode.InvalidResponse)
   })
 })
