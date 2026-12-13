@@ -68,7 +68,7 @@ ui       → contexts
 
 ### `support/`（技術支援）
 
-Architecture を知らなくても意味が成立する Domain に依存しない技術 utility を所有する。
+Architecture を知らなくても意味が成立する Domain に依存しない技術 utility・構造的 Value Contract を所有する。
 
 候補:
 
@@ -91,6 +91,21 @@ Architecture 語彙や Context の意味 を `support/` へ逃がさない。
 `app/support/` は意味上の分類であり、全 export の cross-runtime 利用を保証する名前ではない。
 Nitro から利用する場合も各 module の実際の依存と runtime contract を確認する。
 現在の `Loggers` / `TraceId` / `Strings` は Vue instance / DOM に依存せず Server でも利用できる。
+
+#### Envelope（Data と付随情報の構造的 Value Contract）
+
+`support/Envelope/WithMeta.ts` は Data と、その同じ値に対応する Meta を一つの値として関連付ける type-only contract。
+
+```ts
+export type WithMeta<Data, Meta> = {
+  readonly data: Data
+  readonly meta: Meta
+}
+```
+
+HTTP / Error / CQ / Framework に依存せず、Meta の具体的な意味・型・配置は利用側が所有する。readonly は deep freeze を意味しない。WithMeta 自体に変換 operation や I/O、意味分類を持たせない。HTTP での使用は [Transport and API Boundary](05-transport-and-api-boundary.md) が所有する。
+
+新しい Envelope の形状・別名は実際の利用要件に応じて判断する。将来の pagination 等を理由に未使用の Wrapper や Meta 型を先に作らない。
 
 #### Support extraction criteria（Support への抽出基準）
 

@@ -1,6 +1,6 @@
 # HTTP Response Mapping Traceability — Ne #37 から Nu への還元
 
-> Status: Implementation task / 未着手。#138 の HTTP Transport / Schema Failure Traceability / HTTP AbortSignal の統合を前提とする。#139 Query Cancellation の公開契約は本 Task の対象外。
+> Status: Architect 初期実装候補 / 独立 Review・実行検証前。#138 の HTTP Transport / Schema Failure Traceability / HTTP AbortSignal は統合済み。#139 Query Cancellation の公開契約は本 Task の対象外。
 
 ## 1. 固定 Source と採用判断
 
@@ -15,7 +15,7 @@ Nu 比較元 `eca3a13eb6bc07698a0c2f3469e8acbe2151eda2`、起票時 main `eca3a1
 
 ## 2. 共通 Support の直接還元
 
-Owner 判断（2026-12-12）: 汎用 WithMeta の配置は両 Repository とも `support/Envelope/WithMeta.ts` に統一する。Ne #37 の固定 Source link は当時の `support/Value/WithMeta.ts` を指す歴史的根拠として保持する。Ne 側の配置修正が統合されたら最新の固定 Source link を追記し、移植時は新 path を使用する。Ne 側の修正待ちを #141 の必須前提としない。
+Owner 判断（2026-12-12）: 汎用 WithMeta の配置は両 Repository とも `support/Envelope/WithMeta.ts` に統一する。Ne #37 の固定 Source link は当時の `support/Value/WithMeta.ts` を指す歴史的根拠として保持する。Ne の main@64f6daf9d2e73886af8ebf6e82eb834b5e5ce13c の [Envelope/WithMeta.ts](https://github.com/gachakra/next-cq-usecase-to-ui-state-architecture/blob/64f6daf9d2e73886af8ebf6e82eb834b5e5ce13c/src/support/Envelope/WithMeta.ts) を確認し、新 path と更新された JSDoc を採用する。
 
 Envelope は Data とそれに対応する付随情報を一つの値として関連付ける構造的 Concept。HTTP や CQ 固有の型ではない。具体的な Meta の意味・配置は利用側が所有し、HttpResponseMeta は Http に残す。将来の pagination ではまず `WithMeta<readonly TravelPlan[], PaginationMeta>` のような組合せを検討する。これは発展候補であり、PaginationMeta の形状、WithPagination / WithHeader / WithPayload 等の型の採用を意味しない。今回の追加実装はしない。旧 Value path、互換 re-export、短縮 alias を残さない。WithMeta の readonly data/meta・型引数・挙動は変更しない。
 
@@ -87,5 +87,14 @@ Place / Visit / CostEstimate / BudgetSetting / BudgetQuery の existing from() �
 - [Ne HTTP Client test](https://github.com/gachakra/next-cq-usecase-to-ui-state-architecture/blob/645322810c025b02d39534333834cb9f96fa5ed2/tests/http-api-client.test.mjs)、[Find test](https://github.com/gachakra/next-cq-usecase-to-ui-state-architecture/blob/645322810c025b02d39534333834cb9f96fa5ed2/tests/travel-plan-find.test.mjs)、[Create flow](https://github.com/gachakra/next-cq-usecase-to-ui-state-architecture/blob/645322810c025b02d39534333834cb9f96fa5ed2/tests/travel-plan-create-flow.test.mjs)、[Client type tests](https://github.com/gachakra/next-cq-usecase-to-ui-state-architecture/blob/645322810c025b02d39534333834cb9f96fa5ed2/tests/types/HttpApiClient.typecheck.ts)、[Domain test](https://github.com/gachakra/next-cq-usecase-to-ui-state-architecture/blob/645322810c025b02d39534333834cb9f96fa5ed2/tests/travel-plan-domain-presentation.test.mjs) を参照し、Nu の既存 tests/framework / tests/support / tests/contexts / tests/ui / type tests へ適応する。Ne の runner や UI test を機械移植しない。
 - Nu Architect は #138 で DNS/Node 環境により実 HTTP 再現未実施と報告済み。適切な checkout / locked dependency / Node を持つ Developer で実行する。実行できなければ blocker と未検証範囲を明記し、Source 照合だけを実行済みと扱わない。
 - 既存 Lint / Typecheck / 全 Test / Build / CodeQL / 必要な実 Browser 診断、独立 Reviewer の固定 HEAD Review。新規証拠と再利用証拠、未検証を区別。Architecture Specification（01-structure-and-ownership.md の Support に Envelope の一般契約・配置・ownership、05-transport-and-api-boundary.md に HTTP 利用契約、06-errors-and-traceability.md / observability に必要な関連差分。未採用 Pagination は確定仕様にしない）・JSDoc・実装記録・Planned の確定範囲を同期。#36/#37 の経緯と最終契約を区別し、全 failure の trace が保証されたとしない。
-- #138 と #139 との順序を調整し、意味ある commit 単位を維持。現行 Agent / Publication Security に従う。Owner の Merge 判断まで Draft。
+- #138 と #139 との順序を調整し、意味ある commit 単位を維持。現行 Agent / Publication Security に従う。レビュー可能な成果物を公開して Ready にし、Merge は Owner 判断。
 
+
+## 6. Architect 初期実装記録 — 2026-12-14
+
+- [Nu #138 Merge](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/commit/68b18cf2b25828dea6d8b0449084674c5a729f41) を本 Task の固定 Base とし、計画 Branch に二親 Merge Commit `c96bd771d68b6122278b626be37c1ff643fe6b9d` で取り込んだ。[#138 独立再 Review](https://github.com/gachakra/nuxt-cq-usecase-to-ui-state-architecture/pull/138#pullrequestreview-6321987937) により Schema trace regression・空白 title の trace 欠落等の比較元証拠がある。#142 の条件付き Execution Preflight / Publication Helper 改善も継承した。
+- Ne 固定 #37 の Support 実装と上記 Envelope relocation を照合。WithMeta / HttpResponseMeta / HttpResponseMapping / ApiResponseMappingError を alias・format・ReadPortError JSDoc に適応して導入。Nu #138 の signal snapshot・raw adapter・schema / failure / retry contract は維持し、request() の正常戻り値だけを Envelope へ変更した。5 Adapter / 16 operation（14 mapping / 2 void）を移行した。
+- TravelPlanTitle の typed invariant と Create / Rename / Update の直接入力分類を変更。Response mapping では既知の具体的な invariant / consistency code と stage を照合する。Visit Add の要求 Place 不一致は Context Infrastructure の TravelPlanVisitResponseMismatchError に限定。CostEstimate / Budget の既存 DomainInvariantError code は意味を維持して利用。ID の Schema は同じ isValid を参照するため、現時点で raw RangeError の網羅的な型変更は導入しない。未知の mapping failure は Unexpected とする。Mapping scope 外の既存 converter 分類の再設計は行わない。
+- 既存 Test の Envelope・typed error・cause chain を更新し、同期 mapping の identity / non-Error / trace fallback、型制約、並行正常応答、全 Concrete Port の未知 mapping failure、既知 response identity / snapshot consistency、実 ofetch の正常・trace 欠落・Find・POST/PATCH/PUT と入力不正の Test Code を追加。既存 #138 の abort / retry / schema failure Test を維持する。
+- Architect 側は GitHub Clone の DNS と指定外 Node 22.16.0 のため、追加・更新 Test は未実行。Lint / Typecheck / Build / Runtime / Chrome・SSR・Hydration・Execution・Watcher / Toast の実証は未完了。Source 上の判断と runtime evidence を混同しない。#138 旧候補と #141 の比較が必要であり、以前の成功を変更後の成功とみなさない。
+- Owner の省コスト運用方針に従い、初回は独立 Reviewer を直接依頼し、隔離環境で実行検証を含む PR 全体の Review を行う。Reviewer は修正を担当せず、指摘を Architect に返す。実装上の必須修正は Architect が対応し、Runtime 固有の修正が必要なら Developer を追加する。必要な Execution Approval は #142 以降の現行規則に従って申請する。実行承認は公開許可・Role 境界を変更しない。

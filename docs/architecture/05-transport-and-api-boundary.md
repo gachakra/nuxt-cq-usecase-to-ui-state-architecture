@@ -88,13 +88,16 @@ app/support/Http/
 ├─ HttpApiTransportResponse.ts
 ├─ HttpErrors.ts
 ├─ HttpMethod.ts
+├─ HttpResponseMeta.ts
+├─ HttpResponseMapping.ts
 ├─ HttpStatus.ts
 ├─ createHttpApiClient.ts
 └─ errors/
    ├─ ApiError.ts
    ├─ HttpApiError.ts
    ├─ ApiRequestSchemaContractError.ts
-   └─ ApiResponseSchemaContractError.ts
+   ├─ ApiResponseSchemaContractError.ts
+   └─ ApiResponseMappingError.ts
 ```
 
 `HttpStatus` は意味を持って参照する status の Named Constant Set であり、外部 response の exhaustive type ではない。Unknown status を保持できるよう、技術的 Error 側の status は `number | undefined` としてよい。
@@ -114,7 +117,17 @@ Nuxt adapter `createHttpApiClient()` は `$fetch.raw()` から decode 済み bod
 
 ofetch の既定 decoder が不正な JSON を文字列として返すときは、その値が Response Schema の検証対象となる。応答本文の読み取り自体が失敗した場合は、transport の rejection を `HttpApiError` の cause として保持する。
 
-`HttpApiClient.request()` は従来どおり body のみを検証して schema.output（Schema 未指定時は unknown body 自体）を返す。Request は schema.input を受け、parse output を送る。Response Schema 違反は original ZodError と同一応答の traceId を `ApiResponseSchemaContractError` に保持する。正常な DTO 戻り値に metadata を付加する契約はこの段階では採用しない。
+### 検証済み Response Data と対応する Meta
+
+`HttpApiClient.request()` は body のみを検証し、正常結果として `WithMeta<SchemaOutput, HttpResponseMeta>` を直接返す。Schema 未指定時は `WithMeta<unknown, HttpResponseMeta>` とし、body の identity は data で維持する。Request は schema.input を受け、parse output を送る。Response Schema 違反は original ZodError と同一応答の traceId を `ApiResponseSchemaContractError` に保持する。
+
+```ts
+interface HttpResponseMeta {
+  readonly traceId: TraceId | undefined
+}
+```
+
+汎用 `WithMeta` は [Support / Envelope](01-structure-and-ownership.md) の構造的 Value Contract、`HttpResponseMeta` は Http の応答単位の診断情報である。全 Header / status / native Response を公開しない。meta.traceId は必須項目で、受理可能な Header がなければ undefined。並行 request の結果を共有 mutable state で関連付けない。
 
 HTTP Client の request options と transport options は optional `signal?: AbortSignal` を持つ。呼出し開始時の signal が中断済みなら request validation 前に original signal.reason で拒否する。transport rejection の捕捉時と正常 transport 終了後の response validation 前にも、transport へ渡した同じ signal を確認する。中断済みであれば、その signal の reason で Promise を拒否する。Signal 未指定時は既存契約を維持する。HTTP transport が signal を無視しても、後着結果は中断確認時に拒否する。Server-side operation の停止・未保存・安全な再送を保証しない。
 
@@ -171,6 +184,20 @@ HTTP Response
 通信 / 永続化表現 と Domain / Application value の マッピングは Context Infrastructure が所有する。
 
 汎用的な `Mapper<S, D>` フレームワーク を先に作らない。
+
+HTTP response の同期 Mapping と同一応答の trace を関連付けるため、Context Infrastructure は `HttpResponseMapping.apply(response, mapper)` を使用する。
+
+```ts
+const response = await this.apiClient.request(path, { responseSchema })
+return HttpResponseMapping.apply(response, TravelPlanMapper.toWithPlaces)
+```
+
+- Context が同期 Mapper を選択し、Request mapping は response mapping scope の外に置く。応答 DTO の再構成・その応答の identity / consistency check は同じ scope に含める。
+- apply は mapper(response.data) を一度実行し、成功時は mapped value 自体を返す。元の thrown value を変更せず、failure 時は `ApiResponseMappingError` の cause と response.meta.traceId に保持する。任意の mapping failure が InvalidResponse を意味するわけではない。
+- 同期 Mapping 用の型制約を設けるが、意図的な widening / assertion まで防ぐ契約ではない。非同期 I/O、独自 retry / cancellation、UseCase orchestration は扱わない。
+- 正常時に HTTP metadata を Domain / Application value に混ぜない。Mapping が不要なら response.data を利用し、204 remove は従来どおり void とする。
+
+成功した HTTP mutation の応答再構成に失敗しても、Server の操作が未適用であるとは限らない。Client が自動的な再送を追加する理由にはしない。
 
 ## Configured API connections（接続先ごとのAPIクライアント構成）
 
@@ -235,7 +262,8 @@ Error
 └─ ApiError
    ├─ HttpApiError
    ├─ ApiRequestSchemaContractError
-   └─ ApiResponseSchemaContractError
+   ├─ ApiResponseSchemaContractError
+   └─ ApiResponseMappingError
 ```
 
 `ApiError` は `AppError` ではない。
@@ -248,6 +276,9 @@ HttpApiError(404)
 
 ApiResponseSchemaContractError
 → TravelPlanRepositoryError.InvalidResponse
+
+ApiResponseMappingError (direct cause: known response reconstruction invariant)
+→ Concrete RepositoryError / ReadPortError の既知の分類
 ```
 
 詳細は [Errors and Traceability](06-errors-and-traceability.md) を参照。
