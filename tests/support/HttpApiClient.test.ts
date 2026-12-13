@@ -1,13 +1,14 @@
 import { describe, expect, it, vi } from 'vitest'
 import { z, ZodError } from 'zod'
 
+import { AppError } from '~/framework/error/AppError'
 import { HttpApiClient } from '~/support/Http/HttpApiClient'
+import type { HttpApiTransportResponse } from '~/support/Http/HttpApiTransportResponse'
 import { HttpMethod } from '~/support/Http/HttpMethod'
 import { ApiError } from '~/support/Http/errors/ApiError'
 import { ApiRequestSchemaContractError } from '~/support/Http/errors/ApiRequestSchemaContractError'
 import { ApiResponseSchemaContractError } from '~/support/Http/errors/ApiResponseSchemaContractError'
 import { HttpApiError } from '~/support/Http/errors/HttpApiError'
-import { AppError } from '~/framework/error/AppError'
 import { TraceId } from '~/support/Tracing/TraceId'
 
 describe('HttpApiClient', () => {
@@ -142,20 +143,17 @@ describe('HttpApiClient', () => {
   })
 
   it('同じ Client の並行応答が逆順で完了しても trace を混同しない', async () => {
-    let resolveFirst!: (response: { body: unknown; traceId: TraceId }) => void
-    const firstResponse = new Promise<{ body: unknown; traceId: TraceId }>(resolve => {
-      resolveFirst = resolve
-    })
+    const firstResponse = Promise.withResolvers<HttpApiTransportResponse>()
     const firstTrace = TraceId.parse('first')
     const secondTrace = TraceId.parse('second')
     const client = new HttpApiClient(async request => request === '/first'
-        ? firstResponse
+        ? firstResponse.promise
         : { body: 'bad', traceId: secondTrace })
     const schema = z.number()
     const first = client.request('/first', { responseSchema: schema }).catch(error => error)
     const second = await client.request('/second', { responseSchema: schema }).catch(error => error)
 
-    resolveFirst({ body: null, traceId: firstTrace })
+    firstResponse.resolve({ body: null, traceId: firstTrace })
 
     expect(second).toMatchObject({ traceId: secondTrace })
     expect(await first).toMatchObject({ traceId: firstTrace })
@@ -195,21 +193,41 @@ describe('HttpApiClient', () => {
   it('signal 非対応 transport の後着成功を採用せず、response parse を実行しない', async () => {
     const controller = new AbortController()
     const reason = new Error('cancelled')
-    let resolveResponse!: (response: { body: unknown; traceId: undefined }) => void
-    const response = new Promise<{ body: unknown; traceId: undefined }>(resolve => {
-      resolveResponse = resolve
-    })
+    const response = Promise.withResolvers<HttpApiTransportResponse>()
     const transform = vi.fn(value => value)
-    const client = new HttpApiClient(async () => response)
+    const client = new HttpApiClient(async () => response.promise)
     const pending = client.request('/plans', {
       signal:         controller.signal,
       responseSchema: z.unknown().transform(transform),
     })
 
     controller.abort(reason)
-    resolveResponse({ body: 42, traceId: undefined })
+    response.resolve({ body: 42, traceId: undefined })
 
     await expect(pending).rejects.toBe(reason)
     expect(transform).not.toHaveBeenCalled()
+  })
+
+  it('複数 request で options を再利用しても各呼出しの signal を保持する', async () => {
+    const firstController = new AbortController()
+    const secondController = new AbortController()
+    const firstResponse = Promise.withResolvers<HttpApiTransportResponse>()
+    const secondResponse = Promise.withResolvers<HttpApiTransportResponse>()
+    const client = new HttpApiClient(async request => request === '/first'
+        ? firstResponse.promise
+        : secondResponse.promise)
+    const options = { signal: firstController.signal }
+
+    const first = client.request('/first', options)
+    options.signal = secondController.signal
+    const second = client.request('/second', options)
+
+    const reason = new Error('first request cancelled')
+    firstController.abort(reason)
+    secondResponse.resolve({ body: 'second', traceId: undefined })
+    firstResponse.resolve({ body: 'first', traceId: undefined })
+
+    await expect(second).resolves.toBe('second')
+    await expect(first).rejects.toBe(reason)
   })
 })

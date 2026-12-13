@@ -1,7 +1,7 @@
 import type { ZodError } from 'zod'
-import type { TraceId } from '~/support/Tracing/TraceId'
 
 import { ApiError } from '~/support/Http/errors/ApiError'
+import type { TraceId } from '~/support/Tracing/TraceId'
 
 /**
  * HTTP response が Context 指定の response contract に違反したことを表す。
@@ -15,6 +15,7 @@ export class ApiResponseSchemaContractError extends ApiError {
   public readonly traceId: TraceId | undefined
 
   public constructor(cause: ZodError, traceId: TraceId | undefined) {
+
     super('API response schema contract was violated.', cause)
     this.traceId = traceId
   }

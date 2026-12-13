@@ -1,6 +1,6 @@
 import { once } from 'node:events'
 import { createServer } from 'node:http'
-import type { Server } from 'node:http'
+import type { Server, ServerResponse } from 'node:http'
 import type { PublicRuntimeConfig } from 'nuxt/schema'
 import type { FetchOptions } from 'ofetch'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -14,6 +14,8 @@ import { TravelPlanFindUseCaseError } from '~/contexts/TravelPlanner/kernel/Trav
 import { useTravelPlanFindUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanFindUseCase'
 import { UiError } from '~/framework/error/UiError'
 import { UseCaseErrorPayload } from '~/framework/error/UseCaseErrorPayload'
+import { Errors } from '~/support/Error/Errors'
+import { HttpMethod } from '~/support/Http/HttpMethod'
 import { createHttpApiClient } from '~/support/Http/createHttpApiClient'
 import { ApiResponseSchemaContractError } from '~/support/Http/errors/ApiResponseSchemaContractError'
 import { HttpApiError } from '~/support/Http/errors/HttpApiError'
@@ -23,6 +25,9 @@ let baseURL: string
 const planId = TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651789')
 const mappingId = TravelPlanId.parse('01a162e1-5b04-708d-b034-8f69ae651790')
 const traceId = 'fixture-response-trace'
+const malformedJson = '{"count":'
+const requestCounts = new Map<string, number>()
+const committedMutations: string[] = []
 
 // 実 ofetch の decode / raw / error handling を利用し、接続先だけ制御する。
 // Nuxt の生成型、SSR local fetch、hydration 自体の実証とは区別する。
@@ -37,16 +42,31 @@ vi.mock('#imports', async () => {
 })
 
 beforeAll(async () => {
+
   server = createServer((request, response) => {
-    const url = request.url
+    const url = request.url ?? ''
+    const attempts = (requestCounts.get(url) ?? 0) + 1
+    requestCounts.set(url, attempts)
     response.setHeader('content-type', 'application/json')
     if (url !== '/missing-trace') {
       response.setHeader('x-trace-id', url === '/empty-trace' ? '  ' : traceId)
     }
 
     if (url === '/delayed') {
-      const timer = setTimeout(() => response.end(JSON.stringify({ count: '3' })), 1000)
-      response.once('close', () => clearTimeout(timer))
+      // 応答を完了させず、Client の中断による close だけを観測する。
+      response.flushHeaders()
+      return
+    }
+
+    if (url === '/malformed-json') {
+      response.end(malformedJson)
+      return
+    }
+
+    if (url === '/incomplete-body') {
+      response.setHeader('connection', 'close')
+      response.setHeader('content-length', '100')
+      response.end(malformedJson)
       return
     }
 
@@ -56,7 +76,28 @@ beforeAll(async () => {
       return
     }
 
-    if (url?.startsWith('/api/travel-plans/')) {
+    if (url === '/header-only-failure') {
+      response.statusCode = 404
+      response.end(JSON.stringify({ data: { code: 'FIXTURE_NOT_FOUND' } }))
+      return
+    }
+
+    if (url === '/retry-post' || (url === '/retry-get' && attempts === 1)) {
+      response.statusCode = 503
+      response.end(JSON.stringify({ data: { traceId } }))
+      return
+    }
+
+    const isCreate = url === '/create' && request.method === HttpMethod.Post
+    const isUpdate = url === '/update' && request.method === HttpMethod.Put
+    if (isCreate || isUpdate) {
+      committedMutations.push(url)
+      response.statusCode = isCreate ? 201 : 200
+      response.end(JSON.stringify({ count: '3' }))
+      return
+    }
+
+    if (url.startsWith('/api/travel-plans/')) {
       const mappingFailure = url.endsWith(mappingId)
       response.end(JSON.stringify({
         id:                     mappingFailure ? mappingId : planId,
@@ -84,7 +125,16 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await new Promise<void>((resolve, reject) => {
-    server.close(error => error ? reject(error) : resolve())
+    server.close((error) => {
+      if (error) {
+        reject(error)
+        return
+      }
+
+      resolve()
+    })
+    // 検証が失敗しても未完了の fixture 応答で teardown が待ち続けないようにする。
+    server.closeAllConnections()
   })
 })
 
@@ -122,9 +172,66 @@ describe('createHttpApiClient / real ofetch response boundary', () => {
     expect(failure).toBeInstanceOf(HttpApiError)
     expect(failure.status).toBe(404)
     expect(failure.cause.data.data.traceId).toBe(traceId)
+    expect(Errors.extractTraceId(failure)).toBe(traceId)
   })
 
-  it('進行中の実 HTTP transport に中断を伝播し original reason を返す', async () => {
+  it('非成功 HTTP で Header だけにある trace は既存の Error chain へ投影しない', async () => {
+    const failure = await createHttpApiClient().request('/header-only-failure').catch(error => error)
+
+    expect(failure).toBeInstanceOf(HttpApiError)
+    expect(failure.status).toBe(404)
+    expect(failure.cause.response.headers.get('x-trace-id')).toBe(traceId)
+    expect(Errors.extractTraceId(failure)).toBeUndefined()
+  })
+
+  it('ofetch が文字列を返す malformed JSON は Schema で検証し、応答 trace を保持する', async () => {
+    const client = createHttpApiClient()
+
+    await expect(client.request('/malformed-json')).resolves.toBe(malformedJson)
+
+    const schema = z.object({ count: z.number() })
+    const failure = await client.request('/malformed-json', { responseSchema: schema }).catch(error => error)
+
+    expect(failure).toBeInstanceOf(ApiResponseSchemaContractError)
+    expect(failure.cause).toBeInstanceOf(ZodError)
+    expect(failure.traceId).toBe(traceId)
+  })
+
+  it('本文読み取りが失敗した応答は既存どおり transport failure とし再送しない', async () => {
+    const failure = await createHttpApiClient().request('/incomplete-body').catch(error => error)
+
+    expect(failure).toBeInstanceOf(HttpApiError)
+    expect(failure.cause).toBeInstanceOf(TypeError)
+    expect(failure.status).toBeUndefined()
+    expect(Errors.extractTraceId(failure)).toBeUndefined()
+    expect(requestCounts.get('/incomplete-body')).toBe(1)
+  })
+
+  it('既存の ofetch retry は GET の再試行だけを行う', async () => {
+    const client = createHttpApiClient()
+
+    await expect(client.request('/retry-get', { method: HttpMethod.Get })).resolves.toEqual({ count: '3' })
+    await expect(client.request('/retry-post', { method: HttpMethod.Post })).rejects.toMatchObject({ status: 503 })
+
+    expect(requestCounts.get('/retry-get')).toBe(2)
+    expect(requestCounts.get('/retry-post')).toBe(1)
+  })
+
+  it.each([
+    { path: '/create', method: HttpMethod.Post },
+    { path: '/update', method: HttpMethod.Put },
+  ])('成功した $method の応答 Schema 違反で mutation を再送しない', async ({ path, method }) => {
+    const failure = await createHttpApiClient()
+        .request(path, { method, responseSchema: z.object({ count: z.number() }) })
+        .catch(error => error)
+
+    expect(failure).toBeInstanceOf(ApiResponseSchemaContractError)
+    expect(failure.traceId).toBe(traceId)
+    expect(committedMutations.filter(committedPath => committedPath === path)).toEqual([path])
+    expect(requestCounts.get(path)).toBe(1)
+  })
+
+  it('進行中の実 HTTP connection が閉じ、original reason が返る', async () => {
     const controller = new AbortController()
     const reason = new Error('cancelled')
     const arrived = once(server, 'request')
@@ -132,10 +239,14 @@ describe('createHttpApiClient / real ofetch response boundary', () => {
         .request('/delayed', { signal: controller.signal })
         .catch(error => error)
 
-    await arrived
+    const [, response] = await arrived as [unknown, ServerResponse]
+    const closed = once(response, 'close')
     controller.abort(reason)
 
     expect(await pending).toBe(reason)
+    await closed
+    expect(response.writableEnded).toBe(false)
+    expect(requestCounts.get('/delayed')).toBe(1)
   })
 
   it('Find の不正 DTO の trace を Repository / UseCase / UI-safe payload まで保つ', async () => {
@@ -148,7 +259,10 @@ describe('createHttpApiClient / real ofetch response boundary', () => {
     expect(failure.traceId).toBe(traceId)
     expect(failure.cause.traceId).toBe(traceId)
     expect(failure.cause.cause.traceId).toBe(traceId)
-    expect(UiError.from(failure).userMessage).toBe('旅行プランのデータを正しく読み込めませんでした。')
+
+    const uiError = UiError.from(failure)
+    expect(uiError.userMessage).toBe('旅行プランのデータを正しく読み込めませんでした。')
+    expect(uiError.traceId).toBe(traceId)
 
     const payload = JSON.parse(JSON.stringify(UseCaseErrorPayload.from(failure)))
     expect(payload).toEqual({

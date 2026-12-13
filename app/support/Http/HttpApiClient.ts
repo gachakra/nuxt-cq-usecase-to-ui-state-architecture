@@ -44,7 +44,7 @@ export interface HttpApiRequestOptions<
   readonly method?: HttpMethod
 
   /**
-   * Query 等の呼出元が所有する中断。Command へ自動的に導入しない。
+   * 呼出元が所有する signal。中断時はこの signal の reason で Promise を拒否する。
    */
   readonly signal?: AbortSignal
 
@@ -70,6 +70,7 @@ export class HttpApiClient {
   /**
    * request validation、transport、response validation をこの順序で実行する。
    * request violation 時は transport を呼ばない。
+   * 呼出し開始時の signal を transport へ渡し、後着結果を採用する前にも同じ signal を確認する。
    * HTTP request を発行する操作なので、CQ UseCase の execute と区別して request と呼ぶ。
    */
   public async request<
@@ -80,7 +81,8 @@ export class HttpApiClient {
       options: HttpApiRequestOptions<TRequestSchema, TResponseSchema> = {},
   ): Promise<TResponseSchema extends z.ZodType ? z.output<TResponseSchema> : unknown> {
 
-    options.signal?.throwIfAborted()
+    const signal = options.signal
+    signal?.throwIfAborted()
     const body = parseRequestBody(options.body, options.requestSchema)
 
     let response: HttpApiTransportResponse
@@ -89,16 +91,16 @@ export class HttpApiClient {
       response = await this.transport(request, {
         body,
         method: options.method,
-        ...(options.signal === undefined ? {} : { signal: options.signal }),
+        ...(signal === undefined ? {} : { signal }),
       })
     }
     catch (error) {
-      // Query の中断理由は HTTP failure と解釈しない。
-      options.signal?.throwIfAborted()
+      // Transport が中断理由を包み直しても、呼出元の reason を保持する。
+      signal?.throwIfAborted()
       throw new HttpApiError(error, HttpErrors.extractStatus(error))
     }
 
-    options.signal?.throwIfAborted()
+    signal?.throwIfAborted()
     return parseResponse(response, options.responseSchema) as TResponseSchema extends z.ZodType
         ? z.output<TResponseSchema>
         : unknown

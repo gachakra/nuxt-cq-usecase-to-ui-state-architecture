@@ -112,9 +112,11 @@ interface HttpApiTransportResponse {
 
 Nuxt adapter `createHttpApiClient()` は `$fetch.raw()` から decode 済み body と同一応答の `x-trace-id` Header を取得し、既存 `TraceId.tryParse()` で正規化する。欠落・空・受理不能の場合は undefined。native Response / ofetch の型や全 Header を Client の公開 contract に混ぜず、共有 lastTraceId を保持しない。既存の HTTP status / error payload / retry policy は transport に委ねる。
 
+ofetch の既定 decoder が不正な JSON を文字列として返すときは、その値が Response Schema の検証対象となる。応答本文の読み取り自体が失敗した場合は、transport の rejection を `HttpApiError` の cause として保持する。
+
 `HttpApiClient.request()` は従来どおり body のみを検証して schema.output（Schema 未指定時は unknown body 自体）を返す。Request は schema.input を受け、parse output を送る。Response Schema 違反は original ZodError と同一応答の traceId を `ApiResponseSchemaContractError` に保持する。正常な DTO 戻り値に metadata を付加する契約はこの段階では採用しない。
 
-HTTP Client の request options と transport options は optional `signal?: AbortSignal` を持つ。中断済みなら request validation 前に original signal.reason で拒否する。transport rejection の捕捉時と正常 transport 終了後の response validation 前にも中断を確認し、当該 signal が abort 済みなら reason を HttpApiError へ変換しない。Signal 未指定時は既存契約を維持する。HTTP transport が signal を無視しても、後着結果は中断確認時に拒否する。Server-side operation の停止・未保存・安全な再送を保証しない。
+HTTP Client の request options と transport options は optional `signal?: AbortSignal` を持つ。呼出し開始時の signal が中断済みなら request validation 前に original signal.reason で拒否する。transport rejection の捕捉時と正常 transport 終了後の response validation 前にも、transport へ渡した同じ signal を確認する。中断済みであれば、その signal の reason で Promise を拒否する。Signal 未指定時は既存契約を維持する。HTTP transport が signal を無視しても、後着結果は中断確認時に拒否する。Server-side operation の停止・未保存・安全な再送を保証しない。
 
 これは HTTP Support の契約であり、QueryExecution / UseCase / Repository port からの signal 接続や Error Translation における cancellation 分類は別 Task。Command に自動的な cancellation を導入しない。
 
