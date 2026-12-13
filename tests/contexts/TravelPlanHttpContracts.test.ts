@@ -19,6 +19,7 @@ import { TravelPlanTitle } from '~/contexts/TravelPlanner/kernel/TravelPlan/doma
 import { TravelPlanHttpApi } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/repositories/TravelPlanHttpApi'
 import { TravelPlanResponseSchema } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/schemas/TravelPlanResponseSchema'
 import { HttpApiClient } from '~/support/Http/HttpApiClient'
+import { TraceId } from '~/support/Tracing/TraceId'
 import { Loggers } from '~/support/Logging/Loggers'
 
 let server: Server
@@ -80,11 +81,15 @@ describe('独立した POST / PUT / PATCH の実 HTTP contract', () => {
   })
 
   it('帰着日未定を作成し、全置換で確定と消去を往復して再取得できる', async () => {
-    const repository = new TravelPlanHttpApi(new HttpApiClient((url, options) => $fetch(url, {
-      baseURL,
-      method: options.method,
-      body:   options.body,
-    })))
+    const repository = new TravelPlanHttpApi(new HttpApiClient(async (url, options) => {
+      const response = await $fetch.raw(url, {
+        baseURL,
+        method: options.method,
+        body:   options.body,
+        ...(options.signal === undefined ? {} : { signal: options.signal }),
+      })
+      return { body: response._data, traceId: TraceId.tryParse(response.headers.get('x-trace-id')) }
+    }))
     const content: TravelPlanContent = {
       title:                TravelPlanTitle.parse('帰着日を決めていない旅'),
       destinationRegionIds: ['kansai'],
@@ -143,15 +148,17 @@ describe('独立した POST / PUT / PATCH の実 HTTP contract', () => {
     await $fetch(path, { baseURL, method: 'PUT', body: { ...body, description: '更新前の説明' } })
     const before = TravelPlanStore.findById(TravelPlanDemoIds.Naoshima)!
     let requestBody: unknown
-    const repository = new TravelPlanHttpApi(new HttpApiClient((url, options) => {
+    const repository = new TravelPlanHttpApi(new HttpApiClient(async (url, options) => {
       requestBody = options.body
-      return $fetch(url, {
+      const response = await $fetch.raw(url, {
         baseURL,
         method:  options.method,
         body:    JSON.stringify(options.body),
         headers: { 'content-type': 'application/json' },
         retry:   0,
+        ...(options.signal === undefined ? {} : { signal: options.signal }),
       })
+      return { body: response._data, traceId: TraceId.tryParse(response.headers.get('x-trace-id')) }
     }))
     const content: TravelPlanContent = {
       title:       TravelPlanTitle.parse('全値更新した旅'),

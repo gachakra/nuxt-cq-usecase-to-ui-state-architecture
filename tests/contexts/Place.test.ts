@@ -20,6 +20,7 @@ import { registerPlaceRepository } from '~/contexts/TravelPlanner/kernel/Place/p
 import { PlaceListUseCaseError, PlaceListUseCaseErrorCode } from '~/contexts/TravelPlanner/kernel/Place/usecases/errors/PlaceListUseCaseError'
 import { usePlaceListUseCase } from '~/contexts/TravelPlanner/kernel/Place/usecases/usePlaceListUseCase'
 import { HttpApiClient } from '~/support/Http/HttpApiClient'
+import { TraceId } from '~/support/Tracing/TraceId'
 import { HttpApiError } from '~/support/Http/errors/HttpApiError'
 import { Loggers } from '~/support/Logging/Loggers'
 
@@ -91,10 +92,14 @@ describe('Place ID / persistence / HTTP boundary', () => {
   })
 
   it('実 HTTP の Zod boundary から Domain object へ mapping できる', async () => {
-    const repository = new PlaceHttpApi(new HttpApiClient((url, options) => $fetch(url, {
-      baseURL,
-      method: options.method
-    })))
+    const repository = new PlaceHttpApi(new HttpApiClient(async (url, options) => {
+      const response = await $fetch.raw(url, {
+        baseURL,
+        method: options.method,
+        ...(options.signal === undefined ? {} : { signal: options.signal }),
+      })
+      return { body: response._data, traceId: TraceId.tryParse(response.headers.get('x-trace-id')) }
+    }))
     const places = await repository.list()
     expect(places).toEqual(PlaceSeeds.map(({ region_id, ...spot }) => ({ ...spot, regionId: region_id })))
     expect(places[0]!.id).toBe(PlaceId.parse(id))
@@ -117,7 +122,7 @@ describe('Place ID / persistence / HTTP boundary', () => {
     [{ id, name: '清水寺', locality: '京都', region_id: 'unknown-region' }],
     { places: [] },
   ])('不正 response を Domain として公開せず cause を保持する', async (response) => {
-    const repository = new PlaceHttpApi(new HttpApiClient(async () => response))
+    const repository = new PlaceHttpApi(new HttpApiClient(async () => ({ body: response, traceId: undefined })))
     const error = await repository
         .list()
         .catch(error => error)
