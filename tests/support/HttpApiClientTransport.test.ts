@@ -44,6 +44,12 @@ beforeAll(async () => {
       response.setHeader('x-trace-id', url === '/empty-trace' ? '  ' : traceId)
     }
 
+    if (url === '/delayed') {
+      const timer = setTimeout(() => response.end(JSON.stringify({ count: '3' })), 1000)
+      response.once('close', () => clearTimeout(timer))
+      return
+    }
+
     if (url === '/http-failure') {
       response.statusCode = 404
       response.end(JSON.stringify({ data: { traceId, code: 'FIXTURE_NOT_FOUND' } }))
@@ -116,6 +122,20 @@ describe('createHttpApiClient / real ofetch response boundary', () => {
     expect(failure).toBeInstanceOf(HttpApiError)
     expect(failure.status).toBe(404)
     expect(failure.cause.data.data.traceId).toBe(traceId)
+  })
+
+  it('進行中の実 HTTP transport に中断を伝播し original reason を返す', async () => {
+    const controller = new AbortController()
+    const reason = new Error('cancelled')
+    const arrived = once(server, 'request')
+    const pending = createHttpApiClient()
+        .request('/delayed', { signal: controller.signal })
+        .catch(error => error)
+
+    await arrived
+    controller.abort(reason)
+
+    expect(await pending).toBe(reason)
   })
 
   it('Find の不正 DTO の trace を Repository / UseCase / UI-safe payload まで保つ', async () => {
