@@ -235,42 +235,42 @@ describe('Visit の実 HTTP / 保存契約', () => {
           body:                method === 'POST' ? { place_id: placeId } : undefined,
           retry:               0,
           ignoreResponseError: true,
-          })
-          // Router が handler へ到達させた不正 raw path は400、route 自体がなければ404。
-          expect([400, 404]).toContain(response.status)
-          }
-          }
-          expect(TravelPlanVisitStore.list(plan.id)).toEqual([])
-          expect(TravelPlanStore.findById(plan.id)).toEqual(plan)
-          })
-          
-          it('Visit 追加後の PUT 全 Content 置換 / title-only PATCH でも関係と ID を保つ', async () => {
-          const plan = newPlan()
-          await $fetch(pathFor(plan.id), { baseURL, method: 'POST', body: { place_id: placeId } })
-          await $fetch(`/api/travel-plans/${plan.id}`, {
-          baseURL,
-          method: 'PUT',
-          body:   { ...(({ place_ids_to_visit, ...rest }) => rest)(content), destination_region_ids: ['shikoku'], plan_title: 'PUT 後', visits: TravelPlanStore.findById(plan.id)!.visits }
-          })
-          await $fetch(`/api/travel-plans/${plan.id}`, { baseURL, method: 'PATCH', body: { plan_title: 'Rename 後' } })
-          const saved = TravelPlanStore.findById(plan.id)!
-          expect(saved).toMatchObject({ id: plan.id, destination_region_ids: ['shikoku'], title: 'Rename 後' })
-          expect(await $fetch(pathFor(plan.id), { baseURL })).toEqual(TravelPlanStore.findById(plan.id)!.visits)
-          })
-          })
-          
-          describe('Visit Infrastructure / CQ UseCases', () => {
-          it('DELETE 204 の void result でも各 invocation の成功を通知し、失敗の trace / cause を保つ', async () => {
-          const planId = TravelPlanId.parse(newPlan().id)
-          TravelPlanVisitStore.add(planId, placeId)
-          const visitId = TravelPlanVisitId.parse(TravelPlanStore.findById(planId)!.visits[0]!.id)
-          const repository = new TravelPlanVisitHttpApi(new HttpApiClient(async (url, options) => {
-          const response = await $fetch.raw(url, {
-          baseURL,
-          method: options.method,
-          retry:  0,
-          ...(options.signal === undefined ? {} : { signal: options.signal }),
         })
+        // Router が handler へ到達させた不正 raw path は400、route 自体がなければ404。
+        expect([400, 404]).toContain(response.status)
+      }
+    }
+    expect(TravelPlanVisitStore.list(plan.id)).toEqual([])
+    expect(TravelPlanStore.findById(plan.id)).toEqual(plan)
+  })
+
+  it('Visit 追加後の PUT 全 Content 置換 / title-only PATCH でも関係と ID を保つ', async () => {
+    const plan = newPlan()
+    await $fetch(pathFor(plan.id), { baseURL, method: 'POST', body: { place_id: placeId } })
+    await $fetch(`/api/travel-plans/${plan.id}`, {
+      baseURL,
+      method: 'PUT',
+      body:   { ...(({ place_ids_to_visit, ...rest }) => rest)(content), destination_region_ids: ['shikoku'], plan_title: 'PUT 後', visits: TravelPlanStore.findById(plan.id)!.visits }
+    })
+    await $fetch(`/api/travel-plans/${plan.id}`, { baseURL, method: 'PATCH', body: { plan_title: 'Rename 後' } })
+    const saved = TravelPlanStore.findById(plan.id)!
+    expect(saved).toMatchObject({ id: plan.id, destination_region_ids: ['shikoku'], title: 'Rename 後' })
+    expect(await $fetch(pathFor(plan.id), { baseURL })).toEqual(TravelPlanStore.findById(plan.id)!.visits)
+  })
+})
+
+describe('Visit Infrastructure / CQ UseCases', () => {
+  it('DELETE 204 の void result でも各 invocation の成功を通知し、失敗の trace / cause を保つ', async () => {
+    const planId = TravelPlanId.parse(newPlan().id)
+    TravelPlanVisitStore.add(planId, placeId)
+    const visitId = TravelPlanVisitId.parse(TravelPlanStore.findById(planId)!.visits[0]!.id)
+    const repository = new TravelPlanVisitHttpApi(new HttpApiClient(async (url, options) => {
+      const response = await $fetch.raw(url, {
+        baseURL,
+        method: options.method,
+        retry:  0,
+        ...(options.signal === undefined ? {} : { signal: options.signal }),
+      })
       return { body: response._data, traceId: TraceId.tryParse(response.headers.get('x-trace-id')) }
     }))
     const { remove } = await resolveUseCases(repository)

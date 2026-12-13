@@ -137,7 +137,7 @@ describe('Place Query composition', () => {
     const firstRepository = { list: vi.fn(async () => []) }
     const first = await resolveUseCases(firstRepository)
     const { name, locality, region_id } = PlaceSeeds[0]!
-    const secondRepository = { list: vi.fn(async () => ({ body: [{ id: PlaceId.parse(id), name, locality, regionId: region_id }], traceId: undefined })) }
+    const secondRepository = { list: vi.fn(async () => [{ id: PlaceId.parse(id), name, locality, regionId: region_id }]) }
     const second = await resolveUseCases(secondRepository)
     expect(first[0]).not.toBe(first[1])
     await expect(first[0].execute()).resolves.toEqual([])

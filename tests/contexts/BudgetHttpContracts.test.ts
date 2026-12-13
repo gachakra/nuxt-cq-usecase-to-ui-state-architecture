@@ -89,9 +89,9 @@ afterAll(async () => {
 
 function resolveUseCases() {
   const client = new HttpApiClient(async (request, options) => {
-      const response = await $fetch.raw(request, { baseURL, ...options })
-      return { body: response._data, traceId: TraceId.tryParse(response.headers.get('x-trace-id')) }
-    })
+    const response = await $fetch.raw(request, { baseURL, ...options })
+    return { body: response._data, traceId: TraceId.tryParse(response.headers.get('x-trace-id')) }
+  })
   const app = createSSRApp({ render: () => null })
   const config = {} as PublicRuntimeConfig
   registerCostEstimateRepository(

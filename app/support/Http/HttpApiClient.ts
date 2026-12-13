@@ -43,7 +43,9 @@ export interface HttpApiRequestOptions<
 
   readonly method?: HttpMethod
 
-  /** Query 等の呼出元が所有する中断。Command へ自動的に導入しない。 */
+  /**
+   * Query 等の呼出元が所有する中断。Command へ自動的に導入しない。
+   */
   readonly signal?: AbortSignal
 
   readonly requestSchema?: TRequestSchema

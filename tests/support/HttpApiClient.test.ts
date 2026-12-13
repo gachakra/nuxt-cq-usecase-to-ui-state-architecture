@@ -8,6 +8,7 @@ import { ApiRequestSchemaContractError } from '~/support/Http/errors/ApiRequestS
 import { ApiResponseSchemaContractError } from '~/support/Http/errors/ApiResponseSchemaContractError'
 import { HttpApiError } from '~/support/Http/errors/HttpApiError'
 import { AppError } from '~/framework/error/AppError'
+import { TraceId } from '~/support/Tracing/TraceId'
 
 describe('HttpApiClient', () => {
   it('requestSchema の parse output を実際の HTTP body に使う', async () => {
@@ -94,5 +95,121 @@ describe('HttpApiClient', () => {
     const client = new HttpApiClient(async () => ({ body: external, traceId: undefined }))
 
     await expect(client.request('/plans')).resolves.toBe(external)
+  })
+
+  it('同じ応答の traceId と original ZodError instance を保持する', async () => {
+    const traceId = TraceId.parse('schema-response-trace')
+    const original = z.number().safeParse('bad').error!
+    const responseSchema = z.unknown().transform(() => {
+      throw original
+    })
+    const client = new HttpApiClient(async () => ({ body: 'bad', traceId }))
+
+    const failure = await client.request('/plans', { responseSchema }).catch(error => error)
+
+    expect(failure).toBeInstanceOf(ApiResponseSchemaContractError)
+    expect(failure.cause).toBe(original)
+    expect(failure.traceId).toBe(traceId)
+  })
+
+  it('trace 欠落時は undefined のままとし、request failure に trace を作らない', async () => {
+    const client = new HttpApiClient(async () => ({ body: null, traceId: undefined }))
+    const failure = await client.request('/plans', { responseSchema: z.number() }).catch(error => error)
+
+    expect(failure).toBeInstanceOf(ApiResponseSchemaContractError)
+    expect(failure.traceId).toBeUndefined()
+
+    const requestFailure = await client.request('/plans', {
+      body:          'bad' as unknown as number,
+      requestSchema: z.number(),
+    }).catch(error => error)
+
+    expect(requestFailure).toBeInstanceOf(ApiRequestSchemaContractError)
+    expect(requestFailure).not.toHaveProperty('traceId')
+  })
+
+  it('非 ZodError の schema callback failure は同じ値のまま伝える', async () => {
+    const original = new Error('callback failure')
+    const schema = z.unknown().transform(() => {
+      throw original
+    })
+    const transport = vi.fn(async () => ({ body: null, traceId: TraceId.parse('response') }))
+    const client = new HttpApiClient(transport)
+
+    await expect(client.request('/plans', { requestSchema: schema })).rejects.toBe(original)
+    expect(transport).not.toHaveBeenCalled()
+    await expect(client.request('/plans', { responseSchema: schema })).rejects.toBe(original)
+  })
+
+  it('同じ Client の並行応答が逆順で完了しても trace を混同しない', async () => {
+    let resolveFirst!: (response: { body: unknown; traceId: TraceId }) => void
+    const firstResponse = new Promise<{ body: unknown; traceId: TraceId }>(resolve => {
+      resolveFirst = resolve
+    })
+    const firstTrace = TraceId.parse('first')
+    const secondTrace = TraceId.parse('second')
+    const client = new HttpApiClient(async request => request === '/first'
+        ? firstResponse
+        : { body: 'bad', traceId: secondTrace })
+    const schema = z.number()
+    const first = client.request('/first', { responseSchema: schema }).catch(error => error)
+    const second = await client.request('/second', { responseSchema: schema }).catch(error => error)
+
+    resolveFirst({ body: null, traceId: firstTrace })
+
+    expect(second).toMatchObject({ traceId: secondTrace })
+    expect(await first).toMatchObject({ traceId: firstTrace })
+  })
+
+  it('中断済みなら validation より前に original reason で拒否し送信しない', async () => {
+    const controller = new AbortController()
+    const reason = { kind: 'cancelled' }
+    controller.abort(reason)
+    const transport = vi.fn(async () => ({ body: null, traceId: undefined }))
+    const client = new HttpApiClient(transport)
+
+    await expect(client.request('/plans', {
+      signal:        controller.signal,
+      requestSchema: z.number(),
+    })).rejects.toBe(reason)
+    expect(transport).not.toHaveBeenCalled()
+  })
+
+  it('同じ signal を transport へ渡し、reject 時に original reason を保持する', async () => {
+    const controller = new AbortController()
+    const reason = new Error('cancelled')
+    const transport = vi.fn(async () => {
+      controller.abort(reason)
+      throw new Error('transport abort wrapper')
+    })
+    const client = new HttpApiClient(transport)
+
+    await expect(client.request('/plans', { signal: controller.signal })).rejects.toBe(reason)
+    expect(transport).toHaveBeenCalledExactlyOnceWith('/plans', {
+      body:   undefined,
+      method: undefined,
+      signal: controller.signal,
+    })
+  })
+
+  it('signal 非対応 transport の後着成功を採用せず、response parse を実行しない', async () => {
+    const controller = new AbortController()
+    const reason = new Error('cancelled')
+    let resolveResponse!: (response: { body: unknown; traceId: undefined }) => void
+    const response = new Promise<{ body: unknown; traceId: undefined }>(resolve => {
+      resolveResponse = resolve
+    })
+    const transform = vi.fn(value => value)
+    const client = new HttpApiClient(async () => response)
+    const pending = client.request('/plans', {
+      signal:         controller.signal,
+      responseSchema: z.unknown().transform(transform),
+    })
+
+    controller.abort(reason)
+    resolveResponse({ body: 42, traceId: undefined })
+
+    await expect(pending).rejects.toBe(reason)
+    expect(transform).not.toHaveBeenCalled()
   })
 })
