@@ -40,6 +40,8 @@ import { useCostEstimateUpdateUseCase } from '~/contexts/TravelPlanner/kernel/Co
 import { useCostEstimateRemoveUseCase } from '~/contexts/TravelPlanner/kernel/CostEstimate/usecases/useCostEstimateRemoveUseCase'
 import { BudgetOverviewFindUseCaseError } from '~/contexts/TravelPlanner/capabilities/Budgeting/usecases/errors/BudgetOverviewFindUseCaseError'
 import { HttpApiClient } from '~/support/Http/HttpApiClient'
+import { ApiResponseMappingError } from '~/support/Http/errors/ApiResponseMappingError'
+import { CostEstimateId } from '~/contexts/TravelPlanner/kernel/CostEstimate/domain/ids/CostEstimateId'
 import { TraceId } from '~/support/Tracing/TraceId'
 import { Loggers } from '~/support/Logging/Loggers'
 import { UiError } from '~/framework/error/UiError'
@@ -281,11 +283,62 @@ describe('Client DTO / Mapper / Port boundary', () => {
     const plan = createPlan()
     const snapshot = BudgetOverviewProjection.find(plan.id)
     const malformed = { ...snapshot, estimated_total: money(1) }
-    const query = new BudgetHttpApi(new HttpApiClient(async () => ({ body: malformed, traceId: undefined })))
+    const traceId = TraceId.parse('budget-mapping-response')
+    const query = new BudgetHttpApi(new HttpApiClient(async () => ({ body: malformed, traceId })))
     const failure = await query.findOverview(TravelPlanId.parse(plan.id)).catch(error => error)
     expect(failure).toBeInstanceOf(BudgetQueryError)
     expect(failure.code).toBe(BudgetPortErrorCode.InvalidResponse)
-    const wrongPlan = new BudgetHttpApi(new HttpApiClient(async () => ({ body: snapshot, traceId: undefined })))
-    expect((await wrongPlan.findOverview(TravelPlanId.parse(v7())).catch(error => error)).code).toBe(BudgetPortErrorCode.InvalidResponse)
+    expect(failure.traceId).toBe(traceId)
+    expect(failure.cause).toBeInstanceOf(ApiResponseMappingError)
+    expect(failure.cause.cause).toMatchObject({ code: 'inconsistent-budget-response' })
+    const wrongPlan = new BudgetHttpApi(new HttpApiClient(async () => ({ body: snapshot, traceId })))
+    const mismatch = await wrongPlan.findOverview(TravelPlanId.parse(v7())).catch(error => error)
+    expect(mismatch).toBeInstanceOf(BudgetQueryError)
+    expect(mismatch).toMatchObject({ code: BudgetPortErrorCode.InvalidResponse, traceId })
+    expect(mismatch.cause).toBeInstanceOf(ApiResponseMappingError)
+    expect(mismatch.cause.cause).toMatchObject({ code: 'inconsistent-budget-response' })
+  })
+
+  it('CostEstimate の List / Create / Update response identity 不一致も同一応答の trace を保持する', async () => {
+    const planId = TravelPlanId.parse(v7())
+    const otherPlanId = TravelPlanId.parse(v7())
+    const estimateId = CostEstimateId.parse(v7())
+    const response = {
+      id:      CostEstimateId.parse(v7()),
+      plan_id: otherPlanId,
+      name:    '移動費',
+      amount:  money(100),
+      visit:   null,
+    }
+    const traceId = TraceId.parse('estimate-identity-mapping')
+    const listApi = new CostEstimateHttpApi(new HttpApiClient(async () => ({ body: [response], traceId })))
+    const writeApi = new CostEstimateHttpApi(new HttpApiClient(async () => ({ body: response, traceId })))
+
+    for (const execute of [
+      () => listApi.list(planId),
+      () => writeApi.create({ planId, name: '移動費', amount: Money.create(100) }),
+      () => writeApi.update(estimateId, { name: '移動費' }),
+    ]) {
+      const failure = await execute().catch(error => error)
+      expect(failure).toBeInstanceOf(CostEstimateRepositoryError)
+      expect(failure).toMatchObject({ code: CostEstimateRepositoryErrorCode.InvalidResponse, traceId })
+      expect(failure.cause).toBeInstanceOf(ApiResponseMappingError)
+      expect(failure.cause.cause).toMatchObject({ code: 'inconsistent-estimate-response' })
+    }
+  })
+
+  it('BudgetSetting の Find / SetLimit response identity 不一致は ReadPort と混同しない', async () => {
+    const planId = TravelPlanId.parse(v7())
+    const traceId = TraceId.parse('budget-setting-identity')
+    const response = { plan_id: TravelPlanId.parse(v7()), limit: null }
+    const api = new BudgetHttpApi(new HttpApiClient(async () => ({ body: response, traceId })))
+
+    for (const execute of [() => api.find(planId), () => api.setLimit(planId, undefined)]) {
+      const failure = await execute().catch(error => error)
+      expect(failure).toBeInstanceOf(BudgetSettingRepositoryError)
+      expect(failure).toMatchObject({ code: BudgetPortErrorCode.InvalidResponse, traceId })
+      expect(failure.cause).toBeInstanceOf(ApiResponseMappingError)
+      expect(failure.cause.cause).toMatchObject({ code: 'inconsistent-budget-setting-response' })
+    }
   })
 })

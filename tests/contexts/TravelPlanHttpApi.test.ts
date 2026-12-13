@@ -17,6 +17,8 @@ import { HttpMethod } from '~/support/Http/HttpMethod'
 import { HttpStatus } from '~/support/Http/HttpStatus'
 import { ApiRequestSchemaContractError } from '~/support/Http/errors/ApiRequestSchemaContractError'
 import { ApiResponseSchemaContractError } from '~/support/Http/errors/ApiResponseSchemaContractError'
+import { ApiResponseMappingError } from '~/support/Http/errors/ApiResponseMappingError'
+import { TraceId } from '~/support/Tracing/TraceId'
 import { HttpApiError } from '~/support/Http/errors/HttpApiError'
 
 const response = {
@@ -254,16 +256,16 @@ describe('TravelPlanHttpApi', () => {
           place:    { id: '01a16700-0000-7000-8000-000000000002', name: '別の場所', locality: '京都', region_id: 'kansai' },
         }],
       },
-      traceId: undefined,
+      traceId: TraceId.parse('invalid-place-response'),
     })))
     const failure = await repository
         .find(planId)
         .catch(error => error)
     expect(failure.code).toBe(TravelPlanRepositoryErrorCode.InvalidResponse)
-    expect(failure.cause).toMatchObject({ code: 'TRAVEL_PLAN_VISIT_PLACE_MISMATCH' })
-    const traced = Object.assign(failure.cause, { traceId: 'invalid-place-response' })
-    expect(TravelPlanRepositoryError.from(traced).cause).toBe(traced)
-    expect(TravelPlanFindUseCaseError.from(TravelPlanRepositoryError.from(traced))).toMatchObject({
+    expect(failure.cause).toBeInstanceOf(ApiResponseMappingError)
+    expect(failure.cause.cause).toMatchObject({ code: 'TRAVEL_PLAN_VISIT_PLACE_MISMATCH' })
+    expect(failure.cause.traceId).toBe('invalid-place-response')
+    expect(TravelPlanFindUseCaseError.from(failure)).toMatchObject({
       code:    'INVALID_TRAVEL_PLAN_DATA',
       traceId: 'invalid-place-response'
     })

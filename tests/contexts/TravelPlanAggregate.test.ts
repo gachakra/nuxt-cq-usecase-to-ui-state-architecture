@@ -35,6 +35,7 @@ import { useTravelPlanUpdateUseCase } from '~/contexts/TravelPlanner/kernel/Trav
 import { TravelPlanFindUseCaseError, TravelPlanFindUseCaseErrorCode } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/errors/TravelPlanFindUseCaseError'
 import { UiError } from '~/framework/error/UiError'
 import { HttpApiClient } from '~/support/Http/HttpApiClient'
+import { ApiResponseMappingError } from '~/support/Http/errors/ApiResponseMappingError'
 import type { HttpApiTransport } from '~/support/Http/HttpApiClient'
 import { TraceId } from '~/support/Tracing/TraceId'
 import { Loggers } from '~/support/Logging/Loggers'
@@ -367,7 +368,8 @@ describe('Domain invariant の Application meaning', () => {
         .find(TravelPlanMapper.toDomain(TravelPlanResponseSchema.parse(TravelPlanStore.create(body))).id)
         .catch(error => error)
     expect(failure.code).toBe(TravelPlanRepositoryErrorCode.InvalidResponse)
-    expect(failure.cause).toMatchObject({ code: TravelPlanInvariantErrorCode.DuplicateVisit })
+    expect(failure.cause).toBeInstanceOf(ApiResponseMappingError)
+    expect(failure.cause.cause).toMatchObject({ code: TravelPlanInvariantErrorCode.DuplicateVisit })
     expect(TravelPlanCreateRequestSchema.safeParse({
       ...body,
       place_ids_to_visit: [placeIds[0], placeIds[0]]

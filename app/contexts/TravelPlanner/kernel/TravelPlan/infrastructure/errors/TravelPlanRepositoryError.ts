@@ -2,9 +2,11 @@ import { RepositoryError } from '~/framework/error/RepositoryError'
 import { HttpStatus } from '~/support/Http/HttpStatus'
 import { ApiRequestSchemaContractError } from '~/support/Http/errors/ApiRequestSchemaContractError'
 import { ApiResponseSchemaContractError } from '~/support/Http/errors/ApiResponseSchemaContractError'
+import { ApiResponseMappingError } from '~/support/Http/errors/ApiResponseMappingError'
 import { HttpApiError } from '~/support/Http/errors/HttpApiError'
 import { Objects } from '~/support/Object/Objects'
 import { DomainInvariantError } from '~/contexts/TravelPlanner/shared/errors/DomainInvariantError'
+import { TravelPlanInvariantError, TravelPlanInvariantErrorCode } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/errors/TravelPlanInvariantError'
 
 /**
  * TravelPlanRepository adapter が通知する infrastructure failure category。
@@ -56,6 +58,32 @@ export class TravelPlanRepositoryError extends RepositoryError<TravelPlanReposit
       return error
     }
 
+    // Mapping 段階と既知の Domain invariant を識別する。未知の native Error や
+    // nested cause を不正な応答と決めつけない。
+    if (error instanceof ApiResponseMappingError) {
+      const cause = error.cause
+      if (cause instanceof TravelPlanInvariantError
+          && (cause.code === TravelPlanInvariantErrorCode.InvalidTitleLength
+              || cause.code === TravelPlanInvariantErrorCode.InvalidDestinationRegions
+              || cause.code === TravelPlanInvariantErrorCode.InvalidVisitPlace
+              || cause.code === TravelPlanInvariantErrorCode.VisitParentMismatch
+              || cause.code === TravelPlanInvariantErrorCode.DuplicateVisit
+              || cause.code === TravelPlanInvariantErrorCode.DuplicateVisitId
+              || cause.code === TravelPlanInvariantErrorCode.VisitPlaceMismatch)) {
+        return new TravelPlanRepositoryError(
+            TravelPlanRepositoryErrorCode.InvalidResponse,
+            'The travel plan response could not be reconstructed.',
+            error,
+        )
+      }
+      return new TravelPlanRepositoryError(
+          TravelPlanRepositoryErrorCode.Unexpected,
+          'Unexpected failure in travel plan response mapping.',
+          error,
+      )
+    }
+
+    // Mapping wrapper 以外の既存 failure 分類はこの変更では維持する。
     // Response から Domain を復元できない failure は、入力由来の invariant 違反と区別する。
     // Domain Error を素通しすると、UseCase が不正な応答までユーザー入力の不備と解釈してしまう。
     if (error instanceof ApiResponseSchemaContractError

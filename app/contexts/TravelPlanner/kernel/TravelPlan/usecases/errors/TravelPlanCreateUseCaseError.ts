@@ -71,7 +71,7 @@ export class TravelPlanCreateUseCaseError extends UseCaseError<TravelPlanCreateU
       })
     }
 
-    if (error instanceof RangeError) {
+    if (error instanceof TravelPlanInvariantError && error.code === TravelPlanInvariantErrorCode.InvalidTitleLength) {
       return new TravelPlanCreateUseCaseError({
         ...TravelPlanUseCaseErrorDefinitions.InvalidTitle,
         cause: error,

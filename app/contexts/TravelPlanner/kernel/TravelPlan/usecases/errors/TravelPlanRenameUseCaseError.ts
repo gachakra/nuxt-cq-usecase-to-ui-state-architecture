@@ -6,6 +6,7 @@ import {
 } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/errors/TravelPlanRepositoryError'
 import { TravelPlanUseCaseErrorDefinitions } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/errors/TravelPlanUseCaseErrorDefinitions'
 import { Errors } from '~/support/Error/Errors'
+import { TravelPlanInvariantError, TravelPlanInvariantErrorCode } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/errors/TravelPlanInvariantError'
 
 /**
  * 共通定義から選ぶ、TravelPlanRenameUseCase が公開する Application failure category。
@@ -47,7 +48,7 @@ export class TravelPlanRenameUseCaseError extends UseCaseError<TravelPlanRenameU
 
     const traceId = Errors.extractTraceId(error)
 
-    if (error instanceof RangeError) {
+    if (error instanceof TravelPlanInvariantError && error.code === TravelPlanInvariantErrorCode.InvalidTitleLength) {
       return new TravelPlanRenameUseCaseError({
         ...TravelPlanUseCaseErrorDefinitions.InvalidTitle,
         cause: error,

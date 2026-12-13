@@ -32,6 +32,7 @@ import { TravelPlanVisitListUseCaseErrorCode } from '~/contexts/TravelPlanner/ke
 import { createCommandExecution } from '~/framework/cq-execution/command/createCommandExecution'
 import { UiError } from '~/framework/error/UiError'
 import { HttpApiClient } from '~/support/Http/HttpApiClient'
+import { ApiResponseMappingError } from '~/support/Http/errors/ApiResponseMappingError'
 import { TraceId } from '~/support/Tracing/TraceId'
 import { Loggers } from '~/support/Logging/Loggers'
 
@@ -389,8 +390,15 @@ describe('Visit Infrastructure / CQ UseCases', () => {
   })
 
   it('成功 Response の Place ID が追加要求と異なる場合は成功として公開しない', async () => {
-    const repository = new TravelPlanVisitHttpApi(new HttpApiClient(async () => ({ body: { place_id: unknown }, traceId: undefined })))
-    await expect(repository.add(TravelPlanId.parse(newPlan().id), placeId)).rejects.toMatchObject({ code: TravelPlanVisitRepositoryErrorCode.InvalidResponse })
+    const traceId = TraceId.parse('visit-mismatch')
+    const repository = new TravelPlanVisitHttpApi(new HttpApiClient(async () => ({
+      body: { id: unknown, place_id: unknown },
+      traceId,
+    })))
+    const failure = await repository.add(TravelPlanId.parse(newPlan().id), placeId).catch(error => error)
+    expect(failure).toMatchObject({ code: TravelPlanVisitRepositoryErrorCode.InvalidResponse, traceId })
+    expect(failure.cause).toBeInstanceOf(ApiResponseMappingError)
+    expect(failure.cause.cause).toMatchObject({ name: 'TravelPlanVisitResponseMismatchError' })
   })
 
   it('runtime で Brand を迂回した不正 Place ID は送信前に拒否する', async () => {

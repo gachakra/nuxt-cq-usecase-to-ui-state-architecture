@@ -13,6 +13,7 @@ import { TravelPlanUpdateRequestSchema } from '~/contexts/TravelPlanner/kernel/T
 import { RepositoryErrorTranslation } from '~/framework/error/RepositoryErrorTranslation'
 import { HttpApiClient } from '~/support/Http/HttpApiClient'
 import { HttpMethod } from '~/support/Http/HttpMethod'
+import { HttpResponseMapping } from '~/support/Http/HttpResponseMapping'
 import { TravelPlanCreateRequestSchema } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/schemas/TravelPlanCreateRequestSchema'
 import { TravelPlanListResponseSchema } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/schemas/TravelPlanListResponseSchema'
 import type { TravelPlanVisitInput } from '../../domain/TravelPlanVisitInput'
@@ -39,7 +40,7 @@ export class TravelPlanHttpApi implements TravelPlanRepository {
       method:         HttpMethod.Get,
       responseSchema: TravelPlanListResponseSchema,
     })
-    return response.map(TravelPlanMapper.toDomain)
+    return HttpResponseMapping.apply(response, (data: typeof response.data) => data.map(TravelPlanMapper.toDomain))
   }
 
   /**
@@ -53,7 +54,7 @@ export class TravelPlanHttpApi implements TravelPlanRepository {
       requestSchema:  TravelPlanCreateRequestSchema,
       responseSchema: TravelPlanResponseSchema,
     })
-    return TravelPlanMapper.toDomain(response)
+    return HttpResponseMapping.apply(response, TravelPlanMapper.toDomain)
   }
 
   /**
@@ -67,7 +68,7 @@ export class TravelPlanHttpApi implements TravelPlanRepository {
           responseSchema: TravelPlanFindResponseSchema,
         })
 
-    return TravelPlanMapper.toWithPlaces(response)
+    return HttpResponseMapping.apply(response, TravelPlanMapper.toWithPlaces)
   }
 
   /**
@@ -85,7 +86,7 @@ export class TravelPlanHttpApi implements TravelPlanRepository {
           responseSchema: TravelPlanResponseSchema,
         })
 
-    return TravelPlanMapper.toDomain(response)
+    return HttpResponseMapping.apply(response, TravelPlanMapper.toDomain)
   }
 
   /**
@@ -109,7 +110,7 @@ export class TravelPlanHttpApi implements TravelPlanRepository {
           responseSchema: TravelPlanResponseSchema,
         })
 
-    return TravelPlanMapper.toDomain(response)
+    return HttpResponseMapping.apply(response, TravelPlanMapper.toDomain)
   }
 
   /**
