@@ -42,6 +42,15 @@ Remoteだけが進んでいるときは、未コミット変更や他Agentの作
 
 **最新`main`の取込後の確認（通常開発）:** `main`の変更を作業Checkoutに統合した直後、統合前後の差分から、変更された`AGENTS.md`・関連する`docs/agent/`の規則・Formal Ownerを特定する。現在のTaskに必要な変更箇所の本文を**統合後のRevisionから再取得して適用**したうえで、実装・修正を継続する。Coordinatorは既に稼働中のDeveloper / 実装を行うDesignerにも、関連する変更箇所と確認対象のRevisionを伝え、各Agent自身の再取得・適用状況を確認する。既存Sessionの初期Instruction、統合前の取得、検索HitやGit同期の実施だけを新規則の確認済み証拠としない。必要な取得が切断・失敗した場合は範囲を絞って補完し、確認不能なら未確認と報告する。無関係な文書の全文再読や、固定SHAの独立ReviewのCheckout更新は要求しない。
 
+### 条件付き Execution Preflight
+
+Checkout Preflight に加え、Task に必要な実行能力と既知の制約を開始・再開時に把握する。Coordinator / Developer / Designer / Reviewer は自身が実際に使う環境について必要な項目だけ確認する。親 Coordinator や Owner の Terminal での成功は、Subagent の環境での成功を証明しない。
+
+- Runtime / Toolchain（Node / npm 等）、必要な GitHub 到達性と既存 CLI 認証、Role-specific Helper の利用条件、localhost TCP 待受、Browser の起動・操作と検証 Server への到達、必要な個別 Execution Approval の申請可否を、Task Scope に応じて確認する。
+- 同一実行条件で確かな失敗 Evidence がある場合、無意味な再現を避ける。開始時には条件・制約・承認の必要性を把握し、具体的な Operation が必要になった時点で所定の承認を申請する。全 Task の一律検査、空の承認要求、包括的な許可や恒久設定変更は要求しない。
+- 実行能力の確認は Task / Publication の新たな許可ではない。承認不能・拒否時は該当 Operation を停止し、許可済みの代替・残作業と未検証範囲を報告する。認証検査失敗を直ちに Credential 不備と断定せず、Network 制限と既存認証を確認する。無断の再ログイン・Token 更新・別 Identity による迂回を行わない。
+- 既存の Checkout Preflight 定型報告を維持し、必要な制約・未確認事項だけ補足する。配下 Agent は自分の実行条件を Coordinator に内部共有し、Coordinator が集約する。固定 SHA の独立 Review は対象不変性を維持する。実行 Session 内の情報と公開可能な Evidence を区別し、認証情報や生の診断を公開しない。
+
 ## Agentチャットのタイトル命名（UI運用）
 
 具体的なTaskが判明したら、チャットは原則として `[Role] #PR番号 短いTask名` で命名する。Roleは `[Coord]`（Coordinator）、`[Dev]`（Developer）、`[Rev]`（Reviewer）、`[Des]`（Designer）、`[Ana]`（Analyst）、`[Arch]`（Architect）を使用する。発音や長さよりもRole識別・PR検索性・Taskの識別を優先し、略称を他のものへ勝手に置き換えない。
@@ -125,6 +134,8 @@ Codex Custom Agent は親 Coordinator の Sandbox / Approval 設定を継承す�
 
 ### localhost 待受を伴う検証 — 既知のSandbox制限と実行承認
 
+以下は条件付き Execution Preflight のうち localhost を必要とする全 Role の検証に適用する。個別 Execution Approval の申請・実行条件は GitHub 到達性や Browser 操作等にも同様に適用し、実効権限の範囲を明示する。
+
 Node.js / VitestのHTTPテストや一時Serverは、`server.listen(0, '127.0.0.1')`などでlocalhostの待受を必要とする。**BrowserでのUI検証とNode側のHTTP待受は別のOperation**であり、Browserを切り替えるだけではNodeの`listen EPERM`を解決できない。
 
 - **対象環境を確かめる:** 同じClient、Sandbox、Approval設定、実行主体、検証環境でlocalhost待受が拒否されたという確かなEvidenceがある場合、同じ条件で`npm test`等を機械的に再実行して既知の`EPERM`を再現しない。設定、実行環境、対象コマンド、依存関係が変われば、既知の制限が現在も当てはまるか確認する。
@@ -183,6 +194,8 @@ Designerは承認済みの範囲でVue Template / CSS等の実装も担当でき
 **ユーザーの明示的な制限が通常の一括委任に優先する。** 「ローカルでのみ実装」「Commit / Pushしない」「Reviewを投稿しない」「公開前に確認」「Draftを維持」等は指定された操作・期間・Scopeに適用し、後続の実装・Review・Ready化を制限解除の根拠にしない。Consultation-onlyは読み取り専用のまま。制限の適用範囲が不明な場合は当該操作を保留して確認し、制限のない許可済み作業まで機械的に停止しない。継続中の制限の解除にはユーザーの明示指示が必要。明確に指定された期間・終了条件の満了は解除と区別し、満了後のOperationの許可が既に成立していれば追加承認を求めない。例えば「Local Reviewの段階では投稿しない」と「今回のReview結果は投稿しない」は区別する。Push / Ready化 / CI成功だけを継続中の制限の解除や新たな許可の根拠にしない。
 
 対象PRが未定の場合は、委任されたTaskで最初に作成するPRを公開対象として含むことが明示されていれば、そのPRでの指摘修正・再Commit / Pushまで継続できる。**別Task・追加PR・重要な設計方針／Scopeの変更**、独立した許可が必要なSecret実値の確認・Sandbox権限拡大等は自動的に含めない。解消不能なBlockerや重要なArchitect判断はユーザーへ戻す。**Merge と Reviewer 以外による Review State の決定を委任から推定しない**（現行の操作権限・経路で未対応のOperationも許可済みと扱わない）。明示された「投稿しない」指示は公開後にも適用範囲を尊重し、後段のLocal Review → Publication規則を優先する。
+
+**Task Authorization と Execution Approval は別の契約である。** Task の一括委任は Sandbox 外実行等の Execution Approval を代替しない。独立した承認を要する操作が一括委任に含まれないことは、その承認の申請自体を禁止するものではない。許可済み Task の遂行に必要で、ユーザーの明示的な制限に抵触しない場合、実行する Agent は具体的なコマンドについて既存の承認機構を通じて必要な Execution Approval を申請する。Execution Approval は Task Scope、Role、Publication Authorization を拡張せず、Publication Security の条件を代替しない。承認前の実行、拒否時の迂回、無断の恒久設定変更は行わない。
 
 ### 独立実装者の確認とLocal Commit / Remote Publication
 
