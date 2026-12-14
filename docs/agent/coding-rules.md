@@ -427,7 +427,7 @@ export interface QueryExecution<Data> {
 
 ### Named Companion Object と Named Constant Set の余白
 
-`CostEstimate` / `Money` / `BudgetMapper` のような、**名前付き Concept に属する複数の Operation を持つ Companion Object** は、構文上は object literal でも、操作の集合を宣言している。method の区切りが見える場合は opening brace の直後と method 間に空行を置いてよい。各 method body の空行は後述の Function Body Rule で個別に判断し、短い単一 Operation へ余白を強制しない。
+`CostEstimate` / `Money` / `BudgetMapper` のような、**名前付き Concept に属する複数の Operation を持つ Companion Object** は、構文上は object literal でも、操作の集合を宣言している。method の区切りが見える場合は opening brace の直後と method 間に空行を置いてよい。各 method body の空行は後述の Function Body Rule で個別に判断する。複数の Operation を持つ Named Companion Object では、短い単一 return の method（例えば Form の `new()`）でも、宣言と実装の境界や周囲の method との視覚的なまとまりを優先して opening brace の直後に空行を置いてよい。短い単一 Operation や一般の object literal へ余白を強制しない。
 
 一方、`HttpMethod` / `HttpStatus` のような値のみを並べる **Named Constant Set** は、method body の余白ルールを適用しない。先頭 Property の前へ空行を機械的に追加せず、関連する Constant をまとまりとして読む。
 
@@ -577,6 +577,8 @@ export function createCommandExecution<Inputs extends unknown[], Output>(
 ```
 
 Function 内では meaningful processing step の間にも空行を入れる。
+
+特に UseCase / Repository / Mapper / Form の処理では、入力検証・正規化、外部 I/O、Response Mapping、整合性確認、結果返却など、意味の異なる処理の境界を空行で区切る。例えば ID の `parse()` と Repository 呼び出しは各1 statement でも別 phase として分離し、HTTP Adapter では複数行の `request()` と後続の Mapping を空行で区切る。短い guard や隣接する同一 phase の declaration まで機械的に分割しない。
 
 典型的な phase:
 
@@ -1000,7 +1002,7 @@ Objects の `Align on value` を現在の試用設定とし、複数行のobject
 
 長い `super({ ... })` や `return { ... }`、Conditional Spread の内側でも、複数行の object literal のメンバーは、その object の階層から2スペース下げる。複雑な nested object / conditional ternary は外側と内側の境界が読めるように改行する。短い一行の object literal は維持してよい。
 
-対象を示す引数と複数行の設定 object を続けて渡す呼び出しでは、呼び出し名の直後で改行し、対象と object の開始を同じ継続行に置いてよい。対象と設定を一まとまりとして読める場合に使う。改行の要否や短い呼び出しの展開は人が判断し、Formatter の強制規則にしない。
+対象を示す引数と複数行の設定 object を続けて渡す呼び出しでは、呼び出し名の直後で改行し、対象と object の開始を同じ継続行に置いてよい。特に HTTP の `request(path, options)` で options が複数行になる場合は、短い path であっても次の形式を優先し、呼び出しと対象・設定のまとまりを読み分けられるようにする。短い設定 object だけの場合は引数を別行に置く形や一行で読める形も許容する。一般の呼び出しへ一律に適用せず、Formatter の強制規則にしない。
 
 ```ts
 const response = await client.request(
