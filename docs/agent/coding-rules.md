@@ -578,7 +578,7 @@ export function createCommandExecution<Inputs extends unknown[], Output>(
 
 Function 内では meaningful processing step の間にも空行を入れる。
 
-特に UseCase / Repository / Mapper / Form の処理では、入力検証・正規化、外部 I/O、Response Mapping、整合性確認、結果返却など、意味の異なる処理の境界を空行で可視化する。例えば ID の `parse()` と Repository 呼び出しは各1 statement でも別 phase として分離できる。HTTP Adapter の `request()` と後続の Mapping も、処理の切れ目が読み取りにくい場合は空行で区切る一方、一連の短い取得・変換として読みやすければ隣接させてよい。特定の呼び出しや処理の組合せに空行を一律に要求せず、宣言と body の境界を含めた全体の視認性から判断する。短い guard や隣接する同一 phase の declaration まで機械的に分割しない。
+特に UseCase / Repository / Mapper / Form の処理では、入力検証・正規化、外部 I/O、Response Mapping、整合性確認、結果返却など、意味の異なる処理の境界を空行で可視化する。例えば ID の `parse()` と Repository 呼び出しは各1 statement でも別 phase として分離できる。HTTP Adapter の `request()` と後続の Mapping も、処理の切れ目が読み取りにくい場合は空行で区切る一方、一連の短い取得・変換として読みやすければ隣接させてよい。特定の呼び出しや処理の組合せに空行を一律に要求せず、宣言と body の境界を含めた全体の視認性から判断する。Decorator と method signature が連続し、その後に複数行の式が続く場合は、処理の意味的な区切りに加え、宣言から body 全体までの視覚的な密度・バランスも考慮して空行を配置する。短い guard や隣接する同一 phase の declaration まで機械的に分割しない。
 
 典型的な phase:
 
