@@ -1,5 +1,6 @@
 import { RepositoryError } from '~/framework/error/RepositoryError'
 import { ApiResponseSchemaContractError } from '~/support/Http/errors/ApiResponseSchemaContractError'
+import { ApiResponseMappingError } from '~/support/Http/errors/ApiResponseMappingError'
 import { ApiRequestSchemaContractError } from '~/support/Http/errors/ApiRequestSchemaContractError'
 import { HttpApiError } from '~/support/Http/errors/HttpApiError'
 import { DomainInvariantError } from '~/contexts/TravelPlanner/shared/errors/DomainInvariantError'
@@ -29,6 +30,17 @@ export class BudgetSettingRepositoryError extends RepositoryError<BudgetSettingR
     if (error instanceof BudgetSettingRepositoryError) {
       return error
     }
+    // 応答の Plan identity と Money の既知の違反を、保存入力の failure と区別する。
+    if (error instanceof ApiResponseMappingError) {
+      const cause = error.cause
+      if (cause instanceof DomainInvariantError
+          && (cause.code === 'inconsistent-budget-setting-response'
+              || cause.code === 'invalid-money')) {
+        return new BudgetSettingRepositoryError(BudgetPortErrorCode.InvalidResponse, error)
+      }
+      return new BudgetSettingRepositoryError(BudgetPortErrorCode.Unexpected, error)
+    }
+
     if (error instanceof ApiResponseSchemaContractError || error instanceof DomainInvariantError) {
       return new BudgetSettingRepositoryError(BudgetPortErrorCode.InvalidResponse, error)
     }

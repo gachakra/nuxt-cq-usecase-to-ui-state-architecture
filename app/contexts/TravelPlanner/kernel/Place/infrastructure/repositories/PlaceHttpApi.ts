@@ -6,6 +6,7 @@ import { PlaceMapper } from '../mappers/PlaceMapper'
 import { PlaceResponseSchema } from '../schemas/PlaceResponseSchema'
 import type { HttpApiClient } from '~/support/Http/HttpApiClient'
 import { HttpMethod } from '~/support/Http/HttpMethod'
+import { HttpResponseMapping } from '~/support/Http/HttpResponseMapping'
 
 /**
  * Promise-based HTTP I/O・DTO 検証・Domain mapping を所有する場所の adapter。
@@ -23,6 +24,7 @@ export class PlaceHttpApi implements PlaceRepository {
           method:         HttpMethod.Get,
           responseSchema: PlaceResponseSchema.array(),
         })
-    return response.map(PlaceMapper.toDomain)
+
+    return HttpResponseMapping.apply(response, (data: typeof response.data) => data.map(PlaceMapper.toDomain))
   }
 }

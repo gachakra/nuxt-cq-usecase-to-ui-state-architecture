@@ -13,6 +13,7 @@ import { TravelPlanUpdateRequestSchema } from '~/contexts/TravelPlanner/kernel/T
 import { RepositoryErrorTranslation } from '~/framework/error/RepositoryErrorTranslation'
 import { HttpApiClient } from '~/support/Http/HttpApiClient'
 import { HttpMethod } from '~/support/Http/HttpMethod'
+import { HttpResponseMapping } from '~/support/Http/HttpResponseMapping'
 import { TravelPlanCreateRequestSchema } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/schemas/TravelPlanCreateRequestSchema'
 import { TravelPlanListResponseSchema } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/schemas/TravelPlanListResponseSchema'
 import type { TravelPlanVisitInput } from '../../domain/TravelPlanVisitInput'
@@ -35,11 +36,13 @@ export class TravelPlanHttpApi implements TravelPlanRepository {
    */
   @RepositoryErrorTranslation(TravelPlanRepositoryError.from)
   public async list(): Promise<readonly TravelPlan[]> {
+
     const response = await this.apiClient.request('/api/travel-plans', {
       method:         HttpMethod.Get,
       responseSchema: TravelPlanListResponseSchema,
     })
-    return response.map(TravelPlanMapper.toDomain)
+
+    return HttpResponseMapping.apply(response, (data: typeof response.data) => data.map(TravelPlanMapper.toDomain))
   }
 
   /**
@@ -47,13 +50,15 @@ export class TravelPlanHttpApi implements TravelPlanRepository {
    */
   @RepositoryErrorTranslation(TravelPlanRepositoryError.from)
   public async create(content: TravelPlanContent, placeIdsToVisit: readonly PlaceId[]): Promise<TravelPlan> {
+
     const response = await this.apiClient.request('/api/travel-plans', {
       body:           TravelPlanMapper.toCreateRequest(content, placeIdsToVisit),
       method:         HttpMethod.Post,
       requestSchema:  TravelPlanCreateRequestSchema,
       responseSchema: TravelPlanResponseSchema,
     })
-    return TravelPlanMapper.toDomain(response)
+
+    return HttpResponseMapping.apply(response, TravelPlanMapper.toDomain)
   }
 
   /**
@@ -61,13 +66,14 @@ export class TravelPlanHttpApi implements TravelPlanRepository {
    */
   @RepositoryErrorTranslation(TravelPlanRepositoryError.from)
   public async find(id: TravelPlanId): Promise<TravelPlanWithPlaces> {
+
     const response = await this.apiClient.request(
         this.pathFor(id), {
           method:         HttpMethod.Get,
           responseSchema: TravelPlanFindResponseSchema,
         })
 
-    return TravelPlanMapper.toWithPlaces(response)
+    return HttpResponseMapping.apply(response, TravelPlanMapper.toWithPlaces)
   }
 
   /**
@@ -75,6 +81,7 @@ export class TravelPlanHttpApi implements TravelPlanRepository {
    */
   @RepositoryErrorTranslation(TravelPlanRepositoryError.from)
   public async rename(id: TravelPlanId, title: TravelPlanTitle): Promise<TravelPlan> {
+
     const request = TravelPlanMapper.toRenameRequest(title)
 
     const response = await this.apiClient.request(
@@ -85,7 +92,7 @@ export class TravelPlanHttpApi implements TravelPlanRepository {
           responseSchema: TravelPlanResponseSchema,
         })
 
-    return TravelPlanMapper.toDomain(response)
+    return HttpResponseMapping.apply(response, TravelPlanMapper.toDomain)
   }
 
   /**
@@ -99,6 +106,7 @@ export class TravelPlanHttpApi implements TravelPlanRepository {
       content: TravelPlanContent,
       visits: readonly TravelPlanVisitInput[],
   ): Promise<TravelPlan> {
+
     const request = TravelPlanMapper.toUpdateRequest(content, visits)
 
     const response = await this.apiClient.request(
@@ -109,7 +117,7 @@ export class TravelPlanHttpApi implements TravelPlanRepository {
           responseSchema: TravelPlanResponseSchema,
         })
 
-    return TravelPlanMapper.toDomain(response)
+    return HttpResponseMapping.apply(response, TravelPlanMapper.toDomain)
   }
 
   /**

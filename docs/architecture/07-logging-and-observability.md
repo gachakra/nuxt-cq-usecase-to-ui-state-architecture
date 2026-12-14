@@ -295,6 +295,8 @@ UseCase / Execution lifecycle
 Application Event
 ```
 
+HTTP の応答単位の traceId は `HttpApiTransportResponse` から `HttpResponseMeta` へ伝え、Response Schema / 同期 Mapping failure の cause と関連付ける。既存の Error Translation・Logging が参照できる診断情報であり、全 HTTP request の計測や Client telemetry の追加を意味しない。Header が欠落した場合や非成功応答・本文読み取り failure の制約は [Transport](05-transport-and-api-boundary.md) / [Errors and Traceability](06-errors-and-traceability.md) に従う。
+
 Production client telemetry は現時点では未導入。クライアントだけで発生する failure が サーバー境界 へ到達しない場合、運用側へ自動収集されないことを初回の対象範囲 として受け入れる。
 
 ## Deferred candidates（将来候補）

@@ -1,5 +1,6 @@
 import { RepositoryError } from '~/framework/error/RepositoryError'
 import { ApiResponseSchemaContractError } from '~/support/Http/errors/ApiResponseSchemaContractError'
+import { ApiResponseMappingError } from '~/support/Http/errors/ApiResponseMappingError'
 import { ApiRequestSchemaContractError } from '~/support/Http/errors/ApiRequestSchemaContractError'
 import { HttpApiError } from '~/support/Http/errors/HttpApiError'
 import { DomainInvariantError } from '~/contexts/TravelPlanner/shared/errors/DomainInvariantError'
@@ -36,6 +37,19 @@ export class CostEstimateRepositoryError extends RepositoryError<CostEstimateRep
   public static from(error: unknown): CostEstimateRepositoryError {
     if (error instanceof CostEstimateRepositoryError) {
       return error
+    }
+
+    // Response mapping の direct cause と既存の具体的な診断 code を照合する。
+    // 未知の RangeError 等をユーザー入力の不備へ変換しない。
+    if (error instanceof ApiResponseMappingError) {
+      const cause = error.cause
+      if (cause instanceof DomainInvariantError
+          && (cause.code === 'inconsistent-estimate-response'
+              || cause.code === 'invalid-cost-estimate-name'
+              || cause.code === 'invalid-money')) {
+        return new CostEstimateRepositoryError(CostEstimateRepositoryErrorCode.InvalidResponse, error)
+      }
+      return new CostEstimateRepositoryError(CostEstimateRepositoryErrorCode.Unexpected, error)
     }
 
     if (error instanceof ApiResponseSchemaContractError || error instanceof DomainInvariantError) {

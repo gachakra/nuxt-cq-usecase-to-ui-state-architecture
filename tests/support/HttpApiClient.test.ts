@@ -52,7 +52,7 @@ describe('HttpApiClient', () => {
     const client = new HttpApiClient(async () => ({ body: { count: '3' }, traceId: undefined }))
     const responseSchema = z.object({ count: z.coerce.number() })
 
-    await expect(client.request('/plans', { responseSchema })).resolves.toEqual({ count: 3 })
+    await expect(client.request('/plans', { responseSchema })).resolves.toEqual({ data: { count: 3 }, meta: { traceId: undefined } })
   })
 
   it('response contract 違反なら original ZodError を cause に保持する', async () => {
@@ -95,7 +95,28 @@ describe('HttpApiClient', () => {
     const external = { arbitrary: true }
     const client = new HttpApiClient(async () => ({ body: external, traceId: undefined }))
 
-    await expect(client.request('/plans')).resolves.toBe(external)
+    const response = await client.request('/plans')
+    expect(response.data).toBe(external)
+    expect(response.meta).toEqual({ traceId: undefined })
+  })
+
+  it('並行する正常 response も各 data と trace を対応付ける', async () => {
+    const firstResponse = Promise.withResolvers<HttpApiTransportResponse>()
+    const firstData = { count: '1' }
+    const secondData = { count: '2' }
+    const firstTrace = TraceId.parse('first-success')
+    const secondTrace = TraceId.parse('second-success')
+    const client = new HttpApiClient(async request => request === '/first'
+        ? firstResponse.promise
+        : { body: secondData, traceId: secondTrace })
+    const first = client.request('/first')
+    const second = await client.request('/second', { responseSchema: z.object({ count: z.coerce.number() }) })
+    firstResponse.resolve({ body: firstData, traceId: firstTrace })
+
+    expect(second).toEqual({ data: { count: 2 }, meta: { traceId: secondTrace } })
+    const response = await first
+    expect(response.data).toBe(firstData)
+    expect(response.meta.traceId).toBe(firstTrace)
   })
 
   it('同じ応答の traceId と original ZodError instance を保持する', async () => {
@@ -227,7 +248,7 @@ describe('HttpApiClient', () => {
     secondResponse.resolve({ body: 'second', traceId: undefined })
     firstResponse.resolve({ body: 'first', traceId: undefined })
 
-    await expect(second).resolves.toBe('second')
+    await expect(second).resolves.toEqual({ data: 'second', meta: { traceId: undefined } })
     await expect(first).rejects.toBe(reason)
   })
 })

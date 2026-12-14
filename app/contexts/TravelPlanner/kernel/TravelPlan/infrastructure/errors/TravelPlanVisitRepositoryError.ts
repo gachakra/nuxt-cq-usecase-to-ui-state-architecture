@@ -1,7 +1,9 @@
 import { RepositoryError } from '~/framework/error/RepositoryError'
 import { ApiRequestSchemaContractError } from '~/support/Http/errors/ApiRequestSchemaContractError'
 import { ApiResponseSchemaContractError } from '~/support/Http/errors/ApiResponseSchemaContractError'
+import { ApiResponseMappingError } from '~/support/Http/errors/ApiResponseMappingError'
 import { HttpApiError } from '~/support/Http/errors/HttpApiError'
+import { TravelPlanVisitResponseMismatchError } from './TravelPlanVisitResponseMismatchError'
 
 /**
  * Content 更新の conflict と、Visit の重複を混同しない関係専用の失敗カテゴリ。
@@ -33,6 +35,15 @@ export class TravelPlanVisitRepositoryError extends RepositoryError<TravelPlanVi
   public static from(error: unknown): TravelPlanVisitRepositoryError {
     if (error instanceof TravelPlanVisitRepositoryError) {
       return error
+    }
+
+    // 応答と要求 Place の不一致だけを既知の mapping failure として分類する。
+    if (error instanceof ApiResponseMappingError) {
+      const code = error.cause instanceof TravelPlanVisitResponseMismatchError
+          ? TravelPlanVisitRepositoryErrorCode.InvalidResponse
+          : TravelPlanVisitRepositoryErrorCode.Unexpected
+
+      return new TravelPlanVisitRepositoryError(code, error)
     }
 
     let code: TravelPlanVisitRepositoryErrorCode = TravelPlanVisitRepositoryErrorCode.Unexpected

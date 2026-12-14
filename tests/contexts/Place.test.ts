@@ -20,6 +20,8 @@ import { registerPlaceRepository } from '~/contexts/TravelPlanner/kernel/Place/p
 import { PlaceListUseCaseError, PlaceListUseCaseErrorCode } from '~/contexts/TravelPlanner/kernel/Place/usecases/errors/PlaceListUseCaseError'
 import { usePlaceListUseCase } from '~/contexts/TravelPlanner/kernel/Place/usecases/usePlaceListUseCase'
 import { HttpApiClient } from '~/support/Http/HttpApiClient'
+import { ApiResponseMappingError } from '~/support/Http/errors/ApiResponseMappingError'
+import { PlaceMapper } from '~/contexts/TravelPlanner/kernel/Place/infrastructure/mappers/PlaceMapper'
 import { TraceId } from '~/support/Tracing/TraceId'
 import { HttpApiError } from '~/support/Http/errors/HttpApiError'
 import { Loggers } from '~/support/Logging/Loggers'
@@ -129,6 +131,25 @@ describe('Place ID / persistence / HTTP boundary', () => {
     expect(error).toBeInstanceOf(PlaceRepositoryError)
     expect(error.code).toBe(PlaceRepositoryErrorCode.InvalidResponse)
     expect(error.cause).toBeInstanceOf(Error)
+  })
+
+  it('Schema 通過後の未知の Mapper failure は Unexpected として元の cause と trace を保つ', async () => {
+    const original = new RangeError('private mapping failure')
+    const traceId = TraceId.parse('place-mapping-response')
+    const mapper = vi.spyOn(PlaceMapper, 'toDomain').mockImplementationOnce(() => {
+      throw original
+    })
+    try {
+      const repository = new PlaceHttpApi(new HttpApiClient(async () => ({ body: [PlaceSeeds[0]], traceId })))
+      const failure = await repository.list().catch(error => error)
+      expect(failure).toBeInstanceOf(PlaceRepositoryError)
+      expect(failure).toMatchObject({ code: PlaceRepositoryErrorCode.Unexpected, traceId })
+      expect(failure.cause).toBeInstanceOf(ApiResponseMappingError)
+      expect(failure.cause.cause).toBe(original)
+    }
+    finally {
+      mapper.mockRestore()
+    }
   })
 })
 

@@ -8,16 +8,24 @@ import { createSSRApp } from 'vue'
 import { z, ZodError } from 'zod'
 
 import { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
+import { TravelPlanInvariantError, TravelPlanInvariantErrorCode } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/errors/TravelPlanInvariantError'
 import { TravelPlanRepositoryError } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/errors/TravelPlanRepositoryError'
 import { registerTravelPlanRepository } from '~/contexts/TravelPlanner/kernel/TravelPlan/providers/travelPlanRepository'
 import { TravelPlanFindUseCaseError } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/errors/TravelPlanFindUseCaseError'
 import { useTravelPlanFindUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanFindUseCase'
+import { useTravelPlanCreateUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanCreateUseCase'
+import { useTravelPlanRenameUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanRenameUseCase'
+import { useTravelPlanUpdateUseCase } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/useTravelPlanUpdateUseCase'
+import { TravelPlanCreateUseCaseError } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/errors/TravelPlanCreateUseCaseError'
+import { TravelPlanRenameUseCaseError } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/errors/TravelPlanRenameUseCaseError'
+import { TravelPlanUpdateUseCaseError } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/errors/TravelPlanUpdateUseCaseError'
 import { UiError } from '~/framework/error/UiError'
 import { UseCaseErrorPayload } from '~/framework/error/UseCaseErrorPayload'
 import { Errors } from '~/support/Error/Errors'
 import { HttpMethod } from '~/support/Http/HttpMethod'
 import { createHttpApiClient } from '~/support/Http/createHttpApiClient'
 import { ApiResponseSchemaContractError } from '~/support/Http/errors/ApiResponseSchemaContractError'
+import { ApiResponseMappingError } from '~/support/Http/errors/ApiResponseMappingError'
 import { HttpApiError } from '~/support/Http/errors/HttpApiError'
 
 let server: Server
@@ -28,6 +36,7 @@ const traceId = 'fixture-response-trace'
 const malformedJson = '{"count":'
 const requestCounts = new Map<string, number>()
 const committedMutations: string[] = []
+const planMutationCounts = new Map<string, number>()
 
 // 実 ofetch の decode / raw / error handling を利用し、接続先だけ制御する。
 // Nuxt の生成型、SSR local fetch、hydration 自体の実証とは区別する。
@@ -97,8 +106,14 @@ beforeAll(async () => {
       return
     }
 
-    if (url.startsWith('/api/travel-plans/')) {
-      const mappingFailure = url.endsWith(mappingId)
+    const isPlanCreate = url === '/api/travel-plans' && request.method === HttpMethod.Post
+    if (isPlanCreate || url.startsWith('/api/travel-plans/')) {
+      const mappingFailure = isPlanCreate || url.endsWith(mappingId)
+      if (request.method === HttpMethod.Post || request.method === HttpMethod.Patch || request.method === HttpMethod.Put) {
+        planMutationCounts.set(request.method, (planMutationCounts.get(request.method) ?? 0) + 1)
+        response.statusCode = isPlanCreate ? 201 : 200
+        request.resume()
+      }
       response.end(JSON.stringify({
         id:                     mappingFailure ? mappingId : planId,
         title:                  mappingFailure ? '   ' : '旅',
@@ -138,10 +153,15 @@ afterAll(async () => {
   })
 })
 
-function resolveFindUseCase() {
+function resolveUseCases() {
   const app = createSSRApp({ render: () => null })
   registerTravelPlanRepository(app, {} as PublicRuntimeConfig)
-  return app.runWithContext(useTravelPlanFindUseCase)
+  return app.runWithContext(() => ({
+    find:   useTravelPlanFindUseCase(),
+    create: useTravelPlanCreateUseCase(),
+    rename: useTravelPlanRenameUseCase(),
+    update: useTravelPlanUpdateUseCase(),
+  }))
 }
 
 describe('createHttpApiClient / real ofetch response boundary', () => {
@@ -149,8 +169,8 @@ describe('createHttpApiClient / real ofetch response boundary', () => {
     const client = createHttpApiClient()
 
     await expect(client.request('/valid', { responseSchema: z.object({ count: z.coerce.number() }) }))
-        .resolves.toEqual({ count: 3 })
-    await expect(client.request('/valid')).resolves.toEqual({ count: '3' })
+        .resolves.toEqual({ data: { count: 3 }, meta: { traceId } })
+    await expect(client.request('/valid')).resolves.toEqual({ data: { count: '3' }, meta: { traceId } })
   })
 
   it.each([
@@ -187,7 +207,7 @@ describe('createHttpApiClient / real ofetch response boundary', () => {
   it('ofetch が文字列を返す malformed JSON は Schema で検証し、応答 trace を保持する', async () => {
     const client = createHttpApiClient()
 
-    await expect(client.request('/malformed-json')).resolves.toBe(malformedJson)
+    await expect(client.request('/malformed-json')).resolves.toEqual({ data: malformedJson, meta: { traceId } })
 
     const schema = z.object({ count: z.number() })
     const failure = await client.request('/malformed-json', { responseSchema: schema }).catch(error => error)
@@ -210,7 +230,7 @@ describe('createHttpApiClient / real ofetch response boundary', () => {
   it('既存の ofetch retry は GET の再試行だけを行う', async () => {
     const client = createHttpApiClient()
 
-    await expect(client.request('/retry-get', { method: HttpMethod.Get })).resolves.toEqual({ count: '3' })
+    await expect(client.request('/retry-get', { method: HttpMethod.Get })).resolves.toEqual({ data: { count: '3' }, meta: { traceId } })
     await expect(client.request('/retry-post', { method: HttpMethod.Post })).rejects.toMatchObject({ status: 503 })
 
     expect(requestCounts.get('/retry-get')).toBe(2)
@@ -250,7 +270,7 @@ describe('createHttpApiClient / real ofetch response boundary', () => {
   })
 
   it('Find の不正 DTO の trace を Repository / UseCase / UI-safe payload まで保つ', async () => {
-    const failure = await resolveFindUseCase().execute(planId).catch(error => error)
+    const failure = await resolveUseCases().find.execute(planId).catch(error => error)
 
     expect(failure).toBeInstanceOf(TravelPlanFindUseCaseError)
     expect(failure.cause).toBeInstanceOf(TravelPlanRepositoryError)
@@ -274,12 +294,104 @@ describe('createHttpApiClient / real ofetch response boundary', () => {
     expect(UiError.from({ data: payload }).traceId).toBe(traceId)
   })
 
-  it('空白 title の Mapper failure は trace 保持の対象外であることを記録する', async () => {
-    const failure = await resolveFindUseCase().execute(mappingId).catch(error => error)
+  it('空白 title の Mapper failure も Repository / UseCase / UI-safe payload まで trace を保持する', async () => {
+    const failure = await resolveUseCases().find.execute(mappingId).catch(error => error)
 
     expect(failure).toBeInstanceOf(TravelPlanFindUseCaseError)
     expect(failure.cause).toBeInstanceOf(TravelPlanRepositoryError)
-    expect(failure.cause.cause).toBeInstanceOf(RangeError)
-    expect(failure.traceId).toBeUndefined()
+    expect(failure.cause.cause).toBeInstanceOf(ApiResponseMappingError)
+    expect(failure.cause.cause.cause).toBeInstanceOf(TravelPlanInvariantError)
+    expect(failure.cause.cause.cause.code).toBe(TravelPlanInvariantErrorCode.InvalidTitleLength)
+    expect(failure.traceId).toBe(traceId)
+    expect(failure.cause.traceId).toBe(traceId)
+    expect(failure.cause.cause.traceId).toBe(traceId)
+    expect(UiError.from(failure)).toMatchObject({
+      code:        'INVALID_TRAVEL_PLAN_DATA',
+      userMessage: '旅行プランのデータを正しく読み込めませんでした。',
+      traceId,
+    })
+    const payload = JSON.parse(JSON.stringify(UseCaseErrorPayload.from(failure)))
+    expect(payload).toEqual({
+      type:        'use-case-error',
+      code:        'INVALID_TRAVEL_PLAN_DATA',
+      userMessage: '旅行プランのデータを正しく読み込めませんでした。',
+      traceId,
+    })
+    expect(UiError.from({ data: payload }).traceId).toBe(traceId)
+  })
+
+  it('有効な入力の POST / PATCH / PUT 成功応答の再構成 failure は入力不正にせず再送しない', async () => {
+    const { create, rename, update } = resolveUseCases()
+    const input = {
+      title:                '旅',
+      destinationRegionIds: ['shikoku'] as const,
+      startDate:            '2026-10-11',
+      endDate:              undefined,
+      highlights:           [],
+    }
+    const operations = [
+      {
+        method: HttpMethod.Post, ErrorType: TravelPlanCreateUseCaseError,
+        message: '旅行プランの作成に失敗しました。',
+        execute: () => create.execute({ ...input, placeIdsToVisit: [] }),
+      },
+      {
+        method: HttpMethod.Patch, ErrorType: TravelPlanRenameUseCaseError,
+        message: 'プラン名の保存に失敗しました。',
+        execute: () => rename.execute(mappingId, input.title),
+      },
+      {
+        method: HttpMethod.Put, ErrorType: TravelPlanUpdateUseCaseError,
+        message: '旅行プランの保存に失敗しました。',
+        execute: () => update.execute(mappingId, { ...input, visits: [] }),
+      },
+    ]
+
+    for (const { method, ErrorType, message, execute } of operations) {
+      const before = planMutationCounts.get(method) ?? 0
+      const failure = await execute().catch(error => error)
+
+      expect(failure).toBeInstanceOf(ErrorType)
+      expect(failure.cause).toBeInstanceOf(TravelPlanRepositoryError)
+      expect(failure.cause.cause).toBeInstanceOf(ApiResponseMappingError)
+      expect(failure.cause.cause.cause).toBeInstanceOf(TravelPlanInvariantError)
+      expect(failure.cause.cause.cause.code).toBe(TravelPlanInvariantErrorCode.InvalidTitleLength)
+      expect(UiError.from(failure)).toMatchObject({ code: 'UNEXPECTED', userMessage: message, traceId })
+      expect(planMutationCounts.get(method)).toBe(before + 1)
+    }
+  })
+
+  it('同じ title invariant の入力不正は HTTP を発行せず InvalidTitle になる', async () => {
+    const { create, rename, update } = resolveUseCases()
+    const input = {
+      title:                '   ',
+      destinationRegionIds: ['shikoku'] as const,
+      startDate:            '2026-10-11',
+      endDate:              undefined,
+      highlights:           [],
+    }
+    const before = [...planMutationCounts.entries()]
+    for (const execute of [
+      () => create.execute({ ...input, placeIdsToVisit: [] }),
+      () => rename.execute(mappingId, input.title),
+      () => update.execute(mappingId, { ...input, visits: [] }),
+    ]) {
+      const failure = await execute().catch(error => error)
+      expect(failure.cause).toBeInstanceOf(TravelPlanInvariantError)
+      expect(failure.cause.code).toBe(TravelPlanInvariantErrorCode.InvalidTitleLength)
+      expect(UiError.from(failure)).toMatchObject({
+        code:        'INVALID_TITLE',
+        userMessage: 'プラン名は1〜80文字で入力してください。',
+      })
+      expect(failure.traceId).toBeUndefined()
+    }
+    expect([...planMutationCounts.entries()]).toEqual(before)
+  })
+
+  it.each(['/missing-trace', '/empty-trace'])('正常結果の trace 欠落を undefined として保持する %s', async path => {
+    await expect(createHttpApiClient().request(path)).resolves.toEqual({
+      data: { count: '3' },
+      meta: { traceId: undefined },
+    })
   })
 })
