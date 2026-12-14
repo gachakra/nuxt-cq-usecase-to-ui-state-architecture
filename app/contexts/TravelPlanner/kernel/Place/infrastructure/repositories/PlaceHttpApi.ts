@@ -24,6 +24,7 @@ export class PlaceHttpApi implements PlaceRepository {
           method:         HttpMethod.Get,
           responseSchema: PlaceResponseSchema.array(),
         })
+
     return HttpResponseMapping.apply(response, (data: typeof response.data) => data.map(PlaceMapper.toDomain))
   }
 }

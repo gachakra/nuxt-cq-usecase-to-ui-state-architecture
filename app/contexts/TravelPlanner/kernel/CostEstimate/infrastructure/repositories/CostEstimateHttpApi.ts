@@ -23,10 +23,12 @@ export class CostEstimateHttpApi implements CostEstimateRepository {
   @RepositoryErrorTranslation(CostEstimateRepositoryError.from)
   public async list(planId: TravelPlanId): Promise<readonly CostEstimate[]> {
 
-    const response = await this.apiClient.request(`/api/travel-plans/${encodeURIComponent(planId)}/cost-estimates`, {
-      method:         HttpMethod.Get,
-      responseSchema: CostEstimateResponseSchema.array(),
-    })
+    const response = await this.apiClient.request(
+        `/api/travel-plans/${encodeURIComponent(planId)}/cost-estimates`, {
+          method:         HttpMethod.Get,
+          responseSchema: CostEstimateResponseSchema.array(),
+        })
+
     return HttpResponseMapping.apply(response, (data: typeof response.data) => {
       const estimates = data.map(CostEstimateMapper.toDomain)
 
