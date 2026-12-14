@@ -32,6 +32,8 @@ import { TravelPlanVisitListUseCaseErrorCode } from '~/contexts/TravelPlanner/ke
 import { createCommandExecution } from '~/framework/cq-execution/command/createCommandExecution'
 import { UiError } from '~/framework/error/UiError'
 import { HttpApiClient } from '~/support/Http/HttpApiClient'
+import { ApiResponseMappingError } from '~/support/Http/errors/ApiResponseMappingError'
+import { TraceId } from '~/support/Tracing/TraceId'
 import { Loggers } from '~/support/Logging/Loggers'
 
 const content = {
@@ -263,11 +265,15 @@ describe('Visit Infrastructure / CQ UseCases', () => {
     const planId = TravelPlanId.parse(newPlan().id)
     TravelPlanVisitStore.add(planId, placeId)
     const visitId = TravelPlanVisitId.parse(TravelPlanStore.findById(planId)!.visits[0]!.id)
-    const repository = new TravelPlanVisitHttpApi(new HttpApiClient((url, options) => $fetch(url, {
-      baseURL,
-      method: options.method,
-      retry:  0,
-    })))
+    const repository = new TravelPlanVisitHttpApi(new HttpApiClient(async (url, options) => {
+      const response = await $fetch.raw(url, {
+        baseURL,
+        method: options.method,
+        retry:  0,
+        ...(options.signal === undefined ? {} : { signal: options.signal }),
+      })
+      return { body: response._data, traceId: TraceId.tryParse(response.headers.get('x-trace-id')) }
+    }))
     const { remove } = await resolveUseCases(repository)
     const scope = effectScope()
     const success = vi.fn()
@@ -315,13 +321,17 @@ describe('Visit Infrastructure / CQ UseCases', () => {
 
   it('実 HTTP の DTO を Domain に戻し、各 Command invocation の成功・重複失敗を通知する', async () => {
     const planId = TravelPlanId.parse(newPlan().id)
-    const repository = new TravelPlanVisitHttpApi(new HttpApiClient((url, options) => $fetch(url, {
-      baseURL,
-      method:  options.method,
-      body:    JSON.stringify(options.body),
-      headers: { 'content-type': 'application/json' },
-      retry:   0,
-    })))
+    const repository = new TravelPlanVisitHttpApi(new HttpApiClient(async (url, options) => {
+      const response = await $fetch.raw(url, {
+        baseURL,
+        method:  options.method,
+        body:    JSON.stringify(options.body),
+        headers: { 'content-type': 'application/json' },
+        retry:   0,
+        ...(options.signal === undefined ? {} : { signal: options.signal }),
+      })
+      return { body: response._data, traceId: TraceId.tryParse(response.headers.get('x-trace-id')) }
+    }))
     const useCases = await resolveUseCases(repository)
     expect(useCases.add).not.toBe(useCases.secondAdd)
     await expect(useCases.list.execute(planId)).resolves.toEqual([])
@@ -355,13 +365,17 @@ describe('Visit Infrastructure / CQ UseCases', () => {
   })
 
   it('未知 Plan / Place を Application Error に変換し、空一覧や成功へ変えない', async () => {
-    const repository = new TravelPlanVisitHttpApi(new HttpApiClient((url, options) => $fetch(url, {
-      baseURL,
-      method:  options.method,
-      body:    JSON.stringify(options.body),
-      headers: { 'content-type': 'application/json' },
-      retry:   0,
-    })))
+    const repository = new TravelPlanVisitHttpApi(new HttpApiClient(async (url, options) => {
+      const response = await $fetch.raw(url, {
+        baseURL,
+        method:  options.method,
+        body:    JSON.stringify(options.body),
+        headers: { 'content-type': 'application/json' },
+        retry:   0,
+        ...(options.signal === undefined ? {} : { signal: options.signal }),
+      })
+      return { body: response._data, traceId: TraceId.tryParse(response.headers.get('x-trace-id')) }
+    }))
     const { list, add } = await resolveUseCases(repository)
     await expect(list.execute(TravelPlanId.parse(unknown))).rejects.toMatchObject({ code: TravelPlanVisitListUseCaseErrorCode.NotFound })
     await expect(add.execute(TravelPlanId.parse(newPlan().id), PlaceId.parse(unknown)))
@@ -371,17 +385,24 @@ describe('Visit Infrastructure / CQ UseCases', () => {
   it.each([
     [{ place_id: 'provider-id' }], [{ place_id: placeId, travel_plan_id: unknown }], { place_id: placeId },
   ])('不正 Visit 一覧 DTO %j を Domain として公開しない', async (response) => {
-    const repository = new TravelPlanVisitHttpApi(new HttpApiClient(async () => response))
+    const repository = new TravelPlanVisitHttpApi(new HttpApiClient(async () => ({ body: response, traceId: undefined })))
     await expect(repository.list(TravelPlanId.parse(newPlan().id))).rejects.toMatchObject({ code: TravelPlanVisitRepositoryErrorCode.InvalidResponse })
   })
 
   it('成功 Response の Place ID が追加要求と異なる場合は成功として公開しない', async () => {
-    const repository = new TravelPlanVisitHttpApi(new HttpApiClient(async () => ({ place_id: unknown })))
-    await expect(repository.add(TravelPlanId.parse(newPlan().id), placeId)).rejects.toMatchObject({ code: TravelPlanVisitRepositoryErrorCode.InvalidResponse })
+    const traceId = TraceId.parse('visit-mismatch')
+    const repository = new TravelPlanVisitHttpApi(new HttpApiClient(async () => ({
+      body: { id: unknown, place_id: unknown },
+      traceId,
+    })))
+    const failure = await repository.add(TravelPlanId.parse(newPlan().id), placeId).catch(error => error)
+    expect(failure).toMatchObject({ code: TravelPlanVisitRepositoryErrorCode.InvalidResponse, traceId })
+    expect(failure.cause).toBeInstanceOf(ApiResponseMappingError)
+    expect(failure.cause.cause).toMatchObject({ name: 'TravelPlanVisitResponseMismatchError' })
   })
 
   it('runtime で Brand を迂回した不正 Place ID は送信前に拒否する', async () => {
-    const transport = vi.fn(async () => ({ place_id: placeId }))
+    const transport = vi.fn(async () => ({ body: { place_id: placeId }, traceId: undefined }))
     const repository = new TravelPlanVisitHttpApi(new HttpApiClient(transport))
     // 外部 JS caller が型契約を破った場合の transport boundary を検証するための意図的な cast。
     await expect(repository.add(TravelPlanId.parse(newPlan().id), 'provider-id' as PlaceId))

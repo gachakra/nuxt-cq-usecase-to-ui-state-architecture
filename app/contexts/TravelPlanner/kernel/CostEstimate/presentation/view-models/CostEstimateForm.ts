@@ -22,6 +22,7 @@ export interface CostEstimateForm {
 export const CostEstimateForm = {
 
   new(): CostEstimateForm {
+
     return { name: '', amount: '', visitId: '' }
   },
 

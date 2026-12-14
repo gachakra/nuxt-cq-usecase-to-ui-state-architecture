@@ -4,6 +4,7 @@ import { ReadPortError } from '~/framework/error/ReadPortError'
 import { describe, expect, it } from 'vitest'
 
 import { TravelPlanRepositoryError } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/errors/TravelPlanRepositoryError'
+import { TravelPlanInvariantError, TravelPlanInvariantErrorCode } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/errors/TravelPlanInvariantError'
 import { TravelPlanFindUseCaseError } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/errors/TravelPlanFindUseCaseError'
 import { TravelPlanRenameUseCaseError, TravelPlanRenameUseCaseErrorCode } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/errors/TravelPlanRenameUseCaseError'
 import { RepositoryErrorTranslation } from '~/framework/error/RepositoryErrorTranslation'
@@ -53,7 +54,7 @@ class TestRenameCommand {
   @UseCaseErrorTranslation(TravelPlanRenameUseCaseError.from)
   public async execute(id: string, title: string): Promise<string> {
     if (title.trim() === '') {
-      throw new RangeError('private invalid title')
+      throw new TravelPlanInvariantError(TravelPlanInvariantErrorCode.InvalidTitleLength)
     }
     return this.update(id, title)
   }
@@ -139,7 +140,8 @@ describe('UseCaseErrorTranslation / RepositoryErrorTranslation / ReadPortErrorTr
     const invalid = await command.execute('id', '').catch(error => error)
     expect(invalid).toBeInstanceOf(TravelPlanRenameUseCaseError)
     expect(invalid.code).toBe(TravelPlanRenameUseCaseErrorCode.InvalidTitle)
-    expect(invalid.cause).toBeInstanceOf(RangeError)
+    expect(invalid.cause).toBeInstanceOf(TravelPlanInvariantError)
+    expect(invalid.cause.code).toBe(TravelPlanInvariantErrorCode.InvalidTitleLength)
 
     const technical = new Error('transport rejected')
     const failedCommand = new TestRenameCommand(async () => { throw technical })

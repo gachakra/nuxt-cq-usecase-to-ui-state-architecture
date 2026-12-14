@@ -35,6 +35,9 @@ import { useTravelPlanUpdateUseCase } from '~/contexts/TravelPlanner/kernel/Trav
 import { TravelPlanFindUseCaseError, TravelPlanFindUseCaseErrorCode } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/errors/TravelPlanFindUseCaseError'
 import { UiError } from '~/framework/error/UiError'
 import { HttpApiClient } from '~/support/Http/HttpApiClient'
+import { ApiResponseMappingError } from '~/support/Http/errors/ApiResponseMappingError'
+import type { HttpApiTransport } from '~/support/Http/HttpApiClient'
+import { TraceId } from '~/support/Tracing/TraceId'
 import { Loggers } from '~/support/Logging/Loggers'
 
 const placeIds = PlaceStore
@@ -96,7 +99,10 @@ describe('Plan / Visit 一括保存の実 HTTP contract', () => {
   })
 
   it('Create は一回の POST で複数 Visit を保存し、Find / List / Domain / Form で同じ関係を返す', async () => {
-    const transport = vi.fn((path, options) => $fetch(path, { baseURL, ...options, retry: 0 }))
+    const transport = vi.fn<HttpApiTransport>(async (path, options) => {
+      const response = await $fetch.raw(path, { baseURL, ...options, retry: 0 })
+      return { body: response._data, traceId: TraceId.tryParse(response.headers.get('x-trace-id')) }
+    })
     const repository = new TravelPlanHttpApi(new HttpApiClient(transport))
     const content = TravelPlanMapper.toDomain(TravelPlanResponseSchema.parse(TravelPlanStore.create({
       ...body,
@@ -187,12 +193,15 @@ describe('Plan / Visit 一括保存の実 HTTP contract', () => {
       })
       expect(JSON.stringify(response._data.data)).not.toContain(placeIds[0])
       expect(vi.mocked(Loggers.error).mock.lastCall?.[0].cause).toEqual(expect.objectContaining({ message: expect.stringContaining(placeIds[0]!) }))
-      const repository = new TravelPlanHttpApi(new HttpApiClient((path, options) => $fetch(path, {
-        baseURL,
-        ...options,
-        retry:   0,
-        headers: { 'x-trace-id': 'missing-place-trace' }
-      })))
+      const repository = new TravelPlanHttpApi(new HttpApiClient(async (path, options) => {
+        const response = await $fetch.raw(path, {
+          baseURL,
+          ...options,
+          retry:   0,
+          headers: { 'x-trace-id': 'missing-place-trace' },
+        })
+        return { body: response._data, traceId: TraceId.tryParse(response.headers.get('x-trace-id')) }
+      }))
       const failure = await repository
           .find(TravelPlanMapper.toDomain(TravelPlanResponseSchema.parse(plan)).id)
           .catch(error => error)
@@ -265,7 +274,10 @@ describe('Plan / Visit 一括保存の実 HTTP contract', () => {
 
   it('一括 PUT は一回だけ送信し、未知 Place の404を Plan 不在と区別して cause / trace を保つ', async () => {
     const plan = TravelPlanMapper.toDomain(TravelPlanResponseSchema.parse(TravelPlanStore.create(body)))
-    const transport = vi.fn((path, options) => $fetch(path, { baseURL, ...options, retry: 0 }))
+    const transport = vi.fn<HttpApiTransport>(async (path, options) => {
+      const response = await $fetch.raw(path, { baseURL, ...options, retry: 0 })
+      return { body: response._data, traceId: TraceId.tryParse(response.headers.get('x-trace-id')) }
+    })
     const repository = new TravelPlanHttpApi(new HttpApiClient(transport))
     const before = TravelPlanStore.findById(plan.id)
     const failure = await repository
@@ -292,7 +304,10 @@ describe('Domain invariant の Application meaning', () => {
     { destinationRegionIds: [placeIds[0]! as unknown as RegionId] },
     { placeIdsToVisit: [RegionId.Kansai as unknown as PlaceId] },
   ])('Form を迂回した不正な選択 %j を Create / Update UseCase が Repository 呼出し前に拒否する', async (invalid) => {
-    const transport = vi.fn((path, options) => $fetch(path, { baseURL, ...options, retry: 0 }))
+    const transport = vi.fn<HttpApiTransport>(async (path, options) => {
+      const response = await $fetch.raw(path, { baseURL, ...options, retry: 0 })
+      return { body: response._data, traceId: TraceId.tryParse(response.headers.get('x-trace-id')) }
+    })
     const repository = new TravelPlanHttpApi(new HttpApiClient(transport))
     let create!: ReturnType<typeof useTravelPlanCreateUseCase>
     let update!: ReturnType<typeof useTravelPlanUpdateUseCase>
@@ -339,16 +354,22 @@ describe('Domain invariant の Application meaning', () => {
 
   it('重複した response は transport parse 後の Domain 構築で拒否され、入力不備へ誤変換しない', async () => {
     const response = { ...TravelPlanStore.create(body), visits: [{ id: placeIds[0], place_id: placeIds[0] }, { id: placeIds[1], place_id: placeIds[0] }] }
-    const repository = new TravelPlanHttpApi(new HttpApiClient(async path => path === '/api/travel-plans' ? [response] : {
-      ...response,
-      visits: response.visits.map(visit => ({ ...visit, place: PlaceStore.findById(visit.place_id) }))
-    }))
+    const repository = new TravelPlanHttpApi(new HttpApiClient(async path => ({
+      body: path === '/api/travel-plans'
+          ? [response]
+          : {
+            ...response,
+            visits: response.visits.map(visit => ({ ...visit, place: PlaceStore.findById(visit.place_id) })),
+          },
+      traceId: undefined,
+    })))
     await expect(repository.list()).rejects.toMatchObject({ code: TravelPlanRepositoryErrorCode.InvalidResponse })
     const failure = await repository
         .find(TravelPlanMapper.toDomain(TravelPlanResponseSchema.parse(TravelPlanStore.create(body))).id)
         .catch(error => error)
     expect(failure.code).toBe(TravelPlanRepositoryErrorCode.InvalidResponse)
-    expect(failure.cause).toMatchObject({ code: TravelPlanInvariantErrorCode.DuplicateVisit })
+    expect(failure.cause).toBeInstanceOf(ApiResponseMappingError)
+    expect(failure.cause.cause).toMatchObject({ code: TravelPlanInvariantErrorCode.DuplicateVisit })
     expect(TravelPlanCreateRequestSchema.safeParse({
       ...body,
       place_ids_to_visit: [placeIds[0], placeIds[0]]

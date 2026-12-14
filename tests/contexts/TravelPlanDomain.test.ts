@@ -156,3 +156,17 @@ it('同じVisit IDを異なるPlaceへ重複使用したDomain値を拒否する
     ],
   })).toThrow(expect.objectContaining({ code: TravelPlanInvariantErrorCode.DuplicateVisitId }))
 })
+
+describe('TravelPlanTitle invariant', () => {
+  it('trim 後の1文字・80文字を受理する', () => {
+    expect(TravelPlanTitle.parse(' 旅 ')).toBe('旅')
+    expect(TravelPlanTitle.parse(' ' + 'a'.repeat(80) + ' ')).toBe('a'.repeat(80))
+  })
+
+  it.each(['', '   ', 'a'.repeat(81)])('不正な長さを typed invariant として通知する', value => {
+    expect(() => TravelPlanTitle.parse(value)).toThrow(TravelPlanInvariantError)
+    expect(() => TravelPlanTitle.parse(value)).toThrow(expect.objectContaining({
+      code: TravelPlanInvariantErrorCode.InvalidTitleLength,
+    }))
+  })
+})

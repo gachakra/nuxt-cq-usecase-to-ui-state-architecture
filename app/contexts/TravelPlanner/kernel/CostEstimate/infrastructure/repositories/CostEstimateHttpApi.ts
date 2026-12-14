@@ -11,6 +11,7 @@ import { CostEstimateMapper } from '../mappers/CostEstimateMapper'
 import { CostEstimateCreateRequestSchema, CostEstimateUpdateRequestSchema, CostEstimateResponseSchema } from '../schemas/CostEstimateSchemas'
 import { HttpApiClient } from '~/support/Http/HttpApiClient'
 import { HttpMethod } from '~/support/Http/HttpMethod'
+import { HttpResponseMapping } from '~/support/Http/HttpResponseMapping'
 
 /**
  * Domain persistence port の HTTP adapter。複合 Budget Query と実体を二重化しない。
@@ -22,16 +23,20 @@ export class CostEstimateHttpApi implements CostEstimateRepository {
   @RepositoryErrorTranslation(CostEstimateRepositoryError.from)
   public async list(planId: TravelPlanId): Promise<readonly CostEstimate[]> {
 
-    const response = await this.apiClient.request(`/api/travel-plans/${encodeURIComponent(planId)}/cost-estimates`, {
-      method:         HttpMethod.Get,
-      responseSchema: CostEstimateResponseSchema.array(),
-    })
-    const estimates = response.map(CostEstimateMapper.toDomain)
+    const response = await this.apiClient.request(
+        `/api/travel-plans/${encodeURIComponent(planId)}/cost-estimates`, {
+          method:         HttpMethod.Get,
+          responseSchema: CostEstimateResponseSchema.array(),
+        })
 
-    if (estimates.some(estimate => estimate.planId !== planId)) {
-      throw new DomainInvariantError('inconsistent-estimate-response', 'Response belongs to a different plan.')
-    }
-    return estimates
+    return HttpResponseMapping.apply(response, (data: typeof response.data) => {
+      const estimates = data.map(CostEstimateMapper.toDomain)
+
+      if (estimates.some(estimate => estimate.planId !== planId)) {
+        throw new DomainInvariantError('inconsistent-estimate-response', 'Response belongs to a different plan.')
+      }
+      return estimates
+    })
   }
 
   @RepositoryErrorTranslation(CostEstimateRepositoryError.from)
@@ -45,12 +50,14 @@ export class CostEstimateHttpApi implements CostEstimateRepository {
           responseSchema: CostEstimateResponseSchema,
         })
 
-    const estimate = CostEstimateMapper.toDomain(response)
+    return HttpResponseMapping.apply(response, (data: typeof response.data) => {
+      const estimate = CostEstimateMapper.toDomain(data)
 
-    if (estimate.planId !== input.planId) {
-      throw new DomainInvariantError('inconsistent-estimate-response', 'Created response belongs to a different plan.')
-    }
-    return estimate
+      if (estimate.planId !== input.planId) {
+        throw new DomainInvariantError('inconsistent-estimate-response', 'Created response belongs to a different plan.')
+      }
+      return estimate
+    })
   }
 
   @RepositoryErrorTranslation(CostEstimateRepositoryError.from)
@@ -64,12 +71,14 @@ export class CostEstimateHttpApi implements CostEstimateRepository {
           responseSchema: CostEstimateResponseSchema,
         })
 
-    const estimate = CostEstimateMapper.toDomain(response)
+    return HttpResponseMapping.apply(response, (data: typeof response.data) => {
+      const estimate = CostEstimateMapper.toDomain(data)
 
-    if (estimate.id !== id) {
-      throw new DomainInvariantError('inconsistent-estimate-response', 'Updated response belongs to a different estimate.')
-    }
-    return estimate
+      if (estimate.id !== id) {
+        throw new DomainInvariantError('inconsistent-estimate-response', 'Updated response belongs to a different estimate.')
+      }
+      return estimate
+    })
   }
 
   @RepositoryErrorTranslation(CostEstimateRepositoryError.from)

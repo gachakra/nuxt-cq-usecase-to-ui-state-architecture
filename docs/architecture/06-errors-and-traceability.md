@@ -75,6 +75,8 @@ Create / Update / Rename の不正 Response は `Unexpected` に分類する。�
 cause に保持する。`Unexpected` は Server で変更が未適用であることや、再送の安全性を保証しない。
 Find / List の不正 Response は取得データの不正を表す既存の `InvalidData` 分類を維持する。
 
+TravelPlanTitle.parse は trim 後の1〜80文字に違反した場合、`TravelPlanInvariantErrorCode.InvalidTitleLength` を持つ `TravelPlanInvariantError` を投げる。Create / Rename / Update が直接受けたこの invariant は既存の InvalidTitle として扱う。同じ Error が HTTP response reconstruction で発生した場合は Mapping Error → Repository Error の段階を経由するため、入力不正に分類しない。任意の RangeError を Title 不備と推定しない。
+
 ## Error変換のMethod Decorator（Framework / 標準適用）
 
 `app/framework/error/` に `UseCaseErrorTranslation` / `RepositoryErrorTranslation` / `ReadPortErrorTranslation` を置き、
@@ -258,6 +260,37 @@ errorId
 正常系でも同一 trace に `traceId` は存在し得る。
 
 HTTP boundary を跨ぐ場合は 内部構造を持たない `traceId` / `errorId` 等で ブラウザ側の failure とサーバー側の cause の連鎖 を接続できる。
+
+### 正常 decode 後の Response Schema failure
+
+`ApiResponseSchemaContractError` は、Schema parse が throw した original ZodError instance と、その Body を返した同一 HTTP Response の traceId（受理できなければ undefined）を保持する。通信成功の可能性があるため HttpApiError と区別する。Request Schema failure へ架空の traceId を付与しない。非 ZodError の schema callback 例外は元の値を伝える。
+
+```text
+decoded HTTP response (body / traceId)
+→ ApiResponseSchemaContractError (cause: original ZodError, traceId)
+→ Concrete RepositoryError / ReadPortError
+→ Concrete UseCaseError
+→ browser-safe payload / UiError
+```
+
+### Response Mapping / Domain reconstruction failure
+
+Schema 成功後の `WithMeta<Data, HttpResponseMeta>` から同期再構成する場合は、`HttpResponseMapping.apply()` が original thrown value と同一応答の traceId を `ApiResponseMappingError` に保持する。
+
+```text
+validated response (data / meta.traceId)
+→ synchronous response mapping
+→ ApiResponseMappingError (cause: original thrown value, traceId)
+→ Concrete RepositoryError / ReadPortError
+→ Concrete UseCaseError
+→ browser-safe payload / UiError
+```
+
+ApiResponseMappingError は失敗段階を示す technical Error であり、InvalidResponse の保証ではない。Concrete RepositoryError / ReadPortError が direct cause の既知の invariant / response consistency failure を判断し、該当する場合だけ既存の InvalidResponse に変換する。未知の RangeError / TypeError / その他の programming failure・nested cause は Mapping 段階の Unexpected として保持し、ユーザーの InvalidInput と推定しない。例えば TravelPlan 固有 invariant、Visit の要求 Place と応答の不一致、CostEstimate / Budget の既知の identity / snapshot consistency はそれぞれの Context が解釈する。変換処理を共通の Repository converter へ集約しない。Mapping scope 外の既存 native Error 分類全体を一律に再設計する契約ではない。
+
+既存の trace extraction と Error Translation を利用し、cause を書き換えない。同一 runtime の original identity と SSR / hydration の安全な payload は別契約。応答 Header 欠落時に wrapper の traceId を捏造しないことと、Errors.extractTraceId が既存の cause に trace を探索できることは区別する。非成功 HTTP response の Header-only trace や本文読み取り failure についても、既存 transport failure contract を超える保証を追加しない。
+
+HTTP Client で当該 signal の中断が確認された場合、original signal.reason を技術的な HttpApiError へ正規化しない。UseCase / Execution 全体の cancellation error classification は後続 Task とする。
 
 内部 stack / cause を Browser へ公開しない。
 

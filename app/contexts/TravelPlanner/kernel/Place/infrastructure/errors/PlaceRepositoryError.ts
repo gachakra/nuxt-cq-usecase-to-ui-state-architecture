@@ -1,5 +1,6 @@
 import { RepositoryError } from '~/framework/error/RepositoryError'
 import { ApiResponseSchemaContractError } from '~/support/Http/errors/ApiResponseSchemaContractError'
+import { ApiResponseMappingError } from '~/support/Http/errors/ApiResponseMappingError'
 import { HttpApiError } from '~/support/Http/errors/HttpApiError'
 
 /**
@@ -29,6 +30,11 @@ export class PlaceRepositoryError extends RepositoryError<PlaceRepositoryErrorCo
   public static from(error: unknown): PlaceRepositoryError {
     if (error instanceof PlaceRepositoryError) {
       return error
+    }
+    // ID 形式・Region 等は Schema で検証済み。未知の mapping failure を
+    // 任意の RangeError から応答不正と推定しない。
+    if (error instanceof ApiResponseMappingError) {
+      return new PlaceRepositoryError(PlaceRepositoryErrorCode.Unexpected, error)
     }
     if (error instanceof ApiResponseSchemaContractError || error instanceof RangeError) {
       return new PlaceRepositoryError(PlaceRepositoryErrorCode.InvalidResponse, error)

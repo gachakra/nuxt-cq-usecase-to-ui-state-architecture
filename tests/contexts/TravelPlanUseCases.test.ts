@@ -10,6 +10,7 @@ import { TravelPlan } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/en
 import { TravelPlanId } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/ids/TravelPlanId'
 import type { TravelPlanRepository } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/repositories/TravelPlanRepository'
 import { TravelPlanTitle } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/value-objects/TravelPlanTitle'
+import { TravelPlanInvariantError, TravelPlanInvariantErrorCode } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/errors/TravelPlanInvariantError'
 import {
   TravelPlanRepositoryError,
   TravelPlanRepositoryErrorCode,
@@ -87,7 +88,8 @@ describe('TravelPlan UseCases', () => {
 
     expect(failure).toBeInstanceOf(TravelPlanRenameUseCaseError)
     expect(failure.code).toBe(TravelPlanRenameUseCaseErrorCode.InvalidTitle)
-    expect(failure.cause).toBeInstanceOf(RangeError)
+    expect(failure.cause).toBeInstanceOf(TravelPlanInvariantError)
+    expect(failure.cause.code).toBe(TravelPlanInvariantErrorCode.InvalidTitleLength)
   })
 
   it('composes a new UseCase instance for each acquisition', async () => {

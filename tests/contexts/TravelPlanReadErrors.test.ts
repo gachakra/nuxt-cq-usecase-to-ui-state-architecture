@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest'
 
 import { TravelPlanRepositoryError } from '~/contexts/TravelPlanner/kernel/TravelPlan/infrastructure/errors/TravelPlanRepositoryError'
+import { TravelPlanInvariantError, TravelPlanInvariantErrorCode } from '~/contexts/TravelPlanner/kernel/TravelPlan/domain/errors/TravelPlanInvariantError'
 import { TravelPlanFindUseCaseError } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/errors/TravelPlanFindUseCaseError'
 import { TravelPlanListUseCaseError } from '~/contexts/TravelPlanner/kernel/TravelPlan/usecases/errors/TravelPlanListUseCaseError'
 import { UiError } from '~/framework/error/UiError'
 import { UseCaseErrorPayload } from '~/framework/error/UseCaseErrorPayload'
 import { HttpApiError } from '~/support/Http/errors/HttpApiError'
+import { ApiResponseMappingError } from '~/support/Http/errors/ApiResponseMappingError'
+import { TraceId } from '~/support/Tracing/TraceId'
 
 describe.each([
   {
@@ -22,15 +25,18 @@ describe.each([
   },
 ])('$operation の Application Error', ({ ErrorType, unexpectedMessage, unavailableMessage }) => {
   it('不正 Response の分類と cause / trace を保持し、JSON を介して安全な情報だけを UI へ渡す', () => {
-    const original = Object.assign(new RangeError('private response body'), { traceId: 'trace-read' })
-    const repositoryError = TravelPlanRepositoryError.from(original)
+    const original = new TravelPlanInvariantError(TravelPlanInvariantErrorCode.InvalidTitleLength)
+    const mappingError = new ApiResponseMappingError(original, TraceId.parse('trace-read'))
+    const repositoryError = TravelPlanRepositoryError.from(mappingError)
     const failure = ErrorType.from(repositoryError)
     const serialized = JSON.stringify({ data: UseCaseErrorPayload.from(failure) })
 
     expect(failure).toBeInstanceOf(ErrorType)
     expect(failure.cause).toBe(repositoryError)
-    expect(repositoryError.cause).toBe(original)
-    expect(serialized).not.toContain('private response body')
+    expect(repositoryError.cause).toBe(mappingError)
+    expect(mappingError.cause).toBe(original)
+    expect(serialized).not.toContain(original.message)
+    expect(serialized).not.toContain(mappingError.message)
     expect(UiError.from(JSON.parse(serialized))).toMatchObject({
       code:        'INVALID_TRAVEL_PLAN_DATA',
       traceId:     'trace-read',

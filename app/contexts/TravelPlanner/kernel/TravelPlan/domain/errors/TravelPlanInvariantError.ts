@@ -6,6 +6,11 @@ import { DomainInvariantError } from '~/contexts/TravelPlanner/shared/errors/Dom
  */
 export const TravelPlanInvariantErrorCode = {
   InvalidDestinationRegions: 'INVALID_TRAVEL_PLAN_DESTINATION_REGIONS',
+  /**
+   * trim 後の title が1〜80文字という Value Object invariant を満たさない。
+   * 入力段階と応答再構成段階の意味分類はそれぞれの境界が所有する。
+   */
+  InvalidTitleLength:        'INVALID_TRAVEL_PLAN_TITLE_LENGTH',
   InvalidVisitPlace:          'INVALID_TRAVEL_PLAN_VISIT_PLACE',
   VisitParentMismatch:       'TRAVEL_PLAN_VISIT_PARENT_MISMATCH',
   DuplicateVisit:            'DUPLICATE_TRAVEL_PLAN_VISIT',
@@ -25,6 +30,8 @@ export type TravelPlanInvariantErrorCode =
 const invariantMessages = {
   [TravelPlanInvariantErrorCode.InvalidDestinationRegions]:
         'A plan must have one or more distinct, known destination regions.',
+  [TravelPlanInvariantErrorCode.InvalidTitleLength]:
+        'Travel plan title must contain between 1 and 80 characters.',
   [TravelPlanInvariantErrorCode.InvalidVisitPlace]:
         'A visit must identify a spot by its canonical place ID.',
   [TravelPlanInvariantErrorCode.DuplicateVisitId]:
@@ -38,7 +45,7 @@ const invariantMessages = {
 } as const satisfies Record<TravelPlanInvariantErrorCode, string>
 
 /**
- * 成立済み TravelPlan の不変条件違反。
+ * TravelPlan とその Value Object の不変条件違反。
  *
  * Context 共通の DomainInvariantError と区別して具体的な Domain meaning を所有する。
  * 診断 Message は code により固定し、呼び出し側が誤った組合せを渡せないようにする。

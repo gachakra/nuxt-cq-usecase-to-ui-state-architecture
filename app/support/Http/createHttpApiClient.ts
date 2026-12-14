@@ -2,6 +2,7 @@ import { $fetch } from '#imports'
 import type { FetchOptions } from 'ofetch'
 
 import { HttpApiClient } from '~/support/Http/HttpApiClient'
+import { TraceId } from '~/support/Tracing/TraceId'
 
 /**
  * この application の標準 transport である Nuxt の `$fetch` を使い、
@@ -16,10 +17,19 @@ import { HttpApiClient } from '~/support/Http/HttpApiClient'
  */
 export function createHttpApiClient(): HttpApiClient {
 
-  return new HttpApiClient((request, options) => $fetch(request, {
-    // Nuxt 4.6 の typed fetch の body 型は、この transport adapter 内で閉じる。
-    // request schema の検証済み値を変換せず渡し、HttpApiClient の unknown contract を保つ。
-    body:   options.body as FetchOptions['body'],
-    method: options.method,
-  }))
+  return new HttpApiClient(async (request, options) => {
+
+    // Decode と HTTP failure / retry policy は従来どおり ofetch に任せる。
+    // Body と traceId は同じ応答から取得し、共有 state には保存しない。
+    const response = await $fetch.raw(request, {
+      body:   options.body as FetchOptions['body'],
+      method: options.method,
+      ...(options.signal === undefined ? {} : { signal: options.signal }),
+    })
+
+    return {
+      body:    response._data,
+      traceId: TraceId.tryParse(response.headers.get('x-trace-id')),
+    }
+  })
 }

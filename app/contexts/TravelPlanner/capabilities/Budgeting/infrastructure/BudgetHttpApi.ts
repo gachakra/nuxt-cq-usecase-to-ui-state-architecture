@@ -13,6 +13,7 @@ import { BudgetMapper } from '~/contexts/TravelPlanner/capabilities/Budgeting/in
 import { BudgetLimitRequestSchema, BudgetOverviewResponseSchema, BudgetSettingResponseSchema } from '~/contexts/TravelPlanner/capabilities/Budgeting/infrastructure/schemas/BudgetSchemas'
 import { HttpApiClient } from '~/support/Http/HttpApiClient'
 import { HttpMethod } from '~/support/Http/HttpMethod'
+import { HttpResponseMapping } from '~/support/Http/HttpResponseMapping'
 
 /**
  * BudgetSetting の Domain Repository と BudgetOverview の Application Read Port を
@@ -36,15 +37,17 @@ export class BudgetHttpApi implements BudgetSettingRepository, BudgetQuery {
           responseSchema: BudgetSettingResponseSchema,
         })
 
-    const setting = BudgetMapper.toSetting(response)
-    if (setting.planId !== planId) {
-      throw new DomainInvariantError(
-          'inconsistent-budget-setting-response',
-          'Response belongs to a different plan.'
-      )
-    }
+    return HttpResponseMapping.apply(response, (data: typeof response.data) => {
+      const setting = BudgetMapper.toSetting(data)
 
-    return setting
+      if (setting.planId !== planId) {
+        throw new DomainInvariantError(
+            'inconsistent-budget-setting-response',
+            'Response belongs to a different plan.'
+        )
+      }
+      return setting
+    })
   }
 
   /** undefined は明示解除。保存応答も取得と同じ boundary で検証する。 */
@@ -58,16 +61,17 @@ export class BudgetHttpApi implements BudgetSettingRepository, BudgetQuery {
           requestSchema:  BudgetLimitRequestSchema,
           responseSchema: BudgetSettingResponseSchema,
         })
-    const setting = BudgetMapper.toSetting(response)
+    return HttpResponseMapping.apply(response, (data: typeof response.data) => {
+      const setting = BudgetMapper.toSetting(data)
 
-    if (setting.planId !== planId) {
-      throw new DomainInvariantError(
-          'inconsistent-budget-setting-response',
-          'Response belongs to a different plan.'
-      )
-    }
-
-    return setting
+      if (setting.planId !== planId) {
+        throw new DomainInvariantError(
+            'inconsistent-budget-setting-response',
+            'Response belongs to a different plan.'
+        )
+      }
+      return setting
+    })
   }
 
   /** 一つの Server snapshot を Application Output へ変換し、複合取得固有の失敗を保持する。 */
@@ -80,14 +84,16 @@ export class BudgetHttpApi implements BudgetSettingRepository, BudgetQuery {
           responseSchema: BudgetOverviewResponseSchema,
         })
 
-    const overview = BudgetMapper.toOverview(response)
-    if (overview.plan.id !== planId) {
-      throw new DomainInvariantError(
-          'inconsistent-budget-response',
-          'Response belongs to a different plan.'
-      )
-    }
+    return HttpResponseMapping.apply(response, (data: typeof response.data) => {
+      const overview = BudgetMapper.toOverview(data)
 
-    return overview
+      if (overview.plan.id !== planId) {
+        throw new DomainInvariantError(
+            'inconsistent-budget-response',
+            'Response belongs to a different plan.'
+        )
+      }
+      return overview
+    })
   }
 }
