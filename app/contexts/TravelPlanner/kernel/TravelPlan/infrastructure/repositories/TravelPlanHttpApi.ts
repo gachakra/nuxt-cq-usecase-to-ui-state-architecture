@@ -41,6 +41,7 @@ export class TravelPlanHttpApi implements TravelPlanRepository {
       method:         HttpMethod.Get,
       responseSchema: TravelPlanListResponseSchema,
     })
+
     return HttpResponseMapping.apply(response, (data: typeof response.data) => data.map(TravelPlanMapper.toDomain))
   }
 
@@ -56,6 +57,7 @@ export class TravelPlanHttpApi implements TravelPlanRepository {
       requestSchema:  TravelPlanCreateRequestSchema,
       responseSchema: TravelPlanResponseSchema,
     })
+
     return HttpResponseMapping.apply(response, TravelPlanMapper.toDomain)
   }
 

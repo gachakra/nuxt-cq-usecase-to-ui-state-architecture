@@ -25,6 +25,7 @@ export class TravelPlanVisitHttpApi implements TravelPlanVisitRepository {
       method:         HttpMethod.Get,
       responseSchema: TravelPlanVisitResponseSchema.array(),
     })
+
     return HttpResponseMapping.apply(
         response,
         (data: typeof response.data) => data.map(visit => TravelPlanVisitMapper.toDomain(planId, visit)),
@@ -40,6 +41,7 @@ export class TravelPlanVisitHttpApi implements TravelPlanVisitRepository {
       requestSchema:  TravelPlanVisitAddRequestSchema,
       responseSchema: TravelPlanVisitResponseSchema,
     })
+
     return HttpResponseMapping.apply(response, (data: typeof response.data) => {
       if (data.place_id !== placeId) {
         throw new TravelPlanVisitResponseMismatchError()
