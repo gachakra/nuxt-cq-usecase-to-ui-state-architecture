@@ -517,7 +517,7 @@ if (typeof name !== 'string'
 Function declaration / method / constructor では、body が複数 statement / declaration / processing phase を持つなど一定の大きさになる場合、opening brace と最初の statement の間に空行を入れる。
 
 短い body では statement が複数でも省略してよい。例えば `onSuccess` 内の短い通知と refresh は、opening brace の直後から続けて記述する。
-statement 数や line count 自体を機械的なしきい値にはせず、body の scanability と processing structure を基準にする。
+statement 数や line count 自体を機械的なしきい値にはせず、body の scanability と processing structure を基準にする。特に長い method signature や複数行の呼び出しから始まる body では、内部の処理間の空行を増やすことよりも、まず宣言と実装の境界が明瞭かを確認する。
 
 opening brace 直後の空行は、その body の直下で処理がどう並ぶかを見て判断する。`try/catch` が関数本体の唯一の top-level processing unit なら、その内側が長いことだけを理由に `try` の前へ空行を入れない。前処理や後続処理がある場合も固定形式にはせず、body 全体の scanability に合わせる。
 
@@ -578,7 +578,7 @@ export function createCommandExecution<Inputs extends unknown[], Output>(
 
 Function 内では meaningful processing step の間にも空行を入れる。
 
-特に UseCase / Repository / Mapper / Form の処理では、入力検証・正規化、外部 I/O、Response Mapping、整合性確認、結果返却など、意味の異なる処理の境界を空行で区切る。例えば ID の `parse()` と Repository 呼び出しは各1 statement でも別 phase として分離し、HTTP Adapter では複数行の `request()` と後続の Mapping を空行で区切る。短い guard や隣接する同一 phase の declaration まで機械的に分割しない。
+特に UseCase / Repository / Mapper / Form の処理では、入力検証・正規化、外部 I/O、Response Mapping、整合性確認、結果返却など、意味の異なる処理の境界を空行で可視化する。例えば ID の `parse()` と Repository 呼び出しは各1 statement でも別 phase として分離できる。HTTP Adapter の `request()` と後続の Mapping も、処理の切れ目が読み取りにくい場合は空行で区切る一方、一連の短い取得・変換として読みやすければ隣接させてよい。特定の呼び出しや処理の組合せに空行を一律に要求せず、宣言と body の境界を含めた全体の視認性から判断する。短い guard や隣接する同一 phase の declaration まで機械的に分割しない。
 
 典型的な phase:
 
