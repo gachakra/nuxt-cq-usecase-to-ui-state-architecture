@@ -16,7 +16,7 @@ flowchart TD
     CSTATE -.->|"watcher"| REACTION
 ```
 
-**命令的な UseCase をシームレスに UI へ接続し、宣言的に扱うための Nuxt 4 / Vue 3 / TypeScript Architecture Reference Implementation です。**
+**命令的な UseCase をシームレスに UI へ接続し、宣言的に扱うための Nuxt 4 / Vue 3 / TypeScript Architecture Reference Implementation です。** 旅行プランの管理アプリを題材としています。
 
 UseCase は Query と Command に分かれますが、どちらも Reactive State へ適応され、UI からは一貫した語彙で扱えます。
 
@@ -28,14 +28,20 @@ UseCase は Query と Command に分かれますが、どちらも Reactive Stat
 
 ### Next.js version（Next版）
 
-[Next.js 版](https://github.com/gachakra/next-cq-usecase-to-ui-state-architecture) も実装を進めています。
+後続する[Next.js 版](https://github.com/gachakra/next-cq-usecase-to-ui-state-architecture) も実装を進めています。
 
 同じアプリケーションを題材とし、共通する設計思想を持ちながらも、それぞれの Framework の特性に応じて Architecture がどのように発展していくのかを探求しています。
 
-なお、Next.js 版はまだ開発の初期段階にあります。開発の経緯や Nuxt 版との関係については、Next.js 版の README をご覧ください。
+Next.js 版はまだ発展途上ですが、UseCase と UI を接続する仕組みは、React / Next.js の特性に応じて独自に発展しており、一方で UseCase からその背後の Domain / Repository / HTTP Boundary に至るまでの実装は本リポジトリから直接移植し、Framework 間での可搬性を検証しています。現時点では良好な結果が得られています。
+
+また、両実装の知見は相互に還元されていきます。
+
+Next.js 版の開発の経緯や今後の予定は、そちらの README をご覧ください。
+
+## Table of Contents（目次）
 
 <details>
-<summary><strong>Table of Contents（目次）</strong></summary>
+<summary><strong>目次を開く / 閉じる</strong></summary>
 
 - [Core idea（中心となる考え方）](#core-idea中心となる考え方)
 - [Example application（サンプルアプリケーション）](#example-applicationサンプルアプリケーション)
@@ -72,8 +78,6 @@ Query と Command では、求められる キャッシュ / 再利用 / 実行�
 もう少し早くこの便利なライブラリの存在に気づいておけばよかった気もしますが、せっかくなので、この Architecture ならではの責務分離や実行モデルを引き続き探求しています。（両者の違いについては [A note on TanStack Query](#a-note-on-tanstack-querycq-execution-と-tanstack-query-との違い) を参照してください。）
 
 ## Example application（サンプルアプリケーション）
-
-このリポジトリでは、旅行プランを管理するアプリケーションを題材に、Architecture の実装と検証を行っています。
 
 ### Setup（セットアップ）
 
